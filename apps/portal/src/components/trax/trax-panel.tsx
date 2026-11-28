@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, CirclePlay, History, LifeBuoy, Maximize2, Minimize2, Plus, SquarePen, X } from "lucide-react";
+import { ArrowLeft, History, LifeBuoy, Maximize2, Minimize2, Plus, SquarePen, X } from "lucide-react";
+import { TourIcon } from "@/components/onboarding/tour-icon";
 import { replayFirstRentalTour, useFirstRentalTourEligible } from "@/hooks/use-first-rental-tour";
 import { Button } from "@/components/ui-v2/button";
 import { SIDEBAR_HIGHLIGHT_ACTIVE, SIDEBAR_HIGHLIGHT_FOCUS, SIDEBAR_HIGHLIGHT_HOVER } from "@/components/ui-v2/sidebar";
@@ -466,7 +467,7 @@ export function TraxPanel() {
                   <PanelAction
                     label="Replay the quick tour"
                     tip="Replay the quick tour"
-                    icon={<CirclePlay />}
+                    icon={<TourIcon />}
                     onClick={() => {
                       closeSheet();
                       replayFirstRentalTour();

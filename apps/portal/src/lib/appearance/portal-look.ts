@@ -29,11 +29,11 @@ const CHANGE_EVENT = 'drive247:portal-look';
 const storageKey = (tenantId: string) => `drive247:portal-look:${tenantId}`;
 
 /**
- * Glass is the default (Ghulam, Nov 2026): a browser with no saved choice gets
- * it, and only an explicit "standard" turns it off. Who is offered the look at
+ * Standard is the default (Ghulam, 28 Nov 2026): a browser with no saved choice
+ * gets it, and only an explicit "glass" turns Glass on. Who is offered the look at
  * all is the caller's gate (`isGlassTenant`), not this store's.
  */
-export const DEFAULT_PORTAL_LOOK: PortalLook = 'glass';
+export const DEFAULT_PORTAL_LOOK: PortalLook = 'standard';
 
 /** Glass is northwind's alone for now, keyed on slug like every v2 gate (lib/v2.ts). */
 export function isGlassTenant(slug: string | null | undefined): boolean {
@@ -43,7 +43,7 @@ export function isGlassTenant(slug: string | null | undefined): boolean {
 function readLook(tenantId: string | null | undefined): PortalLook {
   if (!tenantId || typeof window === 'undefined') return DEFAULT_PORTAL_LOOK;
   try {
-    return window.localStorage.getItem(storageKey(tenantId)) === 'standard' ? 'standard' : 'glass';
+    return window.localStorage.getItem(storageKey(tenantId)) === 'glass' ? 'glass' : 'standard';
   } catch {
     // Private windows and blocked storage: the default look.
     return DEFAULT_PORTAL_LOOK;

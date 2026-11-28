@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, Check, CirclePlay, Globe, LayoutDashboard, Loader2, MousePointer2, X } from 'lucide-react';
+import { ArrowRight, Check, Globe, LayoutDashboard, Loader2, MousePointer2, X } from 'lucide-react';
 
 import { Button } from '@/components/ui-v2/button';
 import { cn } from '@/lib/utils';
@@ -15,10 +15,15 @@ import {
   RentalNeedCustomerArt,
   RentalNeedStripeArt,
 } from '@/components/illustrations-v2/scenes/rental-needs';
+import { InsurancesEmptyArt } from '@/components/illustrations-v2/scenes/insurances';
+import { TraxReviewArt } from '@/components/illustrations-v2/scenes/trax-review';
+import { CustomDomainArt } from '@/components/illustrations-v2/scenes/custom-domain';
+import { CallBookedArt } from '@/components/illustrations-v2/scenes/onboarding-call';
 import { MOTION_IN, MOTION_OFFSET, MOTION_OUT } from '@/lib/motion';
 import { endFakeQuickTour } from '@/lib/fake-quick-tour';
 import { useFirstRentalTourEligible } from '@/hooks/use-first-rental-tour';
 import { TourSync } from '@/components/onboarding/tour-sync';
+import { TourIcon } from '@/components/onboarding/tour-icon';
 
 /**
  * The first-rental walkthrough — eleven steps across six pages, canary only.
@@ -419,39 +424,56 @@ function TourCursor({ x, y, reduceMotion }: { x: number; y: number; reduceMotion
 }
 
 /**
- * The hello card's picture: the least a rental needs, illustrated with the
- * app's own empty-state art (ILLUSTRATION_GUIDE.md). A vehicle, a customer
- * and Stripe Connect: without any one of them New Rental cannot finish.
+ * The hello card's picture: every stop the tour is about to make, in order,
+ * each with the app's own art (ILLUSTRATION_GUIDE.md), so the count in the
+ * footer and the boxes always agree (Ghulam, 28 Nov 2026). The first three
+ * are the least a rental needs, and say so.
  */
-const RENTAL_NEEDS = [
-  { id: 'vehicle', label: 'A vehicle', caption: 'With its prices and photos, added in Vehicles.', Art: RentalNeedCarArt },
-  { id: 'customer', label: 'A customer', caption: 'Who is renting. I check their licence and face.', Art: RentalNeedCustomerArt },
-  { id: 'stripe', label: 'Stripe Connect', caption: 'Your own Stripe account, so customers pay you directly.', Art: RentalNeedStripeArt },
-] as const;
+const STOP_TILES: Record<string, { label: string; caption: string; needed?: boolean; Art: ComponentType<{ className?: string }> }> = {
+  vehicles: { label: 'A vehicle', caption: 'With its prices and photos.', needed: true, Art: RentalNeedCarArt },
+  customers: { label: 'A customer', caption: 'I check their licence and face.', needed: true, Art: RentalNeedCustomerArt },
+  stripe: { label: 'Stripe Connect', caption: 'Customers pay you directly.', needed: true, Art: RentalNeedStripeArt },
+  integrations: { label: 'Integrations', caption: 'Insurance, ID checks, agreements and more.', Art: InsurancesEmptyArt },
+  trax: { label: 'Trax', caption: 'Ask me anything, any time.', Art: TraxReviewArt },
+  'booking-site': { label: 'Your booking site', caption: 'Already live. Change it yourself.', Art: CustomDomainArt },
+  'onboarding-call': { label: 'Onboarding call', caption: 'Free, 30 minutes with Bryan.', Art: CallBookedArt },
+};
 
-function RentalNeeds() {
+function TourStops({ steps }: { steps: readonly TourStep[] }) {
+  const tiles = steps.filter(isTourStop).flatMap((s) => (STOP_TILES[s.id] ? [{ id: s.id, ...STOP_TILES[s.id] }] : []));
   return (
-    <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5" data-tour-rental-needs="">
-      {RENTAL_NEEDS.map(({ id, label, caption, Art }, i) => (
+    <ol className="mt-2 flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-2" data-tour-rental-needs="">
+      {tiles.map(({ id, label, caption, needed, Art }, i) => (
         <li
           key={id}
           data-tour-tile=""
-          className="flex items-center gap-3 overflow-hidden rounded-xl border border-foreground/[0.08] bg-card pr-3 sm:flex-col sm:items-stretch sm:gap-0 sm:pr-0"
+          className="flex items-center gap-3 overflow-hidden rounded-xl border border-foreground/[0.08] bg-card pr-3 sm:w-[calc(25%-6px)] sm:flex-col sm:items-stretch sm:gap-0 sm:pr-0"
         >
-          <div className="relative w-[118px] shrink-0 self-stretch bg-primary/[0.04] px-1.5 py-1 sm:w-full sm:border-b sm:border-foreground/[0.06] sm:px-2.5 sm:pb-0.5 sm:pt-2 dark:bg-primary/[0.08]">
-            <span className="absolute left-2 top-2 z-[1] inline-flex size-[22px] items-center justify-center rounded-full bg-primary text-[12px] font-semibold tabular-nums text-primary-foreground sm:left-2.5 sm:top-2.5">
+          <div className="relative flex h-[52px] w-[84px] shrink-0 items-center self-stretch bg-primary/[0.04] px-1.5 sm:h-[86px] sm:w-full sm:border-b sm:border-foreground/[0.06] sm:px-3 sm:pt-3 sm:[@media(max-height:620px)]:h-[64px] dark:bg-primary/[0.08]">
+            <span className="absolute left-1.5 top-1.5 z-[1] inline-flex size-[20px] items-center justify-center rounded-full bg-primary text-[11px] font-semibold tabular-nums text-primary-foreground sm:left-2 sm:top-2">
               {i + 1}
             </span>
-            {/* Short screens (a phone on its side): smaller pictures, so the card fits without scrolling. */}
-            <Art className="flex h-full w-full max-w-[200px] items-center sm:[@media(max-height:560px)]:max-w-[118px]" />
+            <Art className="flex h-full w-full items-center [&_svg]:max-h-full" />
           </div>
-          <div className="flex min-w-0 flex-col gap-0.5 py-2.5 sm:px-3 sm:pb-3">
-            <span className="text-[14px] font-semibold leading-snug text-foreground">{label}</span>
-            <span className="text-[12.5px] leading-snug text-muted-foreground">{caption}</span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-1.5 sm:px-2.5 sm:pb-2.5 sm:pt-2">
+            <span className="flex items-center gap-1.5 text-[13.5px] font-semibold leading-snug text-foreground">
+              <span className="truncate">{label}</span>
+              {needed && (
+                <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-px text-[10.5px] font-medium text-primary sm:hidden dark:text-[hsl(var(--v2-link,var(--primary)))]">
+                  Needed
+                </span>
+              )}
+            </span>
+            <span className="text-[12px] leading-snug text-muted-foreground sm:[@media(max-height:620px)]:hidden">{caption}</span>
+            {needed && (
+              <span className="mt-1 hidden w-fit rounded-full bg-primary/10 px-1.5 py-px text-[10.5px] font-medium text-primary sm:inline-flex dark:text-[hsl(var(--v2-link,var(--primary)))]">
+                Needed for a rental
+              </span>
+            )}
           </div>
         </li>
       ))}
-    </ul>
+    </ol>
   );
 }
 
@@ -481,7 +503,7 @@ function TabTourHint() {
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-foreground">Agreements</span>
             <span className="relative inline-flex h-5 items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-1.5 text-[9.5px] font-medium text-primary ring-2 ring-primary/20 dark:text-[hsl(var(--v2-link,var(--primary)))]">
-              <CirclePlay className="size-2.5" aria-hidden />
+              <TourIcon className="size-3.5" aria-hidden />
               Tour
             </span>
           </div>
@@ -877,7 +899,7 @@ function TourLayer({
 
             <p className="text-[14px] leading-relaxed text-muted-foreground">{body || step.body}</p>
 
-            {isWelcome && <RentalNeeds />}
+            {isWelcome && <TourStops steps={steps} />}
 
             {step.tabTourHint && <TabTourHint />}
 

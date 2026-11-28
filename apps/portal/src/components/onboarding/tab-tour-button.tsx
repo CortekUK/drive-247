@@ -13,7 +13,8 @@
  * the shared list pages it sits on look as they always did for them.
  */
 
-import { Check, CirclePlay, Lock, Play, RotateCcw } from 'lucide-react';
+import { Check, Lock, Play, RotateCcw } from 'lucide-react';
+import { TourIcon } from '@/components/onboarding/tour-icon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useAuth } from '@/stores/auth-store';
@@ -140,7 +141,7 @@ export function TabTourButton({ tour: tourId, className }: TabTourButtonProps) {
                 className,
               )}
             >
-              <CirclePlay className="size-3.5" aria-hidden />
+              <TourIcon className="size-[18px]" aria-hidden />
               <span className="max-sm:hidden">Tour</span>
             </button>
           </PopoverTrigger>
