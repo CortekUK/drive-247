@@ -10,6 +10,17 @@
 
 **Before part 1 (done 29 Nov):** the migration `20261128120000_feat002_campaigns_and_code_holds.sql` and `staging-seed.sql` are on staging; 13 functions are deployed to staging one at a time and checked (round 2's six, plus every function that carries the shared promo code: `apply-subscription-discount-v2`, `subscription-link-v2`, `signup-finish-later`, `accept-retention-offer`, `creator-reward-review`, `tenure-rewards-run`); round 1 and round 2 are on ray2 together (`e3aa7d04`). Logins are in `.staging-credentials.local`. Test card `4242 4242 4242 4242`. Signup emails `hamza.shafique12123+N@gmail.com`. Check each screen on an iPhone and an Android phone first, then a laptop.
 
+## Where it stands (29 Nov)
+
+| | Items | What it means |
+|---|---|---|
+| ✅ Checked by Hamza | none yet | |
+| 🟡 Run by Claude on ray2, waiting for Hamza | 12, 15, 19, 23, 33, 36 (17 ran on localhost only) | Claude did it and it passed (12 failed first and was fixed); notes under each item. Not a tick: Hamza does it once and says what he saw. |
+| ⏳ Waits for Black Friday to end (1 Dec, 04:59 UTC) | 1, 2, 17 on ray2 | While BF30 runs every signup gets BF30, so typed codes and the locked referral code cannot be seen. |
+| ⏳ Waits for the Stripe test key | 8, 13, 14, and the bill side of 5–7 | Needs a real paid bill or Stripe's test clock. |
+| ⬜ Still to do | every other item in part 1, and all of parts 2 and 3 | |
+
+
 ## Part 1 · Full check
 
 ### 1. A typed code, lower case with spaces

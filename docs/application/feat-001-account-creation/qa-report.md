@@ -23,6 +23,15 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 ---
 
+## Where it stands (29 Nov)
+
+| | Items | What it means |
+|---|---|---|
+| ✅ Checked by Hamza | 64, 65, 66 | Ticked below, in Hamza's words. |
+| 🟡 Run by Claude on ray2, waiting for Hamza | 53, 56, 59, 60, 61, 62, 63 | Claude did it and it passed (notes under each item). Not a tick: Hamza does it once and says what he saw. |
+| ⬜ Still to do | every other item in part 1, and all of parts 2 and 3 | Not run by anyone yet. |
+
+
 ## Part 1 · Full check
 
 ### A. Signup: ways in and fields
