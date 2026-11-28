@@ -263,7 +263,7 @@ function Body({ data, readOnly }: { data: ReferralsData; readOnly: boolean }) {
                   <p className="text-xs text-muted-foreground">Since {formatBillDate(r.since)}</p>
                 </div>
                 <span className={`shrink-0 text-sm ${r.counts ? "" : "text-muted-foreground"}`}>
-                  {r.counts ? "Subscribed" : "Not subscribed"}
+                  {r.counts ? "Counts" : r.standing === "in_trial" ? "In free trial, not counted yet" : "Not counted"}
                 </span>
               </div>
             ))}
