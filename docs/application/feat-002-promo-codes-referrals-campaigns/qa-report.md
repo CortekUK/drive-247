@@ -1,14 +1,14 @@
 # QA report · feat-002 · Promo codes, referrals and campaigns
 
-**Checked by:** Hamza · **Status:** 0 of 30 checked · **Evals:** money 78/78 in Vitest; the staging evals are written and not run yet (the migration and functions are not on staging)
+**Checked by:** Hamza · **Status:** 0 of 35 checked · **Evals:** 47/53 statements proved on staging (`evals/RESULTS.md`, 29 Nov). The 6 left: 5 need a Stripe test key (02.2, 02.3, 02.6, 03.8, 05.2), 05.4 waits for Black Friday to end (1 Dec, 04:59 UTC).
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2.drive-247.com`, `admin.ray2.drive-247.com`, `northwind.portal.ray2.drive-247.com` | 0 of 26 |
+| 1. Full check | `ray2.drive-247.com`, `admin.ray2.drive-247.com`, `northwind.portal.ray2.drive-247.com` | 0 of 31 |
 | 2. Staging look | the staging sites, after the relay reaches staging | 0 of 2 |
 | 3. Production check | northwind, live | 0 of 2 |
 
-**Before part 1:** the migration `20261128120000_feat002_campaigns_and_code_holds.sql` and `staging-seed.sql` are applied to staging, these functions are deployed to staging one at a time (`promo-code-lookup`, `signup-payment-intent-v2`, `referral-engine`, `tenant-referrals`, `admin-promo-codes`, `change-subscription-plan-v2`), and ray2 is pushed. Logins are in `.staging-credentials.local`. Test card `4242 4242 4242 4242`. Signup emails `hamza.shafique12123+N@gmail.com`. Check each screen on an iPhone and an Android phone first, then a laptop.
+**Before part 1 (done 29 Nov):** the migration `20261128120000_feat002_campaigns_and_code_holds.sql` and `staging-seed.sql` are on staging; 13 functions are deployed to staging one at a time and checked (round 2's six, plus every function that carries the shared promo code: `apply-subscription-discount-v2`, `subscription-link-v2`, `signup-finish-later`, `accept-retention-offer`, `creator-reward-review`, `tenure-rewards-run`); round 1 and round 2 are on ray2 together (`e3aa7d04`). Logins are in `.staging-credentials.local`. Test card `4242 4242 4242 4242`. Signup emails `hamza.shafique12123+N@gmail.com`. Check each screen on an iPhone and an Android phone first, then a laptop.
 
 ## Part 1 · Full check
 
@@ -130,11 +130,14 @@
 - **You should see:** No code field. On the landing page, `?promo=WELCOME20` still shows the campaign price.
 - [ ] Checked
 
-### 17. Replacing a referral asks first
+### 17. A referral link's code is locked (Ghulam, 29 Nov)
 
-- **Why by hand:** spec 05.5.
-- **Do:** No campaign. Arrive by a referral link, reach the card step, type WELCOME20, Apply.
-- **You should see:** "<Company> invited you: 20% off for your first 3 months. Use WELCOME20 instead? Only one code can be used, and the referral would no longer count." with "Use WELCOME20" and "Keep the referral". Keep changes nothing; Use applies WELCOME20.
+- **Why by hand:** spec 05.5, rewritten after Ghulam's answer: "when somebody comes in through a referral link the referral code is already there and it is read only." (Before: the card step asked "Use WELCOME20 instead?".)
+- **When:** only with **no campaign running**, so after Black Friday ends (1 Dec, 04:59 UTC). While a campaign runs, the campaign's code wins and this field is not shown.
+- **Do:** Open `https://ray2.drive-247.com/?ref=NORTHWIND-7928`, sign up with a new `+N` address, reach the card step. Try to type WELCOME20 over the code.
+- **You should see:** "Promo or referral code" showing NORTHWIND-7928, with **no Apply or Remove**, and under it "Northwind Rentals invited you: 20% off for your first 3 months. This code can't be changed." Typing changes nothing. The timeline shows 3 payments at $103.20 (20% off $129), then $129.
+- **How to be sure:** 129 × 0.8 = 103.20 on a calculator.
+- **Claude ran it (not a tick):** 28 Nov on localhost:4003 with round 2's code: exactly that, the field read-only, WELCOME20 could not be typed in.
 - [ ] Checked
 
 ### 18. Create a campaign
@@ -148,6 +151,7 @@
 
 - **Do:** Schedule a second campaign overlapping the first.
 - **You should see:** "It overlaps "<name>". Only one campaign can run at a time."
+- **Claude ran it (not a tick):** 28 Nov in local super admin (round 2's code, staging data): a campaign on BF30 from 29 to 30 Nov was refused with "It overlaps "Black Friday 2026". Only one campaign can run at a time." Nothing saved.
 - [ ] Checked
 
 ### 20. Before, during, after
@@ -174,6 +178,7 @@
 - **Why by hand:** brief §4.
 - **Do:** Compare the landing page and the card step with production today.
 - **You should see:** The same banner, headline, small print and prices as today, now coming from the campaign row.
+- **Claude ran it (not a tick):** 29 Nov on ray2: the banner, $90.30 on the pricing cards, the card step's "Black Friday: 30% off your first 3 months" box with its small print, and admin.ray2 → Campaigns listing "Black Friday 2026 · BF30 · Running".
 - [ ] Checked
 
 ### 24. The banner on a phone
@@ -192,6 +197,46 @@
 
 - **Do:** Edit a code in super admin → Codes.
 - **You should see:** The plans as buttons with names and prices. A stored key that is not a plan shows in red, "(not a plan)", and can be removed. A sales agent cannot save.
+- [ ] Checked
+
+### 31. A company back after 3 months counts as new (Ghulam, 29 Nov)
+
+- **Why by hand:** spec 03.10, PRD story 16, decided by Ghulam: "if somebody comes after 3 months then they will be considered new, hence the referral code will be applied."
+- **Set up:** a test company whose subscription ended **more than 3 months ago**. Staging has none, so ask Claude to make one: a test company, its subscription set to cancelled with `ended_at` 100 days ago, and an old referral from another company on record.
+- **Do:** Sign that company in and re-subscribe from the portal using NORTHWIND-7928 (or arrive by its link).
+- **You should see:** The referral code is **accepted** (20% off for 3 months). In super admin, the company now shows under Northwind's referrals, and its **old referral is voided** with "Came back 3 months or more after its subscription ended…". It counts for Northwind only.
+- **How to be sure:** admin → Referral links → the old referrer's View no longer lists it as active.
+- [ ] Checked
+
+### 32. A company back within 3 months is not new
+
+- **Why by hand:** spec 03.10 (the other side of item 31).
+- **Set up:** as item 31, but `ended_at` 30 days ago.
+- **Do:** Re-subscribe with NORTHWIND-7928.
+- **You should see:** Refused with "Promo codes are for new Drive247 subscriptions only." Its first referral stays active, and it counts again for that referrer from its next paid bill.
+- [ ] Checked
+
+### 33. Round 1's signup still works on ray2 with round 2 underneath (found while testing)
+
+- **Why by hand:** both rounds are on ray2 together since 29 Nov; round 2 replaced Black Friday's code with a campaign and changed the card step's server.
+- **Do:** A fresh signup on ray2 with a new `+N` address during Black Friday, to the card step, pay with `4242 4242 4242 4242`, land in the portal.
+- **You should see:** $0 today, 14-day trial, three rows (13 Dec, 13 Jan, 13 Feb) at $90.30, then $129; lands signed in on `<slug>.portal.ray2.drive-247.com`; the banner says "charged $90.30 on 13 Dec".
+- **Claude ran it (not a tick):** 29 Nov with `+32` ("Hamza Both Rounds"): all of that, on ray2 after the push.
+- [ ] Checked
+
+### 34. The card step and the bill agree to the cent (found while testing)
+
+- **Why by hand:** money; round 1 and round 2 used to round half a cent differently (spec 02.2, feat-001 08.6).
+- **Do:** In super admin make a test code of 12.5% for 3 months. Sign up on Growth with it (after Black Friday ends, or with no campaign running).
+- **You should see:** The card step shows **$200.37** a month for 3 months. After paying, the Stripe test invoice for the first paid bill is also $200.37.
+- **How to be sure:** 229 × 0.125 = 28.625 → $28.63 off (half up) → 229 − 28.63 = 200.37. Write down three numbers: yours, the card step's, the invoice's.
+- [ ] Checked
+
+### 35. A campaign's signups count updates after the referral engine runs (found while testing)
+
+- **Why by hand:** a screen that is not live.
+- **Do:** Right after a BF30 signup, open admin → Campaigns; then press "Sync now" (or wait for the engine's next run) and look again.
+- **You should see:** The count does not change at once (it showed 0 right after `+32`'s signup on 29 Nov); after the engine runs it goes up by one.
 - [ ] Checked
 
 ## Part 2 · Staging look
