@@ -116,7 +116,6 @@ import { useCmsOutline } from "@/stores/cms-outline-store";
 import { getTabKeysForRoute } from "@/lib/permissions";
 import { UserMenuV2, SettingsLinkV2 } from "@/components/shared/layout/user-menu-v2";
 import { OrgSwitcher } from "@/components/shared/layout/org-switcher";
-import { SidebarPromo } from "@/components/shared/layout/sidebar-promo";
 import { OnboardingCallSidebarCard } from "@/components/onboarding/onboarding-call-sidebar";
 import { SidebarCustomizerDialog } from "@/components/shared/layout/sidebar-customizer-dialog";
 import { useNavPreferences } from "@/hooks/use-nav-preferences";
@@ -1983,13 +1982,6 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
               )}
             </SidebarMenuItem>
           </SidebarMenu>
-        )}
-
-        {/* Promo / announcement slot (feature releases, training, promotions) */}
-        {!collapsed && (
-          <div className="px-0.5 pb-1.5">
-            <SidebarPromo onNavigate={closeMobileOnNav} />
-          </div>
         )}
 
         {/* The free onboarding call with Bryan, as a card (23 Nov 2026). It
