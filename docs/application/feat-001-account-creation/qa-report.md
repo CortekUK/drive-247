@@ -1,10 +1,10 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 3 of 66 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 5 of 66 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 3 of 66 |
+| 1. Full check | `ray2` only, never localhost | 5 of 66 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -27,7 +27,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 | | Items | What it means |
 |---|---|---|
-| ✅ Checked by Hamza | 64, 65, 66 | Ticked below, in Hamza's words. |
+| ✅ Checked by Hamza | 1, 2, 64, 65, 66 | Ticked below, in Hamza's words. |
 | 🟡 Run by Claude on ray2, waiting for Hamza | 53, 56, 59, 60, 61, 62, 63 | Claude did it and it passed (notes under each item). Not a tick: Hamza does it once and says what he saw. |
 | ⬜ Still to do | every other item in part 1, and all of parts 2 and 3 | Not run by anyone yet. |
 
@@ -43,7 +43,8 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** 1. Open https://ray2.drive-247.com. 2. Tap "Start free trial" at the top.
 - **You should see:** "Let's get you on the road" with Your name, Email, How did you hear about us?, Phone number and "Sign up". Three progress dashes at the bottom.
 - **How to be sure:** The cheapest plan (Starter) is the one picked, since no plan was chosen.
-- [ ] Checked
+- [x] Checked · Hamza · 29 Nov 2026 · on https://ray2.drive-247.com
+- **They said:** "Round 1, 1 and 2 both passed"
 
 #### 2. A plan card opens signup on that plan
 
@@ -52,7 +53,8 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** 1. Scroll to the plans. 2. Tap "Start free trial" under **The Lot (Growth)**. 3. Fill About you and Business, continue to the card step.
 - **You should see:** On the card step, Growth is ticked.
 - **How to be sure:** Growth shows $229 crossed out and $160.30/month.
-- [ ] Checked
+- [x] Checked · Hamza · 29 Nov 2026 · on https://ray2.drive-247.com
+- **They said:** "Round 1, 1 and 2 both passed"
 
 #### 3. The `?signup=start` link opens signup
 
