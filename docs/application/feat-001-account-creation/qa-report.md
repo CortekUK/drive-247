@@ -1,10 +1,10 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 0 of 58 checked · **Evals:** see `evals/RESULTS.md` (the functions and the migration are on staging since 27 Nov; review 1 fixed 03.4 and narrowed 08.13)
+**Checked by:** Hamza · **Status:** 0 of 64 checked · **Evals:** 61/62 statements proved (`evals/RESULTS.md`, 28 Nov). 08.13 waits on Ghulam: cap trials at 27 days, or accept 20 rare cases.
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 0 of 58 |
+| 1. Full check | `ray2` only, never localhost | 0 of 64 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -488,6 +488,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** Sign up on https://ray2.drive-247.com with a new `+N` address and pay with `4242 4242 4242 4242`.
 - **You should see:** You land on `https://<your-slug>.portal.ray2.drive-247.com`, not `portal.drive-247.com` and not localhost. The welcome email's "Open your portal" goes there too.
 - **How to be sure:** Read the address bar and hover the email's button.
+- **Claude ran it (not a tick):** 28 Nov with `+24` ("Hamza Ray Two"): landed on `hamza-ray-two.portal.ray2.drive-247.com`, signed in. The welcome email's button was not checked.
 - [ ] Checked
 
 #### 54. After paying you come back to ray2, not localhost
@@ -512,6 +513,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Why by hand:** review 1 answer 2.3 (after the staging Google client and the two Vercel flags)
 - **Do:** 1. Signup: "Continue with Google". 2. Portal login: "Sign in with Google". 3. Portal profile → Sign-in methods: "Connect Google" with the same Gmail.
 - **You should see:** All three work. A Google account with a different email is refused with the PRD's message.
+- **Claude ran it (not a tick):** 28 Nov with `hamza.shafique12123@gmail.com`: signup button → Google → back to ray2; portal login with Google → dashboard; Profile → Disconnect ("Google disconnected", row "Not connected") → Connect Google → "Connected". A different-email Google account was not tried.
 - [ ] Checked
 
 #### 57. The 3-day block screen is never a dead end (phone)
@@ -528,6 +530,59 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Why by hand:** review 1 answer 2.5, spec 08.19
 - **Do:** On any plan, Free trial: type 30, then 45, then 29. Put it back to 14 afterwards.
 - **You should see:** 30 and 45: "A signup trial must be under 30 days (1 to 29)." and Save stays off. 29 is accepted.
+- **Claude ran it (not a tick):** 28 Nov, the server side only: `manage-signup-plans` on staging answered a 30-day trial with 400 "A signup trial must be under 30 days (1 to 29)." The admin form on screen was not looked at.
+- [ ] Checked
+
+#### 59. A returning Google signup opens the ray2 portal
+
+- **Where:** ray2
+- **Why by hand:** spec 02.9 (found on ray2, 28 Nov)
+- **Do:** With a Google account that already has a company (yours does: "Hamza Google Test"), open https://ray2.drive-247.com → Start free trial → "Continue with Google" → choose that account.
+- **You should see:** No "Name your business" screen. The onboarding-call screen, then the arrow opens `https://hamza-google-test.portal.ray2.drive-247.com`, signed in. Never `portal.ray3`.
+- **Claude ran it (not a tick):** 28 Nov after the fix: no business-name screen, landed on `hamza-google-test.portal.ray2.drive-247.com`, signed in. Before the fix it went to `portal.ray3`.
+- [ ] Checked
+
+#### 60. The trial banner shows the real first charge
+
+- **Where:** ray2 (a new account's portal)
+- **Why by hand:** spec 08.20, money
+- **Do:** Sign up on ray2 with a new `+N` address (BF30 is on until 30 Nov), pay with `4242`, land in the portal and watch the purple banner at the top while the page loads.
+- **You should see:** First "Your card will be charged on 12 Dec…" with no amount, then "**$90.30**". Never "$129". Write down three numbers: your calculator's ($129 × 0.7), the banner's, and the card step's first payment.
+- **Claude ran it (not a tick):** 28 Nov on `hamza-final-check.portal.ray2`: 2 s after load, no amount; 8 s, "$90.30". $129 did not appear.
+- [ ] Checked
+
+#### 61. "Your free trial is on" says nothing was charged
+
+- **Where:** ray2 (a new account, first visit to the portal)
+- **Why by hand:** spec 08.20
+- **You should see:** The window says "Your free trial is on", "Nothing has been charged", Plan and "First payment" with a date. No amount, and not "Your payment went through".
+- **Claude ran it (not a tick):** 28 Nov on `hamza-google-test.portal.ray2`: exactly that wording, "First payment: December 12, 2026".
+- [ ] Checked
+
+#### 62. The card step never shows a guessed price
+
+- **Where:** ray2, laptop and phone
+- **Why by hand:** a screen while it loads
+- **Do:** Sign up with a new `+N` address and watch the card step from the moment it opens.
+- **You should see:** Grey placeholder lines until the real numbers come: $0 today, the 14-day trial, $90.30. Never "Today $129, your first month". No sideways scrollbar at the bottom.
+- **Claude ran it (not a tick):** 28 Nov in Chrome: the real numbers within about 3 s, no $129 at any point; the page as wide as the window (no sideways scroll).
+- [ ] Checked
+
+#### 63. "Check your email" names your address
+
+- **Where:** ray2 (a new account's portal)
+- **Why by hand:** a screen; spec 03
+- **Do:** After the setup questions and the Trax intro, the "Check your email" window opens.
+- **You should see:** "We sent a 6-digit code to **your +N address**. 3 days left to finish this." The address is never missing.
+- **Claude ran it (not a tick):** 28 Nov on `hamza-final-check.portal.ray2`: the address shown in full.
+- [ ] Checked
+
+#### 64. The steps' numbers sit halfway down their cards on a phone
+
+- **Where:** a real iPhone, https://ray2.drive-247.com
+- **Why by hand:** a phone layout
+- **Do:** Scroll to "Your business, online in minutes".
+- **You should see:** Each number (1 to 4) halfway down the left side of its card, as on a laptop, with the line running from one number to the next.
 - [ ] Checked
 
 ### H. Phones and emails as received

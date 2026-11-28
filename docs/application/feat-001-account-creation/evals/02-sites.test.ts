@@ -56,14 +56,14 @@ describe("02.9 a returning signup opens the portal of the site it came back on",
     ["https://ray2.drive-247.com", "https://acme.portal.ray2.drive-247.com"],
     ["https://ray3.drive-247.com", "https://acme.portal.ray3.drive-247.com"],
     ["http://localhost:4003", "http://acme.portal.localhost:4002"],
-  ])("from %s → %s, whatever was saved", (origin, want) => {
+  ])("02.9 #1 from %s → %s, whatever was saved", (origin, want) => {
     expect(portalUrlForReturn(origin, "acme", savedRay3, fallback)).toBe(want);
   });
-  it("from a site that is not ours, the saved address stands", () => {
+  it("02.9 #2 from a site that is not ours, the saved address stands", () => {
     expect(portalUrlForReturn("https://evil.example", "acme", savedRay3, fallback)).toBe(savedRay3);
     expect(portalUrlForReturn(null, "acme", undefined, fallback)).toBe("https://acme.portal.drive-247.com");
   });
-  it("a saved sign-in link is kept only when the portal address did not change", () => {
+  it("02.9 #3 a saved sign-in link is kept only when the portal address did not change", () => {
     expect(signInUrlFor("LINK", savedRay3, savedRay3)).toBe("LINK");
     expect(signInUrlFor("LINK", savedRay3, "https://acme.portal.ray2.drive-247.com")).toBeNull();
     expect(signInUrlFor(null, savedRay3, savedRay3)).toBeNull();

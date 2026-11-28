@@ -1,8 +1,8 @@
 # Eval results · feat-001-account-creation
 
-**FAIL** · 55/57 statements proved · 98 checks · 2026-11-27 18:12 UTC
+**FAIL** · 61/62 statements proved · 123 checks · 2026-11-28 18:37 UTC
 
-Run on staging by `npm run eval -- feat-001`, at commit `cce716d7` on `hamza/feat-001/account-creation` (with uncommitted changes).
+Run on staging by `npm run eval -- feat-001`, at commit `8d18d7a7` on `hamza/feat-001/account-creation` (with uncommitted changes).
 This file is written by the command. Do not edit it by hand.
 
 | Statement | Result | Checks | Eval |
@@ -14,11 +14,15 @@ This file is written by the command. Do not edit it by hand.
 | 01.6 | pass | 1 | `01-signup-steps.mjs` |
 | 01.10 | pass | 1 | `01-signup-steps.mjs` |
 | 01.13 | pass | 1 | `01-signup-steps.mjs` |
+| 01.14 | pass | 6 | `02-sites.test.ts` |
 | 02.1 | pass | 1 | `02-landing-in-the-portal.mjs` |
 | 02.3 | pass | 1 | `02-landing-in-the-portal.mjs` |
+| 02.7 | pass | 8 | `02-sites.test.ts` |
+| 02.8 | pass | 8 | `02-sites.test.ts` |
+| 02.9 | pass | 5 | `02-sites.test.ts` |
 | 03.1 | pass | 1 | `03-verify-and-password-window.mjs` |
 | 03.2 | pass | 1 | `03-verify-and-password-window.mjs` |
-| 03.4 | FAIL | 1 | `03-verify-and-password-window.mjs` |
+| 03.4 | pass | 1 | `03-verify-and-password-window.mjs` |
 | 03.5 | pass | 1 | `03-verify-and-password-window.mjs` |
 | 03.6 | pass | 1 | `03-verify-and-password-window.mjs` |
 | 03.7 | pass | 1 | `03-verify-and-password-window.mjs` |
@@ -56,10 +60,11 @@ This file is written by the command. Do not edit it by hand.
 | 08.7 | pass | 3 | `08-prices-trials-and-promo-codes.test.ts` |
 | 08.8 | pass | 1 | `08-prices-trials-and-promo-codes.mjs` |
 | 08.12 | pass | 1 | `08-prices-trials-and-promo-codes.mjs` |
-| 08.13 | FAIL | 6 | `08-prices-trials-and-promo-codes.test.ts` |
+| 08.13 | FAIL | 3 | `08-prices-trials-and-promo-codes.test.ts` |
 | 08.14 | pass | 1 | `08-prices-trials-and-promo-codes.test.ts` |
 | 08.15 | pass | 2 | `08-prices-trials-and-promo-codes.test.ts` |
 | 08.18 | pass | 10 | `08-prices-trials-and-promo-codes.test.ts` |
+| 08.19 | pass | 1 | `08-prices-trials-and-promo-codes.test.ts` |
 | 09.1 | pass | 1 | `09-signups-list.mjs` |
 | 09.2 | pass | 1 | `09-signups-list.mjs` |
 | 09.3 | pass | 1 | `09-signups-list.mjs` |
@@ -67,5 +72,4 @@ This file is written by the command. Do not edit it by hand.
 
 ## What failed
 
-- **03.4** The right code clears the email flag and records when (`03-verify-and-password-window.mjs`): the right code was refused: {"ok":false,"code":"OTP_INVALID","error":"That code is not right. 4 tries left.","attemptsRemaining":4}
-- **08.13** #all every trial from 0 to 90 days gets exactly 3 discounted bills (`08-prices-trials-and-promo-codes.test.ts`): AssertionError: 2027-01-31 + 89 days: expected [ '2027-04-30', '2027-05-30', …(2) ] to deeply equal [ '2027-04-30', '2027-05-30', …(1) ]
+- **08.13** #all every trial from 0 to 29 days, every signup day, gets exactly 3 discounted bills (`08-prices-trials-and-promo-codes.test.ts`): AssertionError: 2027-11-30 + 29 days: expected [ '2027-12-29', '2028-01-29', …(2) ] to deeply equal [ '2027-12-29', '2028-01-29', …(1) ]

@@ -49,7 +49,10 @@ touch this math; this spec records it so it can be proved.
   the month's last day (rows 14, 15).
 - 08.15 A fixed discount takes whole dollars off and never takes a bill below $0.00 (rows 17, 18).
 - 08.17 *(Decided by Ghulam in review 1, 28 Nov 2026: no signup plan has a trial of 30 days or
-  more, 08.19. The sweep now covers trials of 0 to 29 days and passes.)* A coupon counted from signup cannot give exactly 3
+  more, 08.19. The sweep now covers trials of 0 to 29 days. It still fails on 20 of 87,660
+  combinations: a 28- or 29-day trial with a signup on 29 or 30 November gets a 4th discounted bill
+  (run 28 Nov 2026). A cap of 27 days clears them all. Open for Ghulam: cap at 27, or accept these 20.
+  Today's plans have 14-day trials, which are not among them.)* A coupon counted from signup cannot give exactly 3
   discounted bills for every case: a signup on the 29th–31st with a trial of 30 days or more can
   get a 4th (44 of 99,645 signup-day × trial combinations, none with today's 14-day trials). The
   sweep test in the eval stays strict and fails on these until it is decided: either no plan has
@@ -58,6 +61,11 @@ touch this math; this spec records it so it can be proved.
   with "A signup trial must be under 30 days (1 to 29)." on the form, and `manage-signup-plans`
   (`set-trial`) refuses it too with the same words and `VALIDATION_FAILED`, so nothing can save
   it. (Review 1, 28 Nov 2026.)
+- 08.20 During a free trial the portal never shows the list price as the first charge. The trial
+  banner names the amount Stripe will actually take on the first bill (its upcoming invoice, so BF30
+  shows $90.30, not $129), and names no amount while that is loading; only if Stripe cannot answer
+  does it fall back to the plan's price. The "free trial is on" window says nothing has been charged
+  and shows the first payment's date, not an amount. (28 Nov 2026, found testing review 1.)
 - 08.16 A bill dated on the coupon's end date is not discounted. (This is how Stripe ends a
   repeating coupon; the QA report checks it on a Stripe test subscription.)
 
@@ -114,6 +122,7 @@ a calculator against the card step, the Stripe test dashboard and the invoice.
 | 08.16 | QA report (only a real Stripe subscription shows where the coupon stops) |
 | 08.19 (row 20) | `evals/08-prices-trials-and-promo-codes.mjs` (the function refuses 30) and `08-prices-trials-and-promo-codes.test.ts` (the form refuses 30, accepts 29); QA report (the form on screen) |
 | 08.2, 08.3, 08.4, 08.8, 08.9, 08.10, 08.11, 08.12 | `evals/08-prices-trials-and-promo-codes.mjs` (staging, Stripe test mode) |
+| 08.20 | QA report (the banner and the window on a new account's portal; the amount comes from Stripe's upcoming invoice via `get-subscription-details`) |
 | Rows 2–5, 9 on the screen and invoice | QA report |
 
 ## Not in this spec

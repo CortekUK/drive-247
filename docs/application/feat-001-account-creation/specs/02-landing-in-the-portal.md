@@ -28,6 +28,12 @@ password.
 - 02.8 A signup from any other address (not on the list, or the right host on the wrong scheme) gets
   the portal from `PORTAL_ROOT_DOMAIN`, as before review 1. An address the browser sends is never
   used unless it is on the list.
+- 02.9 Someone coming back to a signup whose company already exists (a second tab, a retry, a
+  Google account that signed up before) gets the portal of the site they came back on, by the same
+  list, not the address saved on the first run: a company set up from ray3 and reopened from ray2
+  opens on `{slug}.portal.ray2.drive-247.com`. A saved one-time link that points at the old address is
+  dropped. From an address not on the list, the saved address stands. Such a Google account is not
+  asked to name a company again; it goes straight to the one it has (found on ray2, 28 Nov).
 
 ## Worked examples
 
@@ -57,7 +63,7 @@ returned to the session that owns the company.
 | Statement | Proved by |
 |---|---|
 | 02.1, 02.3 | `evals/02-landing-in-the-portal.mjs` |
-| 02.7, 02.8 | `evals/02-sites.test.ts` (Vitest, the fixed list itself) and the QA report (a signup on ray2 lands on portal.ray2) |
+| 02.7, 02.8, 02.9 | `evals/02-sites.test.ts` (Vitest, the fixed list itself) and the QA report (a signup on ray2 lands on portal.ray2; a returning Google signup on ray2 opens portal.ray2) |
 | 02.2, 02.4, 02.5, 02.6 | QA report (crosses two sites in a browser) |
 
 ## Not in this spec
