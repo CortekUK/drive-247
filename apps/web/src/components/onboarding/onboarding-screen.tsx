@@ -668,7 +668,9 @@ export function OnboardingScreen() {
               />
               {/* Centred: the progress in the middle, the arrows still in the corner. */}
               <div aria-hidden className="max-sm:hidden" />
-              <div className="flex flex-col gap-2 sm:items-center">
+              {/* Phones: a row of its own, centred, at the very bottom, as on a
+                  laptop (iPhone review, 29 Nov); any footer action sits above it. */}
+              <div className="flex flex-col gap-2 items-center max-sm:order-last max-sm:basis-full">
                 <StepLines
                   total={PROGRESS_LABELS.length}
                   current={progressIndex}

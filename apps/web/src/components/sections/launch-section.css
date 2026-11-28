@@ -203,15 +203,12 @@
    * the desktop line crossing the cards, turned on its side.
    */
   .ls-step { padding-left: 50px; }
-  /* Halfway down its card, as on desktop (iPhone review, 28 Nov). */
-  .ls-step-no { top: 50%; left: 0; translate: 0 -50%; }
-  /* The rail runs from this number to the next one, also halfway down its card
-     (the cards are close in height, so 50% of this one stands in for the next). */
+  .ls-step-no { top: 0; left: 0; }
   .ls-step::before {
     content: "";
     position: absolute;
-    top: calc(50% + 22px);
-    bottom: calc(-50% - 2px);
+    top: 40px;
+    bottom: -16px;
     left: 17px;
     width: 2px;
     border-radius: 2px;
@@ -220,8 +217,8 @@
   .ls-step::after {
     content: "";
     position: absolute;
-    top: calc(50% + 22px);
-    bottom: calc(-50% - 2px);
+    top: 40px;
+    bottom: -16px;
     left: 17px;
     width: 2px;
     border-radius: 2px;
