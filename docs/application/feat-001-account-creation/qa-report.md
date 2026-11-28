@@ -577,12 +577,12 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Claude ran it (not a tick):** 28 Nov on `hamza-final-check.portal.ray2`: the address shown in full.
 - [ ] Checked
 
-#### 64. The steps' numbers sit halfway down their cards on a phone
+#### 64. The signup step indicator is centred on a phone
 
-- **Where:** a real iPhone, https://ray2.drive-247.com
-- **Why by hand:** a phone layout
-- **Do:** Scroll to "Your business, online in minutes".
-- **You should see:** Each number (1 to 4) halfway down the left side of its card, as on a laptop, with the line running from one number to the next.
+- **Where:** a real iPhone, https://ray2.drive-247.com → Start free trial
+- **Why by hand:** a phone layout (iPhone review, 29 Nov)
+- **Do:** Go through the signup steps to the card step, looking at the three short bars at the bottom.
+- **You should see:** The three bars centred at the bottom of the screen, as on a laptop, on every step. Not at the bottom left.
 - [ ] Checked
 
 ### H. Phones and emails as received
