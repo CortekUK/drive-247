@@ -85,6 +85,8 @@ This is part 1. It covers the portal's Customers tab, the customer's phone, the 
 
 21. **A company with no active or trial subscription presses Verify.** The standard check works as usual. The premium checks are greyed with "Subscribe to use premium checks".
 
+22. **A renter books online and checks their licence on the booking site.** After paying, the renter lands on the documents page. For Northwind, step 1 is now "Check my licence": one button takes them to the same check page (company, consent, Didit) and back to the booking with "Back to your booking". The step shows as done once the check comes back Verified or Needs a look; a failed check shows "Check my licence again". Only the standard check runs here; premium checks are a staff decision. Every other company keeps today's photo step.
+
 ### The rules
 
 - **Statuses**, the same everywhere in the portal: Not verified, Link sent, In progress, Verified, Needs a look, Failed, Expired. A customer's status is the status of their latest check.
@@ -113,7 +115,7 @@ This is part 1. It covers the portal's Customers tab, the customer's phone, the 
 
 ### What it does not do
 
-- It does not change the ID check on the booking site, the invite registration, a customer's own portal, or secondary drivers. They keep today's check.
+- It does not change the ID check on the invite registration, a customer's own portal, or secondary drivers. They keep today's check. (The booking site's documents page does use the new check for Northwind: story 22.)
 - It does not change any company other than Northwind in part 1.
 - It does not ask a company to sign up with Didit or RentID, connect an account or enter a key. Ever.
 - It does not run the driving record or criminal record for real customers until our team switches them on.

@@ -1,10 +1,10 @@
 # QA report · feat-003 · Driver verification, part 1
 
-**Checked by:** Haris · **Status:** 0 of 24 checked · **Evals:** see `evals/RESULTS.md`
+**Checked by:** Haris · **Status:** 0 of 25 checked · **Evals:** see `evals/RESULTS.md`
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | Portal https://northwind.portal.ray1.drive-247.com · Booking https://northwind.ray1.drive-247.com | 0 of 20 |
+| 1. Full check | Portal https://northwind.portal.ray1.drive-247.com · Booking https://northwind.ray1.drive-247.com | 0 of 21 |
 | 2. Staging look | https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live | 0 of 2 |
 
@@ -201,6 +201,17 @@ for real, and cost nothing. Stripe is in **test mode**: card `4242 4242 4242 424
 - **Why by hand:** the number this module is meant to move.
 - **Do:** on staging, count checks started and checks finished over the QA week; compare with today's
   production figure (189 of 537 never finished in 90 days).
+- [ ] Checked
+
+### 20b. A renter verifies on the booking site, after paying
+
+- **Why by hand:** PRD story 22; spec 06.24 (the round trip on a phone).
+- **Do:** 1. On your phone, book a car on https://northwind.ray1.drive-247.com and pay with `4242 4242 4242 4242`.
+  2. On "Your payment has gone through", step 1 says **Check my licence**: press it. 3. Do the check (consent, Didit,
+  your own licence and selfie). 4. Press **Back to your booking**.
+- **You should see:** back on the documents page, step 1 shows as done (or "Check my licence again" if it failed);
+  step 2 (insurance) works as before and the button only sends the insurance. In the portal the customer shows the
+  result, and the customer's page says "Started by the renter on the booking site".
 - [ ] Checked
 
 ## Part 2 · Staging look (during the relay)

@@ -52,11 +52,31 @@ function Shell({ model, children }: { model: PageModel | null; children: React.R
   );
 }
 
-function Message({ title, body }: { title: string; body: string }) {
+/** A booking documents page on this same site, kept across the trip to Didit (feat-003 booking site). */
+function useReturnPath(token: string, fromUrl: string | null): string | null {
+  const [path, setPath] = useState<string | null>(null);
+  useEffect(() => {
+    const ok = (p: string | null) => !!p && /^\/booking\/documents\/[A-Za-z0-9-]+(\?.*)?$/.test(p);
+    const key = `d247-id-return-${token}`;
+    try {
+      if (ok(fromUrl)) { sessionStorage.setItem(key, fromUrl!); setPath(fromUrl); return; }
+      const saved = sessionStorage.getItem(key);
+      if (ok(saved)) setPath(saved);
+    } catch { if (ok(fromUrl)) setPath(fromUrl); }
+  }, [token, fromUrl]);
+  return path;
+}
+
+function Message({ title, body, back }: { title: string; body: string; back?: string | null }) {
   return (
     <section className="rounded-2xl border p-5">
       <h1 className="text-xl font-semibold">{title}</h1>
       <p className="mt-2 text-muted-foreground">{body}</p>
+      {back && (
+        <a href={back} className="mt-4 inline-flex rounded-xl bg-foreground px-4 py-2.5 text-sm font-medium text-background">
+          Back to your booking
+        </a>
+      )}
     </section>
   );
 }
@@ -66,6 +86,7 @@ export default function VerifyIdPage() {
   const token = params?.token ?? '';
   const search = useSearchParams();
   const done = search?.get('done') === '1';
+  const back = useReturnPath(token, search?.get('return') ?? null);
   const [model, setModel] = useState<PageModel | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [agree, setAgree] = useState(false);
@@ -128,10 +149,10 @@ export default function VerifyIdPage() {
   const company = model.company.name;
   if (model.state === 'replaced') return <Shell model={model}><Message title="This link was replaced" body={`Please use the newest link ${company} sent you.`} /></Shell>;
   if (model.state === 'ended') return <Shell model={model}><Message title="This link has ended" body={`Ask ${company} for a new one.`} /></Shell>;
-  if (model.state === 'verified') return <Shell model={model}><Message title="You are verified" body={`Thank you. ${company} has your result.`} /></Shell>;
-  if (model.state === 'needs_review') return <Shell model={model}><Message title="Thank you, you are done" body={`${company} will look at your check and be in touch if they need anything.`} /></Shell>;
-  if (model.state === 'failed') return <Shell model={model}><Message title="I could not verify you" body={`${company} will be in touch.`} /></Shell>;
-  if (done) return <Shell model={model}><Message title="Thank you, you are done" body="I am checking your licence now. You can close this page." /></Shell>;
+  if (model.state === 'verified') return <Shell model={model}><Message title="You are verified" body={`Thank you. ${company} has your result.`} back={back} /></Shell>;
+  if (model.state === 'needs_review') return <Shell model={model}><Message title="Thank you, you are done" body={`${company} will look at your check and be in touch if they need anything.`} back={back} /></Shell>;
+  if (model.state === 'failed') return <Shell model={model}><Message title="I could not verify you" body={back ? 'Go back to your booking to try again.' : `${company} will be in touch.`} back={back} /></Shell>;
+  if (done) return <Shell model={model}><Message title="Thank you, you are done" body={back ? 'I am checking your licence now. Go back to your booking for the next step.' : 'I am checking your licence now. You can close this page.'} back={back} /></Shell>;
 
   if (onLaptop && !continueHere) {
     const here = typeof window !== 'undefined' ? window.location.href : '';

@@ -30,6 +30,10 @@ spec 07.
 - **06.18** Every page fits a 360-pixel-wide phone without sideways scrolling, in light and dark.
 - **06.19** The words on these pages are said by Trax, in the first person, with no emojis.
 - **06.20** `verification-v2-link` accepts at most 30 requests per token per 10 minutes; more get 429.
+- **06.21** Booking site (Northwind only): `booking-documents-link` `open` returns `verificationV2: { enabled, status }`; `enabled` is true only for a company with the module switched on, and false for every other company, whose page keeps the photo step.
+- **06.22** `booking-documents-link` action `start-verification-v2` starts a standard-check-only session for the rental's customer (no staff member, `source: booking_site`) and returns the `/id/<token>` link on the booking site the renter is on; a second press while it is open returns the same link. Another company is refused with 403 `not_enabled`.
+- **06.23** With the module on, the documents page's identity step counts as done (`identityStatus: submitted`) when the customer's check is Verified or Needs a look, and as "try again" (`rejected`) when it Failed.
+- **06.24** The `/id` page shows "Back to your booking" only for a `/booking/documents/<token>` address on the same site, kept across the trip to Didit.
 
 ## Worked examples
 
@@ -71,6 +75,8 @@ data (06.3, 06.7). The token is unguessable (spec 01.12) and stops working when 
 | Statement | Proved by |
 |---|---|
 | 06.2 to 06.7, 06.11, 06.12, 06.13, 06.16, 06.20 | `evals/06-link-and-renter-pages.mjs` (calls `verification-v2-link` like the page does) |
+| 06.21 to 06.23 | `evals/06-booking-site.mjs` |
+| 06.24 | QA report (the button on a real phone) |
 | 06.1, 06.8 to 06.10, 06.14, 06.15, 06.17 to 06.19 | QA report (on a real iPhone and Android phone, and a laptop) |
 
 ## Not in this spec

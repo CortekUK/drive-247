@@ -120,7 +120,7 @@ export const RESULT_LABEL: Record<string, string> = {
 export function momentText(e: { kind: string; detail: Record<string, unknown> }): string {
   const to = typeof e.detail?.to === "string" ? ` to ${e.detail.to}` : "";
   switch (e.kind) {
-    case "session_created": return "Check made";
+    case "session_created": return e.detail?.source === "booking_site" ? "Started by the renter on the booking site" : "Check made";
     case "link_emailed": return `Link emailed${to}`;
     case "link_texted": return `Link texted${to}`;
     case "link_copied": return "Link copied";

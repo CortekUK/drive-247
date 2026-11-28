@@ -34,6 +34,8 @@ export function useDocumentsErrand(session: BookingDocumentsSession) {
   const [insuranceSent, setInsuranceSent] = useState(false);
 
   const identityDone = identitySent || session.identityStatus === 'submitted';
+  /* feat-003 (Northwind only): identity is the Didit check, done on its own page, not sent by this button. */
+  const viaDidit = session.verificationV2?.enabled === true;
   const insuranceDone = insuranceSent || session.documentsStatus === 'submitted';
 
   /* What each panel says about itself, pushed up. */
@@ -76,12 +78,12 @@ export function useDocumentsErrand(session: BookingDocumentsSession) {
     "Present" is two facts joined by OR: the server has already filed it, or
     the customer has chosen it here.
   */
-  const identityPresent = identityDone || identityReady;
+  const identityPresent = identityDone || identityReady || viaDidit;
   const insurancePresent = insuranceDone || insuranceReady;
   const canSend = identityPresent && insurancePresent && !sending;
 
   const missing: string[] = [
-    ...(identityDone ? [] : identityMissing),
+    ...(identityDone || viaDidit ? [] : identityMissing),
     ...(insurancePresent ? [] : ['your insurance document']),
   ];
 
@@ -98,7 +100,7 @@ export function useDocumentsErrand(session: BookingDocumentsSession) {
         const ok = (await insuranceRef.current?.submit()) ?? false;
         if (!ok) allWell = false;
       }
-      if (!identityDone) {
+      if (!identityDone && !viaDidit) {
         const ok = (await identityRef.current?.submit()) ?? false;
         if (!ok) allWell = false;
       }
@@ -113,7 +115,7 @@ export function useDocumentsErrand(session: BookingDocumentsSession) {
     } finally {
       setSending(false);
     }
-  }, [identityDone, insuranceDone]);
+  }, [identityDone, insuranceDone, viaDidit]);
 
   return {
     identityDone,

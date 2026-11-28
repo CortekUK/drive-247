@@ -59,6 +59,7 @@ import { cn } from '@nw/lib/utils';
 import { LoadingScreen, NoticeScreen, ProblemBox, StepCard } from './documents-shared';
 import { IdentityCapture, IdentityReceivedPanel } from './identity-capture';
 import { InsuranceUpload } from './insurance-upload';
+import { DiditIdentityStep } from './didit-identity-step';
 
 /** The page's reading column: narrower than the site's, one task at a time. */
 const COLUMN = 'max-w-[760px]';
@@ -244,6 +245,8 @@ function ReadyScreen({
           >
             <IdentityReceivedPanel operator={operator} />
           </StepCard>
+        ) : session.verificationV2?.enabled ? (
+          <DiditIdentityStep token={token} session={session} stepLabel={STEP_LABEL.identity} />
         ) : (
           <IdentityCapture
             ref={identityRef}
