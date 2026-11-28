@@ -352,6 +352,11 @@ export interface TourStep {
    */
   span?: readonly string[];
   /**
+   * Place the card beside the anchor alone, not beside the anchor and its
+   * `span` together. The span is still kept clear of the veil.
+   */
+  cardBesideAnchor?: boolean;
+  /**
    * Words that depend on the company's state, worked out when the card is
    * drawn (so a read that lands mid-tour is still used). Wins over `body`;
    * keep `body` as the version a reader of this file sees.
@@ -435,8 +440,6 @@ const CALL_CARD = '[data-tour="onboarding-call"]';
 /** The Trax panel, open. */
 const TRAX_PANEL = 'aside[data-slot="trax-panel"][data-state="open"]';
 
-/** The heading of the Website side's home page. */
-const SITE_HEADING = '[data-tour="cms-heading"]';
 
 /**
  * Every stop in the middle of the tour shares these: it lives on the
@@ -531,12 +534,14 @@ export const FIRST_RENTAL_TOUR: readonly TourStep[] = [
     body: 'Ask me how to do something, or anything about your business: who owes you, which vehicle is free, what to do next. Press Help whenever you need me.',
     // Opened beside the card, so they see me rather than read about me.
     opens: { trigger: [TRAX_HELP], dialog: TRAX_PANEL },
-    // The card points at the Help button, so they know where I live; the
-    // panel stays open beside it.
+    // The card points at the Help button, so they know where I live, and sits
+    // under it, over the empty top of the open panel (Ghulam, 28 Nov).
     anchors: [TRAX_HELP],
-    // Kept clear with it, so the card sits left of the panel, not on it.
+    // Kept clear with it, so the panel is not dimmed; the card is placed by
+    // the Help button alone.
     span: [TRAX_PANEL],
-    side: 'left',
+    cardBesideAnchor: true,
+    side: 'bottom',
     centerOnMobile: false,
     centerIfMissing: false,
     // Typing a question into the panel is not leaving the tour.
@@ -552,11 +557,15 @@ export const FIRST_RENTAL_TOUR: readonly TourStep[] = [
     body: 'This is the Website side. Customers book and pay on your site, and here you change its pages, words, photos and colours yourself. Next brings you back.',
     // The one stop off the dashboard: the Website side, opened.
     route: '/cms',
-    anchors: [SITE_HEADING],
-    side: 'bottom',
+    // The Portal / Website switch, so they see there are two sides (Ghulam, 28 Nov).
+    anchors: [WEBSITE_SWITCH],
+    side: 'right',
     centerOnMobile: false,
+    // On a phone the switch is in the menu.
+    menuOnMobile: true,
     pauseOnAnchorClick: false,
-    detail: (ctx) => (ctx.bookingUrl ? ctx.bookingUrl.replace(/^https?:\/\//, '') : null),
+    // The booking site's address, shown as a link that opens it.
+    detail: (ctx) => ctx.bookingUrl || null,
   },
 
   // ── 7. The onboarding call ─────────────────────────────────────────────
