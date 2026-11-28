@@ -361,7 +361,7 @@ async function usage(sb: Sb, c: Caller, body: any) {
   const from = typeof body.periodStart === "string" ? body.periodStart : new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
   const to = typeof body.periodEnd === "string" ? body.periodEnd : new Date().toISOString();
   const { data: checks } = await sb.from("verification_session_checks")
-    .select("id, service_key, result, finished_at, verification_sessions!inner(customer_id, customers(name))")
+    .select("id, service_key, result, finished_at, verification_sessions!inner(customer_id, customers!verification_sessions_customer_id_fkey(name))")
     .eq("tenant_id", c.tenantId).gte("finished_at", from).lt("finished_at", to).in("result", ["pass", "fail", "could_not_check"])
     .order("finished_at", { ascending: false });
   const { data: charges } = await sb.from("verification_charges")

@@ -82,7 +82,7 @@ async function sameFaceNames(sb: Sb, decision: any, tenantId: string, customerId
     .filter((v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v));
   if (!ids.length) return [];
   const { data } = await sb.from("verification_sessions")
-    .select("customer_id, customers(name)").in("id", ids).eq("tenant_id", tenantId).neq("customer_id", customerId);
+    .select("customer_id, customers!verification_sessions_customer_id_fkey(name)").in("id", ids).eq("tenant_id", tenantId).neq("customer_id", customerId);
   return [...new Set((data ?? []).map((r: any) => r.customers?.name).filter(Boolean))] as string[];
 }
 

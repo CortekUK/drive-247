@@ -26,7 +26,7 @@ function shortDay(iso: string): string {
  */
 export async function createCharge(sb: Sb, checkId: string): Promise<string | null> {
   const { data: check } = await sb.from("verification_session_checks")
-    .select("id, session_id, tenant_id, service_key, provider_cost_cents, margin_cents, verification_sessions(customer_id, customers(name, license_state))")
+    .select("id, session_id, tenant_id, service_key, provider_cost_cents, margin_cents, verification_sessions(customer_id, customers!verification_sessions_customer_id_fkey(name, license_state))")
     .eq("id", checkId).single();
   if (!check || check.service_key === "standard") return null;
   const session: any = (check as any).verification_sessions;
