@@ -52,7 +52,7 @@ export function useTrialCountdownBanner(): AppBanner[] {
 
   // The first charge as Stripe will make it, discounts included (BF30 makes
   // $129 into $90.30). The row's `amount` is only the list price.
-  const { data: nextInvoice } = useQuery({
+  const { data: nextInvoice, isLoading: invoicePending } = useQuery({
     queryKey: ["trial-next-invoice", tenant?.id, subscription?.stripe_subscription_id],
     enabled: !!tenant?.id && isTrialing && !!subscription?.stripe_subscription_id,
     staleTime: 10 * 60 * 1000,
@@ -71,15 +71,20 @@ export function useTrialCountdownBanner(): AppBanner[] {
     const left = trialDaysRemaining;
     const leftText = left <= 0 ? "ends today" : `${left} ${left === 1 ? "day" : "days"} left`;
     const endsOn = day(subscription.trial_end);
+    // Until Stripe answers, no amount: the list price showed for a few seconds
+    // ("$129") before the real first charge ("$90.30") replaced it. If Stripe
+    // cannot answer, the list price is the fallback.
     const price = nextInvoice
       ? money(nextInvoice.amount_due, nextInvoice.currency)
-      : money(subscription.amount, subscription.currency);
+      : invoicePending
+        ? null
+        : money(subscription.amount, subscription.currency);
     const cancelling =
       !!subscription.cancel_at && new Date(subscription.cancel_at).getTime() > Date.now();
 
     const consequence = cancelling
       ? `Your plan is cancelled — access ends ${endsOn ?? "when the trial ends"} and you won't be charged.`
-      : `Your card will be charged ${price ?? "your plan price"}${endsOn ? ` on ${endsOn}` : " when the trial ends"} unless you cancel before then.`;
+      : `Your card will be charged${price ? ` ${price}` : ""}${endsOn ? ` on ${endsOn}` : " when the trial ends"} unless you cancel before then.`;
 
     return [
       {
@@ -103,5 +108,5 @@ export function useTrialCountdownBanner(): AppBanner[] {
         dismissal: { fingerprint: fingerprint("trial", subscription.trial_end.slice(0, 10), left) },
       },
     ];
-  }, [isTrialing, trialDaysRemaining, subscription?.trial_end, subscription?.amount, subscription?.currency, subscription?.cancel_at, nextInvoice]);
+  }, [isTrialing, trialDaysRemaining, subscription?.trial_end, subscription?.amount, subscription?.currency, subscription?.cancel_at, nextInvoice, invoicePending]);
 }
