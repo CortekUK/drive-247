@@ -83,7 +83,7 @@ BEGIN
   SELECT count(*) INTO used
   FROM promo_code_redemptions r
   JOIN platform_promo_codes c ON c.id = r.promo_code_id
-  WHERE c.code = p_code AND c.kind = p_kind;
+  WHERE c.code = p_code AND c.kind::text = p_kind;
 
   used := used + (
     SELECT count(*) FROM platform_promo_holds h
