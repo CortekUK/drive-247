@@ -1000,7 +1000,7 @@ function TourLayer({
                   </Button>
                 ) : onDashboard ? (
                   <Button type="button" size="sm" onClick={onEnd}>
-                    Done
+                    Got it
                     <Check className="size-3.5" />
                   </Button>
                 ) : (

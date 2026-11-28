@@ -25,8 +25,8 @@
  * The counter counts the seven stops only ("2 of 7"); the hello and last
  * cards carry none. Words say "vehicle", never "car": a vehicle can be a van.
  *
- * The last card carries Connect Stripe while Stripe is missing (`actionsFor`),
- * and the Stripe and call stops follow the company's real state (`bodyFor`).
+ * The last card ends on one Got it button, and the Stripe and call stops
+ * follow the company's real state (`bodyFor`).
  *
  * The stops sit on the dashboard except the booking site, which opens the
  * Website side so the operator sees it. On a phone the sidebar is a sheet:
@@ -598,7 +598,6 @@ export const FIRST_RENTAL_TOUR: readonly TourStep[] = [
     title: 'Now have a look around',
     body: 'Do not worry, I am not leaving you hanging. Every tab has its own tour, so help is one button away wherever you are.',
     bodyFor: finaleBody,
-    actionsFor: finaleActions,
     // Wherever they are: the last card does not drag anyone back.
     route: null,
     anchors: [],
@@ -610,19 +609,13 @@ export const FIRST_RENTAL_TOUR: readonly TourStep[] = [
 
 /**
  * The last card's words. Stripe is the one must-do, so while it is missing
- * the card says so and carries the button.
+ * the card says so.
  */
 export function finaleBody(ctx: TourBuildContext): string {
   const base = 'Do not worry, I am not leaving you hanging. Every tab has its own tour, so help is one button away wherever you are.';
   const fs = ctx.firstSteps;
   if (fs && !fs.stripeConnected) return `${base} Before your first real rental, connect Stripe.`;
   return base;
-}
-
-/** The last card's buttons, first one primary. */
-export function finaleActions(ctx: TourBuildContext): readonly TourAction[] {
-  const fs = ctx.firstSteps;
-  return fs && !fs.stripeConnected ? [{ id: 'connect-stripe', label: 'Connect Stripe' }] : [];
 }
 
 /** `/settings?tab=branding` → `/settings`. */
