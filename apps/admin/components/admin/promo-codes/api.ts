@@ -90,6 +90,7 @@ export interface ProgramSettings {
   default_referee_duration_months: number | null;
   code_suffix_length: number;
   link_cookie_days: number;
+  leave_offer_code?: string | null;
 }
 
 /** Call an action; resolves to its JSON, or throws an Error with a readable message. */
@@ -140,4 +141,21 @@ export function tierFor(tiers: Tier[], active: number): Tier | null {
     if (t.min_active_referrals <= active && (!best || t.min_active_referrals > best.min_active_referrals)) best = t;
   }
   return best;
+}
+
+/** feat-002 · a campaign ("site offer" in code). */
+export interface Campaign {
+  id: string;
+  name: string;
+  promo_code: string;
+  starts_at: string;
+  ends_at: string;
+  banner_text: string;
+  headline: string;
+  fine_print: string;
+  leave_offer_code: string | null;
+  status: 'draft' | 'scheduled' | 'stopped';
+  stopped_at: string | null;
+  state: 'draft' | 'scheduled' | 'running' | 'ended';
+  signups: number;
 }
