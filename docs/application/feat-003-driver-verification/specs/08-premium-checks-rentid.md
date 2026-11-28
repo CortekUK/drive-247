@@ -31,6 +31,7 @@ cannot run. The charge is spec 09. Facts about RentID are from `provider-answers
 - **08.19** Staff can run a premium check again for a Verified customer without a new standard check: `verification-v2` action `run-premium` `{ customerId, service }`, for services that are `live`. It makes a new session with that check only, needs no renter action, and uses the details already verified. It follows the role and subscription rules of spec 03.
 - **08.20** The driving record and criminal record follow the same rules when switched on: the driving record by `motor-vehicle-reports` (async, same inputs as 08.5), the criminal record by `criminal-background-checks` (synchronous, `first_name`, `last_name`, `dob`, `reference_id` = our check id, no `webhook_url`).
 - **08.21** The RentID key is read only inside edge functions, never returned to a browser or logged.
+- **08.22** A licence status check RentID has not answered 24 hours after it was sent is set to `could_not_check` with "Could not check, try again" by the sweep, and is never charged. (Found on staging: RentID's sandbox leaves licence checks pending.)
 
 ## Worked examples
 

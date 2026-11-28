@@ -83,6 +83,14 @@ Deno.serve(async (req) => {
   for (const c of pendingPremium ?? []) {
     await safe(async () => {
       if (c.provider_ref) {
+        if (c.started_at && c.started_at < ago(24 * 3_600_000)) {
+          // RentID never answered in 24 hours: a check that did not finish, never charged (spec 08.10).
+          await sb.from("verification_session_checks")
+            .update({ result: "could_not_check", reason: "Could not check, try again", lines: [{ check: "premium", result: "could_not_check", reason: "RentID did not answer within 24 hours" }], finished_at: new Date().toISOString() })
+            .eq("id", c.id).eq("result", "pending");
+          done.premiumGivenUp++;
+          return;
+        }
         if (c.started_at && c.started_at < ago(2 * 60_000)) { await pollPremium(sb, c.id, c.provider_ref); done.premiumPolled++; }
         return;
       }
