@@ -121,6 +121,8 @@
 - **Why by hand:** spec 05.2.
 - **Do:** With Black Friday running (or a test campaign), sign up through a referral link.
 - **You should see:** The card step shows the campaign price, not the referral's. After Sync now, the referrer lists the new company.
+- **Note:** on staging the engine's 15-minute job is **switched off** (cron `referral-engine`, `active: false`), so nothing is recorded until someone presses Settings → "Run the referral engine now". The Settings page says it "also runs by itself every 15 minutes", which is not true on staging. "Sync now" on the referrer is not enough here: it scans only the referrer, and the credit is found on the new company's subscription.
+- **Claude ran it (not a tick):** 29 Nov on ray2 with `+33` through `?ref=NORTHWIND-7928`, Black Friday running: the card step gave BF30 ($0 today, 13 Dec / 13 Jan / 13 Feb at $90.30). After Settings → "Run the referral engine now": Northwind's view showed "Referred in total 1, Subscribed referrals 0" and "Hamza Referral Campaign · Self-serve signup · In free trial, not counted yet"; the referral row says "Joined during a campaign: the campaign's discount, referral credited.", referee discount not applied; the code use is BF30.
 - [ ] Checked
 
 ### 16. A typed code during a campaign is refused
