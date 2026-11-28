@@ -2,6 +2,8 @@
 
 **Checked by:** Hamza · **Status:** 5 of 66 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
+🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
+
 | Part | Where | Checked |
 |---|---|---|
 | 1. Full check | `ray2` only, never localhost | 5 of 66 |
