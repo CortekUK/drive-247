@@ -1,10 +1,10 @@
 # QA report · feat-002 · Promo codes, referrals and campaigns
 
-**Checked by:** Hamza · **Status:** 0 of 35 checked · **Evals:** 47/53 statements proved on staging (`evals/RESULTS.md`, 29 Nov). The 6 left: 5 need a Stripe test key (02.2, 02.3, 02.6, 03.8, 05.2), 05.4 waits for Black Friday to end (1 Dec, 04:59 UTC).
+**Checked by:** Hamza · **Status:** 0 of 36 checked · **Evals:** 47/53 statements proved on staging (`evals/RESULTS.md`, 29 Nov). The 6 left: 5 need a Stripe test key (02.2, 02.3, 02.6, 03.8, 05.2), 05.4 waits for Black Friday to end (1 Dec, 04:59 UTC).
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2.drive-247.com`, `admin.ray2.drive-247.com`, `northwind.portal.ray2.drive-247.com` | 0 of 31 |
+| 1. Full check | `ray2.drive-247.com`, `admin.ray2.drive-247.com`, `northwind.portal.ray2.drive-247.com` | 0 of 32 |
 | 2. Staging look | the staging sites, after the relay reaches staging | 0 of 2 |
 | 3. Production check | northwind, live | 0 of 2 |
 

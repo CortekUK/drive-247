@@ -13,7 +13,7 @@ Every number a discount puts on a bill: the price after a code, how many months 
 - **02.3** A fixed discount takes its dollars × 100 off, never more than the amount: a bill can be $0, never below.
 - **02.4** Several discounts apply one after the other, each on what is left. They are never added.
 - **02.5** The landing page, the card step's campaign box and the plan picker all compute prices with this module. The edge functions use the same file. There is no second copy.
-- **02.6** A "3 months" code covers exactly 3 paid bills for any free trial from 0 to 60 days, on any signup date. The coupon's months are counted on the calendar from the signup moment (`couponMonthsForPaidBills`).
+- **02.6** A "3 months" code covers exactly 3 paid bills for any signup free trial (0 to 27 days, the cap set by Ghulam on 29 Nov, feat-001 08.19), on every signup day. The coupon's months are counted on the calendar from the signup moment (`couponMonthsForPaidBills`).
 - **02.7** A "once" code with a trial covers the first paid bill only, never the $0 trial bill.
 - **02.8** A "forever" code is never stretched.
 - **02.9** Coupons already on subscriptions are not changed.

@@ -62,6 +62,13 @@ describe("7.3 trial length and the number of discounted bills (a 3-month code)",
       });
     }
   }
+  it("02.6 #every signup trial (0 to 27 days) on every day of 2027-2028 gets 3 paid bills", () => {
+    for (let t = Date.UTC(2027, 0, 1, 10); t < Date.UTC(2029, 0, 1); t += 86_400_000) {
+      for (let trial = 0; trial <= 27; trial++) {
+        expect(paidBillsCovered(t, trial, couponMonthsForPaidBills(t, trial, 3)), `${new Date(t).toISOString().slice(0, 10)} + ${trial}`).toBe(3);
+      }
+    }
+  });
   it("02.6 #suspicion 2: the old rule gave a 30-day trial from 1 Dec four bills", () => {
     const signup = Date.parse("2026-12-01T10:00:00Z");
     expect(paidBillsCovered(signup, 30, 3 + Math.floor(30 / 30))).toBe(4);

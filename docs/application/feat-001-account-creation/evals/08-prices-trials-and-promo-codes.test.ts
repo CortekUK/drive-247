@@ -52,7 +52,7 @@ describe("08 prices, trials and promo codes", () => {
     expect(need("discountedBillDates")("2026-11-26", 14, 3)).toEqual(["2026-12-10", "2027-01-10", "2027-02-10"]);
   });
 
-  // Row 9 (30-day trial) was withdrawn in review 1: a signup trial is under 30 days (08.19).
+  // Row 9 (30-day trial) was withdrawn in review 1: a signup trial is at most 27 days (08.19).
 
   it("08.5 #no-trial no trial: the first 3 bills from signup", () => {
     expect(need("discountedBillDates")("2026-11-26", 0, 3)).toEqual(["2026-11-26", "2026-12-26", "2027-01-26"]);
@@ -146,7 +146,7 @@ describe("08 prices, trials and promo codes", () => {
     expect(rules.normalizePromoCode(typed)).toBe(expected);
   });
 
-  // 08.19 (row 20): the Signup Plans form refuses a trial of 30 days or more.
+  // 08.19 (row 20): the Signup Plans form refuses a trial of 28 days or more.
   // The form's own parser lives in a React file the test runner cannot load, so its
   // rule is read from the source; the function's refusal is proved on staging (.mjs).
   it("08.19 #20 the form's limit is 27 days and 28 gets the decided message", () => {

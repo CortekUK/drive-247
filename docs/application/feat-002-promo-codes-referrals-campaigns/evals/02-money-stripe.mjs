@@ -83,15 +83,15 @@ statement("02.3", "A $150 fixed code on $129 makes a $0 bill and the next bill i
   equal(next[0], 12900, "next bill full price (nothing carried)");
 });
 
-statement("02.6", "A 30-day trial from 1 Dec with a '3 months' code gives exactly 3 discounted bills", async () => {
+statement("02.6", "A 14-day trial from 1 Dec with a '3 months' code gives exactly 3 discounted bills", async () => {
   const signup = "2026-12-01T12:00:00Z";
-  const months = couponMonthsForPaidBills ? couponMonthsForPaidBills(Date.parse(signup), 30, 3) : 3;
+  const months = couponMonthsForPaidBills ? couponMonthsForPaidBills(Date.parse(signup), 14, 3) : 3;
   equal(months, 3, "months from the module");
   const w = await world(signup);
   const coupon = await stripe("coupons", { percent_off: 30, duration: "repeating", duration_in_months: months });
   cleanup(() => stripe(`coupons/${coupon.id}`, {}, "DELETE"));
-  await stripe("subscriptions", { customer: w.customer.id, items: [{ price: w.price.id }], discounts: [{ coupon: coupon.id }], trial_period_days: 30 });
-  for (const step of ["2027-01-01T12:00:00Z", "2027-02-01T12:00:00Z", "2027-03-01T12:00:00Z", "2027-04-01T12:00:00Z"]) await advance(w.clock, step);
+  await stripe("subscriptions", { customer: w.customer.id, items: [{ price: w.price.id }], discounts: [{ coupon: coupon.id }], trial_period_days: 14 });
+  for (const step of ["2026-12-15T12:00:00Z", "2027-01-15T12:00:00Z", "2027-02-15T12:00:00Z", "2027-03-15T12:00:00Z"]) await advance(w.clock, step);
   const totals = await paidTotals(w.customer);
   equal(totals.slice(0, 4), [16030, 16030, 16030, 22900], "bills 1-4");
 });

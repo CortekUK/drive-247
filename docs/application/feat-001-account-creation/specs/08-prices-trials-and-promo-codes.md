@@ -93,8 +93,8 @@ Live staging plans (26 Nov 2026): Starter $129.00, Growth $229.00, Scale $349.00
 | 16 | ~~90-day trial, signup 26 Nov 2026~~ *withdrawn in review 1* | 4 + 31 + 31 + 24 = 90: 24 Feb 2027 | 24 Feb, 24 Mar, 24 Apr discounted; 24 May full price |
 | 17 | $20 off (fixed), Starter | $129.00 − $20.00 = $109.00 | $109.00 |
 | 18 | $200 off (fixed), Starter | $129.00 − $200.00 is below 0 | $0.00 |
-| 19 | 29-day trial (the most allowed), signup 31 Jan 2028 (leap year) | 31 Jan + 29 days: 0 left in Jan, 29 in Feb = 29 Feb | 29 Feb, 29 Mar, 29 Apr discounted; 29 May full price |
-| 20 | Trial of 30 days typed in Super admin | 30 is not under 30 | Refused: "A signup trial must be under 30 days (1 to 29)." |
+| 19 | 27-day trial (the most allowed), signup 31 Jan 2028 (leap year) | 31 Jan + 27 days = 27 Feb | 27 Feb, 27 Mar, 27 Apr discounted; 27 May full price |
+| 20 | Trial of 28 days typed in Super admin | 28 is more than 27 | Refused: "A signup trial must be 27 days or fewer (1 to 27)." |
 
 ## Database
 
@@ -120,7 +120,7 @@ a calculator against the card step, the Stripe test dashboard and the invoice.
 |---|---|
 | 08.1, 08.5, 08.6, 08.7, 08.13, 08.14, 08.15, 08.17 (rows 1–19) | `evals/08-prices-trials-and-promo-codes.test.ts` (Vitest) |
 | 08.16 | QA report (only a real Stripe subscription shows where the coupon stops) |
-| 08.19 (row 20) | `evals/08-prices-trials-and-promo-codes.mjs` (the function refuses 30) and `08-prices-trials-and-promo-codes.test.ts` (the form refuses 30, accepts 29); QA report (the form on screen) |
+| 08.19 (row 20) | `evals/08-prices-trials-and-promo-codes.mjs` (the function refuses 28) and `08-prices-trials-and-promo-codes.test.ts` (the form's limit is 27); QA report (the form on screen) |
 | 08.2, 08.3, 08.4, 08.8, 08.9, 08.10, 08.11, 08.12 | `evals/08-prices-trials-and-promo-codes.mjs` (staging, Stripe test mode) |
 | 08.20 | QA report (the banner and the window on a new account's portal; the amount comes from Stripe's upcoming invoice via `get-subscription-details`) |
 | Rows 2–5, 9 on the screen and invoice | QA report |

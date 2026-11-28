@@ -12,9 +12,9 @@ statement("08.2", "Each visible plan has one price in cents, the same in its Str
   }
 });
 
-statement("08.3", "Visible plans with a trial have a trial length of 1 to 90 days", async () => {
+statement("08.3", "Visible plans with a trial have a trial length of 1 to 27 days", async () => {
   const plans = await sql(`select plan_key, trial_days from signup_plans where is_visible and trial_days > 0`);
-  for (const p of plans) ok(p.trial_days >= 1 && p.trial_days <= 90, `${p.plan_key} trial ${p.trial_days}`);
+  for (const p of plans) ok(p.trial_days >= 1 && p.trial_days <= 27, `${p.plan_key} trial ${p.trial_days}`);
 });
 
 statement("08.8", "BF30 ends on 1 Dec 2026 04:59:59 UTC and is 30% for 3 months", async () => {
