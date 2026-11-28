@@ -118,14 +118,42 @@ function billingTimeline(
   }
   return [
     first,
-    {
-      when: day(1),
-      what: months === 2 ? "Second month, discount still on" : `Months 2 to ${months}, discount still on`,
-      cents: discounted,
-      wasCents: full,
-    },
+    ...laterDiscountedStops(months, day, discounted, full, "month"),
     { when: day(months), what: "Discount ends, full price every month", cents: full },
   ];
+}
+
+const ORDINALS = ["First", "Second", "Third", "Fourth"];
+
+/**
+ * The discounted bills after the first, one row each with its own date: a
+ * grouped "Payments 2 to 3" row under 12 Jan read as if 12 Feb was skipped
+ * (28 Nov). A long code (more than 4 discounted bills) keeps one grouped row,
+ * naming both its first and last dates, so the list stays short.
+ */
+function laterDiscountedStops(
+  months: number,
+  day: (n: number) => string,
+  cents: number,
+  wasCents: number,
+  noun: "payment" | "month",
+): BillingStop[] {
+  if (months <= 1) return [];
+  if (months <= ORDINALS.length) {
+    return Array.from({ length: months - 1 }, (_, i) => ({
+      when: day(i + 1),
+      what: `${ORDINALS[i + 1]} ${noun}, discount still on`,
+      cents,
+      wasCents,
+    }));
+  }
+  const plural = noun === "payment" ? "Payments" : "Months";
+  return [{
+    when: `${day(1)} to ${day(months - 1)}`,
+    what: `${plural} 2 to ${months}, discount still on`,
+    cents,
+    wasCents,
+  }];
 }
 
 /**
@@ -154,14 +182,7 @@ function trialTimeline(
   }
   const months = promo.duration === "repeating" ? Math.max(1, promo.durationMonths ?? 1) : 1;
   const stops: BillingStop[] = [today, { when: day(0), what: `First payment, with ${label}`, cents: discountedCents, wasCents: full }];
-  if (months > 1) {
-    stops.push({
-      when: day(1),
-      what: months === 2 ? "Second payment, discount still on" : `Payments 2 to ${months}, discount still on`,
-      cents: discountedCents,
-      wasCents: full,
-    });
-  }
+  stops.push(...laterDiscountedStops(months, day, discountedCents, full, "payment"));
   stops.push({ when: day(months), what: "Discount ends, full price every month", cents: full });
   return stops;
 }
