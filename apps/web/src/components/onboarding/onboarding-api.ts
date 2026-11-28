@@ -705,12 +705,14 @@ async function suggestFreeSlugs(
  * The user retries explicitly via `onRetryIntent`.
  */
 export function signupPaymentIntent(b: PaymentIntentRequest): Promise<PaymentIntentResponse> {
-  // Only a signup that carries (or carried) a promo code uses the promo-aware
-  // copy, so every other signup keeps running on the original function.
-  const promoAware = b.promoCode !== undefined;
+  // feat-002: ALWAYS the promo-aware function. A running campaign is applied
+  // by the server itself, so a signup that carries no code must still reach
+  // the function that knows about campaigns (the original one does not: it
+  // would charge the full price during Black Friday).
+  const promoAware = true;
   return callFunction<PaymentIntentResponse>(
-    promoAware ? "signup-payment-intent-v2" : "signup-payment-intent",
-    promoAware && b.promoCode ? { planId: b.planId, promoCode: b.promoCode } : { planId: b.planId },
+    "signup-payment-intent-v2",
+    b.promoCode ? { planId: b.planId, promoCode: b.promoCode } : { planId: b.planId },
     {
       auth: "session",
       timeoutMs: 30_000,

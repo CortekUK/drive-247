@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import type { PromoOffer } from "@/lib/promo-offer";
+import { functionsBase } from "@/lib/campaign";
 
 /**
  * Server-side: what a Drive247 promo / referral code gives, or null if it is
@@ -9,13 +10,13 @@ import type { PromoOffer } from "@/lib/promo-offer";
  * visitors rather than this server (every page render comes from our host).
  */
 export async function lookupPromoOffer(code: string, planKey?: string): Promise<PromoOffer | null> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const base = functionsBase();
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anon || !code) return null;
+  if (!base || !anon || !code) return null;
   try {
     const h = await headers();
     const ip = (h.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || h.get("x-real-ip") || "";
-    const res = await fetch(`${url}/functions/v1/promo-code-lookup`, {
+    const res = await fetch(`${base}/promo-code-lookup`, {
       method: "POST",
       headers: {
         apikey: anon,

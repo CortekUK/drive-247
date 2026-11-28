@@ -95,6 +95,20 @@ export interface ProgramSettings {
 
 /** Call an action; resolves to its JSON, or throws an Error with a readable message. */
 export async function promoApi<T = Record<string, unknown>>(action: string, body: Record<string, unknown> = {}): Promise<T> {
+  // Development builds only: a local runner serving this checkout's function
+  // against staging (NEXT_PUBLIC_PROMO_FUNCTIONS_URL). Production never does this.
+  const local = process.env.NODE_ENV === 'development' ? process.env.NEXT_PUBLIC_PROMO_FUNCTIONS_URL : '';
+  if (local) {
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch(`${local.replace(/\/+$/, '')}/admin-promo-codes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token ?? ''}` },
+      body: JSON.stringify({ action, ...body }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || (json && typeof json.error === 'string')) throw new Error(json?.error || `Request failed (${res.status})`);
+    return json as T;
+  }
   const { data, error } = await supabase.functions.invoke<T>('admin-promo-codes', { body: { action, ...body } });
   if (error) {
     let message = error.message || 'Something went wrong';

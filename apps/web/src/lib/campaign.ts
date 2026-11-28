@@ -60,13 +60,25 @@ export function parseOfferNow(value: unknown): string | null {
   return Number.isFinite(t) ? new Date(t).toISOString() : null;
 }
 
+/**
+ * Where the functions are. Development builds only: NEXT_PUBLIC_SIGNUP_FUNCTIONS_URL
+ * points at a local runner serving this checkout's functions against staging.
+ * Production builds always use the project's own functions.
+ */
+export function functionsBase(): string | null {
+  const local = process.env.NODE_ENV === "development" ? process.env.NEXT_PUBLIC_SIGNUP_FUNCTIONS_URL : "";
+  if (local) return local.replace(/\/+$/, "");
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  return url ? `${url}/functions/v1` : null;
+}
+
 /** Ask the function. Never throws: no answer is "no campaign". */
 export async function fetchCurrentOffer(nowIso: string | null, extraHeaders: Record<string, string> = {}): Promise<CurrentOffer> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const base = functionsBase();
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anon) return NO_OFFER;
+  if (!base || !anon) return NO_OFFER;
   try {
-    const res = await fetch(`${url}/functions/v1/promo-code-lookup`, {
+    const res = await fetch(`${base}/promo-code-lookup`, {
       method: "POST",
       headers: { apikey: anon, Authorization: `Bearer ${anon}`, "Content-Type": "application/json", ...extraHeaders },
       body: JSON.stringify({ action: "current_offer", ...(nowIso ? { now: nowIso } : {}) }),
