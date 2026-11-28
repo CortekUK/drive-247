@@ -21,7 +21,44 @@
 import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
 import { getSubscriptionStripeClientForAccount, type SubscriptionAccount } from "./subscription-stripe.ts";
 import { siteBaseUrl } from "./subscription-link.ts";
-import { carryOverMonths, couponMonthsForPaidBills, referralStanding, type ReferralStanding } from "./platform-promo-money.ts";
+import {
+  carryOverMonths,
+  countsAsNewCompany,
+  couponMonthsForPaidBills,
+  newCompanyStatus,
+  referralStanding,
+  type NewCompany,
+  type ReferralStanding,
+} from "./platform-promo-money.ts";
+
+/**
+ * Was this company "new again" when its latest subscription started? Judged
+ * from the subscriptions it had BEFORE that one, at that start (used once the
+ * new subscription exists, when it no longer looks new itself).
+ */
+export async function wasNewAgainAtLatestStart(supabase: any, tenantId: string): Promise<boolean> {
+  const { data: subs, error } = await supabase
+    .from("tenant_subscriptions")
+    .select("status, ended_at, canceled_at, current_period_end, created_at")
+    .eq("tenant_id", tenantId);
+  if (error) throw new Error(`Subscription history unavailable: ${error.message}`);
+  const rows = (subs ?? []) as Array<{ status: string; ended_at: string | null; canceled_at: string | null; current_period_end: string | null; created_at: string }>;
+  const starts = rows.map(r => Date.parse(r.created_at)).filter(Number.isFinite);
+  if (starts.length < 2) return false;
+  const latestStart = Math.max(...starts);
+  const before = rows.filter(r => Date.parse(r.created_at) < latestStart);
+  return newCompanyStatus(before, latestStart) === "new_again";
+}
+
+/** Is this company new, new again (back after 3+ months), still live, or back too soon? */
+export async function newCompanyStanding(supabase: any, tenantId: string): Promise<NewCompany> {
+  const { data: subs, error } = await supabase
+    .from("tenant_subscriptions")
+    .select("status, ended_at, canceled_at, current_period_end")
+    .eq("tenant_id", tenantId);
+  if (error) throw new Error(`Subscription history unavailable: ${error.message}`);
+  return newCompanyStatus(subs ?? [], Date.now());
+}
 import {
   brandPrefixFrom,
   discountText,
@@ -282,19 +319,18 @@ export async function checkCodeUsable(
   if (tenantId) {
     if (code.kind === "referral" && code.owner_tenant_id === tenantId) return { ok: false, reason: "self_referral" };
 
-    // New operators only: anyone who has ever held a real subscription is not
-    // new. 'incomplete' / 'incomplete_expired' are the residue of a declined
-    // card, not a subscription, and must not lock a first-time payer out.
-    const { data: subs, error } = await supabase
-      .from("tenant_subscriptions")
-      .select("status")
-      .eq("tenant_id", tenantId);
-    if (error) throw new Error(`Subscription history unavailable: ${error.message}`);
-    const everSubscribed = ((subs ?? []) as Array<{ status: string }>)
-      .some(s => !["incomplete", "incomplete_expired"].includes(s.status));
-    if (everSubscribed) return { ok: false, reason: "not_new_operator" };
+    // New operators only. Ghulam, 29 Nov 2026: a company that comes back 3
+    // months or more after its last subscription ended is new again, and a
+    // referral applies to it (newCompanyStatus in platform-promo-money.ts).
+    // 'incomplete' / 'incomplete_expired' are a declined card's residue, not a
+    // subscription, and never lock a first-time payer out.
+    const standing = await newCompanyStanding(supabase, tenantId);
+    if (!countsAsNewCompany(standing)) return { ok: false, reason: "not_new_operator" };
 
-    if (code.kind === "referral") {
+    // A company new again may be referred again: its old referral is closed
+    // when the new one is recorded (recordReferral), so it only ever counts
+    // for one referrer.
+    if (code.kind === "referral" && standing !== "new_again") {
       const { data: existing } = await supabase
         .from("referrals")
         .select("id")
@@ -727,7 +763,7 @@ export async function attachReferral(
     return t?.company_name || t?.slug || "Unknown operator";
   };
 
-  const { data: inserted, error } = await supabase
+  const insertReferral = () => supabase
     .from("referrals")
     .insert({
       referrer_tenant_id: args.referrerTenantId,
@@ -744,6 +780,8 @@ export async function attachReferral(
     .select("id")
     .single();
 
+  let { data: inserted, error } = await insertReferral();
+
   if (error) {
     if ((error as { code?: string }).code !== "23505") throw new Error(`Could not record the referral: ${error.message}`);
     const { data: live } = await supabase
@@ -752,7 +790,27 @@ export async function attachReferral(
       .eq("referred_tenant_id", args.referredTenantId)
       .eq("status", "active")
       .maybeSingle();
-    return live?.id ?? null;
+    // Ghulam, 29 Nov 2026: a company back 3 months or more after its last
+    // subscription ended is new, and the new referral applies. Its old one is
+    // closed so it only ever counts for one referrer. Judged at the moment its
+    // current subscription started, from the subscriptions before it. A
+    // company back sooner keeps its first referral (nothing changes).
+    if (live?.id && args.source !== "manual" && await wasNewAgainAtLatestStart(supabase, args.referredTenantId)) {
+      await supabase
+        .from("referrals")
+        .update({
+          status: "void",
+          voided_at: new Date().toISOString(),
+          void_reason: "Came back 3 months or more after its subscription ended, so it counts as a new company (Ghulam, 29 Nov 2026).",
+        })
+        .eq("id", live.id)
+        .eq("status", "active");
+      await logReferralEvent(supabase, { referralId: live.id, eventType: "referral_voided_new_again", payload: { referred_tenant_id: args.referredTenantId } });
+      ({ data: inserted, error } = await insertReferral());
+      if (error) throw new Error(`Could not record the referral: ${error.message}`);
+    } else {
+      return live?.id ?? null;
+    }
   }
 
   await logReferralEvent(supabase, {

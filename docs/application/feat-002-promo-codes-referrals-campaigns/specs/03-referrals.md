@@ -17,7 +17,7 @@ When a referred company counts toward its referrer's level, what the referrer's 
 - **03.7** The referrer's level is the highest tier whose minimum is met by the counted companies. Levels are never added.
 - **03.8** The engine works the level out again on every run, so the level goes up from the run after the first paid bill and down from the run after a cancellation. The reward changes from the referrer's next bill.
 - **03.9** On the staging project only, test companies are in the engine's scope and see the Referrals page. This is decided from the project's own address (`includesTestTenants`), so production can never switch it on.
-- **03.10** A company that cancels and subscribes again with the same account keeps its referral, and counts again from its next paid bill. (Ghulam to confirm.)
+- **03.10** *(Decided by Ghulam, 29 Nov 2026: "if somebody comes after 3 months then they will be considered new, hence the referral code will be applied.")* A company that cancels and comes back **3 calendar months or more** after its last subscription ended counts as a **new company**: a referral or new-companies-only code works for it again. If it comes in by a referral link, that referral is recorded and its old one is voided ("came back 3 months or more after its subscription ended"), so it only ever counts for one referrer. A company back **sooner** is not new: such codes are refused ("for new Drive247 subscriptions only"), and it keeps its first referral, counting again from its next paid bill. The 3 months run from `ended_at`, else `canceled_at`, else the end of its last paid period (`newCompanyStatus` in `_shared/platform-promo-money.ts`).
 - **03.11** The portal, super admin and the engine use the same count (`refereeStandings` / `countedReferees`).
 
 ## Worked examples
@@ -52,7 +52,8 @@ A referrer is no longer rewarded for a company that has paid nothing. Staging sc
 | 03.1–03.7 (the rule) | `evals/02-money.test.ts` (Vitest rows) |
 | 03.1–03.5, 03.8, 03.9, 03.11 on staging | `evals/03-referrals.mjs` |
 | 03.2 on screen | QA report |
-| 03.10 | QA report, after Ghulam confirms |
+| 03.10 (the rule, the 3-month edges) | `evals/02-money.test.ts` ("a returning company is new again after 3 months") |
+| 03.10 on staging (old referral voided, new one recorded) | QA report |
 
 ## Not in this spec
 

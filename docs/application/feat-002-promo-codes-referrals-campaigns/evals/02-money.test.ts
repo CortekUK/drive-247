@@ -159,12 +159,13 @@ describe("which code wins (decided 27 Nov)", () => {
       .toMatchObject({ ok: false, reason: "campaign_applied", code: "BF30" }));
   it("campaign + typing the campaign code itself is fine", () =>
     expect(chooseSignupCode({ campaignCode: "BF30", referralCode: null, linkCode: null, typedCode: " bf30 " })).toMatchObject({ ok: true, code: "BF30" }));
-  it("no campaign, referral, typed -> asks first", () =>
+  // Ghulam, 29 Nov 2026: a referral link's code is read only.
+  it("no campaign, referral link, typed another -> refused: the referral is locked", () =>
     expect(chooseSignupCode({ campaignCode: null, referralCode: "SUNSET-4821", linkCode: null, typedCode: "WELCOME20" }))
-      .toMatchObject({ ok: false, reason: "confirm_replace_referral", code: "SUNSET-4821" }));
-  it("no campaign, referral, typed and confirmed -> typed", () =>
-    expect(chooseSignupCode({ campaignCode: null, referralCode: "SUNSET-4821", linkCode: null, typedCode: "WELCOME20", confirmedReplaceReferral: true }))
-      .toMatchObject({ ok: true, code: "WELCOME20", source: "typed" }));
+      .toMatchObject({ ok: false, reason: "referral_locked", code: "SUNSET-4821", source: "referral_link" }));
+  it("no campaign, referral link, typing the referral code itself is fine", () =>
+    expect(chooseSignupCode({ campaignCode: null, referralCode: "SUNSET-4821", linkCode: null, typedCode: " sunset-4821 " }))
+      .toMatchObject({ ok: true, code: "SUNSET-4821", source: "referral_link" }));
   it("campaign ended -> back to the carried referral", () =>
     expect(chooseSignupCode({ campaignCode: null, referralCode: "SUNSET-4821", linkCode: null, typedCode: null })).toMatchObject({ ok: true, code: "SUNSET-4821" }));
 });
@@ -200,5 +201,37 @@ describe("suspicion 3: a plan change keeps the bills that are left", () => {
       const r = carryOverMonths(nowMs, next, end);
       expect(covered(nowMs, (next - nowMs) / 86_400_000, r.months)).toBe(r.bills);
     }
+  });
+});
+
+// Ghulam, 29 Nov 2026: "if somebody comes after 3 months then they will be
+// considered new, hence the referral code will be applied." The 3 months run
+// from the day the last subscription ended.
+import { countsAsNewCompany, newCompanyStatus } from "../../../../supabase/functions/_shared/platform-promo-money";
+describe("a returning company is new again after 3 months (decided 29 Nov)", () => {
+  const at = (iso: string) => Date.parse(iso);
+  const ended = (iso: string) => ({ status: "canceled", ended_at: iso });
+  it("never subscribed -> new", () => expect(newCompanyStatus([], at("2027-03-01T00:00:00Z"))).toBe("new"));
+  it("only a declined card's residue -> still new", () =>
+    expect(newCompanyStatus([{ status: "incomplete_expired" }], at("2027-03-01T00:00:00Z"))).toBe("new"));
+  it("a live subscription -> not new", () =>
+    expect(newCompanyStatus([{ status: "active" }], at("2027-03-01T00:00:00Z"))).toBe("live"));
+  it("ended 10 Jan, back 9 Apr (one day short of 3 months) -> back too soon", () =>
+    expect(newCompanyStatus([ended("2027-01-10T12:00:00Z")], at("2027-04-09T12:00:00Z"))).toBe("back_too_soon"));
+  it("ended 10 Jan, back 10 Apr (exactly 3 months) -> new again", () =>
+    expect(newCompanyStatus([ended("2027-01-10T12:00:00Z")], at("2027-04-10T12:00:00Z"))).toBe("new_again"));
+  it("ended 30 Nov, back 28 Feb (month-end: 3 months is 28 Feb) -> new again", () =>
+    expect(newCompanyStatus([ended("2026-11-30T12:00:00Z")], at("2027-02-28T12:00:00Z"))).toBe("new_again"));
+  it("the LAST end counts: ended twice, the later one under 3 months ago -> back too soon", () =>
+    expect(newCompanyStatus([ended("2026-06-01T00:00:00Z"), ended("2027-02-01T00:00:00Z")], at("2027-03-15T00:00:00Z"))).toBe("back_too_soon"));
+  it("canceled_at stands in when ended_at is missing", () =>
+    expect(newCompanyStatus([{ status: "canceled", canceled_at: "2027-01-01T00:00:00Z" }], at("2027-04-02T00:00:00Z"))).toBe("new_again"));
+  it("an ended subscription with no date at all is not provably 3 months ago", () =>
+    expect(newCompanyStatus([{ status: "canceled" }], at("2030-01-01T00:00:00Z"))).toBe("back_too_soon"));
+  it("only new and new_again may use a new-companies-only code", () => {
+    expect(countsAsNewCompany("new")).toBe(true);
+    expect(countsAsNewCompany("new_again")).toBe(true);
+    expect(countsAsNewCompany("live")).toBe(false);
+    expect(countsAsNewCompany("back_too_soon")).toBe(false);
   });
 });

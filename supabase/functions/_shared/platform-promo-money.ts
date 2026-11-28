@@ -137,6 +137,55 @@ export function referralStanding(
   return "not_counted";
 }
 
+// ───────────────────────────────────────────────── a new company, or back ──
+
+/** Statuses that mean a subscription is still on (not a past one). */
+const LIVE_SUBSCRIPTION = new Set(["active", "trialing", "past_due", "unpaid", "paused"]);
+/** A declined card leaves these behind; they were never a subscription. */
+const NOT_A_SUBSCRIPTION = new Set(["incomplete", "incomplete_expired"]);
+/** How long a company must be away before it is new again (Ghulam, 29 Nov 2026). */
+export const NEW_AGAIN_AFTER_MONTHS = 3;
+
+export type NewCompany = "new" | "new_again" | "live" | "back_too_soon";
+
+/**
+ * Is this company new, for codes that are for new companies only (a referral,
+ * or a code marked new-only)? Decided by Ghulam, 29 Nov 2026: "if somebody
+ * comes after 3 months then they will be considered new, hence the referral
+ * code will be applied."
+ *
+ *  - new           : never held a real subscription.
+ *  - new_again     : none now, and the last one ended 3 calendar months ago or
+ *                    more. Treated exactly as new; an old referral is closed.
+ *  - live          : a subscription is still on. Not new.
+ *  - back_too_soon : none now, but the last one ended under 3 months ago. Not
+ *                    new: no new-company discount, and it keeps counting for
+ *                    the company that first referred it.
+ *
+ * The 3 months run from the day the last subscription ended (`ended_at`, else
+ * `canceled_at`, else the end of its last paid period).
+ */
+export function newCompanyStatus(
+  subscriptions: Array<{ status: string; ended_at?: string | null; canceled_at?: string | null; current_period_end?: string | null }>,
+  nowMs: number,
+): NewCompany {
+  const real = subscriptions.filter(s => !NOT_A_SUBSCRIPTION.has(s.status));
+  if (real.length === 0) return "new";
+  if (real.some(s => LIVE_SUBSCRIPTION.has(s.status))) return "live";
+  const ends = real
+    .map(s => Date.parse(s.ended_at ?? s.canceled_at ?? s.current_period_end ?? ""))
+    .filter(ms => Number.isFinite(ms));
+  // An ended subscription with no date at all: not provably 3 months ago.
+  if (ends.length === 0) return "back_too_soon";
+  const lastEnd = Math.max(...ends);
+  return nowMs >= addMonthsUtc(lastEnd, NEW_AGAIN_AFTER_MONTHS) ? "new_again" : "back_too_soon";
+}
+
+/** True for a company that may use a new-companies-only code. */
+export function countsAsNewCompany(status: NewCompany): boolean {
+  return status === "new" || status === "new_again";
+}
+
 // ──────────────────────────────────────────────────────── which code wins ──
 
 export type CodeSource = "campaign" | "referral_link" | "promo_link" | "typed" | "leave_offer";
@@ -150,8 +199,6 @@ export interface CodeChoiceInput {
   linkCode: string | null;
   /** What the person typed on the card step, if anything. */
   typedCode: string | null;
-  /** True once the person said yes to "replace the referral discount with this code". */
-  confirmedReplaceReferral?: boolean;
 }
 
 export type CodeChoice =
@@ -163,7 +210,7 @@ export type CodeChoice =
       /** A referral to record for the referrer even though its discount is not used (row 2). */
       creditReferralCode: string | null;
     }
-  | { ok: false; reason: "campaign_applied" | "confirm_replace_referral"; code: string | null; source: CodeSource | null; creditReferralCode: string | null };
+  | { ok: false; reason: "campaign_applied" | "referral_locked"; code: string | null; source: CodeSource | null; creditReferralCode: string | null };
 
 /**
  * The decided rule (Ghulam, 27 Nov 2026). One discount per new account.
@@ -171,7 +218,7 @@ export type CodeChoice =
  * | Campaign running, nothing else              | campaign code                                   |
  * | Campaign running, came by a referral link   | campaign discount; referrer still credited       |
  * | Campaign running, types another code        | refused: the campaign offer is already applied   |
- * | No campaign, referral link, then typed code | typed replaces referral only once confirmed       |
+ * | No campaign, referral link, then typed code | refused: the referral code is locked (29 Nov)     |
  * | Campaign ends on the card step              | the server re-decides; shown == charged           |
  *
  * Codes are compared uppercased and trimmed. A typed code equal to the one
@@ -192,11 +239,12 @@ export function chooseSignupCode(input: CodeChoiceInput): CodeChoice {
     return { ok: true, code: campaign, source: "campaign", creditReferralCode: credit };
   }
 
+  // Ghulam, 29 Nov 2026: "when somebody comes in through a referral link the
+  // referral code is already there and it is read only." No other code can
+  // replace it, so the referrer always keeps the credit. (Before: a typed code
+  // replaced the referral once the person confirmed.)
   if (typed && referral && typed !== referral) {
-    if (!input.confirmedReplaceReferral) {
-      return { ok: false, reason: "confirm_replace_referral", code: referral, source: "referral_link", creditReferralCode: null };
-    }
-    return { ok: true, code: typed, source: "typed", creditReferralCode: null };
+    return { ok: false, reason: "referral_locked", code: referral, source: "referral_link", creditReferralCode: null };
   }
   if (typed) return { ok: true, code: typed, source: typed === referral ? "referral_link" : "typed", creditReferralCode: null };
   if (referral) return { ok: true, code: referral, source: "referral_link", creditReferralCode: null };

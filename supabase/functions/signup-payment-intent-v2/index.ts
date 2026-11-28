@@ -58,6 +58,7 @@ import {
 } from "../_shared/signup-trial.ts";
 import { stampStripeCustomer, type SignupAttribution } from "../_shared/signup-attribution.ts";
 import { chooseSignupCode } from "../_shared/platform-promo-money.ts";
+import { signupBill } from "../_shared/platform-promo-rules.ts";
 
 const LOG = "[signup-payment-intent-v2]";
 const HOUR_MS = 60 * 60 * 1000;
@@ -161,11 +162,18 @@ Deno.serve(async (req) => {
         referralCode: referralWord,
         linkCode: null,
         typedCode: typed,
-        // The page asks before replacing a referral; reaching here with both is that yes.
-        confirmedReplaceReferral: true,
       });
       if (!choice.ok) {
-        return signupError("PROMO_INVALID", "The campaign offer is already applied to your account.", 400, { reason: choice.reason });
+        // Ghulam, 29 Nov 2026: a referral link's code is read only, so the
+        // server refuses another code too, not just the page.
+        return signupError(
+          "PROMO_INVALID",
+          choice.reason === "referral_locked"
+            ? "You came through a referral link, so its code is already applied and can't be changed."
+            : "The campaign offer is already applied to your account.",
+          400,
+          { reason: choice.reason },
+        );
       }
       if (choice.creditReferralCode) {
         const r = await findCode(supabase, choice.creditReferralCode);
@@ -193,6 +201,24 @@ Deno.serve(async (req) => {
     const promoView = baseView && campaign && promo && promo.code === campaign.promo_code
       ? { ...baseView, campaign: { name: campaign.name, headline: campaign.headline, finePrint: campaign.fine_print, bannerText: campaign.banner_text, endsAt: campaign.ends_at } }
       : baseView;
+
+    // feat-001 spec 08.12: the card step shows these numbers instead of working
+    // the discount out itself. `startUnix` is a reused subscription's own start,
+    // so its dates match what Stripe will charge; a new one starts today.
+    const billFor = (startUnix?: number | null) =>
+      signupBill(
+        plan.amountCents,
+        trialDays,
+        (startUnix ? new Date(startUnix * 1000) : new Date()).toISOString().slice(0, 10),
+        promo
+          ? {
+            discountType: promo.discount_type,
+            discountValue: Number(promo.discount_value),
+            duration: promo.duration,
+            durationMonths: promo.duration_months ?? null,
+          }
+          : null,
+      );
 
     const mode = meta.mode ?? getSignupStripeMode();
     // The price the super admin pinned on a plan lives in the LIVE Stripe account.
@@ -296,6 +322,7 @@ Deno.serve(async (req) => {
                 intentType: "setup",
                 trialDays,
                 trialEndsAt: trialEndIso(existing),
+                bill: billFor(existing.start_date),
               });
             }
             console.warn(`${LOG} trialing ${existing.id} has no usable setup intent — replacing it`);
@@ -324,6 +351,7 @@ Deno.serve(async (req) => {
                 intentType: "payment",
                 trialDays: 0,
                 trialEndsAt: null,
+                bill: billFor(existing.start_date),
               });
             }
             console.warn(`${LOG} subscription ${existing.id} is incomplete with no client secret`);
@@ -472,6 +500,7 @@ Deno.serve(async (req) => {
         intentType: trialDays > 0 ? "setup" : "payment",
         trialDays,
         trialEndsAt: trialEndIso(subscription),
+        bill: billFor(subscription.start_date),
       });
     } catch (e) {
       console.error(`${LOG} Stripe call failed:`, e);

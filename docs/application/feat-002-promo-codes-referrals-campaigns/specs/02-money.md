@@ -19,6 +19,7 @@ Every number a discount puts on a bill: the price after a code, how many months 
 - **02.9** Coupons already on subscriptions are not changed.
 - **02.10** After a plan change, a running promo or referral discount is moved to the new plan for exactly the discounted bills left (`carryOverMonths`). After the last discounted bill, nothing is moved.
 - **02.11** The moved discount keeps its place among the subscription's discounts. The referral reward stays last.
+- **02.12** The coupon's length on the real Stripe coupon (`couponMonthsForPaidBills`, this feature) and feat-001's `couponMonthsFor` (its spec 08.13) give the same number of months for every trial from 0 to 27 days (feat-001's cap, 08.19), every signup day of 2027 and 2028, and 1 to 6 discounted months. Both rounds fixed the same bug; the server keeps this feature's, and feat-001's proof still holds.
 
 ## Worked examples
 
@@ -71,6 +72,7 @@ Every row here ends on a real bill. Stripe works out the bill itself. Whether St
 | 02.2, 02.3, 02.6, 02.10 against a real Stripe bill | `evals/02-money-stripe.mjs` (Stripe test clock on the staging test account) |
 | 02.5 | `evals/02-money-stripe.mjs` (source check: no other price math in apps/web) |
 | 02.9, 02.11 | `evals/02-money-stripe.mjs` |
+| 02.12 | `evals/coupon-length-agrees.test.ts` (Vitest, 122,808 cases) |
 | Rows 5, 10, 11, 14 by hand | QA report |
 
 ## Not in this spec
