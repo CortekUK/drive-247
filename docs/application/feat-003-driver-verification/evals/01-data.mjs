@@ -18,8 +18,8 @@ async function customer(tenant, name) {
   return c.id;
 }
 async function session(tenant, customerId, status = "link_sent") {
-  const [s] = await sql(`insert into verification_sessions (tenant_id, customer_id, status, token, expires_at, sent_via)
-    values (${q(tenant)}, ${q(customerId)}, ${q(status)}, ${q(token())}, now() + interval '24 hours', 'copy') returning id`);
+  const [s] = await sql(`insert into verification_sessions (tenant_id, customer_id, status, token, expires_at, sent_via, booking_origin)
+    values (${q(tenant)}, ${q(customerId)}, ${q(status)}, ${q(token())}, now() + interval '24 hours', 'copy', 'https://northwind.drive-247.com') returning id`);
   cleanup(() => sql(`delete from verification_sessions where id = ${q(s.id)}`));
   return s.id;
 }
@@ -127,17 +127,17 @@ statement("01.11", "One charge row per session and service", async () => {
 
 statement("01.12", "Session tokens are unique and at least 43 characters", async () => {
   const c = await customer(NORTHWIND, `${TAG} token`);
-  ok(await refused(`insert into verification_sessions (tenant_id, customer_id, token, expires_at, sent_via, status) values (${q(NORTHWIND)}, ${q(c)}, 'short', now(), 'copy', 'failed')`), "a short token is refused");
+  ok(await refused(`insert into verification_sessions (tenant_id, customer_id, token, expires_at, sent_via, status, booking_origin) values (${q(NORTHWIND)}, ${q(c)}, 'short', now(), 'copy', 'failed', 'https://northwind.drive-247.com')`), "a short token is refused");
   const t = token();
-  const [a] = await sql(`insert into verification_sessions (tenant_id, customer_id, token, expires_at, sent_via, status) values (${q(NORTHWIND)}, ${q(c)}, ${q(t)}, now(), 'copy', 'failed') returning id`);
+  const [a] = await sql(`insert into verification_sessions (tenant_id, customer_id, token, expires_at, sent_via, status, booking_origin) values (${q(NORTHWIND)}, ${q(c)}, ${q(t)}, now(), 'copy', 'failed', 'https://northwind.drive-247.com') returning id`);
   cleanup(() => sql(`delete from verification_sessions where id = ${q(a.id)}`));
-  ok(await refused(`insert into verification_sessions (tenant_id, customer_id, token, expires_at, sent_via, status) values (${q(NORTHWIND)}, ${q(c)}, ${q(t)}, now(), 'copy', 'failed')`), "a duplicate token is refused");
+  ok(await refused(`insert into verification_sessions (tenant_id, customer_id, token, expires_at, sent_via, status, booking_origin) values (${q(NORTHWIND)}, ${q(c)}, ${q(t)}, now(), 'copy', 'failed', 'https://northwind.drive-247.com')`), "a duplicate token is refused");
 });
 
 statement("01.13", "At most one open session per customer", async () => {
   const c = await customer(NORTHWIND, `${TAG} open`);
   await session(NORTHWIND, c, "link_sent");
-  ok(await refused(`insert into verification_sessions (tenant_id, customer_id, token, expires_at, sent_via, status) values (${q(NORTHWIND)}, ${q(c)}, ${q(token())}, now(), 'copy', 'in_progress')`), "a second open session is refused");
+  ok(await refused(`insert into verification_sessions (tenant_id, customer_id, token, expires_at, sent_via, status, booking_origin) values (${q(NORTHWIND)}, ${q(c)}, ${q(token())}, now(), 'copy', 'in_progress', 'https://northwind.drive-247.com')`), "a second open session is refused");
   await session(NORTHWIND, c, "failed"); // a closed one is fine
 });
 
@@ -157,7 +157,7 @@ statement("01.15", "Existing customers are Not verified and otherwise unchanged"
 
 statement("01.16", "Deleting a customer removes their sessions, checks and events but keeps charges", async () => {
   const [c] = await sql(`insert into customers (tenant_id, name, type) values (${q(NORTHWIND)}, ${q(`${TAG} delete`)}, 'Individual') returning id`);
-  const [s] = await sql(`insert into verification_sessions (tenant_id, customer_id, token, expires_at, sent_via, status) values (${q(NORTHWIND)}, ${q(c.id)}, ${q(token())}, now(), 'copy', 'verified') returning id`);
+  const [s] = await sql(`insert into verification_sessions (tenant_id, customer_id, token, expires_at, sent_via, status, booking_origin) values (${q(NORTHWIND)}, ${q(c.id)}, ${q(token())}, now(), 'copy', 'verified', 'https://northwind.drive-247.com') returning id`);
   await sql(`insert into verification_session_checks (session_id, tenant_id, service_key, provider_cost_cents, margin_cents) values (${q(s.id)}, ${q(NORTHWIND)}, 'standard', 33, 0)`);
   await sql(`insert into verification_session_events (session_id, tenant_id, kind) values (${q(s.id)}, ${q(NORTHWIND)}, 'session_created')`);
   const [ch] = await sql(`insert into verification_charges (tenant_id, session_id, customer_id, customer_name, service_key, provider_cost_cents, state_fee_cents, margin_cents) values (${q(NORTHWIND)}, ${q(s.id)}, ${q(c.id)}, 'Delete Me', 'licence_status', 299, 0, 50) returning id`);
