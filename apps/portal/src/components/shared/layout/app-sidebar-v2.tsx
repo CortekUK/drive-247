@@ -428,6 +428,11 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
   );
   const [drillGroup, setDrillGroup] = useState<NavGroup | null>(null);
 
+  // Arriving on /cms some other way (a link, the quick tour) turns the rail too.
+  useEffect(() => {
+    setActiveView(pathname?.startsWith("/cms") ? "cms" : "admin");
+  }, [pathname]);
+
   // /cms maps to the `cms` tab key, so the Website view is behind the same
   // manager grant that hides "Website Content" from the v1 sidebar. Without
   // this a restricted manager would reach every CMS page from the section tabs.

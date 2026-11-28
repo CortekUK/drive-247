@@ -85,7 +85,7 @@ const today: TabTourTopic = {
       id: 'dashboard.today.brief',
       label: 'The summary',
       title: 'My read of today',
-      body: 'This is my short summary of your business today, built from your rentals, payments, cars and requests. The top line is what I would look at first.',
+      body: 'This is my short summary of your business today, built from your rentals, payments, vehicles and requests. The top line is what I would look at first.',
       route: '/',
       anchors: ['[data-tour="dash-brief-headline"]', BRIEF],
       side: 'right',
@@ -225,7 +225,7 @@ const insights: TabTourTopic = {
       route: '/',
       anchors: ['[data-tour="dash-busy-highlights"]', '[data-tour="dash-busy-head"]'],
       side: 'bottom',
-      notes: [{ text: 'Before any car has gone out, this says No cars out yet instead.' }],
+      notes: [{ text: 'Before any vehicle has gone out, this says No cars out yet instead.' }],
     },
     {
       id: 'dashboard.insights.months',

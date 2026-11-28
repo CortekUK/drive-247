@@ -182,7 +182,7 @@ const clock: TabTourTopic = {
 const closing: TabTourTopic = {
   id: 'availability.closing',
   title: 'Closing a date',
-  summary: 'Changing one date: closing it for every car, or custom hours. I open a date for you.',
+  summary: 'Changing one date: closing it for every vehicle, or custom hours. I open a date for you.',
   steps: [
     at({
       id: 'availability.closing.click',
@@ -207,7 +207,7 @@ const closing: TabTourTopic = {
       id: 'availability.closing.closed',
       label: 'Closed all day',
       title: 'Closed for the whole fleet',
-      body: 'Closed all day saves the date as blocked for every car, so no booking can start or end on it. It then shows as Blocked.',
+      body: 'Closed all day saves the date as blocked for every vehicle, so no booking can start or end on it. It then shows as Blocked.',
       anchors: ['[data-tour="availability-day-modes"]', DAY_EDITOR],
       side: 'left',
       opens: OPEN_DAY,
@@ -228,7 +228,7 @@ const closing: TabTourTopic = {
       id: 'availability.closing.blocked',
       label: 'Blocked dates',
       title: 'Blocked dates already in place',
-      body: 'A blocked date is shaded red with its reason. Open it and I list every block behind it, for the whole fleet or one car.',
+      body: 'A blocked date is shaded red with its reason. Open it and I list every block behind it, for the whole fleet or one vehicle.',
       anchors: ['[data-tour="availability-blocked"]', TODAY, DAY, ...LIST_HEADING],
       side: 'right',
       closesDialogs: true,
@@ -238,8 +238,8 @@ const closing: TabTourTopic = {
 
 const site: TabTourTopic = {
   id: 'availability.site',
-  title: 'Your site and each car',
-  summary: 'What these hours and closed dates change for customers and for one car.',
+  title: 'Your site and each vehicle',
+  summary: 'What these hours and closed dates change for customers and for one vehicle.',
   steps: [
     at({
       id: 'availability.site.hours',
@@ -252,24 +252,24 @@ const site: TabTourTopic = {
     at({
       id: 'availability.site.closed',
       label: 'Closed dates',
-      title: 'A closed date blocks every car',
-      body: 'A date closed for the whole fleet cannot be picked for any car on your booking site.',
+      title: 'A closed date blocks every vehicle',
+      body: 'A date closed for the whole fleet cannot be picked for any vehicle on your booking site.',
       anchors: ['[data-tour="availability-blocked"]', TODAY, DAY, ...LIST_HEADING],
       side: 'right',
     }),
     at({
       id: 'availability.site.car',
-      label: 'One car',
-      title: 'When only one car is out',
-      body: 'A block on one car does not close the day. The column counts it at the foot, like 1 vehicle out, and you stay open.',
+      label: 'One vehicle',
+      title: 'When only one vehicle is out',
+      body: 'A block on one vehicle does not close the day. The column counts it at the foot, like 1 vehicle out, and you stay open.',
       anchors: ['[data-tour="availability-vehicles-out"]', TODAY, DAY, ...LIST_HEADING],
       side: 'right',
     }),
     at({
       id: 'availability.site.where',
-      label: 'Where to block one car',
-      title: 'Blocking one car',
-      body: 'To block a single car, open it in Vehicles and add a blocked period under Availability on its record. This screen is for the whole fleet.',
+      label: 'Where to block one vehicle',
+      title: 'Blocking one vehicle',
+      body: 'To block a single vehicle, open it in Vehicles and add a blocked period under Availability on its record. This screen is for the whole fleet.',
       anchors: [...LIST_HEADING],
       side: 'bottom',
     }),

@@ -338,7 +338,7 @@ const STEPS: readonly TourStep[] = [
     // Row first, then the Type header, then the empty card. The body describes
     // what a row HOLDS, so it teaches the same thing against any of them.
     title: 'What a row tells you',
-    body: 'One payment: who paid, the car and the rental it belongs to, what it was for under Type, and how it reached you under Method.',
+    body: 'One payment: who paid, the vehicle and the rental it belongs to, what it was for under Type, and how it reached you under Method.',
     route: '/payments',
     anchors: [
       '[data-tour="payment-row"]',

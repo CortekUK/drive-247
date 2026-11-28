@@ -9,35 +9,29 @@
  * Rental form (ruled out: "woh abhi woh tour nahi hai"), then an eight-step
  * ORIENTATION that visited Vehicles, Customers, Rentals and Settings.
  *
- * v4 (Ghulam, 23 Nov 2026) is the BIG PICTURE in SEVEN cards: about five
- * stops is what people finish (completion falls fast past five), so the six
- * things a rental is made of are grouped, not given a card each.
+ * v5 (Ghulam's review, 28 Nov 2026): a hello card, SEVEN stops, a last card.
  *
- *   Hello                 what the tour is, and what a first rental needs at
- *                         least (a car, a customer, Stripe), illustrated
- *   1 Car and customer    the two rows together, plus the driver check
- *   2 Paperwork and money agreement, insurance, payments
- *   3 The rental          all of it put together
- *   4 Your booking site   the site, and the Website editor (CMS)
- *   5 Trax                help, any time
- *   The last card         the one must-do, connect Stripe (under Integrations,
- *                         with Turo, accounting and the rest), with the free
- *                         onboarding call with Bryan beside it
+ *   Hello                 Trax, and the least a rental needs: a vehicle, a
+ *                         customer, Stripe Connect, illustrated
+ *   1 Vehicles            add the first vehicle
+ *   2 Customers           the person renting, and the driver check
+ *   3 Stripe Connect      the strip at the top of the dashboard
+ *   4 Integrations        insurance, driver verification, agreements, more
+ *   5 Trax                the Help panel, opened beside the card
+ *   6 Your booking site   the Website side, opened; Next comes back
+ *   7 Onboarding call     Bryan's card at the foot of the sidebar
+ *   The last card         every tab has its own tour, illustrated
  *
- * The counter counts the five stops only ("2 of 5"); the hello and last cards
- * carry none.
+ * The counter counts the seven stops only ("2 of 7"); the hello and last
+ * cards carry none. Words say "vehicle", never "car": a vehicle can be a van.
  *
- * The last card is the one people act on, so it carries buttons (Connect
- * Stripe, Book a free call) and its words follow the company's real state
- * (`bodyFor` / `actionsFor`, read from `useFirstSteps`).
+ * The last card carries Connect Stripe while Stripe is missing (`actionsFor`),
+ * and the Stripe and call stops follow the company's real state (`bodyFor`).
  *
- * Every stop is on the DASHBOARD and points at the sidebar row (or chrome
- * control) where that thing lives. No navigation at all: nothing to wait for,
- * nothing that depends on a page having data, and it reads the same on an
- * empty account as on a busy one. On a phone the sidebar is an off-canvas
- * sheet, so those stops become centred cards (`centerOnMobile`); a row a user
- * cannot see (Insurances is opt-in, a manager lacks a grant, the rail is
- * collapsed) degrades to a centred card instead of a skip (`centerIfMissing`).
+ * The stops sit on the dashboard except the booking site, which opens the
+ * Website side so the operator sees it. On a phone the sidebar is a sheet:
+ * a stop whose row lives only there opens the menu first (`menuOnMobile`);
+ * Vehicles and Customers point at the bottom bar instead.
  *
  * The depth lives in the TAB TOURS (`lib/tab-tours/*`), launched from a button
  * on each tab. Anything you are tempted to add here belongs there.
@@ -86,11 +80,13 @@ import { noteTourWrite } from '@/lib/tour-sync';
  * `isProgress` rather than resumed onto a route this list no longer visits.
  * v3 → v4: the orientation became the big-picture tour (what a rental needs,
  * Stripe, the booking site, integrations, Trax), all on the dashboard.
+ * v4 → v5: Ghulam's review (28 Nov 2026). One stop per thing, in the order a
+ * new company does them, and the last card hands over to the tab tours.
  *
  * Older keys are not cleaned up here — the reset path in `lib/dev-actions.ts`
  * matches on the `d247.tour.` namespace, so it clears every version at once.
  */
-export const FIRST_RENTAL_TOUR_VERSION = 4;
+export const FIRST_RENTAL_TOUR_VERSION = 5;
 
 /**
  * Companies created on or after this moment get the quick tour as a REQUIRED
@@ -383,6 +379,11 @@ export interface TourStep {
   opens?: { trigger: readonly string[]; dialog: string };
   /** Close any open dialog before this step shows (a step back out of one). */
   closesDialogs?: boolean;
+  /**
+   * On a phone, open the menu sheet and point at the row inside it, for
+   * things that live only in the sidebar there. Applied by `buildTour`.
+   */
+  menuOnMobile?: boolean;
 }
 
 /**
@@ -422,6 +423,20 @@ const TRAX_HELP = '[data-tour="trax-help"]';
 /** The phone's bottom tab bar and its menu button (the sidebar is a sheet there). */
 const TAB_BAR = (href: string) => `[data-mobile-tab-bar] a[href="${href}"]`;
 const PHONE_MENU = 'button[aria-label="Open menu"]';
+/** The sidebar as a sheet on a phone, open. */
+const PHONE_SHEET = '[data-sidebar="sidebar"][data-mobile="true"]';
+
+/** The Connect Stripe strip at the top of the dashboard. */
+const STRIPE_STRIP = '[data-tour="dash-stripe"]';
+
+/** Bryan's onboarding call card at the foot of the sidebar. */
+const CALL_CARD = '[data-tour="onboarding-call"]';
+
+/** The Trax panel, open. */
+const TRAX_PANEL = 'aside[data-slot="trax-panel"][data-state="open"]';
+
+/** The heading of the Website side's home page. */
+const SITE_HEADING = '[data-tour="cms-heading"]';
 
 /**
  * Every stop in the middle of the tour shares these: it lives on the
@@ -439,7 +454,7 @@ const STOP = {
 
 /**
  * The canonical step list. `buildTour` filters and swaps it per user; this is
- * what a head admin on a desktop with Stripe connected sees.
+ * what a head admin on a desktop sees.
  *
  * Trax speaks in the first person, no emoji anywhere. Every body is one or two
  * short sentences: this tour names things, the tab tours explain them.
@@ -448,130 +463,154 @@ export const FIRST_RENTAL_TOUR: readonly TourStep[] = [
   {
     id: 'welcome',
     label: 'Welcome',
-    // The card draws the three things a first rental needs, illustrated
-    // (`RentalNeeds` in the component), under this line.
-    title: 'I am Trax. Here is what a rental needs.',
-    body: 'Five quick stops and you will know your way around. To take your first rental, you need at least these three:',
+    // The card draws the three things below this line (`RentalNeeds` in the
+    // component), and its footer says how many stops follow.
+    title: 'I am Trax. Here is the least you need to create a rental.',
+    body: 'Three things, and you are ready for your first booking. After this I will show you where everything lives.',
     route: '/',
     anchors: [],
     side: 'center',
   },
 
-  // ── 1. What a rental is made of ────────────────────────────────────────
+  // ── 1. Vehicles ────────────────────────────────────────────────────────
   {
     ...STOP,
-    id: 'car-customer',
-    label: 'Car and customer',
-    title: 'A car, and someone to rent it',
-    body: 'Your cars live in Vehicles and the people who rent them in Customers. Before anyone drives, I check their licence and that their face matches it.',
-    anchors: [nav('customers'), nav('vehicles')],
-    span: [nav('vehicles')],
-    mobileAnchors: [TAB_BAR('/vehicles'), TAB_BAR('/customers')],
-    mobileSpan: [TAB_BAR('/customers')],
-  },
-  {
-    ...STOP,
-    id: 'paperwork-money',
-    label: 'Paperwork and money',
-    title: 'The paperwork and the money',
-    body: 'Each rental gets an agreement signed online and, if you like, Bonzah insurance priced for its dates. Every payment, deposit and refund is kept here, and card payments go through Stripe.',
-    // Finances (or Payments), Agreements and Insurances where shown: the
-    // "Money & paperwork" block of the rail, as one.
-    anchors: [nav('agreements'), nav('finances'), nav('payments')],
-    span: [nav('finances'), nav('payments'), nav('insurances')],
-    mobileAnchors: [PHONE_MENU],
-    mobileBody: 'Each rental gets an agreement signed online and, if you like, Bonzah insurance priced for its dates. Every payment, deposit and refund is kept in Finances. All three are in this menu.',
+    id: 'vehicles',
+    label: 'Vehicles',
+    title: 'Start with a vehicle',
+    body: 'Your vehicles live in Vehicles. Add your first one there, with its prices and photos, and it shows on your booking site.',
+    anchors: [nav('vehicles')],
+    mobileAnchors: [TAB_BAR('/vehicles')],
   },
 
-  // ── 2. Put together ────────────────────────────────────────────────────
+  // ── 2. Customers ───────────────────────────────────────────────────────
   {
     ...STOP,
-    id: 'rental',
-    label: 'Rental',
-    title: 'Put together, that is a rental',
-    body: 'Pick the car and the customer, and the driver check, agreement, insurance and payment follow in one flow. New Rental on the Rentals page starts one.',
-    anchors: [nav('rentals')],
-    mobileAnchors: [TAB_BAR('/rentals/new')],
-    mobileBody: 'Pick the car and the customer, and the driver check, agreement, insurance and payment follow in one flow. This button starts one. Your rentals are listed in the menu.',
+    id: 'customers',
+    label: 'Customers',
+    title: 'Then a customer',
+    body: 'The people who rent from you live in Customers. Before anyone drives, I check their licence and that their face matches it.',
+    anchors: [nav('customers')],
+    mobileAnchors: [TAB_BAR('/customers')],
   },
 
-  // ── 3. Where customers find you ────────────────────────────────────────
+  // ── 3. Stripe Connect ──────────────────────────────────────────────────
   {
     ...STOP,
-    id: 'booking-site',
-    label: 'Booking site',
-    title: 'Your booking site is already live',
-    body: 'Your cars appear on it as you add them, and customers book and pay there. This switch opens the Website side, where you change its pages, words, photos and colours yourself.',
-    anchors: [WEBSITE_SWITCH],
-    mobileAnchors: [PHONE_MENU],
-    mobileBody: 'Your cars appear on it as you add them, and customers book and pay there. The Portal and Website switch at the top of this menu opens the Website side, where you change its pages, words, photos and colours yourself.',
-    detail: (ctx) => (ctx.bookingUrl ? ctx.bookingUrl.replace(/^https?:\/\//, '') : null),
+    id: 'stripe',
+    label: 'Stripe',
+    title: 'Connect Stripe to get paid',
+    body: 'Customers pay you directly into your own Stripe account. Connect it from this strip; it takes about 30 seconds.',
+    bodyFor: (ctx) =>
+      ctx.firstSteps && ctx.firstSteps.stripeConnected
+        ? 'Your Stripe account is connected, so customers pay you directly into it.'
+        : 'Customers pay you directly into your own Stripe account. Connect it from this strip; it takes about 30 seconds.',
+    anchors: [STRIPE_STRIP],
+    side: 'bottom',
+    // The strip is on the phone's dashboard too.
+    centerOnMobile: false,
   },
 
-  // ── 4. Help ────────────────────────────────────────────────────────────
+  // ── 4. Integrations ────────────────────────────────────────────────────
+  {
+    ...STOP,
+    id: 'integrations',
+    label: 'Integrations',
+    title: 'Everything else plugs in here',
+    body: 'Integrations is where you switch on insurance, driver verification, agreements and many more. Have a play with them when you are ready.',
+    anchors: [nav('integrations')],
+    menuOnMobile: true,
+  },
+
+  // ── 5. Trax ────────────────────────────────────────────────────────────
   {
     ...STOP,
     id: 'trax',
     label: 'Trax',
     title: 'And I am always here',
-    body: 'Ask me how to do something, or anything about your business. Press Help whenever you need me.',
-    anchors: [TRAX_HELP],
-    bodyFor: (ctx) => {
-      const base = 'Ask me how to do something, or anything about your business. Press Help whenever you need me.';
-      const call = ctx.firstSteps?.call;
-      if (call === 'offer') return `${base} Would you rather talk to a person? Book a free onboarding call with Bryan from the card at the foot of your sidebar.`;
-      if (call === 'booked') return `${base} Your onboarding call with Bryan is on the card at the foot of your sidebar.`;
-      return base;
-    },
-    side: 'bottom',
-    // The Help button is in the top bar on a phone too.
+    body: 'Ask me how to do something, or anything about your business: who owes you, which vehicle is free, what to do next. Press Help whenever you need me.',
+    // Opened beside the card, so they see me rather than read about me.
+    opens: { trigger: [TRAX_HELP], dialog: TRAX_PANEL },
+    // The panel itself, once it has slid in; the card sits beside it.
+    anchors: [TRAX_PANEL],
+    side: 'left',
     centerOnMobile: false,
+    centerIfMissing: false,
+    // Typing a question into the panel is not leaving the tour.
+    pauseOnAnchorClick: false,
   },
 
-  // ── The last card: the one must-do ─────────────────────────────────────
+  // ── 6. The booking site ────────────────────────────────────────────────
+  {
+    ...STOP,
+    id: 'booking-site',
+    label: 'Booking site',
+    title: 'Your booking site is already live',
+    body: 'This is the Website side. Customers book and pay on your site, and here you change its pages, words, photos and colours yourself. Next brings you back.',
+    // The one stop off the dashboard: the Website side, opened.
+    route: '/cms',
+    anchors: [SITE_HEADING],
+    side: 'bottom',
+    centerOnMobile: false,
+    pauseOnAnchorClick: false,
+    detail: (ctx) => (ctx.bookingUrl ? ctx.bookingUrl.replace(/^https?:\/\//, '') : null),
+  },
+
+  // ── 7. The onboarding call ─────────────────────────────────────────────
+  {
+    ...STOP,
+    id: 'onboarding-call',
+    label: 'Onboarding call',
+    title: 'Book a free onboarding call',
+    body: 'Bryan will set everything up with you on a free 30-minute call. Book it from this card whenever suits you.',
+    bodyFor: (ctx) => {
+      const fs = ctx.firstSteps;
+      if (fs?.call === 'booked') {
+        return fs.callTime
+          ? `Your onboarding call with Bryan is on ${fs.callTime}. This card has the details.`
+          : 'Your onboarding call with Bryan is booked. This card has the details.';
+      }
+      return 'Bryan will set everything up with you on a free 30-minute call. Book it from this card whenever suits you.';
+    },
+    anchors: [CALL_CARD],
+    // Pointing at the card, not opening it (Ghulam). No card on offer means
+    // no stop: the step is skipped rather than drawn about nothing.
+    centerIfMissing: false,
+    menuOnMobile: true,
+  },
+
+  // ── The last card: every tab has its own tour ──────────────────────────
   {
     id: 'done',
     label: 'Done',
-    title: 'That is the big picture',
-    body: 'One thing to do before a real rental: connect Stripe under Integrations, where Turo, accounting and your other tools plug in too. You do not have to do it alone: Bryan will set it all up with you on a free 30-minute call.',
+    title: 'Now have a look around',
+    body: 'Do not worry, I am not leaving you hanging. Every tab has its own tour, so help is one button away wherever you are.',
     bodyFor: finaleBody,
     actionsFor: finaleActions,
+    // Wherever they are: the last card does not drag anyone back.
     route: null,
     anchors: [],
     side: 'center',
-    // The handover to the tab tours, drawn as its own box on the card.
+    // The three-step picture of how a tab tour works.
     tabTourHint: true,
   },
 ];
 
 /**
- * The last card's words. Six versions: Stripe missing or connected, times the
- * call on offer, booked, or not on offer. Stripe is always the one must-do;
- * the call is always offered as help, never as a step.
+ * The last card's words. Stripe is the one must-do, so while it is missing
+ * the card says so and carries the button.
  */
 export function finaleBody(ctx: TourBuildContext): string {
-  const fs = ctx.firstSteps ?? { stripeConnected: true, call: 'none' as const, callTime: null };
-  const when = fs.callTime ? ` on ${fs.callTime}` : ' booked';
-  const tools = 'Turo, accounting and your other tools plug in under Integrations too.';
-  if (!fs.stripeConnected) {
-    const stripe = 'One thing to do before a real rental: connect your Stripe account, so your customers pay you directly into it. It is under Integrations, where Turo, accounting and your other tools plug in too.';
-    if (fs.call === 'offer') return `${stripe} You do not have to do it alone: Bryan will set it all up with you on a free 30-minute call.`;
-    if (fs.call === 'booked') return `${stripe} Your call with Bryan is${when}, and he can do it with you.`;
-    return `${stripe} It takes 30 seconds.`;
-  }
-  const ready = `Stripe is connected, so you can take real rentals today. ${tools}`;
-  if (fs.call === 'offer') return `${ready} Want a hand with the rest? Bryan will go through it all with you on a free 30-minute call.`;
-  if (fs.call === 'booked') return `${ready} Your call with Bryan is${when}.`;
-  return ready;
+  const base = 'Do not worry, I am not leaving you hanging. Every tab has its own tour, so help is one button away wherever you are.';
+  const fs = ctx.firstSteps;
+  if (fs && !fs.stripeConnected) return `${base} Before your first real rental, connect Stripe.`;
+  return base;
 }
 
 /** The last card's buttons, first one primary. */
 export function finaleActions(ctx: TourBuildContext): readonly TourAction[] {
-  const fs = ctx.firstSteps ?? { stripeConnected: true, call: 'none' as const, callTime: null };
-  const out: TourAction[] = [];
-  if (!fs.stripeConnected) out.push({ id: 'connect-stripe', label: 'Connect Stripe' });
-  if (fs.call === 'offer') out.push({ id: 'book-call', label: 'Book onboarding call' });
-  return out;
+  const fs = ctx.firstSteps;
+  return fs && !fs.stripeConnected ? [{ id: 'connect-stripe', label: 'Connect Stripe' }] : [];
 }
 
 /** `/settings?tab=branding` → `/settings`. */
@@ -629,16 +668,18 @@ export function stepAllowed(step: TourStep, ctx: TourBuildContext): boolean {
  * settled by then, so the tour that starts is the tour that can finish.
  */
 export function buildTour(ctx: TourBuildContext, steps: readonly TourStep[] = FIRST_RENTAL_TOUR): TourStep[] {
-  // v3 swapped the rental step for a "connect Stripe first" version here. v4
-  // has no swap: the Stripe line is on the last card, which reads
-  // `ctx.firstSteps` when it is drawn (`finaleBody`), so it is right even if
-  // the read lands after the tour starts.
+  // Words that follow the company's state (Stripe, the call) are worked out
+  // when each card is drawn (`bodyFor`), so a read that lands after the tour
+  // starts is still used.
   const out: TourStep[] = [];
   for (const raw of steps) {
     let step = raw;
     // A sidebar stop on a phone: the rail is an off-canvas sheet there, so
     // draw the card centred rather than wait for a row that is never shown.
-    if (ctx.isMobile && step.mobileAnchors) {
+    if (ctx.isMobile && step.menuOnMobile) {
+      // Its row lives only in the sidebar, a sheet on a phone: open it first.
+      step = { ...step, opens: { trigger: [PHONE_MENU], dialog: PHONE_SHEET }, span: [], side: 'bottom' };
+    } else if (ctx.isMobile && step.mobileAnchors) {
       step = {
         ...step,
         anchors: step.mobileAnchors,

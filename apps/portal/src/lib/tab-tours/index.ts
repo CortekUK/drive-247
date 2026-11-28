@@ -28,7 +28,6 @@ import { DASHBOARD_TAB_TOUR } from './dashboard';
 import { FINANCES_TAB_TOUR } from './finances';
 import { INSIGHTS_TAB_TOUR } from './insights';
 import { INSURANCES_TAB_TOUR } from './insurances';
-import { INTEGRATIONS_TAB_TOUR } from './integrations';
 import { AVAILABILITY_TAB_TOUR } from './availability';
 import { CUSTOMERS_TAB_TOUR } from './customers';
 import { PAYMENTS_TAB_TOUR } from './payments';
@@ -47,7 +46,6 @@ export const TAB_TOUR_IDS = [
   'payments',
   'insights',
   'insurances',
-  'integrations',
   'billing',
 ] as const;
 
@@ -91,7 +89,6 @@ const TOURS: Partial<Record<TabTourId, TabTour>> = {
   finances: FINANCES_TAB_TOUR,
   insights: INSIGHTS_TAB_TOUR,
   insurances: INSURANCES_TAB_TOUR,
-  integrations: INTEGRATIONS_TAB_TOUR,
   rentals: RENTALS_TAB_TOUR,
   customers: CUSTOMERS_TAB_TOUR,
   vehicles: VEHICLES_TAB_TOUR,

@@ -684,12 +684,25 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
 
     // A step inside a dialog: open it first (once). A step that is not in that
     // dialog closes the one an earlier step opened.
+    let openTimer: ReturnType<typeof setTimeout> | undefined;
     if (step.opens) {
-      if (!document.querySelector(step.opens.dialog)) {
-        const trigger = findVisible(step.opens.trigger);
+      const { trigger: triggers, dialog } = step.opens;
+      const openIt = () => {
+        if (cancelled || document.querySelector(dialog)) return;
+        const trigger = findVisible(triggers);
         if (trigger instanceof HTMLElement) trigger.click();
+      };
+      // A different one is still open from the last step (the phone menu
+      // before Trax): close it first, or it eats the next Escape and covers
+      // what opens next.
+      const previous = openedDialogRef.current;
+      if (previous && previous !== dialog && document.querySelector(previous)) {
+        closeDialog(previous);
+        openTimer = setTimeout(openIt, 350);
+      } else {
+        openIt();
       }
-      openedDialogRef.current = step.opens.dialog;
+      openedDialogRef.current = dialog;
     } else if (openedDialogRef.current || step.closesDialogs) {
       closeDialog(openedDialogRef.current ?? '[role="dialog"]:not([data-first-rental-tour])');
       openedDialogRef.current = null;
@@ -722,6 +735,7 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
+      if (openTimer) clearTimeout(openTimer);
     };
   }, [phase, index, steps, pathname, router, finish, pause, skipForward]);
 
