@@ -1,3 +1,4 @@
+import { afterDiscountsCents } from "./platform-promo-money.ts";
 /**
  * Drive247 platform promo codes + referral programme — the rules.
  *
@@ -172,12 +173,13 @@ export function planTierDiscounts(
 export function promoBillCents(priceCents: number, type: PromoDiscountType, value: number): number {
   if (!Number.isInteger(priceCents) || priceCents < 0) throw new Error(`priceCents must be whole cents, got ${priceCents}`);
   if (!Number.isFinite(value) || value < 0) throw new Error(`discount value must be 0 or more, got ${value}`);
-  if (type === "percent") {
-    if (value > 100) throw new Error(`a percent discount cannot be over 100, got ${value}`);
-    const keepBasisPoints = 10000 - Math.round(value * 100); // 30% -> keep 7000 of 10000
-    return Math.floor((priceCents * keepBasisPoints + 5000) / 10000);
-  }
-  return Math.max(0, priceCents - Math.round(value * 100));
+  if (type === "percent" && value > 100) throw new Error(`a percent discount cannot be over 100, got ${value}`);
+  // Since feat-002 the one money module decides: the DISCOUNT is rounded to
+  // the nearest cent (half up) and taken off, which is how Stripe works out an
+  // invoice. Before, the bill after the discount was rounded, which differed by
+  // 1 cent when it landed exactly on half a cent (5 cents at 30% off: 4 vs 3).
+  // No real plan price hits that, but the card step and the bill must agree.
+  return afterDiscountsCents(priceCents, [{ type, value }]);
 }
 
 function parseDay(iso: string): { y: number; m: number; d: number } {

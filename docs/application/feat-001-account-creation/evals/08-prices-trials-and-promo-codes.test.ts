@@ -5,8 +5,13 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import * as rules from "../../../../supabase/functions/_shared/platform-promo-rules";
-import { blackFridayCents } from "../../../../apps/web/src/lib/black-friday";
-import { discountedPrice } from "../../../../apps/web/src/lib/promo-offer";
+// The site's previews (apps/web/src/lib/promo-offer.ts) are thin wrappers over
+// the one money module since feat-002; the test calls that module directly, as
+// the web app's "@d247-promo" path is not known to the test runner.
+import { afterDiscountsCents } from "../../../../supabase/functions/_shared/platform-promo-money";
+type Offer = { discountType: "percent" | "fixed"; discountValue: number };
+const discountedCents = (cents: number, o: Offer) => afterDiscountsCents(cents, [{ type: o.discountType, value: o.discountValue }]);
+const discountedPrice = (usd: number, o: Offer) => discountedCents(Math.round(usd * 100), o) / 100;
 
 const need = (name: string) => {
   const f = (rules as Record<string, unknown>)[name];
@@ -23,7 +28,7 @@ describe("08 prices, trials and promo codes", () => {
     [3, 22900, 30, 16030],
     [4, 34900, 30, 24430],
     [6, 9999, 30, 6999],
-    [7, 5, 30, 4],
+    [7, 5, 30, 3],
     [8, 12900, 100, 0],
     [10, 34900, 30, 24430],
   ])("08.6 #%i %i cents at %i percent off is %i cents", (_row, cents, pct, expected) => {
@@ -93,8 +98,11 @@ describe("08 prices, trials and promo codes", () => {
     "08.18 #%i cents: the BF30 preview equals the server's bill",
     (cents) => {
       const server = rules.promoBillCents(cents, "percent", 30);
-      expect(blackFridayCents(cents)).toBe(server);
-      expect(Number.isInteger(blackFridayCents(cents))).toBe(true);
+      // Since feat-002, Black Friday is a campaign and the site previews it
+      // with discountedCents (the one money module), not lib/black-friday.
+      const preview = discountedCents(cents, { discountType: "percent", discountValue: 30 });
+      expect(preview).toBe(server);
+      expect(Number.isInteger(preview)).toBe(true);
       expect(Math.round(discountedPrice(cents / 100, { discountType: "percent", discountValue: 30 }) * 100)).toBe(server);
     },
   );

@@ -19,9 +19,11 @@ touch this math; this spec records it so it can be proved.
   price, less any discount still running.
 - 08.5 BF30 takes 30% off each of the first 3 **paid** monthly bills. The trial is not one of
   them. The 4th paid bill is the full price.
-- 08.6 A percentage discount is rounded to the cent, half up, on each bill
-  (`Math.round(cents × (100 − pct) / 100)`). Stripe's own rounding must give the same cents; the
-  eval compares.
+- 08.6 A percentage discount is rounded to the cent, half up, on each bill. Since feat-002 it is
+  the **discount** that is rounded and then taken off (`cents − round(cents × pct / 100)`, the one
+  money module, `afterDiscountsCents`), which is how Stripe works out an invoice. Rounding the bill
+  instead gave 1 cent more when the bill landed exactly on half a cent (row 7); no real plan price
+  hits that. Stripe's own rounding must give the same cents; feat-002's eval 02.2 compares.
 - 08.7 Codes are matched without regard to case or surrounding spaces (" bf30 " = BF30).
 - 08.8 A code that does not exist, has ended (`expires_at`), or is not active is refused with a
   message, and the plan price shows without it.
@@ -79,7 +81,7 @@ Live staging plans (26 Nov 2026): Starter $129.00, Growth $229.00, Scale $349.00
 | 4 | Scale + BF30 | $349.00 × 0.70 = $244.30 | Bills 1–3: $244.30, bill 4: $349.00 |
 | 5 | Growth, 14-day trial, signup 26 Nov 2026 | 26 Nov + 14 days = 10 Dec | Today $0.00; 10 Dec $160.30 (BF30), 10 Jan $160.30, 10 Feb $160.30, 10 Mar $229.00 |
 | 6 | Rounding, $99.99 + 30% | 9,999 × 0.70 = 6,999.3 → 6,999 | $69.99 |
-| 7 | Rounding half, $0.05 + 30% | 5 × 0.70 = 3.5 → 4 (half up) | $0.04 |
+| 7 | Rounding half, $0.05 + 30% | discount 5 × 0.30 = 1.5 → 2 (half up); 5 − 2 = 3 | $0.03 |
 | 8 | 100% off, $129.00 | 12,900 × 0 = 0 | $0.00, never below 0 |
 | 9 | ~~30-day trial + BF30, signup 26 Nov 2026~~ *withdrawn in review 1: trials are under 30 days* | First bill 26 Dec; bills 26 Dec, 26 Jan, 26 Feb discounted | 26 Dec, 26 Jan, 26 Feb: $160.30 (Growth); 26 Mar: $229.00 |
 | 10 | Growth + BF30, changed to Scale | $349.00 × 0.70 = $244.30 | $244.30, not $160.30 |

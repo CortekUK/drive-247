@@ -1,8 +1,8 @@
 # Eval results · feat-002-promo-codes-referrals-campaigns
 
-**FAIL** · 47/53 statements proved · 134 checks · 2026-11-28 20:32 UTC
+**FAIL** · 47/53 statements proved · 134 checks · 2026-11-28 21:46 UTC
 
-Run on staging by `npm run eval -- feat-002`, at commit `15d58ba0` on `hamza/feat-002/promo-codes-campaigns-referrals` (with uncommitted changes).
+Run on staging by `npm run eval -- feat-002`, at commit `5cd8fb81` on `hamza/feat-002/promo-codes-campaigns-referrals` (with uncommitted changes).
 This file is written by the command. Do not edit it by hand.
 
 | Statement | Result | Checks | Eval |

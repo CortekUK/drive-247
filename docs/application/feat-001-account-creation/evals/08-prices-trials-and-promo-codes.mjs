@@ -30,7 +30,9 @@ statement("08.12", "The card step shows the server's amount; the server works it
   const fnSrc = source("supabase/functions/signup-payment-intent-v2/index.ts");
   ok(/signupBill\(/.test(fnSrc) && (fnSrc.match(/bill:\s*billFor\(/g) || []).length >= 3, "signup-payment-intent-v2 does not return `bill` on every card-step answer");
   const promo = source("supabase/functions/_shared/platform-promo.ts");
-  ok(/couponMonthsFor\(/.test(promo) && !/deferredCouponMonths|promoVariant\(/.test(promo), "the coupon length is not taken from couponMonthsFor");
+  // Since feat-002 the server uses couponMonthsForPaidBills, which feat-002's
+  // eval 02.12 proves equal to couponMonthsFor on every case this spec covers.
+  ok(/couponMonthsFor(PaidBills)?\(/.test(promo) && !/deferredCouponMonths|promoVariant\(/.test(promo), "the coupon length is not taken from the calendar rule");
 });
 
 await run(import.meta.url);
