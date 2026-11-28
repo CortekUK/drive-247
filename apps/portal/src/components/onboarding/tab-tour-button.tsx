@@ -4,18 +4,20 @@
  * The Tour button at the top of a tab, and the menu of that tab's topics.
  *
  * The menu lists the topics in learning order, each with where this person
- * got to (not started, in progress, done). Continue picks up where they left
- * off; Start from the beginning clears this tab's progress and opens topic 1.
+ * got to (not started, in progress, done). Continue and Start over sit side by
+ * side at the top (Ghulam, 28 Nov 2026): Continue picks up where they left
+ * off; Start over clears this tab's progress and opens topic 1.
  * Progress lives in `lib/tab-tours` and follows the person between devices.
  *
  * Northwind (v2) only: the button renders nothing for any other company, so
  * the shared list pages it sits on look as they always did for them.
  */
 
-import { Check, Compass, Lock, RotateCcw } from 'lucide-react';
+import { Check, CirclePlay, Lock, Play, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useAuth } from '@/stores/auth-store';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useV2 } from '@/lib/v2-context';
 import { useIsLean } from '@/lib/lean-context';
 import { cn } from '@/lib/utils';
@@ -49,6 +51,7 @@ export function TabTourButton({ tour: tourId, className }: TabTourButtonProps) {
   const { appUser } = useAuth();
   const hasV2Chrome = useV2('chrome');
   const isCanary = useIsLean();
+  const isMobile = useIsMobile();
   const appUserId = appUser?.id ?? null;
   const tour = getTabTour(tourId);
 
@@ -129,7 +132,7 @@ export function TabTourButton({ tour: tourId, className }: TabTourButtonProps) {
               aria-label={`${tour.label} tour`}
               className={cn(
                 'v2-phone-hit',
-                'relative inline-flex size-8 shrink-0 items-center justify-center rounded-full border',
+                'relative inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3 text-[13px] font-medium max-sm:w-8 max-sm:px-0',
                 'transition-colors focus-visible:outline-none focus-visible:ring-2',
                 'focus-visible:ring-ring focus-visible:ring-offset-2',
                 'border-primary/30 bg-primary/5 text-primary hover:border-primary/50 hover:bg-primary/10 dark:bg-primary/10',
@@ -137,7 +140,8 @@ export function TabTourButton({ tour: tourId, className }: TabTourButtonProps) {
                 className,
               )}
             >
-              <Compass className="size-3.5" aria-hidden />
+              <CirclePlay className="size-3.5" aria-hidden />
+              <span className="max-sm:hidden">Tour</span>
             </button>
           </PopoverTrigger>
         </TooltipTrigger>
@@ -148,18 +152,52 @@ export function TabTourButton({ tour: tourId, className }: TabTourButtonProps) {
       <PopoverContent
         align="end"
         sideOffset={8}
-        collisionPadding={16}
+        // On a phone, stop above the bottom tab bar rather than under it.
+        collisionPadding={isMobile ? { top: 16, left: 16, right: 16, bottom: 96 } : 16}
         data-tab-tour-menu=""
         // Focus going back to the button would open its tooltip over the first card.
         onCloseAutoFocus={(e) => e.preventDefault()}
         className="flex w-[360px] max-w-[calc(100vw-32px)] flex-col gap-0 overflow-hidden p-0"
         style={{ maxHeight: 'min(560px, calc(var(--radix-popover-content-available-height, 100dvh) - 8px))' }}
       >
-        <div className="shrink-0 px-4 pb-3 pt-4">
+        <div className="shrink-0 px-4 pb-3.5 pt-4">
           <p className="text-[15px] font-medium text-foreground">{tour.label} tour</p>
           <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
             Short topics you can take one at a time. I remember where you got to.
           </p>
+          {/* The two ways in, side by side, then how far along this tab is. */}
+          <div className={cn('mt-3 grid gap-2', targetTopic && started ? 'grid-cols-2' : 'grid-cols-1')}>
+            {targetTopic && (
+              <button
+                type="button"
+                data-tab-tour-continue=""
+                title={targetTopic.title}
+                onClick={() => start(targetTopic.id, target?.stepId)}
+                className="inline-flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 max-sm:h-10"
+              >
+                <Play className="size-3.5 shrink-0 fill-current" aria-hidden />
+                <span className="truncate">{started ? 'Continue' : 'Start the tour'}</span>
+              </button>
+            )}
+            {started && (
+              <button
+                type="button"
+                data-tab-tour-restart=""
+                onClick={restart}
+                className="inline-flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-full border border-primary/25 bg-primary/5 px-3.5 text-[13px] font-medium text-primary transition-colors hover:bg-primary/10 max-sm:h-10 dark:text-[hsl(var(--v2-link,var(--primary)))]"
+              >
+                <RotateCcw className="size-3.5 shrink-0" aria-hidden />
+                <span className="truncate">Start over</span>
+              </button>
+            )}
+          </div>
+          {targetTopic ? (
+            <p className="mt-2 truncate text-[12.5px] text-muted-foreground" data-tab-tour-next="">
+              {started ? 'Next up' : 'First up'}: <span className="font-medium text-foreground">{targetTopic.title}</span>
+            </p>
+          ) : (
+            <p className="mt-2 text-[12.5px] text-muted-foreground">You have taken every topic here.</p>
+          )}
           <div className="mt-3 flex items-center gap-2.5">
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-primary/10">
               <div
@@ -170,31 +208,6 @@ export function TabTourButton({ tour: tourId, className }: TabTourButtonProps) {
             <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
               {counts.done} of {counts.total} done
             </span>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {targetTopic ? (
-              <button
-                type="button"
-                data-tab-tour-continue=""
-                onClick={() => start(targetTopic.id, target?.stepId)}
-                className="inline-flex h-9 min-w-0 max-w-full items-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground hover:bg-primary/90 max-sm:h-10"
-              >
-                <span className="truncate">{started ? `Continue: ${targetTopic.title}` : `Start: ${targetTopic.title}`}</span>
-              </button>
-            ) : (
-              <p className="text-[13px] text-muted-foreground">You have taken every topic here.</p>
-            )}
-            {started && (
-              <button
-                type="button"
-                data-tab-tour-restart=""
-                onClick={restart}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-foreground/10 px-3.5 text-[13px] font-medium text-foreground hover:bg-foreground/5 max-sm:h-10"
-              >
-                <RotateCcw className="size-3.5" aria-hidden />
-                Start from the beginning
-              </button>
-            )}
           </div>
         </div>
         <ol className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-foreground/10 py-1.5" data-tab-tour-topics="">

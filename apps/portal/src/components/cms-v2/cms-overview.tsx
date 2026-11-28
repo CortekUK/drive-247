@@ -82,7 +82,8 @@ export function CmsOverview() {
        (no extra px), as every other phone screen does. */
     <div className="pv mx-auto max-w-6xl px-0 pb-8 pt-2 md:px-12 md:pt-[24.5px]">
       <style>{HOME_PALETTE}</style>
-      <h1 className="font-heading text-[28px] font-medium leading-tight tracking-tight">
+      {/* The quick tour's booking site stop. */}
+      <h1 data-tour="cms-heading" className="font-heading text-[28px] font-medium leading-tight tracking-tight">
         Your website
       </h1>
       {siteUrl && (

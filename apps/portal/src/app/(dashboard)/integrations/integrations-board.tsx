@@ -57,7 +57,6 @@ import {
 } from "@/lib/integration-billing/hooks";
 import { freeEntry, isPreviewOnly, keyForBoardName, type CatalogEntry } from "@/lib/integration-billing/catalog";
 import { BetaPill, IntegrationDialogBody, AddOnPill } from "./premium-integration";
-import { TabTourButton } from "@/components/onboarding/tab-tour-button";
 
 // logo.dev — publishable key (safe for client-side img.logo.dev)
 const LOGO_TOKEN = "pk_EmodMTbiSPiHDa2fIPUo3w";
@@ -469,7 +468,6 @@ export function IntegrationsBoard() {
             Connect the tools that power payments, documents, messaging and more.
           </p>
         </div>
-        <TabTourButton tour="integrations" className="mt-1.5" />
       </div>
 
       {/* Grid.

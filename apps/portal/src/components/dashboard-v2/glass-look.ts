@@ -532,6 +532,48 @@ export const GLASS_PALETTE = `
     background-color: color-mix(in oklab, var(--lg-accent) 14%, transparent);
   }
 
+  /* The tours (quick tour card, its resume prompt and transit pill, a tab's
+     topic menu) are glass panes like the rest of the page, not white boxes
+     on top of it (Ghulam, 28 Nov 2026). Denser than a page pane because they
+     float over the veil, with the rim and lift of a raised pane. */
+  ${ROOT} .v2-theme :is([data-first-rental-tour], [data-tour-prompt], [data-tour-transit], [data-tab-tour-menu])[class][class] {
+    background: linear-gradient(150deg,
+      color-mix(in oklab, var(--lg-accent) 4%, rgb(255 255 255 / 0.76)),
+      color-mix(in oklab, var(--lg-accent) 7%, rgb(255 255 255 / 0.6)));
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    backdrop-filter: blur(28px) saturate(160%);
+    border: 1px solid var(--lg-rim);
+    box-shadow: var(--lg-shadow-lift);
+  }
+  ${ROOT}.dark .v2-theme :is([data-first-rental-tour], [data-tour-prompt], [data-tour-transit], [data-tab-tour-menu])[class][class] {
+    background: linear-gradient(150deg,
+      color-mix(in oklab, var(--lg-accent) 12%, rgb(24 26 44 / 0.8)),
+      color-mix(in oklab, var(--lg-accent) 16%, rgb(24 26 44 / 0.66)));
+  }
+  /* Tiles inside a tour card are wells in the glass, and the footer is the
+     same sheet with a hairline over it. */
+  ${ROOT} .v2-theme [data-first-rental-tour] [data-tour-tile][class][class] {
+    background: var(--lg-well);
+    box-shadow: var(--lg-well-rim);
+    border-color: transparent;
+  }
+  ${ROOT} .v2-theme [data-first-rental-tour] [data-tour-tile] > div:first-child[class] {
+    background: rgb(255 255 255 / 0.3);
+    border-color: rgb(255 255 255 / 0.5);
+  }
+  ${ROOT}.dark .v2-theme [data-first-rental-tour] [data-tour-tile] > div:first-child[class] {
+    background: rgb(255 255 255 / 0.04);
+    border-color: rgb(255 255 255 / 0.08);
+  }
+  ${ROOT} .v2-theme [data-first-rental-tour] [data-tour-footer][class] {
+    background: rgb(255 255 255 / 0.22);
+    border-color: var(--lg-rim);
+  }
+  ${ROOT}.dark .v2-theme [data-first-rental-tour] [data-tour-footer][class] {
+    background: rgb(255 255 255 / 0.04);
+    border-color: rgb(255 255 255 / 0.1);
+  }
+
   /* Secondary text is written at part strength (muted/70, primary/60) for a
      white page; on glass it gets its full strength back. */
   ${ROOT} .v2-theme main [class*="text-muted-foreground/"] { color: hsl(var(--muted-foreground)); }

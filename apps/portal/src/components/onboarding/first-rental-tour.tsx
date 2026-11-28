@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, Check, Compass, LayoutDashboard, Loader2, X } from 'lucide-react';
+import { ArrowRight, Check, CirclePlay, Globe, LayoutDashboard, Loader2, MousePointer2, X } from 'lucide-react';
 
 import { Button } from '@/components/ui-v2/button';
 import { cn } from '@/lib/utils';
@@ -290,7 +290,7 @@ const CARD_WIDTH = 360;
 /** Card width for a step with nothing to point at (Done, phone stops). */
 const CENTERED_WIDTH = 420;
 /** The Welcome card: wide enough for the three illustrated tiles in a row. */
-const WELCOME_WIDTH = 640;
+const WELCOME_WIDTH = 700;
 /** Keep the card at least this far inside the viewport. */
 const GAP = 16;
 /**
@@ -419,72 +419,125 @@ function TourCursor({ x, y, reduceMotion }: { x: number; y: number; reduceMotion
 }
 
 /**
- * The hello card's picture: what a first rental needs AT LEAST, illustrated
- * with the app's own empty-state art (ILLUSTRATION_GUIDE.md). A car, a
- * customer and Stripe: without any one of them New Rental cannot finish. The
- * rest comes with the rental itself, and the line under the tiles says so.
+ * The hello card's picture: the least a rental needs, illustrated with the
+ * app's own empty-state art (ILLUSTRATION_GUIDE.md). A vehicle, a customer
+ * and Stripe Connect: without any one of them New Rental cannot finish.
  */
 const RENTAL_NEEDS = [
-  { id: 'car', label: 'A car', caption: 'With its prices and photos, added in Vehicles.', Art: RentalNeedCarArt },
+  { id: 'vehicle', label: 'A vehicle', caption: 'With its prices and photos, added in Vehicles.', Art: RentalNeedCarArt },
   { id: 'customer', label: 'A customer', caption: 'Who is renting. I check their licence and face.', Art: RentalNeedCustomerArt },
-  { id: 'stripe', label: 'Your Stripe account', caption: 'Customers pay you directly into it. Connect it under Integrations.', Art: RentalNeedStripeArt },
+  { id: 'stripe', label: 'Stripe Connect', caption: 'Your own Stripe account, so customers pay you directly.', Art: RentalNeedStripeArt },
 ] as const;
 
 function RentalNeeds() {
   return (
-    <div className="mt-2 flex flex-col gap-3">
-      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5" data-tour-rental-needs="">
-        {RENTAL_NEEDS.map(({ id, label, caption, Art }, i) => (
-          <li
-            key={id}
-            className="flex items-center gap-3 overflow-hidden rounded-xl border border-foreground/[0.08] bg-card pr-3 sm:flex-col sm:items-stretch sm:gap-0 sm:pr-0"
-          >
-            <div className="relative w-[118px] shrink-0 self-stretch bg-primary/[0.04] px-1.5 py-1 sm:w-full sm:border-b sm:border-foreground/[0.06] sm:px-2.5 sm:pb-0.5 sm:pt-2 dark:bg-primary/[0.08]">
-              <span className="absolute left-2 top-2 z-[1] inline-flex size-[22px] items-center justify-center rounded-full bg-primary text-[12px] font-semibold tabular-nums text-primary-foreground sm:left-2.5 sm:top-2.5">
-                {i + 1}
-              </span>
-              {/* Short screens (a phone on its side): smaller pictures, so the card fits without scrolling. */}
-              <Art className="flex h-full w-full max-w-[200px] items-center sm:[@media(max-height:560px)]:max-w-[118px]" />
-            </div>
-            <div className="flex min-w-0 flex-col gap-0.5 py-2.5 sm:px-3 sm:pb-3">
-              <span className="text-[14px] font-semibold leading-snug text-foreground">{label}</span>
-              <span className="text-[12.5px] leading-snug text-muted-foreground">{caption}</span>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <p className="text-[12.5px] leading-relaxed text-muted-foreground [@media(max-height:560px)]:leading-snug">
-        The driver check, the agreement and insurance come with the rental itself. I will show you where each one
-        lives.
-      </p>
-    </div>
+    <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5" data-tour-rental-needs="">
+      {RENTAL_NEEDS.map(({ id, label, caption, Art }, i) => (
+        <li
+          key={id}
+          data-tour-tile=""
+          className="flex items-center gap-3 overflow-hidden rounded-xl border border-foreground/[0.08] bg-card pr-3 sm:flex-col sm:items-stretch sm:gap-0 sm:pr-0"
+        >
+          <div className="relative w-[118px] shrink-0 self-stretch bg-primary/[0.04] px-1.5 py-1 sm:w-full sm:border-b sm:border-foreground/[0.06] sm:px-2.5 sm:pb-0.5 sm:pt-2 dark:bg-primary/[0.08]">
+            <span className="absolute left-2 top-2 z-[1] inline-flex size-[22px] items-center justify-center rounded-full bg-primary text-[12px] font-semibold tabular-nums text-primary-foreground sm:left-2.5 sm:top-2.5">
+              {i + 1}
+            </span>
+            {/* Short screens (a phone on its side): smaller pictures, so the card fits without scrolling. */}
+            <Art className="flex h-full w-full max-w-[200px] items-center sm:[@media(max-height:560px)]:max-w-[118px]" />
+          </div>
+          <div className="flex min-w-0 flex-col gap-0.5 py-2.5 sm:px-3 sm:pb-3">
+            <span className="text-[14px] font-semibold leading-snug text-foreground">{label}</span>
+            <span className="text-[12.5px] leading-snug text-muted-foreground">{caption}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 /**
- * The last card's handover to the tab tours: the same compass button the
- * tabs carry, drawn as it looks, so it is recognised when they meet it.
+ * The last card's picture: how a tab tour works, in three small panes drawn
+ * in HTML (Ghulam's whiteboard, 28 Nov). Open a tab, press its Tour button,
+ * stop when you like and carry on later.
  */
 function TabTourHint() {
   return (
-    <div
-      data-tour-tab-hint=""
-      className="mt-1.5 flex items-start gap-3 rounded-xl border border-primary/25 bg-primary/[0.06] p-3 dark:bg-primary/[0.12]"
+    <ol className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5" data-tour-tab-hint="">
+      <HintPane n={1} label="Open any tab" caption="Agreements, say, from the sidebar.">
+        <div className="flex w-full flex-col gap-[3px] text-[10px] leading-none text-muted-foreground">
+          {['Vehicles', 'Availability'].map((row, i) => (
+            <span key={row} className={cn('rounded-[5px] px-1.5 py-[5px]', i === 0 && '[@media(max-height:560px)]:hidden')}>
+              {row}
+            </span>
+          ))}
+          <span className="relative rounded-[5px] bg-primary/12 px-1.5 py-[5px] font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">
+            Agreements
+            <MousePointer2 className="absolute -bottom-2 right-3 size-3.5 fill-foreground text-background" aria-hidden />
+          </span>
+        </div>
+      </HintPane>
+      <HintPane n={2} label="Press Tour" caption="It sits at the top of every tab.">
+        <div className="flex w-full flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-foreground">Agreements</span>
+            <span className="relative inline-flex h-5 items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-1.5 text-[9.5px] font-medium text-primary ring-2 ring-primary/20 dark:text-[hsl(var(--v2-link,var(--primary)))]">
+              <CirclePlay className="size-2.5" aria-hidden />
+              Tour
+            </span>
+          </div>
+          <span className="h-1.5 w-3/4 rounded-full bg-foreground/10" />
+          <span className="h-1.5 w-1/2 rounded-full bg-foreground/[0.07]" />
+        </div>
+      </HintPane>
+      <HintPane n={3} label="Stop any time" caption="I remember where you got to.">
+        <div className="flex w-full flex-col gap-1.5 text-[9.5px] leading-none text-muted-foreground">
+          <div className="flex items-center gap-1.5">
+            <span className="h-1 flex-1 overflow-hidden rounded-full bg-primary/15">
+              <span className="block h-full w-2/5 rounded-full bg-primary" />
+            </span>
+            <span className="tabular-nums">2 of 5 done</span>
+          </div>
+          {[
+            { t: 'Your agreements', s: 'done' },
+            { t: 'What the status means', s: 'done' },
+            { t: 'Sending an agreement', s: 'next' },
+          ].map(({ t, s }) => (
+            <span key={t} className="flex items-center gap-1.5">
+              <span
+                className={cn(
+                  'inline-flex size-3 items-center justify-center rounded-full',
+                  s === 'done' ? 'bg-primary text-primary-foreground' : 'border border-primary text-primary',
+                )}
+              >
+                {s === 'done' && <Check className="size-2" strokeWidth={3} aria-hidden />}
+              </span>
+              <span className={cn('truncate', s === 'next' && 'font-medium text-foreground')}>{t}</span>
+            </span>
+          ))}
+        </div>
+      </HintPane>
+    </ol>
+  );
+}
+
+function HintPane({ n, label, caption, children }: { n: number; label: string; caption: string; children: ReactNode }) {
+  return (
+    <li
+      data-tour-tile=""
+      className="flex items-center gap-3 overflow-hidden rounded-xl border border-foreground/[0.08] bg-card pr-3 sm:flex-col sm:items-stretch sm:gap-0 sm:pr-0"
     >
-      <span
-        aria-hidden
-        className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-primary/5 text-primary dark:bg-primary/10 dark:text-[hsl(var(--v2-link,var(--primary)))]"
-      >
-        <Compass className="size-3.5" />
-      </span>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-[14px] font-semibold leading-snug text-foreground">Every tab has its own tour</span>
-        <span className="text-[13px] leading-snug text-muted-foreground">
-          Look for this button at the top of any tab. Each tour is split into short topics you can take one at a
-          time, whenever you like.
+      <div className="relative flex w-[132px] shrink-0 items-end self-stretch bg-primary/[0.04] px-3 pb-3 pt-9 sm:h-[112px] sm:w-full sm:[@media(max-height:560px)]:h-[96px] sm:[@media(max-height:560px)]:pb-2 sm:border-b sm:border-foreground/[0.06] dark:bg-primary/[0.08]">
+        <span className="absolute left-2 top-2 inline-flex size-[22px] items-center justify-center rounded-full bg-primary text-[12px] font-semibold tabular-nums text-primary-foreground sm:left-2.5 sm:top-2.5">
+          {n}
         </span>
-      </span>
-    </div>
+        <div aria-hidden className="w-full">{children}</div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-0.5 py-2.5 sm:px-3 sm:pb-3">
+        <span className="text-[14px] font-semibold leading-snug text-foreground">{label}</span>
+        {/* Short screens (a phone on its side): the label alone, so the buttons stay in view. */}
+        <span className="text-[12.5px] leading-snug text-muted-foreground sm:[@media(max-height:560px)]:hidden">{caption}</span>
+      </div>
+    </li>
   );
 }
 
@@ -731,7 +784,7 @@ function TourLayer({
   const tip = !centered && rect ? tipFor(anchorBox ?? rect, step.side) : null;
 
   const cardW = Math.min(
-    centered ? (isWelcome ? WELCOME_WIDTH : CENTERED_WIDTH) : CARD_WIDTH,
+    centered ? (isWelcome || step.tabTourHint ? WELCOME_WIDTH : CENTERED_WIDTH) : CARD_WIDTH,
     viewportW - GAP * 2,
   );
   const { left, top } = tip
@@ -739,7 +792,7 @@ function TourLayer({
     : { left: (viewportW - cardW) / 2, top: Math.max(GAP, viewportH * 0.4 - cardH / 2) };
 
   const outline = step.showOutline ? steps.filter(isTourStop).map((s) => s.label) : [];
-  // The counter counts the STOPS only ("2 of 5"): the hello and last cards are
+  // The counter counts the STOPS only ("2 of 7"): the hello and last cards are
   // not stops and carry none, and the hello card says how many there are.
   const stops = steps.filter(isTourStop);
   const stopNumber = stops.findIndex((s) => s.id === step.id) + 1;
@@ -785,7 +838,7 @@ function TourLayer({
           <div
             className={cn(
               'flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain',
-              isWelcome ? 'px-6 pb-5 pt-5 max-sm:px-5 max-sm:pb-4 max-sm:pt-4' : 'px-5 pb-4 pt-4',
+              isWelcome || step.tabTourHint ? 'px-6 pb-5 pt-5 max-sm:px-5 max-sm:pb-4 max-sm:pt-4' : 'px-5 pb-4 pt-4',
             )}
           >
             {/* Title and the way out. The X ends the tour, as Escape does. */}
@@ -799,7 +852,7 @@ function TourLayer({
                 <h2
                   className={cn(
                     'font-heading font-semibold text-foreground',
-                    isWelcome ? 'text-[21px] leading-tight tracking-[-0.01em]' : 'text-[17px] leading-snug',
+                    isWelcome || step.tabTourHint ? 'text-[21px] leading-tight tracking-[-0.01em]' : 'text-[17px] leading-snug',
                   )}
                 >
                   {step.title}
@@ -830,7 +883,7 @@ function TourLayer({
 
             {detail && (
               <p className="mt-0.5 inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/[0.07] px-2.5 py-1 text-[12px] font-medium text-primary ring-1 ring-primary/10">
-                <Compass className="size-3" />
+                <Globe className="size-3" />
                 {detail}
               </p>
             )}
@@ -885,7 +938,7 @@ function TourLayer({
           </div>
 
           {/* Footer: where you are, and the way on. */}
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-primary/15 bg-primary/[0.05] px-5 py-3 max-sm:px-4 max-sm:py-2.5 [&_button]:max-sm:h-10 [&_button]:max-sm:min-w-[72px] [&_button]:max-sm:px-4 [&_button]:max-sm:text-[14px]">
+          <div data-tour-footer="" className="flex shrink-0 items-center justify-between gap-2 border-t border-primary/15 bg-primary/[0.05] px-5 py-3 max-sm:px-4 max-sm:py-2.5 [&_button]:max-sm:h-10 [&_button]:max-sm:min-w-[72px] [&_button]:max-sm:px-4 [&_button]:max-sm:text-[14px]">
             <span className="text-[13px] tabular-nums text-muted-foreground">{counter}</span>
             <div className="flex items-center gap-1.5">
               {!isFirst && (

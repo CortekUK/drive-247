@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CircleDollarSign, Menu, MessageCircle, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUpRight, CircleDollarSign, Download, Menu, MessageCircle, Search, SlidersHorizontal, X } from "lucide-react";
 import { TraxMark } from "@/components/trax/trax-greeting";
 
 import { Button } from "@/components/ui-v2/button";
@@ -147,6 +147,13 @@ export function TopBarV2({ showNavTrigger = true }: { showNavTrigger?: boolean }
   /* Integration billing (northwind): e-signing is on the plan and there are no
      credits, so there is no balance to show. Every other tenant keeps the pill. */
   const creditsRetired = useIntegrationBilling();
+
+  /* Already running as the installed app: no install button. */
+  const [installed, setInstalled] = useState(false);
+  useEffect(() => {
+    const nav = window.navigator as Navigator & { standalone?: boolean };
+    setInstalled(window.matchMedia?.("(display-mode: standalone)").matches || nav.standalone === true);
+  }, []);
 
   /* The one dynamic part of the bar: a list page lends its own search and
      filters, and takes them back when it unmounts. Null on a page with nothing
@@ -609,6 +616,28 @@ export function TopBarV2({ showNavTrigger = true }: { showNavTrigger?: boolean }
             <TooltipContent side="bottom" sideOffset={8} className={TIP}>
               Hi, I&apos;m Trax. How can I help?
               <span className="ml-1.5 text-muted-foreground">⌘J</span>
+            </TooltipContent>
+          </Tooltip>
+        )}
+
+        {/* Install app, icon only and quiet beside chat and the bell (Ghulam,
+            28 Nov 2026). Opens the install steps; gone once installed. */}
+        {!installed && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                asChild
+                variant="ghost"
+                size="icon-sm"
+                className="v2-phone-hit text-muted-foreground hover:bg-primary/10 hover:text-foreground dark:hover:bg-[hsl(var(--v2-hover,var(--muted)))]"
+              >
+                <Link href="/settings?tab=install" aria-label="Install app" data-tour="install-app">
+                  <Download />
+                </Link>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={8} className={TIP}>
+              Install app
             </TooltipContent>
           </Tooltip>
         )}
