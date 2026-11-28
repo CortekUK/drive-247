@@ -1396,8 +1396,9 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
             row), so the pages lined up against it do not move. */}
         {canSeeCms && !collapsed && (
           <div className="pt-1">
-            {/* `website-switch` is the quick tour's anchor for the booking
-                site and Website editor stops (lib/first-rental-tour.ts). */}
+            {/* `website-switch` is a tour anchor (lib/tab-tours/vehicles.ts), and
+                `website-tab` (the Website button alone) is the quick tour's
+                booking site stop (lib/first-rental-tour.ts). */}
             <div data-tour="website-switch" className="relative grid grid-cols-2 rounded-full p-1">
               {/* Sliding active pill */}
               <span
@@ -1411,6 +1412,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
               ] as const).map((tab) => (
                 <button
                   key={tab.key}
+                  data-tour={tab.key === "cms" ? "website-tab" : undefined}
                   onClick={() => switchView(tab.key)}
                   /* Same mobile/desktop split as the nav rows below: a 44px
                      tap target and readable type in the sheet, the rail's own
