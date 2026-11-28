@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, Check, Globe, LayoutDashboard, Loader2, MousePointer2, X } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink, Globe, LayoutDashboard, Loader2, MousePointer2, X } from 'lucide-react';
 
 import { Button } from '@/components/ui-v2/button';
 import { cn } from '@/lib/utils';
@@ -478,7 +478,20 @@ function TabTourHint() {
         </div>
       </HintPane>
       <HintPane n={2} label="Press Tour" caption="It sits at the top of every tab.">
-        <div className="flex w-full flex-col gap-2">
+        {/* Phone: the narrow picture has no room for words, so lines stand in for them. */}
+        <div className="flex w-full flex-col gap-2 sm:hidden">
+          <div className="flex items-center justify-between gap-2">
+            <span className="h-2 w-9 rounded-full bg-foreground/25" />
+            <span className="relative inline-flex h-6 items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2 text-[10.5px] font-medium text-primary ring-2 ring-primary/20 dark:text-[hsl(var(--v2-link,var(--primary)))]">
+              <TourIcon className="size-3.5" aria-hidden />
+              Tour
+              <MousePointer2 className="absolute -bottom-2.5 -right-1 size-3.5 fill-foreground text-background" aria-hidden />
+            </span>
+          </div>
+          <span className="h-1.5 w-3/4 rounded-full bg-foreground/10" />
+          <span className="h-1.5 w-1/2 rounded-full bg-foreground/[0.07]" />
+        </div>
+        <div className="flex w-full flex-col gap-2 max-sm:hidden">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-foreground">Agreements</span>
             <span className="relative inline-flex h-5 items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-1.5 text-[9.5px] font-medium text-primary ring-2 ring-primary/20 dark:text-[hsl(var(--v2-link,var(--primary)))]">
@@ -491,7 +504,33 @@ function TabTourHint() {
         </div>
       </HintPane>
       <HintPane n={3} label="Stop any time" caption="I remember where you got to.">
-        <div className="flex w-full flex-col gap-1.5 text-[9.5px] leading-none text-muted-foreground">
+        {/* Phone: the same progress, with lines for the topic names. */}
+        <div className="flex w-full flex-col gap-1.5 text-[9.5px] leading-none text-muted-foreground sm:hidden">
+          <div className="flex items-center gap-1.5">
+            <span className="h-1 flex-1 overflow-hidden rounded-full bg-primary/15">
+              <span className="block h-full w-2/5 rounded-full bg-primary" />
+            </span>
+            <span className="tabular-nums">2 of 5</span>
+          </div>
+          {[
+            { w: 'w-4/5', s: 'done' },
+            { w: 'w-3/5', s: 'done' },
+            { w: 'w-2/3', s: 'next' },
+          ].map(({ w, s: state }, i) => (
+            <span key={i} className="flex items-center gap-1.5">
+              <span
+                className={cn(
+                  'inline-flex size-3 shrink-0 items-center justify-center rounded-full',
+                  state === 'done' ? 'bg-primary text-primary-foreground' : 'border border-primary text-primary',
+                )}
+              >
+                {state === 'done' && <Check className="size-2" strokeWidth={3} aria-hidden />}
+              </span>
+              <span className={cn('h-1.5 rounded-full', w, state === 'next' ? 'bg-primary/40' : 'bg-foreground/15')} />
+            </span>
+          ))}
+        </div>
+        <div className="flex w-full flex-col gap-1.5 text-[9.5px] leading-none text-muted-foreground max-sm:hidden">
           <div className="flex items-center gap-1.5">
             <span className="h-1 flex-1 overflow-hidden rounded-full bg-primary/15">
               <span className="block h-full w-2/5 rounded-full bg-primary" />
@@ -789,7 +828,7 @@ function TourLayer({
     viewportW - GAP * 2,
   );
   let placed = tip
-    ? cardBeside(rect!, tip, step.side, cardW, cardH, viewportW, viewportH)
+    ? cardBeside(step.cardBesideAnchor && anchorBox ? anchorBox : rect!, tip, step.side, cardW, cardH, viewportW, viewportH)
     : { left: (viewportW - cardW) / 2, top: Math.max(GAP, viewportH * 0.4 - cardH / 2) };
   // No room beside the anchor and its neighbours together (Help and the open
   // panel on a tablet): sit beside the anchor alone rather than cover it.
@@ -892,10 +931,16 @@ function TourLayer({
             {step.tabTourHint && <TabTourHint />}
 
             {detail && (
-              <p className="mt-0.5 inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/[0.07] px-2.5 py-1 text-[12px] font-medium text-primary ring-1 ring-primary/10">
+              <a
+                href={detail}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-0.5 inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/[0.07] px-2.5 py-1 text-[12px] font-medium text-primary ring-1 ring-primary/10 transition-colors hover:bg-primary/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[hsl(var(--v2-link,var(--primary)))]"
+              >
                 <Globe className="size-3" />
-                {detail}
-              </p>
+                {detail.replace(/^https?:\/\//, '')}
+                <ExternalLink className="size-3" />
+              </a>
             )}
 
             {/* What we'll cover — the Welcome card only. Built from THIS user's
@@ -934,7 +979,7 @@ function TourLayer({
             <div
               className={cn(
                 'flex items-center gap-1.5',
-                // Back, Later and Connect Stripe share one row on a small phone.
+                // Back, Got it and Connect Stripe share one row on a small phone.
                 isLast && actions.length > 0 && 'max-sm:gap-1 [&_button]:max-sm:!min-w-0 [&_button]:max-sm:!px-3',
               )}
             >
@@ -951,7 +996,7 @@ function TourLayer({
               ) : isLast ? (
                 actions.length > 0 ? (
                   <Button type="button" variant="ghost" size="sm" onClick={onEnd}>
-                    Later
+                    Got it
                   </Button>
                 ) : onDashboard ? (
                   <Button type="button" size="sm" onClick={onEnd}>
@@ -975,7 +1020,7 @@ function TourLayer({
                 </Button>
               )}
               {/* The last card's own buttons (Connect Stripe): each ends the tour,
-                  then does its thing. "Later" beside them closes it without. */}
+                  then does its thing. "Got it" beside them closes it without. */}
               {isLast &&
                 onAction &&
                 actions.map((action, i) => (
