@@ -419,8 +419,8 @@ const SIDEBAR = '[data-sidebar="sidebar"]';
 /** A sidebar row, by the `data-tour` the v2 rail stamps on every item. */
 const nav = (href: string) => `${SIDEBAR} [data-tour="nav-${href}"]`;
 
-/** The Portal / Website switch at the top of the v2 rail. */
-const WEBSITE_SWITCH = '[data-tour="website-switch"]';
+/** The Website button of the Portal / Website switch at the top of the v2 rail. */
+const WEBSITE_TAB = '[data-tour="website-tab"]';
 
 /** Trax's Help button in the v2 top bar. */
 const TRAX_HELP = '[data-tour="trax-help"]';
@@ -557,8 +557,9 @@ export const FIRST_RENTAL_TOUR: readonly TourStep[] = [
     body: 'This is the Website side. Customers book and pay on your site, and here you change its pages, words, photos and colours yourself. Next brings you back.',
     // The one stop off the dashboard: the Website side, opened.
     route: '/cms',
-    // The Portal / Website switch, so they see there are two sides (Ghulam, 28 Nov).
-    anchors: [WEBSITE_SWITCH],
+    // The Website button of the Portal / Website switch, so they see there is
+    // a Website side (Ghulam, 28 Nov).
+    anchors: [WEBSITE_TAB],
     side: 'right',
     centerOnMobile: false,
     // On a phone the switch is in the menu.

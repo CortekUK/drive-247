@@ -58,7 +58,6 @@ import {
 import { AutoSkeleton } from '@/components/skeleton-v2/auto-skeleton';
 import { useSkeletonLoading } from '@/hooks/use-skeleton-loading';
 import { skeletonFaker } from '@/lib/skeleton-data';
-import { TabTourButton } from '@/components/onboarding/tab-tour-button';
 
 /**
  * Placeholder 30-day series for the skeleton: a climbing running total with a
@@ -439,9 +438,6 @@ export function RevenueLineCard({ className }: { className?: string }) {
         {/* No "Revenue" title (Sep 29 2026): the figure says what it is. The
             header keeps only the ⋮ menu, at the right. */}
         <span aria-hidden="true" />
-        {/* The dashboard tour's button: the page has no title row, so it sits on the first card's. */}
-        <span className="ml-auto flex items-center gap-1">
-        <TabTourButton tour="dashboard" className="translate-y-[6px]" />
         <ChartMenu
           range={range}
           onRange={setRange}
@@ -450,7 +446,6 @@ export function RevenueLineCard({ className }: { className?: string }) {
           showForecast={showForecast}
           onShowForecast={setShowForecast}
         />
-        </span>
       </header>
 
       <div className="pt-2" data-tour="dash-revenue-total">
