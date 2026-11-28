@@ -1,10 +1,10 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 0 of 64 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 3 of 66 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 0 of 64 |
+| 1. Full check | `ray2` only, never localhost | 3 of 66 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -582,7 +582,24 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Why by hand:** a phone layout (iPhone review, 29 Nov)
 - **Do:** Go through the signup steps to the card step, looking at the three short bars at the bottom.
 - **You should see:** The three bars centred at the bottom of the screen, as on a laptop, on every step. Not at the bottom left.
-- [ ] Checked
+- [x] Checked · Hamza · 29 Nov 2026 · on a real iPhone, https://ray2.drive-247.com
+- **They said:** "the centred step indicator … this is done"
+
+#### 65. The card step timeline gives every discounted payment its own row (found while testing)
+
+- **Where:** a real iPhone, https://ray2.drive-247.com, the card step
+- **Why by hand:** found while testing (29 Nov): "12 Jan · Payments 2 to 3" read as if February was skipped
+- **You should see:** Today $0; 12 Dec, 12 Jan and 12 Feb each on their own row at $90.30 (with $129 crossed out); 12 Mar $129, full price.
+- [x] Checked · Hamza · 29 Nov 2026 · on a real iPhone, https://ray2.drive-247.com
+- **They said:** "the timeline with 12 Feb on its own row … this is done"
+
+#### 66. Back on the card step opens the finish-later offer, and nothing else does (found while testing)
+
+- **Where:** a real iPhone, https://ray2.drive-247.com, the card step
+- **Why by hand:** found while testing (29 Nov): the offer used to open on mouse movement; now only the X or Back opens it
+- **You should see:** Pressing Back on the card step opens "Your Black Friday price is saved until Monday".
+- [x] Checked · Hamza · 29 Nov 2026 · on a real iPhone, https://ray2.drive-247.com
+- **They said:** "Back on the card step opening the popup … this is done"
 
 ### H. Phones and emails as received
 
