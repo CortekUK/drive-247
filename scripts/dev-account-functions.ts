@@ -78,6 +78,12 @@ const FUNCTIONS = [
   "signup-set-password",
   "account-identity-check",
   "promo-code-lookup",
+  // feat-002 (round 2): promo codes, campaigns, referrals. No Stripe key here,
+  // so anything that mints a Stripe coupon or changes a bill fails locally.
+  "admin-promo-codes",
+  "referral-engine",
+  "tenant-referrals",
+  "change-subscription-plan-v2",
 ];
 
 const handlers = new Map<string, (r: Request) => Response | Promise<Response>>();

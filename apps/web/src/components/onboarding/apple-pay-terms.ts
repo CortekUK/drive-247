@@ -1,7 +1,7 @@
 import type { StripePaymentElementOptions } from "@stripe/stripe-js";
 
 import type { SignupPlan } from "@/lib/plans";
-import type { PromoOffer } from "@/lib/promo-offer";
+import { discountedCents, type PromoOffer } from "@/lib/promo-offer";
 
 /**
  * What the Apple Pay sheet says at the signup payment step.
@@ -41,13 +41,9 @@ function money(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
-function discountedCents(amountCents: number, promo: PromoOffer): number {
-  const off =
-    promo.discountType === "percent"
-      ? (amountCents * promo.discountValue) / 100
-      : promo.discountValue * 100;
-  return Math.max(0, Math.round(amountCents - off));
-}
+// The discounted price comes from the one money module (lib/promo-offer →
+// _shared/platform-promo-money.ts), so the Apple Pay sheet shows the same cents
+// as the card step and the bill (feat-002 spec 02.5).
 
 /** The page in the customer's portal where the subscription is managed. */
 function managementUrl(slug: string): string {

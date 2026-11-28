@@ -24,6 +24,8 @@ async function company(name, status, paid) {
     await sql(`delete from tenant_subscription_invoices where tenant_id = '${t.id}'`);
     await sql(`delete from tenant_subscriptions where tenant_id = '${t.id}'`);
     await sql(`delete from platform_promo_codes where owner_tenant_id = '${t.id}'`);
+    // The engine logs events (e.g. "code_created") that hold the tenant row.
+    await sql(`delete from referral_events where tenant_id = '${t.id}'`);
     await sql(`delete from tenants where id = '${t.id}'`);
   });
   return t.id;
