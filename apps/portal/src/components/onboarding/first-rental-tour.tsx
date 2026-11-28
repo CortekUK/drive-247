@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, Check, ExternalLink, Globe, LayoutDashboard, Loader2, MousePointer2, X } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink, LayoutDashboard, Loader2, MousePointer2, X } from 'lucide-react';
 
 import { Button } from '@/components/ui-v2/button';
 import { cn } from '@/lib/utils';
@@ -937,9 +937,8 @@ function TourLayer({
                 rel="noopener noreferrer"
                 className="mt-0.5 inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/[0.07] px-2.5 py-1 text-[12px] font-medium text-primary ring-1 ring-primary/10 transition-colors hover:bg-primary/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[hsl(var(--v2-link,var(--primary)))]"
               >
-                <Globe className="size-3" />
-                {detail.replace(/^https?:\/\//, '')}
                 <ExternalLink className="size-3" />
+                {detail.replace(/^https?:\/\//, '')}
               </a>
             )}
 
@@ -983,7 +982,7 @@ function TourLayer({
                 isLast && actions.length > 0 && 'max-sm:gap-1 [&_button]:max-sm:!min-w-0 [&_button]:max-sm:!px-3',
               )}
             >
-              {!isFirst && (
+              {!isFirst && !(isLast && !topic && onDashboard) && (
                 <Button type="button" variant="ghost" size="sm" onClick={onBack}>
                   Back
                 </Button>
@@ -999,9 +998,9 @@ function TourLayer({
                     Got it
                   </Button>
                 ) : onDashboard ? (
-                  <Button type="button" size="sm" onClick={onEnd}>
+                  // The quick tour's last card: one quiet way out (Ghulam, 28 Nov).
+                  <Button type="button" variant="ghost" size="sm" onClick={onEnd}>
                     Got it
-                    <Check className="size-3.5" />
                   </Button>
                 ) : (
                   <>
