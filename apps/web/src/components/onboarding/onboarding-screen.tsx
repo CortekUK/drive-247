@@ -677,10 +677,12 @@ export function OnboardingScreen() {
               form) readable as it scrolls under it.
             */}
             <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-8 sm:grid sm:grid-cols-[1fr_auto_1fr] pb-[max(20px,env(safe-area-inset-bottom))] sm:pb-7 [@media(max-height:880px)]:pt-3 [@media(max-height:880px)]:pb-[max(12px,env(safe-area-inset-bottom))]">
-              {/* The fade, the full width of the window whatever the frame's padding. */}
+              {/* The fade, edge to edge: it spans the frame's own padding. It was
+                  w-screen, which counts the scrollbar too and gave the card step
+                  a sideways scrollbar. */}
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 w-screen -translate-x-1/2 bg-linear-to-t from-white/90 from-50% to-transparent dark:from-[#0e0e14]/90"
+                className="pointer-events-none absolute inset-y-0 -inset-x-6 -z-10 bg-linear-to-t from-white/90 from-50% to-transparent sm:-inset-x-10 lg:-inset-x-12 dark:from-[#0e0e14]/90"
               />
               {/* Centred: the progress in the middle, the arrows still in the corner. */}
               <div aria-hidden className="max-sm:hidden" />

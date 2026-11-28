@@ -77,6 +77,11 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
   const [dismissed, setDismissed] = useState(false);
   const [stage, setStage] = useState<"code" | "email" | "password">("code");
   const [email, setEmail] = useState<string>(user?.email ?? "");
+  // The window can mount before the session has loaded, which left "We sent a
+  // 6-digit code to ." with no address. Fill it in once the user arrives.
+  useEffect(() => {
+    if (!email && user?.email) setEmail(user.email);
+  }, [email, user?.email]);
   const [code, setCode] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [busy, setBusy] = useState(false);

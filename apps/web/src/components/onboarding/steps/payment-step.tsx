@@ -595,7 +595,7 @@ export function PaymentStep({
           the plans listed it is kept only for a free trial ("$0 today, then
           $129/month"); otherwise the timeline below already says what is paid
           today, and the row would say it twice. */}
-      {(switchable.length === 0 || isTrial) && (
+      {(switchable.length === 0 || isTrial) && (clientSecret || error) && (
       <div className={cn("flex items-center justify-between gap-4 border-y border-foreground/10 py-4 dark:border-white/10", switchable.length > 0 && "mt-4")}>
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-[17px] font-medium">
@@ -689,7 +689,22 @@ export function PaymentStep({
       {/* Review 1 (V13): "No real payment will be taken" removed; the TEST MODE
           badge beside "Due today" already says it on test sites. */}
 
-      {(
+      {/* Until the server's answer arrives (the intent, with the trial and the
+          code on it), the timeline would guess "Today $129, your first month"
+          and then switch to $0 / $90.30: placeholder lines instead. */}
+      {!clientSecret && !error ? (
+        <div className="mt-4 space-y-3.5" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex items-center justify-between gap-4 pl-6">
+              <div className="space-y-1.5">
+                <div className="h-3 w-24 animate-pulse rounded bg-muted" />
+                <div className="h-3 w-36 animate-pulse rounded bg-muted" />
+              </div>
+              <div className="h-4 w-14 animate-pulse rounded bg-muted" />
+            </div>
+          ))}
+        </div>
+      ) : (
       // Review 1 (V12): the timeline shows for a trial too.
       // What they pay and when, as a short timeline: today, the next charge,
       // and where the price settles once a code runs out.
