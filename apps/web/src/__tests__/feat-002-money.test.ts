@@ -183,3 +183,22 @@ describe("campaign windows", () => {
     expect(overlappingCampaign({ id: "b", starts_at: "2026-11-30T00:00:00Z", ends_at: "2026-12-05T00:00:00Z", status: "draft" }, [bf])).toBeNull();
   });
 });
+
+import { carryOverMonths, paidBillsCovered as covered } from "../../../../supabase/functions/_shared/platform-promo-money";
+describe("suspicion 3: a plan change keeps the bills that are left", () => {
+  it("BF30 from 25 Nov, trial to 9 Dec; changes plan 20 Dec: 2 bills left (9 Jan, 9 Feb)", () => {
+    const r = carryOverMonths(Date.parse("2026-12-20T10:00:00Z"), Date.parse("2027-01-09T15:00:00Z"), Date.parse("2027-02-25T15:00:00Z"));
+    expect(r).toEqual({ bills: 2, months: 2 });
+  });
+  it("changes plan after the last discounted bill: nothing to carry", () =>
+    expect(carryOverMonths(Date.parse("2027-02-20T10:00:00Z"), Date.parse("2027-03-09T15:00:00Z"), Date.parse("2027-02-25T15:00:00Z"))).toEqual({ bills: 0, months: 0 }));
+  it("the new coupon covers exactly the bills left, for many dates", () => {
+    for (const now of ["2026-12-01", "2026-12-31", "2027-01-30", "2027-01-31"]) {
+      const nowMs = Date.parse(`${now}T10:00:00Z`);
+      const next = Date.parse("2027-01-31T10:00:00Z") > nowMs ? Date.parse("2027-01-31T10:00:00Z") : Date.parse("2027-02-28T10:00:00Z");
+      const end = Date.parse("2027-04-15T10:00:00Z");
+      const r = carryOverMonths(nowMs, next, end);
+      expect(covered(nowMs, (next - nowMs) / 86_400_000, r.months)).toBe(r.bills);
+    }
+  });
+});

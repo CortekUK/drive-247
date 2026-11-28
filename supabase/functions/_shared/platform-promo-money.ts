@@ -239,3 +239,23 @@ export function overlappingCampaign<T extends CampaignWindow>(candidate: Campaig
   }
   return null;
 }
+
+// ──────────────────────────────────────────── a plan change mid-discount ──
+
+/**
+ * feat-002 (suspicion 3): the discounted bills still to come when a company
+ * changes plan, and how many months a NEW coupon (put on at `nowMs`) must run
+ * to cover exactly those bills.
+ *
+ * `nextBillMs` is the next renewal; `discountEndMs` is when the old coupon
+ * stops. Bills fall at nextBill + k months; those before the end are owed.
+ */
+export function carryOverMonths(nowMs: number, nextBillMs: number, discountEndMs: number): { bills: number; months: number } {
+  let bills = 0;
+  while (bills < 120 && addMonthsUtc(nextBillMs, bills) < discountEndMs) bills++;
+  if (bills === 0) return { bills: 0, months: 0 };
+  const lastBill = addMonthsUtc(nextBillMs, bills - 1);
+  let months = 1;
+  while (addMonthsUtc(nowMs, months) <= lastBill) months++;
+  return { bills, months };
+}

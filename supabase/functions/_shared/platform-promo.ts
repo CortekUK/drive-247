@@ -21,13 +21,14 @@
 import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
 import { getSubscriptionStripeClientForAccount, type SubscriptionAccount } from "./subscription-stripe.ts";
 import { siteBaseUrl } from "./subscription-link.ts";
-import { couponMonthsForPaidBills, referralStanding, type ReferralStanding } from "./platform-promo-money.ts";
+import { carryOverMonths, couponMonthsForPaidBills, referralStanding, type ReferralStanding } from "./platform-promo-money.ts";
 import {
   brandPrefixFrom,
   discountText,
   durationText,
   effectiveTiers,
   isLiveSubscriptionStatus,
+  isTierCouponId,
   LIVE_SUBSCRIPTION_STATUSES,
   normalizePromoCode,
   planTierDiscounts,
@@ -380,6 +381,83 @@ export function discountRefsOf(sub: Stripe.Subscription): SubscriptionDiscountRe
     refs.unshift({ discountId: legacy.id, couponId: legacy.coupon?.id ?? null });
   }
   return refs;
+}
+
+/**
+ * feat-002 (suspicion 3): after a plan change, move a running promo / referral
+ * discount onto the new plan's product for the bills that are left.
+ *
+ * A code's coupon is limited to one plan's product (so it never touches the $1
+ * check or e-sign usage). Each plan has its own product, so after a change the
+ * old coupon stays on the subscription but takes nothing off. This mints the
+ * same code's terms for the new product, running exactly as many bills as were
+ * left, and swaps it in place: the other discounts keep their order, and a
+ * referral tier reward stays last (the engine re-mints the tier for the new
+ * product on its next run). Idempotent: a second call finds nothing to move.
+ */
+export async function carryPromoToNewProduct(
+  supabase: any,
+  stripe: Stripe,
+  subscriptionId: string,
+  newProductId: string,
+  where: { account: SubscriptionAccount; mode: StripeMode },
+): Promise<{ moved: boolean; bills: number }> {
+  const sub = await stripe.subscriptions.retrieve(subscriptionId, { expand: ["discounts"] });
+  const expanded = (((sub as any).discounts ?? []) as Array<any>).filter(d => typeof d === "object" && d?.coupon);
+  const refs = discountRefsOf(sub);
+  const candidates = expanded.filter(d => !isTierCouponId(d.coupon.id));
+  if (candidates.length === 0) return { moved: false, bills: 0 };
+
+  const { data: mirrors } = await supabase.from("platform_promo_code_stripe")
+    .select("promo_code_id, stripe_coupon_id, stripe_product_id")
+    .in("stripe_coupon_id", candidates.map(d => d.coupon.id));
+  const hit = ((mirrors ?? []) as Array<{ promo_code_id: string; stripe_coupon_id: string; stripe_product_id: string }>)
+    .find(m => m.stripe_product_id !== newProductId);
+  if (!hit) return { moved: false, bills: 0 };
+  const old = candidates.find(d => d.coupon.id === hit.stripe_coupon_id)!;
+
+  const { data: codeData } = await supabase.from("platform_promo_codes").select(PROMO_CODE_COLUMNS).eq("id", hit.promo_code_id).maybeSingle();
+  if (!codeData) return { moved: false, bills: 0 };
+  const code = toCodeRow(codeData);
+
+  const nowMs = Date.now();
+  const nextBillMs = ((sub as any).current_period_end ?? (sub as any).items?.data?.[0]?.current_period_end ?? 0) * 1000;
+  let couponParams: Stripe.CouponCreateParams;
+  let bills = 0;
+  if (old.end == null) {
+    // A "forever" code: forever on the new plan too.
+    couponParams = { duration: "forever" } as Stripe.CouponCreateParams;
+    bills = -1;
+  } else {
+    const r = carryOverMonths(nowMs, nextBillMs, old.end * 1000);
+    if (r.bills === 0) return { moved: false, bills: 0 };
+    couponParams = { duration: "repeating", duration_in_months: r.months } as Stripe.CouponCreateParams;
+    bills = r.bills;
+  }
+  const coupon = await stripe.coupons.create({
+    ...(code.discount_type === "percent"
+      ? { percent_off: code.discount_value }
+      : { amount_off: Math.round(code.discount_value * 100), currency: (code.currency || "usd").toLowerCase() }),
+    ...couponParams,
+    applies_to: { products: [newProductId] },
+    name: codeCouponName(code, null),
+    metadata: { d247_promo_code_id: code.id, d247_code: code.code, d247_kind: code.kind, d247_variant: "plan_change", d247_carried_from: old.coupon.id },
+  }, { idempotencyKey: `d247-pc-carry-${old.id}-${newProductId}` });
+
+  await supabase.from("platform_promo_code_stripe").insert({
+    promo_code_id: code.id,
+    stripe_account: where.account,
+    stripe_mode: where.mode,
+    variant: `carry_${old.id}`,
+    stripe_product_id: newProductId,
+    stripe_coupon_id: coupon.id,
+  }).then(() => {}, () => {});
+
+  // Same order; the old promo discount replaced in its own place.
+  const discounts = refs.map(r => (r.discountId === old.id ? { coupon: coupon.id } : { discount: r.discountId }));
+  await stripe.subscriptions.update(subscriptionId, { discounts } as never);
+  await logReferralEvent(supabase, { eventType: "promo_carried_to_new_plan", payload: { code: code.code, subscription: subscriptionId, bills } });
+  return { moved: true, bills };
 }
 
 /** Invoice label for a code's coupon: "Invited by Sunset Rentals: 20% off", "LAUNCH50: 50% off". */

@@ -1330,6 +1330,8 @@ export function DiscountCodeFields({
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [replaced, setReplaced] = React.useState<string | null>(null);
+  /** feat-002, which code wins row 4: a typed code replaces a referral only once confirmed. */
+  const [confirmFor, setConfirmFor] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState(Boolean(applied));
   const inputRef = React.useRef<HTMLInputElement>(null);
   /** Focus the box only when it was opened by a tap, never on arrival. */
@@ -1378,12 +1380,17 @@ export function DiscountCodeFields({
     }
   };
 
-  const submit = async () => {
+  const submit = async (confirmed = false) => {
     const code = value.trim();
     if (!code || pending || busy) return;
 
     const previous = applied?.displayCode ?? null;
     const isReplacement = !!previous && previous.toUpperCase() !== code.toUpperCase();
+    if (isReplacement && applied?.kind === "referral" && !confirmed) {
+      setConfirmFor(code.toUpperCase());
+      return;
+    }
+    setConfirmFor(null);
 
     setPending(true);
     setError(null);
@@ -1439,6 +1446,7 @@ export function DiscountCodeFields({
             setValue(e.target.value.toUpperCase());
             setError(null);
             setReplaced(null);
+            setConfirmFor(null);
           }}
           placeholder="Enter a code"
           aria-invalid={!!error || undefined}
@@ -1475,6 +1483,23 @@ export function DiscountCodeFields({
         <p id="signup-discount-code-error" className="mt-1.5 text-xs text-destructive" role="alert">
           {error}
         </p>
+      )}
+      {confirmFor && applied && (
+        <div className="mt-2 rounded-xl border border-foreground/10 px-3 py-2.5 text-xs" role="alertdialog" aria-labelledby="replace-referral-q">
+          <p id="replace-referral-q" className="text-foreground">
+            {applied.referrerName ? `${applied.referrerName} invited you` : "You came by a referral"}: {applied.discountText} {applied.durationText}.
+            Use {confirmFor} instead? Only one code can be used, and the referral would no longer count.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button type="button" size="sm" className="h-9 rounded-full px-4 max-sm:h-11" disabled={pending || busy} onClick={() => void submit(true)}>
+              Use {confirmFor}
+            </Button>
+            <Button type="button" size="sm" variant="outline" className="h-9 rounded-full px-4 max-sm:h-11" disabled={pending || busy}
+              onClick={() => { setConfirmFor(null); setValue(applied.displayCode); }}>
+              Keep the referral
+            </Button>
+          </div>
+        </div>
       )}
       {replaced && (
         <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-400" role="status">
