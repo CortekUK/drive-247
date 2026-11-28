@@ -68,6 +68,7 @@ export interface Referral {
   void_reason: string | null;
   note: string | null;
   counts: boolean;
+  standing?: 'counted' | 'in_trial' | 'not_counted';
 }
 
 export interface Claim {

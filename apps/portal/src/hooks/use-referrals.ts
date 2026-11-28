@@ -25,7 +25,7 @@ export interface ReferralsData {
     tiers: Array<{ min: number; reward: string }>;
     customTiers: boolean;
   };
-  referrals: Array<{ id: string; name: string; counts: boolean; source: string; since: string }>;
+  referrals: Array<{ id: string; name: string; counts: boolean; standing?: "counted" | "in_trial" | "not_counted"; source: string; since: string }>;
   savedCents: number;
   joinedWith: {
     code: string | null;

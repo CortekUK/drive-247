@@ -47,6 +47,7 @@ import {
 import {
   isTierCouponId,
   LIVE_SUBSCRIPTION_STATUSES,
+  includesTestTenants,
   nextTier,
   tierRewardText,
   type ReferralTier,
@@ -70,8 +71,17 @@ type Tenant = {
 
 const TENANT_COLUMNS = "id, slug, company_name, contact_email, status, tenant_type, subscription_stripe_mode";
 
+/**
+ * feat-002 (suspicion 6): every signup on STAGING is a test company, so with
+ * the allowlist alone no referral could ever be tested there. On the staging
+ * project only, test companies are in scope. The check is the project's own
+ * URL, which no setting can change, so production can never switch it off:
+ * the production URL does not contain the staging ref.
+ */
+const ON_STAGING = includesTestTenants(Deno.env.get("SUPABASE_URL") ?? "");
+
 function inScope(t: Tenant): boolean {
-  if (t.tenant_type === "test") return TEST_TENANT_ALLOWLIST.includes(t.slug);
+  if (t.tenant_type === "test") return ON_STAGING || TEST_TENANT_ALLOWLIST.includes(t.slug);
   return true;
 }
 
@@ -140,6 +150,7 @@ Deno.serve(async (req) => {
       for (const t of tenants) {
         const eligible = t.status !== "suspended" &&
           (subscribed.has(t.id) || TEST_TENANT_ALLOWLIST.includes(t.slug));
+        // (a staging test company still needs a live subscription to get a code)
         if (!eligible) continue;
         try {
           const before = report.codesCreated;

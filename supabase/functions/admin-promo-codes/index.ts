@@ -24,6 +24,7 @@ import {
   liveSubscriptionOf,
   loadEffectiveTiers,
   loadProgramSettings,
+  refereeStandings,
   logReferralEvent,
   planProductOfSubscription,
   PROMO_CODE_COLUMNS,
@@ -357,11 +358,7 @@ Deno.serve(async (req) => {
           .from("referrals").select("id, referrer_tenant_id, referrer_name_snapshot, source, status, attributed_at")
           .eq("referred_tenant_id", tenantId).order("attributed_at", { ascending: false });
         const refereeIds = ((made ?? []) as Array<{ referred_tenant_id: string }>).map(r => r.referred_tenant_id);
-        const liveIds = new Set<string>();
-        if (refereeIds.length) {
-          const { data: subs } = await supabase.from("tenant_subscriptions").select("tenant_id, status").in("tenant_id", refereeIds);
-          for (const s of (subs ?? []) as Array<{ tenant_id: string; status: string }>) if (isLiveSubscriptionStatus(s.status)) liveIds.add(s.tenant_id);
-        }
+        const standings = await refereeStandings(supabase, refereeIds);
         const { data: savings } = await supabase.from("referral_savings").select("amount_off_cents").eq("tenant_id", tenantId);
         const settings = await loadProgramSettings(supabase);
         return jsonResponse({
@@ -372,7 +369,7 @@ Deno.serve(async (req) => {
           tiers: effective.tiers.map(t => ({ ...t, reward: tierRewardText(t) })),
           customTiers: effective.custom,
           state: state ?? null,
-          referralsMade: ((made ?? []) as Array<any>).map(r => ({ ...r, counts: r.status === "active" && liveIds.has(r.referred_tenant_id) })),
+          referralsMade: ((made ?? []) as Array<any>).map(r => ({ ...r, counts: r.status === "active" && standings.get(r.referred_tenant_id) === "counted", standing: standings.get(r.referred_tenant_id) ?? "not_counted" })),
           referredBy: received ?? [],
           savedCents: ((savings ?? []) as Array<{ amount_off_cents: number }>).reduce((a, s) => a + s.amount_off_cents, 0),
           programDefaults: {
@@ -473,16 +470,12 @@ Deno.serve(async (req) => {
         if (error) throw new Error(error.message);
         const rows = (data ?? []) as Array<any>;
         const referees = rows.map(r => r.referred_tenant_id);
-        const liveIds = new Set<string>();
-        if (referees.length) {
-          const { data: subs } = await supabase.from("tenant_subscriptions").select("tenant_id, status").in("tenant_id", referees);
-          for (const s of (subs ?? []) as Array<{ tenant_id: string; status: string }>) if (isLiveSubscriptionStatus(s.status)) liveIds.add(s.tenant_id);
-        }
+        const standings = await refereeStandings(supabase, referees);
         const search = typeof body.search === "string" ? body.search.trim().toLowerCase() : "";
         return jsonResponse({
           referrals: rows
             .filter(r => !search || `${r.referrer_name_snapshot} ${r.referred_name_snapshot}`.toLowerCase().includes(search))
-            .map(r => ({ ...r, counts: r.status === "active" && liveIds.has(r.referred_tenant_id) })),
+            .map(r => ({ ...r, counts: r.status === "active" && standings.get(r.referred_tenant_id) === "counted", standing: standings.get(r.referred_tenant_id) ?? "not_counted" })),
         });
       }
 

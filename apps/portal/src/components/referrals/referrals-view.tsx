@@ -225,7 +225,7 @@ function ReferralsBody({ data }: { data: ReferralsData }) {
                 );
               })}
               <p className="pt-1 text-xs text-muted-foreground">
-                You get the level you&apos;re on, not a total. A referral counts while that operator stays subscribed; changes apply from your next bill.
+                You get the level you&apos;re on, not a total. A referral counts once that company has paid its first bill, and while it stays subscribed. Changes apply from your next bill.
               </p>
             </div>
           </CardContent>
@@ -256,7 +256,9 @@ function ReferralsBody({ data }: { data: ReferralsData }) {
                       <p className="text-xs text-muted-foreground">Since {fmtDate(r.since)}</p>
                     </div>
                   </div>
-                  <Badge variant={r.counts ? "success" : "secondary"}>{r.counts ? "Subscribed" : "Not subscribed"}</Badge>
+                  <Badge variant={r.counts ? "success" : "secondary"}>
+                    {r.counts ? "Counts" : r.standing === "in_trial" ? "In free trial, not counted yet" : "Not counted"}
+                  </Badge>
                 </div>
               ))}
             </div>

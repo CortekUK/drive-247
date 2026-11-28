@@ -243,3 +243,18 @@ export function durationText(duration: PromoDuration, months: number | null | un
 export function tierRewardText(tier: Pick<ReferralTier, "discount_type" | "discount_value">): string {
   return `${discountText(tier.discount_type, tier.discount_value)} every bill`;
 }
+
+/**
+ * feat-002 (suspicion 6): every signup on STAGING is a test company, so the
+ * referral engine and the portal's Referrals page include test companies when
+ * (and only when) they run on the staging project. Decided by the project's
+ * own URL, which no setting can change: production can never switch it on.
+ */
+export const STAGING_PROJECT_REF = "csjouxrkblpsoihyejel";
+export function includesTestTenants(supabaseUrl: string): boolean {
+  try {
+    return new URL(supabaseUrl).hostname.split(".")[0] === STAGING_PROJECT_REF;
+  } catch {
+    return false;
+  }
+}

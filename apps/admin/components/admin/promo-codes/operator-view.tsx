@@ -281,7 +281,7 @@ function OperatorSetup({ setup, canEdit, onChanged }: { setup: Setup; canEdit: b
                   <div className="flex items-center gap-2">
                     {r.status === 'void'
                       ? <Badge variant="outline">Voided</Badge>
-                      : <Badge variant={r.counts ? 'success' : 'warning'}>{r.counts ? 'Counts' : 'Not subscribed'}</Badge>}
+                      : <Badge variant={r.counts ? 'success' : 'warning'}>{r.counts ? 'Counts' : r.standing === 'in_trial' ? 'In free trial, not counted yet' : 'Not counted'}</Badge>}
                     {canEdit && r.status === 'active' && (
                       <Button variant="ghost" size="sm" onClick={() => setVoiding(r)}>Void</Button>
                     )}

@@ -1,0 +1,241 @@
+/**
+ * feat-002 · The money and the deciding rules for Drive247's own subscription
+ * discounts (promo codes, referrals, campaigns). ONE place.
+ *
+ * Pure: no imports, no Deno, no Stripe, no clock unless passed in. The edge
+ * functions import it directly; the landing page (apps/web) imports this same
+ * file through `@d247-promo/*`, so the price on the landing page, the price on
+ * the card step and the coupon the server puts on the subscription come from
+ * the same lines. It is never copied.
+ *
+ * Money is in CENTS (integers) everywhere in this file.
+ */
+
+export type MoneyDiscountType = "percent" | "fixed";
+
+export interface MoneyDiscount {
+  type: MoneyDiscountType;
+  /** Percent (0–100] for "percent"; DOLLARS for "fixed" (as stored on a code). */
+  value: number;
+}
+
+/**
+ * The cents a single discount takes off `amountCents`.
+ *
+ * Percent: rounded to the nearest cent, half away from zero, which is how
+ * Stripe rounds a percent_off discount on an invoice line (12.5% of $229.00 =
+ * 2862.5 cents -> 2863 off -> $200.37). Fixed: never more than the amount, so a
+ * bill can reach $0 but never go below it, and nothing carries over.
+ */
+export function discountOffCents(amountCents: number, d: MoneyDiscount): number {
+  if (amountCents <= 0) return 0;
+  if (d.type === "fixed") return Math.min(amountCents, Math.round(d.value * 100));
+  const raw = (amountCents * d.value) / 100;
+  return Math.min(amountCents, Math.round(raw + Number.EPSILON * Math.sign(raw)));
+}
+
+/**
+ * A bill after several discounts, applied one after the other, each on what is
+ * left (Stripe's order on a subscription). 30% then 30% on $229 = $112.21, not
+ * 60% off. Never below zero.
+ */
+export function afterDiscountsCents(amountCents: number, discounts: MoneyDiscount[]): number {
+  let left = amountCents;
+  for (const d of discounts) left -= discountOffCents(left, d);
+  return Math.max(0, left);
+}
+
+/** "$160.30", "$229", "$0". */
+export function formatUsdCents(cents: number): string {
+  const dollars = cents / 100;
+  return `$${Number.isInteger(dollars) ? dollars : dollars.toFixed(2)}`;
+}
+
+// ───────────────────────────────────────────── discount length and trials ──
+
+/** `ms` moved by whole calendar months, clamped to the month's last day (Jan 31 + 1 = Feb 28/29), in UTC. */
+export function addMonthsUtc(ms: number, months: number): number {
+  const d = new Date(ms);
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() + months;
+  const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return Date.UTC(y, m, Math.min(d.getUTCDate(), lastDay),
+    d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds());
+}
+
+/**
+ * How many months a "repeating" coupon must last, counted FROM SIGNUP, so that
+ * it covers exactly `paidBills` paid bills after a `trialDays` free trial.
+ *
+ * Stripe counts a repeating coupon's months from the moment it is put on the
+ * subscription (signup), but the bills start when the trial ends. Bill k falls
+ * at trialEnd + (k-1) months. The coupon lasting D months ends at
+ * signup + D months, and must end AFTER bill `paidBills` and NO LATER than
+ * bill `paidBills + 1`.
+ *
+ * The old rule (one extra month per whole 30 days of trial) is wrong for a 30
+ * day trial starting 1 Dec: it gives 4 months, ending 1 Apr, which covers bills
+ * on 31 Dec, 31 Jan, 28 Feb and 31 Mar, four bills. This counts calendar
+ * months instead: D = paidBills - 1 + the smallest whole number of months
+ * that reaches past the trial end.
+ */
+export function couponMonthsForPaidBills(signupMs: number, trialDays: number, paidBills: number): number {
+  if (paidBills <= 0) return 0;
+  if (trialDays <= 0) return paidBills;
+  const trialEnd = signupMs + trialDays * 86_400_000;
+  // The last discounted bill is bill `paidBills`, at trialEnd + (paidBills-1) months.
+  const lastBill = addMonthsUtc(trialEnd, paidBills - 1);
+  const nextBill = addMonthsUtc(trialEnd, paidBills);
+  let d = paidBills;
+  while (addMonthsUtc(signupMs, d) <= lastBill) d++;
+  // Safety: never reach the bill after (cannot happen for trials under a year).
+  if (addMonthsUtc(signupMs, d) > nextBill) d--;
+  return d;
+}
+
+/** How many bills a D-month coupon from signup actually covers (for checking). */
+export function paidBillsCovered(signupMs: number, trialDays: number, couponMonths: number, look = 24): number {
+  const trialEnd = signupMs + Math.max(0, trialDays) * 86_400_000;
+  const couponEnd = addMonthsUtc(signupMs, couponMonths);
+  let n = 0;
+  for (let k = 0; k < look; k++) {
+    const bill = addMonthsUtc(trialEnd, k);
+    if (bill < couponEnd) n++;
+    else break;
+  }
+  return n;
+}
+
+// ─────────────────────────────────────────────────────── referral counting ──
+
+/**
+ * Does a referred company count toward its referrer's level right now?
+ * (Decided by Ghulam, 27 Nov 2026: only once it has paid its first bill.)
+ *
+ *  - It must be live and past its trial: `active` or `past_due`.
+ *  - It must have paid a bill: an invoice paid after the trial. A $0 bill at
+ *    signup during the trial is not one; a renewal bill ("subscription_cycle")
+ *    is one even when a 100% code makes it $0.
+ */
+export function referralCounts(
+  subscriptionStatus: string | null | undefined,
+  paidInvoices: Array<{ status: string; amount_paid: number; billing_reason: string | null }>,
+): boolean {
+  if (subscriptionStatus !== "active" && subscriptionStatus !== "past_due") return false;
+  return paidInvoices.some(i =>
+    i.status === "paid" && (i.amount_paid > 0 || i.billing_reason === "subscription_cycle"));
+}
+
+/** What the referrer's page says about one referred company. */
+export type ReferralStanding = "counted" | "in_trial" | "not_counted";
+export function referralStanding(
+  subscriptionStatus: string | null | undefined,
+  paidInvoices: Array<{ status: string; amount_paid: number; billing_reason: string | null }>,
+): ReferralStanding {
+  if (referralCounts(subscriptionStatus, paidInvoices)) return "counted";
+  if (subscriptionStatus === "trialing") return "in_trial";
+  return "not_counted";
+}
+
+// ──────────────────────────────────────────────────────── which code wins ──
+
+export type CodeSource = "campaign" | "referral_link" | "promo_link" | "typed" | "leave_offer";
+
+export interface CodeChoiceInput {
+  /** The running campaign's code, if a campaign is running right now. */
+  campaignCode: string | null;
+  /** A referral code carried by a link (cookie), if any. */
+  referralCode: string | null;
+  /** A promo code carried by an ad link (`?promo=`), if any. */
+  linkCode: string | null;
+  /** What the person typed on the card step, if anything. */
+  typedCode: string | null;
+  /** True once the person said yes to "replace the referral discount with this code". */
+  confirmedReplaceReferral?: boolean;
+}
+
+export type CodeChoice =
+  | {
+      ok: true;
+      /** The code whose discount the new company gets (null: full price). */
+      code: string | null;
+      source: CodeSource | null;
+      /** A referral to record for the referrer even though its discount is not used (row 2). */
+      creditReferralCode: string | null;
+    }
+  | { ok: false; reason: "campaign_applied" | "confirm_replace_referral"; code: string | null; source: CodeSource | null; creditReferralCode: string | null };
+
+/**
+ * The decided rule (Ghulam, 27 Nov 2026). One discount per new account.
+ *
+ * | Campaign running, nothing else              | campaign code                                   |
+ * | Campaign running, came by a referral link   | campaign discount; referrer still credited       |
+ * | Campaign running, types another code        | refused: the campaign offer is already applied   |
+ * | No campaign, referral link, then typed code | typed replaces referral only once confirmed       |
+ * | Campaign ends on the card step              | the server re-decides; shown == charged           |
+ *
+ * Codes are compared uppercased and trimmed. A typed code equal to the one
+ * already in play is not "another" code.
+ */
+export function chooseSignupCode(input: CodeChoiceInput): CodeChoice {
+  const norm = (c: string | null | undefined) => (c ?? "").trim().toUpperCase() || null;
+  const campaign = norm(input.campaignCode);
+  const referral = norm(input.referralCode);
+  const link = norm(input.linkCode);
+  const typed = norm(input.typedCode);
+
+  if (campaign) {
+    const credit = referral && referral !== campaign ? referral : null;
+    if (typed && typed !== campaign && typed !== referral) {
+      return { ok: false, reason: "campaign_applied", code: campaign, source: "campaign", creditReferralCode: credit };
+    }
+    return { ok: true, code: campaign, source: "campaign", creditReferralCode: credit };
+  }
+
+  if (typed && referral && typed !== referral) {
+    if (!input.confirmedReplaceReferral) {
+      return { ok: false, reason: "confirm_replace_referral", code: referral, source: "referral_link", creditReferralCode: null };
+    }
+    return { ok: true, code: typed, source: "typed", creditReferralCode: null };
+  }
+  if (typed) return { ok: true, code: typed, source: typed === referral ? "referral_link" : "typed", creditReferralCode: null };
+  if (referral) return { ok: true, code: referral, source: "referral_link", creditReferralCode: null };
+  if (link) return { ok: true, code: link, source: "promo_link", creditReferralCode: null };
+  return { ok: true, code: null, source: null, creditReferralCode: null };
+}
+
+// ───────────────────────────────────────────────────────────── campaigns ──
+
+export interface CampaignWindow {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  status: "draft" | "scheduled" | "stopped";
+}
+
+/** Is a campaign running at `nowMs`? A stopped or draft one never is. Start inclusive, end exclusive. */
+export function campaignRunningAt(c: CampaignWindow, nowMs: number): boolean {
+  if (c.status !== "scheduled") return false;
+  return nowMs >= Date.parse(c.starts_at) && nowMs < Date.parse(c.ends_at);
+}
+
+/** What the campaign list shows: Draft, Scheduled, Running, Ended (or stopped early). */
+export function campaignState(c: CampaignWindow, nowMs: number): "draft" | "scheduled" | "running" | "ended" {
+  if (c.status === "draft") return "draft";
+  if (c.status === "stopped") return "ended";
+  if (nowMs < Date.parse(c.starts_at)) return "scheduled";
+  if (nowMs < Date.parse(c.ends_at)) return "running";
+  return "ended";
+}
+
+/** The other scheduled campaign this one would overlap, or null. Drafts never block. */
+export function overlappingCampaign<T extends CampaignWindow>(candidate: CampaignWindow, others: T[]): T | null {
+  if (candidate.status === "draft") return null;
+  const s = Date.parse(candidate.starts_at);
+  const e = Date.parse(candidate.ends_at);
+  for (const o of others) {
+    if (o.id === candidate.id || o.status !== "scheduled") continue;
+    if (s < Date.parse(o.ends_at) && Date.parse(o.starts_at) < e) return o;
+  }
+  return null;
+}

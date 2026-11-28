@@ -21,9 +21,9 @@
 import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
 import { getSubscriptionStripeClientForAccount, type SubscriptionAccount } from "./subscription-stripe.ts";
 import { siteBaseUrl } from "./subscription-link.ts";
+import { couponMonthsForPaidBills, referralStanding, type ReferralStanding } from "./platform-promo-money.ts";
 import {
   brandPrefixFrom,
-  deferredCouponMonths,
   discountText,
   durationText,
   effectiveTiers,
@@ -31,7 +31,6 @@ import {
   LIVE_SUBSCRIPTION_STATUSES,
   normalizePromoCode,
   planTierDiscounts,
-  promoVariant,
   referralCodeCandidate,
   resolveTier,
   tierCouponId,
@@ -343,10 +342,17 @@ export async function ensureCodeCoupon(
   supabase: any,
   stripe: Stripe,
   code: PromoCodeRow,
-  ctx: { account: SubscriptionAccount; mode: StripeMode; productId: string; trialDays: number },
+  ctx: { account: SubscriptionAccount; mode: StripeMode; productId: string; trialDays: number; signupMs?: number },
 ): Promise<{ couponId: string; variant: string }> {
   const stretches = code.duration !== "forever" && ctx.trialDays > 0;
-  const variant = stretches ? promoVariant(ctx.trialDays) : "standard";
+  // feat-002 (suspicion 2): extra months are counted on the calendar from the
+  // signup moment, so "3 months" is 3 PAID bills for any trial length. The old
+  // floor(trial / 30) rule gave a 30-day trial from 1 Dec a 4th discounted bill.
+  const baseMonths = code.duration === "once" ? 1 : (code.duration_months ?? 1);
+  const stretchedMonths = stretches
+    ? couponMonthsForPaidBills(ctx.signupMs ?? Date.now(), ctx.trialDays, baseMonths)
+    : baseMonths;
+  const variant = stretches ? `deferred_${stretchedMonths - baseMonths}m` : "standard";
 
   const { data: existing, error: readError } = await supabase
     .from("platform_promo_code_stripe")
@@ -374,7 +380,7 @@ export async function ensureCodeCoupon(
       : { amount_off: Math.round(code.discount_value * 100), currency: (code.currency || "usd").toLowerCase() }),
     duration,
     ...(duration === "repeating"
-      ? { duration_in_months: stretches ? deferredCouponMonths(months, ctx.trialDays) : months }
+      ? { duration_in_months: stretches ? stretchedMonths : months }
       : {}),
     applies_to: { products: [ctx.productId] },
     name: codeCouponName(code, ownerName),
@@ -799,20 +805,8 @@ export async function computeReferrerStanding(supabase: any, tenantId: string): 
   if (error) throw new Error(`Referrals unavailable: ${error.message}`);
   const referees = ((refs ?? []) as Array<{ referred_tenant_id: string }>).map(r => r.referred_tenant_id);
 
-  let activeReferrals = 0;
-  if (referees.length > 0) {
-    const { data: subs, error: subsError } = await supabase
-      .from("tenant_subscriptions")
-      .select("tenant_id, status")
-      .in("tenant_id", referees)
-      .in("status", LIVE_SUBSCRIPTION_STATUSES as string[]);
-    if (subsError) throw new Error(`Referee subscriptions unavailable: ${subsError.message}`);
-    activeReferrals = new Set(
-      ((subs ?? []) as Array<{ tenant_id: string; status: string }>)
-        .filter(s => isLiveSubscriptionStatus(s.status))
-        .map(s => s.tenant_id),
-    ).size;
-  }
+  const counted = await countedReferees(supabase, referees);
+  const activeReferrals = counted.size;
 
   const { tiers, custom } = await loadEffectiveTiers(supabase, tenantId);
   return {
@@ -822,6 +816,46 @@ export async function computeReferrerStanding(supabase: any, tenantId: string): 
     tiers,
     customTiers: custom,
   };
+}
+
+/**
+ * feat-002 (suspicion 5, decided 27 Nov): the referred companies that COUNT
+ * right now: live past the trial (active / past_due) AND they have paid a bill
+ * on that subscription. A free trial alone never counts.
+ */
+export async function countedReferees(supabase: any, referees: string[]): Promise<Set<string>> {
+  const standings = await refereeStandings(supabase, referees);
+  return new Set([...standings].filter(([, s]) => s === "counted").map(([id]) => id));
+}
+
+/** Per referred company: counted, in its free trial (not counted yet), or not counted. */
+export async function refereeStandings(supabase: any, referees: string[]): Promise<Map<string, ReferralStanding>> {
+  const out = new Map<string, ReferralStanding>(referees.map(id => [id, "not_counted"]));
+  if (referees.length === 0) return out;
+  const { data: subs, error: subsError } = await supabase
+    .from("tenant_subscriptions")
+    .select("id, tenant_id, status")
+    .in("tenant_id", referees)
+    .in("status", LIVE_SUBSCRIPTION_STATUSES as string[]);
+  if (subsError) throw new Error(`Referee subscriptions unavailable: ${subsError.message}`);
+  const live = (subs ?? []) as Array<{ id: string; tenant_id: string; status: string }>;
+  if (live.length === 0) return out;
+  const { data: invoices, error: invError } = await supabase
+    .from("tenant_subscription_invoices")
+    .select("subscription_id, status, amount_paid, billing_reason")
+    .in("subscription_id", live.map(s => s.id))
+    .eq("status", "paid");
+  if (invError) throw new Error(`Referee invoices unavailable: ${invError.message}`);
+  const bySub = new Map<string, Array<{ status: string; amount_paid: number; billing_reason: string | null }>>();
+  for (const i of (invoices ?? []) as Array<{ subscription_id: string; status: string; amount_paid: number; billing_reason: string | null }>) {
+    bySub.set(i.subscription_id, [...(bySub.get(i.subscription_id) ?? []), i]);
+  }
+  const rank: Record<ReferralStanding, number> = { not_counted: 0, in_trial: 1, counted: 2 };
+  for (const s of live) {
+    const st = referralStanding(s.status, bySub.get(s.id) ?? []);
+    if (rank[st] > rank[out.get(s.tenant_id) ?? "not_counted"]) out.set(s.tenant_id, st);
+  }
+  return out;
 }
 
 /** The tenant's live subscription row, if any (the account on the row is the one billed). */
