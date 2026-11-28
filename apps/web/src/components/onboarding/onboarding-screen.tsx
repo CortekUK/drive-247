@@ -15,7 +15,7 @@ import {
   type SignupStep,
 } from "./onboarding-types";
 import { AccountStep, type ResetShellState } from "./steps/account-step";
-import { EXIT_OFFER_CODE, isExitIntent, isPhoneLike, shouldShowExitOffer } from "./exit-offer";
+import { EXIT_OFFER_CODE, isPhoneLike, shouldShowExitOffer } from "./exit-offer";
 import { ExitOfferPanel, type FinishLaterState } from "./exit-offer-panel";
 import { isBlackFridayInBrowser } from "@/lib/black-friday";
 import { PaymentStep } from "./steps/payment-step";
@@ -249,30 +249,12 @@ export function OnboardingScreen() {
     }
   }, [state.step, isOpen]);
 
-  /**
-   * Desktop: the mouse leaving through the top of the window. Armed a moment
-   * after the card step appears, so the pointer passing the tab strip on the
-   * way in does not count.
+  /*
+   * No exit intent (28 Nov): the offer used to open when the mouse left
+   * through the top of the window, which broke into the card step whenever
+   * someone glanced at another tab. It now opens only when they actually
+   * leave: the X (and Escape, the same button) below, or Back on a phone.
    */
-  useEffect(() => {
-    if (!offerAllowed || phoneLike) return;
-    let armed = false;
-    const arm = window.setTimeout(() => {
-      armed = true;
-    }, 1500);
-    const onOut = (e: MouseEvent) => {
-      // Typing the card: Stripe's fields are iframes, and moving into one
-      // fires a mouseout with no relatedTarget, which looked like leaving.
-      if (document.activeElement?.tagName === "IFRAME") return;
-      if (e.clientX < 0 || e.clientX > window.innerWidth) return;
-      if (armed && isExitIntent(e)) showExitOffer("exit_intent");
-    };
-    document.addEventListener("mouseout", onOut);
-    return () => {
-      window.clearTimeout(arm);
-      document.removeEventListener("mouseout", onOut);
-    };
-  }, [offerAllowed, phoneLike, showExitOffer]);
 
   /**
    * Phones: the back button. One history entry is added while the offer is
