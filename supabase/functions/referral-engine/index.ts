@@ -38,6 +38,7 @@ import {
   platformEmailShell,
   reconcileTierOnSubscription,
   recordRedemption,
+  attachReferral,
   rotateCode,
   stripeFor,
   toCodeRow,
@@ -322,6 +323,26 @@ async function discoverRedemption(
         redeemedAt: row.created_at,
       });
       void referralId;
+    }
+  }
+
+  // feat-002 · which code wins, row 2: during a campaign the new company got
+  // the campaign's discount, but came by a referral link. The referrer still
+  // gets the referral (no referee discount: it was the campaign's).
+  const creditCodeId = (sub.metadata as Record<string, string> | undefined)?.d247_credit_referral_code_id;
+  if (creditCodeId) {
+    const { data: refCode } = await supabase.from("platform_promo_codes").select(PROMO_CODE_COLUMNS).eq("id", creditCodeId).maybeSingle();
+    const code = refCode ? toCodeRow(refCode) : null;
+    if (code && code.kind === "referral" && code.owner_tenant_id && code.owner_tenant_id !== t.id) {
+      await attachReferral(supabase, {
+        referrerTenantId: code.owner_tenant_id,
+        referredTenantId: t.id,
+        promoCodeId: code.id,
+        redemptionId: null,
+        source: "self_serve_checkout",
+        refereeDiscountApplied: false,
+        note: "Joined during a campaign: the campaign's discount, referral credited.",
+      });
     }
   }
 

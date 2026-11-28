@@ -93,7 +93,7 @@ import {
   rememberStandIn,
 } from "./signup-stand-in";
 import { EXIT_OFFER_CODE, readExitOfferSeen, writeExitOfferSeen } from "./exit-offer";
-import { BLACK_FRIDAY_CODE, isBlackFridayInBrowser, signupCodeFor } from "@/lib/black-friday";
+import { currentOfferInBrowser, lastKnownOffer } from "@/lib/campaign";
 import {
   clearPendingVerify,
   readPendingVerify,
@@ -682,7 +682,7 @@ async function reportStartTrial(res: ProvisionResponse): Promise<void> {
  * otherwise the carried promo / referral code. Nothing when there is none.
  */
 function promoCodeProps(): { promo_code?: string } {
-  const code = signupCodeFor(readReferralCodeFromDocument(), isBlackFridayInBrowser());
+  const code = lastKnownOffer()?.campaign?.code ?? readReferralCodeFromDocument();
   return code ? { promo_code: code } : {};
 }
 
@@ -1087,7 +1087,10 @@ export function OnboardingProvider({
         // cookie, which survives the Google and Stripe redirects. During Black
         // Friday it is always BF30 (lib/black-friday.ts), worked out here rather
         // than written to the cookie, so it stops by itself when the offer ends.
-        const carried = signupCodeFor(readReferralCodeFromDocument(), isBlackFridayInBrowser());
+        // feat-002: the carried code (a referral or an ad's ?promo=) goes as
+        // is. The SERVER applies a running campaign itself and still credits a
+        // carried referral, so nothing here decides which code wins.
+        const carried = readReferralCodeFromDocument();
         let promoNotice: string | null = null;
         let res: PaymentIntentResponse;
         try {
@@ -2889,7 +2892,9 @@ export function OnboardingProvider({
 
   const sendFinishLaterLink = useCallback(async (): Promise<boolean> => {
     try {
-      await signupFinishLaterSend(isBlackFridayInBrowser() ? BLACK_FRIDAY_CODE : EXIT_OFFER_CODE);
+      const current = await currentOfferInBrowser();
+      const leaveCode = current.campaign?.code ?? current.leaveOfferCode ?? EXIT_OFFER_CODE;
+      await signupFinishLaterSend(leaveCode);
       return true;
     } catch (e) {
       console.warn("[onboarding] could not send the finish-later link", toOnboardingError(e));

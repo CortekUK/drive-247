@@ -23,12 +23,14 @@ import { sha256Hex } from "../_shared/subscription-link.ts";
 import {
   checkCodeUsable,
   findCode,
+  loadRunningSiteOffer,
   PROMO_CODE_COLUMNS,
   publicCodeView,
   toCodeRow,
   type PromoCodeRow,
 } from "../_shared/platform-promo.ts";
-import { normalizePromoCode } from "../_shared/platform-promo-rules.ts";
+import { includesTestTenants, normalizePromoCode } from "../_shared/platform-promo-rules.ts";
+import { chooseSignupCode } from "../_shared/platform-promo-money.ts";
 
 const WINDOW_MS = 10 * 60 * 1000;
 const LIMIT_PER_WINDOW = 30;
@@ -50,6 +52,40 @@ Deno.serve(async (req) => {
   );
 
   try {
+    const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+
+    // ── feat-002 · the offer running right now (not throttled: every landing
+    // page asks). The running campaign, if any, and the leave offer's code.
+    // `now` (a test clock) is honoured on the staging project only.
+    if (body.action === "current_offer") {
+      const testNow = includesTestTenants(Deno.env.get("SUPABASE_URL") ?? "") && typeof body.now === "string"
+        ? Date.parse(body.now) : NaN;
+      const nowMs = Number.isFinite(testNow) ? testNow : Date.now();
+      const offer = await loadRunningSiteOffer(supabase, nowMs);
+      let campaign = null;
+      if (offer) {
+        const found = await findCode(supabase, offer.promo_code);
+        campaign = {
+          code: offer.promo_code,
+          name: offer.name,
+          bannerText: offer.banner_text,
+          headline: offer.headline,
+          finePrint: offer.fine_print,
+          startsAt: offer.starts_at,
+          endsAt: offer.ends_at,
+          offer: found.ok ? await publicCodeView(supabase, found.code) : null,
+        };
+      }
+      const { data: settings } = await supabase.from("referral_program_settings").select("leave_offer_code").eq("id", true).maybeSingle();
+      const leaveOfferCode = offer?.leave_offer_code ?? (settings as { leave_offer_code?: string | null } | null)?.leave_offer_code ?? null;
+      let leaveOffer = null;
+      if (leaveOfferCode) {
+        const lf = await findCode(supabase, leaveOfferCode);
+        if (lf.ok && (await checkCodeUsable(supabase, lf.code, { channel: "lookup" })).ok) leaveOffer = await publicCodeView(supabase, lf.code);
+      }
+      return jsonResponse({ campaign, leaveOfferCode: leaveOffer ? leaveOfferCode : null, leaveOffer });
+    }
+
     // ── throttle ─────────────────────────────────────────────────────────
     const ipHash = await sha256Hex(`promo-code-lookup:${clientIp(req) ?? "unknown"}`);
     const since = new Date(Date.now() - WINDOW_MS).toISOString();
@@ -61,7 +97,6 @@ Deno.serve(async (req) => {
     await supabase.from("promo_code_lookup_attempts").insert({ ip_hash: ipHash });
     if ((count ?? 0) >= LIMIT_PER_WINDOW) return jsonResponse({ valid: false, reason: "rate_limited" }, 429);
 
-    const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const planKey = typeof body.planKey === "string" ? body.planKey.slice(0, 100) : null;
     const hasCode = typeof body.code === "string" && body.code.trim().length > 0;
 
@@ -110,6 +145,13 @@ Deno.serve(async (req) => {
     if (!hasCode) return jsonResponse({ valid: false, reason: "not_found" });
     const found = await findCode(supabase, body.code);
     if (!found.ok) return jsonResponse({ valid: false, reason: found.reason });
+    // feat-002 · which code wins, row 3: while a campaign runs, another typed
+    // code is refused (a referral is still accepted: it is credited).
+    const running = await loadRunningSiteOffer(supabase);
+    if (running && found.code.kind !== "referral") {
+      const choice = chooseSignupCode({ campaignCode: running.promo_code, referralCode: null, linkCode: null, typedCode: found.code.code });
+      if (!choice.ok) return jsonResponse({ valid: false, reason: choice.reason });
+    }
     const usable = await checkCodeUsable(supabase, found.code, { channel: "lookup", planKey });
     if (!usable.ok) return jsonResponse({ valid: false, reason: usable.reason });
     return jsonResponse({ valid: true, ...(await publicCodeView(supabase, found.code)) });

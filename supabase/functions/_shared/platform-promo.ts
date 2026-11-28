@@ -132,7 +132,67 @@ export async function loadEffectiveTiers(supabase: any, tenantId: string): Promi
 export type CodeRejection =
   | "not_found" | "expired" | "maxed_out" | "inactive" | "plan_not_eligible"
   | "programme_disabled" | "owner_disabled" | "self_referral" | "not_new_operator"
-  | "already_referred";
+  | "already_referred" | "campaign_applied";
+
+// ───────────────────────────────────────── feat-002 · campaigns (site offers) ──
+
+export interface SiteOfferRow {
+  id: string;
+  name: string;
+  promo_code: string;
+  starts_at: string;
+  ends_at: string;
+  banner_text: string;
+  headline: string;
+  fine_print: string;
+  leave_offer_code: string | null;
+  status: "draft" | "scheduled" | "stopped";
+  stopped_at: string | null;
+}
+export const SITE_OFFER_COLUMNS =
+  "id, name, promo_code, starts_at, ends_at, banner_text, headline, fine_print, leave_offer_code, status, stopped_at";
+
+/** The campaign running at `nowMs`, if any (one at a time; the database refuses overlaps). */
+export async function loadRunningSiteOffer(supabase: any, nowMs = Date.now()): Promise<SiteOfferRow | null> {
+  const now = new Date(nowMs).toISOString();
+  const { data, error } = await supabase
+    .from("platform_site_offers")
+    .select(SITE_OFFER_COLUMNS)
+    .eq("status", "scheduled")
+    .lte("starts_at", now)
+    .gt("ends_at", now)
+    .order("starts_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    // The table may not exist yet on a project the migration has not reached:
+    // behave exactly as "no campaign" rather than break signup.
+    console.warn(`[platform-promo] site offers unavailable: ${error.message}`);
+    return null;
+  }
+  return (data as SiteOfferRow) ?? null;
+}
+
+/**
+ * Hold one use of a LIMITED code for this signup (suspicion 1). True when the
+ * code has no limit, or a use fits under it. See hold_platform_promo_use().
+ */
+export async function holdLimitedCodeUse(supabase: any, code: PromoCodeRow, authUserId: string): Promise<boolean> {
+  if (code.max_redemptions == null) return true;
+  const { data, error } = await supabase.rpc("hold_platform_promo_use", {
+    p_code: code.code, p_kind: code.kind, p_user: authUserId, p_max: code.max_redemptions, p_hold_minutes: 120,
+  });
+  if (error) throw new Error(`Could not hold the code: ${error.message}`);
+  return data === true;
+}
+
+/** Tie a hold to the subscription it became, so a recorded redemption is not counted twice. */
+export async function attachHoldSubscription(supabase: any, code: PromoCodeRow, authUserId: string, subscriptionId: string) {
+  if (code.max_redemptions == null) return;
+  await supabase.from("platform_promo_holds")
+    .update({ stripe_subscription_id: subscriptionId })
+    .eq("code", code.code).eq("kind", code.kind).eq("auth_user_id", authUserId);
+}
 
 /** The active version of a code, or why there isn't one. */
 export async function findCode(

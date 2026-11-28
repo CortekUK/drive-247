@@ -17,7 +17,7 @@ import {
 import { AccountStep, type ResetShellState } from "./steps/account-step";
 import { EXIT_OFFER_CODE, isExitIntent, isPhoneLike, shouldShowExitOffer } from "./exit-offer";
 import { ExitOfferPanel, type FinishLaterState } from "./exit-offer-panel";
-import { isBlackFridayInBrowser } from "@/lib/black-friday";
+import { useCurrentOffer } from "@/lib/use-current-offer";
 import { PaymentStep } from "./steps/payment-step";
 import { OpenInBrowserPanel } from "./open-in-browser-panel";
 import { VerifyStep } from "./steps/verify-step";
@@ -209,7 +209,11 @@ export function OnboardingScreen() {
 
   // Black Friday (lib/black-friday.ts): BF30 is on every signup, so the popup
   // offers no code at all. It says the price is saved and offers the link.
-  const [blackFriday] = useState(() => isBlackFridayInBrowser());
+  // feat-002: the running campaign and the leave offer's code, from super admin.
+  const currentOffer = useCurrentOffer();
+  const blackFriday = !!currentOffer.campaign;
+  const leaveOfferCode = currentOffer.leaveOfferCode ?? EXIT_OFFER_CODE;
+  const leaveOffer = currentOffer.leaveOffer ?? null;
 
   const offerAllowed = shouldShowExitOffer({
     step: state.step,
@@ -344,7 +348,7 @@ export function OnboardingScreen() {
     setOfferApplying(true);
     let problem: string | null = null;
     try {
-      problem = await applyPromoCode(EXIT_OFFER_CODE);
+      problem = await applyPromoCode(leaveOfferCode);
     } catch {
       problem = "unavailable";
     }
@@ -352,8 +356,8 @@ export function OnboardingScreen() {
     setExitOffer(null);
     // The code is the owner's to create. Until it exists (or if it is
     // switched off) they stay on the card step at the full price, told quietly.
-    setOfferNotice(problem ? "The 20% off couldn't be applied just now. You can still start your free trial." : null);
-  }, [applyPromoCode, trackExitOffer]);
+    setOfferNotice(problem ? "That offer couldn't be applied just now. You can still start your free trial." : null);
+  }, [applyPromoCode, trackExitOffer, leaveOfferCode]);
 
   const dismissExitOffer = useCallback(() => {
     const trigger = exitOffer;
@@ -519,6 +523,8 @@ export function OnboardingScreen() {
                       ref={offerPrimaryRef}
                       applying={offerApplying}
                       blackFriday={blackFriday}
+                      offerTerms={leaveOffer ? `${leaveOffer.discountText} ${leaveOffer.durationText}` : undefined}
+                      offerShort={leaveOffer?.discountText}
                       showFinishLater={phoneLike || blackFriday}
                       finishLater={finishLater}
                       onAccept={() => void acceptExitOffer()}

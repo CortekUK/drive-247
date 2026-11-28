@@ -25,12 +25,7 @@ import { connection } from "next/server";
 import { headers } from "next/headers";
 import { BlackFridayBanner } from "@/components/sections/black-friday-banner";
 import { RememberReferralCode } from "@/components/sections/remember-referral-code";
-import {
-  BLACK_FRIDAY_CODE,
-  isBlackFridayAt,
-  isProductionHost,
-  parseBlackFridayNow,
-} from "@/lib/black-friday";
+import { fetchCurrentOffer, isProductionHost, parseOfferNow } from "@/lib/campaign";
 
 import { YourSite } from "@/components/sections/your-site";
 import { DemoIntro } from "@/components/sections/demo-intro";
@@ -51,7 +46,7 @@ import { SectionCta } from "@/components/sections/section-cta";
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ ref?: string; promo?: string; landing?: string; bf_now?: string }>;
+  searchParams: Promise<{ ref?: string; promo?: string; landing?: string; bf_now?: string; offer_now?: string }>;
 }) {
   // The pricing tier section (and with it self-serve signup) shows whenever at
   // least one plan is switched on in the admin Signup Plans page. There is no
@@ -91,11 +86,16 @@ export default async function Home({
    * prices go by themselves when it ends. `?bf_now=` fakes the clock on
    * staging and locally, never on drive-247.com.
    */
+  // feat-002: the running campaign comes from super admin (Promo codes →
+  // Campaigns) through promo-code-lookup, not from this file. `?offer_now=`
+  // (or the old `?bf_now=`) fakes the clock on staging and locally only.
   const host = (await headers()).get("host");
-  const bfNow = (!isProductionHost(host) && parseBlackFridayNow(params.bf_now)) || Date.now();
-  const blackFriday = isBlackFridayAt(bfNow);
-  const offer = blackFriday
-    ? await lookupPromoOffer(BLACK_FRIDAY_CODE)
+  const testNow = isProductionHost(host) ? null : parseOfferNow(params.offer_now ?? params.bf_now);
+  const current = await fetchCurrentOffer(testNow);
+  const campaign = current.campaign;
+  const blackFriday = !!campaign;
+  const offer = campaign
+    ? campaign.offer ?? (await lookupPromoOffer(campaign.code))
     : ref
       ? await lookupPromoOffer(ref)
       : null;
@@ -125,12 +125,14 @@ export default async function Home({
 
   // The ad's ?promo=BF30, kept in the code cookie like a /r/{code} link so it
   // survives the Google return and "email me a link".
-  const rememberBf = blackFriday && ref === BLACK_FRIDAY_CODE ? <RememberReferralCode code={BLACK_FRIDAY_CODE} /> : null;
+  // A referral link opened during a campaign is still remembered: the
+  // referrer gets the credit even though the discount is the campaign's.
+  const rememberBf = campaign && ref && ref !== campaign.code ? <RememberReferralCode code={ref} /> : null;
 
   if (version === "v2") {
     return (
       <>
-        {blackFriday && <BlackFridayBanner />}
+        {blackFriday && <BlackFridayBanner text={campaign!.bannerText} code={campaign!.code} />}
         {rememberBf}
         <LandingV2 plans={plans} offer={offer} />
       </>
@@ -140,7 +142,7 @@ export default async function Home({
   return (
     <LandingTheme>
       {/* Above the header, in the flow: it pushes the hero down and never covers it. */}
-      {blackFriday && <BlackFridayBanner />}
+      {blackFriday && <BlackFridayBanner text={campaign!.bannerText} code={campaign!.code} />}
       {rememberBf}
       <Header overHero floatingTrial />
       <main id="main" className="min-h-[calc(100vh-4rem)]">

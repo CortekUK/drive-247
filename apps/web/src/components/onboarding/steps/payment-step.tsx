@@ -45,15 +45,7 @@ import {
   type ApplePayTerms,
 } from "@/components/onboarding/apple-pay-terms";
 import { formatPlanPriceUsd, type SignupPlan, type SignupPlanId } from "@/lib/plans";
-import type { PromoOffer } from "@/lib/promo-offer";
-import {
-  BLACK_FRIDAY_CODE,
-  BLACK_FRIDAY_FINE_PRINT,
-  BLACK_FRIDAY_HEADLINE,
-  BLACK_FRIDAY_MONTHS,
-  blackFridayCents,
-  formatUsdCents,
-} from "@/lib/black-friday";
+import { discountedCents, formatUsdCents, type PromoOffer } from "@/lib/promo-offer";
 import { readReferralCodeFromDocument } from "@/lib/referral-cookie";
 import { ColumnButton, ScreenHead, SIGNUP_LABEL } from "@/components/onboarding/signup-ui";
 
@@ -265,8 +257,10 @@ export function PaymentStep({
   );
 
   const timeline = billingTimeline(plan, promo, amountDueCents);
-  // The server put BF30 on this subscription (Black Friday, lib/black-friday.ts).
-  const blackFriday = promo?.displayCode === BLACK_FRIDAY_CODE;
+  // feat-002: the server put the running campaign's code on this subscription
+  // and sent the campaign's own words with it (super admin → Campaigns).
+  const campaign = promo?.campaign ?? null;
+  const blackFriday = !!campaign;
   const { resolvedTheme } = useTheme();
   const [stripeJs, setStripeJs] = React.useState<StripeJsState>("idle");
 
@@ -515,7 +509,7 @@ export function PaymentStep({
               plans={switchable}
               currentId={plan.id}
               busy={busy}
-              blackFriday={blackFriday}
+              campaignOffer={blackFriday ? promo : null}
               onPick={(id) => {
                 if (id !== plan.id) onChangePlan?.(id);
               }}
@@ -602,15 +596,19 @@ export function PaymentStep({
         // put BF30 on the subscription, so it never promises what Stripe won't
         // charge. "No charge for 14 days" stays above it.
         <div className="mt-3 rounded-2xl bg-indigo-600/[0.06] px-4 py-3 dark:bg-indigo-400/[0.10]" data-testid="bf-offer">
-          <p className="text-sm font-semibold text-foreground">{BLACK_FRIDAY_HEADLINE}</p>
+          <p className="text-sm font-semibold text-foreground">{campaign!.headline}</p>
           <p className="mt-0.5 text-sm text-foreground">
             <span className="text-muted-foreground line-through">
               <span className="sr-only">Was </span>${plan.priceUsd}
             </span>{" "}
-            <span className="font-semibold">{formatUsdCents(blackFridayCents(plan.amountCents))}/mo</span> for{" "}
-            {BLACK_FRIDAY_MONTHS} months, then ${plan.priceUsd}.
+            <span className="font-semibold">{formatUsdCents(discountedCents(plan.amountCents, promo!))}/mo</span>{" "}
+            {promo!.duration === "forever"
+              ? "on every bill"
+              : promo!.duration === "once"
+                ? `on your first bill, then $${plan.priceUsd}`
+                : `for ${promo!.durationMonths ?? 1} months, then $${plan.priceUsd}`}.
           </p>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{BLACK_FRIDAY_FINE_PRINT}</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{campaign!.finePrint}</p>
         </div>
       )}
 
@@ -1498,14 +1496,15 @@ export function PlanPicker({
   plans,
   currentId,
   busy,
-  blackFriday = false,
+  campaignOffer = null,
   onPick,
 }: {
   plans: readonly SignupPlan[];
   currentId: SignupPlanId;
   busy: boolean;
   /** Black Friday: the 30% price for the first 3 months, the plan price struck through. */
-  blackFriday?: boolean;
+  /** feat-002: the running campaign's offer; its price is shown on every plan. */
+  campaignOffer?: PromoOffer | null;
   onPick(id: SignupPlanId): void;
 }) {
   return (
@@ -1538,13 +1537,13 @@ export function PlanPicker({
               <span className="block text-xs text-muted-foreground">{p.fleetBand}</span>
             </span>
             <span className="flex shrink-0 items-center gap-2 text-sm font-semibold tabular-nums">
-              {blackFriday && (
+              {campaignOffer && (
                 <span className="text-xs font-normal text-muted-foreground line-through">
                   <span className="sr-only">Was </span>
                   {formatPlanPriceUsd(p)}
                 </span>
               )}
-              {blackFriday ? formatUsdCents(blackFridayCents(p.amountCents)) : formatPlanPriceUsd(p)}
+              {campaignOffer ? formatUsdCents(discountedCents(p.amountCents, campaignOffer)) : formatPlanPriceUsd(p)}
               <span className="-ml-1.5 text-xs font-normal text-muted-foreground">/month</span>
               <span
                 aria-hidden
