@@ -101,6 +101,7 @@
 - **Do:** Sign up by a referral link. In super admin press Sync now. Open the referrer's Referrals page in the portal.
 - **You should see:** The new company with "In free trial, not counted yet". The referrer's level has not changed.
 - [ ] Checked
+- **Claude ran it (not a tick):** 29 Nov on ray2: `+34` "Hamza Referred Company" signed up through `?ref=HAMZABOTHR-2436` (BF30 applied, campaign running). After "Run the referral engine now" the referral was made (Hamza Both Rounds: 1 in total, 0 subscribed, level unchanged). **Failed first:** Billing → View details labelled it "Not subscribed" instead of "In free trial, not counted yet"; the v2 dialog ignored `standing`. Fixed (same labels as admin); not yet on ray2.
 
 ### 13. It counts after its first paid bill
 
@@ -240,6 +241,14 @@
 - **Do:** Right after a BF30 signup, open admin → Campaigns; then press "Sync now" (or wait for the engine's next run) and look again.
 - **You should see:** The count does not change at once (it showed 0 right after `+32`'s signup on 29 Nov); after the engine runs it goes up by one.
 - [ ] Checked
+
+### 36. A referral claim, approved (found while testing)
+
+- **Why by hand:** spec 03 claims; no eval sends one through the screens.
+- **Do:** In a referrer's portal, Billing → Claim: type a company that joined without the code, Send claim. In super admin → Promo Codes → Claims, Approve, pick that company.
+- **You should see:** The claim in the Claims list with the note; after Approve it leaves the list, and the referrer's View details lists the company.
+- [ ] Checked
+- **Claude ran it (not a tick):** 29 Nov on ray2: Hamza Both Rounds claimed "Hamza Final Check" (note "QA test claim, Claude"); it showed in admin Claims; approved without the discount box. The claim is `approved` and a `manual` referral Hamza Final Check → Hamza Both Rounds now exists.
 
 ## Part 2 · Staging look
 
