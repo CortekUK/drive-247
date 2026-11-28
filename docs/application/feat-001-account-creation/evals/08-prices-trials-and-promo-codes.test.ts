@@ -57,7 +57,7 @@ describe("08 prices, trials and promo codes", () => {
   it.each([
     // Rows 13, 15 and 16 (trials of 30+ days) were withdrawn in review 1 (08.19).
     [14, "2027-01-31", 0, ["2027-01-31", "2027-02-28", "2027-03-31"], "2027-04-30"],
-    [19, "2028-01-31", 29, ["2028-02-29", "2028-03-29", "2028-04-29"], "2028-05-29"],
+    [19, "2028-01-31", 27, ["2028-02-27", "2028-03-27", "2028-04-27"], "2028-05-27"],
   ])("08.13 #%i signup %s, %i-day trial: 3 discounted bills, then full price", (_row, signup, trial, discounted, fourth) => {
     expect(need("discountedBillDates")(signup, trial, 3)).toEqual(discounted);
     expect(need("paidBillDates")(signup, trial, 4)[3]).toBe(fourth);
@@ -67,13 +67,13 @@ describe("08 prices, trials and promo codes", () => {
     expect(need("paidBillDates")("2027-01-31", 0, 4)).toEqual(["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"]);
   });
 
-  // 08.17, decided in review 1: every allowed trial (0 to 29 days), on every signup day of
+  // 08.17, decided in review 1: every allowed trial (0 to 27 days; Ghulam, 29 Nov), on every signup day of
   // two whole years (a leap year included), gets exactly 3 discounted bills.
-  it("08.13 #all every trial from 0 to 29 days, every signup day, gets exactly 3 discounted bills", () => {
+  it("08.13 #all every trial from 0 to 27 days, every signup day, gets exactly 3 discounted bills", () => {
     const days: string[] = [];
     for (let t = Date.UTC(2027, 0, 1); t < Date.UTC(2029, 0, 1); t += 86_400_000) days.push(new Date(t).toISOString().slice(0, 10));
     for (const signup of days) {
-      for (let trial = 0; trial <= 29; trial++) {
+      for (let trial = 0; trial <= 27; trial++) {
         const got = need("discountedBillDates")(signup, trial, 3);
         expect(got, `${signup} + ${trial} days`).toEqual(need("paidBillDates")(signup, trial, 3));
       }
@@ -141,11 +141,11 @@ describe("08 prices, trials and promo codes", () => {
   // 08.19 (row 20): the Signup Plans form refuses a trial of 30 days or more.
   // The form's own parser lives in a React file the test runner cannot load, so its
   // rule is read from the source; the function's refusal is proved on staging (.mjs).
-  it("08.19 #20 the form's limit is 29 days and 30 gets the review-1 message", () => {
+  it("08.19 #20 the form's limit is 27 days and 28 gets the decided message", () => {
     const src = readFileSync(new URL("../../../../apps/admin/components/admin/signup-plan-card.tsx", import.meta.url), "utf8");
-    expect(src).toMatch(/export const TRIAL_DAYS_MAX = 29;/);
-    expect(src).toContain("A signup trial must be under 30 days (1 to 29).");
+    expect(src).toMatch(/export const TRIAL_DAYS_MAX = 27;/);
+    expect(src).toContain("A signup trial must be 27 days or fewer (1 to 27).");
     const trial = readFileSync(new URL("../../../../supabase/functions/_shared/signup-trial.ts", import.meta.url), "utf8");
-    expect(trial).toMatch(/export const MAX_SIGNUP_PLAN_TRIAL_DAYS = 29;/);
+    expect(trial).toMatch(/export const MAX_SIGNUP_PLAN_TRIAL_DAYS = 27;/);
   });
 });

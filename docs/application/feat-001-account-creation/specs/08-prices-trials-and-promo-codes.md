@@ -43,24 +43,22 @@ touch this math; this spec records it so it can be proved.
   and stops at that end date, so a 60-day trial gets 4 discounted bills (row 13). The coupon length
   is instead the smallest whole number of months from signup that passes the last discounted bill
   (`couponMonthsFor`), so exactly 3 paid bills are discounted for every allowed trial length
-  (08.5). *(Narrowed in review 1, 28 Nov 2026: a signup trial is under 30 days, 08.19, so this
-  holds for trials of 0 to 29 days.)*
+  (08.5). *(Narrowed in review 1: a signup trial is at most 27 days, 08.19, so this holds for
+  trials of 0 to 27 days.)*
 - 08.14 Monthly bills keep the day of the first bill; in a month without that day, the bill falls on
   the month's last day (rows 14, 15).
 - 08.15 A fixed discount takes whole dollars off and never takes a bill below $0.00 (rows 17, 18).
-- 08.17 *(Decided by Ghulam in review 1, 28 Nov 2026: no signup plan has a trial of 30 days or
-  more, 08.19. The sweep now covers trials of 0 to 29 days. It still fails on 20 of 87,660
-  combinations: a 28- or 29-day trial with a signup on 29 or 30 November gets a 4th discounted bill
-  (run 28 Nov 2026). A cap of 27 days clears them all. Open for Ghulam: cap at 27, or accept these 20.
-  Today's plans have 14-day trials, which are not among them.)* A coupon counted from signup cannot give exactly 3
-  discounted bills for every case: a signup on the 29th–31st with a trial of 30 days or more can
-  get a 4th (44 of 99,645 signup-day × trial combinations, none with today's 14-day trials). The
-  sweep test in the eval stays strict and fails on these until it is decided: either no plan has
-  such a trial, or the coupon starts at the trial's end (a Stripe subscription schedule).
-- 08.19 A signup plan's free trial is under 30 days. Super admin → Signup Plans refuses 30 or more
-  with "A signup trial must be under 30 days (1 to 29)." on the form, and `manage-signup-plans`
-  (`set-trial`) refuses it too with the same words and `VALIDATION_FAILED`, so nothing can save
-  it. (Review 1, 28 Nov 2026.)
+- 08.17 *(Decided by Ghulam, 29 Nov 2026.)* In his words: "The trial is always for 14 days. If the
+  30% Black Friday discount and the trial overlap, the trial is part of the Black Friday offer:
+  after the 14-day trial, the next three subscription cycles, the next three times the card is
+  charged, are at 30% off." So a signup gets its trial, then exactly 3 discounted charges. A coupon
+  counted from signup gives exactly 3 on every signup day only for trials of up to 27 days (28 or
+  29 days with a signup on 29 or 30 November gave a 4th: 20 of 87,660 cases), so signup trials are
+  capped at 27 days (08.19), and the sweep over trials of 0 to 27 days on every signup day passes.
+- 08.19 A signup plan's free trial is at most 27 days. Super admin → Signup Plans refuses 28 or more
+  with "A signup trial must be 27 days or fewer (1 to 27)." on the form, and `manage-signup-plans`
+  (`set-trial`) refuses it too with the same words and `VALIDATION_FAILED`, so nothing can save it.
+  (Review 1; capped at 27 after Ghulam's answer, 29 Nov 2026.)
 - 08.20 During a free trial the portal never shows the list price as the first charge. The trial
   banner names the amount Stripe will actually take on the first bill (its upcoming invoice, so BF30
   shows $90.30, not $129), and names no amount while that is loading; only if Stripe cannot answer

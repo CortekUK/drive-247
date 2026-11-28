@@ -452,8 +452,8 @@ Deno.serve(async (req) => {
         if (!Number.isInteger(days) || days < 0 || days > MAX_SIGNUP_PLAN_TRIAL_DAYS) {
           return fail(
             "VALIDATION_FAILED",
-            days >= 30
-              ? "A signup trial must be under 30 days (1 to 29)."
+            days > MAX_SIGNUP_PLAN_TRIAL_DAYS
+              ? "A signup trial must be 27 days or fewer (1 to 27)."
               : `Trial must be a whole number of days from 0 to ${MAX_SIGNUP_PLAN_TRIAL_DAYS}.`,
             400,
             { field: "trial_days" },

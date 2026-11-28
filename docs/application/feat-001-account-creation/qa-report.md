@@ -1,6 +1,6 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 0 of 64 checked · **Evals:** 61/62 statements proved (`evals/RESULTS.md`, 28 Nov). 08.13 waits on Ghulam: cap trials at 27 days, or accept 20 rare cases.
+**Checked by:** Hamza · **Status:** 0 of 64 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 | Part | Where | Checked |
 |---|---|---|
@@ -524,13 +524,12 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **You should see:** The window cannot be closed and always shows **"Send a new code"** and **"Wrong email?"**, on a 360-wide screen too, also right after a wrong code and while the 60-second wait counts down.
 - [ ] Checked
 
-#### 58. Super admin refuses a trial of 30 days or more
+#### 58. Super admin refuses a trial of 28 days or more
 
 - **Where:** ray2 (https://admin.ray2.drive-247.com → Signup Plans)
-- **Why by hand:** review 1 answer 2.5, spec 08.19
-- **Do:** On any plan, Free trial: type 30, then 45, then 29. Put it back to 14 afterwards.
-- **You should see:** 30 and 45: "A signup trial must be under 30 days (1 to 29)." and Save stays off. 29 is accepted.
-- **Claude ran it (not a tick):** 28 Nov, the server side only: `manage-signup-plans` on staging answered a 30-day trial with 400 "A signup trial must be under 30 days (1 to 29)." The admin form on screen was not looked at.
+- **Why by hand:** review 1 answer 2.5, spec 08.19 (capped at 27 after Ghulam's answer, 29 Nov)
+- **Do:** On any plan, Free trial: type 28, then 45, then 27. Put it back to 14 afterwards.
+- **You should see:** 28 and 45: "A signup trial must be 27 days or fewer (1 to 27)." and Save stays off. 27 is accepted.
 - [ ] Checked
 
 #### 59. A returning Google signup opens the ray2 portal

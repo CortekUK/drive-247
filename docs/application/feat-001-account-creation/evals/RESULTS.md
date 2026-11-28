@@ -1,8 +1,8 @@
 # Eval results · feat-001-account-creation
 
-**FAIL** · 61/62 statements proved · 123 checks · 2026-11-28 18:37 UTC
+**PASS** · 62/62 statements proved · 123 checks · 2026-11-28 19:41 UTC
 
-Run on staging by `npm run eval -- feat-001`, at commit `8d18d7a7` on `hamza/feat-001/account-creation` (with uncommitted changes).
+Run on staging by `npm run eval -- feat-001`, at commit `c526157e` on `hamza/feat-001/account-creation` (with uncommitted changes).
 This file is written by the command. Do not edit it by hand.
 
 | Statement | Result | Checks | Eval |
@@ -60,7 +60,7 @@ This file is written by the command. Do not edit it by hand.
 | 08.7 | pass | 3 | `08-prices-trials-and-promo-codes.test.ts` |
 | 08.8 | pass | 1 | `08-prices-trials-and-promo-codes.mjs` |
 | 08.12 | pass | 1 | `08-prices-trials-and-promo-codes.mjs` |
-| 08.13 | FAIL | 3 | `08-prices-trials-and-promo-codes.test.ts` |
+| 08.13 | pass | 3 | `08-prices-trials-and-promo-codes.test.ts` |
 | 08.14 | pass | 1 | `08-prices-trials-and-promo-codes.test.ts` |
 | 08.15 | pass | 2 | `08-prices-trials-and-promo-codes.test.ts` |
 | 08.18 | pass | 10 | `08-prices-trials-and-promo-codes.test.ts` |
@@ -69,7 +69,3 @@ This file is written by the command. Do not edit it by hand.
 | 09.2 | pass | 1 | `09-signups-list.mjs` |
 | 09.3 | pass | 1 | `09-signups-list.mjs` |
 | 09.4 | pass | 1 | `09-signups-list.mjs` |
-
-## What failed
-
-- **08.13** #all every trial from 0 to 29 days, every signup day, gets exactly 3 discounted bills (`08-prices-trials-and-promo-codes.test.ts`): AssertionError: 2027-11-30 + 29 days: expected [ '2027-12-29', '2028-01-29', …(2) ] to deeply equal [ '2027-12-29', '2028-01-29', …(1) ]

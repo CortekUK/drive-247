@@ -23,10 +23,12 @@
 export const MAX_TRIAL_DAYS = 90;
 
 /**
- * Review 1 (Ghulam, 28 Nov 2026): a signup PLAN's trial is under 30 days. A
+ * Review 1 (Ghulam, 29 Nov 2026): signup trials are 14 days, then 3 discounted
+ * charges. The limit is 27 days, the longest for which every signup day gets
+ * exactly 3 (28-29 days on 29-30 Nov gave a 4th; eval 08.13). Before: under 30. A
  * trial of 30+ days would give a "3 months" promo code a 4th discounted bill.
  */
-export const MAX_SIGNUP_PLAN_TRIAL_DAYS = 29;
+export const MAX_SIGNUP_PLAN_TRIAL_DAYS = 27;
 
 /** 0 for anything that is not a whole number of days in range. */
 export function normaliseTrialDays(value: unknown): number {
