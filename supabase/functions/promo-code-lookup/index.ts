@@ -57,10 +57,12 @@ Deno.serve(async (req) => {
     // ── feat-002 · the offer running right now (not throttled: every landing
     // page asks). The running campaign, if any, and the leave offer's code.
     // `now` (a test clock) is honoured on the staging project only.
+    // The test clock: staging only, never production.
+    const testNow = includesTestTenants(Deno.env.get("SUPABASE_URL") ?? "") && typeof body.now === "string"
+      ? Date.parse(body.now) : NaN;
+    const nowMs = Number.isFinite(testNow) ? testNow : Date.now();
+
     if (body.action === "current_offer") {
-      const testNow = includesTestTenants(Deno.env.get("SUPABASE_URL") ?? "") && typeof body.now === "string"
-        ? Date.parse(body.now) : NaN;
-      const nowMs = Number.isFinite(testNow) ? testNow : Date.now();
       const offer = await loadRunningSiteOffer(supabase, nowMs);
       let campaign = null;
       if (offer) {
@@ -147,7 +149,7 @@ Deno.serve(async (req) => {
     if (!found.ok) return jsonResponse({ valid: false, reason: found.reason });
     // feat-002 · which code wins, row 3: while a campaign runs, another typed
     // code is refused (a referral is still accepted: it is credited).
-    const running = await loadRunningSiteOffer(supabase);
+    const running = await loadRunningSiteOffer(supabase, nowMs);
     if (running && found.code.kind !== "referral") {
       const choice = chooseSignupCode({ campaignCode: running.promo_code, referralCode: null, linkCode: null, typedCode: found.code.code });
       if (!choice.ok) return jsonResponse({ valid: false, reason: choice.reason });

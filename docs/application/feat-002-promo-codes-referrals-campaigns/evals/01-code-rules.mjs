@@ -18,7 +18,10 @@ async function makeCode(word, extra = "") {
   return row.id;
 }
 
-const look = (c, planKey) => fn("promo-code-lookup", { code: c, ...(planKey ? { planKey } : {}) });
+// A moment with no campaign running (the test clock is honoured on staging only),
+// so these statements are about the code itself, not about which code wins (spec 05).
+const NO_CAMPAIGN = "2027-06-15T12:00:00Z";
+const look = (c, planKey) => fn("promo-code-lookup", { code: c, now: NO_CAMPAIGN, ...(planKey ? { planKey } : {}) });
 
 statement("01.1", "Typed input is trimmed and uppercased", async () => {
   await makeCode(code("OK"));
@@ -51,16 +54,16 @@ statement("01.5", "A plan-limited code is refused on another plan", async () => 
 statement("01.6", "A used-up code is refused with maxed_out", async () => {
   const id = await makeCode(code("ONE"), `max_redemptions=1`);
   const [t] = await sql(`select id from tenants where slug = 'northwind'`);
-  await sql(`insert into promo_code_redemptions (promo_code_id, tenant_id, stripe_subscription_id, stripe_account, stripe_mode, discount_snapshot)
-    values ('${id}', '${t.id}', 'sub_eval_${TAG}', 'uae', 'test', '{}'::jsonb)`);
+  await sql(`insert into promo_code_redemptions (promo_code_id, tenant_id, stripe_subscription_id, stripe_account, stripe_mode, discount_snapshot, redeemed_at)
+    values ('${id}', '${t.id}', 'sub_eval_${TAG}', 'uae', 'test', '{}'::jsonb, now())`);
   equal((await look(code("ONE"))).data?.reason, "maxed_out", "reason");
 });
 
 statement("01.7", "Uses are counted across every version of a code", async () => {
   const oldId = await makeCode(code("VER"), `max_redemptions=1`);
   const [t] = await sql(`select id from tenants where slug = 'northwind'`);
-  await sql(`insert into promo_code_redemptions (promo_code_id, tenant_id, stripe_subscription_id, stripe_account, stripe_mode, discount_snapshot)
-    values ('${oldId}', '${t.id}', 'sub_eval_v_${TAG}', 'uae', 'test', '{}'::jsonb)`);
+  await sql(`insert into promo_code_redemptions (promo_code_id, tenant_id, stripe_subscription_id, stripe_account, stripe_mode, discount_snapshot, redeemed_at)
+    values ('${oldId}', '${t.id}', 'sub_eval_v_${TAG}', 'uae', 'test', '{}'::jsonb, now())`);
   await sql(`update platform_promo_codes set status = 'superseded' where id = '${oldId}'`);
   await makeCode(code("VER"), `max_redemptions=1`);
   equal((await look(code("VER"))).data?.reason, "maxed_out", "new version still used up");
@@ -95,7 +98,7 @@ statement("01.10", "The same person asking again is not counted twice", async ()
 statement("01.12", "The 31st lookup in 10 minutes is refused with rate_limited", async () => {
   const ip = `198.51.100.${Math.floor(Math.random() * 200) + 1}`;
   let last;
-  for (let i = 0; i < 31; i++) last = await fn("promo-code-lookup", { code: code("RL") }, { headers: { "x-forwarded-for": ip } });
+  for (let i = 0; i < 31; i++) last = await fn("promo-code-lookup", { code: code("RL"), now: NO_CAMPAIGN }, { headers: { "x-forwarded-for": ip } });
   equal(last.data?.reason, "rate_limited", "31st");
 });
 

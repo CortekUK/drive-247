@@ -107,9 +107,14 @@ export async function rest(path, { method = "GET", body, as = "anon", headers = 
   return { status: res.status, data };
 }
 
-/** Call an edge function. Returns { status, data }. */
+/**
+ * Call an edge function. Returns { status, data }.
+ * EVAL_FUNCTIONS_URL (optional) points the calls at a local runner serving this
+ * checkout's functions against staging, to prove them before they are deployed.
+ */
 export async function fn(slug, body, { as = "anon", headers = {} } = {}) {
-  const res = await fetch(`${STAGING_URL}/functions/v1/${slug}`, {
+  const base = process.env.EVAL_FUNCTIONS_URL?.replace(/\/+$/, "") || `${STAGING_URL}/functions/v1`;
+  const res = await fetch(`${base}/${slug}`, {
     method: "POST",
     headers: { ...headersFor(as), ...headers },
     body: JSON.stringify(body ?? {}),

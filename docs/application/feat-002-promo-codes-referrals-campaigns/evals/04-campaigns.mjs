@@ -38,11 +38,13 @@ statement("04.2", "Saving refuses missing fields, end before start, and a code t
 });
 
 statement("04.3", "Overlaps are refused by name; touching windows and drafts are not", async () => {
+  // Each campaign its own code: a code's end follows ITS campaign (04.5).
+  await code(`${TAG}-B`); await code(`${TAG}-C`); await code(`${TAG}-D`);
   first = (await save({})).data?.offer;
   ok(first?.id, "first saved");
-  ok(/overlaps "Eval /.test((await save({ name: `Eval ${TAG} 2`, startsAt: at(3, 4), endsAt: at(3, 8) })).data?.error ?? ""), "overlap refused");
-  ok((await save({ name: `Eval ${TAG} 3`, startsAt: at(3, 5), endsAt: at(3, 8) })).data?.offer?.id, "touching allowed");
-  ok((await save({ name: `Eval ${TAG} 4`, startsAt: at(3, 2), endsAt: at(3, 3), status: "draft" })).data?.offer?.id, "draft allowed");
+  ok(/overlaps "Eval /.test((await save({ name: `Eval ${TAG} 2`, promoCode: `${TAG}-B`, startsAt: at(3, 4), endsAt: at(3, 8) })).data?.error ?? ""), "overlap refused");
+  ok((await save({ name: `Eval ${TAG} 3`, promoCode: `${TAG}-C`, startsAt: at(3, 5), endsAt: at(3, 8) })).data?.offer?.id, "touching allowed");
+  ok((await save({ name: `Eval ${TAG} 4`, promoCode: `${TAG}-D`, startsAt: at(3, 2), endsAt: at(3, 3), status: "draft" })).data?.offer?.id, "draft allowed");
 });
 
 statement("04.4", "It runs from start (inclusive) to end (exclusive), only while scheduled", async () => {
