@@ -11,9 +11,8 @@
  *
  * v5 (Ghulam's review, 28 Nov 2026): a hello card, SEVEN stops, a last card.
  *
- *   Hello                 Trax, and every stop that follows, illustrated; the
- *                         first three (vehicle, customer, Stripe Connect) are
- *                         the least a rental needs
+ *   Hello                 Trax, and the least a rental needs: a vehicle, a
+ *                         customer, Stripe Connect, illustrated
  *   1 Vehicles            add the first vehicle
  *   2 Customers           the person renting, and the driver check
  *   3 Stripe Connect      the strip at the top of the dashboard
@@ -466,14 +465,8 @@ export const FIRST_RENTAL_TOUR: readonly TourStep[] = [
     label: 'Welcome',
     // The card draws the three things below this line (`RentalNeeds` in the
     // component), and its footer says how many stops follow.
-    title: 'I am Trax. Here is your quick tour.',
-    body: 'Seven quick stops, about a minute. The first three are the least you need to create a rental.',
-    // The number follows the stops this person will really see.
-    bodyFor: (ctx) => {
-      const n = buildTour(ctx).filter(isTourStop).length;
-      const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
-      return `${words[n] ?? n} quick stops, about a minute. The first three are the least you need to create a rental.`;
-    },
+    title: 'I am Trax. Here is the least you need to create a rental.',
+    body: 'Three things, and you are ready for your first booking. After this I will show you where everything lives.',
     route: '/',
     anchors: [],
     side: 'center',
@@ -538,8 +531,11 @@ export const FIRST_RENTAL_TOUR: readonly TourStep[] = [
     body: 'Ask me how to do something, or anything about your business: who owes you, which vehicle is free, what to do next. Press Help whenever you need me.',
     // Opened beside the card, so they see me rather than read about me.
     opens: { trigger: [TRAX_HELP], dialog: TRAX_PANEL },
-    // The panel itself, once it has slid in; the card sits beside it.
-    anchors: [TRAX_PANEL],
+    // The card points at the Help button, so they know where I live; the
+    // panel stays open beside it.
+    anchors: [TRAX_HELP],
+    // Kept clear with it, so the card sits left of the panel, not on it.
+    span: [TRAX_PANEL],
     side: 'left',
     centerOnMobile: false,
     centerIfMissing: false,

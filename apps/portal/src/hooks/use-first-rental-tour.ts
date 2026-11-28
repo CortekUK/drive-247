@@ -147,7 +147,7 @@ export const ANCHOR_WAIT_MS = 6_000;
  * "setting up…" is the tour dying slowly.
  */
 export const ANCHOR_WAIT_SHORT_MS = 1_500;
-export const ANCHOR_POLL_MS = 250;
+export const ANCHOR_POLL_MS = 100;
 /** A tab tour step's wait: records load their sections after the page itself. */
 export const TAB_ANCHOR_WAIT_MS = 12_000;
 /** How long a `router.push` may take before we assume it did not happen. */
@@ -669,7 +669,12 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
       return;
     }
 
-    if (phase === 'showing') return;
+    if (phase === 'showing') {
+      // Load the next stop's page while this card is read, so Next is quick.
+      const nextRoute = steps[index + 1]?.route;
+      if (nextRoute && !stepIsOnRoute(steps[index + 1], pathname)) router.prefetch(routePathname(nextRoute));
+      return;
+    }
 
     // phase === 'waiting': poll for the anchor, then skip.
     let cancelled = false;

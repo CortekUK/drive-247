@@ -66,7 +66,8 @@ export function CmsOverview() {
       /* Starts where the loaded header starts (24.5px at md+, below), so
          nothing jumps when the pages land. */
       <div className="mx-auto max-w-6xl px-0 pb-10 pt-2 md:px-12 md:pt-[24.5px]">
-        <Skeleton className="h-9 w-48" />
+        {/* The quick tour's stop can show while the pages load. */}
+        <Skeleton data-tour="cms-heading" className="h-9 w-48" />
         <Skeleton className="mt-8 h-32 w-full rounded-4xl" />
       </div>
     );
