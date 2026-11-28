@@ -358,7 +358,14 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
     rentalCreationBlocked,
     bookingUrl: getBookingBaseUrl(tenant?.slug),
     firstSteps: firstSteps.ready
-      ? { stripeConnected: firstSteps.stripeConnected, call: firstSteps.call, callTime: firstSteps.callTime }
+      ? {
+          stripeConnected: firstSteps.stripeConnected,
+          // Bryan's card shows for owners only (onboarding-call-sidebar.tsx), so
+          // for other staff there is no call stop either.
+          call:
+            firstSteps.fake || appUser?.role === 'head_admin' || appUser?.role === 'admin' ? firstSteps.call : 'none',
+          callTime: firstSteps.callTime,
+        }
       : undefined,
   };
 

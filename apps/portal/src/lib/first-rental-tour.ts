@@ -11,8 +11,9 @@
  *
  * v5 (Ghulam's review, 28 Nov 2026): a hello card, SEVEN stops, a last card.
  *
- *   Hello                 Trax, and the least a rental needs: a vehicle, a
- *                         customer, Stripe Connect, illustrated
+ *   Hello                 Trax, and every stop that follows, illustrated; the
+ *                         first three (vehicle, customer, Stripe Connect) are
+ *                         the least a rental needs
  *   1 Vehicles            add the first vehicle
  *   2 Customers           the person renting, and the driver check
  *   3 Stripe Connect      the strip at the top of the dashboard
@@ -465,8 +466,14 @@ export const FIRST_RENTAL_TOUR: readonly TourStep[] = [
     label: 'Welcome',
     // The card draws the three things below this line (`RentalNeeds` in the
     // component), and its footer says how many stops follow.
-    title: 'I am Trax. Here is the least you need to create a rental.',
-    body: 'Three things, and you are ready for your first booking. After this I will show you where everything lives.',
+    title: 'I am Trax. Here is your quick tour.',
+    body: 'Seven quick stops, about a minute. The first three are the least you need to create a rental.',
+    // The number follows the stops this person will really see.
+    bodyFor: (ctx) => {
+      const n = buildTour(ctx).filter(isTourStop).length;
+      const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
+      return `${words[n] ?? n} quick stops, about a minute. The first three are the least you need to create a rental.`;
+    },
     route: '/',
     anchors: [],
     side: 'center',
@@ -700,6 +707,8 @@ export function buildTour(ctx: TourBuildContext, steps: readonly TourStep[] = FI
       step = { ...step, route: resolved };
     }
     if (!stepAllowed(step, ctx)) continue;
+    // No call card in the sidebar (the call is not on offer): no stop about it.
+    if (step.id === 'onboarding-call' && ctx.firstSteps?.call === 'none') continue;
     out.push(step);
   }
   return out;
