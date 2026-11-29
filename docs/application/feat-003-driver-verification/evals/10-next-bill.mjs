@@ -57,15 +57,20 @@ statement("10.6", "On success the charge row gets the item id, the account, the 
 });
 
 statement("10.10", "The Stripe item is the charge row's total, to the cent", async () => {
+  // Measured as the bill line's growth when this charge is sent, so a test item left on the staging
+  // subscription by an earlier, interrupted run cannot make it pass or fail.
+  const lineNow = async () => ((await upcoming())?.lines ?? [])
+    .filter((l) => l.kind === "verification" && l.label.startsWith("Licence active")).reduce((n, l) => n + l.amount, 0);
   const id = await finishedCharge("Bill Amount", { stateFee: 800 });
+  const before = await lineNow();
+  const [{ t0 }] = await sql(`select now() as t0`);
   await sweep();
   const ch = await chargeRow(id);
   equal(ch.total_cents, 1149, "charge row total (299 + 800 + 50)");
-  const lines = (await upcoming())?.lines ?? [];
-  const row = lines.find((l) => l.kind === "verification" && l.label.startsWith("Licence active"));
-  const [sum] = await sql(`select coalesce(sum(total_cents), 0)::int as cents from verification_charges
-    where tenant_id = ${q(NW)} and service_key = 'licence_status' and sent_at is not null and stripe_mode = 'test'`);
-  equal(row?.amount, sum.cents, "the bill's line equals the sum of the charge rows sent, to the cent");
+  ok(!!ch.stripe_invoice_item_id, "sent to Stripe as an invoice item");
+  const [sent] = await sql(`select coalesce(sum(total_cents), 0)::int as cents from verification_charges
+    where tenant_id = ${q(NW)} and service_key = 'licence_status' and stripe_mode = 'test' and sent_at >= ${q(t0)}`);
+  equal((await lineNow()) - before, sent.cents, "the bill grew by exactly the charge rows just sent, to the cent");
 });
 
 statement("10.12", "The next bill labels these items as verification checks, grouped by check with a count", async () => {
