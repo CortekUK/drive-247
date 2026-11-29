@@ -2,8 +2,9 @@
  * feat-002 · spec 02 · The money against REAL Stripe bills (test mode only).
  *
  * Uses a Stripe test clock, so months pass in seconds. Needs a Stripe TEST
- * secret key for the subscription account in STRIPE_SUBSCRIPTION_TEST_SECRET_KEY
- * (it refuses any key that is not sk_test_). Everything it makes lives on the
+ * secret key: set STRIPE_SUBSCRIPTION_TEST_SECRET_KEY locally, or (the usual way)
+ * leave it unset and the calls go through staging's eval-stripe-test-proxy, which
+ * uses the key kept in Supabase. Either way only an sk_test_ key is ever used. Everything it makes lives on the
  * test clock, and deleting the clock deletes it all.
  *
  * It mints coupons the same way the server does (percent_off / amount_off,
@@ -12,11 +13,17 @@
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { statement, cleanup, run, equal, ok } from "../../eval-kit.mjs";
+import { statement, cleanup, run, equal, ok, fn } from "../../eval-kit.mjs";
 
+// Without a local key, the calls go through staging's eval-stripe-test-proxy,
+// which uses the test key kept in Supabase (Ghulam does not share it).
 const KEY = process.env.STRIPE_SUBSCRIPTION_TEST_SECRET_KEY ?? "";
+async function viaStaging(path, method, body) {
+  const { status, data } = await fn("eval-stripe-test-proxy", { path, method, body }, { as: "service" });
+  return { ok: status >= 200 && status < 300, status, json: async () => data };
+}
 async function stripe(path, params = {}, method = "POST") {
-  if (!KEY.startsWith("sk_test_")) throw new Error("Set STRIPE_SUBSCRIPTION_TEST_SECRET_KEY to a Stripe TEST key (sk_test_…)");
+  if (KEY && !KEY.startsWith("sk_test_")) throw new Error("STRIPE_SUBSCRIPTION_TEST_SECRET_KEY must be a Stripe TEST key (sk_test_…)");
   const body = new URLSearchParams();
   const add = (k, v) => {
     if (v === undefined || v === null) return;
@@ -25,11 +32,13 @@ async function stripe(path, params = {}, method = "POST") {
     else body.append(k, String(v));
   };
   Object.entries(params).forEach(([k, v]) => add(k, v));
-  const res = await fetch(`https://api.stripe.com/v1/${path}${method === "GET" && body.toString() ? `?${body}` : ""}`, {
-    method,
-    headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/x-www-form-urlencoded" },
-    body: method === "GET" ? undefined : body,
-  });
+  const res = KEY
+    ? await fetch(`https://api.stripe.com/v1/${path}${method === "GET" && body.toString() ? `?${body}` : ""}`, {
+        method,
+        headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/x-www-form-urlencoded" },
+        body: method === "GET" ? undefined : body,
+      })
+    : await viaStaging(path, method, body.toString());
   const json = await res.json();
   if (!res.ok) throw new Error(`Stripe ${path}: ${json.error?.message ?? res.status}`);
   return json;

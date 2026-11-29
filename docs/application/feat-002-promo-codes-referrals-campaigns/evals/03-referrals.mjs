@@ -26,9 +26,31 @@ async function company(name, status, paid) {
     await sql(`delete from platform_promo_codes where owner_tenant_id = '${t.id}'`);
     // The engine logs events (e.g. "code_created") that hold the tenant row.
     await sql(`delete from referral_events where tenant_id = '${t.id}'`);
+    await sql(`delete from referral_subscription_scans where tenant_id = '${t.id}'`);
     await sql(`delete from tenants where id = '${t.id}'`);
   });
   return t.id;
+}
+
+/** A Stripe TEST call through staging's eval-stripe-test-proxy (the key stays in Supabase). */
+async function stripe(path, params = {}, method = "POST") {
+  const body = new URLSearchParams();
+  const add = (k, v) => (v && typeof v === "object" ? Object.entries(v).forEach(([kk, vv]) => add(`${k}[${kk}]`, vv)) : body.append(k, String(v)));
+  Object.entries(params).forEach(([k, v]) => add(k, v));
+  const { status, data } = await fn("eval-stripe-test-proxy", { path, method, body: body.toString() }, { as: "service" });
+  if (status >= 300) throw new Error(`Stripe ${path}: ${data?.error?.message ?? status}`);
+  return data;
+}
+
+/** The engine reads the referrer's subscription from Stripe, so give it a real test one (in trial: nothing is charged). */
+async function realStripeSubscription(tenantId) {
+  const product = await stripe("products", { name: `feat-002 eval ${TAG}` });
+  cleanup(() => stripe(`products/${product.id}`, { active: false }));
+  const price = await stripe("prices", { product: product.id, unit_amount: 22900, currency: "usd", recurring: { interval: "month" } });
+  const customer = await stripe("customers", { email: `nobody+${TAG}@drive-247.invalid` });
+  cleanup(() => stripe(`customers/${customer.id}`, {}, "DELETE"));
+  const sub = await stripe("subscriptions", { customer: customer.id, items: { 0: { price: price.id } }, trial_period_days: 14 });
+  await sql(`update tenant_subscriptions set stripe_subscription_id = '${sub.id}', stripe_customer_id = '${customer.id}' where tenant_id = '${tenantId}'`);
 }
 
 async function refer(referrer, referred) {
@@ -81,10 +103,11 @@ statement("03.6", "A $0 renewal bill on a 100% code counts", async () => {
 });
 
 statement("03.8", "The engine counts the same companies (3 counted -> 20% tier)", async () => {
+  await realStripeSubscription(A);
   const token = await signIn(LOGINS.admin);
-  await fn("referral-engine", { tenantId: A }, { as: token });
+  const ran = await fn("referral-engine", { tenantId: A }, { as: token });
   const [st] = await sql(`select active_referrals, current_discount_value::float v from referral_tier_state where tenant_id = '${A}'`);
-  equal(st?.active_referrals, 3, "counted: paid, paid-then-due, 100%");
+  equal(st?.active_referrals, 3, `counted: paid, paid-then-due, 100% (engine said ${JSON.stringify(ran.data).slice(0, 300)})`);
   equal(st?.v, 20, "tier");
 });
 

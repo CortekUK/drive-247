@@ -1,6 +1,6 @@
 # QA report · feat-002 · Promo codes, referrals and campaigns
 
-**Checked by:** Hamza · **Status:** 0 of 36 checked · **Evals:** 47/53 statements proved on staging (`evals/RESULTS.md`, 29 Nov). The 6 left: 5 need a Stripe test key (02.2, 02.3, 02.6, 03.8, 05.2), 05.4 waits for Black Friday to end (1 Dec, 04:59 UTC).
+**Checked by:** Hamza · **Status:** 0 of 36 checked · **Evals:** 51/53 statements proved on staging (`evals/RESULTS.md`, 30 Nov). The Stripe ones run through `eval-stripe-test-proxy` on staging, which uses the test key kept in Supabase. The 2 left (05.2, 05.4) wait for Black Friday to end (1 Dec, 04:59 UTC): the eval will not fake a campaign over a real one.
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/WjL0WJ3PViVF3fbNMpaCXn
 
@@ -19,7 +19,7 @@
 | ✅ Checked by Hamza | none yet | |
 | 🟡 Run by Claude on ray2, waiting for Hamza | 12, 15, 19, 23, 33, 36 (17 ran on localhost only) | Claude did it and it passed (12 failed first and was fixed); notes under each item. Not a tick: Hamza does it once and says what he saw. |
 | ⏳ Waits for Black Friday to end (1 Dec, 04:59 UTC) | 1, 2, 17 on ray2 | While BF30 runs every signup gets BF30, so typed codes and the locked referral code cannot be seen. |
-| ⏳ Waits for the Stripe test key | 8, 13, 14, and the bill side of 5–7 | Needs a real paid bill or Stripe's test clock. |
+| ⏳ Needs a real paid bill | 8, 13, 14, and the bill side of 5–7 | The evals now prove the math on Stripe's test clock (02.2, 02.3, 02.6); these items are the person's look at a real invoice. |
 | ⬜ Still to do | every other item in part 1, and all of parts 2 and 3 | |
 
 
