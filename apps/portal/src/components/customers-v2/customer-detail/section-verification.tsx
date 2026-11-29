@@ -168,6 +168,11 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
         />
       )}
 
+      {/* feat-003: with the new verification on, the old check only shows when this customer has an old result. */}
+      {(!verificationV2 || c.ai.state !== "none" || c.cmd.present) && (<>
+      {verificationV2 && (
+        <p className="pt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Earlier check (before the new verification)</p>
+      )}
       {stale && (
         <OutOfDateBanner
           title="This verdict was issued against details that have since changed"
@@ -353,7 +358,7 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
             </Section>
           )}
 
-          {canEdit && (
+          {canEdit && !verificationV2 && (
             <Section title="Actions">
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => setStartOpen(true)}>
@@ -459,6 +464,8 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
           </Section>
         </>
       )}
+
+      </>)}
 
       {verificationV2 ? (
         startOpen && (

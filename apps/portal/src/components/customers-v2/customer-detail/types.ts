@@ -269,6 +269,8 @@ export type CustomerRecord = {
   docs: Doc[];
   ai: AiVerification;
   cmd: CmdVerification;
+  /** feat-003: the new driver verification (Northwind). `not_verified` until a check has been made. */
+  verificationV2?: { status: string; warning: string | null };
   account: Account;
   consent: Consent;
   rentals: Rental[];

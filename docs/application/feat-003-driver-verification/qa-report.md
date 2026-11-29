@@ -1,10 +1,10 @@
 # QA report · feat-003 · Driver verification, part 1
 
-**Checked by:** Haris · **Status:** 0 of 25 checked · **Evals:** see `evals/RESULTS.md`
+**Checked by:** Haris · **Status:** 5 of 25 checked · **Evals:** see `evals/RESULTS.md` · **Screenshots:** `qa-evidence/` (Haris, Nov 29, laptop, Didit test mode)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | Portal https://northwind.portal.ray1.drive-247.com · Booking https://northwind.ray1.drive-247.com | 0 of 21 |
+| 1. Full check | Portal https://northwind.portal.ray1.drive-247.com · Booking https://northwind.ray1.drive-247.com | 5 of 21 |
 | 2. Staging look | https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live | 0 of 2 |
 
@@ -48,7 +48,7 @@ for real, and cost nothing. Stripe is in **test mode**: card `4242 4242 4242 424
   reads "For QA: from $3.49". The dialog fits a laptop without scrolling inside it.
 - **How to be sure:** close and press Verify on a different customer: licence status is ticked already
   (last time's ticks belong to the company).
-- [ ] Checked
+- [x] Checked. Haris, Nov 29: the table, prices, greyed rows, the bill note and "For Haris: Free" are as above (`qa-evidence/2026-11-29-02.png`). Last time's ticks on a second customer not tried yet.
 
 ### 4. Sending: email, code, copy
 
@@ -59,9 +59,9 @@ for real, and cost nothing. Stripe is in **test mode**: card `4242 4242 4242 424
 - **You should see:** an email from "Northwind Rentals" with their logo, "Verify my licence", and the link ending
   `/id/…` on **northwind.ray1.drive-247.com** (not drive-247.com). Changing the address on screen 2 offers "Save
   this email on the customer", ticked. The code shows a QR; Copy puts the link on the clipboard.
-- [ ] Checked
+- [x] Checked. Haris, Nov 29: screen 2 offers email, code and copy (`qa-evidence/2026-11-29-03.png`); screen 3 shows "Link emailed to …" (`qa-evidence/2026-11-29-04.png`); the email came from "Northwind Rentals <northwind@drive-247.com>" with "Verify my licence" (`qa-evidence/2026-11-29-05.png`) and opened on northwind.ray1.drive-247.com/id/… (`qa-evidence/2026-11-29-06.png`). The email header shows the Drive247 logo: Northwind has no logo of its own on staging.
 
-### 5. The renter's whole check on a real iPhone, with a real licence
+### 5. The renter's whole check on a real iPhone, with a real licence (needs Didit's live key)
 
 - **Why by hand:** PRD story 6; spec 06.1, 06.8 to 06.10, 06.14, 06.15, 06.18, 06.19; and the parts of spec 07
   that only a real licence can prove: 07.19, 07.21, 07.25, 07.27, 07.28.
@@ -73,6 +73,7 @@ for real, and cost nothing. Stripe is in **test mode**: card `4242 4242 4242 424
   "Driving licence · Verified" with the number, state and expiry read from your licence; Show photos shows the
   front, back and selfie.
 - **How to be sure:** the photos open from a link that stops working after 10 minutes.
+- So far (Haris, Nov 29, laptop, test mode): our page "Hi Haris, I need to check your licence" with the consent words (`qa-evidence/2026-11-29-07.png`), then Didit (`qa-evidence/2026-11-29-08.png`, `qa-evidence/2026-11-29-10.png`), then back to our page (`qa-evidence/2026-11-29-11.png`). Didit's test mode does not read the photos, so the "Verified" half of this item needs the live key and a US licence.
 - [ ] Checked
 
 ### 6. The same on a real Android phone, and at 360 pixels wide, light and dark
@@ -87,7 +88,7 @@ for real, and cost nothing. Stripe is in **test mode**: card `4242 4242 4242 424
 - **Why by hand:** spec 06.17.
 - **Do:** open a fresh check link in Chrome on a laptop.
 - **You should see:** "Open this on your phone" with a QR code, and "Continue here anyway".
-- [ ] Checked
+- [x] Checked. Haris, Nov 29: "Open this on your phone", the QR code and "Continue here anyway" (`qa-evidence/2026-11-29-06.png`).
 
 ### 8. Stopping half way and coming back
 
@@ -112,7 +113,7 @@ for real, and cost nothing. Stripe is in **test mode**: card `4242 4242 4242 424
 - **You should see:** the moments fill in with times: Check made, Link emailed to …, Link opened, Agreed to the
   check, Check started, Standard check finished. Close the dialog: the row says In progress; press Remind: it
   opens on screen 3.
-- [ ] Checked
+- [x] Checked. Haris, Nov 29: Check made, Link copied, Link opened, Agreed to the check, Check started, Standard check finished, each with its time (`qa-evidence/2026-11-29-12.png`).
 
 ### 11. A failed check, in plain words
 
@@ -121,7 +122,7 @@ for real, and cost nothing. Stripe is in **test mode**: card `4242 4242 4242 424
   your licence.
 - **You should see:** **Failed**; the Name matches line says "On file: QA Someone Else. On the licence: …"; the
   customer's details are not overwritten.
-- [ ] Checked
+- [x] Checked. Haris, Nov 29, in Didit's test mode: **Failed**, "Name matches: On file: Haris Zahid. On the licence: Gustavo Matsumoto" and "Right type of licence: This is a passport, not a driving licence" (`qa-evidence/2026-11-29-12.png`); the renter's page said "I could not verify you" (`qa-evidence/2026-11-29-11.png`). The customer's typed details were not overwritten (checked in the database). Test mode always returns that sample person (Gustavo Matsumoto, Brazilian passport), so a real licence still needs Didit's live key.
 
 ### 12. Needs a look
 
@@ -130,13 +131,14 @@ for real, and cost nothing. Stripe is in **test mode**: card `4242 4242 4242 424
 - **You should see:** **Needs a look** with the line that could not be read, never Verified.
 - [ ] Checked
 
-### 13. Premium licence status (waits for RentID's test key)
+### 13. Premium licence status (waiting on RentID: Ghulam will take this up later)
 
 - **Why by hand:** PRD stories 14 to 16; specs 08 and 09 end to end.
 - **Do:** once RentID's test key is on staging: verify a customer with Licence active with the state ticked.
 - **You should see:** after Verified, a line "Licence active: valid" (or the state's answer). A bad answer keeps
   the customer Verified with a red warning on the row and the page. A state RentID does not cover says "Not
   available in this state yet" and charges nothing.
+- **Waiting on RentID.** In RentID's sandbox the licence check and the driving record stay "pending" and never finish, even RentID's own documented example (John Doe, D1234567, CA). Asked about; Ghulam will take it up. The same pipeline is proved end to end with RentID's criminal check, which the sandbox does finish: charge 349 cents, Stripe test invoice item, bill line "Criminal record × 1".
 - [ ] Checked
 
 ### 14. The money, by calculator (specs 09 and 10)
@@ -257,3 +259,7 @@ Production needs Didit's **live** key and workflow, and RentID's live key, set d
 | 5 | Brief 16.7: per-use metering never reaches a bill. | Not used: premium checks are Stripe invoice items, proved on the staging test subscription. |
 | 6 | Staging's shared platform secret is empty, so staging's other scheduled jobs send no secret. | The sweep has its own secret. The shared one was left alone on purpose (filling it would wake jobs that email people). |
 | 7 | Northwind has the same id in production and staging, and both use the UAE test Stripe account. | The staging test subscription carries no `tenant_id` in Stripe, so production's webhook ignores it; production checked: untouched. |
+| 8 | Hand test (Nov 29): the old verification box ("Not started", "Send a verification link") still showed under the new one. | Fixed: with the new verification on, the old box only shows when the customer has an old result, under "Earlier check", and its button is gone. |
+| 9 | Hand test (Nov 29): "At a glance" said "Identity verified: Never run" after a check had failed. | Fixed: it now follows the new check (Verified, Needs a look, The check failed, Waiting on the customer, The link ended). |
+| 10 | Didit's own last screen says "You are verified" when Didit approves, a second before our page applies our rules (name, licence type) and may say "I could not verify you" (`qa-evidence/2026-11-29-10.png`, `-11.png`). | For Ghulam: Didit's finish screen can be turned off in the workflow's settings so the renter only sees our answer. Not changed. |
+| 11 | Didit's workflow accepts a passport or national ID card as well as a driving licence. | Our "Right type of licence" line fails anything that is not a driving licence, so nothing slips through. For Ghulam: the workflow can be limited to driving licences so the renter is told up front. |

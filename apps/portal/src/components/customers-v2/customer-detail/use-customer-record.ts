@@ -65,6 +65,7 @@ const CUSTOMER_COLUMNS = `
   customer_type, company_name, company_registration,
   license_number, license_state, id_number, is_gig_driver,
   licence_expiry_date, identity_details_source,
+  verification_status, verification_warning,
   nok_full_name, nok_relationship, nok_phone, nok_email, nok_address,
   is_blocked, blocked_at, blocked_reason,
   rejection_reason, rejected_at,
@@ -600,6 +601,10 @@ export function useCustomerRecord(id: string) {
         })),
       },
       docs,
+      verificationV2: {
+        status: (row as CustomerRow).verification_status ?? "not_verified",
+        warning: (row as CustomerRow).verification_warning ?? null,
+      },
       ai: {
         state: aiState,
         completedAt: v?.verification_completed_at ?? null,
