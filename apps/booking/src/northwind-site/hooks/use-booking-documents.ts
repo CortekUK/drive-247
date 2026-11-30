@@ -117,6 +117,11 @@ export interface BookingDocumentsSession {
    */
   identityStatus: string | null;
   /**
+   * feat-003 (Northwind only): the identity step is the Didit check instead of the photo step.
+   * `enabled: false` (or a server too old to send it) keeps today's photo step.
+   */
+  verificationV2: { enabled: boolean; status: string | null };
+  /**
    * Each insurance file already filed, newest first, with what the AI check
    * made of it in one customer-safe sentence (QA I2.5/I2.8). `checking` while
    * the scan runs. Empty from a server that predates it.
@@ -341,6 +346,10 @@ function parseSession(
       },
       documentsStatus: asString(body.documentsStatus),
       identityStatus: asString(body.identityStatus),
+      verificationV2: {
+        enabled: asRecord(body.verificationV2).enabled === true,
+        status: asString(asRecord(body.verificationV2).status),
+      },
       insuranceFiles: (Array.isArray(body.insuranceFiles) ? body.insuranceFiles : [])
         .map((raw: unknown) => asRecord(raw))
         .filter((f: Record<string, unknown>) => asString(f.name) !== null)
@@ -989,6 +998,30 @@ const IDENTITY_UNAVAILABLE_COPY =
  * The server reuses an unprocessed session rather than minting a second one, so
  * pressing Start, going back and pressing it again costs nothing.
  */
+/**
+ * feat-003 (Northwind only): start the renter's Didit check from this page. Returns the /id/<token>
+ * link on this booking site; the page sends the renter there.
+ */
+export function useStartBookingVerificationV2() {
+  return useMutation<{ link: string }, Error, { token: string }>({
+    retry: false,
+    networkMode: 'always',
+    mutationFn: async ({ token }) => {
+      assertOnline();
+      const { data, error } = await withTimeout(supabase.functions.invoke(LINK_FUNCTION, {
+        body: { token, action: 'start-verification-v2' },
+      }), CALL_TIMEOUT_MS);
+      if (error) {
+        const body = await readServerBody(error);
+        throw new Error(asString(body?.error) ?? (looksOffline() ? OFFLINE_COPY : IDENTITY_UNAVAILABLE_COPY));
+      }
+      const link = asString(asRecord(data).link);
+      if (asRecord(data).ok !== true || link === null) throw new Error(IDENTITY_UNAVAILABLE_COPY);
+      return { link };
+    },
+  });
+}
+
 export function useStartBookingIdentity() {
   return useMutation<BookingIdentitySession, Error, { token: string }>({
     // Not retried behind the customer's back: every attempt can consume one of
