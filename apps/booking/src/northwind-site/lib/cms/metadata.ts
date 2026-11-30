@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { loadSection } from "./server";
+import { loadSection, resolveTenant } from "./server";
 import type { CmsPageSlug } from "./types";
 
 /**
@@ -24,11 +24,18 @@ export async function pageMetadata(
   slug: CmsPageSlug,
   fallbackTitle: string,
 ): Promise<Metadata> {
-  const seo = await loadSection(slug, "seo", {
+  const [tenant, seo] = await Promise.all([resolveTenant(), loadSection(slug, "seo", {
     title: "",
     description: "",
     keywords: "",
-  });
+    /** What a link to this page shows when shared (WhatsApp, Facebook, X…). Blank = the title and description. */
+    og_title: "",
+    og_description: "",
+    /** The picture on a shared link. Blank = the site-wide one from Site settings. */
+    og_image: "",
+    /** "Hide this page from Google". */
+    no_index: false,
+  })]);
 
   const title = seo.title.trim() || fallbackTitle;
   const description = seo.description.trim();
@@ -36,6 +43,11 @@ export async function pageMetadata(
     .split(",")
     .map((word) => word.trim())
     .filter((word) => word !== "");
+  const shareTitle = seo.og_title.trim() || title;
+  const shareDescription = seo.og_description.trim() || description;
+  // Next replaces the layout's whole `openGraph` with a page's, so the
+  // site-wide picture has to be carried down here or it would be lost.
+  const shareImage = seo.og_image.trim() || tenant?.og_image_url?.trim() || "";
 
   /* An empty title must be OMITTED, not returned as "". The home page passes no
      fallback — its title is the tenant's name, resolved once in the root layout
@@ -44,11 +56,19 @@ export async function pageMetadata(
     ...(title ? { title } : {}),
     ...(description ? { description } : {}),
     ...(keywords.length > 0 ? { keywords } : {}),
-    ...(title || description
+    ...(seo.no_index === true ? { robots: { index: false, follow: true } } : {}),
+    ...(shareTitle || shareDescription || shareImage
       ? {
           openGraph: {
-            ...(title ? { title } : {}),
-            ...(description ? { description } : {}),
+            ...(shareTitle ? { title: shareTitle } : {}),
+            ...(shareDescription ? { description: shareDescription } : {}),
+            ...(shareImage ? { images: [{ url: shareImage }] } : {}),
+          },
+          twitter: {
+            card: shareImage ? "summary_large_image" : "summary",
+            ...(shareTitle ? { title: shareTitle } : {}),
+            ...(shareDescription ? { description: shareDescription } : {}),
+            ...(shareImage ? { images: [shareImage] } : {}),
           },
         }
       : {}),

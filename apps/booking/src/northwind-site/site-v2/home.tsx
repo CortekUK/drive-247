@@ -13,8 +13,9 @@
  * On a desktop it fits one screen: the collage is capped by the screen's
  * height. On a phone the bar packs the places and the dates side by side.
  *
- * The words are the design's own (`COPY`), written for this hero; the
- * operator's `home_hero` CMS text is not read here.
+ * The words default to the design's own and are the operator's to change in
+ * place: `home / home_hero_v2` (see `home-content.ts`). The collage is an
+ * illustration and stays as designed.
  *
  * The search is the trip intent the fleet already reads: the addresses go
  * through `sanitizeTripAddress` into `withTripIntent('/booking', …)`. Nothing
@@ -31,10 +32,12 @@ import { ArrowRight, CalendarDays, MapPin } from 'lucide-react-nw';
 import type { DateRange, DayButton } from 'react-day-picker-nw';
 
 import { Calendar } from '@nw/components/ui/calendar';
+import { Editable, cmsSection } from '@nw/lib/cms/editable';
 import { Popover, PopoverAnchor, PopoverContent } from '@nw/components/ui/popover';
 import { sanitizeTripAddress, TRIP_INTENT_MAX_LENGTH, withTripIntent } from '@nw/lib/booking/trip-intent';
 import { cn } from '@nw/lib/utils';
 import { PAGE_TOP_SURFACE, SITE_EDGE } from '@nw/site-v2/kit';
+import { HOME_HERO, type HeroContent } from '@nw/site-v2/home-content';
 import { HeroCollage, type HeroCar } from '@nw/site-v2/sections/hero-collage';
 
 /**
@@ -48,17 +51,8 @@ export const OPEN_TRIP_DATES_EVENT = 'nw:open-trip-dates';
 const PICKUP_DATE_PARAM = 'pickup_date';
 const RETURN_DATE_PARAM = 'return_date';
 
-/**
- * The hero's words. Plain and short, in the operator's voice to their
- * customer: the promise, then exactly what happens — no slogans, nothing a
- * first-time renter has to decode.
- */
+/** The two placeholders inside the search inputs (an input cannot be edited in place). */
 const COPY = {
-  headline: 'Your car is ready when you are.',
-  subheading: "Pick a car, choose your dates and pay online. We'll have it clean and waiting for you.",
-  button: 'Find a car',
-  pickup: 'Pick-up location',
-  dropoff: 'Drop-off location',
   address: 'Enter an address',
   sameAsPickup: 'Same as pick-up',
 } as const;
@@ -79,12 +73,20 @@ const subscribeWide = (onChange: () => void) => {
 };
 const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => true);
 
-export function SiteV2Hero({ cars = [], currencyCode = null }: { cars?: HeroCar[]; currencyCode?: string | null }) {
+export function SiteV2Hero({
+  cars = [],
+  currencyCode = null,
+  content = HOME_HERO,
+}: {
+  cars?: HeroCar[];
+  currencyCode?: string | null;
+  content?: HeroContent;
+}) {
   const openDates = () => window.dispatchEvent(new Event(OPEN_TRIP_DATES_EVENT));
   return (
     // The same surface as the navbar, edge to edge, so the bar and the hero read
     // as one; it fades into the page's wash at the foot.
-    <div className={PAGE_TOP_SURFACE}>
+    <div className={PAGE_TOP_SURFACE} {...cmsSection('home.home_hero_v2', 'Hero')}>
       <section
         className={cn(
           SITE_EDGE,
@@ -97,9 +99,9 @@ export function SiteV2Hero({ cars = [], currencyCode = null }: { cars?: HeroCar[
           {/* Centred while it stacks over the picture; left-aligned beside it from lg. */}
           <div className="max-w-[680px] max-lg:mx-auto max-lg:text-center">
             <h1 className="nw-rise text-[40px] font-extrabold max-lg:[text-wrap:balance] leading-[1.02] tracking-[-0.05em] text-pv-fg sm:text-[56px] lg:text-[64px] xl:text-[76px]">
-              Your car is{' '}
+              <Editable path="home.home_hero_v2.headline_lead">{content.headline_lead}</Editable>{' '}
               <span className="relative isolate inline-block text-pv-primary">
-                ready
+                <Editable path="home.home_hero_v2.headline_highlight">{content.headline_highlight}</Editable>
                 {/* One confident marker stroke under the promise, in a light tint of
                     the brand colour and BEHIND the word, so the "y" runs over it
                     rather than tangling with it. The box keeps the viewBox's 10:1
@@ -124,22 +126,24 @@ export function SiteV2Hero({ cars = [], currencyCode = null }: { cars?: HeroCar[
                   />
                 </svg>
               </span>{' '}
-              when you are.
+              <Editable path="home.home_hero_v2.headline_tail">{content.headline_tail}</Editable>
             </h1>
-            <p style={{ '--d': '90ms' } as React.CSSProperties} className="nw-rise mt-5 max-w-[30rem] text-[16px] max-lg:mx-auto max-lg:[text-wrap:balance] leading-relaxed text-pv-muted-fg md:text-[18px]">{COPY.subheading}</p>
+            <p style={{ '--d': '90ms' } as React.CSSProperties} className="nw-rise mt-5 max-w-[30rem] text-[16px] max-lg:mx-auto max-lg:[text-wrap:balance] leading-relaxed text-pv-muted-fg md:text-[18px]">
+              <Editable path="home.home_hero_v2.subheading">{content.subheading}</Editable>
+            </p>
             <div style={{ '--d': '180ms' } as React.CSSProperties} className="nw-rise mt-7 flex flex-wrap gap-3 max-lg:justify-center max-sm:hidden">
               <button
                 type="button"
                 onClick={openDates}
                 className="inline-flex h-12 items-center rounded-full bg-pv-fg px-7 text-[15px] font-semibold text-pv-bg transition-opacity duration-200 hover:opacity-90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pv-primary/25 motion-reduce:transition-none"
               >
-                Choose your dates
+                <Editable path="home.home_hero_v2.primary_button">{content.primary_button}</Editable>
               </button>
               <Link
                 href="/fleet"
                 className="inline-flex h-12 items-center rounded-full border border-pv-border bg-pv-card px-7 text-[15px] font-semibold text-pv-fg transition-colors duration-200 hover:border-pv-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pv-primary/30 motion-reduce:transition-none"
               >
-                See all cars
+                <Editable path="home.home_hero_v2.secondary_button">{content.secondary_button}</Editable>
               </Link>
             </div>
           </div>
@@ -152,7 +156,7 @@ export function SiteV2Hero({ cars = [], currencyCode = null }: { cars?: HeroCar[
         </div>
 
         <div style={{ '--d': '260ms' } as React.CSSProperties} className="nw-rise relative z-10 mt-6 w-full lg:mt-8">
-          <TripSearch />
+          <TripSearch content={content} />
         </div>
       </section>
     </div>
@@ -176,7 +180,7 @@ const Divider = ({ className }: { className?: string }) => (
  * button runs full width under them — short enough to keep the hero in one
  * screen on a phone.
  */
-function TripSearch() {
+function TripSearch({ content }: { content: HeroContent }) {
   const router = useRouter();
   const [pickup, setPickup] = useState('');
   const [dropoff, setDropoff] = useState('');
@@ -198,9 +202,21 @@ function TripSearch() {
       className="flex flex-col rounded-[26px] border border-pv-border bg-pv-card p-2 shadow-[0_24px_60px_-28px_hsl(var(--brand-h,248)_60%_40%/0.35)] lg:flex-row lg:items-stretch lg:rounded-full"
     >
       <div className="grid min-w-0 grid-cols-[1fr_auto_1fr] lg:flex-[1.25]">
-        <PlaceField id="pickup" label={COPY.pickup} placeholder={COPY.address} value={pickup} onChange={setPickup} />
+        <PlaceField
+          id="pickup"
+          label={<Editable path="home.home_hero_v2.pickup_label">{content.pickup_label}</Editable>}
+          placeholder={COPY.address}
+          value={pickup}
+          onChange={setPickup}
+        />
         <Divider className="my-3 h-auto w-px" />
-        <PlaceField id="dropoff" label={COPY.dropoff} placeholder={COPY.sameAsPickup} value={dropoff} onChange={setDropoff} />
+        <PlaceField
+          id="dropoff"
+          label={<Editable path="home.home_hero_v2.dropoff_label">{content.dropoff_label}</Editable>}
+          placeholder={COPY.sameAsPickup}
+          value={dropoff}
+          onChange={setDropoff}
+        />
       </div>
       <Divider className="mx-4 lg:mx-0 lg:my-3 lg:h-auto lg:w-px" />
       <TripDates value={dates} onChange={setDates} />
@@ -208,7 +224,7 @@ function TripSearch() {
         type="submit"
         className="mt-2 inline-flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-pv-primary px-8 text-[15px] font-semibold text-pv-primary-fg transition-opacity duration-200 hover:opacity-90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pv-primary/25 motion-reduce:transition-none lg:ml-2 lg:mt-0 lg:h-auto lg:min-h-[60px]"
       >
-        {COPY.button}
+        <Editable path="home.home_hero_v2.search_button">{content.search_button}</Editable>
         <ArrowRight aria-hidden className="size-4" strokeWidth={2.25} />
       </button>
     </form>
@@ -223,7 +239,7 @@ function PlaceField({
   onChange,
 }: {
   id: string;
-  label: string;
+  label: React.ReactNode;
   placeholder: string;
   value: string;
   onChange: (value: string) => void;

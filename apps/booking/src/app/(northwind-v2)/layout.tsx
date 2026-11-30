@@ -76,6 +76,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: title, template: name ? `%s · ${name}` : "%s" },
     description: tenant?.meta_description || NEUTRAL_DESCRIPTION,
+    // The site-wide share picture (Site settings). A page with its own picture overrides it.
+    ...(tenant?.og_image_url
+      ? {
+          openGraph: { images: [{ url: tenant.og_image_url }], ...(name ? { siteName: name } : {}) },
+          twitter: { card: "summary_large_image" as const, images: [tenant.og_image_url] },
+        }
+      : {}),
     ...PWA_METADATA,
     icons: {
       icon: tenant?.favicon_url ?? PLATFORM_FAVICONS,

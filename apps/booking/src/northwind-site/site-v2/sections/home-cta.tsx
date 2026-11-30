@@ -1,10 +1,9 @@
 import { Check } from 'lucide-react-nw';
 
-import { DEFAULT_HOME_CTA } from '@nw/lib/cms/defaults';
-import { Editable, cmsSection } from '@nw/lib/cms/editable';
-import { completeLines } from '@nw/lib/cms/merge';
+import { Editable, cmsHide, cmsItem, cmsList, cmsSection } from '@nw/lib/cms/editable';
 import { loadSection } from '@nw/lib/cms/server';
 import { cn } from '@nw/lib/utils';
+import { loadHomeContent } from '@nw/site-v2/home-content-loader';
 import { StartBookingButton } from '@nw/site-v2/sections/start-booking';
 
 /**
@@ -13,10 +12,10 @@ import { StartBookingButton } from '@nw/site-v2/sections/start-booking';
  * skyline (site-footer.tsx), so the call to action and the footer read as one
  * closing scene with no gap between them.
  *
- * The heading and line are the design's, like the rest of the home page. The
- * footnote under the button is the operator's own promise (`home / home_cta`
- * trust points, e.g. their cancellation terms), still editable in place and
- * left out when they have written none.
+ * Every word is the operator's to edit in place (`home / home_cta_v2`,
+ * defaults in `home-content.ts`), and the promises under the button (their
+ * cancellation terms, say) can be added and removed there. On the home page
+ * the section can be hidden.
  *
  * Other pages close with the same scene (`page`). A page that has its own
  * closing call to action in the CMS (About's `about / final_cta`) puts its
@@ -27,17 +26,12 @@ const PAGE_CTA = {
   about: { slug: 'about', key: 'final_cta' },
 } as const;
 
-const DESIGN = {
-  title: 'Ready to book your car?',
-  description: 'Pick your dates and see which cars are ready, with the full price for your trip.',
-};
-
 export async function HomeCta({
   page,
   onTint = false,
 }: { page?: keyof typeof PAGE_CTA; onTint?: boolean } = {}) {
-  const [cta, own] = await Promise.all([
-    loadSection('home', 'home_cta', DEFAULT_HOME_CTA),
+  const [{ cta, editing }, own] = await Promise.all([
+    loadHomeContent(),
     page
       ? loadSection(PAGE_CTA[page].slug, PAGE_CTA[page].key, { title: '', description: '', tagline: '' })
       : Promise.resolve(null),
@@ -47,14 +41,18 @@ export async function HomeCta({
   const description = own?.description?.trim() ?? '';
   const tagline = own?.tagline?.trim() ?? '';
 
+  const onHome = !page;
+  if (onHome && cta.hidden && !editing) return null;
+
   // Kept with their STORED index: the editor writes back by position.
-  const promises = completeLines(cta.trust_points, DEFAULT_HOME_CTA.trust_points)
+  const promises = cta.trust_points
     .map((point, index) => ({ point, index }))
-    .filter(({ point }) => point.trim() !== '');
+    .filter(({ point }) => editing || point.trim() !== '');
 
   return (
     <section
-      {...cmsSection(ownPath ?? 'home.home_cta', 'Call to action')}
+      {...cmsSection(ownPath ?? 'home.home_cta_v2', 'Call to action')}
+      {...(onHome ? cmsHide('home.home_cta_v2.hidden', cta.hidden) : {})}
       aria-labelledby="cta-title"
       className={cn(
         'relative isolate overflow-hidden px-5 pt-20 text-center md:pt-28',
@@ -72,25 +70,51 @@ export async function HomeCta({
         id="cta-title"
         className="mx-auto max-w-4xl text-[38px] font-extrabold leading-[1.02] tracking-[-0.05em] text-pv-fg [text-wrap:balance] sm:text-[54px] lg:text-[68px]"
       >
-        {ownPath && title ? <Editable path={`${ownPath}.title`}>{title}</Editable> : DESIGN.title}
+        {ownPath && title ? (
+          <Editable path={`${ownPath}.title`}>{title}</Editable>
+        ) : onHome ? (
+          <Editable path="home.home_cta_v2.title">{cta.title}</Editable>
+        ) : (
+          cta.title
+        )}
       </h2>
       <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-pv-muted-fg [text-wrap:balance] md:text-[20px]">
-        {ownPath && description ? <Editable path={`${ownPath}.description`}>{description}</Editable> : DESIGN.description}
+        {ownPath && description ? (
+          <Editable path={`${ownPath}.description`}>{description}</Editable>
+        ) : onHome ? (
+          <Editable path="home.home_cta_v2.description">{cta.description}</Editable>
+        ) : (
+          cta.description
+        )}
       </p>
 
-      <StartBookingButton className="mt-9 h-14 px-8 text-[16px]">Choose your dates</StartBookingButton>
+      <StartBookingButton className="mt-9 h-14 px-8 text-[16px]">
+        {onHome ? <Editable path="home.home_cta_v2.button">{cta.button}</Editable> : cta.button}
+      </StartBookingButton>
 
       {ownPath && tagline ? (
         <p className="mt-5 flex items-center justify-center gap-1.5 text-[14px] md:text-[15px] text-pv-muted-fg">
           <Check aria-hidden className="size-3.5 shrink-0 text-pv-primary" strokeWidth={3} />
           <Editable path={`${ownPath}.tagline`}>{tagline}</Editable>
         </p>
-      ) : promises.length > 0 ? (
-        <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[14px] md:text-[15px] text-pv-muted-fg">
+      ) : promises.length > 0 || (onHome && editing) ? (
+        <ul
+          {...(onHome && editing ? cmsList('home.home_cta_v2.trust_points', 'promise', cta.trust_points, 'New promise') : {})}
+          className={cn(
+            'mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[14px] md:text-[15px] text-pv-muted-fg',
+            onHome && editing && 'min-h-8 pb-6',
+          )}
+        >
           {promises.map(({ point, index }) => (
-            <li key={index} className="inline-flex items-center gap-1.5">
+            <li key={index} {...(onHome && editing ? cmsItem(index) : {})} className="inline-flex items-center gap-1.5">
               <Check aria-hidden className="size-3.5 shrink-0 text-pv-primary" strokeWidth={3} />
-              <Editable path={`home.home_cta.trust_points.${index}`}>{point}</Editable>
+              {onHome ? (
+                <Editable path={`home.home_cta_v2.trust_points.${index}`} placeholder="Promise">
+                  {point}
+                </Editable>
+              ) : (
+                point
+              )}
             </li>
           ))}
         </ul>

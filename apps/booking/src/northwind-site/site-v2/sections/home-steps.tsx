@@ -27,6 +27,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, CreditCard, IdCard } from 'lucide-react-nw';
 
+import { Editable, cmsHide, cmsSection } from '@nw/lib/cms/editable';
 import { cn } from '@nw/lib/utils';
 import {
   StepDatesArt,
@@ -36,76 +37,44 @@ import {
   StepPaySignArt,
   StepPickArt,
 } from '@nw/site-v2/illustrations/home-scenes';
+import { HOME_STEPS, type StepsContent } from '@nw/site-v2/home-content';
 import { SITE_WIDE } from '@nw/site-v2/kit';
 import { StartBookingButton } from '@nw/site-v2/sections/start-booking';
 
 /** How long each step stays open before the next one opens. */
 const STEP_MS = 2000;
 
-type Step = {
-  title: string;
-  body: string;
-  /** Two specifics, shown when the step is open. */
-  details: [string, string];
-  /** What to have ready, when the step needs something from you. */
-  need?: { icon: typeof IdCard; text: string };
-  Art: React.ComponentType<{ className?: string }>;
-};
-
-const STEPS: Step[] = [
-  {
-    title: 'Choose your dates and place',
-    body: "Tell us when you need the car and where you'd like to collect it.",
-    details: ['Any day from today', 'Bring it back somewhere else if that suits you'],
-    Art: StepDatesArt,
-  },
-  {
-    title: 'Pick your car',
-    body: 'Every car shows its real total for your dates, so you can compare them fairly.',
-    details: ['Narrow it down by type, like SUV or Economy', 'Mileage included is on every car'],
-    Art: StepPickArt,
-  },
-  {
-    title: 'Confirm your details',
-    body: 'Add your driving licence. We check it before you arrive, not at the counter.',
-    details: ['Done online, before you arrive', 'The name must match the card you pay with'],
-    need: { icon: IdCard, text: 'Your driving licence' },
-    Art: StepLicenceArt,
-  },
-  {
-    title: 'Add any extras',
-    body: 'Cover or anything else you need is added to your total before you pay.',
-    details: ['Everything here is optional', 'Your total updates as you add things'],
-    Art: StepExtrasArt,
-  },
-  {
-    title: 'Pay and sign',
-    body: 'Pay by card and sign your rental agreement on your phone.',
-    details: ['Sign with your finger, on screen', 'Your copy stays in your account'],
-    need: { icon: CreditCard, text: 'A card in your name' },
-    Art: StepPaySignArt,
-  },
-  {
-    title: 'Collect your keys',
-    body: 'Come to the place you chose at the time you chose. Your car is clean and waiting.',
-    details: ['Bring the licence and card you booked with', 'Message us from your account if plans change'],
-    Art: StepKeysArt,
-  },
+/**
+ * The pictures and the "you'll need" icons, by position. The words are the
+ * operator's (`home / home_steps`, defaults in `home-content.ts`); the six
+ * pictures are the design's, so there are always six steps.
+ */
+const ART: React.ComponentType<{ className?: string }>[] = [
+  StepDatesArt,
+  StepPickArt,
+  StepLicenceArt,
+  StepExtrasArt,
+  StepPaySignArt,
+  StepKeysArt,
 ];
+const NEED_ICON: Record<number, typeof IdCard> = { 2: IdCard, 4: CreditCard };
 
+const STEPS = HOME_STEPS.steps;
 const ONLINE_STEPS = STEPS.length - 1;
 
 const stepLabel = (index: number) => (index === ONLINE_STEPS ? 'Then' : `Step ${index + 1} of ${ONLINE_STEPS}`);
 
-export function HomeSteps() {
+export function HomeSteps({ content = HOME_STEPS, editing = false }: { content?: StepsContent; editing?: boolean }) {
+  const steps = content.steps;
   const sectionRef = useRef<HTMLElement>(null);
   const [active, setActive] = useState(0);
   /** Bumped on every pick, so the bar restarts even on the same step. */
   const [run, setRun] = useState(0);
   const [inView, setInView] = useState(false);
   const [holding, setHolding] = useState(false); // pointer or keyboard focus inside
-  const current = STEPS[active];
-  const playing = inView && !holding;
+  const CurrentArt = ART[active] ?? ART[0];
+  // Never plays in the editor: a step that closes itself mid-sentence cannot be edited.
+  const playing = inView && !holding && !editing;
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -124,6 +93,8 @@ export function HomeSteps() {
     <section
       ref={sectionRef}
       aria-labelledby="how-title"
+      {...cmsSection('home.home_steps', 'How renting works')}
+      {...cmsHide('home.home_steps.hidden', content.hidden)}
       className={cn(
         SITE_WIDE,
         'flex flex-col justify-center pt-12 md:pt-28 lg:min-h-[calc(100svh-68px)] lg:py-10',
@@ -135,11 +106,15 @@ export function HomeSteps() {
             id="how-title"
             className="text-[32px] font-extrabold leading-[1.05] tracking-[-0.045em] text-pv-fg sm:text-[42px] lg:text-[48px]"
           >
-            How renting works
+            <Editable path="home.home_steps.title">{content.title}</Editable>
           </h2>
-          <p className="mt-2 text-[15px] text-pv-muted-fg md:text-[16px]">Five steps online, then you collect your keys.</p>
+          <p className="mt-2 text-[15px] text-pv-muted-fg md:text-[16px]">
+            <Editable path="home.home_steps.subtitle">{content.subtitle}</Editable>
+          </p>
         </div>
-        <StartBookingButton className="max-sm:hidden">Start booking</StartBookingButton>
+        <StartBookingButton className="max-sm:hidden">
+          <Editable path="home.home_steps.button">{content.button}</Editable>
+        </StartBookingButton>
       </div>
 
       <div
@@ -162,15 +137,15 @@ export function HomeSteps() {
         >
           <div className="hidden flex-1 items-center justify-center bg-pv-tint/60 px-10 lg:flex">
             <div key={active} className="pv2-enter w-full">
-              <current.Art className="max-w-[440px]" />
+              <CurrentArt className="max-w-[440px]" />
             </div>
           </div>
           <figcaption className="flex flex-col items-center gap-2 px-4 py-3 text-center lg:gap-2.5 lg:border-t lg:border-pv-border lg:px-6 lg:py-4">
             {/* The path in one line: five online steps, a gap, then the one in person. */}
             <span className="flex items-center gap-1.5" aria-hidden>
-              {STEPS.map((step, index) => (
+              {steps.map((_, index) => (
                 <span
-                  key={step.title}
+                  key={index}
                   className={cn(
                     'relative h-1.5 w-8 overflow-hidden rounded-full bg-pv-border sm:w-10',
                     index === ONLINE_STEPS && 'ml-3 w-11 sm:ml-4 sm:w-14',
@@ -214,12 +189,14 @@ export function HomeSteps() {
         </figure>
 
         <ol className="lg:order-1">
-          {STEPS.map((step, index) => {
+          {steps.map((step, index) => {
+            const Art = ART[index] ?? ART[0];
+            const NeedIcon = NEED_ICON[index] ?? IdCard;
             const isActive = index === active;
             const isDone = index < active;
             const last = index === STEPS.length - 1;
             return (
-              <li key={step.title} className="relative grid grid-cols-[40px_minmax(0,1fr)] gap-x-3 sm:gap-x-4">
+              <li key={index} className="relative grid grid-cols-[40px_minmax(0,1fr)] gap-x-3 sm:gap-x-4">
                 {/* The rail: filled up to the open step. */}
                 {!last ? (
                   <span aria-hidden className="absolute bottom-0 left-[19px] top-1 w-0.5 bg-pv-border">
@@ -234,7 +211,10 @@ export function HomeSteps() {
 
                 <span
                   aria-hidden
+                  // In the editor the title fills the row and takes the click, so the number opens the step.
+                  onClick={editing ? () => pick(index) : undefined}
                   className={cn(
+                    editing && 'cursor-pointer',
                     'relative z-10 mt-1 grid size-10 place-items-center rounded-full border-2 text-[14px] font-bold tabular-nums transition-colors duration-200 motion-reduce:transition-none',
                     isActive
                       ? 'border-pv-primary bg-pv-primary text-pv-primary-fg ring-4 ring-pv-primary/15'
@@ -264,25 +244,30 @@ export function HomeSteps() {
                     {isActive ? (
                       <span key={run} className="pv2-enter block">
                         <span className="-mx-2 -mt-1 mb-3 flex h-[112px] items-center justify-center rounded-xl bg-pv-tint/60 px-6 sm:h-[180px] lg:hidden">
-                          <step.Art className="max-w-[210px] sm:max-w-[280px]" />
+                          <Art className="max-w-[210px] sm:max-w-[280px]" />
                         </span>
                         <span className="block text-[12px] font-semibold text-pv-primary">{stepLabel(index)}</span>
                         <span className="mt-0.5 block text-[20px] font-extrabold leading-tight tracking-[-0.025em] text-pv-fg md:text-[22px]">
-                          {step.title}
+                          <Editable path={`home.home_steps.steps.${index}.title`}>{step.title}</Editable>
                         </span>
-                        <span className="mt-1.5 block text-[14px] leading-relaxed text-pv-muted-fg">{step.body}</span>
+                        <span className="mt-1.5 block text-[14px] leading-relaxed text-pv-muted-fg">
+                          <Editable path={`home.home_steps.steps.${index}.body`}>{step.body}</Editable>
+                        </span>
                         <span className="mt-3 flex flex-col gap-1.5">
-                          {step.details.map((detail) => (
-                            <span key={detail} className="flex items-start gap-2 text-[13.5px] font-medium text-pv-fg">
+                          {step.details.map((detail, detailIndex) => (
+                            <span key={detailIndex} className="flex items-start gap-2 text-[13.5px] font-medium text-pv-fg">
                               <Check aria-hidden className="mt-[3px] size-3.5 shrink-0 text-pv-primary" strokeWidth={3} />
-                              {detail}
+                              <Editable path={`home.home_steps.steps.${index}.details.${detailIndex}`}>{detail}</Editable>
                             </span>
                           ))}
                         </span>
-                        {step.need ? (
+                        {step.need.trim() || editing ? (
                           <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-pv-tint px-2.5 py-1 text-[12.5px] font-semibold text-pv-fg">
-                            <step.need.icon aria-hidden className="size-3.5 text-pv-primary" strokeWidth={2} />
-                            You&apos;ll need: {step.need.text}
+                            <NeedIcon aria-hidden className="size-3.5 text-pv-primary" strokeWidth={2} />
+                            You&apos;ll need:{' '}
+                            <Editable path={`home.home_steps.steps.${index}.need`} placeholder="nothing">
+                              {step.need}
+                            </Editable>
                           </span>
                         ) : null}
                       </span>
@@ -293,7 +278,7 @@ export function HomeSteps() {
                           isDone ? 'text-pv-fg' : 'text-pv-muted-fg',
                         )}
                       >
-                        {step.title}
+                        <Editable path={`home.home_steps.steps.${index}.title`}>{step.title}</Editable>
                       </span>
                     )}
 

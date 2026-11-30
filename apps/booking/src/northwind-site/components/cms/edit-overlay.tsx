@@ -19,9 +19,12 @@ import { useQueryClient } from "@tanstack/react-query";
  *      draw a rail;
  *   3. make every `[data-cms]` node editable in place, and post `cms:edit`
  *      with the path and the new text when one changes;
- *   4. draw a "Change image" handle over every `[data-cms-image]`, and post
- *      `cms:image-click` with the path when one is pressed — the portal owns
- *      the media library, the upload and the write;
+ *   4. draw a small handle over everything that cannot be typed into: an
+ *      image (`cms:image-click`), a section or item that can be hidden, a list
+ *      that can grow or shrink, a link (`cms:link-click`), a car that can move
+ *      or hide. List and hide changes go back as `cms:edit` with the new
+ *      value; table rows as `cms:row-add` / `cms:row-remove`. The portal owns
+ *      every write;
  *   5. scroll to a section or refresh the server render when told to.
  *
  * The PORTAL owns the write: it is the thing with an authenticated session and
@@ -65,6 +68,9 @@ export function CmsEditOverlay() {
         (el) => ({
           id: el.dataset.cmsSection ?? "",
           label: el.dataset.cmsLabel ?? el.dataset.cmsSection ?? "",
+          hidden:
+            el.closest("[data-cms-hidden='true']") !== null ||
+            el.querySelector(":scope > [data-cms-hidden='true']") !== null,
           top: Math.round(el.getBoundingClientRect().top + window.scrollY),
         }),
       );
@@ -118,25 +124,23 @@ export function CmsEditOverlay() {
       });
     };
 
-    /* ── images ─────────────────────────────────────────────────────────────
+    /* ── the handles ────────────────────────────────────────────────────────
      *
-     * An image cannot be typed into, so it gets a handle instead of
-     * contentEditable. The handles live in ONE absolutely-positioned layer on
-     * <body> rather than being injected next to each image, for two reasons
-     * that are both load-bearing here:
+     * Anything that cannot be typed into gets a small pill instead: an image
+     * ("Change image"), a section or item that can be hidden, a list that can
+     * grow, a row that can be removed, a link whose target can change, a car
+     * that can move or hide. All of them live in ONE absolutely-positioned
+     * layer on <body> rather than next to their element, for two reasons that
+     * are both load-bearing here:
      *
-     *  - several of these images are unreachable by a click where they are.
-     *    The hero car sits under the readiness card, the feature-card photo
-     *    carries `pointer-events-none`, and the CTA banner's background is a
-     *    `fill` image at `-z-20` behind a black scrim. A handle in its own
-     *    layer is reachable regardless;
-     *  - React owns the page's DOM. Anything this file inserts INSIDE the tree
-     *    is liable to be removed the next time the server tree re-renders,
-     *    and re-inserting it would fight the reconciler.
+     *  - several images are unreachable by a click where they are (under a
+     *    card, `pointer-events-none`, a `fill` image behind a scrim). A handle
+     *    in its own layer is reachable regardless;
+     *  - React owns the page's DOM. Anything inserted INSIDE the tree is
+     *    liable to be removed on the next server re-render.
      *
-     * The frame itself is `pointer-events: none` — only the small pill takes
-     * clicks — so the CTA banner's headline stays editable even though the
-     * image behind it is the size of the section.
+     * Frames are `pointer-events: none`; only the pills take clicks, so a
+     * frame the size of a section never covers the text inside it.
      */
 
     const layer = document.createElement("div");
@@ -144,81 +148,289 @@ export function CmsEditOverlay() {
     layer.setAttribute("aria-hidden", "true");
     document.body.appendChild(layer);
 
-    /** The images the handles were built for, in the same order. */
-    let tracked: HTMLElement[] = [];
+    type Kind = "image" | "hide" | "list" | "item" | "link" | "car" | "cycle";
+    type Handle = { el: HTMLElement; kind: Kind; frame: HTMLElement; group: HTMLElement; corner: "tl" | "tr" | "bottom" | "side" };
+    let handles: Handle[] = [];
+    let signature = "";
+
+    const readJson = <T,>(raw: string | undefined, fallback: T): T => {
+      try {
+        return raw ? (JSON.parse(raw) as T) : fallback;
+      } catch {
+        return fallback;
+      }
+    };
+
+    const pill = (label: string, onClick: () => void, variant: "solid" | "soft" | "danger" = "solid") => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `cms-image-btn cms-pill-${variant}`;
+      button.textContent = label;
+      button.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onClick();
+      });
+      return button;
+    };
+
+    /** The list this row belongs to, and where it sits in it. */
+    const listOf = (el: HTMLElement) => el.closest<HTMLElement>("[data-cms-list]");
+
+    const buildPills = (el: HTMLElement, kind: Kind): HTMLElement[] => {
+      switch (kind) {
+        case "image":
+          return [
+            pill("Change image", () =>
+              post({
+                type: "cms:image-click",
+                path: el.dataset.cmsImage,
+                // The RAW stored value, not `img.src`: next/image rewrites that.
+                src: el.dataset.cmsImageSrc ?? "",
+                alt: el.getAttribute("alt") ?? "",
+              }),
+            ),
+          ];
+        case "hide": {
+          const hidden = el.dataset.cmsHidden === "true";
+          const noun = el.dataset.cmsHideLabel ?? "section";
+          return [
+            pill(hidden ? `Show ${noun}` : `Hide ${noun}`, () => {
+              el.dataset.cmsHidden = hidden ? "false" : "true";
+              post({ type: "cms:edit", path: el.dataset.cmsHide, value: !hidden });
+            }, hidden ? "solid" : "soft"),
+          ];
+        }
+        case "list": {
+          const path = el.dataset.cmsList ?? "";
+          const noun = el.dataset.cmsListNoun ?? "item";
+          return [
+            pill(`+ Add ${noun}`, () => {
+              if (path.startsWith("table:")) {
+                post({ type: "cms:row-add", table: path.slice("table:".length) });
+                return;
+              }
+              const rows = readJson<unknown[]>(el.dataset.cmsListValue, []);
+              const next = [...rows, readJson<unknown>(el.dataset.cmsListTemplate, "")];
+              el.dataset.cmsListValue = JSON.stringify(next);
+              post({ type: "cms:edit", path, value: next });
+            }),
+          ];
+        }
+        case "item": {
+          const list = listOf(el);
+          const path = list?.dataset.cmsList ?? "";
+          const key = el.dataset.cmsItem ?? "";
+          return [
+            pill("Remove", () => {
+              if (path.startsWith("table:")) {
+                post({ type: "cms:row-remove", path: `${path}.${key}` });
+                return;
+              }
+              const rows = readJson<unknown[]>(list?.dataset.cmsListValue, []);
+              const next = rows.filter((_, index) => String(index) !== key);
+              if (list) list.dataset.cmsListValue = JSON.stringify(next);
+              post({ type: "cms:edit", path, value: next });
+            }, "danger"),
+          ];
+        }
+        case "link":
+          return [
+            pill("Change link", () =>
+              post({
+                type: "cms:link-click",
+                path: el.dataset.cmsLink,
+                href: el.dataset.cmsLinkHref ?? "",
+                label: (el.textContent ?? "").trim(),
+              }),
+            ),
+          ];
+        case "cycle": {
+          const options = readJson<(string | number)[]>(el.dataset.cmsCycleOptions, []);
+          const current = el.dataset.cmsCycleValue ?? "";
+          const at = options.findIndex((option) => String(option) === current);
+          const next = options[(at + 1) % Math.max(1, options.length)];
+          return [
+            pill(`${el.dataset.cmsCycleLabel ?? "Value"}: ${current}`, () => {
+              if (next === undefined) return;
+              el.dataset.cmsCycleValue = String(next);
+              post({ type: "cms:edit", path: el.dataset.cmsCycle, value: next });
+            }, "soft"),
+          ];
+        }
+        case "car": {
+          const row = el.closest<HTMLElement>("[data-cms-cars]");
+          if (!row) return [];
+          const id = el.dataset.cmsCar ?? "";
+          const path = row.dataset.cmsCars ?? "";
+          const hidden = readJson<string[]>(row.dataset.cmsCarsHidden, []).includes(id);
+          const move = (step: -1 | 1) => {
+            const order = readJson<string[]>(row.dataset.cmsCarsOrder, []);
+            const from = order.indexOf(id);
+            const to = from + step;
+            if (from < 0 || to < 0 || to >= order.length) return;
+            [order[from], order[to]] = [order[to], order[from]];
+            row.dataset.cmsCarsOrder = JSON.stringify(order);
+            post({ type: "cms:edit", path: `${path}.car_order`, value: order });
+          };
+          return [
+            pill("‹", () => move(-1), "soft"),
+            pill("›", () => move(1), "soft"),
+            pill(hidden ? "Show car" : "Hide car", () => {
+              const list = readJson<string[]>(row.dataset.cmsCarsHidden, []);
+              const next = hidden ? list.filter((x) => x !== id) : [...list, id];
+              row.dataset.cmsCarsHidden = JSON.stringify(next);
+              post({ type: "cms:edit", path: `${path}.hidden_cars`, value: next });
+            }, hidden ? "solid" : "soft"),
+          ];
+        }
+      }
+    };
+
+    const CORNER: Record<Kind, Handle["corner"]> = {
+      image: "tl",
+      hide: "tr",
+      list: "bottom",
+      item: "tr",
+      link: "bottom",
+      car: "tl",
+      cycle: "side",
+    };
+
+    const SELECTORS: [Kind, string][] = [
+      ["image", "[data-cms-image]"],
+      ["hide", "[data-cms-hide]"],
+      ["list", "[data-cms-list]"],
+      ["item", "[data-cms-item]"],
+      ["link", "[data-cms-link]"],
+      ["car", "[data-cms-car]"],
+      ["cycle", "[data-cms-cycle]"],
+    ];
+
+    /** What the handles depend on, so they are rebuilt only when it changes. */
+    const describe = (el: HTMLElement, kind: Kind) =>
+      [
+        kind,
+        el.dataset.cmsImage ?? "",
+        el.dataset.cmsHide ?? "",
+        el.dataset.cmsHidden ?? "",
+        el.dataset.cmsList ?? "",
+        el.dataset.cmsItem ?? "",
+        el.dataset.cmsLink ?? "",
+        el.dataset.cmsCar ?? "",
+        el.dataset.cmsCycleValue ?? "",
+        kind === "car" ? (el.closest<HTMLElement>("[data-cms-cars]")?.dataset.cmsCarsHidden ?? "") : "",
+      ].join("|");
 
     const positionHandles = () => {
-      const frames = layer.children;
-      for (let i = 0; i < tracked.length; i += 1) {
-        const frame = frames[i] as HTMLElement | undefined;
-        if (!frame) continue;
-        const rect = tracked[i].getBoundingClientRect();
-        // Document coordinates: the layer has no positioned ancestor, so its
-        // containing block is the initial one and top/left are absolute on the
-        // page — which means these survive scrolling with no scroll listener.
+      // Pills pinned to the top of a tall section stay below the site's sticky header.
+      const header = document.querySelector<HTMLElement>("header.sticky, header.fixed");
+      const inset = Math.max(8, (header?.getBoundingClientRect().bottom ?? 0) + 8);
+      for (const handle of handles) {
+        const rect = handle.el.getBoundingClientRect();
+        const { frame, group } = handle;
+        // Document coordinates: the layer has no positioned ancestor.
         frame.style.top = `${rect.top + window.scrollY}px`;
         frame.style.left = `${rect.left + window.scrollX}px`;
         frame.style.width = `${rect.width}px`;
         frame.style.height = `${rect.height}px`;
-        // An image inside a `hidden lg:block` wrapper still has a marker; do
-        // not draw a zero-sized handle for it.
+        // A marker inside a `hidden lg:block` wrapper still exists; skip it.
         frame.style.display = rect.width < 8 || rect.height < 8 ? "none" : "";
 
-        /*
-          Keep the pill inside the VIEWPORT as well as inside the frame.
-          Several of these images are deliberately bled past the edge of the
-          page — the CTA banner's background starts left of x=0 and the hero
-          car runs 15% wider than its column — so a handle pinned to the
-          image's own top-left corner is half off-screen and, on a tall
-          background, above the fold entirely.
-        */
-        const pill = frame.firstElementChild as HTMLElement | null;
-        if (pill) {
-          pill.style.left = `${Math.max(8, Math.min(Math.max(8, rect.width - 130), -rect.left + 8))}px`;
-          pill.style.top = `${Math.max(8, Math.min(Math.max(8, rect.height - 40), -rect.top + 8))}px`;
+        // Keep the pills inside the viewport as well as the frame: several
+        // images bleed past the page edge, and a section is taller than a screen.
+        const width = group.offsetWidth || 120;
+        if (handle.corner === "side") {
+          // Beside a short element (a row of stars), so it covers nothing.
+          group.style.left = `${rect.width + 8}px`;
+          group.style.top = `${Math.round((rect.height - (group.offsetHeight || 23)) / 2)}px`;
+        } else if (handle.corner === "bottom") {
+          group.style.left = `${Math.max(0, (rect.width - width) / 2)}px`;
+          group.style.top = `${Math.max(0, rect.height - 14)}px`;
+        } else {
+          const top = Math.max(8, Math.min(Math.max(8, rect.height - 40), -rect.top + inset));
+          const left =
+            handle.corner === "tl"
+              ? Math.max(8, Math.min(Math.max(8, rect.width - width - 8), -rect.left + 8))
+              : Math.max(8, rect.width - width - 8);
+          group.style.top = `${top}px`;
+          group.style.left = `${left}px`;
         }
       }
     };
 
-    const armImages = () => {
-      const found = Array.from(document.querySelectorAll<HTMLElement>("[data-cms-image]"));
-      const changed =
-        found.length !== tracked.length || found.some((el, i) => el !== tracked[i]);
+    const armHandles = () => {
+      const found: { el: HTMLElement; kind: Kind }[] = [];
+      for (const [kind, selector] of SELECTORS) {
+        document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+          // The fleet row's marquee copy repeats every car; one set of handles is enough.
+          if (el.closest("[inert]")) return;
+          found.push({ el, kind });
+        });
+      }
+      const next = found.map(({ el, kind }) => describe(el, kind)).join("\n");
+      const sameElements =
+        found.length === handles.length && found.every((f, i) => f.el === handles[i].el && f.kind === handles[i].kind);
 
-      if (changed) {
+      if (!sameElements || next !== signature) {
+        signature = next;
         layer.replaceChildren();
-        tracked = found;
-        for (const el of found) {
+        handles = found.map(({ el, kind }) => {
           const frame = document.createElement("div");
-          frame.className = "cms-image-frame";
-
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "cms-image-btn";
-          button.textContent = "Change image";
-          button.addEventListener("click", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            post({
-              type: "cms:image-click",
-              path: el.dataset.cmsImage,
-              // The RAW stored value, not `img.src` — next/image rewrites that
-              // into `/_next/image?url=…`, which is meaningless to the portal.
-              src: el.dataset.cmsImageSrc ?? "",
-              alt: el.getAttribute("alt") ?? "",
-            });
-          });
-
-          frame.appendChild(button);
+          frame.className = `cms-image-frame cms-frame-${kind}`;
+          const group = document.createElement("div");
+          group.className = "cms-pill-group";
+          for (const button of buildPills(el, kind)) group.appendChild(button);
+          frame.appendChild(group);
           layer.appendChild(frame);
-        }
+          const corner = (el.dataset.cmsCorner as Handle["corner"] | undefined) ?? CORNER[kind];
+          const handle: Handle = { el, kind, frame, group, corner };
+          return handle;
+        });
       }
       positionHandles();
     };
 
+    /** Light up the handles of whatever the pointer is over (and its parents). */
+    const onPointerOver = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      for (const handle of handles) {
+        // An "Add" button shows across its whole section: an empty list has nothing to point at.
+        // The stars button shows across its whole review card.
+        const area =
+          handle.kind === "list"
+            ? (handle.el.closest("[data-cms-section]") ?? handle.el)
+            : handle.kind === "cycle"
+              ? (handle.el.closest("[data-cms-item]") ?? handle.el)
+              : handle.el;
+        const over = !!target && (area.contains(target) || handle.frame.contains(target));
+        handle.frame.classList.toggle("is-hover", over);
+      }
+    };
+    document.addEventListener("pointerover", onPointerOver);
+
+    /**
+     * A link in the editor must not take the frame to another page: the portal
+     * would be editing a page it is no longer showing. Same-site links are
+     * handed to the portal instead, which opens that page's editor (or says it
+     * cannot be edited); anything else simply does nothing here.
+     */
+    const onLinkClick = (event: MouseEvent) => {
+      if (!parentOrigin.current) return;
+      const target = event.target as Element | null;
+      // Text being edited inside a link handles its own click.
+      if (!target?.closest || target.closest("[data-cms]")) return;
+      const link = target.closest("a[href]") as HTMLAnchorElement | null;
+      if (!link) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (link.origin === location.origin) post({ type: "cms:navigate", href: link.pathname });
+    };
+    document.addEventListener("click", onLinkClick, true);
+
     const arm = () => {
       armText();
-      armImages();
+      armHandles();
     };
 
     /* ── listen to the portal ───────────────────────────────────────────── */
@@ -278,7 +490,12 @@ export function CmsEditOverlay() {
       arm();
       reportSections();
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-cms-hidden", "data-cms-list-value", "data-cms-cars-hidden", "data-cms-cycle-value"],
+    });
 
     const onResize = () => {
       if (!parentOrigin.current) return;
@@ -297,6 +514,8 @@ export function CmsEditOverlay() {
     return () => {
       window.removeEventListener("message", onMessage);
       window.removeEventListener("resize", onResize);
+      document.removeEventListener("pointerover", onPointerOver);
+      document.removeEventListener("click", onLinkClick, true);
       window.clearInterval(settle);
       observer.disconnect();
       layer.remove();

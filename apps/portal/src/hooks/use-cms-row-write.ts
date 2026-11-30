@@ -37,7 +37,24 @@ const sb = supabase as any;
 /** table -> the columns the preview is allowed to write. */
 const WRITABLE: Record<string, readonly string[]> = {
   faqs: ["question", "answer"],
-  testimonials: ["review", "author"],
+  testimonials: ["review", "author", "company_name", "stars"],
+};
+
+/** Columns that hold a number, not text. */
+const NUMERIC: Record<string, (value: unknown) => number | null> = {
+  stars: (value) => {
+    const n = Math.round(Number(value));
+    return Number.isFinite(n) && n >= 1 && n <= 5 ? n : null;
+  },
+};
+
+/**
+ * A new row as the editor adds it: placeholder words the operator types over
+ * in place. Never blank, because the site leaves out a review with no words.
+ */
+const NEW_ROW: Record<string, () => Record<string, unknown>> = {
+  testimonials: () => ({ author: "Customer name", company_name: "", review: "Type what the customer said here.", stars: 5 }),
+  faqs: () => ({ question: "Type the question here", answer: "Type the answer here.", is_active: true }),
 };
 
 /** Which client query key to refresh once the row has changed. */
@@ -70,14 +87,17 @@ export function useCmsRowWrite() {
   const { logAction } = useAuditLog();
 
   const write = useMutation({
-    mutationFn: async ({ path, value }: { path: string; value: string }) => {
+    mutationFn: async ({ path, value }: { path: string; value: unknown }) => {
       const parsed = parseRowPath(path);
       if (!parsed) throw new Error(`Not an editable row: ${path}`);
       if (!tenant?.id) throw new Error("No tenant");
+      const toNumber = NUMERIC[parsed.column];
+      const stored = toNumber ? toNumber(value) : String(value ?? "");
+      if (stored === null) throw new Error("That value is not allowed.");
 
       const { data, error } = await sb
         .from(parsed.table)
-        .update({ [parsed.column]: value })
+        .update({ [parsed.column]: stored })
         .eq("id", parsed.id)
         // The isolation boundary. Without it this updates any tenant's row.
         .eq("tenant_id", tenant.id)
@@ -106,5 +126,62 @@ export function useCmsRowWrite() {
       }),
   });
 
-  return { writeRow: write.mutateAsync, isWritingRow: write.isPending };
+  /** "Add review" / "Add question": a new row with placeholder words, live at once. */
+  const add = useMutation({
+    mutationFn: async ({ table }: { table: string }) => {
+      const make = NEW_ROW[table];
+      if (!make) throw new Error(`Rows cannot be added to ${table}`);
+      if (!tenant?.id) throw new Error("No tenant");
+      const row: Record<string, unknown> = { ...make(), tenant_id: tenant.id };
+      if (table === "faqs") {
+        // At the end of the list.
+        const { data: last } = await sb
+          .from("faqs")
+          .select("display_order")
+          .eq("tenant_id", tenant.id)
+          .order("display_order", { ascending: false, nullsFirst: false })
+          .limit(1)
+          .maybeSingle();
+        row.display_order = (last?.display_order ?? 0) + 1;
+      }
+      const { data, error } = await sb.from(table).insert(row).select("id").single();
+      if (error) throw error;
+      return { table, id: data.id as string };
+    },
+    onSuccess: ({ table, id }) => {
+      const key = QUERY_KEY[table];
+      if (key) queryClient.invalidateQueries({ queryKey: [key] });
+      logAction({ action: "cms_row_created", entityType: table, entityId: id, details: { via: "visual-editor" } });
+    },
+    onError: (err: any) =>
+      toast({ title: "Not added", description: err?.message ?? "That could not be added.", variant: "destructive" }),
+  });
+
+  /** "Remove" on a review or a question. Deletes the row, scoped to this tenant. */
+  const remove = useMutation({
+    mutationFn: async ({ path }: { path: string }) => {
+      // `table:testimonials.<id>`: the same address as a field, without the column.
+      const [table, id, ...rest] = path.replace(/^table:/, "").split(".");
+      if (!table || !id || rest.length > 0 || !NEW_ROW[table]) throw new Error(`Not a removable row: ${path}`);
+      if (!tenant?.id) throw new Error("No tenant");
+      const { data, error } = await sb.from(table).delete().eq("id", id).eq("tenant_id", tenant.id).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("That item could not be found any more.");
+      return { table, id };
+    },
+    onSuccess: ({ table, id }) => {
+      const key = QUERY_KEY[table];
+      if (key) queryClient.invalidateQueries({ queryKey: [key] });
+      logAction({ action: "cms_row_deleted", entityType: table, entityId: id, details: { via: "visual-editor" } });
+    },
+    onError: (err: any) =>
+      toast({ title: "Not removed", description: err?.message ?? "That could not be removed.", variant: "destructive" }),
+  });
+
+  return {
+    writeRow: write.mutateAsync,
+    isWritingRow: write.isPending,
+    addRow: add.mutateAsync,
+    removeRow: remove.mutateAsync,
+  };
 }

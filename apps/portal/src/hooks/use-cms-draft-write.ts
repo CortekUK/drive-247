@@ -89,7 +89,11 @@ export function useCmsDraftWrite(previewSlug: string) {
   });
 
   const writeDraft = useMutation({
-    mutationFn: async ({ path, value }: { path: string; value: string }) => {
+    /**
+     * `value` is text for a typed edit, and a boolean or a whole list for the
+     * editor's handles (hide a section, add a promise, reorder the cars).
+     */
+    mutationFn: async ({ path, value }: { path: string; value: unknown }) => {
       const [slug, sectionKey, ...field] = path.split(".");
       if (!slug || !sectionKey || field.length === 0) throw new Error(`Bad CMS path: ${path}`);
       const page_id = await pageId(slug);

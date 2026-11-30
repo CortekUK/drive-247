@@ -23,16 +23,51 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Loader2, SlidersHorizontal, Undo2, UploadCloud } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  Check,
+  Ellipsis,
+  ExternalLink,
+  History,
+  Loader2,
+  Monitor,
+  Search,
+  SlidersHorizontal,
+  Smartphone,
+  Undo2,
+  UploadCloud,
+  X,
+} from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui-v2/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui-v2/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui-v2/dropdown-menu";
 import { CmsImagePicker, type ImageTarget } from "@/components/cms-v2/cms-image-picker";
+import { CmsSeoPanel } from "@/components/cms-v2/cms-seo-panel";
+import { CmsSiteLoading } from "@/components/cms-v2/cms-site-loading";
+import { VersionHistoryDialog } from "@/components/website-content/version-history-dialog";
 import { useTenant } from "@/contexts/TenantContext";
-import { useCMSPage } from "@/hooks/use-cms-pages";
+import { LOCKED_PUBLISHED_SLUG, useCMSPage, useCMSPages } from "@/hooks/use-cms-pages";
 import { useCmsDraftWrite } from "@/hooks/use-cms-draft-write";
 import { useCmsRowWrite } from "@/hooks/use-cms-row-write";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
+import { useToast } from "@/hooks/use-toast";
 import { getSiteV2BaseUrl } from "@/lib/site-v2-url";
 import { useCmsOutline } from "@/stores/cms-outline-store";
 
@@ -46,18 +81,43 @@ export const SITE_V2_PATHS: Record<string, string> = {
   contact: "/contact",
 };
 
-type SectionInfo = { id: string; label: string; top: number };
+type SectionInfo = { id: string; label: string; top: number; hidden?: boolean };
+
+/** The site path a link in the preview points at -> the CMS page that edits it. */
+const SLUG_FOR_PATH: Record<string, string> = Object.fromEntries(
+  Object.entries(SITE_V2_PATHS).map(([slug, path]) => [path, slug])
+);
+
+/**
+ * Values the site may hand back for a write. Text for a typed edit; a switch,
+ * a number or a short list for a handle. Anything else, or anything large, is
+ * not something the overlay ever sends, so it is dropped.
+ */
+function acceptable(value: unknown): boolean {
+  if (typeof value === "string" || typeof value === "boolean" || typeof value === "number") return true;
+  if (Array.isArray(value) || (value && typeof value === "object")) {
+    try {
+      return JSON.stringify(value).length <= 20_000;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
 
 export function CmsVisualEditor({
   slug,
   onShowFields,
 }: {
   slug: string;
-  /** Escape hatch to the field editor — lists, images and anything not on the page. */
+  /** Only offered when the page cannot be edited in place (the old site). */
   onShowFields: () => void;
 }) {
+  const router = useRouter();
   const { tenant } = useTenant();
+  const { toast } = useToast();
   const { data: page } = useCMSPage(slug);
+  const { unpublishPage, isUnpublishing } = useCMSPages();
   const { canEdit } = useManagerPermissions();
   const readOnly = !canEdit("cms");
   const { pendingSections, writeDraft, publish, isPublishing, discard, isDiscarding } =
@@ -67,7 +127,7 @@ export function CmsVisualEditor({
    * have no draft column, so they take a different write — see
    * `use-cms-row-write.ts`. Same preview, same click, different destination.
    */
-  const { writeRow } = useCmsRowWrite();
+  const { writeRow, addRow, removeRow } = useCmsRowWrite();
 
   const frame = useRef<HTMLIFrameElement | null>(null);
   const stallTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -79,23 +139,27 @@ export function CmsVisualEditor({
   const [saving, setSaving] = useState(0);
   /**
    * The iframe loaded but never said hello. That is what the OLD site looks
-   * like from here — it has no edit mode — so until the tenant's subdomain is
-   * moved to the v2 site on Vercel, this is the state a production tenant
-   * would sit in. Say so, and offer the field editor, rather than spinning.
+   * like from here (it has no edit mode), so say so, and offer the field
+   * editor, rather than spinning.
    */
   const [stalled, setStalled] = useState(false);
-  /**
-   * Which image the operator pressed "Change image" on, or null.
-   *
-   * An image cannot be typed into, so the site posts its CMS address here and
-   * the picker below writes the chosen URL to it as a draft — the same
-   * `draft_content` a headline edit goes to, so one Publish releases both.
-   */
+  /** Which image the operator pressed "Change image" on, or null. */
   const [imageTarget, setImageTarget] = useState<ImageTarget | null>(null);
+  /** The review or question waiting for "Remove" to be confirmed. */
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [device, setDevice] = useState<"desktop" | "phone">("desktop");
+  const [seoOpen, setSeoOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  /** Reviews and questions save straight to the site; say so once. */
+  const toldLiveRows = useRef(false);
 
   const siteBase = getSiteV2BaseUrl(tenant?.slug);
-  const src = siteBase ? `${siteBase}${SITE_V2_PATHS[slug] ?? "/"}?cms-edit=1` : "";
+  const sitePath = SITE_V2_PATHS[slug] ?? "/";
+  const src = siteBase ? `${siteBase}${sitePath}?cms-edit=1` : "";
   const siteOrigin = useMemo(() => (siteBase ? new URL(siteBase).origin : ""), [siteBase]);
+  // The slug, tidied, until the page row arrives ("terms-and-conditions" -> "Terms and conditions").
+  const pageName = page?.name ?? slug.charAt(0).toUpperCase() + slug.slice(1).replace(/-/g, " ");
 
   const post = useCallback(
     (message: unknown) => {
@@ -107,10 +171,13 @@ export function CmsVisualEditor({
   // Re-render the iframe's server tree after a burst of edits settles — one
   // refresh per pause, not one per keystroke.
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const scheduleRefresh = useCallback(() => {
-    if (refreshTimer.current) clearTimeout(refreshTimer.current);
-    refreshTimer.current = setTimeout(() => post({ type: "cms:refresh" }), 500);
-  }, [post]);
+  const scheduleRefresh = useCallback(
+    (delay = 500) => {
+      if (refreshTimer.current) clearTimeout(refreshTimer.current);
+      refreshTimer.current = setTimeout(() => post({ type: "cms:refresh" }), delay);
+    },
+    [post]
+  );
 
   const hello = useCallback(() => {
     // A viewer-only manager gets the preview but never the editable nodes.
@@ -118,18 +185,37 @@ export function CmsVisualEditor({
   }, [post, readOnly]);
 
   /**
-   * Start counting only once the iframe has actually LOADED.
-   *
-   * Timing from mount instead counts the site's own load — which on a cold
-   * Next dev server is a first compile of ten seconds or more — and declares a
-   * perfectly healthy page un-editable before it has had a chance to say
-   * hello. What this state is for is the OLD site, which loads promptly and
-   * then never answers, so the clock belongs after the load event.
+   * Start counting only once the iframe has actually LOADED: a cold dev
+   * server's first compile is not a stall. What this state is for is the OLD
+   * site, which loads promptly and then never answers.
    */
   const startStallTimer = useCallback(() => {
     if (stallTimer.current) clearTimeout(stallTimer.current);
     stallTimer.current = setTimeout(() => setStalled(true), 6000);
   }, []);
+
+  /** Run one write, with the "Saving" state and a refresh of the preview after. */
+  const track = useCallback(
+    async (work: () => Promise<unknown>, refreshDelay = 500) => {
+      setSaving((n) => n + 1);
+      try {
+        await work();
+        scheduleRefresh(refreshDelay);
+      } finally {
+        setSaving((n) => n - 1);
+      }
+    },
+    [scheduleRefresh]
+  );
+
+  const tellLiveRows = useCallback(() => {
+    if (toldLiveRows.current) return;
+    toldLiveRows.current = true;
+    toast({
+      title: "Saved to your website",
+      description: "Reviews and questions go live as soon as you change them. Everything else waits for Publish.",
+    });
+  }, [toast]);
 
   useEffect(() => {
     const onMessage = async (event: MessageEvent) => {
@@ -151,6 +237,7 @@ export function CmsVisualEditor({
             (Array.isArray(msg.items) ? msg.items : []).map((i: SectionInfo) => ({
               id: i.id,
               label: i.label,
+              hidden: i.hidden === true,
             }))
           );
           break;
@@ -164,18 +251,28 @@ export function CmsVisualEditor({
           break;
         }
         case "cms:edit": {
-          if (typeof msg.path !== "string") return;
-          setSaving((n) => n + 1);
-          try {
-            if (msg.path.startsWith("table:")) {
-              await writeRow({ path: msg.path, value: String(msg.value ?? "") });
-            } else {
-              await writeDraft({ path: msg.path, value: String(msg.value ?? "") });
+          if (readOnly || typeof msg.path !== "string" || !acceptable(msg.value)) return;
+          const path = msg.path;
+          const value = msg.value;
+          await track(() => {
+            if (path.startsWith("table:")) {
+              tellLiveRows();
+              return writeRow({ path, value });
             }
-            scheduleRefresh();
-          } finally {
-            setSaving((n) => n - 1);
-          }
+            return writeDraft({ path, value });
+          }, typeof value === "string" ? 500 : 0);
+          break;
+        }
+        case "cms:row-add": {
+          if (readOnly || typeof msg.table !== "string") return;
+          const table = msg.table;
+          await track(() => addRow({ table }), 0);
+          tellLiveRows();
+          break;
+        }
+        case "cms:row-remove": {
+          if (readOnly || typeof msg.path !== "string") return;
+          setRemoving(msg.path);
           break;
         }
         case "cms:image-click": {
@@ -187,6 +284,13 @@ export function CmsVisualEditor({
           });
           break;
         }
+        case "cms:navigate": {
+          const target = SLUG_FOR_PATH[String(msg.href ?? "")];
+          if (target && target !== slug) router.push(`/cms/${target}`);
+          else if (!target)
+            toast({ title: "Not a page you edit here", description: "That link opens part of the booking flow." });
+          break;
+        }
       }
     };
     window.addEventListener("message", onMessage);
@@ -196,10 +300,15 @@ export function CmsVisualEditor({
     hello,
     writeDraft,
     writeRow,
+    addRow,
     readOnly,
-    scheduleRefresh,
+    track,
+    tellLiveRows,
     setSections,
     setActiveId,
+    router,
+    slug,
+    toast,
   ]);
 
   /**
@@ -221,123 +330,140 @@ export function CmsVisualEditor({
   }, [pendingSections, setDirtyIds]);
 
   const live = page?.status === "published";
+  const locked = slug === LOCKED_PUBLISHED_SLUG;
   const pending = pendingSections.length;
+  const busy = isPublishing || isDiscarding || saving > 0;
 
   if (!src) {
-    return (
-      /* Switch row alignment: a text-sm line (20px) at md+ 50 + 32 + 10 = 92. */
-      <div className="p-10 text-sm text-muted-foreground md:pt-8">No website address for this tenant.</div>
-    );
+    return <div className="p-10 text-sm text-muted-foreground md:pt-8">No website address for this tenant.</div>;
   }
 
   return (
-    /* Switch row alignment (md+): main's content box starts at 50px, and the
-       h1 (text-[17px] leading-tight, a 21.25px line box) is the top of the
-       tallest item in the toolbar row, so a 31.375px top padding centres it on
-       the sidebar switch: 50 + 31.375 + 10.625 = 92. The frame is re-derived to
-       fill the viewport from that top: 100dvh - 50 - 16 (main's bottom padding)
-       = calc(100dvh - 66px). The old calc(100dvh - 1rem) predates the 64px top
-       bar and overflowed the document by 50px at md+. Below md both unchanged. */
+    /* Fills the viewport under the 50px top bar, less main's 16px bottom padding. */
     <div className="flex h-[calc(100dvh-1rem)] min-h-[600px] flex-col md:h-[calc(100dvh-66px)] max-md:h-auto max-md:min-h-[480px] max-md:flex-1">
-      {/* ── top bar ─────────────────────────────────────────────────────── */}
-      {/* Phones: the title and its status take the first line, the buttons
-          wrap under it, Publish to the right. */}
-      <div className="flex items-center gap-3 px-5 py-3 md:pt-[31.375px] max-sm:flex-wrap max-sm:gap-x-1 max-sm:gap-y-2 max-sm:px-0 max-sm:pt-1">
+      {/* ── top bar ─────────────────────────────────────────────────────────
+          Left: what this page is and where it stands. Right, in the order they
+          are used: how to look at it (desktop / phone), SEO, the page menu,
+          then the two actions on the changes, Discard and Publish, kept
+          together and last. On a phone the title takes the first line. */}
+      <div className="flex items-center gap-3 px-5 py-3 md:pt-[26px] max-sm:flex-wrap max-sm:gap-x-1.5 max-sm:gap-y-2.5 max-sm:px-0 max-sm:pt-1">
         <div className="min-w-0 flex-1 max-sm:basis-full">
-          <h1 className="truncate font-heading text-[17px] font-medium leading-tight">
-            {page?.name ?? slug}
-          </h1>
-          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-            <span
-              className={cn(
-                "size-1.5 rounded-full",
-                live ? "bg-success" : "border border-muted-foreground/40"
-              )}
-            />
-            {live ? "On your website" : "Not on your website"}
-            {/* There is no Save button and there never will be — typing IS the
-                save. So the save state has to be said out loud here, or the
-                operator has no way to know their words are safe. */}
-            {saving > 0 ? (
-              <>
-                <span className="mx-1">·</span>
-                <Loader2 className="size-3 animate-spin" /> Saving…
-              </>
-            ) : pending > 0 ? (
-              <>
-                <span className="mx-1">·</span>
-                <span className="font-medium text-warning">
-                  {pending} saved change{pending === 1 ? "" : "s"} not on the website yet
-                </span>
-              </>
-            ) : ready ? (
-              <>
-                <span className="mx-1">·</span>
-                {live ? "Everything here is published" : "Click any text to edit it"}
-              </>
-            ) : null}
-          </p>
+          <h1 className="truncate font-heading text-[17px] font-medium leading-tight">{pageName}</h1>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <StatusChip live={live} locked={locked} />
+            <ChangesChip saving={saving > 0} pending={pending} live={live} ready={ready} />
+          </div>
         </div>
 
-        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowFields}>
-          <SlidersHorizontal className="size-3.5" />
-          Fields
+        {/* Desktop / phone. Pointless on a phone, which is already the phone view. */}
+        <div className="flex rounded-full bg-muted p-0.5 max-md:hidden" role="radiogroup" aria-label="Preview size">
+          {(
+            [
+              ["desktop", Monitor, "Desktop view"],
+              ["phone", Smartphone, "Phone view"],
+            ] as const
+          ).map(([value, Icon, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={device === value}
+              aria-label={label}
+              title={label}
+              onClick={() => setDevice(value)}
+              className={cn(
+                "flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors",
+                device === value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Icon className="size-3.5" />
+            </button>
+          ))}
+        </div>
+
+        <Button variant="outline" size="sm" onClick={() => setSeoOpen(true)}>
+          <Search className="size-3.5" />
+          SEO
         </Button>
-        <Button variant="ghost" size="sm" className="text-muted-foreground" asChild>
-          <a href={src.replace("?cms-edit=1", "")} target="_blank" rel="noreferrer">
-            <ExternalLink className="size-3.5" />
-            Open
-          </a>
-        </Button>
-        {!readOnly && pending > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground"
-            disabled={isDiscarding || isPublishing}
-            onClick={async () => {
-              await discard();
-              post({ type: "cms:refresh" });
-            }}
-          >
-            <Undo2 className="size-3.5" />
-            Discard
-          </Button>
-        )}
-        {/* ALWAYS rendered, disabled when there is nothing to do.
-            It used to appear only when something was pending, which meant the
-            one control the whole screen is built around was missing from a
-            clean page — and "where is the publish button?" is not a question a
-            publish button should ever provoke. Disabled-and-present says
-            "nothing to publish"; absent says "this app has no publish". */}
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label="Page options">
+              <Ellipsis className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60">
+            <DropdownMenuItem asChild>
+              <a href={src.replace("?cms-edit=1", "")} target="_blank" rel="noreferrer">
+                <ExternalLink className="size-3.5" />
+                Open on your website
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
+              <History className="size-3.5" />
+              Earlier versions
+            </DropdownMenuItem>
+            {!readOnly && live && !locked ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={isUnpublishing}
+                  onSelect={() => page?.id && unpublishPage(page.id)}
+                >
+                  <X className="size-3.5" />
+                  Take page off the website
+                </DropdownMenuItem>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
         {!readOnly && (
-          <Button
-            size="sm"
-            className="max-sm:ml-auto"
-            disabled={isPublishing || isDiscarding || saving > 0 || (live && pending === 0)}
-            onClick={async () => {
-              await publish();
-              post({ type: "cms:refresh" });
-            }}
-          >
-            {isPublishing ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <UploadCloud className="size-3.5" />
-            )}
-            {!live ? "Put it on the website" : pending > 0 ? "Publish changes" : "Published"}
-          </Button>
+          <div className="flex items-center gap-1.5 max-sm:ml-auto sm:border-l sm:border-foreground/10 sm:pl-3">
+            {pending > 0 ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground"
+                disabled={busy}
+                onClick={() => setDiscardOpen(true)}
+              >
+                <Undo2 className="size-3.5" />
+                Discard
+              </Button>
+            ) : null}
+            {/* Always there: disabled-and-present says "nothing to publish". */}
+            <Button
+              size="sm"
+              disabled={busy || (live && pending === 0)}
+              onClick={async () => {
+                await publish();
+                post({ type: "cms:refresh" });
+              }}
+            >
+              {isPublishing ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : live && pending === 0 ? (
+                <Check className="size-3.5" />
+              ) : (
+                <UploadCloud className="size-3.5" />
+              )}
+              {!live ? "Publish page" : pending > 0 ? "Publish changes" : "Published"}
+            </Button>
+          </div>
         )}
       </div>
 
       {/* ── the page ───────────────────────────────────────────────────── */}
       <div className="flex min-h-0 flex-1">
-        <div className="relative min-w-0 flex-1 bg-muted/30">
-          {!ready && !stalled && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center text-sm text-muted-foreground">
-              <Loader2 className="mr-2 size-4 animate-spin" /> Loading your website
-            </div>
+        <div
+          className={cn(
+            "relative min-w-0 flex-1 bg-muted/30",
+            device === "phone" && "flex justify-center overflow-hidden pt-4"
           )}
+        >
+          {!ready && !stalled && <CmsSiteLoading pageName={pageName} phone={device === "phone"} />}
           {!ready && stalled && (
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 px-8 text-center">
               <p className="text-sm font-medium">This page can't be edited in place yet</p>
@@ -354,12 +480,19 @@ export function CmsVisualEditor({
           <iframe
             ref={frame}
             src={src}
-            title={`${page?.name ?? slug} — live preview`}
+            title={`${pageName}, live preview`}
             onLoad={() => {
               hello();
               startStallTimer();
             }}
-            data-keep-light className={cn("size-full border-0 bg-white transition-opacity", !ready && "opacity-0")}
+            data-keep-light
+            className={cn(
+              "border-0 bg-white transition-[opacity,width] duration-300",
+              device === "phone"
+                ? "h-full w-[390px] max-w-full rounded-t-[28px] shadow-xl ring-1 ring-foreground/10"
+                : "size-full",
+              !ready && "opacity-0"
+            )}
           />
         </div>
       </div>
@@ -373,17 +506,132 @@ export function CmsVisualEditor({
         onClose={() => setImageTarget(null)}
         onPick={async (url) => {
           if (!imageTarget) return;
-          setSaving((n) => n + 1);
-          try {
-            await writeDraft({ path: imageTarget.path, value: url });
-            // Immediately, not on the debounce: the operator has just watched a
-            // dialog close and is looking at the picture they expect to change.
-            post({ type: "cms:refresh" });
-          } finally {
-            setSaving((n) => n - 1);
-          }
+          const path = imageTarget.path;
+          // Immediately, not on the debounce: the operator is looking at the picture.
+          await track(() => writeDraft({ path, value: url }), 0);
         }}
       />
+
+      <CmsSeoPanel
+        open={seoOpen}
+        onOpenChange={setSeoOpen}
+        slug={slug}
+        pageName={pageName}
+        pagePath={sitePath}
+        readOnly={readOnly}
+      />
+
+      <VersionHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} pageSlug={slug} />
+
+      <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {removing?.startsWith("table:faqs") ? "Remove this question?" : "Remove this review?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              It comes off your website straight away. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                const path = removing;
+                setRemoving(null);
+                if (path) void track(() => removeRow({ path }), 0);
+              }}
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Everything you changed since the last publish goes back to what is on your website now.
+              Reviews and questions are not affected, they were saved as you made them.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={async () => {
+                await discard();
+                post({ type: "cms:refresh" });
+              }}
+            >
+              Discard changes
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+  );
+}
+
+/** On or off the website. Home says it is always on. */
+function StatusChip({ live, locked }: { live: boolean; locked: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium",
+        live ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"
+      )}
+      title={locked && live ? "Your home page is always on your website" : undefined}
+    >
+      <span className={cn("size-1.5 rounded-full", live ? "bg-success" : "border border-muted-foreground/50")} />
+      {live ? "On your website" : "Not on your website"}
+    </span>
+  );
+}
+
+/**
+ * Where the operator's changes are. There is no Save button (typing is the
+ * save), so this chip is how they know their words are safe, and whether the
+ * website already has them.
+ */
+function ChangesChip({
+  saving,
+  pending,
+  live,
+  ready,
+}: {
+  saving: boolean;
+  pending: number;
+  live: boolean;
+  ready: boolean;
+}) {
+  if (saving) {
+    return (
+      <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-muted px-2.5 text-[11.5px] text-muted-foreground">
+        <Loader2 className="size-3 animate-spin" />
+        Saving
+      </span>
+    );
+  }
+  if (pending > 0) {
+    return (
+      <span
+        className="inline-flex h-6 items-center gap-1.5 rounded-full bg-warning/10 px-2.5 text-[11.5px] font-medium text-warning"
+        title="Saved, but not on your website until you publish"
+      >
+        <span className="size-1.5 rounded-full bg-warning" />
+        Unpublished changes
+        <span className="rounded-full bg-warning/15 px-1.5 tabular-nums">{pending}</span>
+      </span>
+    );
+  }
+  if (!ready) return null;
+  return (
+    <span className="inline-flex h-6 items-center px-1 text-[11.5px] text-muted-foreground">
+      {live ? "Up to date. Click any text to edit it" : "Click any text to edit it"}
+    </span>
   );
 }

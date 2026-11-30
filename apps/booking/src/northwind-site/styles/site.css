@@ -457,6 +457,88 @@
   outline-color: var(--brand-progress-bar);
 }
 
+/* The other handles: hide/show, add, remove, link, car. Only images keep a
+   dashed outline all the time; the rest stay quiet until the pointer is over
+   their element, so a page full of controls still reads as the page. */
+.cms-pill-group {
+  pointer-events: auto;
+  position: absolute;
+  display: flex;
+  gap: 4px;
+  white-space: nowrap;
+}
+.cms-pill-group .cms-image-btn {
+  position: static;
+}
+.cms-frame-hide,
+.cms-frame-list,
+.cms-frame-item,
+.cms-frame-link,
+.cms-frame-car,
+.cms-frame-cycle {
+  outline-color: transparent;
+}
+.cms-frame-hide .cms-pill-group,
+.cms-frame-item .cms-pill-group,
+.cms-frame-link .cms-pill-group,
+.cms-frame-car .cms-pill-group,
+.cms-frame-cycle .cms-pill-group,
+.cms-frame-list .cms-pill-group {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.cms-image-frame.is-hover > .cms-pill-group,
+.cms-pill-group:hover {
+  opacity: 1;
+}
+.cms-frame-item.is-hover,
+.cms-frame-car.is-hover,
+.cms-frame-cycle.is-hover,
+.cms-frame-link.is-hover {
+  outline-color: color-mix(in srgb, var(--brand-progress-bar) 45%, transparent);
+}
+.cms-frame-hide.is-hover {
+  outline-color: color-mix(in srgb, var(--brand-progress-bar) 25%, transparent);
+  outline-offset: -2px;
+}
+/* Touch screens have no hover: show the controls all the time. */
+@media (hover: none) {
+  .cms-pill-group {
+    opacity: 1 !important;
+  }
+}
+.cms-pill-soft {
+  background: #fff !important;
+  color: #111 !important;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.08) !important;
+}
+.cms-pill-danger {
+  background: #dc2626 !important;
+}
+
+/* Hidden in edit mode: still on the page so it can be shown again, but faded
+   and labelled. On the public site a hidden part is not rendered at all. */
+.cms-edit-mode [data-cms-hidden="true"] {
+  position: relative;
+  opacity: 0.38;
+  filter: grayscale(0.6);
+}
+.cms-edit-mode [data-cms-hidden="true"]::after {
+  content: "Hidden from your website";
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #111;
+  color: #fff;
+  font: 600 11px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+}
+
 /* ─────────────────────────────────────────────────────────────────────────
    Customer portal v2 (served at /portal) — the operator portal v2's design language
    (apps/portal/src/styles/v2-theme.css), scoped to `.pv2` so nothing else on

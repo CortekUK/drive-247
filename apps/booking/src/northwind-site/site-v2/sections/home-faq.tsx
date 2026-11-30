@@ -1,7 +1,8 @@
 
-import { cmsSection } from '@nw/lib/cms/editable';
+import { Editable, cmsHide, cmsSection } from '@nw/lib/cms/editable';
 import { loadFaqs } from '@nw/lib/cms/server';
 import { cn } from '@nw/lib/utils';
+import { shows, type HomeContent } from '@nw/site-v2/home-content';
 import { SITE_WIDE } from '@nw/site-v2/kit';
 import { HomeFaqList } from '@nw/site-v2/sections/home-faq-list';
 
@@ -10,9 +11,9 @@ import { HomeFaqList } from '@nw/site-v2/sections/home-faq-list';
  * answers (rows in `faqs`, each still editable in place), then the ones every
  * renter on this site can be answered truthfully (`HomeFaqList`).
  *
- * The heading is the design's, like the rest of the home page; the other
- * pages keep the CMS-driven `FaqSection`. Because the site's own answers are
- * always there, the section always shows.
+ * The heading, the line under it and the site's own answers are the
+ * operator's to edit in place (`home / faq_header`); each built-in answer can
+ * also be hidden. Their own questions can be added and removed here too.
  *
  * One centred column at every size, so it reads the same with one question
  * or twenty. Behind it, two pairs of loose ribbon lines (`Ribbons`).
@@ -73,11 +74,18 @@ function Ribbons() {
   );
 }
 
-export async function HomeFaq() {
+export async function HomeFaq({ content }: { content: HomeContent }) {
+  const { faq, editing } = content;
+  if (!shows(faq, editing)) return null;
   const seed = await loadFaqs();
 
   return (
-    <section id="faq" aria-labelledby="faq-title" className={cn(SITE_WIDE, 'nw-quick relative isolate pt-20 md:pt-28')}>
+    <section
+      id="faq"
+      aria-labelledby="faq-title"
+      {...cmsHide('home.faq_header.hidden', faq.hidden)}
+      className={cn(SITE_WIDE, 'nw-quick relative isolate pt-20 md:pt-28')}
+    >
       <Ribbons />
       <div {...cmsSection('home.faq_header', 'FAQ')} className="mx-auto max-w-[760px]">
         <div data-reveal className="text-center">
@@ -85,15 +93,15 @@ export async function HomeFaq() {
             id="faq-title"
             className="text-[32px] font-extrabold leading-[1.05] tracking-[-0.045em] text-pv-fg [text-wrap:balance] sm:text-[42px] lg:text-[48px]"
           >
-            Good to know before you book
+            <Editable path="home.faq_header.title">{faq.title}</Editable>
           </h2>
           <p className="mt-3 text-[15px] leading-relaxed text-pv-muted-fg md:text-[17px]">
-            Quick answers about booking, paying and collecting your car.
+            <Editable path="home.faq_header.subtitle">{faq.subtitle}</Editable>
           </p>
         </div>
 
         <div className="mt-10">
-          <HomeFaqList seed={seed} />
+          <HomeFaqList seed={seed} site={faq.site} editing={editing} />
         </div>
       </div>
     </section>

@@ -1,6 +1,6 @@
 import { Star } from 'lucide-react-nw';
 
-import { Editable } from '@nw/lib/cms/editable';
+import { Editable, cmsCycle } from '@nw/lib/cms/editable';
 import { cn } from '@nw/lib/utils';
 import { CARD } from '@nw/site-v2/kit';
 
@@ -27,7 +27,11 @@ export function TestimonialCard({ quote, author, rowId, stars, source, className
 
   return (
     <article className={cn(CARD, 'flex h-full flex-col gap-4 p-5 md:p-6', className)}>
-      {rating > 0 ? <Stars value={rating} /> : null}
+      {rating > 0 ? (
+        <div className="self-start" {...(rowId ? cmsCycle(`table:testimonials.${rowId}.stars`, rating, [5, 4, 3, 2, 1], 'Stars') : {})}>
+          <Stars value={rating} />
+        </div>
+      ) : null}
       <p className="flex-1 text-[15px] leading-relaxed text-pv-fg">
         {rowId ? <Editable path={`table:testimonials.${rowId}.review`}>{quote}</Editable> : quote}
       </p>
@@ -42,7 +46,15 @@ export function TestimonialCard({ quote, author, rowId, stars, source, className
           <p className="truncate text-[14px] font-semibold text-pv-fg">
             {rowId ? <Editable path={`table:testimonials.${rowId}.author`}>{author}</Editable> : author}
           </p>
-          {meta ? <p className="truncate text-xs text-pv-muted-fg">{meta}</p> : null}
+          {rowId ? (
+            <p className="truncate text-xs text-pv-muted-fg">
+              <Editable path={`table:testimonials.${rowId}.company_name`} placeholder="Where it came from (optional)">
+                {meta}
+              </Editable>
+            </p>
+          ) : meta ? (
+            <p className="truncate text-xs text-pv-muted-fg">{meta}</p>
+          ) : null}
         </div>
       </div>
     </article>

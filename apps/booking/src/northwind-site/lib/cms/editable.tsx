@@ -98,3 +98,86 @@ export function cmsSection(id: string, label: string) {
 export function cmsImage(path: string, value: string) {
   return { "data-cms-image": path, "data-cms-image-src": value } as const;
 }
+
+/*
+ * The controls below are drawn by the overlay in edit mode only. On the public
+ * site they are plain data attributes nobody reads.
+ */
+
+/**
+ * A "Hide" / "Show" handle. `path` names a boolean field; the overlay writes
+ * the opposite of `hidden` to it. Used on whole sections and on single items
+ * (a number, a built-in question).
+ */
+export function cmsHide(path: string, hidden: boolean, label = "section", corner?: "tl" | "tr" | "bottom") {
+  return {
+    "data-cms-hide": path,
+    "data-cms-hidden": hidden ? "true" : "false",
+    "data-cms-hide-label": label,
+    ...(corner ? { "data-cms-corner": corner } : {}),
+  } as const;
+}
+
+/**
+ * A list the operator can add to and remove from.
+ *
+ * For a list stored in a section (`home.home_cta.trust_points`) `value` is the
+ * WHOLE list as the page shows it, defaults included, and `template` is one new
+ * row. The overlay builds the new list and writes it in one go, so the portal
+ * never has to guess which defaults sat under a list it has not stored yet.
+ *
+ * For table rows (`table:testimonials`) there is no value: the portal inserts
+ * or deletes the row itself.
+ */
+export function cmsList(path: string, noun: string, value?: unknown, template?: unknown) {
+  return {
+    "data-cms-list": path,
+    "data-cms-list-noun": noun,
+    ...(value === undefined ? {} : { "data-cms-list-value": JSON.stringify(value) }),
+    ...(template === undefined ? {} : { "data-cms-list-template": JSON.stringify(template) }),
+  } as const;
+}
+
+/**
+ * One row of a `cmsList`: draws a remove handle. `key` is the row's index in a
+ * stored list, or the row id for a table (`table:testimonials.<id>`).
+ */
+export function cmsItem(key: string | number, corner?: "tl" | "tr" | "bottom") {
+  return { "data-cms-item": String(key), ...(corner ? { "data-cms-corner": corner } : {}) } as const;
+}
+
+/**
+ * A row of cars the operator can reorder and hide. `path` is the section that
+ * stores `car_order` (car ids, first to last) and `hidden_cars` (car ids). `order` is
+ * every car in the row as it is shown now, hidden ones included.
+ */
+export function cmsCars(path: string, order: string[], hidden: string[]) {
+  return {
+    "data-cms-cars": path,
+    "data-cms-cars-order": JSON.stringify(order),
+    "data-cms-cars-hidden": JSON.stringify(hidden),
+  } as const;
+}
+
+/** One car in a `cmsCars` row. */
+export function cmsCar(id: string) {
+  return { "data-cms-car": id } as const;
+}
+
+/**
+ * A value picked from a short list by pressing a handle that steps through it
+ * (a review's stars). `label` names it on the handle: "Stars: 4".
+ */
+export function cmsCycle(path: string, value: string | number, options: readonly (string | number)[], label: string) {
+  return {
+    "data-cms-cycle": path,
+    "data-cms-cycle-value": String(value),
+    "data-cms-cycle-options": JSON.stringify(options),
+    "data-cms-cycle-label": label,
+  } as const;
+}
+
+/** A link whose target the operator can change: `path` names the stored href. */
+export function cmsLink(path: string, href: string) {
+  return { "data-cms-link": path, "data-cms-link-href": href } as const;
+}

@@ -18,11 +18,20 @@ import { Plus } from 'lucide-react-nw';
 
 import { Skeleton } from '@nw/components/ui/skeleton';
 import { useFaqs } from '@nw/hooks/use-faqs';
-import { Editable } from '@nw/lib/cms/editable';
+import { Editable, cmsHide, cmsItem, cmsList } from '@nw/lib/cms/editable';
 import type { FaqItem } from '@nw/lib/cms/types';
 import { cn } from '@nw/lib/utils';
+import type { SiteFaqOverride } from '@nw/site-v2/home-content';
 
-export type Question = { id: string; question: string; answer: string; own: boolean; topic?: RegExp };
+export type Question = {
+  id: string;
+  question: string;
+  answer: string;
+  own: boolean;
+  topic?: RegExp;
+  /** A built-in answer the operator hid; only ever kept in the editor. */
+  hidden?: boolean;
+};
 
 /** Also Template 2's (template-2/questions.tsx): one list of the site's own answers. */
 export const HOW_IT_WORKS: (Omit<Question, 'own'> & { topic: RegExp })[] = [
@@ -71,7 +80,16 @@ export const HOW_IT_WORKS: (Omit<Question, 'own'> & { topic: RegExp })[] = [
 /** "1. How old…" → "How old…": the row numbers itself. */
 export const unnumbered = (text: string) => text.replace(/^\s*\d+[.)]\s*/, '');
 
-export function HomeFaqList({ seed }: { seed: FaqItem[] | null }) {
+export function HomeFaqList({
+  seed,
+  site = {},
+  editing = false,
+}: {
+  seed: FaqItem[] | null;
+  /** The operator's edits to the built-in answers, by id. */
+  site?: Record<string, SiteFaqOverride>;
+  editing?: boolean;
+}) {
   const { faqs, isLoading } = useFaqs(seed);
 
   if (isLoading) {
@@ -85,19 +103,37 @@ export function HomeFaqList({ seed }: { seed: FaqItem[] | null }) {
   }
 
   const own: Question[] = faqs.map((faq) => ({ ...faq, own: true }));
-  const ours: Question[] = HOW_IT_WORKS.filter(({ topic }) => !faqs.some((faq) => topic.test(faq.question))).map(
-    (item) => ({ ...item, own: false }),
-  );
+  const ours: Question[] = HOW_IT_WORKS.filter(({ topic }) => !faqs.some((faq) => topic.test(faq.question)))
+    .map((item) => {
+      const edit = site[item.id];
+      return {
+        ...item,
+        question: edit?.question?.trim() || item.question,
+        answer: edit?.answer?.trim() || item.answer,
+        hidden: edit?.hidden === true,
+        own: false,
+      };
+    })
+    .filter((item) => editing || !item.hidden);
   const questions = [...own, ...ours];
   // Open the first question with a real answer, not one the operator left half-written.
   const opened = questions.find((item) => item.answer.trim().length >= 40)?.id ?? questions[0]?.id;
 
   return (
-    <AccordionPrimitive.Root type="single" collapsible defaultValue={opened} data-reveal-group className="space-y-2.5">
+    <AccordionPrimitive.Root
+      type="single"
+      collapsible
+      defaultValue={opened}
+      data-reveal-group
+      {...(editing ? cmsList('table:faqs', 'question') : {})}
+      className={cn('space-y-2.5', editing && 'pb-6')}
+    >
       {questions.map((item, index) => (
         <AccordionPrimitive.Item
           key={item.id}
           value={item.id}
+          {...(editing && item.own ? cmsItem(item.id, 'bottom') : {})}
+          {...(editing && !item.own ? cmsHide(`home.faq_header.site.${item.id}.hidden`, item.hidden === true, 'answer', 'bottom') : {})}
           className={cn(
             'group/q rounded-2xl border transition-colors duration-200 ease-out motion-reduce:transition-none',
             'border-transparent bg-pv-tint/60 hover:bg-pv-tint',
@@ -116,7 +152,7 @@ export function HomeFaqList({ seed }: { seed: FaqItem[] | null }) {
                 {item.own ? (
                   <Editable path={`table:faqs.${item.id}.question`}>{unnumbered(item.question)}</Editable>
                 ) : (
-                  item.question
+                  <Editable path={`home.faq_header.site.${item.id}.question`}>{item.question}</Editable>
                 )}
               </span>
               {/* + turns into × as the answer opens. */}
@@ -137,7 +173,11 @@ export function HomeFaqList({ seed }: { seed: FaqItem[] | null }) {
           </AccordionPrimitive.Header>
           <AccordionPrimitive.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=closed]:ease-in data-[state=open]:animate-accordion-down data-[state=open]:ease-out motion-reduce:animate-none">
             <div className="pb-5 pl-[calc(14px+28px+14px)] pr-14 text-[14.5px] leading-relaxed text-pv-muted-fg sm:pl-[calc(16px+28px+16px)] sm:pr-16">
-              {item.own ? <Editable path={`table:faqs.${item.id}.answer`}>{item.answer}</Editable> : item.answer}
+              {item.own ? (
+                <Editable path={`table:faqs.${item.id}.answer`}>{item.answer}</Editable>
+              ) : (
+                <Editable path={`home.faq_header.site.${item.id}.answer`}>{item.answer}</Editable>
+              )}
             </div>
           </AccordionPrimitive.Content>
         </AccordionPrimitive.Item>

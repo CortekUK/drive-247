@@ -50,7 +50,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui-v2/button";
 import { Switch } from "@/components/ui-v2/switch";
 import { Skeleton } from "@/components/ui-v2/skeleton";
-import { useCMSPage, useCMSPages } from "@/hooks/use-cms-pages";
+import { LOCKED_PUBLISHED_SLUG, useCMSPage, useCMSPages } from "@/hooks/use-cms-pages";
 import { useCMSMedia } from "@/hooks/use-cms-media";
 import { useCmsSectionWrite } from "@/hooks/use-cms-section-write";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
@@ -347,6 +347,7 @@ function CmsFieldEditor({
             siteUrl={siteUrl}
             busy={isPublishing || isUnpublishing}
             onHistory={() => setHistoryOpen(true)}
+            canTakeOffline={slug !== LOCKED_PUBLISHED_SLUG}
             onTakeOffline={() => page?.id && unpublishPage(page.id)}
           />
         </div>
@@ -406,7 +407,9 @@ function PageStatus({
   busy,
   onHistory,
   onTakeOffline,
+  canTakeOffline = true,
 }: {
+  canTakeOffline?: boolean;
   live: boolean;
   saveState: "idle" | "saving" | "saved" | "error";
   readOnly: boolean;
@@ -487,7 +490,7 @@ function PageStatus({
                 <History className="size-3.5 text-muted-foreground" />
                 Earlier versions
               </button>
-              {live && !readOnly && (
+              {live && !readOnly && canTakeOffline && (
                 <button
                   type="button"
                   disabled={busy}
