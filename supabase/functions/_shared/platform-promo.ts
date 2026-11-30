@@ -22,16 +22,53 @@ import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
 import { getSubscriptionStripeClientForAccount, type SubscriptionAccount } from "./subscription-stripe.ts";
 import { siteBaseUrl } from "./subscription-link.ts";
 import {
+  carryOverMonths,
+  countsAsNewCompany,
+  couponMonthsForPaidBills,
+  newCompanyStatus,
+  referralStanding,
+  type NewCompany,
+  type ReferralStanding,
+} from "./platform-promo-money.ts";
+
+/**
+ * Was this company "new again" when its latest subscription started? Judged
+ * from the subscriptions it had BEFORE that one, at that start (used once the
+ * new subscription exists, when it no longer looks new itself).
+ */
+export async function wasNewAgainAtLatestStart(supabase: any, tenantId: string): Promise<boolean> {
+  const { data: subs, error } = await supabase
+    .from("tenant_subscriptions")
+    .select("status, ended_at, canceled_at, current_period_end, created_at")
+    .eq("tenant_id", tenantId);
+  if (error) throw new Error(`Subscription history unavailable: ${error.message}`);
+  const rows = (subs ?? []) as Array<{ status: string; ended_at: string | null; canceled_at: string | null; current_period_end: string | null; created_at: string }>;
+  const starts = rows.map(r => Date.parse(r.created_at)).filter(Number.isFinite);
+  if (starts.length < 2) return false;
+  const latestStart = Math.max(...starts);
+  const before = rows.filter(r => Date.parse(r.created_at) < latestStart);
+  return newCompanyStatus(before, latestStart) === "new_again";
+}
+
+/** Is this company new, new again (back after 3+ months), still live, or back too soon? */
+export async function newCompanyStanding(supabase: any, tenantId: string): Promise<NewCompany> {
+  const { data: subs, error } = await supabase
+    .from("tenant_subscriptions")
+    .select("status, ended_at, canceled_at, current_period_end")
+    .eq("tenant_id", tenantId);
+  if (error) throw new Error(`Subscription history unavailable: ${error.message}`);
+  return newCompanyStatus(subs ?? [], Date.now());
+}
+import {
   brandPrefixFrom,
-  deferredCouponMonths,
   discountText,
   durationText,
   effectiveTiers,
   isLiveSubscriptionStatus,
+  isTierCouponId,
   LIVE_SUBSCRIPTION_STATUSES,
   normalizePromoCode,
   planTierDiscounts,
-  promoVariant,
   referralCodeCandidate,
   resolveTier,
   tierCouponId,
@@ -133,7 +170,67 @@ export async function loadEffectiveTiers(supabase: any, tenantId: string): Promi
 export type CodeRejection =
   | "not_found" | "expired" | "maxed_out" | "inactive" | "plan_not_eligible"
   | "programme_disabled" | "owner_disabled" | "self_referral" | "not_new_operator"
-  | "already_referred";
+  | "already_referred" | "campaign_applied";
+
+// ───────────────────────────────────────── feat-002 · campaigns (site offers) ──
+
+export interface SiteOfferRow {
+  id: string;
+  name: string;
+  promo_code: string;
+  starts_at: string;
+  ends_at: string;
+  banner_text: string;
+  headline: string;
+  fine_print: string;
+  leave_offer_code: string | null;
+  status: "draft" | "scheduled" | "stopped";
+  stopped_at: string | null;
+}
+export const SITE_OFFER_COLUMNS =
+  "id, name, promo_code, starts_at, ends_at, banner_text, headline, fine_print, leave_offer_code, status, stopped_at";
+
+/** The campaign running at `nowMs`, if any (one at a time; the database refuses overlaps). */
+export async function loadRunningSiteOffer(supabase: any, nowMs = Date.now()): Promise<SiteOfferRow | null> {
+  const now = new Date(nowMs).toISOString();
+  const { data, error } = await supabase
+    .from("platform_site_offers")
+    .select(SITE_OFFER_COLUMNS)
+    .eq("status", "scheduled")
+    .lte("starts_at", now)
+    .gt("ends_at", now)
+    .order("starts_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    // The table may not exist yet on a project the migration has not reached:
+    // behave exactly as "no campaign" rather than break signup.
+    console.warn(`[platform-promo] site offers unavailable: ${error.message}`);
+    return null;
+  }
+  return (data as SiteOfferRow) ?? null;
+}
+
+/**
+ * Hold one use of a LIMITED code for this signup (suspicion 1). True when the
+ * code has no limit, or a use fits under it. See hold_platform_promo_use().
+ */
+export async function holdLimitedCodeUse(supabase: any, code: PromoCodeRow, authUserId: string): Promise<boolean> {
+  if (code.max_redemptions == null) return true;
+  const { data, error } = await supabase.rpc("hold_platform_promo_use", {
+    p_code: code.code, p_kind: code.kind, p_user: authUserId, p_max: code.max_redemptions, p_hold_minutes: 120,
+  });
+  if (error) throw new Error(`Could not hold the code: ${error.message}`);
+  return data === true;
+}
+
+/** Tie a hold to the subscription it became, so a recorded redemption is not counted twice. */
+export async function attachHoldSubscription(supabase: any, code: PromoCodeRow, authUserId: string, subscriptionId: string) {
+  if (code.max_redemptions == null) return;
+  await supabase.from("platform_promo_holds")
+    .update({ stripe_subscription_id: subscriptionId })
+    .eq("code", code.code).eq("kind", code.kind).eq("auth_user_id", authUserId);
+}
 
 /** The active version of a code, or why there isn't one. */
 export async function findCode(
@@ -222,19 +319,18 @@ export async function checkCodeUsable(
   if (tenantId) {
     if (code.kind === "referral" && code.owner_tenant_id === tenantId) return { ok: false, reason: "self_referral" };
 
-    // New operators only: anyone who has ever held a real subscription is not
-    // new. 'incomplete' / 'incomplete_expired' are the residue of a declined
-    // card, not a subscription, and must not lock a first-time payer out.
-    const { data: subs, error } = await supabase
-      .from("tenant_subscriptions")
-      .select("status")
-      .eq("tenant_id", tenantId);
-    if (error) throw new Error(`Subscription history unavailable: ${error.message}`);
-    const everSubscribed = ((subs ?? []) as Array<{ status: string }>)
-      .some(s => !["incomplete", "incomplete_expired"].includes(s.status));
-    if (everSubscribed) return { ok: false, reason: "not_new_operator" };
+    // New operators only. Ghulam, 29 Nov 2026: a company that comes back 3
+    // months or more after its last subscription ended is new again, and a
+    // referral applies to it (newCompanyStatus in platform-promo-money.ts).
+    // 'incomplete' / 'incomplete_expired' are a declined card's residue, not a
+    // subscription, and never lock a first-time payer out.
+    const standing = await newCompanyStanding(supabase, tenantId);
+    if (!countsAsNewCompany(standing)) return { ok: false, reason: "not_new_operator" };
 
-    if (code.kind === "referral") {
+    // A company new again may be referred again: its old referral is closed
+    // when the new one is recorded (recordReferral), so it only ever counts
+    // for one referrer.
+    if (code.kind === "referral" && standing !== "new_again") {
       const { data: existing } = await supabase
         .from("referrals")
         .select("id")
@@ -323,6 +419,83 @@ export function discountRefsOf(sub: Stripe.Subscription): SubscriptionDiscountRe
   return refs;
 }
 
+/**
+ * feat-002 (suspicion 3): after a plan change, move a running promo / referral
+ * discount onto the new plan's product for the bills that are left.
+ *
+ * A code's coupon is limited to one plan's product (so it never touches the $1
+ * check or e-sign usage). Each plan has its own product, so after a change the
+ * old coupon stays on the subscription but takes nothing off. This mints the
+ * same code's terms for the new product, running exactly as many bills as were
+ * left, and swaps it in place: the other discounts keep their order, and a
+ * referral tier reward stays last (the engine re-mints the tier for the new
+ * product on its next run). Idempotent: a second call finds nothing to move.
+ */
+export async function carryPromoToNewProduct(
+  supabase: any,
+  stripe: Stripe,
+  subscriptionId: string,
+  newProductId: string,
+  where: { account: SubscriptionAccount; mode: StripeMode },
+): Promise<{ moved: boolean; bills: number }> {
+  const sub = await stripe.subscriptions.retrieve(subscriptionId, { expand: ["discounts"] });
+  const expanded = (((sub as any).discounts ?? []) as Array<any>).filter(d => typeof d === "object" && d?.coupon);
+  const refs = discountRefsOf(sub);
+  const candidates = expanded.filter(d => !isTierCouponId(d.coupon.id));
+  if (candidates.length === 0) return { moved: false, bills: 0 };
+
+  const { data: mirrors } = await supabase.from("platform_promo_code_stripe")
+    .select("promo_code_id, stripe_coupon_id, stripe_product_id")
+    .in("stripe_coupon_id", candidates.map(d => d.coupon.id));
+  const hit = ((mirrors ?? []) as Array<{ promo_code_id: string; stripe_coupon_id: string; stripe_product_id: string }>)
+    .find(m => m.stripe_product_id !== newProductId);
+  if (!hit) return { moved: false, bills: 0 };
+  const old = candidates.find(d => d.coupon.id === hit.stripe_coupon_id)!;
+
+  const { data: codeData } = await supabase.from("platform_promo_codes").select(PROMO_CODE_COLUMNS).eq("id", hit.promo_code_id).maybeSingle();
+  if (!codeData) return { moved: false, bills: 0 };
+  const code = toCodeRow(codeData);
+
+  const nowMs = Date.now();
+  const nextBillMs = ((sub as any).current_period_end ?? (sub as any).items?.data?.[0]?.current_period_end ?? 0) * 1000;
+  let couponParams: Stripe.CouponCreateParams;
+  let bills = 0;
+  if (old.end == null) {
+    // A "forever" code: forever on the new plan too.
+    couponParams = { duration: "forever" } as Stripe.CouponCreateParams;
+    bills = -1;
+  } else {
+    const r = carryOverMonths(nowMs, nextBillMs, old.end * 1000);
+    if (r.bills === 0) return { moved: false, bills: 0 };
+    couponParams = { duration: "repeating", duration_in_months: r.months } as Stripe.CouponCreateParams;
+    bills = r.bills;
+  }
+  const coupon = await stripe.coupons.create({
+    ...(code.discount_type === "percent"
+      ? { percent_off: code.discount_value }
+      : { amount_off: Math.round(code.discount_value * 100), currency: (code.currency || "usd").toLowerCase() }),
+    ...couponParams,
+    applies_to: { products: [newProductId] },
+    name: codeCouponName(code, null),
+    metadata: { d247_promo_code_id: code.id, d247_code: code.code, d247_kind: code.kind, d247_variant: "plan_change", d247_carried_from: old.coupon.id },
+  }, { idempotencyKey: `d247-pc-carry-${old.id}-${newProductId}` });
+
+  await supabase.from("platform_promo_code_stripe").insert({
+    promo_code_id: code.id,
+    stripe_account: where.account,
+    stripe_mode: where.mode,
+    variant: `carry_${old.id}`,
+    stripe_product_id: newProductId,
+    stripe_coupon_id: coupon.id,
+  }).then(() => {}, () => {});
+
+  // Same order; the old promo discount replaced in its own place.
+  const discounts = refs.map(r => (r.discountId === old.id ? { coupon: coupon.id } : { discount: r.discountId }));
+  await stripe.subscriptions.update(subscriptionId, { discounts } as never);
+  await logReferralEvent(supabase, { eventType: "promo_carried_to_new_plan", payload: { code: code.code, subscription: subscriptionId, bills } });
+  return { moved: true, bills };
+}
+
 /** Invoice label for a code's coupon: "Invited by Sunset Rentals: 20% off", "LAUNCH50: 50% off". */
 function codeCouponName(code: PromoCodeRow, ownerName: string | null): string {
   const off = discountText(code.discount_type, code.discount_value, code.currency);
@@ -343,10 +516,17 @@ export async function ensureCodeCoupon(
   supabase: any,
   stripe: Stripe,
   code: PromoCodeRow,
-  ctx: { account: SubscriptionAccount; mode: StripeMode; productId: string; trialDays: number },
+  ctx: { account: SubscriptionAccount; mode: StripeMode; productId: string; trialDays: number; signupMs?: number },
 ): Promise<{ couponId: string; variant: string }> {
   const stretches = code.duration !== "forever" && ctx.trialDays > 0;
-  const variant = stretches ? promoVariant(ctx.trialDays) : "standard";
+  // feat-002 (suspicion 2): extra months are counted on the calendar from the
+  // signup moment, so "3 months" is 3 PAID bills for any trial length. The old
+  // floor(trial / 30) rule gave a 30-day trial from 1 Dec a 4th discounted bill.
+  const baseMonths = code.duration === "once" ? 1 : (code.duration_months ?? 1);
+  const stretchedMonths = stretches
+    ? couponMonthsForPaidBills(ctx.signupMs ?? Date.now(), ctx.trialDays, baseMonths)
+    : baseMonths;
+  const variant = stretches ? `deferred_${stretchedMonths - baseMonths}m` : "standard";
 
   const { data: existing, error: readError } = await supabase
     .from("platform_promo_code_stripe")
@@ -374,7 +554,7 @@ export async function ensureCodeCoupon(
       : { amount_off: Math.round(code.discount_value * 100), currency: (code.currency || "usd").toLowerCase() }),
     duration,
     ...(duration === "repeating"
-      ? { duration_in_months: stretches ? deferredCouponMonths(months, ctx.trialDays) : months }
+      ? { duration_in_months: stretches ? stretchedMonths : months }
       : {}),
     applies_to: { products: [ctx.productId] },
     name: codeCouponName(code, ownerName),
@@ -583,7 +763,7 @@ export async function attachReferral(
     return t?.company_name || t?.slug || "Unknown operator";
   };
 
-  const { data: inserted, error } = await supabase
+  const insertReferral = () => supabase
     .from("referrals")
     .insert({
       referrer_tenant_id: args.referrerTenantId,
@@ -600,6 +780,8 @@ export async function attachReferral(
     .select("id")
     .single();
 
+  let { data: inserted, error } = await insertReferral();
+
   if (error) {
     if ((error as { code?: string }).code !== "23505") throw new Error(`Could not record the referral: ${error.message}`);
     const { data: live } = await supabase
@@ -608,7 +790,27 @@ export async function attachReferral(
       .eq("referred_tenant_id", args.referredTenantId)
       .eq("status", "active")
       .maybeSingle();
-    return live?.id ?? null;
+    // Ghulam, 29 Nov 2026: a company back 3 months or more after its last
+    // subscription ended is new, and the new referral applies. Its old one is
+    // closed so it only ever counts for one referrer. Judged at the moment its
+    // current subscription started, from the subscriptions before it. A
+    // company back sooner keeps its first referral (nothing changes).
+    if (live?.id && args.source !== "manual" && await wasNewAgainAtLatestStart(supabase, args.referredTenantId)) {
+      await supabase
+        .from("referrals")
+        .update({
+          status: "void",
+          voided_at: new Date().toISOString(),
+          void_reason: "Came back 3 months or more after its subscription ended, so it counts as a new company (Ghulam, 29 Nov 2026).",
+        })
+        .eq("id", live.id)
+        .eq("status", "active");
+      await logReferralEvent(supabase, { referralId: live.id, eventType: "referral_voided_new_again", payload: { referred_tenant_id: args.referredTenantId } });
+      ({ data: inserted, error } = await insertReferral());
+      if (error) throw new Error(`Could not record the referral: ${error.message}`);
+    } else {
+      return live?.id ?? null;
+    }
   }
 
   await logReferralEvent(supabase, {
@@ -799,20 +1001,8 @@ export async function computeReferrerStanding(supabase: any, tenantId: string): 
   if (error) throw new Error(`Referrals unavailable: ${error.message}`);
   const referees = ((refs ?? []) as Array<{ referred_tenant_id: string }>).map(r => r.referred_tenant_id);
 
-  let activeReferrals = 0;
-  if (referees.length > 0) {
-    const { data: subs, error: subsError } = await supabase
-      .from("tenant_subscriptions")
-      .select("tenant_id, status")
-      .in("tenant_id", referees)
-      .in("status", LIVE_SUBSCRIPTION_STATUSES as string[]);
-    if (subsError) throw new Error(`Referee subscriptions unavailable: ${subsError.message}`);
-    activeReferrals = new Set(
-      ((subs ?? []) as Array<{ tenant_id: string; status: string }>)
-        .filter(s => isLiveSubscriptionStatus(s.status))
-        .map(s => s.tenant_id),
-    ).size;
-  }
+  const counted = await countedReferees(supabase, referees);
+  const activeReferrals = counted.size;
 
   const { tiers, custom } = await loadEffectiveTiers(supabase, tenantId);
   return {
@@ -822,6 +1012,46 @@ export async function computeReferrerStanding(supabase: any, tenantId: string): 
     tiers,
     customTiers: custom,
   };
+}
+
+/**
+ * feat-002 (suspicion 5, decided 27 Nov): the referred companies that COUNT
+ * right now: live past the trial (active / past_due) AND they have paid a bill
+ * on that subscription. A free trial alone never counts.
+ */
+export async function countedReferees(supabase: any, referees: string[]): Promise<Set<string>> {
+  const standings = await refereeStandings(supabase, referees);
+  return new Set([...standings].filter(([, s]) => s === "counted").map(([id]) => id));
+}
+
+/** Per referred company: counted, in its free trial (not counted yet), or not counted. */
+export async function refereeStandings(supabase: any, referees: string[]): Promise<Map<string, ReferralStanding>> {
+  const out = new Map<string, ReferralStanding>(referees.map(id => [id, "not_counted"]));
+  if (referees.length === 0) return out;
+  const { data: subs, error: subsError } = await supabase
+    .from("tenant_subscriptions")
+    .select("id, tenant_id, status")
+    .in("tenant_id", referees)
+    .in("status", LIVE_SUBSCRIPTION_STATUSES as string[]);
+  if (subsError) throw new Error(`Referee subscriptions unavailable: ${subsError.message}`);
+  const live = (subs ?? []) as Array<{ id: string; tenant_id: string; status: string }>;
+  if (live.length === 0) return out;
+  const { data: invoices, error: invError } = await supabase
+    .from("tenant_subscription_invoices")
+    .select("subscription_id, status, amount_paid, billing_reason")
+    .in("subscription_id", live.map(s => s.id))
+    .eq("status", "paid");
+  if (invError) throw new Error(`Referee invoices unavailable: ${invError.message}`);
+  const bySub = new Map<string, Array<{ status: string; amount_paid: number; billing_reason: string | null }>>();
+  for (const i of (invoices ?? []) as Array<{ subscription_id: string; status: string; amount_paid: number; billing_reason: string | null }>) {
+    bySub.set(i.subscription_id, [...(bySub.get(i.subscription_id) ?? []), i]);
+  }
+  const rank: Record<ReferralStanding, number> = { not_counted: 0, in_trial: 1, counted: 2 };
+  for (const s of live) {
+    const st = referralStanding(s.status, bySub.get(s.id) ?? []);
+    if (rank[st] > rank[out.get(s.tenant_id) ?? "not_counted"]) out.set(s.tenant_id, st);
+  }
+  return out;
 }
 
 /** The tenant's live subscription row, if any (the account on the row is the one billed). */

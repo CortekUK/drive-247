@@ -34,6 +34,9 @@ import { useAuditLog } from "@/hooks/use-audit-log";
 import { useResendCmdLink, type CmdChannel } from "@/hooks/use-cmd-verification";
 import { Button } from "@/components/ui-v2/button";
 import { StartVerificationDialog } from "@/components/customers/start-verification-dialog";
+import { VerifyDialogV2 } from "@/components/verification-v2/verify-dialog-v2";
+import { VerificationPanel } from "@/components/verification-v2/verification-panel";
+import { useV2 } from "@/lib/v2-context";
 import { currentBaseline } from "./derive";
 import {
   EmptyHint,
@@ -76,6 +79,8 @@ const CHANNEL_ICON: Record<string, ComponentType<{ className?: string }>> = {
 export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps & { drift: Drift[] }) {
   const [provider, setProvider] = useState<"ai" | "cmd">(c.cmd.present && !c.ai.extracted ? "cmd" : "ai");
   const [startOpen, setStartOpen] = useState(false);
+  // feat-003: Northwind sends checks through the new module (spec 03.7).
+  const verificationV2 = useV2("verification");
   const { logAction } = useAuditLog();
   const { tenant } = useTenant();
   const { toast } = useToast();
@@ -155,6 +160,19 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
         </button>
       </p>
 
+      {verificationV2 && (
+        <VerificationPanel
+          customerId={c.id}
+          customerName={c.identity.name}
+          canEdit={canEdit}
+        />
+      )}
+
+      {/* feat-003: with the new verification on, the old check only shows when this customer has an old result. */}
+      {(!verificationV2 || c.ai.state !== "none" || c.cmd.present) && (<>
+      {verificationV2 && (
+        <p className="pt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Earlier check (before the new verification)</p>
+      )}
       {stale && (
         <OutOfDateBanner
           title="This verdict was issued against details that have since changed"
@@ -340,7 +358,7 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
             </Section>
           )}
 
-          {canEdit && (
+          {canEdit && !verificationV2 && (
             <Section title="Actions">
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => setStartOpen(true)}>
@@ -447,12 +465,20 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
         </>
       )}
 
-      <StartVerificationDialog
-        open={startOpen}
-        onOpenChange={setStartOpen}
-        customerId={c.id}
-        customerName={c.identity.name}
-      />
+      </>)}
+
+      {verificationV2 ? (
+        startOpen && (
+          <VerifyDialogV2 open={startOpen} onOpenChange={setStartOpen} customerId={c.id} customerName={c.identity.name} />
+        )
+      ) : (
+        <StartVerificationDialog
+          open={startOpen}
+          onOpenChange={setStartOpen}
+          customerId={c.id}
+          customerName={c.identity.name}
+        />
+      )}
     </Panel>
   );
 }

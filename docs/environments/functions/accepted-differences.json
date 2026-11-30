@@ -7,6 +7,41 @@
       "reason": "The prod ref appears only inside a code comment that records when a column was checked. Nothing calls that address.",
       "added": "2026-11-23",
       "by": "Approved by Ghulam, 2026-11-24"
+    },
+    {
+      "check": "same_list",
+      "key": "eval-stripe-test-proxy",
+      "reason": "A staging-only helper for the money evals (feat-001, feat-002): it calls Stripe's test side with the key staging already holds. It refuses to run on the production project, so it is never deployed there.",
+      "added": "2026-11-30",
+      "by": "Added in the relay of 30 Nov 2026. Ghulam was told; his explicit approval is still to be recorded here."
+    },
+    {
+      "check": "same_lock",
+      "key": "eval-stripe-test-proxy",
+      "reason": "A staging-only helper for the money evals (feat-001, feat-002): it calls Stripe's test side with the key staging already holds. It refuses to run on the production project, so it is never deployed there.",
+      "added": "2026-11-30",
+      "by": "Added in the relay of 30 Nov 2026. Ghulam was told; his explicit approval is still to be recorded here."
+    },
+    {
+      "check": "same_code",
+      "key": "eval-stripe-test-proxy",
+      "reason": "A staging-only helper for the money evals (feat-001, feat-002): it calls Stripe's test side with the key staging already holds. It refuses to run on the production project, so it is never deployed there.",
+      "added": "2026-11-30",
+      "by": "Added in the relay of 30 Nov 2026. Ghulam was told; his explicit approval is still to be recorded here."
+    },
+    {
+      "check": "same_answer",
+      "key": "eval-stripe-test-proxy",
+      "reason": "A staging-only helper for the money evals (feat-001, feat-002): it calls Stripe's test side with the key staging already holds. It refuses to run on the production project, so it is never deployed there.",
+      "added": "2026-11-30",
+      "by": "Added in the relay of 30 Nov 2026. Ghulam was told; his explicit approval is still to be recorded here."
+    },
+    {
+      "check": "no_prod_pointers",
+      "key": "eval-stripe-test-proxy: prod address x2",
+      "reason": "A staging-only helper for the money evals (feat-001, feat-002): it calls Stripe's test side with the key staging already holds. It refuses to run on the production project, so it is never deployed there. The prod ref appears only as the value it compares against in order to refuse.",
+      "added": "2026-11-30",
+      "by": "Added in the relay of 30 Nov 2026. Ghulam was told; his explicit approval is still to be recorded here."
     }
   ]
 }

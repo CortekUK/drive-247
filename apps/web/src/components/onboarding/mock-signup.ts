@@ -48,6 +48,7 @@ import type { ProvisionMilestone } from "./onboarding-types";
 import { isSignupPlanId, SIGNUP_PLANS } from "@/lib/plans";
 import type { PromoOffer } from "@/lib/promo-offer";
 import { normalizeReferralCode, REFERRAL_COOKIE } from "@/lib/referral-cookie";
+import { currentOfferInBrowser } from "@/lib/campaign";
 
 const IS_DEV = process.env.NODE_ENV === "development";
 
@@ -535,7 +536,9 @@ export async function mockFunction(name: string, body: unknown): Promise<unknown
         email: String(b.email ?? "").trim().toLowerCase(),
         planId: b.planId,
         stage: "account_created",
-        requiresVerification: true,
+        // feat-001: as signup-begin now answers — no code screen, card next.
+        requiresVerification: false,
+        threeStep: true,
       };
     }
 
@@ -669,11 +672,26 @@ export async function mockFunction(name: string, body: unknown): Promise<unknown
 
       // A code arriving with the request: answered from the table, the way
       // signup-payment-intent-v2 answers — refused ones with PROMO_INVALID.
-      const code = typeof b.promoCode === "string" ? b.promoCode.toUpperCase() : null;
+      let code = typeof b.promoCode === "string" ? b.promoCode.toUpperCase() : null;
+      // feat-002: the running campaign, decided like the server does
+      // (chooseSignupCode): it applies itself, a carried referral is still
+      // credited, any other code is refused.
+      const current = await currentOfferInBrowser();
+      const campaign = current.campaign;
+      if (campaign) {
+        const carried = code ? MOCK_PROMO_CODES[code] : null;
+        if (code && code !== campaign.code && carried?.kind !== "referral") {
+          throw new MockFunctionError("PROMO_INVALID", "Promo code refused.", { reason: "campaign_applied" });
+        }
+        code = campaign.code;
+      }
       if (code && MOCK_REFUSED_CODES[code]) {
         throw new MockFunctionError("PROMO_INVALID", "Promo code refused.", { reason: MOCK_REFUSED_CODES[code] });
       }
-      const promo = code ? (MOCK_PROMO_CODES[code] ?? null) : null;
+      const base = code ? (MOCK_PROMO_CODES[code] ?? (campaign && code === campaign.code ? campaign.offer : null)) : null;
+      const promo: PromoOffer | null = base && campaign && code === campaign.code
+        ? { ...base, campaign: { name: campaign.name, headline: campaign.headline, finePrint: campaign.finePrint, bannerText: campaign.bannerText, endsAt: campaign.endsAt } }
+        : base;
 
       if (store && !store.paid) patchStore({ status: "payment_pending" });
       const terms = await planTerms(planId);
@@ -696,6 +714,21 @@ export async function mockFunction(name: string, body: unknown): Promise<unknown
         intentType: trial ? "setup" : "payment",
         trialDays,
         trialEndsAt: trial ? new Date(Date.now() + trialDays * 86_400_000).toISOString() : null,
+        // The money figures, the way signup-payment-intent-v2 sends them
+        // (feat-001 spec 08.12): the card step shows these.
+        bill: (() => {
+          const discounted = promo ? discountedCents(terms.amountCents, promo) : terms.amountCents;
+          const discountedBills = !promo ? 0 : promo.duration === "forever" ? null : promo.duration === "once" ? 1 : (promo.durationMonths ?? 1);
+          const first = discountedBills === 0 ? terms.amountCents : discounted;
+          return {
+            todayCents: trial ? 0 : first,
+            firstChargeAt: new Date(Date.now() + trialDays * 86_400_000).toISOString().slice(0, 10),
+            firstChargeCents: first,
+            discountedBills,
+            discountedBillCents: discounted,
+            fullPriceCents: terms.amountCents,
+          };
+        })(),
       };
     }
 

@@ -21,6 +21,7 @@ Everything Hamza has been asked to do on Drive247, in order. One file per task, 
 | Wed 25 Nov 2026 | Landing page QA (QA-1) | [2026-11-25-wednesday-landing-page-qa.md](2026-11-25-wednesday-landing-page-qa.md) | Done. Merged to `main` (PR #33). |
 | Thu 26 Nov 2026 | Round 1: account creation and the account | [2026-11-26-thursday-account-creation.md](2026-11-26-thursday-account-creation.md) | Given. In progress. |
 | Fri 27 Nov 2026 | Round 2: promo codes, campaigns and referrals | [2026-11-27-friday-promo-codes-campaigns-referrals.md](2026-11-27-friday-promo-codes-campaigns-referrals.md) | Brief written. Starts after round 1 is handed in. |
+| Mon 30 Nov 2026 | Promo codes: 2 statements not proved on merged staging (05.2, 05.4), and a clean-up fix | [2026-11-30-monday-promo-codes-two-failing-evals.md](2026-11-30-monday-promo-codes-two-failing-evals.md) | Owed. Merged to production on 30 Nov at 51/53; rerun after Black Friday ends on staging (1 Dec). |
 
 ## Decisions already made for his tasks
 

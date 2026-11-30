@@ -24,6 +24,9 @@ import {
   liveSubscriptionOf,
   loadEffectiveTiers,
   loadProgramSettings,
+  refereeStandings,
+  SITE_OFFER_COLUMNS,
+  type SiteOfferRow,
   logReferralEvent,
   planProductOfSubscription,
   PROMO_CODE_COLUMNS,
@@ -43,10 +46,12 @@ import {
   type PromoDiscountType,
   type PromoDuration,
 } from "../_shared/platform-promo-rules.ts";
+import { campaignState, overlappingCampaign } from "../_shared/platform-promo-money.ts";
 
 const SALES_ACTIONS = new Set([
   "list", "get_tenant_referral", "list_referrals", "leaderboard",
   "list_for_payment_link", "set_link_promo", "search_tenants",
+  "list_site_offers", "list_signup_plans",
 ]);
 
 type Actor = { id: string; isSuperAdmin: boolean; isSales: boolean };
@@ -357,11 +362,7 @@ Deno.serve(async (req) => {
           .from("referrals").select("id, referrer_tenant_id, referrer_name_snapshot, source, status, attributed_at")
           .eq("referred_tenant_id", tenantId).order("attributed_at", { ascending: false });
         const refereeIds = ((made ?? []) as Array<{ referred_tenant_id: string }>).map(r => r.referred_tenant_id);
-        const liveIds = new Set<string>();
-        if (refereeIds.length) {
-          const { data: subs } = await supabase.from("tenant_subscriptions").select("tenant_id, status").in("tenant_id", refereeIds);
-          for (const s of (subs ?? []) as Array<{ tenant_id: string; status: string }>) if (isLiveSubscriptionStatus(s.status)) liveIds.add(s.tenant_id);
-        }
+        const standings = await refereeStandings(supabase, refereeIds);
         const { data: savings } = await supabase.from("referral_savings").select("amount_off_cents").eq("tenant_id", tenantId);
         const settings = await loadProgramSettings(supabase);
         return jsonResponse({
@@ -372,7 +373,7 @@ Deno.serve(async (req) => {
           tiers: effective.tiers.map(t => ({ ...t, reward: tierRewardText(t) })),
           customTiers: effective.custom,
           state: state ?? null,
-          referralsMade: ((made ?? []) as Array<any>).map(r => ({ ...r, counts: r.status === "active" && liveIds.has(r.referred_tenant_id) })),
+          referralsMade: ((made ?? []) as Array<any>).map(r => ({ ...r, counts: r.status === "active" && standings.get(r.referred_tenant_id) === "counted", standing: standings.get(r.referred_tenant_id) ?? "not_counted" })),
           referredBy: received ?? [],
           savedCents: ((savings ?? []) as Array<{ amount_off_cents: number }>).reduce((a, s) => a + s.amount_off_cents, 0),
           programDefaults: {
@@ -473,16 +474,12 @@ Deno.serve(async (req) => {
         if (error) throw new Error(error.message);
         const rows = (data ?? []) as Array<any>;
         const referees = rows.map(r => r.referred_tenant_id);
-        const liveIds = new Set<string>();
-        if (referees.length) {
-          const { data: subs } = await supabase.from("tenant_subscriptions").select("tenant_id, status").in("tenant_id", referees);
-          for (const s of (subs ?? []) as Array<{ tenant_id: string; status: string }>) if (isLiveSubscriptionStatus(s.status)) liveIds.add(s.tenant_id);
-        }
+        const standings = await refereeStandings(supabase, referees);
         const search = typeof body.search === "string" ? body.search.trim().toLowerCase() : "";
         return jsonResponse({
           referrals: rows
             .filter(r => !search || `${r.referrer_name_snapshot} ${r.referred_name_snapshot}`.toLowerCase().includes(search))
-            .map(r => ({ ...r, counts: r.status === "active" && liveIds.has(r.referred_tenant_id) })),
+            .map(r => ({ ...r, counts: r.status === "active" && standings.get(r.referred_tenant_id) === "counted", standing: standings.get(r.referred_tenant_id) ?? "not_counted" })),
         });
       }
 
@@ -554,12 +551,126 @@ Deno.serve(async (req) => {
       }
 
       // ── programme ──────────────────────────────────────────────────────
+      // ── feat-002 · campaigns ("site offers" in code; see the migration) ──
+      case "list_site_offers": {
+        const { data, error } = await supabase.from("platform_site_offers")
+          .select(SITE_OFFER_COLUMNS).order("starts_at", { ascending: false }).limit(200);
+        if (error) throw new Error(error.message);
+        const offers = (data ?? []) as SiteOfferRow[];
+        const now = Date.now();
+        // Results: companies that signed up with the campaign's code while it ran.
+        const out = [];
+        for (const o of offers) {
+          const { data: versions } = await supabase.from("platform_promo_codes").select("id").eq("code", o.promo_code).eq("kind", "campaign");
+          const ids = ((versions ?? []) as Array<{ id: string }>).map(v => v.id);
+          let signups = 0;
+          if (ids.length) {
+            const end = o.stopped_at && Date.parse(o.stopped_at) < Date.parse(o.ends_at) ? o.stopped_at : o.ends_at;
+            const { count } = await supabase.from("promo_code_redemptions").select("id", { count: "exact", head: true })
+              .in("promo_code_id", ids).gte("redeemed_at", o.starts_at).lte("redeemed_at", end);
+            signups = count ?? 0;
+          }
+          out.push({ ...o, state: campaignState(o, now), signups });
+        }
+        return jsonResponse({ offers: out });
+      }
+
+      case "save_site_offer": {
+        const t = (body.offer ?? {}) as Record<string, unknown>;
+        const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+        const name = text(t.name, 120);
+        const headline = text(t.headline, 120);
+        const bannerText = text(t.bannerText, 160);
+        const finePrint = text(t.finePrint, 400);
+        const code = normalizePromoCode(t.promoCode);
+        const leaveCode = t.leaveOfferCode ? normalizePromoCode(t.leaveOfferCode) : null;
+        const startsAt = typeof t.startsAt === "string" ? Date.parse(t.startsAt) : NaN;
+        const endsAt = typeof t.endsAt === "string" ? Date.parse(t.endsAt) : NaN;
+        const status = t.status === "scheduled" ? "scheduled" : "draft";
+        if (!name) return fail("Give the campaign a name.");
+        if (!code) return fail("Pick the campaign's promo code.");
+        if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt)) return fail("Set the start and the end.");
+        if (endsAt <= startsAt) return fail("The end must be after the start.");
+        if (!bannerText || !headline || !finePrint) return fail("Write the banner line, the headline and the small print.");
+        if (t.leaveOfferCode && !leaveCode) return fail("The leave offer code is not a valid code.");
+
+        const found = await findCode(supabase, code);
+        if (!found.ok || found.code.kind !== "campaign") return fail(code + " is not an active promo code. Create it under Codes first.");
+        if (leaveCode) {
+          const lf = await findCode(supabase, leaveCode);
+          if (!lf.ok) return fail(leaveCode + " is not an active promo code.");
+        }
+
+        const id = typeof t.id === "string" ? t.id : null;
+        const payload = {
+          name, promo_code: code, headline, banner_text: bannerText, fine_print: finePrint,
+          leave_offer_code: leaveCode,
+          starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString(),
+          status, updated_at: new Date().toISOString(),
+        };
+        // One at a time: refuse an overlap in words (the database refuses it too).
+        if (status === "scheduled") {
+          const { data: others } = await supabase.from("platform_site_offers").select(SITE_OFFER_COLUMNS).eq("status", "scheduled");
+          const clash = overlappingCampaign(
+            { id: id ?? "new", starts_at: payload.starts_at, ends_at: payload.ends_at, status: "scheduled" },
+            (others ?? []) as SiteOfferRow[],
+          );
+          if (clash) return fail('It overlaps "' + clash.name + '". Only one campaign can run at a time.');
+        }
+
+        const saved = id
+          ? await supabase.from("platform_site_offers").update(payload).eq("id", id).neq("status", "stopped").select(SITE_OFFER_COLUMNS).single()
+          : await supabase.from("platform_site_offers").insert({ ...payload, created_by: actor.id }).select(SITE_OFFER_COLUMNS).single();
+        if (saved.error) {
+          return fail(saved.error.code === "23P01" ? "It overlaps another campaign. Only one campaign can run at a time." : saved.error.message);
+        }
+
+        // The campaign's end and its code's end are the same moment (brief §4),
+        // so an old tab can never get the code late.
+        if (status === "scheduled" && (found.code.expires_at ? Date.parse(found.code.expires_at) : NaN) !== endsAt) {
+          await supabase.from("platform_promo_codes").update({ expires_at: payload.ends_at }).eq("id", found.code.id);
+        }
+        await logReferralEvent(supabase, { eventType: "site_offer_saved", payload: { id: saved.data.id, name, code, status }, actor: actor.id });
+        return jsonResponse({ offer: saved.data });
+      }
+
+      case "stop_site_offer": {
+        const { data: o } = await supabase.from("platform_site_offers").select(SITE_OFFER_COLUMNS).eq("id", body.id).maybeSingle();
+        if (!o) return fail("Campaign not found", 404);
+        const offer = o as SiteOfferRow;
+        const nowIso = new Date().toISOString();
+        const { error } = await supabase.from("platform_site_offers")
+          .update({ status: "stopped", stopped_at: nowIso, updated_at: nowIso }).eq("id", body.id);
+        if (error) return fail(error.message);
+        // Stopped early: the code stops at the same moment.
+        if (offer.status === "scheduled" && Date.parse(offer.ends_at) > Date.now()) {
+          const found = await findCode(supabase, offer.promo_code);
+          if (found.ok) await supabase.from("platform_promo_codes").update({ expires_at: nowIso }).eq("id", found.code.id);
+        }
+        await logReferralEvent(supabase, { eventType: "site_offer_stopped", payload: { id: body.id }, actor: actor.id });
+        return jsonResponse({ success: true });
+      }
+
+      case "delete_site_offer": {
+        const { error } = await supabase.from("platform_site_offers").delete().eq("id", body.id).eq("status", "draft");
+        if (error) return fail(error.message);
+        return jsonResponse({ success: true });
+      }
+
+      // ── feat-002 · the plan pick-list on a code ───────────────────────
+      case "list_signup_plans": {
+        const { data, error } = await supabase.from("signup_plans").select("plan_key, name, amount_cents").order("amount_cents");
+        if (error) throw new Error(error.message);
+        return jsonResponse({ plans: data ?? [] });
+      }
+
       case "get_program_settings": {
         const settings = await loadProgramSettings(supabase);
+        const { data: leaveRow } = await supabase.from("referral_program_settings").select("leave_offer_code").eq("id", true).maybeSingle();
         const { data: defaults } = await supabase.from("referral_tiers")
           .select("id, min_active_referrals, discount_type, discount_value").is("tenant_id", null).order("min_active_referrals");
         return jsonResponse({
-          settings,
+          settings: { ...settings, leave_offer_code: (leaveRow as { leave_offer_code?: string | null } | null)?.leave_offer_code ?? null },
           defaultTiers: ((defaults ?? []) as Array<any>).map(t => ({ ...t, discount_value: Number(t.discount_value), reward: tierRewardText({ discount_type: t.discount_type, discount_value: Number(t.discount_value) }) })),
         });
       }
@@ -578,6 +689,16 @@ Deno.serve(async (req) => {
         if (body.codeSuffixLength !== undefined) {
           if (![3, 4, 6].includes(Number(body.codeSuffixLength))) return fail("Code numbers are 3, 4 or 6 digits");
           patch.code_suffix_length = Number(body.codeSuffixLength);
+        }
+        if (body.leaveOfferCode !== undefined) {
+          if (body.leaveOfferCode === null || body.leaveOfferCode === "") patch.leave_offer_code = null;
+          else {
+            const lc = normalizePromoCode(body.leaveOfferCode);
+            if (!lc) return fail("The leave offer code is not a valid code.");
+            const lf = await findCode(supabase, lc);
+            if (!lf.ok) return fail(lc + " is not an active promo code.");
+            patch.leave_offer_code = lc;
+          }
         }
         if (body.linkCookieDays !== undefined) {
           const days = Number(body.linkCookieDays);

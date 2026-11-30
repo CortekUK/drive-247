@@ -148,7 +148,24 @@ export type Check = {
   required: boolean;
 };
 
+/**
+ * feat-003: once a new driver-verification check has been made, "Identity verified" follows it,
+ * not the old AI verification. Before that (`not_verified`) the old reading stands.
+ */
+function verifiedFromV2(c: CustomerRecord): { state: "ok" | "open" | "blocked"; detail: string } | null {
+  const v = c.verificationV2;
+  if (!v || v.status === "not_verified") return null;
+  switch (v.status) {
+    case "verified": return v.warning ? { state: "open", detail: v.warning } : { state: "ok", detail: "Verified" };
+    case "needs_review": return { state: "open", detail: "Needs a look" };
+    case "failed": return { state: "blocked", detail: "The check failed" };
+    case "expired": return { state: "open", detail: "The link ended" };
+    default: return { state: "open", detail: "Waiting on the customer" };
+  }
+}
+
 export function readinessOf(c: CustomerRecord, verifyDrift: Drift[], currency: string): Check[] {
+  const v2 = verifiedFromV2(c);
   const money = moneyIn(currency);
   const licence = expiryOf(c.licence.expiry);
   const totals = ledgerTotals(c);
@@ -188,7 +205,7 @@ export function readinessOf(c: CustomerRecord, verifyDrift: Drift[], currency: s
     {
       id: "verified",
       label: "Identity verified",
-      state:
+      state: v2 ? v2.state :
         c.ai.state === "passed"
           ? verifyDrift.length
             ? "open"
@@ -196,7 +213,7 @@ export function readinessOf(c: CustomerRecord, verifyDrift: Drift[], currency: s
           : c.ai.state === "declined"
             ? "blocked"
             : "open",
-      detail: verifyDrift.length
+      detail: v2 ? v2.detail : verifyDrift.length
         ? `Verdict is behind ${verifyDrift.length} change${verifyDrift.length === 1 ? "" : "s"}`
         : c.ai.state === "passed"
           ? `Passed ${c.ai.completedAt ? fmtDate(c.ai.completedAt) : "earlier"}`

@@ -16,7 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/sonner';
 import { FilterChip, FilterSearch, FilterSection, FilterShell } from '@/components/admin/filter-primitives';
 import { FilterReveal } from '@/components/admin/overview-flip';
-import { promoApi, type PromoCode } from './api';
+import { money, promoApi, type PromoCode } from './api';
 import { TermsFields, draftFromTerms, termsFromDraft, type TermsDraft } from './shared';
 
 type Status = 'all' | 'active' | 'inactive' | 'superseded';
@@ -205,7 +205,15 @@ export function CodeTermsDialog({ code, onClose, onSaved }: { code: PromoCode | 
   const [terms, setTerms] = useState<TermsDraft>(draftFromTerms(code ?? { discount_type: 'percent', discount_value: 50, duration: 'repeating', duration_months: 3 }));
   const [maxUses, setMaxUses] = useState(code?.max_redemptions ? String(code.max_redemptions) : '');
   const [expires, setExpires] = useState(code?.expires_at ? code.expires_at.slice(0, 10) : '');
-  const [plans, setPlans] = useState((code?.restrict_signup_plan_keys ?? []).join(', '));
+  // feat-002: the plan limit is picked from the plans on sale, not typed.
+  const [plans, setPlans] = useState<string[]>(code?.restrict_signup_plan_keys ?? []);
+  const [planOptions, setPlanOptions] = useState<Array<{ plan_key: string; name: string; amount_cents: number }>>([]);
+  useEffect(() => {
+    promoApi<{ plans: Array<{ plan_key: string; name: string; amount_cents: number }> }>('list_signup_plans')
+      .then(r => setPlanOptions(r.plans ?? []))
+      .catch(() => setPlanOptions([]));
+  }, []);
+  const togglePlan = (key: string) => setPlans(p => (p.includes(key) ? p.filter(k => k !== key) : [...p, key]));
   const [note, setNote] = useState(code?.note ?? '');
   const [saving, setSaving] = useState(false);
 
@@ -218,7 +226,7 @@ export function CodeTermsDialog({ code, onClose, onSaved }: { code: PromoCode | 
           max_redemptions: maxUses.trim() ? Number(maxUses) : null,
           // End of the chosen day, UTC: "expires 31 Oct" means usable on 31 Oct.
           expires_at: expires ? new Date(`${expires}T23:59:59Z`).toISOString() : null,
-          restrict_signup_plan_keys: plans.split(',').map(s => s.trim()).filter(Boolean),
+          restrict_signup_plan_keys: plans,
         } : {}),
         note,
       };
@@ -269,9 +277,23 @@ export function CodeTermsDialog({ code, onClose, onSaved }: { code: PromoCode | 
                 <Input id="expires" type="date" value={expires} onChange={e => setExpires(e.target.value)} />
               </div>
               <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="plans">Only for these signup plans</Label>
-                <Input id="plans" placeholder="Leave empty for any plan (self-serve plan keys, comma separated)" value={plans} onChange={e => setPlans(e.target.value)} />
-                <p className="text-xs text-muted-foreground">A plan-limited code works on self-serve signup only, not on sales payment links.</p>
+                <Label>Only for these signup plans</Label>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Signup plans">
+                  {planOptions.map(p => (
+                    <Button key={p.plan_key} type="button" size="sm" variant={plans.includes(p.plan_key) ? 'default' : 'outline'}
+                      aria-pressed={plans.includes(p.plan_key)} onClick={() => togglePlan(p.plan_key)}>
+                      {p.name} · {money(p.amount_cents)}
+                    </Button>
+                  ))}
+                  {plans.filter(k => !planOptions.some(p => p.plan_key === k)).map(k => (
+                    <Button key={k} type="button" size="sm" variant="destructive" onClick={() => togglePlan(k)} title="No plan has this key. Click to remove it.">
+                      {k} (not a plan) ×
+                    </Button>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  None picked: any plan. A plan-limited code works on self-serve signup only, not on sales payment links.
+                </p>
               </div>
             </div>
           )}

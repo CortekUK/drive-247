@@ -231,6 +231,12 @@ verify_jwt = false
 [functions.onboarding-call-booked]
 verify_jwt = false
 
+[functions.onboarding-call-mailer]
+verify_jwt = false
+
+[functions.onboarding-call-ics]
+verify_jwt = false
+
 # GHL is an external provider and cannot present a Supabase JWT. The handler
 # verifies the raw-body X-GHL-Signature with Ed25519 before parsing/persisting.
 [functions.ghl-strategy-call-webhook]
@@ -480,6 +486,15 @@ verify_jwt = false
 [functions.signup-verify-otp]
 verify_jwt = false
 
+# feat-001: the portal's "check your email" window and first password, for an
+# account made by the 3-step signup. The person is signed in, so both are
+# JWT-verified, and each also calls auth.getUser() and acts only on that user.
+[functions.signup-verify-email]
+verify_jwt = true
+
+[functions.signup-set-password]
+verify_jwt = true
+
 # The Google half of step 1. NOT DEPLOYED — see the banner at the top of
 # supabase/functions/signup-begin-oauth/index.ts. Listed here so that whenever it
 # IS deployed it lands with the right setting: JWT-verified, because it acts on
@@ -586,4 +601,20 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.push-operator-notification]
+verify_jwt = false
+
+[functions.account-identity-check]
+verify_jwt = true
+
+# feat-003 driver verification: public endpoints that check their own token or signature.
+[functions.verification-v2-link]
+verify_jwt = false
+
+[functions.verification-v2-didit-webhook]
+verify_jwt = false
+
+[functions.verification-v2-rentid-webhook]
+verify_jwt = false
+
+[functions.verification-v2-sweep]
 verify_jwt = false

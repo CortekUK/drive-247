@@ -10,6 +10,7 @@ import { ReferralLinksTab } from '@/components/admin/promo-codes/referral-links-
 import { ClaimsTab } from '@/components/admin/promo-codes/claims-tab';
 import { LeaderboardTab } from '@/components/admin/promo-codes/leaderboard-tab';
 import { SettingsTab } from '@/components/admin/promo-codes/settings-tab';
+import { CampaignsTab } from '@/components/admin/promo-codes/campaigns-tab';
 import { PAGE_DESCRIPTION } from '@/components/admin/header-buttons';
 import { cn } from '@/lib/utils';
 
@@ -36,6 +37,7 @@ export default function PromoCodesPage() {
     '/admin/promo-codes',
     [
       { id: 'codes', label: 'Codes' },
+      { id: 'campaigns', label: 'Campaigns' },
       { id: 'referral-links', label: 'Referral Links' },
       ...(canEdit ? [{ id: 'claims', label: 'Claims' }] : []),
       { id: 'leaderboard', label: 'Leaderboard' },
@@ -63,6 +65,7 @@ export default function PromoCodesPage() {
           means every panel below is untouched. */}
       <Tabs value={tab} onValueChange={setTab}>
         <TabsContent value="codes"><CodesTab canEdit={canEdit} /></TabsContent>
+        <TabsContent value="campaigns"><CampaignsTab canEdit={canEdit} /></TabsContent>
         <TabsContent value="referral-links">
           <ReferralLinksTab canEdit={canEdit} viewing={operator} onView={setOperator} />
         </TabsContent>

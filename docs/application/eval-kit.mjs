@@ -52,11 +52,60 @@ function setup() {
 
 /* ------------------------------- talking to staging ------------------------------- */
 
-/** Run SQL on the staging database. Needs SUPABASE_ACCESS_TOKEN in the environment. */
+let pgClient = null;
+
+/** Without a token: the staging database itself, through the IPv4 pooler, with STAGING_DB_PASS. */
+async function sqlDirect(query) {
+  const pass = credential("STAGING_DB_PASS");
+  if (!pass) throw new Error("Set SUPABASE_ACCESS_TOKEN (or STAGING_DB_PASS) to run SQL in an eval.");
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await sqlDirectOnce(query, pass);
+    } catch (e) {
+      // A dropped connection is not an answer: reconnect and try again. A SQL error is.
+      const dropped = /ECONNRESET|Connection terminated|not queryable|ETIMEDOUT|EPIPE/i.test(String(e?.message || e));
+      if (!dropped || attempt >= 4) throw e;
+      pgClient = null;
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
+    }
+  }
+}
+
+async function sqlDirectOnce(query, pass) {
+  if (!pgClient) {
+    const { default: pg } = await import("pg");
+    // A plain date stays the text it is (the Management API does the same).
+    pg.types.setTypeParser(1082, (v) => v);
+    pg.types.setTypeParser(1182, pg.types.getTypeParser(1009));
+    pgClient = new pg.Client({
+      host: credential("STAGING_POOLER_HOST") || "aws-1-eu-west-2.pooler.supabase.com",
+      port: 5432,
+      user: `postgres.${STAGING_REF}`,
+      password: pass,
+      database: "postgres",
+      ssl: { rejectUnauthorized: false },
+    });
+    // Without a listener a dropped connection crashes the eval before its clean-up runs.
+    pgClient.on("error", () => { pgClient = null; });
+    await pgClient.connect();
+  }
+  try {
+    const res = await pgClient.query(query);
+    const last = Array.isArray(res) ? res[res.length - 1] : res;
+    // The same shape as the Management API: rows of plain JSON values.
+    return JSON.parse(JSON.stringify(last?.rows ?? []));
+  } catch (e) {
+    const msg = String(e?.message || e);
+    if (/ECONNRESET|Connection terminated|not queryable|ETIMEDOUT|EPIPE/i.test(msg)) throw e;
+    throw new Error(`SQL failed: ${msg.slice(0, 400)}`);
+  }
+}
+
+/** Run SQL on the staging database. Uses SUPABASE_ACCESS_TOKEN, else STAGING_DB_PASS. */
 export async function sql(query) {
   setup();
   const token = process.env.SUPABASE_ACCESS_TOKEN;
-  if (!token) throw new Error("Set SUPABASE_ACCESS_TOKEN to run SQL in an eval.");
+  if (!token) return sqlDirect(query);
   for (let attempt = 1; ; attempt++) {
     const res = await fetch(`https://api.supabase.com/v1/projects/${STAGING_REF}/database/query`, {
       method: "POST",
@@ -107,9 +156,14 @@ export async function rest(path, { method = "GET", body, as = "anon", headers = 
   return { status: res.status, data };
 }
 
-/** Call an edge function. Returns { status, data }. */
+/**
+ * Call an edge function. Returns { status, data }.
+ * EVAL_FUNCTIONS_URL (optional) points the calls at a local runner serving this
+ * checkout's functions against staging, to prove them before they are deployed.
+ */
 export async function fn(slug, body, { as = "anon", headers = {} } = {}) {
-  const res = await fetch(`${STAGING_URL}/functions/v1/${slug}`, {
+  const base = process.env.EVAL_FUNCTIONS_URL?.replace(/\/+$/, "") || `${STAGING_URL}/functions/v1`;
+  const res = await fetch(`${base}/${slug}`, {
     method: "POST",
     headers: { ...headersFor(as), ...headers },
     body: JSON.stringify(body ?? {}),
@@ -146,6 +200,24 @@ export function statement(id, text, check) {
   statements.push({ id, text, check });
 }
 
+let cleaningUp = null;
+async function runCleanups() {
+  let cleaned = true;
+  for (const undo of cleanups.splice(0).reverse()) {
+    try { await undo(); } catch (e) { cleaned = false; console.error(`  clean-up failed: ${e?.message || e}`); }
+  }
+  return cleaned;
+}
+// A crash still removes what the eval made, then exits as a failure.
+for (const ev of ["uncaughtException", "unhandledRejection"]) {
+  process.on(ev, async (e) => {
+    console.error(`  CRASH  ${e?.stack || e}`);
+    cleaningUp ??= runCleanups();
+    await cleaningUp;
+    process.exit(1);
+  });
+}
+
 /** Remove what the eval created. Runs at the end, pass or fail, newest first. */
 export function cleanup(undo) {
   cleanups.push(undo);
@@ -168,15 +240,14 @@ export async function run(metaUrl) {
   } catch (e) {
     results.push({ id: "00.0", text: "The eval could start", pass: false, why: String(e?.message || e) });
   }
-  let cleaned = true;
-  for (const undo of cleanups.reverse()) {
-    try { await undo(); } catch (e) { cleaned = false; console.error(`  clean-up failed: ${e?.message || e}`); }
-  }
+  cleaningUp ??= runCleanups();
+  const cleaned = await cleaningUp;
   for (const r of results) {
     console.log(`  ${r.pass ? "pass" : "FAIL"}  ${r.id}  ${r.text}`);
     if (!r.pass) console.log(`        ${r.why}`);
   }
   if (!cleaned) console.log("  FAIL  clean-up: something this eval created is still on staging");
+  if (pgClient) await pgClient.end().catch(() => {});
   const passed = results.filter((r) => r.pass).length;
   console.log(`${name}: ${passed}/${results.length} statements proved`);
   // One machine-readable line for scripts/eval.mjs.

@@ -20,6 +20,8 @@
     ],
     "paths": {
       "@/*": ["./src/*"],
+      // feat-002: the one money module, shared with the edge functions (never copied).
+      "@d247-promo/*": ["../../supabase/functions/_shared/*"],
       // This app is on React 19, but booking and portal are still on React 18,
       // so npm hoists @types/react@18 to the monorepo root. Files under
       // apps/web/src resolve the local 19 types correctly, but any dependency

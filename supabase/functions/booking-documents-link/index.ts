@@ -64,6 +64,7 @@ import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
 import { deriveBookingOrigin, buildDocumentsUrl } from '../_shared/booking-origin.ts';
 import { enqueueBookingEmail } from '../_shared/email-outbox.ts';
+import { bookingVerificationState, identityStatusFromV2, startFromBooking } from '../_shared/verification/booking.ts';
 
 /**
  * How long a documents link stays usable.
@@ -1086,7 +1087,7 @@ Deno.serve(async (req) => {
       browser reports as a failure rather than as a phantom success — the same
       contract `submit-insurance` already relies on.
     */
-    const KNOWN_ACTIONS = ['resend', 'submit-insurance', 'start-identity', 'submit-identity'];
+    const KNOWN_ACTIONS = ['resend', 'submit-insurance', 'start-identity', 'submit-identity', 'start-verification-v2'];
     const action =
       typeof body.action === 'string' && KNOWN_ACTIONS.includes(body.action)
         ? body.action
@@ -1162,7 +1163,7 @@ Deno.serve(async (req) => {
     // ---- 3. The tenant, for branding --------------------------------------
     const { data: tenantRow } = await supabase
       .from('tenants')
-      .select('slug, company_name, logo_url')
+      .select('slug, company_name, logo_url, custom_booking_domain')
       .eq('id', rental.tenant_id)
       .maybeSingle();
     const tenantSlug: string | null = (tenantRow?.slug as string | null) ?? null;
@@ -1200,6 +1201,25 @@ Deno.serve(async (req) => {
     }
     if (action === 'submit-identity') {
       return await handleSubmitIdentity(supabase, link, rental, body);
+    }
+
+    /*
+      feat-003 (Northwind only): the Didit check, started by the renter from this page. It returns the
+      /id/<token> link on this booking site; the check itself runs there and in Didit. Refused with
+      not_enabled for every other company, whose page keeps the photo step above.
+    */
+    if (action === 'start-verification-v2') {
+      const r = await startFromBooking(supabase, {
+        tenantId: rental.tenant_id, tenantSlug: tenantSlug ?? '',
+        customDomain: (tenantRow?.custom_booking_domain as string | null) ?? null,
+        customerId: rental.customer_id, req,
+      });
+      const words: Record<string, string> = {
+        not_enabled: 'This check is not available here.',
+        too_many: 'Too many checks were started in the last hour. Try again later.',
+        try_again: 'I could not start the check. Try again in a minute.',
+      };
+      return r.ok ? jsonResponse({ ok: true, link: r.link, reused: r.reused }) : fail(r.status, r.error, words[r.error] ?? r.error);
     }
 
     /*
@@ -1284,6 +1304,8 @@ Deno.serve(async (req) => {
       return { name: d.file_name, uploadedAt: d.uploaded_at ?? d.created_at, result, message };
     });
 
+    const verificationV2 = await bookingVerificationState(supabase, tenantSlug, rental.customer_id);
+
     return jsonResponse({
       ok: true,
       insuranceFiles,
@@ -1314,7 +1336,14 @@ Deno.serve(async (req) => {
         minted, customers.identity_verification_status is not touched. `null`
         means the customer has not started it.
       */
-      identityStatus: link.identity_status,
+      identityStatus: verificationV2.enabled
+        ? identityStatusFromV2(verificationV2.status) ?? link.identity_status
+        : link.identity_status,
+      /*
+        feat-003 (Northwind only): the identity step is the Didit check. `enabled: false` for every other
+        company, whose page is unchanged.
+      */
+      verificationV2,
     });
   } catch (error) {
     console.error('[documents-link] unhandled error:', error);

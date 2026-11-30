@@ -40,6 +40,7 @@ import {
 import { authorizeTenantAccess } from "../_shared/tenant-auth.ts";
 import { fetchSignupPlan } from "../_shared/signup-plans.ts";
 import { getOrCreateSignupPrice } from "../_shared/signup-stripe.ts";
+import { carryPromoToNewProduct } from "../_shared/platform-promo.ts";
 
 const LOG = "[change-subscription-plan-v2]";
 const LIVE_STATUSES = ["active", "trialing", "past_due"];
@@ -242,8 +243,17 @@ Deno.serve(async (req) => {
           metadata: { ...(sub.metadata ?? {}), plan_id: planRowId, plan_name: target.name },
         });
       }
+      // feat-002 (suspicion 3): a promo or referral discount still running is
+      // moved onto the new plan for the bills that are left. Never blocks the
+      // confirm: the plan change itself has already happened.
+      let carried = null;
+      try {
+        carried = await carryPromoToNewProduct(supabase, stripe as never, sub.id, target.productId, { account, mode });
+      } catch (e) {
+        console.error(`${LOG} could not move the promo discount for ${tenantId} (non-fatal):`, e);
+      }
       console.log(`${LOG} tenant ${tenantId} now on ${target.name} (${target.priceId})`);
-      return jsonResponse({ changed: true, planName: target.name });
+      return jsonResponse({ changed: true, planName: target.name, promoCarried: carried });
     }
 
     // ── the session: Stripe's hosted confirm page ─────────────────────────

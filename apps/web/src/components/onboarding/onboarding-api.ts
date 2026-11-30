@@ -10,6 +10,7 @@ import {
   SIGNUP_ERROR_COPY,
   type OnboardingError,
   type ProvisionMilestone,
+  type SignupBillView,
   type SignupErrorCode,
   type SlugCheckResult,
 } from "./onboarding-types";
@@ -91,6 +92,11 @@ export interface SignupBeginResponse {
   stage: "account_created";
   /** True when a verification code was emailed and `verify` is the next step. */
   requiresVerification?: boolean;
+  /**
+   * feat-001: the 3-step signup. The account is signed in now, and the code
+   * and the password come later, in the portal. The next step is the card.
+   */
+  threeStep?: boolean;
 }
 export interface SignupBeginOauthRequest extends Partial<SignupAttribution> {
   planId: SignupPlanId;
@@ -134,6 +140,8 @@ export interface PaymentIntentResponse {
   trialDays?: number;
   /** When the trial ends and the card is first charged (ISO), or null. */
   trialEndsAt?: string | null;
+  /** signup-payment-intent-v2 only: the money figures the card step shows. */
+  bill?: SignupBillView | null;
 }
 export interface ResumeSignupDTO {
   planId: SignupPlanId;
@@ -336,7 +344,11 @@ async function requestOnce<T>(
 
   let response: Response;
   try {
-    response = await fetch(`${url}/functions/v1/${name}`, {
+    // Local testing only (scripts/dev-account-functions.ts): NEXT_PUBLIC_SIGNUP_FUNCTIONS_URL
+    // in apps/web/.env.local. NODE_ENV is "production" in every build, so this
+    // branch does not exist outside `next dev`. Same switch as the portal's.
+    const localFns = process.env.NODE_ENV === "development" ? process.env.NEXT_PUBLIC_SIGNUP_FUNCTIONS_URL : "";
+    response = await fetch(localFns ? `${localFns.replace(/\/+$/, "")}/${name}` : `${url}/functions/v1/${name}`, {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify(body ?? {}),
@@ -705,12 +717,14 @@ async function suggestFreeSlugs(
  * The user retries explicitly via `onRetryIntent`.
  */
 export function signupPaymentIntent(b: PaymentIntentRequest): Promise<PaymentIntentResponse> {
-  // Only a signup that carries (or carried) a promo code uses the promo-aware
-  // copy, so every other signup keeps running on the original function.
-  const promoAware = b.promoCode !== undefined;
+  // feat-002: ALWAYS the promo-aware function. A running campaign is applied
+  // by the server itself, so a signup that carries no code must still reach
+  // the function that knows about campaigns (the original one does not: it
+  // would charge the full price during Black Friday).
+  const promoAware = true;
   return callFunction<PaymentIntentResponse>(
-    promoAware ? "signup-payment-intent-v2" : "signup-payment-intent",
-    promoAware && b.promoCode ? { planId: b.planId, promoCode: b.promoCode } : { planId: b.planId },
+    "signup-payment-intent-v2",
+    b.promoCode ? { planId: b.planId, promoCode: b.promoCode } : { planId: b.planId },
     {
       auth: "session",
       timeoutMs: 30_000,

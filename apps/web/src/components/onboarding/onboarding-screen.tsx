@@ -15,9 +15,9 @@ import {
   type SignupStep,
 } from "./onboarding-types";
 import { AccountStep, type ResetShellState } from "./steps/account-step";
-import { EXIT_OFFER_CODE, isExitIntent, isPhoneLike, shouldShowExitOffer } from "./exit-offer";
+import { EXIT_OFFER_CODE, isPhoneLike, shouldShowExitOffer } from "./exit-offer";
 import { ExitOfferPanel, type FinishLaterState } from "./exit-offer-panel";
-import { isBlackFridayInBrowser } from "@/lib/black-friday";
+import { useCurrentOffer } from "@/lib/use-current-offer";
 import { PaymentStep } from "./steps/payment-step";
 import { OpenInBrowserPanel } from "./open-in-browser-panel";
 import { VerifyStep } from "./steps/verify-step";
@@ -56,7 +56,8 @@ import {
  * card. The Google return's business-only screen sits on the business line;
  * Google skips the code and the password.
  */
-const PROGRESS_LABELS = ["You", "Your business", "Email code", "Password", "Card"] as const;
+// feat-001: three steps. The email code and the password moved into the portal.
+const PROGRESS_LABELS = ["You", "Your business", "Card"] as const;
 
 type DialogStep = "account" | "payment";
 
@@ -209,7 +210,11 @@ export function OnboardingScreen() {
 
   // Black Friday (lib/black-friday.ts): BF30 is on every signup, so the popup
   // offers no code at all. It says the price is saved and offers the link.
-  const [blackFriday] = useState(() => isBlackFridayInBrowser());
+  // feat-002: the running campaign and the leave offer's code, from super admin.
+  const currentOffer = useCurrentOffer();
+  const blackFriday = !!currentOffer.campaign;
+  const leaveOfferCode = currentOffer.leaveOfferCode ?? EXIT_OFFER_CODE;
+  const leaveOffer = currentOffer.leaveOffer ?? null;
 
   const offerAllowed = shouldShowExitOffer({
     step: state.step,
@@ -248,26 +253,12 @@ export function OnboardingScreen() {
     }
   }, [state.step, isOpen]);
 
-  /**
-   * Desktop: the mouse leaving through the top of the window. Armed a moment
-   * after the card step appears, so the pointer passing the tab strip on the
-   * way in does not count.
+  /*
+   * No exit intent (28 Nov): the offer used to open when the mouse left
+   * through the top of the window, which broke into the card step whenever
+   * someone glanced at another tab. It now opens only when they actually
+   * leave: the X (and Escape, the same button) below, or Back on a phone.
    */
-  useEffect(() => {
-    if (!offerAllowed || phoneLike) return;
-    let armed = false;
-    const arm = window.setTimeout(() => {
-      armed = true;
-    }, 1500);
-    const onOut = (e: MouseEvent) => {
-      if (armed && isExitIntent(e)) showExitOffer("exit_intent");
-    };
-    document.addEventListener("mouseout", onOut);
-    return () => {
-      window.clearTimeout(arm);
-      document.removeEventListener("mouseout", onOut);
-    };
-  }, [offerAllowed, phoneLike, showExitOffer]);
 
   /**
    * Phones: the back button. One history entry is added while the offer is
@@ -344,7 +335,7 @@ export function OnboardingScreen() {
     setOfferApplying(true);
     let problem: string | null = null;
     try {
-      problem = await applyPromoCode(EXIT_OFFER_CODE);
+      problem = await applyPromoCode(leaveOfferCode);
     } catch {
       problem = "unavailable";
     }
@@ -352,8 +343,8 @@ export function OnboardingScreen() {
     setExitOffer(null);
     // The code is the owner's to create. Until it exists (or if it is
     // switched off) they stay on the card step at the full price, told quietly.
-    setOfferNotice(problem ? "The 20% off couldn't be applied just now. You can still start your free trial." : null);
-  }, [applyPromoCode, trackExitOffer]);
+    setOfferNotice(problem ? "That offer couldn't be applied just now. You can still start your free trial." : null);
+  }, [applyPromoCode, trackExitOffer, leaveOfferCode]);
 
   const dismissExitOffer = useCallback(() => {
     const trigger = exitOffer;
@@ -417,24 +408,36 @@ export function OnboardingScreen() {
     return out;
   }, [planSwitchBlocked, plan]);
 
+// The page behind the signup keeps its own scrollbar while the signup is open.
+  // A dropdown (Radix Select) hides it on open, the full-screen signup grew by
+  // its width and the screen jumped sideways (Hamza, 28 Nov). Hide the page's
+  // scrollbar for as long as the signup is open, so a dropdown changes nothing.
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => {
+      root.style.overflow = before;
+    };
+  }, [open]);
+
   if (!plan || !dialogStep) return null;
 
   const paging = dialogStep === "account" && step !== "verify" && !state.signInPrompt && accountMode === "create";
   const onPasswordScreen =
     dialogStep === "account" && step !== "verify" && !state.signInPrompt && accountMode === "password";
 
+  // The code and password screens only appear for a signup started before the
+  // 3-step change; they sit between the business and the card (index 1).
   const progressIndex =
     dialogStep === "payment"
-      ? 4
-      : onPasswordScreen
-        ? 3
-        : step === "verify"
-          ? 2
-          : accountMode === "tenant"
-            ? 1
-            : paging
-              ? accountPage
-              : 0;
+      ? 2
+      : onPasswordScreen || step === "verify" || accountMode === "tenant"
+        ? 1
+        : paging
+          ? Math.min(accountPage, 1)
+          : 0;
 
   /*
    * No button in the footer any more (Ghulam, 2026-11-23). Every screen draws
@@ -519,6 +522,8 @@ export function OnboardingScreen() {
                       ref={offerPrimaryRef}
                       applying={offerApplying}
                       blackFriday={blackFriday}
+                      offerTerms={leaveOffer ? `${leaveOffer.discountText} ${leaveOffer.durationText}` : undefined}
+                      offerShort={leaveOffer?.discountText}
                       showFinishLater={phoneLike || blackFriday}
                       finishLater={finishLater}
                       onAccept={() => void acceptExitOffer()}
@@ -605,6 +610,7 @@ export function OnboardingScreen() {
                           intentType={state.payment.intentType}
                           trialDays={state.payment.trialDays}
                           trialEndsAt={state.payment.trialEndsAt}
+                          bill={state.payment.bill}
                           onApplyPromo={blackFriday ? undefined : applyPromoCode}
                           ownerName={state.account?.fullName ?? ""}
                           companyName={state.business.companyName}
@@ -659,14 +665,18 @@ export function OnboardingScreen() {
               form) readable as it scrolls under it.
             */}
             <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-8 sm:grid sm:grid-cols-[1fr_auto_1fr] pb-[max(20px,env(safe-area-inset-bottom))] sm:pb-7 [@media(max-height:880px)]:pt-3 [@media(max-height:880px)]:pb-[max(12px,env(safe-area-inset-bottom))]">
-              {/* The fade, the full width of the window whatever the frame's padding. */}
+              {/* The fade, edge to edge: it spans the frame's own padding. It was
+                  w-screen, which counts the scrollbar too and gave the card step
+                  a sideways scrollbar. */}
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-y-0 left-1/2 -z-10 w-screen -translate-x-1/2 bg-linear-to-t from-white/90 from-50% to-transparent dark:from-[#0e0e14]/90"
+                className="pointer-events-none absolute inset-y-0 -inset-x-6 -z-10 bg-linear-to-t from-white/90 from-50% to-transparent sm:-inset-x-10 lg:-inset-x-12 dark:from-[#0e0e14]/90"
               />
               {/* Centred: the progress in the middle, the arrows still in the corner. */}
               <div aria-hidden className="max-sm:hidden" />
-              <div className="flex flex-col gap-2 sm:items-center">
+              {/* Phones: a row of its own, centred, at the very bottom, as on a
+                  laptop (iPhone review, 29 Nov); any footer action sits above it. */}
+              <div className="flex flex-col gap-2 items-center max-sm:order-last max-sm:basis-full">
                 <StepLines
                   total={PROGRESS_LABELS.length}
                   current={progressIndex}

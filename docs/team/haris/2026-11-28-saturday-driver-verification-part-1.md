@@ -949,4 +949,4 @@ Do not guess these. Each has a recommendation; build to the recommendation only 
 | Q6 | The "typed, not verified" details (D4): can a rental go ahead on typed details alone? | Yes, where the company's settings already allow a rental without verification. The rental shows "Not verified". |
 | Q7 | Should the booking site (a renter booking online) move to this module too? | Later, as its own task, once the portal side is proven. Today's one-in-three drop-off is mostly there, so it is worth doing next. |
 | Q8 | The due date. The old note said end of day Saturday 28 Nov, written before this brief existed. | Ghulam sets a new one after Haris has read RentID's and Didit's documents and sized the work. |
-| Q9 | Feature folder numbers. Hamza's is `feat-001-account-creation` and Hamna's branch uses `feat-001-call-booking`. | Hamza keeps 001, Hamna takes 002, this one is 003. |
+| Q9 | Feature folder numbers. Settled on 30 Nov: Hamza has `feat-001-account-creation` and `feat-002` (promo codes), this one is `feat-003`, Hamna's call booking is `feat-004-call-booking`. | Settled. |
