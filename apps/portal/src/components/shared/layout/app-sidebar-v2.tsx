@@ -1550,10 +1550,10 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
                         </TooltipTrigger>
                         <TooltipContent side="right">
                           {locked
-                            ? "Live. Home always shows your version"
+                            ? "Published. Home is always published"
                             : item.published
-                              ? "Live. Click to go back to the original text"
-                              : "Showing original text. Click to publish your version"}
+                              ? "Published. Click to unpublish"
+                              : "Not published. Click to publish"}
                         </TooltipContent>
                       </Tooltip>
                       );

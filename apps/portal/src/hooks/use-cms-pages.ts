@@ -200,8 +200,8 @@ export const useCMSPages = () => {
     onSuccess: (_data, pageId) => {
       queryClient.invalidateQueries({ queryKey: ["cms-pages"] });
       toast({
-        title: "Back to the original text",
-        description: "Visitors now see this page's original text. Your version is kept, publish it again any time.",
+        title: "Page unpublished",
+        description: "Your changes are kept. Publish again any time.",
       });
       logAction({
         action: "cms_page_unpublished",

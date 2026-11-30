@@ -497,7 +497,7 @@ export function CmsVisualEditor({
                   onSelect={() => page?.id && unpublishPage(page.id)}
                 >
                   <X className="size-3.5" />
-                  Go back to the original text
+                  Unpublish page
                 </DropdownMenuItem>
               </>
             ) : null}
@@ -688,27 +688,19 @@ export function CmsVisualEditor({
   );
 }
 
-/**
- * Which words visitors see. A page that was never published is still on the
- * site, with the design's original text; publishing puts the owner's version live.
- */
+/** "Live" once the page is published; nothing before that. */
 function StatusChip({ live, locked }: { live: boolean; locked: boolean }) {
+  if (!live) return null;
   return (
     <span
       className={cn(
         "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium",
         live ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"
       )}
-      title={
-        live
-          ? locked
-            ? "Your home page always shows your version"
-            : "Visitors see your version of this page"
-          : "Visitors see this page's original text until you publish your version"
-      }
+      title={locked ? "Your home page is always published" : "Visitors see your published version"}
     >
       <span className={cn("size-1.5 rounded-full", live ? "bg-success" : "border border-muted-foreground/50")} />
-      {live ? "Live" : "Showing original text"}
+      Live
     </span>
   );
 }

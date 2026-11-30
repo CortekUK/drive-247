@@ -423,15 +423,12 @@ function PageStatus({
   return (
     <div className="flex shrink-0 items-start gap-1 max-sm:-mr-2 max-sm:w-full max-sm:justify-between">
       <div className="text-right max-sm:text-left">
-        <p className="flex items-center justify-end gap-1.5 text-[13px] font-medium max-sm:justify-start">
-          <span
-            className={cn(
-              "size-1.5 rounded-full",
-              live ? "bg-success" : "border border-muted-foreground/40"
-            )}
-          />
-          {live ? "Live" : "Showing original text"}
-        </p>
+        {live ? (
+          <p className="flex items-center justify-end gap-1.5 text-[13px] font-medium max-sm:justify-start">
+            <span className="size-1.5 rounded-full bg-success" />
+            Live
+          </p>
+        ) : null}
         {/* The honest second line. On a live page an edit really is live, and
             saying "saved as draft" — as v1 does — is both wrong and the exact
             opposite of what its write path actually did to the page. */}
@@ -501,7 +498,7 @@ function PageStatus({
                   className="flex w-full cursor-pointer items-center gap-2 rounded-2xl px-3 py-2 text-left text-[13px] text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
                 >
                   <X className="size-3.5" />
-                  Go back to the original text
+                  Unpublish page
                 </button>
               )}
             </div>
@@ -531,7 +528,7 @@ function OffSiteBar({
     <div className="pointer-events-none sticky bottom-0 z-30 flex justify-center px-0 pb-6 md:px-12">
       <div className={cn(cardCls, "pointer-events-auto flex w-full max-w-3xl items-center gap-4 py-3 pl-5 pr-3 max-sm:flex-wrap max-sm:gap-3 max-sm:pr-5 max-sm:[&>button]:w-full")}>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium">Visitors see the original text</p>
+          <p className="text-[13px] font-medium">Not published yet</p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
             Your changes show on the website once you publish them.
           </p>
