@@ -299,6 +299,12 @@ This is part 1. It covers the portal's Customers tab, the customer's phone, the 
 
 22. **A renter books online and checks their licence on the booking site.** After paying, the renter lands on the documents page. For Northwind, step 1 is now "Check my licence": one button takes them to the same check page (company, consent, Didit) and back to the booking with "Back to your booking". The step shows as done once the check comes back Verified or Needs a look; a failed check shows "Check my licence again". Only the standard check runs here; premium checks are a staff decision. Every other company keeps today's photo step.
 
+23. **The licence details are kept on the customer.** When a check reads the licence, the customer keeps the name as printed on it, the licence number, the issue date and the expiry date, and they show under Licence & driving. A detail the check could not read is left as it was; a failed check saves nothing.
+
+24. **A customer verified once does not check again.** When staff create a rental on the portal, or the renter books on the booking site, a customer who is Verified with a licence still valid today goes straight to the next step: the portal shows "Verified. The licence is valid until …", the booking site shows step 1 as Verified. Anyone not verified checks first: the portal shows why and Verify right there, and the rental cannot be created until then (the company's manual verification and waiver still work as before).
+
+25. **An expired licence means checking again.** If the licence on file has expired, or no expiry date is on file, the customer counts as not verified for a new booking and checks again with fresh photos of their current licence. The booking site says "The licence I have on file for you has expired. Please check your current licence."
+
 ### The rules
 
 - **Statuses**, the same everywhere in the portal: Not verified, Link sent, In progress, Verified, Needs a look, Failed, Expired. A customer's status is the status of their latest check.

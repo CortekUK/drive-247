@@ -241,9 +241,16 @@ function ReadyScreen({
             icon={ScanFace}
             tone="success"
             title="Your identity documents"
-            chip={<StatusChip tone="success">Received</StatusChip>}
+            chip={<StatusChip tone="success">{session.verificationV2?.standing === 'verified' ? 'Verified' : 'Received'}</StatusChip>}
           >
-            <IdentityReceivedPanel operator={operator} />
+            {session.verificationV2?.standing === 'verified' ? (
+              // spec 13.4: verified before with a licence that is still valid, so this step is skipped.
+              <p className="text-sm leading-relaxed text-pv-muted-fg">
+                Your licence is already verified with {operator}. There is nothing to do on this step.
+              </p>
+            ) : (
+              <IdentityReceivedPanel operator={operator} />
+            )}
           </StepCard>
         ) : session.verificationV2?.enabled ? (
           <DiditIdentityStep token={token} session={session} stepLabel={STEP_LABEL.identity} />

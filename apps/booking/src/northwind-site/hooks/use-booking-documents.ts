@@ -120,7 +120,12 @@ export interface BookingDocumentsSession {
    * feat-003 (Northwind only): the identity step is the Didit check instead of the photo step.
    * `enabled: false` (or a server too old to send it) keeps today's photo step.
    */
-  verificationV2: { enabled: boolean; status: string | null };
+  verificationV2: {
+    enabled: boolean;
+    status: string | null;
+    /** The shared rule (spec 13): "verified" skips the check; "licence_expired" / "expiry_unknown" ask again. */
+    standing: string | null;
+  };
   /**
    * Each insurance file already filed, newest first, with what the AI check
    * made of it in one customer-safe sentence (QA I2.5/I2.8). `checking` while
@@ -349,6 +354,7 @@ function parseSession(
       verificationV2: {
         enabled: asRecord(body.verificationV2).enabled === true,
         status: asString(asRecord(body.verificationV2).status),
+        standing: asString(asRecord(body.verificationV2).standing),
       },
       insuranceFiles: (Array.isArray(body.insuranceFiles) ? body.insuranceFiles : [])
         .map((raw: unknown) => asRecord(raw))

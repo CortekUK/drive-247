@@ -93,6 +93,8 @@ import { BookingModeGrid, type BookingMode } from "@/components/rentals-v2/booki
 import { RentalOnboardingShell } from "@/components/rentals-v2/rental-onboarding-shell";
 import { useV2 } from "@/lib/v2-context";
 import { RentalVerificationNotice } from "@/components/verification-v2/rental-verification-notice";
+import { VerificationCell } from "@/components/verification-v2/verification-cell";
+import { verificationStanding } from "@/lib/verification-v2/standing";
 import { CustomerList } from "@/components/rentals-v2/customer-step";
 import { VehicleList } from "@/components/rentals-v2/vehicle-step";
 
@@ -1040,14 +1042,18 @@ export const RentalCreateV2 = () => {
       if (!selectedCustomerId || !tenant?.id) return null;
       const { data, error } = await (supabase as any)
         .from("customers")
-        .select("id, name, email, phone, date_of_birth, identity_verification_status, address_street, address_city, address_state, address_zip, license_number, license_state")
+        .select("id, name, email, phone, date_of_birth, identity_verification_status, address_street, address_city, address_state, address_zip, license_number, license_state, verification_status, licence_expiry_date")
         .eq("id", selectedCustomerId)
         .eq("tenant_id", tenant.id)
         .single();
       if (error) throw error;
-      return data as { id: string; name: string; email?: string; phone?: string; date_of_birth?: string; identity_verification_status?: string; address_street?: string; address_city?: string; address_state?: string; address_zip?: string; license_number?: string; license_state?: string } | null;
+      return data as { id: string; name: string; email?: string; phone?: string; date_of_birth?: string; identity_verification_status?: string; address_street?: string; address_city?: string; address_state?: string; address_zip?: string; license_number?: string; license_state?: string; verification_status?: string; licence_expiry_date?: string | null } | null;
     },
     enabled: !!selectedCustomerId && !!tenant?.id,
+    // feat-003 (spec 13): while a new-style check is out, look again every 10 seconds so the screen
+    // moves on by itself when the renter finishes.
+    refetchInterval: (query: any) =>
+      verificationV2 && ["link_sent", "in_progress"].includes(query.state.data?.verification_status) ? 10_000 : false,
   });
 
   // Auto-fill driver age from customer's date of birth
@@ -1086,8 +1092,18 @@ export const RentalCreateV2 = () => {
   });
 
   // Derive verification state
-  const isCustomerVerified = customerVerification?.review_result === "GREEN" || customerDetails?.identity_verification_status === "verified" || customerDetails?.identity_verification_status === "manually_verified";
-  const verificationPending = customerVerification?.status === "pending" || customerVerification?.review_status === "pending";
+  // feat-003 (spec 13): with the new verification on, one shared rule decides. Verified with a licence
+  // still valid today skips the check; an expired licence, or no expiry on file, needs a new check.
+  // A manual verification by staff still counts, as it always has.
+  const v2Standing = verificationV2 && customerDetails
+    ? verificationStanding(customerDetails.verification_status, customerDetails.licence_expiry_date)
+    : null;
+  const isCustomerVerified = v2Standing
+    ? v2Standing.canSkip || customerDetails?.identity_verification_status === "manually_verified"
+    : customerVerification?.review_result === "GREEN" || customerDetails?.identity_verification_status === "verified" || customerDetails?.identity_verification_status === "manually_verified";
+  const verificationPending = v2Standing
+    ? v2Standing.standing === "in_progress"
+    : customerVerification?.status === "pending" || customerVerification?.review_status === "pending";
 
   // 'manually_verified' is a real, already-supported status value (see
   // pending-bookings/page.tsx). It satisfies isCustomerVerified above honestly —
@@ -3435,9 +3451,11 @@ export const RentalCreateV2 = () => {
                         <div className="flex items-center gap-2">
                           <Shield className="h-5 w-5 text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]" />
                           <h3 className="font-medium">Identity Verification</h3>
-                          <span className="text-sm text-muted-foreground">
-                            (AI Verification)
-                          </span>
+                          {!verificationV2 && (
+                            <span className="text-sm text-muted-foreground">
+                              (AI Verification)
+                            </span>
+                          )}
                         </div>
                         {isManuallyVerified ? (
                           /* Deliberately distinct from the green verified pass — a staff
@@ -3452,8 +3470,8 @@ export const RentalCreateV2 = () => {
                         )}
                       </div>
 
-                      {/* Document Type Override */}
-                      <div className="space-y-2">
+                      {/* Document Type Override (the old check only: the new one always asks for a driving licence) */}
+                      {!verificationV2 && <div className="space-y-2">
                         <Label className="text-xs font-medium text-muted-foreground">Required Document</Label>
                         <Select value={verificationDocTypeOverride || (rentalSettings as any)?.verification_document_type || 'driving_license'} onValueChange={(value) => { const tenantDefault = (rentalSettings as any)?.verification_document_type || 'driving_license'; setVerificationDocTypeOverride(value === tenantDefault ? null : value); }}>
                           <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
@@ -3466,7 +3484,7 @@ export const RentalCreateV2 = () => {
                         {verificationDocTypeOverride && (
                           <p className="text-[10px] text-amber-500">Overridden for this rental (default: {{ driving_license: "Driver's License", passport: "Passport", id_card: "ID Card" }[(rentalSettings as any)?.verification_document_type || 'driving_license'] || "Driver's License"})</p>
                         )}
-                      </div>
+                      </div>}
 
                       {/* DOB Warning */}
                       {customerDetails && !customerDetails.date_of_birth && (
@@ -3497,6 +3515,20 @@ export const RentalCreateV2 = () => {
                             <p className="mt-1.5 text-xs text-muted-foreground">
                               Recorded in the audit log. See Audit Logs for who approved it and why.
                             </p>
+                          )}
+                        </div>
+                      ) : v2Standing && customerDetails ? (
+                        /* feat-003 (spec 13): the new check. Verified with a valid licence: nothing to do.
+                           Otherwise the reason, and Verify (or Remind) right here. */
+                        <div className="space-y-2 text-sm">
+                          <p className={v2Standing.canSkip ? "text-muted-foreground" : "text-foreground"}>{v2Standing.reason}</p>
+                          {!v2Standing.canSkip && (
+                            <VerificationCell
+                              customerId={customerDetails.id}
+                              customerName={customerDetails.name}
+                              status={v2Standing.standing === "licence_expired" || v2Standing.standing === "expiry_unknown" ? "expired" : customerDetails.verification_status}
+                              size="sm"
+                            />
                           )}
                         </div>
                       ) : isCustomerVerified ? (
@@ -3581,7 +3613,7 @@ export const RentalCreateV2 = () => {
 
                       {/* feat-003: what the rental screen says about the customer's check (spec 11.1 to 11.4). */}
                       {verificationV2 && selectedCustomerId && (
-                        <RentalVerificationNotice customerId={selectedCustomerId} returnDate={watchedEndDate} />
+                        <RentalVerificationNotice customerId={selectedCustomerId} returnDate={watchedEndDate} warningsOnly />
                       )}
 
                       {/* Privileged manual verification — available whether the session is

@@ -46,6 +46,7 @@ statement("06.23", "The identity step is done when the check is Verified or Need
   const nw = await booking(NW, "Booking Status");
   await call(nw.token, "start-verification-v2", "https://northwind.ray1.drive-247.com");
   const [s] = await sql(`select id from verification_sessions where customer_id = ${q(nw.customer)}`);
+  await sql(`update customers set licence_expiry_date = '2030-01-01' where id = ${q(nw.customer)}`); // a valid licence (spec 13.4)
   for (const [status, want] of [["verified", "submitted"], ["needs_review", "submitted"], ["failed", "rejected"]]) {
     await sql(`select verification_v2_set_customer_status(${q(nw.customer)}, ${q(s.id)}, ${q(status)})`);
     equal((await call(nw.token)).data?.identityStatus, want, `${status} on the page`);

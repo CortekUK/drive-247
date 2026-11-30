@@ -15,11 +15,15 @@ import {
 export interface ReadDetails {
   first_name: string | null;
   last_name: string | null;
+  /** The full name as printed on the licence (spec 13.1). */
+  full_name: string | null;
   date_of_birth: string | null;
   document_number: string | null;
   document_type: string | null;
   document_subtype: string | null;
   expiry: string | null;
+  /** The licence issue date (spec 13.1). */
+  issued: string | null;
   region: string | null;          // the US state, e.g. "TX"
   country: string | null;         // e.g. "USA"
   address: { street: string | null; city: string | null; state: string | null; zip: string | null } | null;
@@ -62,11 +66,13 @@ export function readDetails(decision: any): ReadDetails {
   return {
     first_name: s(id.first_name),
     last_name: s(id.last_name),
+    full_name: s(id.full_name) ?? ([s(id.first_name), s(id.last_name)].filter(Boolean).join(" ") || null),
     date_of_birth: isoDate(id.date_of_birth),
     document_number: s(id.document_number) ?? s(id.personal_number),
     document_type: s(id.document_type),
     document_subtype: s(id.document_subtype),
     expiry: isoDate(id.expiration_date),
+    issued: isoDate(id.date_of_issue),
     region: stateCode(region),
     country: s(id.issuing_state) ?? s(id.issuing_state_name),
     address: id.address || Object.keys(parsed).length

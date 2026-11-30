@@ -1,10 +1,10 @@
 # QA report · feat-003 · Driver verification, part 1
 
-**Checked by:** Haris · **Status:** 5 of 25 checked · **Evals:** see `evals/RESULTS.md` · **Screenshots:** `qa-evidence/` (Haris, Nov 29, laptop, Didit test mode)
+**Checked by:** Haris · **Status:** 5 of 28 checked · **Evals:** see `evals/RESULTS.md` · **Screenshots:** `qa-evidence/` (Haris, Nov 29, laptop, Didit test mode)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | Portal https://northwind.portal.ray1.drive-247.com · Booking https://northwind.ray1.drive-247.com | 5 of 21 |
+| 1. Full check | Portal https://northwind.portal.ray1.drive-247.com · Booking https://northwind.ray1.drive-247.com | 5 of 24 |
 | 2. Staging look | https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live | 0 of 2 |
 
@@ -214,6 +214,27 @@ for real, and cost nothing. Stripe is in **test mode**: card `4242 4242 4242 424
 - **You should see:** back on the documents page, step 1 shows as done (or "Check my licence again" if it failed);
   step 2 (insurance) works as before and the button only sends the insurance. In the portal the customer shows the
   result, and the customer's page says "Started by the renter on the booking site".
+- [ ] Checked
+
+### 20c. The licence details kept on the customer (needs Didit's live key)
+
+- **Why by hand:** PRD story 23; spec 13.1, 13.2, 13.10 (a real licence; Didit's test mode always returns a passport, which fails and saves nothing).
+- **Do:** verify a customer with your own US licence, then open the customer's Licence & driving.
+- **You should see:** "Name on licence", "Issued" and "Expires" as printed on the licence, and the licence number.
+- [ ] Checked
+
+### 20d. Verified once: no second check
+
+- **Why by hand:** PRD story 24; spec 13.4, 13.8, 13.9.
+- **Do:** 1. On the portal, New rental for a Verified customer whose licence is in date. 2. On the booking site, book and pay as that customer. 3. New rental for a customer who is not verified; press Verify in the identity card and finish the check on the phone.
+- **You should see:** 1. "Verified. The licence is valid until …" and the rental can be created. 2. Step 1 shows **Verified**, "Your licence is already verified…", and only insurance is left. 3. The reason and Verify; the rental cannot be created; within about 10 seconds of finishing, the card turns Verified by itself.
+- [ ] Checked
+
+### 20e. An expired licence asks again
+
+- **Why by hand:** PRD story 25; spec 13.5.
+- **Do:** set a Verified customer's licence expiry to a past date (Licence & driving), then try both flows of 20d.
+- **You should see:** portal: "The licence on file expired on …" and Verify; booking site: "Licence expired", "The licence I have on file for you has expired…", "Check my licence again".
 - [ ] Checked
 
 ## Part 2 · Staging look (during the relay)

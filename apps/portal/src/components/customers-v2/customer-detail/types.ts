@@ -62,6 +62,8 @@ export type Licence = {
    */
   issued: string | null;
   expiry: string | null;
+  /** feat-003 (spec 13.1): the full name as printed on the licence, read by the check. */
+  name?: string | null;
   /**
    * feat-003: `customers.identity_details_source`. "typed" when staff typed the details by hand,
    * "verified" when a check read them off the licence (D4). Null when there are none.
