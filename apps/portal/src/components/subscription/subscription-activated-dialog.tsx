@@ -71,6 +71,10 @@ export function SubscriptionActivatedDialog() {
       return;
     }
 
+    // feat-005 (found 30 Nov): a past-due company was told "Your payment went
+    // through". Only a subscription that is really running is greeted.
+    if (subscription?.status !== "active" && subscription?.status !== "trialing") return;
+
     // Only greet a subscription that actually started recently.
     const startedAt = subscription?.current_period_start || subscription?.created_at;
     if (startedAt) {
@@ -140,7 +144,7 @@ export function SubscriptionActivatedDialog() {
               rather than a wrong one. */}
           {!trialing && (
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Amount</span>
+              <span className="text-muted-foreground">Plan price</span>
               <span className="font-medium">
                 {amount} / {subscription.interval || "month"}
               </span>

@@ -139,6 +139,7 @@ export default function DashboardLayout({
     isSubscribed,
     hasExpiredSubscription,
     isGraceExpired,
+    isPastDue,
     owesOutstandingInvoice,
     isResolved: subscriptionResolved,
   } = useTenantSubscription();
@@ -481,7 +482,10 @@ export default function DashboardLayout({
    * cancelled subscription. Scoped to the exempt routes so no other page's
    * first-run experience changes at all.
    */
-  const promptsSuppressed = gateWouldBlock || (!gateStateKnown && !!isSubscriptionPage);
+  // feat-005 (found 30 Nov): the first-rental tour pulled a company whose
+  // payment was due away from Billing, every time, so it could not pay.
+  // It steps aside while a payment is due, and never runs on Billing or Settings.
+  const promptsSuppressed = gateWouldBlock || !!isPastDue || !!isSubscriptionPage || (!gateStateKnown && !!isSubscriptionPage);
 
   // Has this session ever rendered the dashboard with a *trustworthy* gate
   // decision? Only the very first paint may be held back; after that the page

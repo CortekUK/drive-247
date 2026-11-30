@@ -205,7 +205,16 @@ Deno.serve(async (req) => {
     const stripe = getSubscriptionStripeClientForAccount(account, mode);
 
     const sub = await stripe.subscriptions.retrieve(live.stripe_subscription_id);
-    const item = sub.items?.data?.[0];
+    // feat-005 S1: the plan is the line that is neither an add-on
+    // (product d247_integration_*) nor a per-use (metered) charge. Never simply
+    // the first line: add-ons sit on the same subscription.
+    const productOf = (i: { price: { product: string | { id: string } } }) =>
+      typeof i.price.product === "string" ? i.price.product : i.price.product.id;
+    const item =
+      (sub.items?.data ?? []).find(
+        (i: { price: { product: string | { id: string }; recurring?: { usage_type?: string } | null } }) =>
+          !productOf(i).startsWith("d247_integration_") && i.price.recurring?.usage_type !== "metered",
+      ) ?? null;
     if (!item) return errorResponse("The subscription has no plan on it. Please contact support.", 409);
     const currentPriceId: string = item.price.id;
     const currentProductId: string = typeof item.price.product === "string" ? item.price.product : item.price.product.id;
@@ -288,6 +297,31 @@ Deno.serve(async (req) => {
     if (currentPriceId === target.priceId) return errorResponse("You're already on that plan.", 409);
     const returnUrl = typeof body.returnUrl === "string" ? body.returnUrl : "";
     if (!/^https?:\/\//.test(returnUrl)) return errorResponse("returnUrl is required");
+
+    // feat-005 (found live 30 Nov): Stripe's confirm page refuses a subscription
+    // with more than one line ("cannot update … because it has multiple items"),
+    // so a company with an add-on could never change plan. Then the change is
+    // made here, on the plan line only, after the company confirmed it in our
+    // own dialog. The difference is charged to the saved card; if that payment
+    // does not go through, Stripe keeps the old plan (pending_if_incomplete).
+    if ((sub.items?.data?.length ?? 0) > 1) {
+      if (typeof body.promoCode === "string" && body.promoCode.trim()) {
+        return errorResponse("A code can't be added while changing plan with an add-on on your bill. Change plan first, then ask us to add the code.", 409);
+      }
+      try {
+        await stripe.subscriptions.update(sub.id, {
+          items: [{ id: item.id, price: target.priceId, quantity: item.quantity ?? 1 }],
+          proration_behavior: "always_invoice",
+          payment_behavior: "pending_if_incomplete",
+        } as never);
+      } catch (e) {
+        const msg = (e as { message?: string })?.message ?? "";
+        console.error(`${LOG} direct change failed for ${tenantId}:`, msg);
+        return errorResponse(`Your card couldn't be charged for the change, so your plan stays as it is. ${msg}`.trim(), 402);
+      }
+      console.log(`${LOG} direct change for tenant ${tenantId}: ${currentPriceId} → ${target.priceId}`);
+      return jsonResponse({ applied: true });
+    }
 
     let promotionCodeId: string | null = null;
     if (typeof body.promoCode === "string" && body.promoCode.trim()) {

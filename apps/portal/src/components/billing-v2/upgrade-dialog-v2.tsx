@@ -431,6 +431,15 @@ function Review({
         },
       });
       if (error) throw error;
+      // feat-005: with an add-on on the bill, Stripe's own page can't be used;
+      // the server changed the plan line itself. Record it, as the return does.
+      if (data?.applied) {
+        await supabase.functions.invoke("change-subscription-plan-v2", {
+          body: { tenantId: tenant?.id, action: "confirm", ...(isSitePlan ? { planKey: to.id } : { planId: to.id }) },
+        });
+        window.location.href = `${window.location.origin}/subscription?status=plan-updated&plan=${encodeURIComponent(planParam)}`;
+        return;
+      }
       if (!data?.url) throw new Error("Stripe didn't return a page to continue on.");
       window.location.href = data.url;
     } catch (e) {
