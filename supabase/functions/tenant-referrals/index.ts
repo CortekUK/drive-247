@@ -15,6 +15,7 @@ import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { authorizeTenantAccess } from "../_shared/tenant-auth.ts";
 import {
   computeReferrerStanding,
+  refereeStandings,
   ensureReferralCode,
   liveSubscriptionOf,
   loadProgramSettings,
@@ -26,6 +27,7 @@ import {
 import {
   discountText,
   durationText,
+  includesTestTenants,
   isLiveSubscriptionStatus,
   nextTier,
   tierRewardText,
@@ -81,7 +83,9 @@ Deno.serve(async (req) => {
       .select("referrals_enabled")
       .eq("tenant_id", tenantId)
       .maybeSingle();
-    const inScope = tenant.tenant_type !== "test" || TEST_TENANT_ALLOWLIST.includes(tenant.slug);
+    // feat-002 (suspicion 6): on the staging project every test company is in scope.
+    const inScope = tenant.tenant_type !== "test" || TEST_TENANT_ALLOWLIST.includes(tenant.slug) ||
+      includesTestTenants(Deno.env.get("SUPABASE_URL") ?? "");
     const enabled = settings.enabled && inScope && prefs?.referrals_enabled !== false;
 
     // ── "someone joined because of me" ────────────────────────────────────
@@ -137,16 +141,8 @@ Deno.serve(async (req) => {
       .eq("status", "active")
       .order("attributed_at", { ascending: false });
     const refereeIds = ((refs ?? []) as Array<{ referred_tenant_id: string }>).map(r => r.referred_tenant_id);
-    const liveReferees = new Set<string>();
-    if (refereeIds.length) {
-      const { data: subs } = await supabase
-        .from("tenant_subscriptions")
-        .select("tenant_id, status")
-        .in("tenant_id", refereeIds);
-      for (const s of (subs ?? []) as Array<{ tenant_id: string; status: string }>) {
-        if (isLiveSubscriptionStatus(s.status)) liveReferees.add(s.tenant_id);
-      }
-    }
+    // feat-002: a referral counts once that company has paid its first bill.
+    const standings = await refereeStandings(supabase, refereeIds);
 
     const { data: savings } = await supabase
       .from("referral_savings")
@@ -210,7 +206,8 @@ Deno.serve(async (req) => {
         .map(r => ({
           id: r.id,
           name: r.referred_name_snapshot,
-          counts: liveReferees.has(r.referred_tenant_id),
+          counts: standings.get(r.referred_tenant_id) === "counted",
+          standing: standings.get(r.referred_tenant_id) ?? "not_counted",
           source: r.source,
           since: r.attributed_at,
         })),

@@ -32,6 +32,10 @@ export const ExitOfferPanel = forwardRef<
     applying: boolean;
     /** Black Friday copy: no code to apply, the link is the main button. */
     blackFriday?: boolean;
+    /** feat-002: what the leave offer's code gives, e.g. "20% off for your first 3 months". */
+    offerTerms?: string;
+    /** The short form on the button, e.g. "20% off". */
+    offerShort?: string;
     /** Phones only (every device during Black Friday): "Email me a link to finish later". */
     showFinishLater: boolean;
     finishLater: FinishLaterState;
@@ -39,7 +43,7 @@ export const ExitOfferPanel = forwardRef<
     onFinishLater(): void;
     onDismiss(): void;
   }
->(function ExitOfferPanel({ applying, blackFriday = false, showFinishLater, finishLater, onAccept, onFinishLater, onDismiss }, ref) {
+>(function ExitOfferPanel({ applying, blackFriday = false, offerTerms = "20% off for your first 3 months", offerShort = "20% off", showFinishLater, finishLater, onAccept, onFinishLater, onDismiss }, ref) {
   const sent = finishLater === "sent";
   if (blackFriday) {
     return (
@@ -86,7 +90,7 @@ export const ExitOfferPanel = forwardRef<
         title="Not ready just yet?"
         lead={
           <span id="signup-exit-offer-lead">
-            Start your free trial today and get 20% off your first 3 months. Nothing to pay for 14 days, and you can
+            Start your free trial today and get {offerTerms}. Nothing to pay for 14 days, and you can
             cancel anytime before then.
           </span>
         }
@@ -94,7 +98,7 @@ export const ExitOfferPanel = forwardRef<
       {/* One column like every signup screen (Ghulam, 2026-11-23). */}
       <ColumnActions className="mt-10">
         <ColumnButton ref={ref} type="button" busy={applying} onClick={onAccept}>
-          {applying ? "Applying…" : "Apply 20% off and continue"}
+          {applying ? "Applying…" : `Apply ${offerShort} and continue`}
         </ColumnButton>
 
         {showFinishLater ? (

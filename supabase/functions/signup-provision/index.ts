@@ -32,6 +32,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { extractBrandColorsFromText, buildTenantPalette } from "../_shared/brand-colors.ts";
 import { readBrandColor, readSiteTheme } from "../_shared/signup-look.ts";
 import { fetchSignupPlan } from "../_shared/signup-plans.ts";
+import { portalBaseUrl } from "../_shared/subscription-link.ts";
+import { portalUrlForReturn, portalUrlForSignup, signInUrlFor } from "../_shared/drive247-sites.ts";
 import {
   getOrCreateSignupPrice,
   getSignupStripeClient,
@@ -353,14 +355,20 @@ Deno.serve(async (req) => {
         // The row may have been written by an older deploy of this function,
         // before it set portal_experience. See ensureV2Experience.
         await ensureV2Experience(supabase, existingTenant.id, LOG, meta?.business?.brandColor);
+        // The site they came back on, not the one it was first set up from
+        // (a ray3 business reopened on ray2 went to the ray3 portal).
+        const returnPortalUrl = portalUrlForReturn(
+          req.headers.get("origin"), existingTenant.slug, meta.portalUrl,
+          (s) => `https://${s}.portal.drive-247.com`,
+        );
         return jsonResponse({
           success: true,
           tenantId: existingTenant.id,
           slug: existingTenant.slug,
           companyName: existingTenant.company_name ?? meta.business?.companyName ?? "",
-          portalUrl: meta.portalUrl ?? `https://${existingTenant.slug}.portal.drive-247.com`,
+          portalUrl: returnPortalUrl,
           bookingUrl: meta.bookingUrl ?? `https://${existingTenant.slug}.drive-247.com`,
-          portalSignInUrl: meta.portalSignInUrl ?? null,
+          portalSignInUrl: signInUrlFor(meta.portalSignInUrl, meta.portalUrl, returnPortalUrl),
           contentSeeded: meta.contentSeeded !== false,
           milestones: meta.milestones ?? [],
           // Already counted on the run that created the account.
@@ -503,7 +511,7 @@ Deno.serve(async (req) => {
           // Same reason as the idempotency hit above: this tenant was INSERTED by
           // whichever build died mid-run, which may not have set the column.
           await ensureV2Experience(supabase, pendingId, LOG, meta?.business?.brandColor);
-          const portalUrl = meta.portalUrl ?? `https://${pendingTenant.slug}.portal.drive-247.com`;
+          const portalUrl = portalUrlForReturn(req.headers.get("origin"), pendingTenant.slug, meta.portalUrl, portalBaseUrl);
           const bookingUrl = meta.bookingUrl ?? `https://${pendingTenant.slug}.drive-247.com`;
           meta = await writeSignupMeta(supabase, authUserId, {
             status: "provisioned",
@@ -1017,7 +1025,13 @@ Deno.serve(async (req) => {
     // =====================================================================
     // 4. Tenant.
     // =====================================================================
-    const portalUrl = `https://${slug}.portal.drive-247.com`;
+    // The portal origin for this environment (PORTAL_ROOT_DOMAIN, default the
+    // production portal), the same helper payment links use. feat-001 finding:
+    // a hard-coded production domain sent staging signups to the live portal.
+    // Review 1 (2.2): the portal of the site this signup came from (ray2 ->
+    // portal.ray2.drive-247.com), picked from the fixed list in
+    // _shared/drive247-sites.ts only; anything else is PORTAL_ROOT_DOMAIN as before.
+    const portalUrl = portalUrlForSignup(req.headers.get("origin"), slug, portalBaseUrl);
     const bookingUrl = `https://${slug}.drive-247.com`;
     const isProduction = mode === "live";
 
@@ -1634,8 +1648,16 @@ Deno.serve(async (req) => {
     // =====================================================================
     // 9. Optional magic link, final state, unlock.
     // =====================================================================
+    /*
+     * feat-001 (spec 02.1): ALWAYS. The 3-step signup gives the account no
+     * password, so this one-time link is how the person reaches their portal.
+     * It needs the portal origins on the Supabase Auth redirect allow-list
+     * (a project setting, outside this repo); if making it fails, the person
+     * is sent to /login?email= and signs in with an emailed code (spec 05).
+     * The old SIGNUP_PORTAL_MAGICLINK switch is gone.
+     */
     let portalSignInUrl: string | null = null;
-    if (Deno.env.get("SIGNUP_PORTAL_MAGICLINK") === "true") {
+    {
       try {
         const { data: link, error: linkError } = await supabase.auth.admin.generateLink({
           type: "magiclink",

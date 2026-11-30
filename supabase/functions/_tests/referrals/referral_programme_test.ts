@@ -63,6 +63,12 @@ async function tenant(slug: string, name: string, extra: Record<string, unknown>
 async function liveSub(tenantId: string, subId: string, customer: string, status = "active") {
   const rows = await q(`INSERT INTO tenant_subscriptions (tenant_id, stripe_subscription_id, stripe_customer_id, status, stripe_account, current_period_end, amount, currency)
     VALUES ($1,$2,$3,$4,'uae', now() + interval '20 days', 19900, 'usd') RETURNING id`, [tenantId, subId, customer, status]);
+  // feat-002: an "active" subscriber here is one that has paid a bill, which is
+  // what makes it count as a referral (decided 27 Nov 2026).
+  if (status === "active" || status === "past_due") {
+    await q(`INSERT INTO tenant_subscription_invoices (tenant_id, subscription_id, stripe_invoice_id, status, amount_due, amount_paid, currency, billing_reason, paid_at)
+      VALUES ($1,$2,$3,'paid',19900,19900,'usd','subscription_cycle', now() - interval '10 days')`, [tenantId, rows[0].id, `in_seed_${subId}`]);
+  }
   return rows[0].id as string;
 }
 

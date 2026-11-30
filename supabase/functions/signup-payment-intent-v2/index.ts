@@ -37,7 +37,10 @@ import {
   writeSignupMeta,
 } from "../_shared/signup-state.ts";
 import {
+  attachHoldSubscription,
   checkCodeUsable,
+  holdLimitedCodeUse,
+  loadRunningSiteOffer,
   ensureCodeCoupon,
   findCode,
   productForPrice,
@@ -54,6 +57,8 @@ import {
   trialTermsChanged,
 } from "../_shared/signup-trial.ts";
 import { stampStripeCustomer, type SignupAttribution } from "../_shared/signup-attribution.ts";
+import { chooseSignupCode } from "../_shared/platform-promo-money.ts";
+import { signupBill } from "../_shared/platform-promo-rules.ts";
 
 const LOG = "[signup-payment-intent-v2]";
 const HOUR_MS = 60 * 60 * 1000;
@@ -102,7 +107,7 @@ Deno.serve(async (req) => {
       return signupError("ALREADY_PROVISIONED", "This signup is already complete", 409);
     }
 
-    let body: { planId?: string; promoCode?: string };
+    let body: { planId?: string; promoCode?: string; referralCode?: string };
     try {
       body = await req.json();
     } catch {
@@ -136,14 +141,84 @@ Deno.serve(async (req) => {
     // A brand-new signup has no tenant yet, so "new operators only" and
     // self-referral hold by construction; the plan limit is checked here.
     let promo: PromoCodeRow | null = null;
-    if (typeof body?.promoCode === "string" && body.promoCode.trim() && !alreadyCommitted) {
-      const found = await findCode(supabase, body.promoCode);
-      if (!found.ok) return signupError("PROMO_INVALID", "That promo code can't be used.", 400, { reason: found.reason });
-      const usable = await checkCodeUsable(supabase, found.code, { channel: "self_serve", planKey: plan.id });
-      if (!usable.ok) return signupError("PROMO_INVALID", "That promo code can't be used.", 400, { reason: usable.reason });
-      promo = found.code;
+    // feat-002 · which code wins (Ghulam, 27 Nov 2026). While a campaign runs
+    // every new signup gets its code; a referral carried alongside is still
+    // credited to the referrer (without its discount); any other code is
+    // refused. The rule itself lives in _shared/platform-promo-money.ts.
+    let creditReferral: PromoCodeRow | null = null;
+    let campaign: Awaited<ReturnType<typeof loadRunningSiteOffer>> = null;
+    if (!alreadyCommitted) {
+      const asText = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
+      campaign = await loadRunningSiteOffer(supabase);
+      let typed = asText(body?.promoCode);
+      let referralWord = asText(body?.referralCode);
+      // A referral sent as the promo code (older pages) is still a referral.
+      if (typed && !referralWord) {
+        const t = await findCode(supabase, typed);
+        if (t.ok && t.code.kind === "referral") { referralWord = typed; typed = null; }
+      }
+      const choice = chooseSignupCode({
+        campaignCode: campaign?.promo_code ?? null,
+        referralCode: referralWord,
+        linkCode: null,
+        typedCode: typed,
+      });
+      if (!choice.ok) {
+        // Ghulam, 29 Nov 2026: a referral link's code is read only, so the
+        // server refuses another code too, not just the page.
+        return signupError(
+          "PROMO_INVALID",
+          choice.reason === "referral_locked"
+            ? "You came through a referral link, so its code is already applied and can't be changed."
+            : "The campaign offer is already applied to your account.",
+          400,
+          { reason: choice.reason },
+        );
+      }
+      if (choice.creditReferralCode) {
+        const r = await findCode(supabase, choice.creditReferralCode);
+        if (r.ok && r.code.kind === "referral") {
+          const ok = await checkCodeUsable(supabase, r.code, { channel: "self_serve", planKey: null });
+          if (ok.ok) creditReferral = r.code;
+        }
+      }
+      if (choice.code) {
+        const found = await findCode(supabase, choice.code);
+        if (!found.ok) return signupError("PROMO_INVALID", "That promo code can't be used.", 400, { reason: found.reason });
+        const usable = await checkCodeUsable(supabase, found.code, { channel: "self_serve", planKey: plan.id });
+        if (!usable.ok) return signupError("PROMO_INVALID", "That promo code can't be used.", 400, { reason: usable.reason });
+        // Suspicion 1: take a held use of a limited code under a lock, so two
+        // card steps at once cannot both get the last use.
+        if (!(await holdLimitedCodeUse(supabase, found.code, user.id))) {
+          return signupError("PROMO_INVALID", "That promo code can't be used.", 400, { reason: "maxed_out" });
+        }
+        promo = found.code;
+      }
     }
-    const promoView = promo ? await publicCodeView(supabase, promo) : null;
+    const baseView = promo ? await publicCodeView(supabase, promo) : null;
+    // feat-002: the campaign's own words travel with its code, so the card step
+    // shows them without any campaign written into the site.
+    const promoView = baseView && campaign && promo && promo.code === campaign.promo_code
+      ? { ...baseView, campaign: { name: campaign.name, headline: campaign.headline, finePrint: campaign.fine_print, bannerText: campaign.banner_text, endsAt: campaign.ends_at } }
+      : baseView;
+
+    // feat-001 spec 08.12: the card step shows these numbers instead of working
+    // the discount out itself. `startUnix` is a reused subscription's own start,
+    // so its dates match what Stripe will charge; a new one starts today.
+    const billFor = (startUnix?: number | null) =>
+      signupBill(
+        plan.amountCents,
+        trialDays,
+        (startUnix ? new Date(startUnix * 1000) : new Date()).toISOString().slice(0, 10),
+        promo
+          ? {
+            discountType: promo.discount_type,
+            discountValue: Number(promo.discount_value),
+            duration: promo.duration,
+            durationMonths: promo.duration_months ?? null,
+          }
+          : null,
+      );
 
     const mode = meta.mode ?? getSignupStripeMode();
     // The price the super admin pinned on a plan lives in the LIVE Stripe account.
@@ -247,6 +322,7 @@ Deno.serve(async (req) => {
                 intentType: "setup",
                 trialDays,
                 trialEndsAt: trialEndIso(existing),
+                bill: billFor(existing.start_date),
               });
             }
             console.warn(`${LOG} trialing ${existing.id} has no usable setup intent — replacing it`);
@@ -275,6 +351,7 @@ Deno.serve(async (req) => {
                 intentType: "payment",
                 trialDays: 0,
                 trialEndsAt: null,
+                bill: billFor(existing.start_date),
               });
             }
             console.warn(`${LOG} subscription ${existing.id} is incomplete with no client secret`);
@@ -346,7 +423,7 @@ Deno.serve(async (req) => {
       if (promo) {
         const productId = await productForPrice(stripe as never, priceId);
         const { couponId } = await ensureCodeCoupon(supabase, stripe as never, promo, {
-          account: "uae", mode, productId, trialDays,
+          account: "uae", mode, productId, trialDays, signupMs: Date.now(),
         });
         discounts = [{ coupon: couponId }];
       }
@@ -371,13 +448,17 @@ Deno.serve(async (req) => {
             plan_id: plan.id,
             plan_name: plan.name,
             ...(promo ? { d247_promo_code_id: promo.id, d247_promo_code: promo.code, promo: promo.code } : {}),
+            // feat-002 row 2: the referrer is credited although the discount is the campaign's.
+            ...(creditReferral ? { d247_credit_referral_code_id: creditReferral.id, d247_credit_referral_code: creditReferral.code } : {}),
             ...(trialDays > 0 ? { d247_trial_days: String(trialDays) } : {}),
           },
         } as never,
         // The code is part of the key: the same attempt with a different code
         // is a different subscription.
-        { idempotencyKey: `signup-sub-${user.id}-${plan.id}-${paymentAttempts}-${promo?.id ?? "none"}-t${trialDays}` },
+        { idempotencyKey: `signup-sub-${user.id}-${plan.id}-${paymentAttempts}-${promo?.id ?? "none"}-r${creditReferral?.id ?? "none"}-t${trialDays}` },
       );
+
+      if (promo) await attachHoldSubscription(supabase, promo, user.id, subscription.id as string);
 
       const clientSecret = trialDays > 0 ? setupClientSecretOf(subscription) : clientSecretOf(subscription);
       if (!clientSecret) {
@@ -419,6 +500,7 @@ Deno.serve(async (req) => {
         intentType: trialDays > 0 ? "setup" : "payment",
         trialDays,
         trialEndsAt: trialEndIso(subscription),
+        bill: billFor(subscription.start_date),
       });
     } catch (e) {
       console.error(`${LOG} Stripe call failed:`, e);

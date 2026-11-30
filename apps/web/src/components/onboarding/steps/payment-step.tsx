@@ -45,15 +45,7 @@ import {
   type ApplePayTerms,
 } from "@/components/onboarding/apple-pay-terms";
 import { formatPlanPriceUsd, type SignupPlan, type SignupPlanId } from "@/lib/plans";
-import type { PromoOffer } from "@/lib/promo-offer";
-import {
-  BLACK_FRIDAY_CODE,
-  BLACK_FRIDAY_FINE_PRINT,
-  BLACK_FRIDAY_HEADLINE,
-  BLACK_FRIDAY_MONTHS,
-  blackFridayCents,
-  formatUsdCents,
-} from "@/lib/black-friday";
+import { discountedCents, formatUsdCents, type PromoOffer } from "@/lib/promo-offer";
 import { readReferralCodeFromDocument } from "@/lib/referral-cookie";
 import { ColumnButton, ScreenHead, SIGNUP_LABEL } from "@/components/onboarding/signup-ui";
 
@@ -118,14 +110,73 @@ function billingTimeline(
   }
   return [
     first,
-    {
-      when: day(1),
-      what: months === 2 ? "Second month, discount still on" : `Months 2 to ${months}, discount still on`,
-      cents: discounted,
-      wasCents: full,
-    },
+    ...laterDiscountedStops(months, day, discounted, full, "month"),
     { when: day(months), what: "Discount ends, full price every month", cents: full },
   ];
+}
+
+const ORDINALS = ["First", "Second", "Third", "Fourth"];
+
+/**
+ * The discounted bills after the first, one row each with its own date: a
+ * grouped "Payments 2 to 3" row under 12 Jan read as if 12 Feb was skipped
+ * (28 Nov). A long code (more than 4 discounted bills) keeps one grouped row,
+ * naming both its first and last dates, so the list stays short.
+ */
+function laterDiscountedStops(
+  months: number,
+  day: (n: number) => string,
+  cents: number,
+  wasCents: number,
+  noun: "payment" | "month",
+): BillingStop[] {
+  if (months <= 1) return [];
+  if (months <= ORDINALS.length) {
+    return Array.from({ length: months - 1 }, (_, i) => ({
+      when: day(i + 1),
+      what: `${ORDINALS[i + 1]} ${noun}, discount still on`,
+      cents,
+      wasCents,
+    }));
+  }
+  const plural = noun === "payment" ? "Payments" : "Months";
+  return [{
+    when: `${day(1)} to ${day(months - 1)}`,
+    what: `${plural} 2 to ${months}, discount still on`,
+    cents,
+    wasCents,
+  }];
+}
+
+/**
+ * Review 1 (Ghulam's video, V12–V13): with a free trial, the same short
+ * timeline, starting from the trial. Today $0; the first payment on the day the
+ * trial ends; the discounted months (Black Friday included); then the full price.
+ * Every bill keeps the trial-end day, clamped to a short month's last day, the
+ * way Stripe bills.
+ */
+function trialTimeline(
+  plan: SignupPlan,
+  promo: PromoOffer | null | undefined,
+  discountedCents: number | null,
+  trialEnd: Date,
+  trialDays: number,
+): BillingStop[] {
+  const day = (n: number) => formatDay(addMonths(trialEnd, n).toISOString()) ?? "";
+  const full = plan.amountCents;
+  const today: BillingStop = { when: "Today", what: `${trialDays}-day free trial starts`, cents: 0 };
+  if (!promo || discountedCents === null) {
+    return [today, { when: day(0), what: "First payment, then every month on this date", cents: full }];
+  }
+  const label = promo.kind === "referral" && promo.referrerName ? `${promo.referrerName}'s referral` : promo.displayCode;
+  if (promo.duration === "forever") {
+    return [today, { when: day(0), what: `First payment, ${label} on every bill`, cents: discountedCents, wasCents: full }];
+  }
+  const months = promo.duration === "repeating" ? Math.max(1, promo.durationMonths ?? 1) : 1;
+  const stops: BillingStop[] = [today, { when: day(0), what: `First payment, with ${label}`, cents: discountedCents, wasCents: full }];
+  stops.push(...laterDiscountedStops(months, day, discountedCents, full, "payment"));
+  stops.push({ when: day(months), what: "Discount ends, full price every month", cents: full });
+  return stops;
 }
 
 /** "$79", "$79.20" from cents. */
@@ -243,6 +294,7 @@ export function PaymentStep({
   intentType = "payment",
   trialDays = 0,
   trialEndsAt = null,
+  bill = null,
   onApplyPromo,
   ownerName = "",
   companyName = "",
@@ -264,9 +316,18 @@ export function PaymentStep({
     [plan, promo, isTrial, trialDays, trialEndsAt, portalSlug],
   );
 
-  const timeline = billingTimeline(plan, promo, amountDueCents);
-  // The server put BF30 on this subscription (Black Friday, lib/black-friday.ts).
-  const blackFriday = promo?.displayCode === BLACK_FRIDAY_CODE;
+  // Review 1 (V12–V13): a trial gets its own timeline, starting today at $0.
+  const trialEndDate = isTrial ? resolveTrialEnd(trialEndsAt, trialDays) : null;
+  const trialDiscountCents = promo
+    ? (bill?.discountedBillCents ?? discountedCents(plan.amountCents, promo))
+    : null;
+  const timeline = isTrial && trialEndDate
+    ? trialTimeline(plan, promo, trialDiscountCents, trialEndDate, trialDays)
+    : billingTimeline(plan, promo, amountDueCents);
+  // feat-002: the server put the running campaign's code on this subscription
+  // and sent the campaign's own words with it (super admin → Campaigns).
+  const campaign = promo?.campaign ?? null;
+  const blackFriday = !!campaign;
   const { resolvedTheme } = useTheme();
   const [stripeJs, setStripeJs] = React.useState<StripeJsState>("idle");
 
@@ -408,8 +469,25 @@ export function PaymentStep({
           borderBottom: `1px solid ${dark ? "#f87171" : "#dc2626"}`,
           boxShadow: "none",
         },
-        ".Tab": { border: `1px solid ${dark ? "#3f3f46" : "#e4e4e7"}`, boxShadow: "none" },
-        ".Tab--selected": { border: `1px solid ${brand}`, color: brand },
+        // Review 1 (Ghulam): Card, Apple Pay and Google Pay as three calm,
+        // minimal tabs: rounded, hairline border, a soft indigo tint when chosen.
+        ".Tab": {
+          border: `1px solid ${dark ? "rgba(255,255,255,0.10)" : "rgba(24,24,27,0.08)"}`,
+          borderRadius: "12px",
+          backgroundColor: dark ? "rgba(255,255,255,0.03)" : "#fafafa",
+          boxShadow: "none",
+          padding: "10px 12px",
+        },
+        ".Tab:hover": { backgroundColor: dark ? "rgba(255,255,255,0.06)" : "#f4f4f5" },
+        ".Tab--selected": {
+          border: `1px solid ${brand}`,
+          backgroundColor: dark ? "rgba(99,102,241,0.12)" : "rgba(79,70,229,0.05)",
+          color: brand,
+          boxShadow: "none",
+        },
+        ".TabLabel": { fontWeight: "500", fontSize: "13px" },
+        ".TabIcon": { color: dark ? "#a1a1aa" : "#71717a" },
+        ".TabIcon--selected": { color: brand },
       },
     };
   }, [resolvedTheme]);
@@ -515,7 +593,7 @@ export function PaymentStep({
               plans={switchable}
               currentId={plan.id}
               busy={busy}
-              blackFriday={blackFriday}
+              campaignOffer={blackFriday ? promo : null}
               onPick={(id) => {
                 if (id !== plan.id) onChangePlan?.(id);
               }}
@@ -532,7 +610,7 @@ export function PaymentStep({
           the plans listed it is kept only for a free trial ("$0 today, then
           $129/month"); otherwise the timeline below already says what is paid
           today, and the row would say it twice. */}
-      {(switchable.length === 0 || isTrial) && (
+      {(switchable.length === 0 || isTrial) && (clientSecret || error) && (
       <div className={cn("flex items-center justify-between gap-4 border-y border-foreground/10 py-4 dark:border-white/10", switchable.length > 0 && "mt-4")}>
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-[17px] font-medium">
@@ -602,15 +680,11 @@ export function PaymentStep({
         // put BF30 on the subscription, so it never promises what Stripe won't
         // charge. "No charge for 14 days" stays above it.
         <div className="mt-3 rounded-2xl bg-indigo-600/[0.06] px-4 py-3 dark:bg-indigo-400/[0.10]" data-testid="bf-offer">
-          <p className="text-sm font-semibold text-foreground">{BLACK_FRIDAY_HEADLINE}</p>
-          <p className="mt-0.5 text-sm text-foreground">
-            <span className="text-muted-foreground line-through">
-              <span className="sr-only">Was </span>${plan.priceUsd}
-            </span>{" "}
-            <span className="font-semibold">{formatUsdCents(blackFridayCents(plan.amountCents))}/mo</span> for{" "}
-            {BLACK_FRIDAY_MONTHS} months, then ${plan.priceUsd}.
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{BLACK_FRIDAY_FINE_PRINT}</p>
+          <p className="text-sm font-semibold text-foreground">{campaign!.headline}</p>
+          {/* Review 1 (V13): the campaign's prices are in the timeline below,
+              date by date; this box keeps only the offer's name and terms
+              (feat-002: the campaign's own words, from super admin). */}
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{campaign!.finePrint}</p>
         </div>
       )}
 
@@ -628,14 +702,26 @@ export function PaymentStep({
         <DiscountCodeFields busy={busy} applied={promo ?? null} onApply={onApplyPromo} />
       )}
 
-      {mode === "test" && (
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <ShieldCheck className="h-3.5 w-3.5" />
-          No real payment will be taken.
-        </p>
-      )}
+      {/* Review 1 (V13): "No real payment will be taken" removed; the TEST MODE
+          badge beside "Due today" already says it on test sites. */}
 
-      {isTrial ? null : (
+      {/* Until the server's answer arrives (the intent, with the trial and the
+          code on it), the timeline would guess "Today $129, your first month"
+          and then switch to $0 / $90.30: placeholder lines instead. */}
+      {!clientSecret && !error ? (
+        <div className="mt-4 space-y-3.5" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex items-center justify-between gap-4 pl-6">
+              <div className="space-y-1.5">
+                <div className="h-3 w-24 animate-pulse rounded bg-muted" />
+                <div className="h-3 w-36 animate-pulse rounded bg-muted" />
+              </div>
+              <div className="h-4 w-14 animate-pulse rounded bg-muted" />
+            </div>
+          ))}
+        </div>
+      ) : (
+      // Review 1 (V12): the timeline shows for a trial too.
       // What they pay and when, as a short timeline: today, the next charge,
       // and where the price settles once a code runs out.
       <div className="mt-4">
@@ -727,7 +813,9 @@ export function PaymentStep({
         <div className="mt-6">
           <ColumnButton form="signup-payment-form" busy={busy} disabled={!clientSecret}>
             {busy ? (
-              isTrial ? "Saving your card…" : "Processing payment…"
+              // Review 1 (V9): before a card is entered the step is only
+              // getting ready; it is not processing anything yet.
+              !clientSecret ? "Getting ready…" : isTrial ? "Saving your card…" : "Processing payment…"
             ) : (
               <>
                 {isTrial ? `Start my ${trialDays}-day free trial` : `Pay $${plan.priceUsd} and build my portal`}
@@ -797,7 +885,11 @@ function PaymentForm({
        * card-only (`payment_method_types: ["card"]`), and Link reached the form
        * as card autofill, which this option controls.
        */
-      wallets: { link: "never" as const },
+      wallets: { link: "never" as const, applePay: "auto" as const, googlePay: "auto" as const },
+      // Review 1 (Ghulam): always this order. Stripe shows Apple Pay only on
+      // Apple devices with a card in Wallet (Safari, and Chrome on iPhone), and
+      // Google Pay only in a browser with a card in Google Pay; Card is always there.
+      paymentMethodOrder: ["card", "apple_pay", "google_pay"],
       ...(applePayTerms ? { applePay: applePayTerms } : {}),
     }),
     [applePayTerms],
@@ -1057,7 +1149,9 @@ function PaymentForm({
       */}
       <div aria-live="polite" className="mt-3 space-y-2">
         {submitting && (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          // Review 1 (V14): the loading state is on the button only; this line
+          // stays for screen readers but is not shown a second time.
+          <p className="sr-only">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             {awaitingBank
               ? "Waiting for your bank…"
@@ -1332,6 +1426,8 @@ export function DiscountCodeFields({
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [replaced, setReplaced] = React.useState<string | null>(null);
+  /** The referral code a link carried in (the d247_ref cookie), if any. */
+  const [carriedReferral, setCarriedReferral] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState(Boolean(applied));
   const inputRef = React.useRef<HTMLInputElement>(null);
   /** Focus the box only when it was opened by a tap, never on arrival. */
@@ -1346,6 +1442,7 @@ export function DiscountCodeFields({
     const carried = readReferralCodeFromDocument();
     if (carried) {
       setValue((v) => v || carried);
+      setCarriedReferral(carried.trim().toUpperCase());
       setOpen(true);
     }
   }, []);
@@ -1366,6 +1463,14 @@ export function DiscountCodeFields({
     }
   }, [open]);
   const showingApplied = !!appliedCode && value.trim().toUpperCase() === appliedCode.toUpperCase();
+  /*
+   * Ghulam, 29 Nov 2026: "when somebody comes in through a referral link the
+   * referral code is already there and it is read only." A referral that came
+   * by link cannot be removed or replaced, here or on the server (which code
+   * wins, referral_locked). A referral code someone typed is not locked.
+   */
+  const locked =
+    applied?.kind === "referral" && !!carriedReferral && appliedCode?.toUpperCase() === carriedReferral;
 
   const remove = async () => {
     if (pending || busy) return;
@@ -1382,7 +1487,7 @@ export function DiscountCodeFields({
 
   const submit = async () => {
     const code = value.trim();
-    if (!code || pending || busy) return;
+    if (!code || pending || busy || locked) return;
 
     const previous = applied?.displayCode ?? null;
     const isReplacement = !!previous && previous.toUpperCase() !== code.toUpperCase();
@@ -1437,7 +1542,10 @@ export function DiscountCodeFields({
           ref={inputRef}
           id="signup-discount-code"
           value={value}
+          readOnly={locked}
+          aria-readonly={locked || undefined}
           onChange={(e) => {
+            if (locked) return;
             setValue(e.target.value.toUpperCase());
             setError(null);
             setReplaced(null);
@@ -1450,7 +1558,7 @@ export function DiscountCodeFields({
           maxLength={64}
           className="h-10 rounded-none border-0 border-b border-foreground/15 bg-transparent px-0 font-mono text-sm uppercase shadow-none placeholder:font-sans placeholder:normal-case focus-visible:border-indigo-600 focus-visible:ring-0 max-sm:h-11 max-sm:text-base dark:border-white/15 dark:bg-transparent"
         />
-        {showingApplied ? (
+        {locked ? null : showingApplied ? (
           <Button
             type="button"
             variant="outline"
@@ -1478,6 +1586,12 @@ export function DiscountCodeFields({
           {error}
         </p>
       )}
+      {locked && applied && (
+        <p className="mt-1.5 text-xs text-muted-foreground" role="note">
+          {applied.referrerName ? `${applied.referrerName} invited you` : "You came through a referral link"}:{" "}
+          {applied.discountText} {applied.durationText}. This code can&apos;t be changed.
+        </p>
+      )}
       {replaced && (
         <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-400" role="status">
           {replaced} was replaced. Only one code can be on a subscription.
@@ -1498,14 +1612,15 @@ export function PlanPicker({
   plans,
   currentId,
   busy,
-  blackFriday = false,
+  campaignOffer = null,
   onPick,
 }: {
   plans: readonly SignupPlan[];
   currentId: SignupPlanId;
   busy: boolean;
   /** Black Friday: the 30% price for the first 3 months, the plan price struck through. */
-  blackFriday?: boolean;
+  /** feat-002: the running campaign's offer; its price is shown on every plan. */
+  campaignOffer?: PromoOffer | null;
   onPick(id: SignupPlanId): void;
 }) {
   return (
@@ -1538,13 +1653,13 @@ export function PlanPicker({
               <span className="block text-xs text-muted-foreground">{p.fleetBand}</span>
             </span>
             <span className="flex shrink-0 items-center gap-2 text-sm font-semibold tabular-nums">
-              {blackFriday && (
+              {campaignOffer && (
                 <span className="text-xs font-normal text-muted-foreground line-through">
                   <span className="sr-only">Was </span>
                   {formatPlanPriceUsd(p)}
                 </span>
               )}
-              {blackFriday ? formatUsdCents(blackFridayCents(p.amountCents)) : formatPlanPriceUsd(p)}
+              {campaignOffer ? formatUsdCents(discountedCents(p.amountCents, campaignOffer)) : formatPlanPriceUsd(p)}
               <span className="-ml-1.5 text-xs font-normal text-muted-foreground">/month</span>
               <span
                 aria-hidden

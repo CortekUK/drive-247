@@ -102,6 +102,18 @@ export function SettingsTab({ canEdit }: { canEdit: boolean }) {
                   if (v !== settings.link_cookie_days) save('cookie', { linkCookieDays: v }, 'Saved');
                 }} />
             </div>
+            {/* feat-002: the card step's leave offer gives this code (a running
+                campaign can set its own). Was WELCOME20, fixed in the site. */}
+            <div className="space-y-1.5">
+              <Label htmlFor="leave-offer-code">Leave offer code</Label>
+              <Input id="leave-offer-code" className="font-mono uppercase" placeholder="No leave offer"
+                defaultValue={settings.leave_offer_code ?? ''} disabled={!canEdit}
+                onBlur={e => {
+                  const v = e.target.value.trim().toUpperCase();
+                  if (v !== (settings.leave_offer_code ?? '')) save('leave', { leaveOfferCode: v || null }, v ? `Leave offer is ${v}` : 'Leave offer switched off');
+                }} />
+              <p className="text-xs text-muted-foreground">Offered once when someone tries to leave the card step. Empty: no offer.</p>
+            </div>
           </div>
           {canEdit && (
             <div className="space-y-2 border-t border-border pt-3">

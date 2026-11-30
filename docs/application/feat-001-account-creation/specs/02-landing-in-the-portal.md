@@ -1,0 +1,71 @@
+# Spec 02 · Landing in the portal after the card
+
+**Feature:** feat-001 · Account creation and the account · **PRD stories:** 1, 2 · **Status:** Draft
+
+## What this covers
+
+What happens between the card being accepted and the person using their portal: the build
+screen, Bryan's call offer, and being signed in to `{slug}.portal.drive-247.com` without a
+password.
+
+## Behaviour
+
+- 02.1 After `signup-provision` succeeds, it always returns a one-time `portalSignInUrl` (a magic
+  link to `{portalUrl}/login`). The `SIGNUP_PORTAL_MAGICLINK` switch is removed.
+- 02.2 Opening that link signs the person in to their own portal. They are never shown a password
+  field on the way.
+- 02.3 The link works once. Opening it again shows the normal login page.
+- 02.4 The link only signs in to the portal of the company just created; on another company's
+  portal it is refused (the existing wrong-portal sign-out).
+- 02.5 The build animation and Bryan's call offer still show before the portal; "Not now" goes
+  straight on to the portal.
+- 02.6 If making the link fails, the person is sent to `{portalUrl}/login?email=…` and can use the
+  sign-in code (spec 05).
+- 02.7 The new company's portal is on the site the signup came from, picked from the fixed list in
+  `_shared/drive247-sites.ts` (review 1, answer 2.2): drive-247.com or www → `{slug}.portal.drive-247.com`;
+  staging → `{slug}.portal.staging.drive-247.com`; ray1, ray2, ray3 → `{slug}.portal.rayN.drive-247.com`;
+  `http://localhost:4003` → `http://{slug}.portal.localhost:4002`.
+- 02.8 A signup from any other address (not on the list, or the right host on the wrong scheme) gets
+  the portal from `PORTAL_ROOT_DOMAIN`, as before review 1. An address the browser sends is never
+  used unless it is on the list.
+- 02.9 Someone coming back to a signup whose company already exists (a second tab, a retry, a
+  Google account that signed up before) gets the portal of the site they came back on, by the same
+  list, not the address saved on the first run: a company set up from ray3 and reopened from ray2
+  opens on `{slug}.portal.ray2.drive-247.com`. A saved one-time link that points at the old address is
+  dropped. From an address not on the list, the saved address stands. Such a Google account is not
+  asked to name a company again; it goes straight to the one it has (found on ray2, 28 Nov).
+
+## Worked examples
+
+None.
+
+## Database
+
+None.
+
+## Functions
+
+`signup-provision`: `portalSignInUrl` is always set on success, from
+`auth.admin.generateLink({ type: "magiclink", redirectTo: `${portalUrl}/login` })`.
+
+## Screens
+
+`apps/web/src/components/onboarding/provisioning-screen.tsx`, `onboarding-call.tsx` (unchanged
+design). Portal `app/(auth)/login/page.tsx` accepts the link's session.
+
+## Money and safety
+
+The link is a credential. It is single use, short lived (Supabase's link expiry), and only
+returned to the session that owns the company.
+
+## Proof
+
+| Statement | Proved by |
+|---|---|
+| 02.1, 02.3 | `evals/02-landing-in-the-portal.mjs` |
+| 02.7, 02.8, 02.9 | `evals/02-sites.test.ts` (Vitest, the fixed list itself) and the QA report (a signup on ray2 lands on portal.ray2; a returning Google signup on ray2 opens portal.ray2) |
+| 02.2, 02.4, 02.5, 02.6 | QA report (crosses two sites in a browser) |
+
+## Not in this spec
+
+The quick tour (not this feature). The verify window after the tour (03).

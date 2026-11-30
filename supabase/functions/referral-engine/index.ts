@@ -38,6 +38,7 @@ import {
   platformEmailShell,
   reconcileTierOnSubscription,
   recordRedemption,
+  attachReferral,
   rotateCode,
   stripeFor,
   toCodeRow,
@@ -47,6 +48,7 @@ import {
 import {
   isTierCouponId,
   LIVE_SUBSCRIPTION_STATUSES,
+  includesTestTenants,
   nextTier,
   tierRewardText,
   type ReferralTier,
@@ -70,8 +72,17 @@ type Tenant = {
 
 const TENANT_COLUMNS = "id, slug, company_name, contact_email, status, tenant_type, subscription_stripe_mode";
 
+/**
+ * feat-002 (suspicion 6): every signup on STAGING is a test company, so with
+ * the allowlist alone no referral could ever be tested there. On the staging
+ * project only, test companies are in scope. The check is the project's own
+ * URL, which no setting can change, so production can never switch it off:
+ * the production URL does not contain the staging ref.
+ */
+const ON_STAGING = includesTestTenants(Deno.env.get("SUPABASE_URL") ?? "");
+
 function inScope(t: Tenant): boolean {
-  if (t.tenant_type === "test") return TEST_TENANT_ALLOWLIST.includes(t.slug);
+  if (t.tenant_type === "test") return ON_STAGING || TEST_TENANT_ALLOWLIST.includes(t.slug);
   return true;
 }
 
@@ -140,6 +151,7 @@ Deno.serve(async (req) => {
       for (const t of tenants) {
         const eligible = t.status !== "suspended" &&
           (subscribed.has(t.id) || TEST_TENANT_ALLOWLIST.includes(t.slug));
+        // (a staging test company still needs a live subscription to get a code)
         if (!eligible) continue;
         try {
           const before = report.codesCreated;
@@ -311,6 +323,26 @@ async function discoverRedemption(
         redeemedAt: row.created_at,
       });
       void referralId;
+    }
+  }
+
+  // feat-002 · which code wins, row 2: during a campaign the new company got
+  // the campaign's discount, but came by a referral link. The referrer still
+  // gets the referral (no referee discount: it was the campaign's).
+  const creditCodeId = (sub.metadata as Record<string, string> | undefined)?.d247_credit_referral_code_id;
+  if (creditCodeId) {
+    const { data: refCode } = await supabase.from("platform_promo_codes").select(PROMO_CODE_COLUMNS).eq("id", creditCodeId).maybeSingle();
+    const code = refCode ? toCodeRow(refCode) : null;
+    if (code && code.kind === "referral" && code.owner_tenant_id && code.owner_tenant_id !== t.id) {
+      await attachReferral(supabase, {
+        referrerTenantId: code.owner_tenant_id,
+        referredTenantId: t.id,
+        promoCodeId: code.id,
+        redemptionId: null,
+        source: "self_serve_checkout",
+        refereeDiscountApplied: false,
+        note: "Joined during a campaign: the campaign's discount, referral credited.",
+      });
     }
   }
 

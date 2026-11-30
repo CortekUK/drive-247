@@ -10,7 +10,218 @@ feature's folder.
 
 | No. | Feature | Status | In one line |
 |---|---|---|---|
+| 001 | Account creation and the account | Being built | A new operator signs up in three steps, then confirms their email and picks a password inside their portal. |
+| 002 | Promo codes, referrals and campaigns | Being built | Money off a new company's subscription by a code, a referral or a campaign such as Black Friday. |
 | 001 | Onboarding call with Bryan, and his Call Calendar | Being built | A new company books, moves and cancels its free call with Bryan inside the portal, and Bryan runs all his calls from super admin. |
+
+## feat-001 · Account creation and the account
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-001-account-creation`
+
+### In one line
+
+A new rental operator signs up for Drive247 in three short steps on their phone, lands in their own portal straight away, and then confirms their email and picks a password from inside the portal.
+
+### Why we have it
+
+Most operators find Drive247 through an ad and sign up on their phone. On 22 Nov 2026 signup grew to five steps: about you, business, an email code, a password, then the card. Since then about half as many visitors from ads finish signing up. Moving the email code and the password to after the card takes two steps out of the way of the card, which is where a signup turns into a customer. We expect more visitors from ads to finish.
+
+The same work also makes sure everything a person does with their account afterwards works well, on a phone first: confirming the email, passwords, their profile, and signing in with Google or with an email and password.
+
+### Who it is for
+
+- **A new operator**: someone who runs a rental business and is signing up, usually on a phone, often from an ad on Instagram or Facebook.
+- **A staff member**: someone an operator invites into their company's portal.
+- **Our team**: who watch how many people start and finish signup, and where they stop.
+
+### What happens
+
+**Signing up**
+
+1. **A new operator signs up with their email.** They tap "Start free trial" on drive-247.com, a plan card, or a link from an ad. They fill in about them, then their business (name, web address, city and state, colours), then their card. They do not type a code or choose a password during signup. After the card they watch their site being built, see the offer of a call with Bryan, and land in their portal already signed in.
+2. **A new operator signs up with Google.** They tap "Continue with Google" and pick their Google account. Google has already confirmed the email, so they are never asked for a code or a password. They fill in the business and card steps and land in their portal.
+3. **A new operator brings a promo code.** They open a link that carries a code, such as BF30, or type one on the card step. The card step shows the plan price, the discount, and what they pay and when. A code that does not exist or has ended is refused with a clear message, and they can carry on without it or remove a code they added.
+4. **A new operator leaves part way through.** They close the page or leave for their mail app. When they come back, in the same browser or through the "finish later" email, they return to the step they left with what they typed still there. The first time they try to leave, they see one offer to stay; after that, they are left to go.
+5. **Someone signs up with an email that already has an account.** They are told they already have a portal and are offered a way to sign in, instead of a second account.
+6. **The card does not go through.** The card is declined or the bank check fails. They stay on the card step, see why, and can try another card. Nothing is set up until a card is accepted.
+
+**Confirming the email and choosing a password in the portal**
+
+7. **The new operator arrives in their portal for the first time.** The quick tour shows first. Straight after it, one window asks them to enter the 6-digit code we emailed them, then choose a password. When they finish, they can sign in from any device.
+8. **They type the wrong code.** They are told it is wrong and how many tries are left. After 5 wrong tries the code stops working and they ask for a new one.
+9. **The code has expired or never arrived.** They tap "Send a new code". The new code replaces the old one.
+10. **They typed their email wrong at signup.** The code went nowhere. In the same window they tap "Wrong email?", correct the address, and a new code goes to the right one. The account now uses the corrected email.
+11. **They close the window without finishing.** They can use the portal. Every time they come back, a reminder asks them to finish. Three days after signing up, the portal asks for the code and password before letting them do anything else.
+12. **They closed the browser before choosing a password.** They come back on another day, or on another device, and have no password. On the sign-in page they tap "Email me a sign-in code", enter the code from their email, and are in. The window from story 7 then asks them to choose a password.
+
+**Their profile**
+
+13. **An operator changes their photo.** From the menu they open their profile, take a photo or pick one from their gallery, crop it with their fingers, and save. They can replace or remove it later. A file that is too large or is not a picture is refused with a message.
+14. **An operator changes their name.** The new name shows everywhere in the portal.
+15. **An operator changes their email.** A code goes to the new address. Once they enter it, they sign in with the new email from then on. An email that already belongs to another account is refused.
+16. **An operator changes their password.** A code goes to their email first, then they choose the new password. The old password stops working straight away.
+17. **An operator forgets their password.** On the sign-in page they tap "Forgot password?", get a code by email, and choose a new one.
+
+**Google and email sign-in together**
+
+18. **An operator who signed up with Google adds a password.** From their profile they set a password. From then on they can sign in either with Google or with their email and password.
+19. **An operator who signed up with Google stops using Google.** From their profile they tap "Disconnect Google". This only works once they have a password; until then they are told to set one first.
+20. **An operator who signed up with their email adds Google.** From their profile they tap "Connect Google" and pick a Google account with the same email. From then on they can sign in either way.
+21. **They pick a Google account with a different email.** It is refused: "This Google account uses a different email from your Drive247 account." Nothing is connected. This keeps two people from ending up in the same account.
+22. **They try to remove their only way of signing in.** It is refused with a message saying they need another way in first.
+23. **An operator with Google connected changes their email.** Google is disconnected, because it no longer matches, and they are told so. They sign in with the new email and their password, and can connect a Google account with the new email if they want.
+
+**Staff members**
+
+24. **An operator invites a staff member.** The staff member is given a temporary password. The first time they sign in, they are asked to choose their own password, with a code sent to their email first. They do not see the window from story 7.
+
+### The rules
+
+- Signup has three steps: about you, business, card. The about you, business and card screens look the same as before.
+- A password has at least 8 characters, with at least one letter and one number.
+- An email code has 6 digits, lasts 30 minutes, and allows 5 tries. A new one can be sent; it replaces the old one.
+- Confirming the email and choosing a password are required for everyone who signs up with an email. The reminder shows on every visit. Three days after signup, the portal is blocked until it is done.
+- Someone who signed up with Google never needs a code or a password, unless they choose to add one.
+- An account always keeps at least one way to sign in.
+- A Google account can only be connected if its email is the same as the account's email.
+- Changing the email disconnects Google.
+- Prices, trial lengths and promo codes come from the signup plans our team sets. With a free trial, nothing is charged at signup and the first charge is the plan price, on the day the trial ends.
+- BF30 takes 30% off the first 3 paid bills. With a free trial, the trial is not counted as one of the three, so the 4th paid bill is full price.
+- A discount is always rounded to whole cents.
+- If the operator changes plan on the card step after adding a promo code, the discount follows the new plan's price.
+- The offer to stay shows at most once per signup.
+- Every signup attempt is recorded, with the step where it stopped.
+
+### What it does not do
+
+- It does not change how the about you, business and card screens look.
+- It does not change the quick tour, the call with Bryan, or the way renters prove who they are.
+- It does not let one person sign in to two companies with one account.
+- It does not show Google sign-in inside the Instagram and Facebook apps, where Google does not allow it. People there use their email.
+- It does not charge anything during a free trial.
+
+### How we know it is working
+
+- On Super admin → Customer management → Signups, the share of visitors from ads who finish signup goes back up. The list shows each attempt and the step where it stopped, using the three new step names.
+- On the same list, our team can see how many new operators have confirmed their email and chosen a password, and how many are past the three days without doing it.
+- In the Stripe test dashboard, every price, trial and discount matches what the card step showed.
+
+## feat-002 · Promo codes, referrals and campaigns
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-002-promo-codes-referrals-campaigns`
+
+### In one line
+
+Drive247 takes money off a new rental company's subscription in three ways: a promo code it types or gets from a link, a referral from a company that already uses Drive247, and a campaign such as Black Friday that applies itself.
+
+### Why we have it
+
+Rental companies find Drive247 through ads, through other rental companies and through seasonal offers. Each of these needs a discount that is easy to give, ends by itself, and lands on the real bill exactly as the screen promised. Ghulam needs to run all of it from super admin without asking a developer, and a company that brings us another company should save money for as long as that company stays with us.
+
+### Who it is for
+
+- **A new company**: a rental company signing up for Drive247.
+- **A referrer**: a rental company already subscribed, who shares its own code or link.
+- **Ghulam and our team**: who create codes and campaigns in super admin and watch how they are used.
+- **A sales agent**: who can read codes and copy links, but cannot change anything that costs money.
+
+### What happens
+
+**Promo codes**
+
+1. **Ghulam creates a code.** In super admin, under Promo codes, he creates WELCOME20: 20% off for 3 months, no limit. He can also set a fixed dollar amount instead of a percent, how long it lasts (the first paid bill, a number of months, or every bill), a limit on uses, an end date, and which plans it works on, picked from a list of the plans on sale.
+2. **A new company types the code.** On the card step they open "Have a promo code?" and type `welcome20`. Capitals and spaces around it do not matter. The step shows the plan price crossed out, the lower price, how many months it lasts, and the price afterwards.
+3. **A new company arrives by an ad link.** The link carries the code. The landing page shows the lower prices, and the card step has the code already applied. The code is remembered if they leave and come back.
+4. **The company finishes signing up.** Stripe puts the discount on the subscription. The first paid bill after the 14-day free trial is the lower price. After the code's months the next bill is the full price, by itself.
+5. **The code is refused.** The company sees one plain sentence saying why: we don't recognise it, it has expired, it has been used as many times as it allows, it is no longer active, it does not work on this plan, it is for new subscriptions only, only one code can be used, or too many tries. The price stays the full price and they can carry on.
+6. **The last allowed use.** A code limited to 1 use is used by one company. A second company that tries it, even at the same moment, is refused before it pays.
+7. **Ghulam changes a code that has been used.** Companies that already used it keep the terms they got. Companies who use it from now on get the new terms. The count of uses carries on from where it was.
+8. **A company changes plan while its discount runs.** The discount moves with it to the new plan for the months that are left.
+9. **A company leaves without entering a card.** Nothing is counted as a use.
+
+**Referrals**
+
+10. **A subscribed company shares its link.** In its portal, under Billing, Referrals, it sees its own code (for example SUNSET-4821), its link, share buttons, what a new company gets, its own reward level, how many more companies reach the next level, every company it referred and whether each one counts yet, and how much it has saved so far.
+11. **A new company opens the link.** The landing page opens at the prices with a line: "Sunset Rentals invited you: 20% off for your first 3 months." The prices shown are the discounted ones. The link is remembered for 90 days, through Google sign-in and the return from the card step. On the card step the code is already applied.
+12. **The new company is in its free trial.** On the referrer's page it shows as "In free trial, not counted yet". The referrer's bill does not change.
+13. **The new company pays its first bill.** From that moment it counts. From the referrer's next bill the reward is applied: 10% off every bill for 1 company, 20% for 3, 30% for 5. The referrer gets a notice in the portal and an email.
+14. **The new company ends its trial without paying.** It never counts. The referrer's bill does not change.
+15. **A referred company cancels or stops paying.** It stops counting. If that drops the referrer to a lower level, the next bill uses the lower level. If no company counts any more, the reward pauses and the notice says so.
+16. **A referred company comes back.** If it comes back within 3 months of its subscription ending, it is not new: it keeps its first referral, counts again for that referrer from its next paid bill, and does not get a second new-company discount. If it comes back 3 months or more after its subscription ended, it counts as a new company: a referral link or code works for it again, and it then counts only for the company that referred it this time.
+17. **A referrer already has another discount.** Both stay on its bill. The referral reward is applied after the other one.
+18. **Someone joined without the link.** The referrer sends a claim from its Referrals page: "this company joined because of us". Ghulam approves it, and the referral is made, or rejects it. The referrer sees the answer on its page.
+19. **The link is wrong or switched off.** The landing page opens normally at full price, with no banner. Typing it on the card step gives the reason: not recognised, referral codes are off, that company's code is not active, you cannot use your own code, or this account is already linked to a referral.
+20. **Ghulam looks after referrals.** Per company he can switch referrals off, give it its own reward levels and its own new-company discount, give it a new code (the old link then stops working), attach a referral by hand with or without the discount, or void one with a reason. He sees a leaderboard of who has referred the most.
+
+**Campaigns**
+
+21. **Ghulam creates a campaign.** In super admin, under Promo codes, Campaigns, he gives it a name ("Black Friday 2026"), picks one of his promo codes, sets the start and end date and time (the time zone is shown), and writes the banner line, the headline and the small print. He can also pick the code the leave offer uses while it runs. He saves it as a draft or schedules it.
+22. **Two campaigns would overlap.** Saving is refused with a sentence that names the other campaign. Only one campaign runs at a time.
+23. **A campaign starts.** At the start time the banner appears on the landing page and the card step, the prices show the campaign price, the months, and the price afterwards. Every new company gets the campaign's code without typing anything.
+24. **A campaign ends, or Ghulam stops it early.** The banner goes within a minute, on open pages too. The code stops working at the same moment, so nobody can get it late from an old tab. The site looks and works exactly as it does with no offer.
+25. **A campaign ends while someone is on the card step.** They carry on at the full price. The price on the screen is the price charged.
+26. **Ghulam checks a campaign before it starts.** On staging and test sites he can open the site with a pretend date and see it as it will be. drive-247.com never does this.
+27. **Ghulam sees how it went.** The campaign shows how many companies signed up with it.
+28. **Black Friday 2026 is the first campaign.** It moves out of the site's code into a campaign: BF30, 30% off the first 3 monthly payments, until Monday 30 November 2026, 11:59pm Eastern, with the same banner and wording as today. A company signing up gets exactly what it got before.
+
+**The leave offer, and which code wins**
+
+29. **A company tries to leave the card step.** On a laptop the mouse leaves through the top of the window; on a phone they tap the X or the back button. Once, they are offered a code to stay. The code comes from super admin. While a campaign runs, it is the campaign's leave-offer code. Accepting it changes the price at once.
+30. **A campaign is running and nothing else is in play.** The company gets the campaign's code.
+31. **A campaign is running and the company came by a referral link.** The company gets the campaign's discount, not the referral's. The referrer still gets the referral, and it counts once the company pays its first bill.
+32. **A campaign is running and the company types another code.** It is refused: "The campaign offer is already applied to your account."
+33. **No campaign, a referral link, then a typed code.** The referral code is already filled in on the card step and cannot be changed or removed, so another code cannot replace it. The referrer always keeps the credit.
+
+### The rules
+
+- One discount per new company. Two codes are never added together at signup.
+- Promo codes are for companies that have never had a subscription. A declined card does not count as one.
+- A discount applies to the plan price only. It never touches the $1 card check or e-signature usage.
+- "3 months" means 3 paid bills, however long the free trial is.
+- A code for "the first bill" lands on the first paid bill, never on the free trial.
+- A fixed amount larger than the plan price makes that bill $0. Nothing carries over to the next bill.
+- Amounts are rounded to the nearest cent, and the landing page, the card step, the bill and the invoice always show the same cents.
+- A code's limit on uses counts every company that has started paying with it, including one that started a minute ago.
+- Looking a code up is limited to 30 tries in 10 minutes for one visitor.
+- A referral counts once the new company has paid its first bill. It keeps counting while that company is active or its payment is due. It stops when the company cancels or goes unpaid.
+- Reward levels are levels, not totals: 2 companies in the 10% level is 10%, not 20%. Default levels: 1 company 10%, 3 companies 20%, 5 companies 30%, off every bill.
+- A new company that came by a referral gets 20% off for its first 3 months, unless Ghulam set something different for that referrer.
+- A reward change starts from the referrer's next bill, never part way through one.
+- Two percentage discounts on one bill are applied one after the other, each on what is left. 30% then 30% on $229 is $112.21, not 40% off.
+- A company with its own reward levels uses only its own. The default levels never mix in.
+- A company cannot use its own code, and is linked to one referrer only.
+- One campaign at a time. A campaign's end and its code's end are always the same moment.
+- Which code wins:
+
+| Situation | Result |
+|---|---|
+| Campaign running, nothing else | The campaign's code. |
+| Campaign running, came by a referral link | The campaign's discount. The referrer still gets the referral. |
+| Campaign running, types another code | Refused: the campaign offer is already applied. |
+| No campaign, referral link, then a typed code | The referral code is read only; another code cannot replace it. |
+| Campaign ends while on the card step | Signup carries on. The price shown is the price charged. |
+
+- A sales agent can read codes, copy links and put a code on a payment link. Nothing that changes money.
+
+### What it does not do
+
+- It does not cover the codes a rental company gives its own renters. That is a separate system.
+- It does not change payment links sent by sales, though those use the same code rules.
+- It does not change retention offers, creator rewards or long-standing company rewards. They can sit on the same bill, and the math holds when they do.
+- It does not change the default reward levels or the default new-company discount. Ghulam sets those.
+- It does not give a returning company a second new-company discount.
+- It does not run two campaigns at once.
+
+### How we know it is working
+
+- Super admin shows, per code and per campaign, how many companies signed up with it, and the number matches Stripe.
+- A referrer's page, super admin's leaderboard and the referrer's Stripe bill agree on how many companies count and what the reward is.
+- A test company on staging is moved month by month with Stripe's test clock, and every bill matches the worked examples in the specs to the cent.
+- After Black Friday moves into a campaign, a signup during it gets 30% off 3 paid bills, the same as before.
+
+### Not decided yet (for Ghulam)
+
+- Black Friday's end date has passed by the time this is relayed (30 November 2026). Ghulam to give the dates if it should run again as a campaign.
 
 ## feat-001 · Onboarding call with Bryan, and his Call Calendar
 
