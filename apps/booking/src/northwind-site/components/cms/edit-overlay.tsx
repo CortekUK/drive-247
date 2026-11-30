@@ -49,7 +49,9 @@ type Inbound =
   | { type: "cms:hello" }
   | { type: "cms:scroll"; id: string }
   | { type: "cms:refresh" }
-  | { type: "cms:focus"; path: string };
+  | { type: "cms:focus"; path: string }
+  /** Undo/redo of a typed text: put the words back at once, before the refresh lands. */
+  | { type: "cms:set"; path: string; value: string };
 
 export function CmsEditOverlay() {
   const router = useRouter();
@@ -119,7 +121,8 @@ export function CmsEditOverlay() {
         el.addEventListener("blur", () => {
           const value = (el.textContent ?? "").replace(/ /g, " ");
           if (value === el.dataset.cmsOriginal) return;
-          post({ type: "cms:edit", path: el.dataset.cms, value });
+          // `prev` is what the portal's Undo puts back.
+          post({ type: "cms:edit", path: el.dataset.cms, value, prev: el.dataset.cmsOriginal ?? "" });
         });
       });
     };
@@ -197,7 +200,7 @@ export function CmsEditOverlay() {
           return [
             pill(hidden ? `Show ${noun}` : `Hide ${noun}`, () => {
               el.dataset.cmsHidden = hidden ? "false" : "true";
-              post({ type: "cms:edit", path: el.dataset.cmsHide, value: !hidden });
+              post({ type: "cms:edit", path: el.dataset.cmsHide, value: !hidden, prev: hidden });
             }, hidden ? "solid" : "soft"),
           ];
         }
@@ -213,7 +216,7 @@ export function CmsEditOverlay() {
               const rows = readJson<unknown[]>(el.dataset.cmsListValue, []);
               const next = [...rows, readJson<unknown>(el.dataset.cmsListTemplate, "")];
               el.dataset.cmsListValue = JSON.stringify(next);
-              post({ type: "cms:edit", path, value: next });
+              post({ type: "cms:edit", path, value: next, prev: rows });
             }),
           ];
         }
@@ -230,7 +233,7 @@ export function CmsEditOverlay() {
               const rows = readJson<unknown[]>(list?.dataset.cmsListValue, []);
               const next = rows.filter((_, index) => String(index) !== key);
               if (list) list.dataset.cmsListValue = JSON.stringify(next);
-              post({ type: "cms:edit", path, value: next });
+              post({ type: "cms:edit", path, value: next, prev: rows });
             }, "danger"),
           ];
         }
@@ -254,7 +257,7 @@ export function CmsEditOverlay() {
             pill(`${el.dataset.cmsCycleLabel ?? "Value"}: ${current}`, () => {
               if (next === undefined) return;
               el.dataset.cmsCycleValue = String(next);
-              post({ type: "cms:edit", path: el.dataset.cmsCycle, value: next });
+              post({ type: "cms:edit", path: el.dataset.cmsCycle, value: next, prev: at >= 0 ? options[at] : current });
             }, "soft"),
           ];
         }
@@ -266,12 +269,13 @@ export function CmsEditOverlay() {
           const hidden = readJson<string[]>(row.dataset.cmsCarsHidden, []).includes(id);
           const move = (step: -1 | 1) => {
             const order = readJson<string[]>(row.dataset.cmsCarsOrder, []);
+            const before = [...order];
             const from = order.indexOf(id);
             const to = from + step;
             if (from < 0 || to < 0 || to >= order.length) return;
             [order[from], order[to]] = [order[to], order[from]];
             row.dataset.cmsCarsOrder = JSON.stringify(order);
-            post({ type: "cms:edit", path: `${path}.car_order`, value: order });
+            post({ type: "cms:edit", path: `${path}.car_order`, value: order, prev: before });
           };
           return [
             pill("‹", () => move(-1), "soft"),
@@ -280,7 +284,7 @@ export function CmsEditOverlay() {
               const list = readJson<string[]>(row.dataset.cmsCarsHidden, []);
               const next = hidden ? list.filter((x) => x !== id) : [...list, id];
               row.dataset.cmsCarsHidden = JSON.stringify(next);
-              post({ type: "cms:edit", path: `${path}.hidden_cars`, value: next });
+              post({ type: "cms:edit", path: `${path}.hidden_cars`, value: next, prev: list });
             }, hidden ? "solid" : "soft"),
           ];
         }
@@ -454,6 +458,11 @@ export function CmsEditOverlay() {
         document
           .querySelector<HTMLElement>(`[data-cms-section="${CSS.escape(msg.id)}"]`)
           ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else if (msg.type === "cms:set") {
+        if (typeof msg.value !== "string") return;
+        document.querySelectorAll<HTMLElement>(`[data-cms="${CSS.escape(msg.path)}"]`).forEach((el) => {
+          if (document.activeElement !== el) el.textContent = msg.value;
+        });
       } else if (msg.type === "cms:focus") {
         document.querySelector<HTMLElement>(`[data-cms="${CSS.escape(msg.path)}"]`)?.focus();
       } else if (msg.type === "cms:refresh") {
@@ -478,6 +487,20 @@ export function CmsEditOverlay() {
     };
 
     window.addEventListener("message", onMessage);
+
+    // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y anywhere in the preview go to the portal's
+    // Undo and Redo. A text being typed in stops its own keys (see armText), so
+    // the browser's undo still works inside it.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!parentOrigin.current || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      const target = e.target as HTMLElement | null;
+      if (target?.isContentEditable || target?.closest("input, textarea, select")) return;
+      e.preventDefault();
+      post({ type: key === "y" || e.shiftKey ? "cms:redo" : "cms:undo" });
+    };
+    document.addEventListener("keydown", onKeyDown);
 
     // Re-arm after a server refresh swaps the DOM under us, and keep the rail's
     // offsets — and every image handle — honest as images load and shift the
@@ -513,6 +536,7 @@ export function CmsEditOverlay() {
 
     return () => {
       window.removeEventListener("message", onMessage);
+      document.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("pointerover", onPointerOver);
       document.removeEventListener("click", onLinkClick, true);

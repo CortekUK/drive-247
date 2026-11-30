@@ -22,7 +22,7 @@
  * session.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -31,6 +31,8 @@ import {
   History,
   Loader2,
   Monitor,
+  Redo2,
+  RotateCcw,
   Search,
   SlidersHorizontal,
   Smartphone,
@@ -82,6 +84,10 @@ export const SITE_V2_PATHS: Record<string, string> = {
 };
 
 type SectionInfo = { id: string; label: string; top: number; hidden?: boolean };
+
+/** One change, for Undo and Redo. */
+type Change = { path: string; before: unknown; after: unknown };
+const HISTORY_LIMIT = 100;
 
 /** The site path a link in the preview points at -> the CMS page that edits it. */
 const SLUG_FOR_PATH: Record<string, string> = Object.fromEntries(
@@ -153,6 +159,13 @@ export function CmsVisualEditor({
   const [discardOpen, setDiscardOpen] = useState(false);
   /** Reviews and questions save straight to the site; say so once. */
   const toldLiveRows = useRef(false);
+  /**
+   * Undo and Redo. Each change remembers the value it replaced (the site sends
+   * it as `prev`), so Undo writes that back and Redo writes the change again.
+   * Adding or removing a review or question is not in here: those ask first.
+   */
+  const history = useRef<{ past: Change[]; future: Change[] }>({ past: [], future: [] });
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
 
   const siteBase = getSiteV2BaseUrl(tenant?.slug);
   const sitePath = SITE_V2_PATHS[slug] ?? "/";
@@ -208,6 +221,68 @@ export function CmsVisualEditor({
     [scheduleRefresh]
   );
 
+  const record = useCallback((change: Change) => {
+    if (JSON.stringify(change.before) === JSON.stringify(change.after)) return;
+    const h = history.current;
+    h.past = [...h.past, change].slice(-HISTORY_LIMIT);
+    h.future = [];
+    rerender();
+  }, []);
+
+  const clearHistory = useCallback(() => {
+    history.current = { past: [], future: [] };
+    rerender();
+  }, []);
+
+  /** Put one value back, the same way the edit itself was saved. */
+  const apply = useCallback(
+    (path: string, value: unknown) => {
+      // Text shows at once; the preview refresh confirms it a moment later.
+      if (typeof value === "string") post({ type: "cms:set", path, value });
+      return track(() => (path.startsWith("table:") ? writeRow({ path, value }) : writeDraft({ path, value })), 0);
+    },
+    [post, track, writeRow, writeDraft]
+  );
+
+  const undo = useCallback(() => {
+    const h = history.current;
+    const change = h.past[h.past.length - 1];
+    if (!change || readOnly) return;
+    h.past = h.past.slice(0, -1);
+    h.future = [...h.future, change];
+    rerender();
+    void apply(change.path, change.before);
+  }, [apply, readOnly]);
+
+  const redo = useCallback(() => {
+    const h = history.current;
+    const change = h.future[h.future.length - 1];
+    if (!change || readOnly) return;
+    h.future = h.future.slice(0, -1);
+    h.past = [...h.past, change];
+    rerender();
+    void apply(change.path, change.after);
+  }, [apply, readOnly]);
+
+  // Each page has its own history.
+  useEffect(() => clearHistory(), [slug, clearHistory]);
+
+  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y in the portal (the preview forwards its own).
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || seoOpen) return;
+      const key = e.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      const target = e.target as HTMLElement | null;
+      if (target?.isContentEditable || target?.closest("input, textarea, select, [role=dialog]")) return;
+      e.preventDefault();
+      if (key === "y" || e.shiftKey) redo();
+      else undo();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [undo, redo, seoOpen]);
+
   const tellLiveRows = useCallback(() => {
     if (toldLiveRows.current) return;
     toldLiveRows.current = true;
@@ -254,6 +329,7 @@ export function CmsVisualEditor({
           if (readOnly || typeof msg.path !== "string" || !acceptable(msg.value)) return;
           const path = msg.path;
           const value = msg.value;
+          if ("prev" in msg && acceptable(msg.prev)) record({ path, before: msg.prev, after: value });
           await track(() => {
             if (path.startsWith("table:")) {
               tellLiveRows();
@@ -284,6 +360,12 @@ export function CmsVisualEditor({
           });
           break;
         }
+        case "cms:undo":
+          undo();
+          break;
+        case "cms:redo":
+          redo();
+          break;
         case "cms:navigate": {
           const target = SLUG_FOR_PATH[String(msg.href ?? "")];
           if (target && target !== slug) router.push(`/cms/${target}`);
@@ -304,6 +386,9 @@ export function CmsVisualEditor({
     readOnly,
     track,
     tellLiveRows,
+    record,
+    undo,
+    redo,
     setSections,
     setActiveId,
     router,
@@ -412,7 +497,7 @@ export function CmsVisualEditor({
                   onSelect={() => page?.id && unpublishPage(page.id)}
                 >
                   <X className="size-3.5" />
-                  Take page off the website
+                  Go back to the original text
                 </DropdownMenuItem>
               </>
             ) : null}
@@ -421,6 +506,30 @@ export function CmsVisualEditor({
 
         {!readOnly && (
           <div className="flex items-center gap-1.5 max-sm:ml-auto sm:border-l sm:border-foreground/10 sm:pl-3">
+            <div className="flex items-center">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground"
+                disabled={history.current.past.length === 0}
+                onClick={undo}
+                aria-label="Undo"
+                title="Undo (Ctrl+Z)"
+              >
+                <Undo2 className="size-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground"
+                disabled={history.current.future.length === 0}
+                onClick={redo}
+                aria-label="Redo"
+                title="Redo (Ctrl+Shift+Z)"
+              >
+                <Redo2 className="size-4" />
+              </Button>
+            </div>
             {pending > 0 ? (
               <Button
                 variant="ghost"
@@ -429,7 +538,7 @@ export function CmsVisualEditor({
                 disabled={busy}
                 onClick={() => setDiscardOpen(true)}
               >
-                <Undo2 className="size-3.5" />
+                <RotateCcw className="size-3.5" />
                 Discard
               </Button>
             ) : null}
@@ -507,6 +616,7 @@ export function CmsVisualEditor({
         onPick={async (url) => {
           if (!imageTarget) return;
           const path = imageTarget.path;
+          record({ path, before: imageTarget.src, after: url });
           // Immediately, not on the debounce: the operator is looking at the picture.
           await track(() => writeDraft({ path, value: url }), 0);
         }}
@@ -564,6 +674,8 @@ export function CmsVisualEditor({
               variant="destructive"
               onClick={async () => {
                 await discard();
+                // The changes Undo would step through are gone.
+                clearHistory();
                 post({ type: "cms:refresh" });
               }}
             >
@@ -576,7 +688,10 @@ export function CmsVisualEditor({
   );
 }
 
-/** On or off the website. Home says it is always on. */
+/**
+ * Which words visitors see. A page that was never published is still on the
+ * site, with the design's original text; publishing puts the owner's version live.
+ */
 function StatusChip({ live, locked }: { live: boolean; locked: boolean }) {
   return (
     <span
@@ -584,10 +699,16 @@ function StatusChip({ live, locked }: { live: boolean; locked: boolean }) {
         "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium",
         live ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"
       )}
-      title={locked && live ? "Your home page is always on your website" : undefined}
+      title={
+        live
+          ? locked
+            ? "Your home page always shows your version"
+            : "Visitors see your version of this page"
+          : "Visitors see this page's original text until you publish your version"
+      }
     >
       <span className={cn("size-1.5 rounded-full", live ? "bg-success" : "border border-muted-foreground/50")} />
-      {live ? "On your website" : "Not on your website"}
+      {live ? "Live" : "Showing original text"}
     </span>
   );
 }
@@ -620,7 +741,7 @@ function ChangesChip({
     return (
       <span
         className="inline-flex h-6 items-center gap-1.5 rounded-full bg-warning/10 px-2.5 text-[11.5px] font-medium text-warning"
-        title="Saved, but not on your website until you publish"
+        title="Saved, but visitors will not see it until you publish"
       >
         <span className="size-1.5 rounded-full bg-warning" />
         Unpublished changes
