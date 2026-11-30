@@ -329,13 +329,14 @@ export function CmsVisualEditor({
           if (readOnly || typeof msg.path !== "string" || !acceptable(msg.value)) return;
           const path = msg.path;
           const value = msg.value;
-          if ("prev" in msg && acceptable(msg.prev)) record({ path, before: msg.prev, after: value });
+          const prev = "prev" in msg && acceptable(msg.prev) ? msg.prev : undefined;
+          if (prev !== undefined) record({ path, before: prev, after: value });
           await track(() => {
             if (path.startsWith("table:")) {
               tellLiveRows();
               return writeRow({ path, value });
             }
-            return writeDraft({ path, value });
+            return writeDraft({ path, value, prev });
           }, typeof value === "string" ? 500 : 0);
           break;
         }
@@ -618,7 +619,7 @@ export function CmsVisualEditor({
           const path = imageTarget.path;
           record({ path, before: imageTarget.src, after: url });
           // Immediately, not on the debounce: the operator is looking at the picture.
-          await track(() => writeDraft({ path, value: url }), 0);
+          await track(() => writeDraft({ path, value: url, prev: imageTarget.src }), 0);
         }}
       />
 
