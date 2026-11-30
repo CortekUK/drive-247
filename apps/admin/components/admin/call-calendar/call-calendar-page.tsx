@@ -2,7 +2,7 @@
 
 /**
  * Call Calendar: Bryan's own calendar for the free onboarding call (spec 10,
- * docs/application/feat-001-call-booking/specs/10-admin-call-calendar.md).
+ * docs/application/feat-004-call-booking/specs/10-admin-call-calendar.md).
  *
  *   Bookings      counts, the list with filters, one call's details and actions
  *   Week          Monday to Sunday in his zone

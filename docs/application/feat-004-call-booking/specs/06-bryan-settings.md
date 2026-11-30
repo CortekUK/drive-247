@@ -1,6 +1,6 @@
 # Spec 06 · Bryan's settings, blocked hours and the clash check
 
-**Feature:** feat-001 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 18, 31, 32, 33, 34, 35 · **Status:** Draft
+**Feature:** feat-004 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 18, 31, 32, 33, 34, 35 · **Status:** Draft
 
 ## What this covers
 

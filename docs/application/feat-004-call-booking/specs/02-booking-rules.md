@@ -1,6 +1,6 @@
 # Spec 02 · The booking rules and the free times
 
-**Feature:** feat-001 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 2, 4, 13, 17, 18, 28, 32 · **Status:** Draft
+**Feature:** feat-004 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 2, 4, 13, 17, 18, 28, 32 · **Status:** Draft
 
 ## What this covers
 

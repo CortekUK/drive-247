@@ -1,5 +1,5 @@
 // How an onboarding call's time is written for a person in their own zone
-// (feat-001 spec 03). Pure, no Deno, so Vitest runs it. The portal keeps the
+// (feat-004 spec 03). Pure, no Deno, so Vitest runs it. The portal keeps the
 // same functions in apps/portal/src/lib/onboarding-call-time.ts; one Vitest
 // table checks both.
 

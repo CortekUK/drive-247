@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Bryan's booking calendar, our own (23 Nov 2026; feat-001 spec 09).
+ * Bryan's booking calendar, our own (23 Nov 2026; feat-004 spec 09).
  *
  * One dialog, Bryan on the left the whole time, three steps on the right:
  *

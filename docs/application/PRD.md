@@ -12,7 +12,7 @@ feature's folder.
 |---|---|---|---|
 | 001 | Account creation and the account | Being built | A new operator signs up in three steps, then confirms their email and picks a password inside their portal. |
 | 002 | Promo codes, referrals and campaigns | Being built | Money off a new company's subscription by a code, a referral or a campaign such as Black Friday. |
-| 001 | Onboarding call with Bryan, and his Call Calendar | Being built | A new company books, moves and cancels its free call with Bryan inside the portal, and Bryan runs all his calls from super admin. |
+| 004 | Onboarding call with Bryan, and his Call Calendar | Being built | A new company books, moves and cancels its free call with Bryan inside the portal, and Bryan runs all his calls from super admin. |
 
 ## feat-001 · Account creation and the account
 
@@ -223,9 +223,9 @@ Rental companies find Drive247 through ads, through other rental companies and t
 
 - Black Friday's end date has passed by the time this is relayed (30 November 2026). Ghulam to give the dates if it should run again as a campaign.
 
-## feat-001 · Onboarding call with Bryan, and his Call Calendar
+## feat-004 · Onboarding call with Bryan, and his Call Calendar
 
-**Status:** Being built · **Built by:** Hamna · **Folder:** `feat-001-call-booking`
+**Status:** Being built · **Built by:** Hamna · **Folder:** `feat-004-call-booking`
 
 ### In one line
 

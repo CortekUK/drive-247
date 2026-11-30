@@ -30,7 +30,7 @@ export interface JourneyState {
   callBookedAt?: string | null;
   callCompletedAt?: string | null;
   dismissedAt?: string | null;
-  /** A cancelled or missed call has its own "book again" email (feat-001). */
+  /** A cancelled or missed call has its own "book again" email (feat-004). */
   callCancelledAt?: string | null;
   callMissedAt?: string | null;
   welcomeSentAt?: string | null;

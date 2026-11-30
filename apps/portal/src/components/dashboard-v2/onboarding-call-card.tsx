@@ -6,7 +6,7 @@
  * dialog of the sidebar card (`onboarding/onboarding-call-sidebar.tsx`).
  *
  * The rest of this file (the older home card and its outside calendar) was
- * removed with feat-001: nothing mounted it any more.
+ * removed with feat-004: nothing mounted it any more.
  */
 
 import { type ReactNode } from "react";

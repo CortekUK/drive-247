@@ -1,4 +1,4 @@
-# Findings · feat-001 · the 11 suspicions
+# Findings · feat-004 · the 11 suspicions
 
 Each suspicion from the brief (section 8): was it real, what changed, and what proves it now.
 "Before" is the code at `4b61a281`, the commit this work started from.

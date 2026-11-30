@@ -1,6 +1,6 @@
 # Spec 04 · The company books, moves and cancels
 
-**Feature:** feat-001 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 1, 2, 4, 5, 8, 9, 10, 13, 14, 15, 16 · **Status:** Draft
+**Feature:** feat-004 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 1, 2, 4, 5, 8, 9, 10, 13, 14, 15, 16 · **Status:** Draft
 
 ## What this covers
 

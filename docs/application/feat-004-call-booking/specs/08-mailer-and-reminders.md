@@ -1,6 +1,6 @@
 # Spec 08 · Sending once, and the reminders
 
-**Feature:** feat-001 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 6, 7, 12, 16 · **Status:** Draft
+**Feature:** feat-004 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 6, 7, 12, 16 · **Status:** Draft
 
 ## What this covers
 

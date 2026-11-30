@@ -1,4 +1,4 @@
-// What the feat-001 evals share: a second company with its own owner and a
+// What the feat-004 evals share: a second company with its own owner and a
 // team member, made fresh and removed after, and a few small helpers.
 // Lives in lib/ so the eval runner does not run it as an eval.
 

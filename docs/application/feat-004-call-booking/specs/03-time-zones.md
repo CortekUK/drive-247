@@ -1,6 +1,6 @@
 # Spec 03 · Time zones
 
-**Feature:** feat-001 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 2, 3, 5, 6, 7, 8, 21, 35 · **Status:** Draft
+**Feature:** feat-004 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 2, 3, 5, 6, 7, 8, 21, 35 · **Status:** Draft
 
 ## What this covers
 

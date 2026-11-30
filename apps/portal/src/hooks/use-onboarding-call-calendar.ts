@@ -9,7 +9,7 @@ import { DEFAULT_CALL_CALENDAR, type CallCalendar } from "@/lib/onboarding-call-
 import { getChosenZone, ZONE_CHANGED_EVENT } from "@/lib/onboarding-call-time";
 
 /**
- * Bryan's booking calendar for the free onboarding call (feat-001 spec 04).
+ * Bryan's booking calendar for the free onboarding call (feat-004 spec 04).
  *
  *   calendar  `get_onboarding_call_calendar()`: his settings, the free times
  *             (worked out on the server, the one place they are), and this

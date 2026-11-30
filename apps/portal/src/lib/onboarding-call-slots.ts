@@ -1,6 +1,6 @@
 /**
  * Bryan's calendar as the portal reads it (`get_onboarding_call_calendar`),
- * and the "Add to calendar" links for a booked call (feat-001 spec 07.24).
+ * and the "Add to calendar" links for a booked call (feat-004 spec 07.24).
  *
  * The free times are worked out on the server only (spec 02): the page shows
  * the instants it is given, in the person's zone (`onboarding-call-time.ts`).

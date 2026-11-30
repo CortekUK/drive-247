@@ -3,7 +3,7 @@ import { supabaseUntyped } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 
 /**
- * The free 30-minute onboarding call: the card's state (feat-001 spec 04.27).
+ * The free 30-minute onboarding call: the card's state (feat-004 spec 04.27).
  *
  * Reads `get_my_onboarding_call()`, which finds the caller's own company on the
  * server and returns NULL for anyone without one (a super admin looking at a

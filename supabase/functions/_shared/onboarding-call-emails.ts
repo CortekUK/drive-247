@@ -1,4 +1,4 @@
-// The onboarding call's own emails and calendar invites (feat-001 spec 07).
+// The onboarding call's own emails and calendar invites (feat-004 spec 07).
 // Pure: no network and no Deno, so Vitest builds every kind from a fixed
 // booking. The mailer (onboarding-call-mailer) sends what this returns.
 

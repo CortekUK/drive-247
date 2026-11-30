@@ -1,6 +1,6 @@
 # Spec 09 · The company's screens in the portal
 
-**Feature:** feat-001 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 1 to 5, 8 to 11, 13 to 19 · **Status:** Draft
+**Feature:** feat-004 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 1 to 5, 8 to 11, 13 to 19 · **Status:** Draft
 
 ## What this covers
 

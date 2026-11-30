@@ -1,6 +1,6 @@
 # Spec 07 · The emails and the calendar invites
 
-**Feature:** feat-001 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 5, 6, 7, 9, 10, 11, 12, 16, 25, 27, 28, 29 · **Status:** Draft
+**Feature:** feat-004 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 5, 6, 7, 9, 10, 11, 12, 16, 25, 27, 28, 29 · **Status:** Draft
 
 ## What this covers
 

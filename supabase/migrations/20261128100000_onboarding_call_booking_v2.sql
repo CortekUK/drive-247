@@ -1,6 +1,6 @@
 -- =============================================================================
--- Onboarding call with Bryan, v2 (feat-001, 28 Nov 2026).
--- Specs: docs/application/feat-001-call-booking/specs/
+-- Onboarding call with Bryan, v2 (feat-004, 28 Nov 2026).
+-- Specs: docs/application/feat-004-call-booking/specs/
 --
 --   spec 01  new columns on bookings; history, blocked periods, email ledger
 --   spec 02  ONE place that decides a free time (problem check + free slots)

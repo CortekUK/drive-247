@@ -12,7 +12,7 @@
  *   booked    "Onboarding call booked" and its time: opens the short pre-call
  *             checklist (add a vehicle, upload a logo, preview the website).
  *   waiting   the call's time has passed and Bryan has not marked it yet:
- *             "Waiting for Bryan to confirm" (feat-001 spec 09.4).
+ *             "Waiting for Bryan to confirm" (feat-004 spec 09.4).
  *   collapsed rail: Bryan's photo alone, same click, the words in a tooltip.
  *
  * Bryan's photo is `public/team/bryan.jpg` (the landing page's own).

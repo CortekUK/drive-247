@@ -1,6 +1,6 @@
 // =============================================================================
 // onboarding-call-ics: the "Add to calendar" file for one onboarding call
-// (feat-001 spec 07.22). Opened from the booked screen and the emails, so it
+// (feat-004 spec 07.22). Opened from the booked screen and the emails, so it
 // needs no login: the booking's random ics_token is the key.
 //
 //   GET ?t=<ics_token>  the invite, text/calendar, shown inline so an iPhone

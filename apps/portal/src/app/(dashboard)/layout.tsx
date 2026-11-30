@@ -532,7 +532,7 @@ export default function DashboardLayout({
   useEffect(() => {
     if (!loading) {
       // Signed out — go to login. The query is kept, so an email link such
-      // as `/?call=open` still works after signing in (feat-001 spec 09.20).
+      // as `/?call=open` still works after signing in (feat-004 spec 09.20).
       if (!user) {
         router.replace(`/login?from=${encodeURIComponent(pathname + window.location.search)}`);
         return;

@@ -1,6 +1,6 @@
 /**
  * How an onboarding call's time is written for the person looking at it
- * (feat-001 spec 03). The same functions as the emails'
+ * (feat-004 spec 03). The same functions as the emails'
  * (supabase/functions/_shared/onboarding-call-time.ts); one Vitest table
  * checks both, so they cannot drift.
  *

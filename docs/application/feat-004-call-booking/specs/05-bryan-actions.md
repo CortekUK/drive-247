@@ -1,6 +1,6 @@
 # Spec 05 · Bryan's actions on a booking
 
-**Feature:** feat-001 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 15, 16, 24, 25, 26, 27, 28, 29 · **Status:** Draft
+**Feature:** feat-004 · Onboarding call with Bryan, and his Call Calendar · **PRD stories:** 15, 16, 24, 25, 26, 27, 28, 29 · **Status:** Draft
 
 ## What this covers
 

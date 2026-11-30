@@ -1,6 +1,6 @@
 // =============================================================================
 // onboarding-call-mailer: sends the onboarding call's queued emails, once each
-// (feat-001 spec 08). The database queues them in the same transaction as the
+// (feat-004 spec 08). The database queues them in the same transaction as the
 // booking change (onboarding_call_emails); this only sends what is there.
 //
 // Body:
