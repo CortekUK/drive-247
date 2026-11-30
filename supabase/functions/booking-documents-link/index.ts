@@ -1337,7 +1337,7 @@ Deno.serve(async (req) => {
         means the customer has not started it.
       */
       identityStatus: verificationV2.enabled
-        ? identityStatusFromV2(verificationV2.status) ?? link.identity_status
+        ? identityStatusFromV2(verificationV2.standing)
         : link.identity_status,
       /*
         feat-003 (Northwind only): the identity step is the Didit check. `enabled: false` for every other

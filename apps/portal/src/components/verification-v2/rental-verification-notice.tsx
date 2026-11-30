@@ -25,10 +25,12 @@ function long(day: string): string {
   return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-export function RentalVerificationNotice({ customerId, returnDate, className }: {
+export function RentalVerificationNotice({ customerId, returnDate, className, warningsOnly }: {
   customerId: string | null | undefined;
   returnDate: unknown;
   className?: string;
+  /** The screen already shows the status and Verify (rental create, spec 13): only the warnings here. */
+  warningsOnly?: boolean;
 }) {
   const { tenant } = useTenant();
   const q = useQuery({
@@ -48,7 +50,8 @@ export function RentalVerificationNotice({ customerId, returnDate, className }: 
   const expiryTooSoon = status === "verified" && !!c.licence_expiry_date && !!ret && !licenceValidThrough(c.licence_expiry_date, ret);
 
   const lines: string[] = [];
-  if (status === "needs_review") lines.push(`${c.name}'s check needs a look.`);
+  if (warningsOnly) { /* the status line is on the screen already */ }
+  else if (status === "needs_review") lines.push(`${c.name}'s check needs a look.`);
   else if (status !== "verified") lines.push(`${c.name} is not verified (${STATUS_LABEL[status]}).`);
   if (status === "verified" && c.verification_warning) lines.push(c.verification_warning);
   if (expiryTooSoon) lines.push(`The licence on file runs out on ${long(c.licence_expiry_date!)}, before this rental ends on ${long(ret!)}.`);
@@ -60,7 +63,7 @@ export function RentalVerificationNotice({ customerId, returnDate, className }: 
       <div className="grid flex-1 gap-1">
         {lines.map((l) => <p key={l}>{l}</p>)}
       </div>
-      {status !== "verified" && <VerificationCell customerId={c.id} customerName={c.name} status={status} size="xs" className="shrink-0" />}
+      {status !== "verified" && !warningsOnly && <VerificationCell customerId={c.id} customerName={c.name} status={status} size="xs" className="shrink-0" />}
     </div>
   );
 }

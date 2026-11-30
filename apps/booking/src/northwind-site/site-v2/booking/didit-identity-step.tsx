@@ -26,8 +26,11 @@ export function DiditIdentityStep({ token, session, stepLabel }: {
   const start = useStartBookingVerificationV2();
   const [problem, setProblem] = useState<string | null>(null);
   const status = session.verificationV2.status;
+  const standing = session.verificationV2.standing;
   const failed = status === 'failed';
   const running = status === 'link_sent' || status === 'in_progress';
+  // spec 13.5: verified before, but the licence on file has run out (or has no expiry): a fresh check.
+  const expired = standing === 'licence_expired' || standing === 'expiry_unknown';
 
   const go = async () => {
     setProblem(null);
@@ -47,9 +50,16 @@ export function DiditIdentityStep({ token, session, stepLabel }: {
       tone={failed ? 'danger' : 'info'}
       title="Check your driving licence"
       description={`${stepLabel}. About a minute on your phone: a photo of the front and back of your licence, and a short selfie.`}
-      chip={running ? <StatusChip tone="warning">In progress</StatusChip> : failed ? <StatusChip tone="danger">Try again</StatusChip> : undefined}
+      chip={running ? <StatusChip tone="warning">In progress</StatusChip> : failed ? <StatusChip tone="danger">Try again</StatusChip> : expired ? <StatusChip tone="warning">Licence expired</StatusChip> : undefined}
     >
       <div className="flex flex-col gap-3">
+        {expired && (
+          <p className="text-[14px] text-pv-fg">
+            {standing === 'licence_expired'
+              ? 'The licence I have on file for you has expired. Please check your current licence.'
+              : 'I do not have an expiry date for your licence. Please check it again.'}
+          </p>
+        )}
         {failed && (
           <p className="text-[14px] text-pv-fg">
             I could not verify your licence last time. Check it is your own, valid licence and try again.
@@ -62,7 +72,7 @@ export function DiditIdentityStep({ token, session, stepLabel }: {
         )}
         <Button size="lg" onClick={() => void go()} disabled={start.isPending}>
           {start.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-          {running ? 'Carry on with the check' : failed ? 'Check my licence again' : 'Check my licence'}
+          {running ? 'Carry on with the check' : failed || expired ? 'Check my licence again' : 'Check my licence'}
         </Button>
         {problem && <ProblemBox message={problem} />}
       </div>
