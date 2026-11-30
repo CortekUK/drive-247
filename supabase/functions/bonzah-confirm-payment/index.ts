@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4'
-import { bonzahFetchWithCredentials, getTenantBonzahCredentials, getBonzahTokenForCredentials, getBonzahApiUrl, formatDateForBonzah, normalizeZipForBonzah, resolveBonzahWindow, isBonzahStartDateError, type TenantBonzahCredentials } from '../_shared/bonzah-client.ts'
+import { bonzahFetchWithCredentials, getTenantBonzahCredentials, getBonzahTokenForCredentials, getBonzahApiUrl, formatDateForBonzah, normalizeZipForBonzah, resolveBonzahWindow, bonzahLiveCover, bonzahExpiredExtensionMessage, isBonzahStartDateError, type TenantBonzahCredentials } from '../_shared/bonzah-client.ts'
 import { corsHeaders, handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts'
 import { sendResendEmail, getTenantBranding, wrapWithBrandedTemplate } from '../_shared/resend-service.ts'
 import { isRentalClosedForInsurance } from '../_shared/bonzah-rental-cancellation.ts'
@@ -572,6 +572,39 @@ serve(async (req) => {
         already_processed: true,
         chain_confirmed: policiesToConfirm.length,
       })
+    }
+
+    // An extension can only continue cover that is still in force (Brandon
+    // Rockow, 2026-11-30). bonzah-create-quote checks this before quoting; this
+    // is the same check at the moment the balance would be spent, for a quote
+    // that was made in time and paid, retried or completed after the policy ran
+    // out. The rows being bought are left out, so they are not their own cover.
+    if (policyRecord.policy_type === 'extension' && policyRecord.rental_id) {
+      const unissued = policiesToConfirm.filter((p: any) => p.status !== 'active' && p.status !== 'cancelled')
+      const cover = await bonzahLiveCover(
+        supabase,
+        policyRecord.rental_id,
+        policyRecord.tenant_id,
+        policiesToConfirm.map((p: any) => p.id),
+      )
+      if (unissued.length > 0 && cover.expired) {
+        for (const p of unissued) {
+          await supabase
+            .from('bonzah_insurance_policies')
+            .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+            .eq('id', p.id)
+            .eq('status', p.status)
+        }
+        console.warn(
+          `[Bonzah Payment] Refused: extension for rental ${policyRecord.rental_id} after cover ` +
+          `${cover.label ? `expired ${cover.label}` : 'was not found'}. ${unissued.length} unissued row(s) marked cancelled; nothing bought.`
+        )
+        return jsonResponse({
+          success: false,
+          code: 'cover_expired',
+          error: bonzahExpiredExtensionMessage(cover.label),
+        }, 409)
+      }
     }
 
     // Get per-tenant Bonzah credentials (once for all policies)

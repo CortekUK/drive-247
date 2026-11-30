@@ -8,6 +8,8 @@ import {
   formatDateForBonzah,
   normalizeZipForBonzah,
   resolveBonzahWindow,
+  bonzahLiveCover,
+  bonzahExpiredExtensionMessage,
   todayInZone,
   zonedInstant,
   MIN_MINUTES_BEFORE_PICKUP,
@@ -399,21 +401,13 @@ serve(async (req) => {
     const tenantToday = todayInZone(tenantZone)
     const pickupTime: string | null = startRental?.pickup_time ?? null
     if (body.policy_type === 'extension') {
-      const { data: cover } = await supabase
-        .from('bonzah_insurance_policies')
-        .select('trip_end_date')
-        .eq('rental_id', body.rental_id)
-        .in('status', ['active', 'payment_confirmed'])
-        .order('trip_end_date', { ascending: false })
-        .limit(1)
-      const coverEnd = cover?.[0]?.trip_end_date ? String(cover[0].trip_end_date).slice(0, 10) : null
-      if (!coverEnd || coverEnd < tenantToday) {
-        return errorResponse(
-          coverEnd
-            ? `Bonzah cover on this rental ended on ${coverEnd}. Bonzah only sells an extension before the current policy runs out, and insurance can never be added after a rental has started. Upload the customer's own policy instead.`
-            : `This rental has no Bonzah policy to extend, and Bonzah insurance can never be added after a rental has started. Upload the customer's own policy instead.`,
-          400
-        )
+      // To the minute, not to the day (Brandon Rockow, 2026-11-30): the policy
+      // expires at the pickup time on its last day, and Bonzah cannot see that
+      // time, so this is where an extension after expiry has to be stopped.
+      const cover = await bonzahLiveCover(supabase, body.rental_id, body.tenant_id)
+      if (cover.tooLateToExtend) {
+        console.warn(`[Bonzah Quote] Extension refused for rental ${body.rental_id}: cover ${cover.label ? `${cover.expired ? 'expired' : 'expires'} ${cover.label}` : 'not found'}`)
+        return errorResponse(bonzahExpiredExtensionMessage(cover.label, cover.expired), 400)
       }
     } else {
       // The rental's own start date, not the caller's — callers clamp it to today.
