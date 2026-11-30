@@ -42,8 +42,28 @@ Every gap and suspicion from Ghulam's brief (30 Nov 2026), proved or cleared, pl
 | F21 | The plans' vehicle ranges read "1Â€“5 VEHICLES" in the Upgrade dialog: the dash in staging's `signup_plans.fleet_band` is saved double-encoded (`c3a2e282ace2809c`). Data, not code; the website does not use the field. | Low | staging data, 30 Nov | Open: fix the three rows on staging (and check production) — ask first, shared data |
 | F22 | **The Upgrade summary ignores discounts and the free trial.** For Hamza Both Rounds (Starter in trial, BF30, 30% reward) it said "Today $92.85" and "From your next bill $229.00, Growth at its regular price". In a trial Stripe charges nothing for the change, and the next bill keeps BF30 and the reward ($229 → $160.30 → $112.21). | High | ray2, 30 Nov | Open: proved on Stripe's page next; then fix the summary to come from Stripe's preview |
 | F23 | **Upgrading between the site plans could not reach Stripe's page.** Starter, Growth and Scale ($129/$229/$349) share one Stripe product, and the plan-change page was set up with both monthly prices under it; Stripe refused: "For each product, its price must have unique billing intervals." Every site-plan upgrade failed with "Couldn't open the payment page". | High | ray2, 30 Nov | Fixed: only the target price is listed when both share a product. `change-subscription-plan-v2` deployed to staging; Stripe's confirm page opens on ray2 |
+| F24 | **The stay offer's "accepted" screen showed the wrong price.** Hamza Both Rounds (BF30, 30% reward) accepted 10%: the offer said $56.89 (right; Stripe's next bill is $56.89, the offer placed before the reward), but the next screen said "$51.20/month instead of $56.89": Billing had already refreshed to the new price and the screen took 10% off it again. | Medium | ray2, 30 Nov | **Fixed**: the screen keeps the price from when the offer was accepted. Pushed to ray2 |
+| F25 | **Billing's "Next bill" said $129.00 for Hamza Ref Test while Stripe's next bill is $90.30** (BF30 runs to 28 Feb). The big price and the Upgrade/Cancel/Pause buttons were also missing while the page showed. | High | ray2, 30 Nov | Open: to reproduce once the welcome tour stops moving the page (F26) |
+| F26 | A new company opening Billing is moved to the Welcome tour after a few seconds ("Heading to Welcome…"), so it cannot stay on Billing. | Low | ray2, 30 Nov | Open: onboarding, not billing; tell its owner |
 | F14 seen | Ended company's code on ray2: "Paused · not subscribed" and refused; after subscribing again, the same code is valid and Active by itself. | — | ray2, 30 Nov | Confirmed |
 | F13 seen | The level-change email's "See your referrals" button opened `hamza-both-rounds.portal.ray3.drive-247.com` (Hamna's site) from ray2: staging's PORTAL_ROOT_DOMAIN is set to ray3. | — | Gmail, 30 Nov | Still open (F13) |
+
+## Brief suspicions and gaps (read in the code, 30 Nov)
+
+| Brief | Result | Where |
+|---|---|---|
+| S1 plan change takes the first line | Fragile: `change-subscription-plan-v2` uses `items.data[0]`; an add-on or metered line can come first. Needs a live test with an add-on | index.ts:208, :342 |
+| S2 change while past due / in trial | Past due refused (409). Trial allowed and applied at once | index.ts:199, :55 |
+| D9 downgrade at period end, no credit | **Not built**: every change is immediate with `always_invoice`, so a downgrade makes a credit | index.ts:328 |
+| S4 pause voids add-on and usage lines | Confirmed by design (`pause_collection: void`); pause rules (1–2 months, not in the last 10 days) are right | _shared/subscription-pause.ts |
+| S5 add-on rows after a cancel | **Confirmed**: stay active; the cancel webhook never closes them | subscription-webhook:1110 |
+| S7 mark invoice paid | Cleared: paid in Stripe out of band, so repair keeps it | mark-invoice-paid:129 |
+| S8 usage reporting open | Cleared: service key only | report-usage-event:27 |
+| S9 first month free twice | **Confirmed** when cancelled before its first bill | integration-billing/core.ts:373 |
+| G1/G2 credits | **Still live**: e-sign deducts credits (except northwind; create-boldsign-document for everyone), packs sellable, 100-credit grant in the webhook | esign routes, agreements-v2, subscription-webhook:722 |
+| G4/G5 add-ons | **Confirmed**: northwind only in 3 files; staging catalog empty; the 3 premium ones are preview-only. Seen on ray2: Turo Sync offers no price | gate.ts ×3 |
+| G8 server gate | **Confirmed**: only generate-review-summary checks it | _shared/subscription-gate.ts |
+| Retention offer | Cleared and seen on ray2: once per company (second time goes straight to the request), 10% for 1 month, kept before the reward; Stripe $56.89 = hand-worked | accept-retention-offer |
 
 ## Not yet proved in this slice
 
