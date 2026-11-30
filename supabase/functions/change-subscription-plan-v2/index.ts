@@ -307,9 +307,12 @@ Deno.serve(async (req) => {
     // under its product. A fresh configuration per session, as
     // create-subscription-portal-session does, so the account's default portal
     // settings (plan changes off) are never touched.
+    // feat-005 F23: the site plans (starter_2/growth_2/scale_2) share ONE
+    // product, and Stripe refuses two prices with the same interval under one
+    // product ("must have unique billing intervals"). Then only the target goes.
     const products = new Map<string, Set<string>>();
-    products.set(currentProductId, new Set([currentPriceId]));
-    (products.get(target.productId) ?? products.set(target.productId, new Set()).get(target.productId)!).add(target.priceId);
+    if (currentProductId !== target.productId) products.set(currentProductId, new Set([currentPriceId]));
+    products.set(target.productId, new Set([target.priceId]));
 
     const configuration = await stripe.billingPortal.configurations.create({
       business_profile: { headline: "Change your Drive247 plan" },
