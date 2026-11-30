@@ -418,7 +418,8 @@ function Review({
     // switches the plan, and sends them back to Billing, which records it.
     setSending(true);
     try {
-      const isSitePlan = siteCatalog;
+      // An operator's own plan has a uuid id; a site plan has a key ("growth_2").
+      const isSitePlan = !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(to.id);
       const planParam = isSitePlan ? `key:${to.id}` : `id:${to.id}`;
       const { data, error } = await supabase.functions.invoke("change-subscription-plan-v2", {
         body: {
