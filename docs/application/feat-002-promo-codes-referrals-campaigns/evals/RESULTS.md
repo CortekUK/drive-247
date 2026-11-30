@@ -1,8 +1,8 @@
 # Eval results · feat-002-promo-codes-referrals-campaigns
 
-**FAIL** · 51/53 statements proved · 135 checks · 2026-11-29 11:26 UTC
+**FAIL** · 51/53 statements proved · 135 checks · 2026-11-30 11:39 UTC
 
-Run on staging by `npm run eval -- feat-002`, at commit `ad172001` on `hamza/feat-002/promo-codes-campaigns-referrals` (with uncommitted changes).
+Run on staging by `npm run eval -- feat-002`, at commit `bba2bc14` on `staging` (with uncommitted changes).
 This file is written by the command. Do not edit it by hand.
 
 | Statement | Result | Checks | Eval |
@@ -65,3 +65,5 @@ This file is written by the command. Do not edit it by hand.
 
 - **05.4** During a campaign the lookup refuses another code with campaign_applied (`05-which-code-wins.mjs`): a real campaign (Black Friday 2026) is running on staging: run this eval when none is
 - **05.2** The server credits a carried referral during a campaign (metadata + engine) (`05-which-code-wins.mjs`): set up
+
+An eval did not finish or did not clean up after itself. See the run's output.
