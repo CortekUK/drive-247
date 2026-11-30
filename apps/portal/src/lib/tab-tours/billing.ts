@@ -229,10 +229,53 @@ const late: TabTourTopic = {
   ],
 };
 
+// feat-005 F11: half the Billing page is the referral programme, so the tour covers it.
+const referrals: TabTourTopic = {
+  id: 'billing.referrals',
+  title: 'Referrals',
+  summary: 'Your code, what a company you refer gets, and what you save.',
+  requires: HAS_DATA,
+  unavailableText: NEEDS_PLAN,
+  steps: [
+    step({
+      id: 'billing.referrals.code',
+      label: 'Your code',
+      title: 'Your referral code',
+      body: 'This is your own code and link. A rental company that signs up with it gets money off its first bills. View details shows everything about your referrals.',
+      anchors: [t('billing-referral-code')],
+      side: 'left',
+    }),
+    step({
+      id: 'billing.referrals.levels',
+      label: 'Levels',
+      title: 'What you save',
+      body: 'Each company you refer counts once it has paid its first bill. 1 company takes 10% off every one of your bills, 3 take 20%, 5 take 30%. You get the level you are on; levels do not add up.',
+      anchors: [t('billing-referral-levels')],
+      side: 'top',
+    }),
+    step({
+      id: 'billing.referrals.share',
+      label: 'Share',
+      title: 'Sharing your code',
+      body: 'Copy your code or link, or send it by WhatsApp or email with a message already written.',
+      anchors: [t('billing-referral-share'), t('billing-referral-levels')],
+      side: 'bottom',
+    }),
+    step({
+      id: 'billing.referrals.claim',
+      label: 'Claim',
+      title: 'Someone forgot your code',
+      body: 'If a company joined because of you but did not use your code, Claim it. Our team checks it and adds it to your referrals.',
+      anchors: [t('billing-referral-claim'), t('billing-referral-levels')],
+      side: 'bottom',
+    }),
+  ],
+};
+
 export const BILLING_TAB_TOUR: TabTour = {
   id: 'billing',
   label: 'Billing',
   homeRoute: '/subscription',
   emptyMessage: 'There is not enough of this tab open to you to walk through.',
-  topics: [plan, bills, card, late],
+  topics: [plan, bills, card, late, referrals],
 };

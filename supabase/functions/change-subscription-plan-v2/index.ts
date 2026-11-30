@@ -40,7 +40,16 @@ import {
 import { authorizeTenantAccess } from "../_shared/tenant-auth.ts";
 import { fetchSignupPlan } from "../_shared/signup-plans.ts";
 import { getOrCreateSignupPrice } from "../_shared/signup-stripe.ts";
-import { carryPromoToNewProduct } from "../_shared/platform-promo.ts";
+import { carryPromoToNewProduct, discountRefsOf } from "../_shared/platform-promo.ts";
+import { isTierCouponId } from "../_shared/platform-promo-rules.ts";
+
+/**
+ * feat-005 F1: a promo code typed for a plan change is parked here at "session"
+ * and added on "confirm". Sending it to Stripe's confirm page as `discounts`
+ * REPLACED the whole list: the referral reward and the signup discount were lost.
+ */
+const PENDING_PROMO = "d247_pending_plan_promo";
+const PENDING_PRICE = "d247_pending_plan_price";
 
 const LOG = "[change-subscription-plan-v2]";
 const LIVE_STATUSES = ["active", "trialing", "past_due"];
@@ -252,8 +261,27 @@ Deno.serve(async (req) => {
       } catch (e) {
         console.error(`${LOG} could not move the promo discount for ${tenantId} (non-fatal):`, e);
       }
+      // feat-005 F1: the code typed for this change joins the discounts already
+      // there (kept by id); the referral reward stays last. Non-fatal.
+      let promoAdded = false;
+      const pending = sub.metadata?.[PENDING_PROMO];
+      if (pending && sub.metadata?.[PENDING_PRICE] === target.priceId) {
+        try {
+          const fresh = await stripe.subscriptions.retrieve(sub.id, { expand: ["discounts"] });
+          const refs = discountRefsOf(fresh as never);
+          const others = refs.filter(r => !isTierCouponId(r.couponId)).map(r => ({ discount: r.discountId }));
+          const tiers = refs.filter(r => isTierCouponId(r.couponId)).map(r => ({ discount: r.discountId }));
+          await stripe.subscriptions.update(sub.id, {
+            discounts: [...others, { promotion_code: pending }, ...tiers],
+            metadata: { [PENDING_PROMO]: "", [PENDING_PRICE]: "" },
+          } as never);
+          promoAdded = true;
+        } catch (e) {
+          console.error(`${LOG} could not add the plan-change promo for ${tenantId} (non-fatal):`, e);
+        }
+      }
       console.log(`${LOG} tenant ${tenantId} now on ${target.name} (${target.priceId})`);
-      return jsonResponse({ changed: true, planName: target.name, promoCarried: carried });
+      return jsonResponse({ changed: true, planName: target.name, promoCarried: carried, promoAdded });
     }
 
     // ── the session: Stripe's hosted confirm page ─────────────────────────
@@ -266,6 +294,13 @@ Deno.serve(async (req) => {
       const found = await stripe.promotionCodes.list({ code: body.promoCode.trim(), active: true, limit: 1 });
       promotionCodeId = found.data[0]?.id ?? null;
       if (!promotionCodeId) return errorResponse("That promo code can't be used here.", 400);
+    }
+    // feat-005 F1: park the code for "confirm" (or clear one left by an
+    // abandoned session), instead of handing Stripe a list that replaces all.
+    if ((sub.metadata?.[PENDING_PROMO] ?? "") !== (promotionCodeId ?? "") || (promotionCodeId && sub.metadata?.[PENDING_PRICE] !== target.priceId)) {
+      await stripe.subscriptions.update(sub.id, {
+        metadata: { [PENDING_PROMO]: promotionCodeId ?? "", [PENDING_PRICE]: promotionCodeId ? target.priceId : "" },
+      });
     }
 
     // Allowed moves for this flow only: the current price and the target, each
@@ -284,7 +319,9 @@ Deno.serve(async (req) => {
         subscription_cancel: { enabled: false },
         subscription_update: {
           enabled: true,
-          default_allowed_updates: ["price", "promotion_code"],
+          // No "promotion_code": the page's own code box would replace every
+          // discount on the subscription (feat-005 F1).
+          default_allowed_updates: ["price"],
           proration_behavior: "always_invoice",
           products: [...products].map(([product, prices]) => ({ product, prices: [...prices] })),
         },
@@ -300,7 +337,6 @@ Deno.serve(async (req) => {
         subscription_update_confirm: {
           subscription: sub.id,
           items: [{ id: item.id, price: target.priceId, quantity: item.quantity ?? 1 }],
-          ...(promotionCodeId ? { discounts: [{ promotion_code: promotionCodeId }] } : {}),
         },
         after_completion: { type: "redirect", redirect: { return_url: returnUrl } },
       },

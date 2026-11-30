@@ -78,14 +78,16 @@ Deno.serve(async (req) => {
           offer: found.ok ? await publicCodeView(supabase, found.code) : null,
         };
       }
-      const { data: settings } = await supabase.from("referral_program_settings").select("leave_offer_code").eq("id", true).maybeSingle();
+      const { data: settings } = await supabase.from("referral_program_settings").select("leave_offer_code, link_cookie_days").eq("id", true).maybeSingle();
       const leaveOfferCode = offer?.leave_offer_code ?? (settings as { leave_offer_code?: string | null } | null)?.leave_offer_code ?? null;
       let leaveOffer = null;
       if (leaveOfferCode) {
         const lf = await findCode(supabase, leaveOfferCode);
         if (lf.ok && (await checkCodeUsable(supabase, lf.code, { channel: "lookup" })).ok) leaveOffer = await publicCodeView(supabase, lf.code);
       }
-      return jsonResponse({ campaign, leaveOfferCode: leaveOffer ? leaveOfferCode : null, leaveOffer });
+      // feat-005 F8: how long a referral link is remembered, as set in super admin.
+      const linkCookieDays = Number((settings as { link_cookie_days?: number } | null)?.link_cookie_days) || null;
+      return jsonResponse({ campaign, leaveOfferCode: leaveOffer ? leaveOfferCode : null, leaveOffer, linkCookieDays });
     }
 
     // ── throttle ─────────────────────────────────────────────────────────

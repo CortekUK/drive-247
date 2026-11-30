@@ -282,12 +282,14 @@ export function CancelFlowDialogV2({
           <Done
             // A little sad, a little funny: the car under its own rain cloud.
             Art={RetentionLeavingArt}
-            title="Your subscription is cancelled"
-            body="We're sorry to see you go — thank you for running your business with Drive247."
-            closeLabel="Goodbye"
+            // feat-005 F4 (Ghulam's D11): cancelling is a request a person approves.
+            // Nothing has ended yet, so never say "cancelled" here.
+            title="Your cancellation request is in"
+            body="Someone on our team will confirm it with you within one working day. Until then nothing changes: your plan stays on and your next bill is not cancelled yet."
+            closeLabel="Close"
             extra={
               <div className="w-full rounded-2xl bg-muted/40 px-5 py-4 text-left text-sm">
-                <p className="font-medium">When it&apos;s cancelled</p>
+                <p className="font-medium">Once it&apos;s confirmed</p>
                 <ul className="mt-2 space-y-1.5 text-muted-foreground">
                   <li>Your booking website goes offline</li>
                   <li>New bookings and online payments stop</li>

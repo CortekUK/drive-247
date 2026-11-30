@@ -48,6 +48,7 @@ const PROMO_REJECTION_TEXT: Record<string, string> = {
   plan_not_eligible: "That code can't be used with this plan.",
   programme_disabled: "Referral codes aren't available right now.",
   owner_disabled: "That referral code isn't active right now.",
+  owner_not_subscribed: "That referral code isn't active right now.",
   self_referral: "You can't use your own referral code.",
   not_new_operator: "Promo codes are for new Drive247 subscriptions only.",
   already_referred: "Your account is already linked to a referral.",

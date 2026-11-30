@@ -77,13 +77,14 @@ export function ReferralSummaryV2({ readOnly = false }: { readOnly?: boolean }) 
             <button
               type="button"
               onClick={() => setShareOpen(true)}
+              data-tour="billing-referral-share"
               aria-label="Share your code"
               title="Share your code"
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-primary/15 bg-primary/[0.04] text-foreground transition-colors duration-200 ease-out hover:bg-primary/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 motion-reduce:transition-none"
             >
               <Share2 className="h-4 w-4" aria-hidden />
             </button>
-            <button type="button" onClick={() => setClaimOpen(true)} disabled={readOnly} className="inline-flex h-8 items-center rounded-lg px-3.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 border border-primary/15 bg-primary/[0.04] text-foreground transition-colors duration-200 ease-out hover:bg-primary/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 motion-reduce:transition-none">
+            <button type="button" data-tour="billing-referral-claim" onClick={() => setClaimOpen(true)} disabled={readOnly} className="inline-flex h-8 items-center rounded-lg px-3.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 border border-primary/15 bg-primary/[0.04] text-foreground transition-colors duration-200 ease-out hover:bg-primary/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 motion-reduce:transition-none">
               Claim
             </button>
           </span>
@@ -131,7 +132,7 @@ function Ladder({
   const hinted = shownIdx >= tiers.length;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-tour="billing-referral-levels" className="flex min-h-0 flex-1 flex-col">
       <div className="mb-3 flex shrink-0 items-center justify-between gap-4">
         <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Your reward level</p>
         {actions}
@@ -252,7 +253,8 @@ function LevelDetail({
         <div className="shrink-0">
           <p className="text-xs text-muted-foreground">
             Level {idx + 1} of {tiers.length}
-            {isCurrent ? " · You're here" : reached ? " · Passed" : ""}
+            {/* feat-005 F9: an unreached level must not read like a reward the company has. */}
+            {isCurrent ? " · You're here" : reached ? " · Passed" : " · Not reached yet"}
           </p>
           <p className="mt-0.5 text-lg font-medium tracking-tight">{t.reward}</p>
         </div>

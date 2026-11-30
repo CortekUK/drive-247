@@ -59,6 +59,7 @@ const REJECTED: Record<string, string> = {
   plan_not_eligible: "That code can't be used with this plan.",
   programme_disabled: "Referral codes aren't available right now.",
   owner_disabled: "That referral code isn't active right now.",
+  owner_not_subscribed: "That referral code isn't active right now.",
   self_referral: "You can't use your own referral code.",
   rate_limited: "Too many tries. Please wait a few minutes.",
 };

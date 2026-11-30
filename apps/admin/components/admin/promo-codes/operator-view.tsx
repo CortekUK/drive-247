@@ -15,6 +15,7 @@ import {
   type TermsDraft, type TierDraft,
 } from './shared';
 import { VoidReferralDialog } from './referral-dialogs';
+import { referralLinkForHere } from "@/lib/referral-site-link";
 
 type Setup = {
   tenant: TenantLite & { contact_email: string | null; tenant_type: string | null };
@@ -144,7 +145,7 @@ function OperatorSetup({ setup, canEdit, onChanged }: { setup: Setup; canEdit: b
           {setup.code ? (
             <>
               <CopyValue value={setup.code.code} label="Code" />
-              {setup.code.link && <CopyValue value={setup.code.link} label="Link" />}
+              {setup.code.link && <CopyValue value={referralLinkForHere(setup.code.link)} label="Link" />}
               <p className="text-sm">
                 Their code gives a new operator{' '}
                 <span className="font-medium">{setup.code.discountText} {setup.code.durationText}</span>.

@@ -17,6 +17,8 @@ import {
   computeReferrerStanding,
   refereeStandings,
   ensureReferralCode,
+  findCode,
+  loadRunningSiteOffer,
   liveSubscriptionOf,
   loadProgramSettings,
   logReferralEvent,
@@ -95,6 +97,19 @@ Deno.serve(async (req) => {
       if (businessName.length < 2) return errorResponse("Please enter the business name");
       const contact = typeof body.contact === "string" ? body.contact.trim().slice(0, 200) || null : null;
       const note = typeof body.note === "string" ? body.note.trim().slice(0, 1000) || null : null;
+      // feat-005 F10: refuse a claim that can only be wrong.
+      const same = (a: string | null | undefined) => (a ?? "").trim().toLowerCase().replace(/\s+/g, " ") === businessName.toLowerCase().replace(/\s+/g, " ");
+      if (same(tenant.company_name)) return errorResponse("That is your own company. Claim a company that joined because of you.", 400);
+      const { data: mine } = await supabase
+        .from("referrals").select("referred_name_snapshot").eq("referrer_tenant_id", tenantId).eq("status", "active");
+      if (((mine ?? []) as Array<{ referred_name_snapshot: string | null }>).some(r => same(r.referred_name_snapshot))) {
+        return errorResponse("That company is already one of your referrals.", 409);
+      }
+      const { data: open } = await supabase
+        .from("referral_claims").select("claimed_business_name").eq("referrer_tenant_id", tenantId).eq("status", "pending");
+      if (((open ?? []) as Array<{ claimed_business_name: string }>).some(c => same(c.claimed_business_name))) {
+        return errorResponse("You have already claimed that company. We'll let you know once we've checked.", 409);
+      }
       const { data: claim, error } = await supabase
         .from("referral_claims")
         .insert({
@@ -187,9 +202,19 @@ Deno.serve(async (req) => {
       .order("created_at", { ascending: false })
       .limit(20);
 
+    // feat-005 F6: while a campaign runs, a new company gets the campaign's
+    // discount, not this code's, and typed codes are refused. Say so.
+    let campaignNow = null;
+    const site = await loadRunningSiteOffer(supabase);
+    if (site) {
+      const found = await findCode(supabase, site.promo_code);
+      if (found.ok) campaignNow = { name: site.name, code: found.code.code, discountText: discountText(found.code.discount_type, found.code.discount_value, found.code.currency), durationText: durationText(found.code.duration, found.code.duration_months) };
+    }
+
     return jsonResponse({
       enabled,
       subscribed: !!live,
+      campaignNow,
       code: codeRow ? { code: codeRow.code, link: referralLink(codeRow.code) } : null,
       refereeOffer: codeRow
         ? { discountText: discountText(codeRow.discount_type, codeRow.discount_value, codeRow.currency), durationText: durationText(codeRow.duration, codeRow.duration_months) }

@@ -45,7 +45,7 @@ export function ReferralTileV2({ readOnly }: { readOnly: boolean }) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col md:[container-type:size]">
+    <div data-tour="billing-referral-code" className="flex h-full min-h-0 flex-col md:[container-type:size]">
 
       {/* Coupon and its button in ONE column exactly as wide as the coupon. */}
       <div className="flex h-full justify-center">
