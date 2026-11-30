@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -99,6 +100,32 @@ export function UpgradeDialogV2({
   cardOnFile?: { brand: string | null; last4: string } | null;
 }) {
   const { data: tenantPlans } = useSubscriptionPlans();
+  // feat-005 F20: the plans on sale are the visible rows of signup_plans, the
+  // same list the website and signup use and the server charges from. The
+  // hardcoded list ($99/$199/$299, retired) is only a fallback if they cannot load.
+  const { data: sitePlans } = useQuery({
+    queryKey: ["site-signup-plans"],
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<PlatformPlan[]> => {
+      const { data, error } = await (supabase as any)
+        .from("signup_plans")
+        .select("plan_key, name, amount_cents, currency, interval, fleet_band, tagline, bullets, is_highlighted")
+        .eq("is_visible", true)
+        .order("sort_order", { ascending: true });
+      if (error) throw error;
+      return ((data ?? []) as any[]).map((r) => ({
+        id: r.plan_key,
+        name: r.name,
+        amountCents: Number(r.amount_cents),
+        currency: r.currency ?? "usd",
+        interval: r.interval === "year" ? "year" : "month",
+        fleetBand: r.fleet_band ?? "",
+        tagline: r.tagline ?? "",
+        bullets: Array.isArray(r.bullets) ? r.bullets : [],
+        highlighted: !!r.is_highlighted,
+      }));
+    },
+  });
   const plans: PlatformPlan[] = useMemo(() => {
     const own = (tenantPlans ?? []).filter((p) => p.is_active);
     if (own.length >= 2) {
@@ -114,8 +141,10 @@ export function UpgradeDialogV2({
         highlighted: false,
       }));
     }
-    return PLATFORM_PLANS;
-  }, [tenantPlans]);
+    return sitePlans && sitePlans.length > 0 ? sitePlans : PLATFORM_PLANS;
+  }, [tenantPlans, sitePlans]);
+  /** Site plans (not this operator's own plans): one shared "every plan includes" list, and the plan key for the server. */
+  const siteCatalog = !(tenantPlans ?? []).some((p) => p.is_active && plans.some((x) => x.id === p.id));
 
   // The plan they're on: by name ("Growth (Sample)" is Growth), else by price.
   const current = useMemo(() => {
@@ -174,7 +203,7 @@ export function UpgradeDialogV2({
               </div>
 
               {/* What every plan has, once — not three identical bullet lists. */}
-              {plans === PLATFORM_PLANS && (
+              {siteCatalog && (
                 <div className="mt-6 rounded-2xl bg-muted/40 px-6 py-5">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Every plan includes</p>
                   <ul className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -389,7 +418,7 @@ function Review({
     // switches the plan, and sends them back to Billing, which records it.
     setSending(true);
     try {
-      const isSitePlan = PLATFORM_PLANS.some((x) => x.id === to.id);
+      const isSitePlan = siteCatalog;
       const planParam = isSitePlan ? `key:${to.id}` : `id:${to.id}`;
       const { data, error } = await supabase.functions.invoke("change-subscription-plan-v2", {
         body: {
