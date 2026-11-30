@@ -189,7 +189,8 @@ export function buildPriceTrail(
             key: `ref-${r.id}`,
             kind: "reward",
             title: `Referred ${r.name}`,
-            detail: "No longer subscribed, so it doesn't count",
+            // feat-005 F17: a company still in its free trial is not "no longer subscribed".
+            detail: r.standing === "in_trial" ? "In free trial, not counted yet" : "Not subscribed, so it doesn't count",
             date: r.since,
             muted: true,
           }),
