@@ -395,6 +395,18 @@
   background-color: color-mix(in srgb, var(--brand-progress-bar) 8%, transparent);
 }
 
+/* An icon the operator can swap: a click opens the portal's icon picker. */
+.cms-edit-mode [data-cms-icon] {
+  cursor: pointer;
+  border-radius: 4px;
+  outline: 1.5px dashed transparent;
+  outline-offset: 3px;
+  transition: outline-color 120ms ease;
+}
+.cms-edit-mode [data-cms-icon]:hover {
+  outline-color: color-mix(in srgb, var(--brand-progress-bar) 70%, transparent);
+}
+
 /* Empty fields still need a target. A field an operator has never filled in
    renders as nothing at all, which in edit mode means there is nowhere to
    click — so in edit mode only, an empty marked node shows its placeholder. */

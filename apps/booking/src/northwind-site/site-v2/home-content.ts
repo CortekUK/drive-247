@@ -27,6 +27,11 @@ export type HeroContent = {
   search_button: string;
   pickup_label: string;
   dropoff_label: string;
+  /** Icon picks for the search bar. Blank keeps the design's own icon. */
+  pickup_icon: string;
+  dropoff_icon: string;
+  pickup_date_icon: string;
+  return_date_icon: string;
 };
 
 export type FleetContent = {
@@ -53,7 +58,7 @@ export type NumberKey = "cars" | "from" | "rating" | "years";
 export type NumberOverride = { value: string; label: string; hidden: boolean };
 export type NumbersContent = { hidden: boolean } & Record<NumberKey, NumberOverride>;
 
-export type StepContent = { title: string; body: string; details: string[]; need: string };
+export type StepContent = { title: string; body: string; details: string[]; need: string; need_icon: string };
 export type StepsContent = {
   hidden: boolean;
   title: string;
@@ -91,6 +96,10 @@ export const HOME_HERO: HeroContent = {
   search_button: "Find a car",
   pickup_label: "Pick-up location",
   dropoff_label: "Drop-off location",
+  pickup_icon: "",
+  dropoff_icon: "",
+  pickup_date_icon: "",
+  return_date_icon: "",
 };
 
 export const HOME_FLEET: FleetContent = {
@@ -144,36 +153,42 @@ export const HOME_STEPS: StepsContent = {
       body: "Tell us when you need the car and where you'd like to collect it.",
       details: ["Any day from today", "Bring it back somewhere else if that suits you"],
       need: "",
+      need_icon: "",
     },
     {
       title: "Pick your car",
       body: "Every car shows its real total for your dates, so you can compare them fairly.",
       details: ["Narrow it down by type, like SUV or Economy", "Mileage included is on every car"],
       need: "",
+      need_icon: "",
     },
     {
       title: "Confirm your details",
       body: "Add your driving licence. We check it before you arrive, not at the counter.",
       details: ["Done online, before you arrive", "The name must match the card you pay with"],
       need: "Your driving licence",
+      need_icon: "",
     },
     {
       title: "Add any extras",
       body: "Cover or anything else you need is added to your total before you pay.",
       details: ["Everything here is optional", "Your total updates as you add things"],
       need: "",
+      need_icon: "",
     },
     {
       title: "Pay and sign",
       body: "Pay by card and sign your rental agreement on your phone.",
       details: ["Sign with your finger, on screen", "Your copy stays in your account"],
       need: "A card in your name",
+      need_icon: "",
     },
     {
       title: "Collect your keys",
       body: "Come to the place you chose at the time you chose. Your car is clean and waiting.",
       details: ["Bring the licence and card you booked with", "Message us from your account if plans change"],
       need: "",
+      need_icon: "",
     },
   ],
 };

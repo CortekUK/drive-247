@@ -25,7 +25,8 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, CreditCard, IdCard } from 'lucide-react-nw';
+import { Check } from 'lucide-react-nw';
+import { CmsIcon, type CmsIconName } from '@nw/lib/cms/cms-icon';
 
 import { Editable, cmsHide, cmsSection } from '@nw/lib/cms/editable';
 import { cn } from '@nw/lib/utils';
@@ -57,7 +58,7 @@ const ART: React.ComponentType<{ className?: string }>[] = [
   StepPaySignArt,
   StepKeysArt,
 ];
-const NEED_ICON: Record<number, typeof IdCard> = { 2: IdCard, 4: CreditCard };
+const NEED_ICON: Record<number, CmsIconName> = { 2: 'IdCard', 4: 'CreditCard' };
 
 const STEPS = HOME_STEPS.steps;
 const ONLINE_STEPS = STEPS.length - 1;
@@ -191,7 +192,7 @@ export function HomeSteps({ content = HOME_STEPS, editing = false }: { content?:
         <ol className="lg:order-1">
           {steps.map((step, index) => {
             const Art = ART[index] ?? ART[0];
-            const NeedIcon = NEED_ICON[index] ?? IdCard;
+            const needIcon = NEED_ICON[index] ?? 'IdCard';
             const isActive = index === active;
             const isDone = index < active;
             const last = index === STEPS.length - 1;
@@ -263,7 +264,13 @@ export function HomeSteps({ content = HOME_STEPS, editing = false }: { content?:
                         </span>
                         {step.need.trim() || editing ? (
                           <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-pv-tint px-2.5 py-1 text-[12.5px] font-semibold text-pv-fg">
-                            <NeedIcon aria-hidden className="size-3.5 text-pv-primary" strokeWidth={2} />
+                            <CmsIcon
+                              path={`home.home_steps.steps.${index}.need_icon`}
+                              name={step.need_icon}
+                              fallback={needIcon}
+                              className="size-3.5 text-pv-primary"
+                              strokeWidth={2}
+                            />
                             You&apos;ll need:{' '}
                             <Editable path={`home.home_steps.steps.${index}.need`} placeholder="nothing">
                               {step.need}

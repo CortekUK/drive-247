@@ -28,7 +28,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowRight, CalendarDays, MapPin } from 'lucide-react-nw';
+import { ArrowRight } from 'lucide-react-nw';
+import { CmsIcon, type CmsIconName } from '@nw/lib/cms/cms-icon';
 import type { DateRange, DayButton } from 'react-day-picker-nw';
 
 import { Calendar } from '@nw/components/ui/calendar';
@@ -206,6 +207,7 @@ function TripSearch({ content }: { content: HeroContent }) {
           id="pickup"
           label={<Editable path="home.home_hero_v2.pickup_label">{content.pickup_label}</Editable>}
           placeholder={COPY.address}
+          icon={{ path: 'home.home_hero_v2.pickup_icon', name: content.pickup_icon, fallback: 'MapPin' }}
           value={pickup}
           onChange={setPickup}
         />
@@ -214,12 +216,13 @@ function TripSearch({ content }: { content: HeroContent }) {
           id="dropoff"
           label={<Editable path="home.home_hero_v2.dropoff_label">{content.dropoff_label}</Editable>}
           placeholder={COPY.sameAsPickup}
+          icon={{ path: 'home.home_hero_v2.dropoff_icon', name: content.dropoff_icon, fallback: 'MapPin' }}
           value={dropoff}
           onChange={setDropoff}
         />
       </div>
       <Divider className="mx-4 lg:mx-0 lg:my-3 lg:h-auto lg:w-px" />
-      <TripDates value={dates} onChange={setDates} />
+      <TripDates value={dates} onChange={setDates} content={content} />
       <button
         type="submit"
         className="mt-2 inline-flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-pv-primary px-8 text-[15px] font-semibold text-pv-primary-fg transition-opacity duration-200 hover:opacity-90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pv-primary/25 motion-reduce:transition-none lg:ml-2 lg:mt-0 lg:h-auto lg:min-h-[60px]"
@@ -231,22 +234,26 @@ function TripSearch({ content }: { content: HeroContent }) {
   );
 }
 
+type IconPick = { path: string; name: string | undefined; fallback: CmsIconName };
+
 function PlaceField({
   id,
   label,
   placeholder,
+  icon,
   value,
   onChange,
 }: {
   id: string;
   label: React.ReactNode;
   placeholder: string;
+  icon: IconPick;
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
     <div className={CELL}>
-      <MapPin aria-hidden className="hidden size-5 shrink-0 text-pv-fg sm:block" strokeWidth={1.75} />
+      <CmsIcon {...icon} className="hidden size-5 shrink-0 text-pv-fg sm:block" strokeWidth={1.75} />
       <div className="min-w-0 flex-1">
         <label htmlFor={id} className="block text-[12.5px] font-semibold text-pv-fg">
           {label}
@@ -276,7 +283,15 @@ type End = 'from' | 'to';
  * line at its top says which day it is waiting for, so nobody has to guess.
  * Days before today cannot be picked.
  */
-function TripDates({ value, onChange }: { value: DateRange | undefined; onChange: (value: DateRange | undefined) => void }) {
+function TripDates({
+  value,
+  onChange,
+  content,
+}: {
+  value: DateRange | undefined;
+  onChange: (value: DateRange | undefined) => void;
+  content: HeroContent;
+}) {
   const [open, setOpen] = useState(false);
   const [end, setEnd] = useState<End>('from');
   const wide = useWide();
@@ -320,9 +335,15 @@ function TripDates({ value, onChange }: { value: DateRange | undefined; onChange
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
         <div id="trip-dates" className="grid min-w-0 scroll-mt-40 grid-cols-[1fr_auto_1fr] lg:flex-1">
-          <DateCell label="Pick-up date" date={value?.from} active={open && end === 'from'} onOpen={() => openAt('from')} />
+          <DateCell
+            label="Pick-up date"
+            icon={{ path: 'home.home_hero_v2.pickup_date_icon', name: content.pickup_date_icon, fallback: 'CalendarDays' }}
+            date={value?.from} active={open && end === 'from'} onOpen={() => openAt('from')} />
           <Divider className="my-3 h-auto w-px" />
-          <DateCell label="Return date" date={value?.to} active={open && end === 'to'} onOpen={() => openAt('to')} />
+          <DateCell
+            label="Return date"
+            icon={{ path: 'home.home_hero_v2.return_date_icon', name: content.return_date_icon, fallback: 'CalendarDays' }}
+            date={value?.to} active={open && end === 'to'} onOpen={() => openAt('to')} />
         </div>
       </PopoverAnchor>
       <PopoverContent
@@ -368,11 +389,13 @@ function TripDates({ value, onChange }: { value: DateRange | undefined; onChange
 
 function DateCell({
   label,
+  icon,
   date,
   active,
   onOpen,
 }: {
   label: string;
+  icon: IconPick;
   date: Date | undefined;
   active: boolean;
   onOpen: () => void;
@@ -389,7 +412,7 @@ function DateCell({
         active && 'bg-pv-tint/60',
       )}
     >
-      <CalendarDays aria-hidden className="hidden size-5 shrink-0 text-pv-fg sm:block" strokeWidth={1.75} />
+      <CmsIcon {...icon} className="hidden size-5 shrink-0 text-pv-fg sm:block" strokeWidth={1.75} />
       <span className="min-w-0 flex-1">
         <span className="block text-[12.5px] font-semibold text-pv-fg">{label}</span>
         <span className={cn('mt-0.5 block h-6 truncate text-[15px] leading-6', date ? 'text-pv-fg' : 'text-pv-muted-fg')}>

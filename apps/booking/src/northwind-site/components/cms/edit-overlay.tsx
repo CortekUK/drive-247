@@ -502,6 +502,24 @@ export function CmsEditOverlay() {
     };
     document.addEventListener("keydown", onKeyDown);
 
+    // An icon whose choice is editable: clicking it asks the portal for the
+    // picker. Capture phase, so the icon's own button (a date cell) stays shut.
+    const onIconClick = (e: MouseEvent) => {
+      if (!parentOrigin.current) return;
+      const icon = (e.target as Element | null)?.closest<SVGElement>("[data-cms-icon]");
+      if (!icon) return;
+      e.preventDefault();
+      e.stopPropagation();
+      post({
+        type: "cms:icon-click",
+        path: icon.dataset.cmsIcon,
+        value: icon.dataset.cmsIconStored ?? "",
+        shown: icon.dataset.cmsIconValue ?? "",
+        fallback: icon.dataset.cmsIconDefault ?? "",
+      });
+    };
+    document.addEventListener("click", onIconClick, true);
+
     // Re-arm after a server refresh swaps the DOM under us, and keep the rail's
     // offsets — and every image handle — honest as images load and shift the
     // layout.
@@ -537,6 +555,7 @@ export function CmsEditOverlay() {
     return () => {
       window.removeEventListener("message", onMessage);
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("click", onIconClick, true);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("pointerover", onPointerOver);
       document.removeEventListener("click", onLinkClick, true);
