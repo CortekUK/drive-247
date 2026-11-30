@@ -70,18 +70,17 @@ export function discountCents(text: string | null | undefined, base: number): nu
   return -Math.min(off, base);
 }
 
+/**
+ * feat-005 F16: discounts are taken one after the other, each on what is left,
+ * in Stripe's order: the signup discount first, the referral reward LAST (feat-005
+ * spec 02.2/02.4). Taking each off the full price showed $77.40 for Starter with
+ * BF30 and the 10% level, while Stripe charged $81.27.
+ */
 function rowsFromReferrals(base: number, data: ReferralsData | undefined): Row[] {
   const rows: Row[] = [];
   if (!data?.enabled) return rows;
   const { standing, joinedWith } = data;
-  if (standing.reward) {
-    rows.push({
-      key: "referral-reward",
-      label: "Referral reward",
-      detail: `${standing.reward} · ${standing.activeReferrals} subscribed referral${standing.activeReferrals === 1 ? "" : "s"}`,
-      amount: discountCents(standing.reward, base),
-    });
-  }
+  let remaining = base;
   if (joinedWith?.active) {
     const who = joinedWith.code ? `Joined with ${joinedWith.code}` : "Signup discount";
     const left =
@@ -95,6 +94,16 @@ function rowsFromReferrals(base: number, data: ReferralsData | undefined): Row[]
       label: who,
       detail: [joinedWith.discountText, left].filter(Boolean).join(" · "),
       amount: discountCents(joinedWith.discountText, base),
+    });
+    const off = rows[rows.length - 1].amount;
+    if (off != null) remaining = Math.max(0, base + off);
+  }
+  if (standing.reward) {
+    rows.push({
+      key: "referral-reward",
+      label: "Referral reward",
+      detail: `${standing.reward} · ${standing.activeReferrals} subscribed referral${standing.activeReferrals === 1 ? "" : "s"}`,
+      amount: discountCents(standing.reward, remaining),
     });
   }
   return rows;

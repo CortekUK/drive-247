@@ -17,6 +17,7 @@ What a bill comes to when the referral reward meets other discounts on one subsc
 - **02.7** With an add-on line on the bill, the referral reward and a plan-only promo touch the plan line only; the add-on is billed in full (M4).
 - **02.8** A Stripe invoice built from the same discounts equals `afterDiscountsCents` to the cent.
 - **02.9** A plan change confirmed through Stripe's own page with a promotion code keeps the referral reward and the running signup discount on the subscription. The code is parked on the subscription at `session` (`d247_pending_plan_promo`, `d247_pending_plan_price`) and added at `confirm` between the other discounts and the reward; the confirm page gets no discount list and no promo box. The new code applies from the next bill, not to the change's immediate charge. *(Was false until 30 Nov 2026: the page was sent `discounts: [{ promotion_code }]`, which replaced the whole list. findings F1.)*
+- **02.11** The portal's Billing price and Price breakdown take the same discounts in the same order as Stripe (signup code, stay offer, referral reward last), each on what is left, so the screen equals the next Stripe bill. (findings F16)
 - **02.10** Applying super admin's one-off twice keeps one admin discount, not two.
 
 ## Worked examples
