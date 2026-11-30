@@ -78,7 +78,10 @@ export function discountCents(text: string | null | undefined, base: number): nu
  */
 function rowsFromReferrals(base: number, data: ReferralsData | undefined): Row[] {
   const rows: Row[] = [];
-  if (!data?.enabled) return rows;
+  // feat-005 F18: the code they joined with is a promo, not the referral
+  // programme: it shows even when referrals are switched off. Only the reward
+  // depends on the programme.
+  if (!data) return rows;
   const { standing, joinedWith } = data;
   let remaining = base;
   if (joinedWith?.active) {
@@ -98,7 +101,7 @@ function rowsFromReferrals(base: number, data: ReferralsData | undefined): Row[]
     const off = rows[rows.length - 1].amount;
     if (off != null) remaining = Math.max(0, base + off);
   }
-  if (standing.reward) {
+  if (data.enabled && standing.reward) {
     rows.push({
       key: "referral-reward",
       label: "Referral reward",

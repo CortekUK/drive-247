@@ -107,7 +107,8 @@ export function buildPriceTrail(
   const events: Ev[] = [];
 
   // The code they joined with: an operator's referral code, or a promo code.
-  const joined = referrals?.enabled ? referrals.joinedWith : null;
+  // feat-005 F18: shown whether or not referrals are switched on.
+  const joined = referrals?.joinedWith ?? null;
   if (joined) {
     const off = discountCents(joined.discountText, base);
     if (off === null) readable = false;
