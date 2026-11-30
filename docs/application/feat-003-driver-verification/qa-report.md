@@ -1,10 +1,10 @@
 # QA report · feat-003 · Driver verification, part 1
 
-**Checked by:** Haris · **Status:** 5 of 28 checked · **Evals:** see `evals/RESULTS.md` · **Screenshots:** `qa-evidence/` (Haris, Nov 29, laptop, Didit test mode)
+**Checked by:** Haris · **Status:** 6 of 28 checked · **Evals:** see `evals/RESULTS.md` · **Screenshots:** `qa-evidence/` (Haris, Nov 29, laptop, Didit test mode)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | Portal https://northwind.portal.ray1.drive-247.com · Booking https://northwind.ray1.drive-247.com | 5 of 24 |
+| 1. Full check | Portal https://northwind.portal.ray1.drive-247.com · Booking https://northwind.ray1.drive-247.com | 6 of 24 |
 | 2. Staging look | https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live | 0 of 2 |
 
@@ -221,7 +221,7 @@ for real, and cost nothing. Stripe is in **test mode**: card `4242 4242 4242 424
 - **Why by hand:** PRD story 23; spec 13.1, 13.2, 13.10 (a real licence; Didit's test mode always returns a passport, which fails and saves nothing).
 - **Do:** verify a customer with your own US licence, then open the customer's Licence & driving.
 - **You should see:** "Name on licence", "Issued" and "Expires" as printed on the licence, and the licence number.
-- [ ] Checked
+- [x] Checked. Haris, 1 Dec 2026, on ray1 with Didit live and his own licence: the check came back **Verified**, and the customer kept the name as printed on the licence, the issue date and the expiry date, all matching the licence (checked in the database). The test customer, its photos and the Didit check were deleted afterwards.
 
 ### 20d. Verified once: no second check
 
