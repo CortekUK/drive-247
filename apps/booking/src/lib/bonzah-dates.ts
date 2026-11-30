@@ -122,6 +122,83 @@ export function bonzahOriginalBlockedReason(
 }
 
 /**
+ * Minutes before expiry by which a new extension has to be bought. Mirrors
+ * BONZAH_EXTENSION_CUTOFF_MIN in supabase/functions/_shared/bonzah-client.ts.
+ */
+export const BONZAH_EXTENSION_CUTOFF_MIN = 15;
+
+/** Date and wall-clock time of `at` on Bonzah's clock (US Eastern). */
+function easternParts(at: Date): { date: string; time: string } {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false,
+    }).formatToParts(at).map((x) => [x.type, x.value])
+  );
+  const hour = p.hour === '24' ? '00' : p.hour;
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${hour}:${p.minute}` };
+}
+
+/**
+ * The instant a policy's cover runs out. Bonzah's rule (Brandon Rockow,
+ * 2026-11-30): policies "run in 24-hour increments from the pickup time on the
+ * rental agreement. If the pickup is 10:00 AM, the insurance expires at
+ * 10:00 AM on the last day."
+ *
+ * `coverEnd` is the policy row's trip_end_date, an EASTERN calendar date, so
+ * the pickup time (tenant's clock) is placed on whichever local day lands on
+ * it. Without a pickup time the policy ended at 15:00 Eastern, or at the
+ * purchase time for a same-day start.
+ *
+ * TWIN of bonzahCoverExpiresAt in supabase/functions/_shared/bonzah-client.ts.
+ * The server decides; this only stops the screen offering what it will refuse.
+ */
+export function bonzahCoverExpiresAt(opts: {
+  coverEnd: string;
+  pickupTime?: string | null;
+  timeZone?: string | null;
+  coverStart?: string | null;
+  createdAt?: string | null;
+}): Date {
+  const end = String(opts.coverEnd).slice(0, 10);
+  if (opts.pickupTime) {
+    const tz = opts.timeZone || 'America/New_York';
+    try {
+      const [y, m, d] = end.split('-').map(Number);
+      for (const shift of [0, -1, 1]) {
+        const local = new Date(Date.UTC(y, m - 1, d + shift)).toISOString().slice(0, 10);
+        const at = zonedInstant(local, opts.pickupTime, tz);
+        if (!Number.isNaN(at.getTime()) && easternParts(at).date === end) return at;
+      }
+      const at = zonedInstant(end, opts.pickupTime, tz);
+      if (!Number.isNaN(at.getTime())) return at;
+    } catch {
+      // bad pickup time or zone: fall through to the date-only rule
+    }
+  }
+  let time = '15:00';
+  const created = opts.createdAt ? new Date(opts.createdAt) : null;
+  if (created && !Number.isNaN(created.getTime()) && opts.coverStart) {
+    const soon = easternParts(new Date(created.getTime() + BONZAH_EXTENSION_CUTOFF_MIN * 60_000));
+    if (String(opts.coverStart).slice(0, 10) <= soon.date) time = soon.time;
+  }
+  return zonedInstant(end, time, 'America/New_York');
+}
+
+/** "2026-12-04 at 10:00 AM" on the tenant's clock. */
+export function bonzahExpiryLabel(at: Date, timeZone?: string | null): string {
+  const tz = timeZone || 'America/New_York';
+  try {
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(at);
+    const clock = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(at);
+    return `${day} at ${clock}`;
+  } catch {
+    return at.toISOString();
+  }
+}
+
+/**
  * Tomorrow's date (YYYY-MM-DD) in America/Los_Angeles. Calendar arithmetic on
  * the Pacific date parts, not now+24h: adding fixed milliseconds drifts on the
  * 25-hour DST fall-back day.
