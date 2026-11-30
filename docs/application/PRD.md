@@ -542,6 +542,17 @@ It is built in slices. The first slice is **discounts on the bill**: how a refer
 15. **Credits end.** Every service that costs credits today becomes free. Credits already held are left as they are and are never asked for again.
 16. **Billing emails.** Our own emails for a trial ending, a failed card and each reminder, access stopped, and a cancellation. The receipt stays Stripe's.
 
+**Checked on the test site so far (30 Nov – 1 Dec 2026)**
+
+17. **A company with an add-on changes plan.** Northwind has Twilio Messages at $20 a month on its bill and moves from Starter to Growth. It confirms in our own dialog, the difference ($130.00) is charged to its saved card, and only the plan line changes: the add-on and its free first month stay. If the card fails, the plan stays as it was. (Before, Stripe refused any plan change while an add-on was on the bill.)
+18. **A company adds an add-on.** Nothing is charged today. The next bill shows the $20 line and a "first month free" line taking it back off. A company that drops it before that bill and adds it again still gets one free month, never two.
+19. **A company says the price is too high.** It is offered 10% off its next bill, and the offer shows exactly what the next bill will be. Hamza Both Rounds (Starter, BF30, 30% referral reward) is offered $56.89, and Stripe bills $56.89. The offer is made once per company; the second time, the company goes straight to the cancellation request.
+20. **A card fails.** The company is marked as payment due at once. Its sidebar says "Your payment is due", Billing opens on a "Payment required" card with a button to pay the bill and one to change the card, and the failed bill has its own Pay now link. When it pays, everything comes back by itself and the Pay now link goes.
+21. **A new company is never pulled away from Billing.** The first-rental walkthrough steps aside while a payment is due and never runs on Billing or Settings. (Before, it pulled a new company back to the dashboard every time it opened Billing, so it could not pay.)
+22. **A company whose payment failed is never told it went through.** The "Your subscription is active" greeting shows only for a subscription that is really running.
+
+Not yet as decided, and to be built: a downgrade still takes effect at once with a credit (story 10 says end of the month, no credit); no email is sent when a card fails (story 16); Stripe retries a failed card every few days, not every day (story 13); add-ons are still Northwind only and credits are still charged (stories 14 and 15). Not yet checked by hand: pausing, the grace window running out, and cancelling a plan that has an add-on.
+
 ### The rules
 
 - Discounts on one bill are taken one after the other, each from what is left. They are never added together.
