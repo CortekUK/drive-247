@@ -8,7 +8,7 @@ import { Skeleton } from '@nw/components/ui/skeleton';
 import { useCmsSection } from '@nw/hooks/use-cms';
 import { usePromotions } from '@nw/hooks/use-promotions';
 import { DEFAULT_PROMOTIONS_EMPTY_STATE } from '@nw/lib/cms/defaults';
-import { Editable, cmsLink } from '@nw/lib/cms/editable';
+import { Editable, cmsGhost, cmsLink } from '@nw/lib/cms/editable';
 import { isRemoteImage } from '@nw/lib/cms/format';
 import type { PromotionsResult } from '@nw/lib/cms/queries';
 import type { PageSections, PromoItem } from '@nw/lib/cms/types';
@@ -32,10 +32,15 @@ const GRID = 'mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5
 export function PromotionsGrid({
   seed,
   sectionsSeed,
+  codesShown = false,
+  editing = false,
 }: {
   seed: PromotionsResult | null;
   /** The `promotions` page-sections map from the server render. */
   sectionsSeed: PageSections;
+  /** Promo codes are listed below, so the page is not empty: visitors skip the "check back soon" box. */
+  codesShown?: boolean;
+  editing?: boolean;
 }) {
   const { items, isLoading } = usePromotions(seed);
   const { content: emptyState } = useCmsSection('promotions', 'empty_state', { ...DEFAULT_PROMOTIONS_EMPTY_STATE, button_link: '/fleet' }, sectionsSeed);
@@ -58,9 +63,13 @@ export function PromotionsGrid({
   }
 
   if (items.length === 0) {
+    if (codesShown && !editing) return null;
     // None running: the operator's own words for it, and the way on to the cars.
     return (
-      <div data-reveal className={cn(CARD, 'mx-auto flex max-w-3xl flex-col items-center px-6 pb-12 pt-8 text-center md:pb-16 md:pt-10')}>
+      <div
+        data-reveal
+        {...cmsGhost(codesShown, 'Visitors do not see this box while promo codes are showing below.')}
+        className={cn(CARD, 'mx-auto flex max-w-3xl flex-col items-center px-6 pb-12 pt-8 text-center md:pb-16 md:pt-10')}>
         <PromoArt className="mb-4 w-[220px] md:w-[260px]" />
         <p className="text-[22px] font-extrabold tracking-[-0.03em] text-pv-fg md:text-[26px]">
           <Editable path="promotions.empty_state.title_default">{emptyState.title_default}</Editable>

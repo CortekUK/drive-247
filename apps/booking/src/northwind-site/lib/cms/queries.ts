@@ -155,7 +155,8 @@ export async function fetchTestimonials(tenantId: string, includeBlank = false):
     }
 
     return (data ?? [])
-      .filter((row) => includeBlank || row.review.trim() !== "")
+      // A review still holding the editor's hint words was never written, so visitors do not see it.
+      .filter((row) => includeBlank || (row.review.trim() !== "" && row.review.trim() !== "Type what the customer said here."))
       .map((row) => ({
         id: row.id,
         quote: row.review,
