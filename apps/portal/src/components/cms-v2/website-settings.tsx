@@ -54,6 +54,7 @@ import { ExternalLink, Loader2, Plus } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { LocalPagesSection } from "./local-pages-section";
+import { ReviewRequestsSection } from "./review-requests-section";
 import { getSiteV2BaseUrl } from "@/lib/site-v2-url";
 import { useTenant } from "@/contexts/TenantContext";
 import { Button } from "@/components/ui-v2/button";
@@ -401,6 +402,14 @@ export function WebsiteSettings() {
         readOnly={!canEditSeo}
       >
         <LocalPagesSection readOnly={!canEditSeo} siteUrl={localPagesSiteUrl} />
+      </Section>
+
+      <Section
+        title="Google reviews"
+        blurb="After each rental is returned, the renter is asked once for a review on your Google Business Profile."
+        readOnly={!canEditSeo}
+      >
+        <ReviewRequestsSection readOnly={!canEditSeo} />
       </Section>
 
       {/* The one Save on the screen. Absent entirely until something changed, so
