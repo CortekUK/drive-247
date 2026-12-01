@@ -2,6 +2,7 @@ import { loadFleetSeed } from "@nw/components/fleet/fleet-seed";
 import { formatMoney } from "@nw/components/fleet/format";
 import { DEFAULT_STATS } from "@nw/lib/cms/defaults";
 import { getTenantSlug, loadSection } from "@nw/lib/cms/server";
+import { ABOUT_TODAY } from "@nw/site-v2/sections/about-today";
 
 /**
  * The operator's numbers, as the home page's "Why rent" strip and the About
@@ -51,7 +52,11 @@ function fromMoney(amount: number, currencyCode: string | null): Pick<SiteNumber
 /** The numbers, in the order cars → lowest price → rating → years; any without data are left out. */
 export async function loadSiteNumbers(): Promise<SiteNumber[]> {
   const slug = await getTenantSlug();
-  const [seed, stats] = await Promise.all([loadFleetSeed(slug), loadSection("about", "stats", DEFAULT_STATS)]);
+  const [seed, stats, today] = await Promise.all([
+    loadFleetSeed(slug),
+    loadSection("about", "stats", DEFAULT_STATS),
+    loadSection("about", "about_today", ABOUT_TODAY),
+  ]);
 
   const cars = seed?.vehicles ?? [];
   const rates = cars.map((v) => v.dailyRent).filter((r): r is number => r != null && r > 0);
@@ -61,6 +66,11 @@ export async function loadSiteNumbers(): Promise<SiteNumber[]> {
     return row ? fromCms(key, row.value, row.suffix, row.label) : null;
   };
 
+  // The years the owner typed on the About page win, so Home and About show the same number.
+  const ownYears = today.years_value.trim()
+    ? fromCms("years", today.years_value, today.years_suffix, today.years_label.trim() || "Years in business")
+    : null;
+
   return [
     ...(cars.length > 0
       ? [{ key: "cars" as const, to: cars.length, decimals: 0, prefix: "", suffix: "", label: "Cars to choose from" }]
@@ -68,7 +78,7 @@ export async function loadSiteNumbers(): Promise<SiteNumber[]> {
     ...(rates.length > 0
       ? [{ key: "from" as const, ...fromMoney(Math.min(...rates), seed?.currencyCode ?? null), decimals: 0, label: "A day, our lowest price" }]
       : []),
-    ...[cms("rating", /rating/i), cms("years", /year/i)].filter((stat): stat is SiteNumber => stat !== null),
+    ...[cms("rating", /rating/i), ownYears ?? cms("years", /year/i)].filter((stat): stat is SiteNumber => stat !== null),
   ];
 }
 
