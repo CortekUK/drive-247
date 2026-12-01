@@ -2,6 +2,7 @@ import { supabase } from "@nw/integrations/supabase/client";
 
 import {
   formatDiscount,
+  formatStartsOn,
   formatValidUntil,
   promoAccent,
   promoImage,
@@ -291,6 +292,8 @@ export interface SitePromoCode {
   validUntil: string;
   /** "On rentals of 14 days or more": a discount that applies by itself, with no code to type. */
   automatic: string;
+  /** "Starts 16th December 2026" for a code whose first day is still ahead; "" once it can be used. Visitors never see these. */
+  startsOn: string;
 }
 
 export async function fetchSitePromoCodes(tenantId: string, currencyCode: string | null): Promise<SitePromoCode[]> {
@@ -311,7 +314,6 @@ export async function fetchSitePromoCodes(tenantId: string, currencyCode: string
     return (data ?? [])
       .filter((row: any) => row.is_active !== false)
       .filter((row: any) => !row.expires_at || row.expires_at >= today)
-      .filter((row: any) => !row.created_at || row.created_at <= today)
       .map((row: any): SitePromoCode => {
         const min = Number(row.min_duration_days) || 0;
         const max = Number(row.max_duration_days) || 0;
@@ -322,6 +324,8 @@ export async function fetchSitePromoCodes(tenantId: string, currencyCode: string
           discount: formatDiscount(row.type === "value" ? "amount" : String(row.type ?? ""), Number(row.value), currencyCode),
           validUntil: formatValidUntil(row.expires_at),
           automatic: min > 0 ? (max > 0 ? `${min} to ${max} days` : `${min} days or more`) : "",
+          // The code's first day; the site lists it only from then.
+          startsOn: row.created_at && row.created_at > today ? formatStartsOn(row.created_at) : "",
         };
       });
   } catch (cause) {

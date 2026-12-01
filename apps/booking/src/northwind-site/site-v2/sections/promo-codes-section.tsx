@@ -1,6 +1,6 @@
 import { CalendarClock, Timer } from 'lucide-react-nw';
 
-import { Editable, cmsHide, cmsItem, cmsList, cmsSection } from '@nw/lib/cms/editable';
+import { Editable, cmsGhost, cmsHide, cmsItem, cmsList, cmsSection } from '@nw/lib/cms/editable';
 import { isEditMode, loadSection, loadSitePromoCodes } from '@nw/lib/cms/server';
 import { cn } from '@nw/lib/utils';
 import { CARD, SiteHeading } from '@nw/site-v2/kit';
@@ -21,11 +21,13 @@ export const PROMO_CODES = {
  * the words around them are the operator's. Nothing shows when no code is ticked.
  */
 export async function PromoCodesSection() {
-  const [codes, copy, editing] = await Promise.all([
+  const [all, copy, editing] = await Promise.all([
     loadSitePromoCodes(),
     loadSection('promotions', 'promo_codes', PROMO_CODES),
     isEditMode(),
   ]);
+  // A code whose first day is still ahead shows in the editor only, faded, with its start date.
+  const codes = editing ? all : all.filter((promo) => !promo.startsOn);
   if (!editing && (copy.hidden || codes.length === 0)) return null;
 
   return (
@@ -54,11 +56,22 @@ export async function PromoCodesSection() {
           </li>
         ) : null}
         {codes.map((promo) => (
-          <li key={promo.id} {...(editing ? cmsItem(promo.id) : {})} className={cn(CARD, 'flex flex-col gap-3 p-5')}>
+          <li
+            key={promo.id}
+            {...(editing ? cmsItem(promo.id) : {})}
+            {...cmsGhost(editing && promo.startsOn !== '', `Visitors see this code from its first day. ${promo.startsOn}.`)}
+            className={cn(CARD, 'flex flex-col gap-3 p-5')}
+          >
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <p className="text-[28px] font-extrabold leading-none tracking-[-0.04em] text-pv-fg">{promo.discount}</p>
               {promo.name ? <p className="truncate text-[14px] font-medium text-pv-muted-fg">{promo.name}</p> : null}
             </div>
+            {promo.startsOn ? (
+              <p className="flex items-center gap-1.5 text-[13px] font-medium text-pv-primary">
+                <CalendarClock aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
+                {promo.startsOn}. Not on your website until then.
+              </p>
+            ) : null}
             <PromoCodeCopy code={promo.code} copyLabel={copy.copy} copiedLabel={copy.copied} />
             {promo.automatic ? (
               <p className="flex items-center gap-1.5 text-[13px] text-pv-muted-fg">

@@ -75,8 +75,8 @@ export const GHOST_NOTE = "Empty, so visitors do not see this. Write something t
  * live site leaves it out while it is empty. In the editor it is faded, and
  * hovering says why. Pass `editing && <is empty>`.
  */
-export function cmsGhost(empty: boolean) {
-  return empty ? { "data-cms-ghost": "", title: GHOST_NOTE } : {};
+export function cmsGhost(empty: boolean, note: string = GHOST_NOTE) {
+  return empty ? { "data-cms-ghost": "", title: note } : {};
 }
 
 /**

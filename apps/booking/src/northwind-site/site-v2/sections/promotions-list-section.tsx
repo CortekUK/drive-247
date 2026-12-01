@@ -1,7 +1,7 @@
 import { DEFAULT_PROMOTIONS_TERMS } from '@nw/lib/cms/defaults';
-import { Editable, cmsHide, cmsItem, cmsList, cmsSection } from '@nw/lib/cms/editable';
+import { Editable, cmsGhost, cmsHide, cmsItem, cmsList, cmsSection } from '@nw/lib/cms/editable';
 import { getSection } from '@nw/lib/cms/merge';
-import { isEditMode, loadPageSections, loadPromotions } from '@nw/lib/cms/server';
+import { isEditMode, loadPageSections, loadPromotions, loadSitePromoCodes } from '@nw/lib/cms/server';
 import { cn } from '@nw/lib/utils';
 import { PromoCodesSection } from '@nw/site-v2/sections/promo-codes-section';
 import { PromotionsGrid } from '@nw/site-v2/sections/promotions-grid';
@@ -23,19 +23,31 @@ type Step = { number?: string; title?: string; description?: string };
 const EMPTY_HOW = { title: '', subtitle: '', steps: [] as Step[], hidden: false };
 
 export async function PromotionsListSection() {
-  const [seed, sections, editing] = await Promise.all([loadPromotions(), loadPageSections('promotions'), isEditMode()]);
+  const [seed, sections, editing, codes] = await Promise.all([
+    loadPromotions(),
+    loadPageSections('promotions'),
+    isEditMode(),
+    loadSitePromoCodes(),
+  ]);
 
   const terms = getSection(sections, 'terms', { ...DEFAULT_PROMOTIONS_TERMS, hidden: false });
   const termsTitle = terms.title.trim();
-  const running = (seed?.items.length ?? 0) > 0;
-  const showTerms = editing || (running && !terms.hidden && termsTitle !== '' && terms.terms.length > 0);
+  // An offer card or a promo code visitors can use today.
+  const running = (seed?.items.length ?? 0) > 0 || codes.some((promo) => !promo.startsOn);
+  const termsLive = running && !terms.hidden && termsTitle !== '' && terms.terms.length > 0;
+  const showTerms = editing || termsLive;
 
   const how = getSection(sections, 'how_it_works', EMPTY_HOW);
   // Kept with their STORED index: the editor writes back by position.
   const steps = (how.steps ?? [])
     .map((step, index) => ({ ...step, index }))
     .filter((step) => (step.title ?? '').trim() !== '');
-  const showSteps = editing || (running && !how.hidden && steps.length >= 2);
+  const stepsLive = running && !how.hidden && steps.length >= 2;
+  const showSteps = editing || stepsLive;
+  // In the editor, why a box visitors cannot see is hidden from them (a hidden box says so itself).
+  const offNote = 'Visitors see this while an offer or promo code is on your website.';
+  const stepsNote = !running ? offNote : 'Visitors see this once it has at least 2 steps.';
+  const termsNote = !running ? offNote : 'Visitors see this once it has a title and at least one term.';
 
   return (
     <div className={cn(SITE_WIDE, 'pt-4')}>
@@ -51,6 +63,11 @@ export async function PromotionsListSection() {
           {...cmsHide('promotions.how_it_works.hidden', !!how.hidden)}
           className="pt-20 md:pt-28"
         >
+          {editing && !how.hidden && !stepsLive ? (
+            <p {...cmsGhost(true, stepsNote)} className="mb-4 text-center text-[12.5px] italic text-pv-muted-fg">
+              {stepsNote}
+            </p>
+          ) : null}
           <SiteHeading
             title={<Editable path="promotions.how_it_works.title">{how.title.trim() || 'How it works'}</Editable>}
             description={
@@ -97,6 +114,11 @@ export async function PromotionsListSection() {
           {...cmsHide('promotions.terms.hidden', !!terms.hidden)}
           className="mx-auto max-w-3xl pt-16 md:pt-20"
         >
+          {editing && !terms.hidden && !termsLive ? (
+            <p {...cmsGhost(true, termsNote)} className="mb-3 text-[12.5px] italic text-pv-muted-fg">
+              {termsNote}
+            </p>
+          ) : null}
           <h2 className="text-[15px] font-bold text-pv-fg">
             <Editable path="promotions.terms.title" placeholder="Offer terms">
               {termsTitle}
