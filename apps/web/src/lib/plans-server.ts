@@ -158,7 +158,7 @@ function toSignupPlan(raw: unknown): SignupPlan | null {
     amountCents,
     currency: "usd",
     interval: "month",
-    fleetBand: readString(row, "fleet_band")?.trim() || (fallback?.fleetBand ?? ""),
+    fleetBand: (readString(row, "fleet_band")?.trim() || (fallback?.fleetBand ?? "")).replace(/â€“/g, "–").replace(/â€”/g, "—"),
     // `maxVehicles` gates the business step AFTER the card is charged. A missing
     // one must not become 0 — that would refuse every fleet — so the hardcoded
     // cap stands in.

@@ -123,7 +123,8 @@ export function UpgradeDialogV2({
         amountCents: Number(r.amount_cents),
         currency: r.currency ?? "usd",
         interval: r.interval === "year" ? "year" : "month",
-        fleetBand: r.fleet_band ?? "",
+        // Staging rows hold a double-encoded dash ("1â€“5"); show a real one.
+        fleetBand: String(r.fleet_band ?? "").replace(/â€“/g, "–").replace(/â€”/g, "—"),
         tagline: r.tagline ?? "",
         bullets: Array.isArray(r.bullets) ? r.bullets : [],
         highlighted: !!r.is_highlighted,
@@ -194,7 +195,7 @@ export function UpgradeDialogV2({
               <DialogTitle className="text-3xl font-semibold tracking-tight">Choose your plan</DialogTitle>
               <DialogDescription>
                 {current
-                  ? `You're on ${current.name} at ${formatMoney(current.amountCents, current.currency).replace(/\.00$/, "")}/month. Every plan is the full platform — they differ by fleet size.`
+                  ? `You're on ${current.name} at ${formatMoney(current.amountCents, current.currency).replace(/\.00$/, "")}/month (before discounts). Every plan is the full platform — they differ by fleet size.`
                   : "Every plan is the full platform — they differ by the size of fleet they're built for."}
               </DialogDescription>
             </DialogHeader>
@@ -290,7 +291,7 @@ function PlanCard({
       {/* How it compares with the plan they're on. */}
       <p className="mt-2 h-5 text-sm font-medium">
         {isCurrent ? (
-          <span className="text-indigo-700 dark:text-indigo-300">What you pay today</span>
+          <span className="text-indigo-700 dark:text-indigo-300">Your plan's price, before your discounts</span>
         ) : current && diff !== 0 ? (
           <span className={up ? "text-foreground" : "text-green-600 dark:text-green-400"}>
             {up ? `+${delta}/month` : `Save ${delta}/month`}
