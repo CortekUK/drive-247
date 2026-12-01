@@ -254,7 +254,7 @@ export default function RequestsPage() {
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Mode Requests</h1>
             <p className={cn('text-sm text-muted-foreground', PAGE_DESCRIPTION)}>
-              Manage tenant requests to switch integration modes ·{' '}
+              Tenant requests to switch integration modes or cancel a subscription ·{' '}
               <span className="tabular-nums">{requests.length}</span> total
               {pendingCount > 0 && (
                 <span className="text-warning"> · {pendingCount} pending</span>
@@ -548,7 +548,8 @@ export default function RequestsPage() {
                   Updating...
                 </>
               ) : (
-                `${confirmDialog.newStatus.charAt(0).toUpperCase() + confirmDialog.newStatus.slice(1)} Request`
+                // "Approve request" / "Reject request" — the status is "approved"/"rejected".
+                ({ approved: "Approve request", rejected: "Reject request", pending: "Set back to pending" } as Record<string, string>)[confirmDialog.newStatus] ?? "Confirm"
               )}
             </Button>
           </DialogFooter>
