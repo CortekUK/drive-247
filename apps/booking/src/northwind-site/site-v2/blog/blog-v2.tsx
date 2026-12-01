@@ -8,14 +8,16 @@
  */
 
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Newspaper } from 'lucide-react-nw';
+import { ArrowLeft, ArrowRight, FileText, Newspaper, Pencil, Plus, Power } from 'lucide-react-nw';
 
-import { Editable, cmsAction, cmsFields, cmsImage, cmsItem, cmsList, cmsRich, cmsSection } from '@nw/lib/cms/editable';
+import { Editable, cmsAction, cmsFields, cmsImage, cmsRich, cmsSection } from '@nw/lib/cms/editable';
 import type { BlogPostFull, BlogPostSummary } from '@nw/lib/cms/queries';
 import { cn } from '@nw/lib/utils';
 
 import { CARD_INTERACTIVE, EmptyState, PageHeader, SITE_CONTAINER, SITE_WIDE } from '../kit';
 import { htmlToBlocks, type PostBlock } from './html-blocks';
+
+const BAR_BUTTON = 'inline-flex h-10 items-center gap-2 rounded-full px-4 text-[14px] font-medium transition-colors';
 
 /** "2026-09-09" -> "9 September 2026", as v1's blog pages print it. */
 function formatDate(value: string | null): string | null {
@@ -70,20 +72,40 @@ export function BlogIndexV2({
       </div>
 
       {editing ? (
+        // Only in the portal's editor: real buttons that open the portal's blog pages.
         <div className={cn(SITE_WIDE, 'pb-6')}>
-          <div className="grid gap-4 rounded-2xl border border-dashed border-pv-border bg-pv-tint/40 p-5 text-[14px] text-pv-muted-fg md:grid-cols-2">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <p className="flex-1">
-                {enabled
-                  ? 'Your blog is on. Visitors see the published posts below.'
-                  : 'Your blog is off, so visitors cannot open this page yet. Turn it on when your first post is ready.'}
-              </p>
-              {/* An empty slot the overlay draws the button into, so it covers no text. */}
-              <span {...cmsAction(enabled ? 'blog-off' : 'blog-on', enabled ? 'Turn blog off' : 'Turn blog on', 'tl')} className="block h-10 w-32 shrink-0" />
+          <div className="flex flex-col gap-4 rounded-2xl border border-pv-border bg-pv-card p-5 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-start gap-3">
+              <span
+                aria-hidden
+                className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', enabled ? 'bg-emerald-500' : 'bg-pv-muted-fg/40')}
+              />
+              <div>
+                <p className="text-[15px] font-semibold text-pv-fg">{enabled ? 'Your blog is on' : 'Your blog is off'}</p>
+                <p className="mt-0.5 text-[13.5px] text-pv-muted-fg">
+                  {enabled
+                    ? 'Visitors see the published posts below. New posts start as drafts.'
+                    : 'Visitors cannot open this page yet. Turn it on when your first post is ready.'}
+                </p>
+              </div>
             </div>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <p className="flex-1">New posts start as drafts in the post editor and show here once published.</p>
-              <span {...cmsAction('blog-list', 'See all posts and drafts', 'tl')} className="block h-10 w-48 shrink-0" />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" data-cms-button="blog-new" className={cn(BAR_BUTTON, 'bg-pv-primary text-white hover:bg-pv-primary/90')}>
+                <Plus aria-hidden className="size-4" />
+                Write a new post
+              </button>
+              <button type="button" data-cms-button="blog-list" className={cn(BAR_BUTTON, 'border border-pv-border bg-pv-card text-pv-fg hover:bg-pv-tint')}>
+                <FileText aria-hidden className="size-4" />
+                All posts and drafts
+              </button>
+              <button
+                type="button"
+                data-cms-button={enabled ? 'blog-off' : 'blog-on'}
+                className={cn(BAR_BUTTON, 'border border-pv-border bg-pv-card text-pv-fg hover:bg-pv-tint')}
+              >
+                <Power aria-hidden className="size-4" />
+                {enabled ? 'Turn blog off' : 'Turn blog on'}
+              </button>
             </div>
           </div>
         </div>
@@ -97,8 +119,8 @@ export function BlogIndexV2({
             description={copy.empty_text}
           />
         ) : (
+          // In the editor the bar above adds posts and each card opens its own editor, so no list handles here.
           <ul
-            {...(editing ? cmsList('table:blog_posts', 'post') : {})}
             className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5', editing && 'min-h-24 pb-8')}
           >
             {editing && posts.length === 0 ? (
@@ -109,8 +131,8 @@ export function BlogIndexV2({
               </li>
             ) : null}
             {posts.map((post) => (
-              <li key={post.id} {...(editing ? cmsItem(post.id) : {})} className="flex">
-                {editing ? <EditablePostCard post={post} copy={copy} /> : <PostCard post={post} copy={copy} />}
+              <li key={post.id} className="flex">
+                {editing ? <EditablePostCard post={post} /> : <PostCard post={post} copy={copy} />}
               </li>
             ))}
           </ul>
@@ -157,37 +179,32 @@ function PostCard({ post, copy }: { post: BlogPostSummary; copy: BlogCopy }) {
   );
 }
 
-/** The same card in the editor: its picture, category, title and summary are edited in place. */
-function EditablePostCard({ post, copy }: { post: BlogPostSummary; copy: BlogCopy }) {
+/** The same card in the editor: the whole card opens the post in the portal's post editor, where everything about it is changed. */
+function EditablePostCard({ post }: { post: BlogPostSummary }) {
   const meta = metaLine(post);
-  const row = `table:blog_posts.${post.id}`;
   return (
-    <div {...cmsAction(`open-post:${post.slug}`, 'Open post', 'bottom')} className={cn(CARD_INTERACTIVE, 'flex w-full flex-col p-3')}>
-      <div {...cmsImage(`${row}.featured_image_url`, post.featuredImageUrl ?? '')}>
-        <PostImage src={post.featuredImageUrl} />
-      </div>
+    <div
+      role="button"
+      tabIndex={0}
+      data-cms-button={`edit-post:${post.id}`}
+      className={cn(CARD_INTERACTIVE, 'group relative flex w-full cursor-pointer flex-col p-3 text-left')}
+    >
+      <PostImage src={post.featuredImageUrl} />
+      <span className="absolute right-5 top-5 inline-flex items-center gap-1.5 rounded-full bg-pv-primary px-3 py-1.5 text-[13px] font-medium text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+        <Pencil aria-hidden className="size-3.5" />
+        Edit post
+      </span>
       <div className="flex flex-1 flex-col px-2 pb-2 pt-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.06em] text-pv-primary">
-          <Editable path={`${row}.category`} placeholder="Category">
-            {post.category ?? ''}
-          </Editable>
-        </p>
+        {post.category ? (
+          <p className="text-xs font-semibold uppercase tracking-[0.06em] text-pv-primary">{post.category}</p>
+        ) : null}
         {meta ? <p className="mt-1 text-xs text-pv-muted-fg">{meta}</p> : null}
-        <h2 className="mt-1.5 text-[17px] font-semibold leading-snug tracking-[-0.01em] text-pv-fg">
-          <Editable path={`${row}.title`}>{post.title}</Editable>
-        </h2>
-        <p className="mt-2 text-[14px] leading-relaxed text-pv-muted-fg">
-          <Editable path={`${row}.excerpt`} placeholder="A short summary for this card">
-            {post.excerpt ?? ''}
-          </Editable>
-        </p>
-        <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-          <Link href={`/blog/${post.slug}`} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-pv-link">
-            <Editable path="blog.hero.read_more">{copy.read_more}</Editable>
-            <ArrowRight aria-hidden className="size-3.5" />
-          </Link>
-          <span {...cmsAction(`post-draft:${post.id}`, 'Move to drafts', 'tl')} className="block h-10 w-32 shrink-0" />
-        </div>
+        <h2 className="mt-1.5 text-[17px] font-semibold leading-snug tracking-[-0.01em] text-pv-fg">{post.title}</h2>
+        {post.excerpt ? <p className="mt-2 text-[14px] leading-relaxed text-pv-muted-fg">{post.excerpt}</p> : null}
+        <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-[13px] font-medium text-pv-link">
+          Edit post
+          <ArrowRight aria-hidden className="size-3.5" />
+        </span>
       </div>
     </div>
   );

@@ -67,6 +67,15 @@ export function CmsEditOverlay() {
       if (parentOrigin.current) window.parent.postMessage(message, parentOrigin.current);
     };
 
+    // A real button on the page (`data-cms-button`) sends its action to the portal, with no frame drawn round it.
+    const onButton = (event: MouseEvent) => {
+      const button = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-cms-button]");
+      if (!button) return;
+      event.preventDefault();
+      post({ type: "cms:action", action: button.dataset.cmsButton });
+    };
+    document.addEventListener("click", onButton);
+
     const reportSections = () => {
       const items = Array.from(document.querySelectorAll<HTMLElement>("[data-cms-section]")).map(
         (el) => ({
@@ -700,6 +709,7 @@ export function CmsEditOverlay() {
       window.removeEventListener("resize", onResize);
       document.removeEventListener("pointerover", onPointerOver);
       document.removeEventListener("click", onLinkClick, true);
+      document.removeEventListener("click", onButton);
       window.clearInterval(settle);
       observer.disconnect();
       layer.remove();

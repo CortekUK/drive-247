@@ -421,6 +421,15 @@ export function CmsVisualEditor({
             router.push("/cms/blog");
             break;
           }
+          if (msg.action === "blog-new") {
+            router.push("/cms/blog/new");
+            break;
+          }
+          const editPost = /^edit-post:([0-9a-f-]{36})$/i.exec(String(msg.action ?? ""));
+          if (editPost) {
+            router.push(`/cms/blog/${editPost[1]}`);
+            break;
+          }
           const open = /^open-post:([a-z0-9-]+)$/i.exec(String(msg.action ?? ""));
           if (open) {
             setPostPath(`/blog/${open[1]}`);
