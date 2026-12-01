@@ -47,6 +47,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { PAGE_DESCRIPTION } from '@/components/admin/header-buttons';
 import { cn } from '@/lib/utils';
 import { verifyText } from '@/lib/signup-verify-text';
+import { matchesTeam, TeamAccountsCard } from './team-accounts-card';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -295,6 +296,15 @@ export function SignupsTab() {
   const [draft, setDraft] = useState('');
   const [savingNote, setSavingNote] = useState(false);
 
+  // feat-016 (Bryan's item 9): the team's own addresses, hidden from the list unless shown.
+  const [teamPatterns, setTeamPatterns] = useState<string[]>([]);
+  const [showTeam, setShowTeam] = useState(false);
+  const loadTeam = useCallback(async () => {
+    const { data } = await db.from('team_email_rules').select('pattern').order('pattern');
+    setTeamPatterns(((data ?? []) as { pattern: string }[]).map((r) => r.pattern));
+  }, []);
+  useEffect(() => { void loadTeam(); }, [loadTeam]);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -348,12 +358,14 @@ export function SignupsTab() {
   /** Rows inside the signed-up date filter; every count and list below starts from these. */
   const dated = useMemo(() => {
     const [from, to] = dateWindow(datePreset, dateFrom, dateTo);
-    if (from === null && to === null) return rows ?? [];
-    return (rows ?? []).filter((r) => {
+    const mine = (rows ?? []).filter((r) => showTeam || !matchesTeam(r.email, teamPatterns));
+    if (from === null && to === null) return mine;
+    return mine.filter((r) => {
       const t = new Date(r.signed_up_at).getTime();
       return (from === null || t >= from) && (to === null || t < to);
     });
-  }, [rows, datePreset, dateFrom, dateTo]);
+  }, [rows, datePreset, dateFrom, dateTo, showTeam, teamPatterns]);
+  const teamCount = useMemo(() => (rows ?? []).filter((r) => matchesTeam(r.email, teamPatterns)).length, [rows, teamPatterns]);
 
   /** Every status line in view, with how many rows show it (most common first). */
   const statusOptions = useMemo(() => {
@@ -568,6 +580,14 @@ export function SignupsTab() {
           <RefreshCw className={cn('mr-2 h-4 w-4', loading && 'animate-spin')} />
           Refresh
         </Button>
+      </div>
+
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+        <TeamAccountsCard patterns={teamPatterns} onChange={() => void loadTeam()} />
+        <label className="flex items-center gap-2 text-sm text-muted-foreground lg:pt-3">
+          <input type="checkbox" checked={showTeam} onChange={(e) => setShowTeam(e.target.checked)} />
+          Show team signups ({teamCount})
+        </label>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
