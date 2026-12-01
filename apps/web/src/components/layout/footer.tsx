@@ -23,6 +23,8 @@ const COLUMNS = [
       { label: "Book a demo", href: "/strategy-call" },
       // Opens the signup form itself, like the hero button (StartTrialLink below).
       { label: "Start free trial", href: SIGNUP_START_HREF },
+      // feat-018 (Bryan's item 3): renters search cars by zip code.
+      { label: "Find a rental car", href: "/find-a-car" },
     ],
   },
   {

@@ -23,6 +23,7 @@ feature's folder.
 | 015 | Own web domains for every company | Being built | Every company on the new portal can put its booking site on its own domain, and onboarding points them to it. |
 | 016 | Team test mode | Being built | A signup from a team address runs on Stripe test mode, becomes a test company, and is left out of reports. |
 | 017 | Monthly "your results" email | Being built | On the 1st of each month every live company is emailed its bookings, money kept against what a marketplace would have taken, and one suggestion. |
+| 018 | Drive247 vehicle finder | Being built | Renters search cars by zip code on drive-247.com and book on the rental company's own website; we count the renters we send. |
 
 ## feat-001 · Account creation and the account
 
@@ -707,4 +708,28 @@ Bryan's main point about cancellations: companies do not want to pay for a platf
 ### What it does not do
 
 It does not email test companies, paused companies, or anyone twice for the same month.
+
+## feat-018 · Drive247 vehicle finder
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-018-vehicle-finder` · **From:** Bryan's document, item 3 · Version 1
+
+### In one line
+
+A renter types a zip code on drive-247.com and sees cars from our rental companies nearby; "Book" sends them to that car on the company's own booking website, which keeps the customer and the payment.
+
+### Why we have it
+
+It answers operators' biggest question, "how do I get bookings?", and it is a strong point in demos: "we also list your cars for you".
+
+### What happens
+
+1. **A renter opens "Find a rental car"** (in the drive-247.com footer) and types their zip code.
+2. **They see cars within 50 miles**, nearest first: a photo, the car, the company, how far away, and the price a day.
+3. **They press Book** and land on that car on the rental company's own website, where they book and pay as usual.
+4. **Only companies that are fully up and running are listed**: paying, website published, cars added, Stripe and Bonzah done.
+5. **We count every renter we send**, per company, so we can show operators the visits we sent them (Health → Fully operational).
+
+### What it does not do
+
+Version 1 has no renter accounts, payments or reviews on Drive247, and is not a marketplace: the booking and the money stay with the company.
 
