@@ -2,7 +2,7 @@ import { MessageSquarePlus, Star } from 'lucide-react-nw';
 import Link from 'next/link';
 
 import { DEFAULT_FEEDBACK_CTA } from '@nw/lib/cms/defaults';
-import { Editable, cmsSection } from '@nw/lib/cms/editable';
+import { Editable, cmsItem, cmsLink, cmsList, cmsSection } from '@nw/lib/cms/editable';
 import { isEditMode, loadSection, loadTestimonials } from '@nw/lib/cms/server';
 import type { TestimonialItem } from '@nw/lib/cms/types';
 import { cn } from '@nw/lib/utils';
@@ -37,12 +37,22 @@ export const SAMPLE_REVIEWS: readonly TestimonialItem[] = [
 export async function RealStoriesSection({ sample = false }: { sample?: boolean }) {
   const [rows, cta, editing] = await Promise.all([
     loadTestimonials(),
-    loadSection('reviews', 'feedback_cta', DEFAULT_FEEDBACK_CTA),
+    loadSection('reviews', 'feedback_cta', {
+      ...DEFAULT_FEEDBACK_CTA,
+      button_link: '/contact',
+      summary_text: 'by people who rented from us',
+      empty_title: 'No reviews yet',
+      empty_button: 'See our cars',
+      empty_button_link: '/fleet',
+    }),
     isEditMode(),
   ]);
   const real = rows ?? [];
+  // The editor shows only real reviews: they are what the operator adds, edits and removes here.
   const stories: readonly TestimonialItem[] =
-    sample && real.length === 0 && process.env.NODE_ENV !== 'production' ? SAMPLE_REVIEWS : real;
+    sample && !editing && real.length === 0 && process.env.NODE_ENV !== 'production' ? SAMPLE_REVIEWS : real;
+  const buttonLink = cta.button_link.trim() || '/contact';
+  const emptyLink = cta.empty_button_link.trim() || '/fleet';
   const title = cta.title.trim();
   const description = cta.description.trim();
   const button = cta.button_text.trim();
@@ -59,12 +69,22 @@ export async function RealStoriesSection({ sample = false }: { sample?: boolean 
   return (
     <section {...cmsSection('reviews.feedback_cta', 'Reviews')} className={cn(SITE_WIDE, "pt-12 md:pt-16")}>
       {stories.length > 0 ? (
-        <ReviewsBar stories={stories} title={title} description={description} button={button} editing={editing} />
+        <ReviewsBar
+          stories={stories}
+          title={title}
+          description={description}
+          button={button}
+          buttonLink={buttonLink}
+          summary={cta.summary_text}
+          editing={editing}
+        />
       ) : null}
       {stories.length === 0 ? (
         <div data-reveal className={cn(CARD, 'mx-auto flex max-w-3xl flex-col items-center px-6 pb-12 pt-8 text-center md:pb-16 md:pt-10')}>
           <ReviewsArt className="mb-4 w-[220px] md:w-[260px]" />
-          <p className="text-[22px] font-extrabold tracking-[-0.03em] text-pv-fg md:text-[26px]">No reviews yet</p>
+          <p className="text-[22px] font-extrabold tracking-[-0.03em] text-pv-fg md:text-[26px]">
+            <Editable path="reviews.feedback_cta.empty_title">{cta.empty_title}</Editable>
+          </p>
           <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-pv-muted-fg md:text-[16px]">
             {empty !== '' || editing ? (
               <Editable path="reviews.feedback_cta.empty_state_message" placeholder="What to say before you have reviews">
@@ -74,23 +94,34 @@ export async function RealStoriesSection({ sample = false }: { sample?: boolean 
               'We only publish reviews from real rentals, so this page fills up as customers come back.'
             )}
           </p>
-          <Link href="/fleet" className={cn(PILL_LIGHT, 'mt-7')}>
-            See our cars
+          <Link href={emptyLink} {...cmsLink('reviews.feedback_cta.empty_button_link', emptyLink)} className={cn(PILL_LIGHT, 'mt-7')}>
+            <Editable path="reviews.feedback_cta.empty_button">{cta.empty_button}</Editable>
           </Link>
         </div>
-      ) : (
-        <ul data-reveal-group className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+      ) : null}
+      {stories.length > 0 || editing ? (
+        <ul
+          data-reveal-group
+          {...(editing ? cmsList('table:testimonials', 'review') : {})}
+          className={cn('mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5', editing && 'min-h-16 pb-6')}
+        >
           {stories.map((story) => (
-            <li key={story.id}>
-              <TestimonialCard quote={story.quote} author={story.author} stars={story.stars} source={story.source} />
+            <li key={story.id} {...(editing ? cmsItem(story.id) : {})}>
+              <TestimonialCard
+                quote={story.quote}
+                author={story.author}
+                stars={story.stars}
+                source={story.source}
+                rowId={editing ? story.id : undefined}
+              />
             </li>
           ))}
         </ul>
-      )}
+      ) : null}
 
       {stories.length === 0 && (title !== '' || button !== '' || editing) ? (
         <div className="mx-auto mt-4 max-w-3xl">
-          <ReviewAsk title={title} description={description} button={button} editing={editing} />
+          <ReviewAsk title={title} description={description} button={button} buttonLink={buttonLink} editing={editing} />
         </div>
       ) : null}
 
@@ -98,7 +129,7 @@ export async function RealStoriesSection({ sample = false }: { sample?: boolean 
   );
 }
 
-type AskProps = { title: string; description: string; button: string; editing: boolean };
+type AskProps = { title: string; description: string; button: string; buttonLink: string; editing: boolean };
 
 /**
  * The top of the wall: how the reviews add up (the average of the star
@@ -106,7 +137,7 @@ type AskProps = { title: string; description: string; button: string; editing: b
  * renters. One flat bar, part of the reviews, so it never reads as a second
  * "book now" banner next to the page's closing call.
  */
-function ReviewsBar({ stories, ...ask }: AskProps & { stories: readonly TestimonialItem[] }) {
+function ReviewsBar({ stories, summary, ...ask }: AskProps & { stories: readonly TestimonialItem[]; summary: string }) {
   const rated = stories.filter((story) => story.stars > 0);
   const average = rated.length > 0 ? rated.reduce((sum, story) => sum + story.stars, 0) / rated.length : 0;
   const count = stories.length;
@@ -123,7 +154,8 @@ function ReviewsBar({ stories, ...ask }: AskProps & { stories: readonly Testimon
         <div>
           {average > 0 ? <AverageStars value={average} /> : null}
           <p className="mt-1.5 text-[14px] text-pv-muted-fg">
-            From {count} {count === 1 ? 'review' : 'reviews'} by people who rented from us
+            From {count} {count === 1 ? 'review' : 'reviews'}{' '}
+            <Editable path="reviews.feedback_cta.summary_text">{summary}</Editable>
           </p>
         </div>
       </div>
@@ -140,7 +172,7 @@ function ReviewsBar({ stories, ...ask }: AskProps & { stories: readonly Testimon
 }
 
 /** The operator's ask to past renters (`reviews / feedback_cta`): their words, set small, with the button. */
-function ReviewAsk({ title, description, button, editing, bare = false }: AskProps & { bare?: boolean }) {
+function ReviewAsk({ title, description, button, buttonLink, editing, bare = false }: AskProps & { bare?: boolean }) {
   return (
     <div className={cn('flex flex-col gap-4 sm:flex-row sm:items-center', !bare && cn(CARD, 'p-5'))}>
       <span aria-hidden className="hidden size-11 shrink-0 place-items-center rounded-xl bg-pv-tint text-pv-primary sm:grid">
@@ -158,9 +190,15 @@ function ReviewAsk({ title, description, button, editing, bare = false }: AskPro
           </p>
         ) : null}
       </div>
-      {button !== '' ? (
-        <Link href="/contact" className={cn(PILL_LIGHT, 'h-11 px-5 text-[14px]')}>
-          <Editable path="reviews.feedback_cta.button_text">{button}</Editable>
+      {button !== '' || editing ? (
+        <Link
+          href={buttonLink}
+          {...cmsLink('reviews.feedback_cta.button_link', buttonLink)}
+          className={cn(PILL_LIGHT, 'h-11 px-5 text-[14px]')}
+        >
+          <Editable path="reviews.feedback_cta.button_text" placeholder="Button text">
+            {button}
+          </Editable>
         </Link>
       ) : null}
     </div>
