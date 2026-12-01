@@ -497,11 +497,13 @@
 .cms-frame-cycle .cms-pill-group,
 .cms-frame-list .cms-pill-group {
   opacity: 0;
+  /* Hidden buttons must not catch clicks meant for the text under them. */
+  pointer-events: none;
   transition: opacity 120ms ease;
 }
-.cms-image-frame.is-hover > .cms-pill-group,
-.cms-pill-group:hover {
+.cms-image-frame.is-hover > .cms-pill-group {
   opacity: 1;
+  pointer-events: auto;
 }
 .cms-frame-item.is-hover,
 .cms-frame-car.is-hover,
@@ -517,6 +519,7 @@
 @media (hover: none) {
   .cms-pill-group {
     opacity: 1 !important;
+    pointer-events: auto !important;
   }
 }
 .cms-pill-soft {

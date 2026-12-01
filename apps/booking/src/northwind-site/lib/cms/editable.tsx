@@ -129,11 +129,20 @@ export function cmsHide(path: string, hidden: boolean, label = "section", corner
  * For table rows (`table:testimonials`) there is no value: the portal inserts
  * or deletes the row itself.
  */
-export function cmsList(path: string, noun: string, value?: unknown, template?: unknown, removeLabel?: string) {
+export function cmsList(
+  path: string,
+  noun: string,
+  value?: unknown,
+  template?: unknown,
+  removeLabel?: string,
+  /** Rows can be moved: "x" for a row of links, "y" for a column. Needs `value`. */
+  move?: "x" | "y",
+) {
   return {
     "data-cms-list": path,
     "data-cms-list-noun": noun,
     ...(removeLabel ? { "data-cms-list-remove": removeLabel } : {}),
+    ...(move ? { "data-cms-list-move": move } : {}),
     ...(value === undefined ? {} : { "data-cms-list-value": JSON.stringify(value) }),
     ...(template === undefined ? {} : { "data-cms-list-template": JSON.stringify(template) }),
   } as const;
@@ -143,7 +152,7 @@ export function cmsList(path: string, noun: string, value?: unknown, template?: 
  * One row of a `cmsList`: draws a remove handle. `key` is the row's index in a
  * stored list, or the row id for a table (`table:testimonials.<id>`).
  */
-export function cmsItem(key: string | number, corner?: "tl" | "tr" | "bottom") {
+export function cmsItem(key: string | number, corner?: "tl" | "tr" | "bottom" | "side" | "below") {
   return { "data-cms-item": String(key), ...(corner ? { "data-cms-corner": corner } : {}) } as const;
 }
 

@@ -468,6 +468,7 @@ export function CmsVisualEditor({
             path: msg.path,
             href: typeof msg.href === "string" ? msg.href : "",
             label: typeof msg.label === "string" ? msg.label : "",
+            inList: msg.inList === true,
           });
           break;
         }
@@ -786,6 +787,11 @@ export function CmsVisualEditor({
         onSave={(href) => {
           if (!linkTarget) return;
           const { path, href: before } = linkTarget;
+          // A menu or footer link: the site saves it with its whole list, and sends it back as an edit.
+          if (linkTarget.inList) {
+            post({ type: "cms:apply", path, value: href });
+            return;
+          }
           record({ path, before, after: href });
           void saveFromDialog(path, href, before);
         }}

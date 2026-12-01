@@ -31,9 +31,8 @@ import { useCustomer } from '@nw/hooks/use-customer';
 import { SITE_EDGE } from '@nw/site-v2/kit';
 import { QuickBookTrigger } from '@nw/site-v2/quick-book/quick-book-dialog';
 import type { PageSections } from '@nw/lib/cms/types';
-import { NAV_LINKS } from '@nw/lib/constants';
-
-const NAV_ORDER = ['/', '/fleet', '/promotions', '/reviews', '/about', '/contact'] as const;
+import { Editable, cmsItem, cmsLink, cmsList } from '@nw/lib/cms/editable';
+import { DEFAULT_SITE_NAV, NEW_LINK, cleanLinks, isBlogLink, type SiteNavContent } from '@nw/lib/cms/site-chrome';
 import { cn } from '@nw/lib/utils';
 import { sanitizeNextPath, withNext } from '@/app/(northwind)/northwind-site/(auth)/_components/next-path';
 
@@ -59,6 +58,8 @@ export function SiteV2Shell({
   tenantLogoUrl = null,
   siteSettings,
   blogEnabled = false,
+  nav = DEFAULT_SITE_NAV,
+  editing = false,
   footer,
   children,
 }: {
@@ -71,6 +72,10 @@ export function SiteV2Shell({
   siteSettings?: PageSections | null;
   /** "Show blog on website". /blog 404s when off, so no link to it then. */
   blogEnabled?: boolean;
+  /** `site-settings / navigation`: the menu links, in order, and the button's words. */
+  nav?: SiteNavContent;
+  /** In the portal's live editor: the links can be renamed, moved, added and removed. */
+  editing?: boolean;
   /** The server-rendered footer (site-footer.tsx). */
   footer?: React.ReactNode;
   children: React.ReactNode;
@@ -92,16 +97,11 @@ export function SiteV2Shell({
     };
   }, [fontClass, brandVars?.['--brand-h'], brandVars?.['--brand-s'], brandVars?.['--brand-l']]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* Blog sits before Contact, as in v1, so "Contact" stays the last item. */
-  // The order a renter looks for things in: the cars and what they cost, any
-  // deal on them, what other customers say, who we are, then how to reach us.
-  // (v1 keeps NAV_LINKS' own order; only this shell reorders.)
-  const ordered = NAV_ORDER.map((href) => NAV_LINKS.find((link) => link.href === href)).filter(
-    (link): link is (typeof NAV_LINKS)[number] => !!link,
-  );
-  const links: ReadonlyArray<{ href: string; label: string }> = blogEnabled
-    ? [...ordered.slice(0, -1), { href: '/blog', label: 'Blog' }, ordered[ordered.length - 1]]
-    : ordered;
+  // Every link keeps its place in the stored list, so the editor writes the right one.
+  const all = cleanLinks(nav.links).map((link, index) => ({ ...link, index }));
+  // /blog 404s while the blog is off: no link to it then, except in the editor, dimmed.
+  const links = all.filter((link) => blogEnabled || !isBlogLink(link.href));
+  const navCopy = { all, bookLabel: nav.book_label || DEFAULT_SITE_NAV.book_label, blogEnabled, editing };
 
   // "Book a car" opens /booking, a page of its own: no QuickBookProvider here,
   // so QuickBookTrigger renders its plain link.
@@ -110,7 +110,7 @@ export function SiteV2Shell({
       className={cn('pv2 flex min-h-dvh flex-col overflow-x-clip', fontClass)}
       style={(brandVars ?? undefined) as React.CSSProperties | undefined}
     >
-      <SiteHeader links={links} tenantName={tenantName} tenantLogoUrl={tenantLogoUrl} siteSettings={siteSettings} />
+      <SiteHeader links={links} nav={navCopy} tenantName={tenantName} tenantLogoUrl={tenantLogoUrl} siteSettings={siteSettings} />
       <main className="pv2-enter flex-1">{children}</main>
       {footer}
     </div>
@@ -286,18 +286,23 @@ function AccountControl() {
   );
 }
 
+type NavLink = { href: string; label: string; index: number };
+
 function SiteHeader({
   links,
+  nav,
   tenantName,
   tenantLogoUrl,
   siteSettings,
 }: {
-  links: ReadonlyArray<{ href: string; label: string }>;
+  links: ReadonlyArray<NavLink>;
+  nav: { all: ReadonlyArray<NavLink>; bookLabel: string; blogEnabled: boolean; editing: boolean };
   tenantName: string | null;
   tenantLogoUrl: string | null;
   siteSettings?: PageSections | null;
 }) {
   const pathname = usePathname();
+  const LIST = 'site-settings.navigation.links';
   const [open, setOpen] = useState(false);
 
   // A link tapped in the menu closes it; so does any other navigation.
@@ -327,15 +332,24 @@ function SiteHeader({
         <Brand tenantName={tenantName} tenantLogoUrl={tenantLogoUrl} siteSettings={siteSettings} />
 
         {/* The section links, centred in the bar; they move into the menu below 1060px. */}
-        <nav aria-label="Primary" className="mx-auto hidden items-center gap-0.5 min-[1060px]:flex">
-          {links.map((link) => {
+        <nav
+          aria-label="Primary"
+          {...(nav.editing ? { ...cmsList(LIST, 'link', nav.all.map(({ label, href }) => ({ label, href })), NEW_LINK, 'Remove', 'x'), 'data-cms-corner': 'side' } : {})}
+          className="mx-auto hidden items-center gap-0.5 min-[1060px]:flex"
+        >
+          {(nav.editing ? nav.all : links).map((link) => {
             const active = isActive(pathname, link.href);
+            const off = nav.editing && !nav.blogEnabled && isBlogLink(link.href);
             return (
               <Link
-                key={link.href}
+                // Keyed by content too: the editor swaps the text node it types into, so a moved link is drawn fresh.
+                key={`${link.index}-${link.label}-${link.href}`}
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
+                title={off ? 'Shows once your blog is on' : undefined}
+                {...(nav.editing ? { ...cmsItem(link.index, 'below'), ...cmsLink(`${LIST}.${link.index}.href`, link.href) } : {})}
                 className={cn(
+                  off && 'opacity-50',
                   'whitespace-nowrap rounded-full px-3 py-2 text-[14px] font-medium transition-colors duration-200 ease-out',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pv-primary/30 motion-reduce:transition-none',
                   // The page you are on wears the brand colour; a hover is only a
@@ -345,7 +359,7 @@ function SiteHeader({
                     : 'text-pv-muted-fg hover:bg-pv-fg/[0.06] hover:text-pv-fg dark:hover:bg-white/[0.08]',
                 )}
               >
-                {link.label}
+                {nav.editing ? <Editable path={`${LIST}.${link.index}.label`}>{link.label}</Editable> : link.label}
               </Link>
             );
           })}
@@ -356,7 +370,7 @@ function SiteHeader({
             <AccountControl />
           </span>
           <QuickBookTrigger className={cn(PILL_PRIMARY, 'max-sm:h-9 max-sm:px-3.5 max-sm:text-[13.5px]')}>
-            Book a car
+            {nav.editing ? <Editable path="site-settings.navigation.book_label">{nav.bookLabel}</Editable> : nav.bookLabel}
           </QuickBookTrigger>
         </div>
 
@@ -375,6 +389,7 @@ function SiteHeader({
         open={open}
         onClose={() => setOpen(false)}
         links={links}
+        bookLabel={nav.bookLabel}
         pathname={pathname}
         tenantName={tenantName}
         tenantLogoUrl={tenantLogoUrl}
@@ -401,6 +416,7 @@ function MenuSheet({
   open,
   onClose,
   links,
+  bookLabel,
   pathname,
   tenantName,
   tenantLogoUrl,
@@ -408,7 +424,8 @@ function MenuSheet({
 }: {
   open: boolean;
   onClose: () => void;
-  links: ReadonlyArray<{ href: string; label: string }>;
+  links: ReadonlyArray<NavLink>;
+  bookLabel: string;
   pathname: string | null;
   tenantName: string | null;
   tenantLogoUrl: string | null;
@@ -461,7 +478,7 @@ function MenuSheet({
           const active = isActive(pathname, link.href);
           return (
             <Link
-              key={link.href}
+              key={link.index}
               href={link.href}
               onClick={onClose}
               tabIndex={tab}
@@ -491,7 +508,7 @@ function MenuSheet({
           </Link>
         )}
         <QuickBookTrigger onClick={onClose} tabIndex={tab} className={cn(PILL_PRIMARY, 'h-12 text-[15px]')}>
-          Book a car
+          {bookLabel}
         </QuickBookTrigger>
       </div>
     </div>,

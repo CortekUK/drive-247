@@ -51,7 +51,9 @@ type Inbound =
   | { type: "cms:refresh" }
   | { type: "cms:focus"; path: string }
   /** Undo/redo of a typed text: put the words back at once, before the refresh lands. */
-  | { type: "cms:set"; path: string; value: string };
+  | { type: "cms:set"; path: string; value: string }
+  /** A value picked in a portal dialog for a field inside a movable list; saved here, with the whole list. */
+  | { type: "cms:apply"; path: string; value: string };
 
 export function CmsEditOverlay() {
   const router = useRouter();
@@ -127,6 +129,7 @@ export function CmsEditOverlay() {
           const value = (el.textContent ?? "").replace(/ /g, " ");
           if (value === el.dataset.cmsOriginal) return;
           // `prev` is what the portal's Undo puts back.
+          if (saveInList(el, el.dataset.cms ?? "", value)) return;
           post({ type: "cms:edit", path: el.dataset.cms, value, prev: el.dataset.cmsOriginal ?? "" });
         });
       });
@@ -157,7 +160,7 @@ export function CmsEditOverlay() {
     document.body.appendChild(layer);
 
     type Kind = "image" | "hide" | "list" | "item" | "link" | "car" | "cycle" | "rich" | "fields" | "action";
-    type Handle = { el: HTMLElement; kind: Kind; frame: HTMLElement; group: HTMLElement; corner: "tl" | "tr" | "bottom" | "side" };
+    type Handle = { el: HTMLElement; kind: Kind; frame: HTMLElement; group: HTMLElement; corner: "tl" | "tr" | "bottom" | "side" | "below" };
     let handles: Handle[] = [];
     let signature = "";
 
@@ -184,6 +187,61 @@ export function CmsEditOverlay() {
 
     /** The list this row belongs to, and where it sits in it. */
     const listOf = (el: HTMLElement) => el.closest<HTMLElement>("[data-cms-list]");
+
+    /**
+     * Movable lists (`data-cms-list-move`) are saved whole, through the
+     * outermost movable list around them. A footer link sits in a list inside
+     * a list of columns: writing just `columns.0.links.1.label` to a section
+     * that was never saved would store a list with holes in it.
+     */
+    const setIn = (obj: unknown, keys: string[], value: unknown): unknown => {
+      if (keys.length === 0) return value;
+      const [head, ...rest] = keys;
+      if (Array.isArray(obj)) {
+        const copy = [...obj];
+        copy[Number(head)] = setIn(copy[Number(head)], rest, value);
+        return copy;
+      }
+      const base = obj && typeof obj === "object" ? { ...(obj as Record<string, unknown>) } : {};
+      base[head] = setIn(base[head], rest, value);
+      return base;
+    };
+    const outerList = (from: HTMLElement, path: string): HTMLElement | null => {
+      let found: HTMLElement | null = null;
+      for (let at = from.closest<HTMLElement>("[data-cms-list-move]"); at; at = at.parentElement?.closest<HTMLElement>("[data-cms-list-move]") ?? null) {
+        const lp = at.dataset.cmsList ?? "";
+        if (!lp.startsWith("table:") && (path === lp || path.startsWith(`${lp}.`))) found = at;
+      }
+      return found;
+    };
+    /** Writes `value` at `path` as part of the whole outer list. False when no movable list holds it. */
+    const saveInList = (from: HTMLElement, path: string, value: unknown): boolean => {
+      const outer = outerList(from, path);
+      if (!outer) return false;
+      const lp = outer.dataset.cmsList ?? "";
+      const rows = readJson<unknown[]>(outer.dataset.cmsListValue, []);
+      const rel = path === lp ? [] : path.slice(lp.length + 1).split(".");
+      if (rel.length && /^\d+$/.test(rel[0]) && Number(rel[0]) >= rows.length) return false;
+      const next = setIn(rows, rel, value) as unknown[];
+      // Inner lists keep their own copy in step, for their next add or remove.
+      outer.querySelectorAll<HTMLElement>("[data-cms-list-move]").forEach((inner) => {
+        const ip = inner.dataset.cmsList ?? "";
+        if (!ip.startsWith(`${lp}.`)) return;
+        const keys = ip.slice(lp.length + 1).split(".");
+        const sub = keys.reduce<unknown>((o, k) => (o == null ? o : (o as Record<string, unknown>)[k]), next);
+        if (Array.isArray(sub)) inner.dataset.cmsListValue = JSON.stringify(sub);
+      });
+      outer.dataset.cmsListValue = JSON.stringify(next);
+      post({ type: "cms:edit", path: lp, value: next, prev: rows });
+      return true;
+    };
+    /** A list's new rows: through the outer list when it is movable, else at its own path. */
+    const commitList = (list: HTMLElement, next: unknown[], prev: unknown[]) => {
+      const path = list.dataset.cmsList ?? "";
+      if (list.dataset.cmsListMove && saveInList(list, path, next)) return;
+      list.dataset.cmsListValue = JSON.stringify(next);
+      post({ type: "cms:edit", path, value: next, prev });
+    };
 
     const buildPills = (el: HTMLElement, kind: Kind): HTMLElement[] => {
       switch (kind) {
@@ -219,9 +277,7 @@ export function CmsEditOverlay() {
                 return;
               }
               const rows = readJson<unknown[]>(el.dataset.cmsListValue, []);
-              const next = [...rows, readJson<unknown>(el.dataset.cmsListTemplate, "")];
-              el.dataset.cmsListValue = JSON.stringify(next);
-              post({ type: "cms:edit", path, value: next, prev: rows });
+              commitList(el, [...rows, readJson<unknown>(el.dataset.cmsListTemplate, "")], rows);
             }),
           ];
         }
@@ -229,17 +285,44 @@ export function CmsEditOverlay() {
           const list = listOf(el);
           const path = list?.dataset.cmsList ?? "";
           const key = el.dataset.cmsItem ?? "";
+          const remove = pill(list?.dataset.cmsListRemove ?? "Remove", () => {
+            if (path.startsWith("table:")) {
+              post({ type: "cms:row-remove", path: `${path}.${key}` });
+              return;
+            }
+            if (!list) return;
+            const rows = readJson<unknown[]>(list.dataset.cmsListValue, []);
+            commitList(list, rows.filter((_, index) => String(index) !== key), rows);
+          }, "danger");
+          const link = el.dataset.cmsLink
+            ? [
+                pill("Change link", () =>
+                  post({
+                    type: "cms:link-click",
+                    path: el.dataset.cmsLink,
+                    href: el.dataset.cmsLinkHref ?? "",
+                    label: (el.textContent ?? "").trim(),
+                    inList: !!outerList(el, el.dataset.cmsLink ?? ""),
+                  }),
+                ),
+              ]
+            : [];
+          const axis = list?.dataset.cmsListMove;
+          if (!list || !axis) return [...link, remove];
+          const move = (step: -1 | 1) => {
+            const rows = readJson<unknown[]>(list.dataset.cmsListValue, []);
+            const from = Number(key);
+            const to = from + step;
+            if (to < 0 || to >= rows.length) return;
+            const next = [...rows];
+            [next[from], next[to]] = [next[to], next[from]];
+            commitList(list, next, rows);
+          };
           return [
-            pill(list?.dataset.cmsListRemove ?? "Remove", () => {
-              if (path.startsWith("table:")) {
-                post({ type: "cms:row-remove", path: `${path}.${key}` });
-                return;
-              }
-              const rows = readJson<unknown[]>(list?.dataset.cmsListValue, []);
-              const next = rows.filter((_, index) => String(index) !== key);
-              if (list) list.dataset.cmsListValue = JSON.stringify(next);
-              post({ type: "cms:edit", path, value: next, prev: rows });
-            }, "danger"),
+            pill(axis === "x" ? "‹" : "↑", () => move(-1), "soft"),
+            pill(axis === "x" ? "›" : "↓", () => move(1), "soft"),
+            ...link,
+            remove,
           ];
         }
         case "link":
@@ -250,6 +333,7 @@ export function CmsEditOverlay() {
                 path: el.dataset.cmsLink,
                 href: el.dataset.cmsLinkHref ?? "",
                 label: (el.textContent ?? "").trim(),
+                inList: !!outerList(el, el.dataset.cmsLink ?? ""),
               }),
             ),
           ];
@@ -383,6 +467,10 @@ export function CmsEditOverlay() {
           // Beside a short element (a row of stars), so it covers nothing.
           group.style.left = `${rect.width + 8}px`;
           group.style.top = `${Math.round((rect.height - (group.offsetHeight || 23)) / 2)}px`;
+        } else if (handle.corner === "below") {
+          // Under the element, in the gap the page leaves for it in the editor.
+          group.style.left = "0px";
+          group.style.top = `${rect.height + 4}px`;
         } else if (handle.corner === "bottom") {
           group.style.left = `${Math.max(0, (rect.width - width) / 2)}px`;
           group.style.top = `${Math.max(0, rect.height - 14)}px`;
@@ -404,6 +492,8 @@ export function CmsEditOverlay() {
         document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
           // The fleet row's marquee copy repeats every car; one set of handles is enough.
           if (el.closest("[inert]")) return;
+          // A list row that is also a link gets one row of pills (the item's), not two that overlap.
+          if (kind === "link" && el.hasAttribute("data-cms-item")) return;
           found.push({ el, kind });
         });
       }
@@ -443,9 +533,16 @@ export function CmsEditOverlay() {
               ? (handle.el.closest("[data-cms-item]") ?? handle.el)
               : handle.el;
         const over = !!target && (area.contains(target) || handle.frame.contains(target));
-        handle.frame.classList.toggle("is-hover", over);
+        // Leaving: wait a moment, so the pointer can cross the gap to the buttons.
+        const timer = leaveTimers.get(handle.frame);
+        if (timer) clearTimeout(timer);
+        leaveTimers.delete(handle.frame);
+        if (over) handle.frame.classList.add("is-hover");
+        else if (handle.frame.classList.contains("is-hover"))
+          leaveTimers.set(handle.frame, setTimeout(() => handle.frame.classList.remove("is-hover"), 350));
       }
     };
+    const leaveTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
     document.addEventListener("pointerover", onPointerOver);
 
     /**
@@ -498,6 +595,11 @@ export function CmsEditOverlay() {
         document.querySelectorAll<HTMLElement>(`[data-cms="${CSS.escape(msg.path)}"]`).forEach((el) => {
           if (document.activeElement !== el) el.textContent = msg.value;
         });
+      } else if (msg.type === "cms:apply") {
+        if (typeof msg.value !== "string" || typeof msg.path !== "string") return;
+        const el = document.querySelector<HTMLElement>(`[data-cms-link="${CSS.escape(msg.path)}"]`);
+        if (el) el.dataset.cmsLinkHref = msg.value;
+        if (!el || !saveInList(el, msg.path, msg.value)) post({ type: "cms:edit", path: msg.path, value: msg.value });
       } else if (msg.type === "cms:focus") {
         document.querySelector<HTMLElement>(`[data-cms="${CSS.escape(msg.path)}"]`)?.focus();
       } else if (msg.type === "cms:refresh") {

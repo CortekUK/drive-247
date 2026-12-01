@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui-v2/input";
 import { cn } from "@/lib/utils";
 
-export type LinkTarget = { path: string; href: string; label: string };
+export type LinkTarget = { path: string; href: string; label: string; inList?: boolean };
 
 /** The site's own pages, in menu order. */
 export const SITE_LINKS: { href: string; label: string }[] = [
