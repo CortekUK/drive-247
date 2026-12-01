@@ -170,7 +170,7 @@ Deno.serve(async (req) => {
     let joinedWith = null;
     const { data: redemption } = await supabase
       .from("promo_code_redemptions")
-      .select("discount_snapshot, discount_ends_at, redeemed_at")
+      .select("discount_snapshot, discount_ends_at, redeemed_at, stripe_subscription_id")
       .eq("tenant_id", tenantId)
       .order("redeemed_at", { ascending: false })
       .limit(1)
@@ -190,7 +190,11 @@ Deno.serve(async (req) => {
         discountText: discountText(snap.discount_type, Number(snap.discount_value), snap.currency ?? "usd"),
         durationText: durationText(snap.duration, snap.duration_months ?? null),
         endsAt,
-        active: endsAt ? new Date(endsAt).getTime() > Date.now() : snap.duration === "forever",
+        // feat-005 (found 2 Dec): a code used on an earlier, cancelled subscription
+        // is not on the one they have now (Ray Two came back and Billing showed
+        // $90.30 while Stripe will bill $129).
+        active: (!redemption.stripe_subscription_id || !live || redemption.stripe_subscription_id === live.stripe_subscription_id) &&
+          (endsAt ? new Date(endsAt).getTime() > Date.now() : snap.duration === "forever"),
         billsLeft: billsLeft(live?.current_period_end ?? null, endsAt),
       };
     }
