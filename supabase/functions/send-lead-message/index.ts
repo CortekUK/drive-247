@@ -17,6 +17,7 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
+import { requireActiveSubscription } from "../_shared/subscription-gate.ts";
 import {
   sendResendEmail,
   getTenantBranding,
@@ -119,6 +120,8 @@ Deno.serve(async (req) => {
     }
 
     const effectiveChannel = body.channel ?? templateChannelOverride ?? "sms";
+    // feat-005 D14: a text goes through Drive247's own SMS account; refused for a company past its grace window.
+    if (effectiveChannel === "sms") { const gate = await requireActiveSubscription(supabase, String(body.tenantId)); if (gate) return gate; }
 
     // Build variable map
     const t = tenant as TenantRow | null;
