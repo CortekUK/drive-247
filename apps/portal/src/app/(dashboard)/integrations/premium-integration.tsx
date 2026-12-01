@@ -26,6 +26,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Crown, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui-v2/button";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
@@ -44,6 +45,7 @@ import {
 import { PLAN_STATE_COPY, nextBillAt, planStateOf } from "@/lib/integration-billing/plan";
 import {
   useSubscribeToIntegration,
+  useRemoveIntegration,
   type IntegrationSubscriptionRow,
 } from "@/lib/integration-billing/hooks";
 import type { SubscribeResult } from "@/lib/integration-billing/api-client";
@@ -215,6 +217,8 @@ function PremiumSection({
   const { subscription: plan, isLoading: planLoading } = useTenantSubscription();
   const { canEditSettings } = useManagerPermissions();
   const subscribe = useSubscribeToIntegration();
+  const remove = useRemoveIntegration();
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   const cents = entry.monthlyPriceCents ?? 0;
   const price = formatMoney(cents, entry.currency);
@@ -230,6 +234,7 @@ function PremiumSection({
   const nextBill = nextBillAt(plan);
 
   /* Subscribed — now, or before this dialog opened. The panel is live. */
+  const removedUntil = remove.data?.endsAt || (subscription?.status === "active" ? subscription?.canceled_at : null) || null;
   if (done || subscription) {
     const monthly = done?.monthlyPriceCents ?? subscription?.monthly_price_cents ?? cents;
     const currency = done?.currency ?? subscription?.currency ?? entry.currency;
@@ -256,13 +261,30 @@ function PremiumSection({
                     : "Confirming with Stripe. This usually takes a few seconds."
                   : onYourBillSentence({ firstBillAt: subscription?.first_bill_at })}
             </p>
-            <p className="text-xs text-muted-foreground">
-              To stop it, email{" "}
-              <a href="mailto:support@drive-247.com" className="font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))] hover:underline">
-                support@drive-247.com
-              </a>
-              .
-            </p>
+            {/* feat-005 G6 (D10): a company removes its own add-on; it stays until the paid period ends. */}
+            {removedUntil ? (
+              <p className="text-xs font-medium text-foreground">
+                Removed. You keep {name} until {formatBillDate(removedUntil) ?? "the end of this billing period"}; nothing more is charged and nothing is refunded.
+              </p>
+            ) : subscription?.status === "active" && canSubscribe ? (
+              confirmRemove ? (
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                  <span className="text-foreground">Remove {name}? You keep it until your next billing date. No refund for this month.</span>
+                  <Button size="sm" variant="destructive" disabled={remove.isPending}
+                    onClick={() => remove.mutate(integrationKey, {
+                      onSuccess: (r) => toast.success(`${name} removed`, { description: `You keep it until ${formatBillDate(r.endsAt) ?? "your next billing date"}.` }),
+                      onError: (e) => toast.error("Couldn't remove it", { description: e.message }),
+                    })}>
+                    {remove.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : "Yes, remove"}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setConfirmRemove(false)} disabled={remove.isPending}>Keep it</Button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setConfirmRemove(true)} className="text-xs font-medium text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">
+                  Remove {name}
+                </button>
+              )
+            ) : null}
           </div>
         </div>
         {children}

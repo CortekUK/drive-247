@@ -16,6 +16,7 @@ import {
   fetchInvoiceLines,
   fetchUpcomingInvoice,
   subscribeToIntegration,
+  removeIntegration,
   type InvoiceSummary,
   type SubscribeResult,
   type UpcomingInvoice,
@@ -165,6 +166,18 @@ export function useSubscribeToIntegration() {
       queryClient.invalidateQueries({ queryKey: [SUBSCRIPTIONS_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [UPCOMING_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: ['tenant-subscription'] });
+    },
+  });
+}
+
+/** feat-005 G6: the company removes its own add-on. */
+export function useRemoveIntegration() {
+  const queryClient = useQueryClient();
+  return useMutation<{ endsAt: string }, Error, string>({
+    mutationFn: (integrationKey: string) => removeIntegration(integrationKey),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: [SUBSCRIPTIONS_QUERY_KEY] });
+      queryClient.invalidateQueries({ queryKey: [UPCOMING_QUERY_KEY] });
     },
   });
 }

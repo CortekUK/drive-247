@@ -560,6 +560,19 @@ Deno.serve(async (req) => {
   );
 
   const started = new Date().toISOString();
+
+  // feat-005 G6: an add-on a company removed stays until its paid period ends
+  // (canceled_at is that date); after it, the add-on is canceled. Not a dry-run
+  // question: Stripe already stopped billing it when it was removed.
+  if (!dryRun) {
+    const { error: addonEndError } = await supabase
+      .from("tenant_integration_subscriptions_v2")
+      .update({ status: "canceled", updated_at: started })
+      .eq("status", "active")
+      .not("canceled_at", "is", null)
+      .lte("canceled_at", started);
+    if (addonEndError) console.error("[reconcile] ending removed add-ons failed:", addonEndError.message);
+  }
   /** How often the card lookup beyond default_payment_method actually helps. */
   const cardLookup = { found: 0, none: 0, recovered: 0 };
   const changes: any[] = [];
