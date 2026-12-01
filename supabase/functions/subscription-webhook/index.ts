@@ -1,3 +1,4 @@
+import { sendCardFailedEmail, sendTrialEndingEmail } from "../_shared/billing-emails.ts";
 import { jsonResponse, errorResponse } from "../_shared/cors.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -115,6 +116,16 @@ Deno.serve(async (req) => {
       case "invoice.paid":
         await handleInvoicePaid(supabase, event.data.object, stripe);
         break;
+      // feat-005 D13: Stripe warns 3 days before a trial ends.
+      case "customer.subscription.trial_will_end": {
+        const ts = event.data.object as any;
+        const tid = ts?.metadata?.tenant_id;
+        if (tid) {
+          const amt = (ts.items?.data ?? []).filter((i: any) => i?.price?.recurring?.usage_type !== "metered").reduce((n: number, i: any) => n + Number(i?.price?.unit_amount ?? 0) * Number(i?.quantity ?? 1), 0);
+          await sendTrialEndingEmail(supabase, tid, ts, amt || null);
+        }
+        break;
+      }
       case "invoice.payment_failed":
         await handleInvoicePaymentFailed(supabase, event.data.object);
         break;
@@ -1236,6 +1247,7 @@ async function handleInvoicePaid(supabase: any, invoice: any, stripe?: Stripe) {
   }
   if (!tenant) { console.log("No tenant found for customer:", customerId, "sub:", subscriptionId); return; }
 
+
   const { data: sub } = await supabase.from("tenant_subscriptions").select("id").eq("stripe_subscription_id", subscriptionId).maybeSingle();
 
   const { baseAmount, usageAmount, usageQuantity } = parseInvoiceLineItems(invoice);
@@ -1736,6 +1748,9 @@ async function handleInvoicePaymentFailed(supabase: any, invoice: any) {
     }
   }
   if (!tenant) { console.log("No tenant found for customer:", customerId, "sub:", subscriptionId); return; }
+
+  // feat-005 D13: tell the company, on every failed attempt (never throws).
+  await sendCardFailedEmail(supabase, tenant.id, invoice);
 
   const { data: sub } = await supabase.from("tenant_subscriptions").select("id").eq("stripe_subscription_id", subscriptionId).maybeSingle();
 

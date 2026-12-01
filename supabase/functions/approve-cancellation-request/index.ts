@@ -21,6 +21,7 @@ import {
   getTenantSubscriptionAccount,
   getSubscriptionStripeClientForAccount,
 } from "../_shared/subscription-stripe.ts";
+import { sendCancellationApprovedEmail } from "../_shared/billing-emails.ts";
 
 Deno.serve(async (req) => {
   const cors = handleCors(req);
@@ -113,6 +114,9 @@ Deno.serve(async (req) => {
       is_super_admin_action: true,
       details: { ends_at: endsAt },
     });
+
+    // feat-005 D13: the company is told its cancellation is confirmed.
+    if (decision === "approve") await sendCancellationApprovedEmail(supabase, tenantId, endsAt, requestId);
 
     return jsonResponse({ success: true, decision, endsAt });
   } catch (err) {
