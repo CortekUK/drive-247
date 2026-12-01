@@ -86,6 +86,8 @@ export const SITE_V2_PATHS: Record<string, string> = {
   reviews: "/reviews",
   promotions: "/promotions",
   contact: "/contact",
+  privacy: "/privacy",
+  terms: "/terms",
 };
 
 type SectionInfo = { id: string; label: string; top: number; hidden?: boolean };

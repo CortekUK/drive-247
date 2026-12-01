@@ -1,7 +1,8 @@
 import Link from 'next/link';
 
-import { htmlToParagraphs } from '@nw/lib/cms/html';
-import { loadSection } from '@nw/lib/cms/server';
+import { Editable, cmsFields, cmsLink, cmsRich, cmsSection } from '@nw/lib/cms/editable';
+import { htmlToBlocks } from '@nw/lib/cms/html';
+import { isEditMode, loadSection } from '@nw/lib/cms/server';
 import type { CmsPageSlug } from '@nw/lib/cms/types';
 import { cn } from '@nw/lib/utils';
 import { PageHeader, SITE_WIDE } from '@nw/site-v2/kit';
@@ -19,13 +20,16 @@ import { PageHeader, SITE_WIDE } from '@nw/site-v2/kit';
  * printed policy, with the way to ask about it at the foot.
  */
 
-interface LegalContent {
-  title: string;
-  last_updated: string;
-  content: string;
-}
-
-const EMPTY: LegalContent = { title: '', last_updated: '', content: '' };
+const EMPTY = {
+  title: '',
+  last_updated: '',
+  content: '',
+  updated_label: 'Last updated',
+  empty_text: 'This page has not been published yet. Please contact us if you need a copy.',
+  question: 'Questions about this page?',
+  link_text: 'Contact us',
+  link: '/contact',
+};
 
 /** "2026-09-08" -> "8 September 2026", and anything unparseable is dropped. */
 function formatDate(value: string): string | null {
@@ -45,34 +49,94 @@ export async function LegalPage({
   sectionKey: string;
   fallbackTitle: string;
 }) {
-  const legal = await loadSection(slug, sectionKey, EMPTY);
+  const [legal, editing] = await Promise.all([loadSection(slug, sectionKey, EMPTY), isEditMode()]);
+  const base = `${slug}.${sectionKey}`;
 
   const title = legal.title.trim() || fallbackTitle;
   const updated = formatDate(legal.last_updated);
-  const paragraphs = htmlToParagraphs(legal.content);
+  const blocks = htmlToBlocks(legal.content);
+  const link = legal.link.trim() || '/contact';
 
   return (
-    <article>
-      <PageHeader title={title} meta={updated ? `Last updated ${updated}` : undefined} />
+    <article {...cmsSection(base, 'Page')}>
+      <PageHeader
+        title={<Editable path={`${base}.title`}>{title}</Editable>}
+        meta={
+          updated || editing ? (
+            <span
+              {...(editing
+                ? cmsFields('date', [
+                    {
+                      path: `${base}.last_updated`,
+                      label: 'Last updated (for example 2026-12-01)',
+                      value: legal.last_updated,
+                      placeholder: 'YYYY-MM-DD',
+                    },
+                  ])
+                : {})}
+            >
+              <Editable path={`${base}.updated_label`}>{legal.updated_label}</Editable> {updated ?? 'not set'}
+            </span>
+          ) : undefined
+        }
+      />
       <div className={cn(SITE_WIDE, 'pb-16 md:pb-28')}>
-        <div className="max-w-[720px]">
-          {paragraphs.length > 0 ? (
+        <div className="max-w-[720px]" {...(editing ? cmsRich(`${base}.content`, legal.content, fallbackTitle.toLowerCase()) : {})}>
+          {blocks.length > 0 ? (
             <div className="flex flex-col gap-5">
-              {paragraphs.map((paragraph, index) => (
-                <p key={`${index}-${paragraph.slice(0, 24)}`} className="text-[16px] leading-[1.8] text-pv-fg/85">
-                  {paragraph}
-                </p>
-              ))}
+              {blocks.map((block, index) =>
+                block.kind === 'heading' ? (
+                  block.level === 2 ? (
+                    <h2 key={index} className="mt-4 text-[22px] font-extrabold tracking-[-0.03em] text-pv-fg md:text-[24px]">
+                      {block.text}
+                    </h2>
+                  ) : (
+                    <h3 key={index} className="mt-2 text-[18px] font-bold tracking-[-0.02em] text-pv-fg">
+                      {block.text}
+                    </h3>
+                  )
+                ) : block.kind === 'list' ? (
+                  block.ordered ? (
+                    <ol key={index} className="ml-5 flex list-decimal flex-col gap-2 text-[16px] leading-[1.8] text-pv-fg/85">
+                      {block.items.map((item, i) => <li key={i}>{item}</li>)}
+                    </ol>
+                  ) : (
+                    <ul key={index} className="ml-5 flex list-disc flex-col gap-2 text-[16px] leading-[1.8] text-pv-fg/85">
+                      {block.items.map((item, i) => <li key={i}>{item}</li>)}
+                    </ul>
+                  )
+                ) : (
+                  <p key={index} className="text-[16px] leading-[1.8] text-pv-fg/85">
+                    {block.text}
+                  </p>
+                ),
+              )}
             </div>
           ) : (
             <p className="text-[16px] leading-relaxed text-pv-muted-fg">
-              This page has not been published yet. Please contact us if you need a copy.
+              {editing ? (
+                <span className="italic">Nothing written yet. Use &ldquo;Edit {fallbackTitle.toLowerCase()}&rdquo; to write it.</span>
+              ) : (
+                legal.empty_text
+              )}
             </p>
           )}
+        </div>
+        <div className="max-w-[720px]">
+          {editing ? (
+            <p className="mt-6 text-[14px] text-pv-muted-fg">
+              When there is nothing written, visitors see:{' '}
+              <Editable path={`${base}.empty_text`}>{legal.empty_text}</Editable>
+            </p>
+          ) : null}
           <p className="mt-12 border-t border-pv-border pt-6 text-[14.5px] text-pv-muted-fg">
-            Questions about this page?{' '}
-            <Link href="/contact" className="font-semibold text-pv-fg underline decoration-pv-border underline-offset-4 hover:decoration-pv-fg">
-              Contact us
+            <Editable path={`${base}.question`}>{legal.question}</Editable>{' '}
+            <Link
+              href={link}
+              {...cmsLink(`${base}.link`, link)}
+              className="font-semibold text-pv-fg underline decoration-pv-border underline-offset-4 hover:decoration-pv-fg"
+            >
+              <Editable path={`${base}.link_text`}>{legal.link_text}</Editable>
             </Link>
           </p>
         </div>

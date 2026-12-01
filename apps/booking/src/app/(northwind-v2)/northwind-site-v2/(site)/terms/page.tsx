@@ -1,8 +1,11 @@
+import { pageMetadata } from '@nw/lib/cms/metadata';
 import { LegalPage } from '@nw/site-v2/sections/legal-page';
 
 /** Northwind booking site v2 — /terms. */
 
-export const metadata = { title: 'Terms & Conditions' };
+export function generateMetadata() {
+  return pageMetadata('terms', 'Terms & Conditions');
+}
 
 export default function TermsPage() {
   return (
