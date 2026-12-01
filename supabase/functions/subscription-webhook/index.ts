@@ -1145,6 +1145,17 @@ async function handleSubscriptionDeleted(supabase: any, subscription: any, accou
 
   if (error) console.error("Error marking subscription canceled:", error);
 
+  // feat-005 S5 (proved live 1 Dec): an add-on's line goes with the
+  // subscription in Stripe, but its row stayed "active" here, so Billing and
+  // super admin kept showing it. Close every live add-on on this subscription.
+  const endedAt = subscription.ended_at ? new Date(subscription.ended_at * 1000).toISOString() : new Date().toISOString();
+  const { error: addonError } = await supabase
+    .from("tenant_integration_subscriptions_v2")
+    .update({ status: "canceled", canceled_at: endedAt, error: "its platform subscription ended", updated_at: new Date().toISOString() })
+    .eq("stripe_subscription_id", subscription.id)
+    .in("status", ["active", "pending"]);
+  if (addonError) console.error("Error closing add-ons of the canceled subscription (non-fatal):", addonError);
+
   if (tenantId) {
     // Don't downgrade the tenant's plan if another subscription is still
     // active/trialing — e.g. the legacy UK subscription finally ending at
