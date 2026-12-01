@@ -177,7 +177,7 @@ export function HealthGroupsTab() {
                   {loading ? <Skeleton className="mt-2 h-7 w-24" /> : (
                     <>
                       <p className="mt-1 text-2xl font-bold tabular-nums">{metrics.bookings[k]} <span className="text-sm font-normal text-muted-foreground">bookings</span></p>
-                      <p className="text-xs text-muted-foreground tabular-nums">{metrics.companiesWithBookings[k]} of {operational.length + incomplete.length} paying companies had a booking</p>
+                      <p className="text-xs text-muted-foreground tabular-nums">{metrics.companiesWithBookings[k]} of {operational.length + incomplete.length} companies past their trial had a booking</p>
                     </>
                   )}
                 </CardContent>
