@@ -2,7 +2,7 @@ import { ArrowRight, Mail, MapPin, MessageCircle, Phone } from 'lucide-react-nw'
 import type { LucideIcon } from 'lucide-react-nw';
 
 import { DEFAULT_CONTACT_INFO, DEFAULT_TRUST_BADGES } from '@nw/lib/cms/defaults';
-import { Editable, cmsFields, cmsHide, cmsItem, cmsList, cmsSection } from '@nw/lib/cms/editable';
+import { Editable, cmsFields, cmsGhost, cmsHide, cmsItem, cmsList, cmsSection } from '@nw/lib/cms/editable';
 import { resolveIcon } from '@nw/lib/cms/icons';
 import { isEditMode, loadSection, loadSiteContact } from '@nw/lib/cms/server';
 import { cn } from '@nw/lib/utils';
@@ -260,7 +260,7 @@ export async function ContactDetailsSection() {
                 : 'border border-pv-border bg-pv-card',
             );
             return (
-              <li key={id} {...(fields ?? {})} className="flex">
+              <li key={id} {...(fields ?? {})} {...cmsGhost(editing && value === '')} className="flex">
                 {href ? (
                   <a
                     href={href}

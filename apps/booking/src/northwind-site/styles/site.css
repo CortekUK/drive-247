@@ -415,6 +415,15 @@
   opacity: 0.45;
   font-style: italic;
 }
+/* An optional block the live site leaves out while it is empty (`cmsGhost`). */
+.cms-edit-mode [data-cms-ghost] {
+  opacity: 0.55;
+  transition: opacity 150ms ease-out;
+}
+.cms-edit-mode [data-cms-ghost]:hover,
+.cms-edit-mode [data-cms-ghost]:focus-within {
+  opacity: 1;
+}
 .cms-edit-mode [data-cms][data-cms-placeholder]:empty {
   display: inline-block;
   min-width: 4ch;

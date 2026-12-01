@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react-nw';
 
-import { Editable, cmsHide, cmsItem, cmsList, cmsSection } from '@nw/lib/cms/editable';
+import { Editable, cmsGhost, cmsHide, cmsItem, cmsList, cmsSection } from '@nw/lib/cms/editable';
 import { loadSection } from '@nw/lib/cms/server';
 import { cn } from '@nw/lib/utils';
 import { loadHomeContent } from '@nw/site-v2/home-content-loader';
@@ -80,7 +80,7 @@ export async function HomeCta({ page, onTint = false }: { page?: CtaPage; onTint
       </StartBookingButton>
 
       {ownPath && (tagline || editing) ? (
-        <p className="mt-5 flex items-center justify-center gap-1.5 text-[14px] md:text-[15px] text-pv-muted-fg">
+        <p {...cmsGhost(editing && !tagline)} className="mt-5 flex items-center justify-center gap-1.5 text-[14px] md:text-[15px] text-pv-muted-fg">
           <Check aria-hidden className="size-3.5 shrink-0 text-pv-primary" strokeWidth={3} />
           <Editable path={`${ownPath}.tagline`} placeholder="A short promise, e.g. Free cancellation">
             {tagline}

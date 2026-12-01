@@ -2,7 +2,7 @@ import { MessageSquarePlus, Star } from 'lucide-react-nw';
 import Link from 'next/link';
 
 import { DEFAULT_FEEDBACK_CTA } from '@nw/lib/cms/defaults';
-import { Editable, cmsItem, cmsLink, cmsList, cmsSection } from '@nw/lib/cms/editable';
+import { Editable, GHOST_NOTE, cmsGhost, cmsItem, cmsLink, cmsList, cmsSection } from '@nw/lib/cms/editable';
 import { isEditMode, loadSection, loadTestimonials } from '@nw/lib/cms/server';
 import type { TestimonialItem } from '@nw/lib/cms/types';
 import { cn } from '@nw/lib/utils';
@@ -173,8 +173,10 @@ function ReviewsBar({ stories, summary, ...ask }: AskProps & { stories: readonly
 
 /** The operator's ask to past renters (`reviews / feedback_cta`): their words, set small, with the button. */
 function ReviewAsk({ title, description, button, buttonLink, editing, bare = false }: AskProps & { bare?: boolean }) {
+  // The live site leaves this out until it has a heading or a button.
+  const unused = editing && title === '' && button === '';
   return (
-    <div className={cn('flex flex-col gap-4 sm:flex-row sm:items-center', !bare && cn(CARD, 'p-5'))}>
+    <div {...cmsGhost(unused)} className={cn('flex flex-col gap-4 sm:flex-row sm:items-center', !bare && cn(CARD, 'p-5'))}>
       <span aria-hidden className="hidden size-11 shrink-0 place-items-center rounded-xl bg-pv-tint text-pv-primary sm:grid">
         <MessageSquarePlus className="size-5" strokeWidth={2} />
       </span>
@@ -186,9 +188,12 @@ function ReviewAsk({ title, description, button, buttonLink, editing, bare = fal
         </p>
         {description !== '' || editing ? (
           <p className="mt-0.5 text-[14px] leading-relaxed text-pv-muted-fg">
-            <Editable path="reviews.feedback_cta.description">{description}</Editable>
+            <Editable path="reviews.feedback_cta.description" placeholder="One line, e.g. Rented from us? Tell others how it went.">
+              {description}
+            </Editable>
           </p>
         ) : null}
+        {unused ? <p className="mt-1 text-[12px] italic text-pv-muted-fg">{GHOST_NOTE}</p> : null}
       </div>
       {button !== '' || editing ? (
         <Link

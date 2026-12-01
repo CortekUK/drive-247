@@ -5,7 +5,7 @@ import { loadFleetSeed } from "@nw/components/fleet/fleet-seed";
 import { formatMoney } from "@nw/components/fleet/format";
 import { DEFAULT_ABOUT_STORY } from "@nw/lib/cms/defaults";
 import { CmsIcon } from "@nw/lib/cms/cms-icon";
-import { Editable, cmsHide, cmsLink, cmsSection } from "@nw/lib/cms/editable";
+import { Editable, cmsGhost, cmsHide, cmsLink, cmsSection } from "@nw/lib/cms/editable";
 import { getTenantSlug, isEditMode, loadSection, resolveTenant } from "@nw/lib/cms/server";
 import { cn } from "@nw/lib/utils";
 import { EYEBROW, PILL_DARK, SITE_H2, SITE_WIDE } from "@nw/site-v2/kit";
@@ -208,7 +208,7 @@ export async function AboutToday() {
         ) : null}
 
         {(yearsValue || editing) && show(today.hide_years) ? (
-          <li {...cardProps("hide_years", today.hide_years, editing)} className={CARD}>
+          <li {...cardProps("hide_years", today.hide_years, editing)} {...cmsGhost(editing && !yearsValue)} className={CARD}>
             <span className={ICON}>
               <CmsIcon path={`${P}.years_icon`} name={today.years_icon} fallback="CalendarDays" className="size-5" strokeWidth={1.9} />
             </span>
@@ -228,7 +228,7 @@ export async function AboutToday() {
         ) : null}
 
         {(ratingValue || editing) && show(today.hide_rating) ? (
-          <li {...cardProps("hide_rating", today.hide_rating, editing)} className={CARD}>
+          <li {...cardProps("hide_rating", today.hide_rating, editing)} {...cmsGhost(editing && !ratingValue)} className={CARD}>
             <Stars value={Number.isFinite(ratingNumber) ? ratingNumber : 0} outOf={scaleOf(ratingSuffix)} />
             <p className={cn(BIG, "mt-auto pt-8")}>
               <Editable path={`${P}.rating_value`} placeholder="4.9">{ratingValue}</Editable>

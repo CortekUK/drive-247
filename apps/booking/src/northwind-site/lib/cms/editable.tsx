@@ -67,6 +67,18 @@ export function Editable({
   );
 }
 
+/** What the editor says over an optional block that is empty. */
+export const GHOST_NOTE = "Empty, so visitors do not see this. Write something to show it.";
+
+/**
+ * Marks an optional block the editor shows only so it can be filled in: the
+ * live site leaves it out while it is empty. In the editor it is faded, and
+ * hovering says why. Pass `editing && <is empty>`.
+ */
+export function cmsGhost(empty: boolean) {
+  return empty ? { "data-cms-ghost": "", title: GHOST_NOTE } : {};
+}
+
 /**
  * Attributes for a section's root element, so the editor's rail can list the
  * page's sections by name and scroll to them.
