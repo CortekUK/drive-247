@@ -286,7 +286,7 @@ export function WebsiteSettings() {
 
       <Section
         title="Appearance"
-        blurb="Light or dark, and the image behind your hero. Your logo and brand colours stay in Settings → Branding, because they paint this portal too."
+        blurb="Light or dark. Your brand colours stay in Settings → Branding, because they paint this portal too."
         readOnly={!canEditSeo}
       >
         <Row label="Theme switch">
@@ -324,19 +324,11 @@ export function WebsiteSettings() {
           </Hint>
         </Row>
 
-        <Row label="Hero image">
-          <ImagePicker
-            value={draft.hero_background_url}
-            readOnly={!canEditSeo}
-            onChange={(v) => set("hero_background_url", v)}
-          />
-          <Hint>The picture behind the headline at the top of your home page.</Hint>
-        </Row>
       </Section>
 
       <Section
         title="Blog"
-        blurb="Whether the blog appears in your website's navigation."
+        blurb="Turns your blog page and its menu links on or off. The same switch is on the Blog page."
         readOnly={!canEditBlog}
       >
         <Row label="Show blog">

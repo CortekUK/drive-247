@@ -56,6 +56,7 @@ import { useCmsSectionWrite } from "@/hooks/use-cms-section-write";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useTenant } from "@/contexts/TenantContext";
 import { getSiteV2BaseUrl } from "@/lib/site-v2-url";
+import { pushSiteToCompany } from "@/lib/business-contact-sync";
 import { VersionHistoryDialog } from "@/components/website-content/version-history-dialog";
 import { CmsVisualEditor, SITE_V2_PATHS } from "./cms-visual-editor";
 import {
@@ -219,7 +220,7 @@ function CmsFieldEditor({
   onShowVisual?: () => void;
 }) {
   const spec = pageSpec(slug);
-  const { tenant } = useTenant();
+  const { tenant, refetchTenant } = useTenant();
   const { data: page, isLoading } = useCMSPage(slug);
   const { publishPage, unpublishPage, isPublishing, isUnpublishing } = useCMSPages();
   const { queueSection, flushNow, saveState } = useCmsSectionWrite(slug);
@@ -252,6 +253,22 @@ function CmsFieldEditor({
   /** Anything typed in the last debounce window still belongs to the operator. */
   useEffect(() => () => void flushNow(), [flushNow]);
 
+  // Business details on the website and Company details in Settings are one set: copy across once typing stops.
+  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncCompany = useCallback(
+    (contact: Record<string, unknown>) => {
+      if (!tenant?.id) return;
+      const id = tenant.id;
+      if (syncTimer.current) clearTimeout(syncTimer.current);
+      syncTimer.current = setTimeout(() => {
+        pushSiteToCompany(id, contact)
+          .then((changed) => changed && refetchTenant?.())
+          .catch(() => undefined);
+      }, 1500);
+    },
+    [tenant?.id, refetchTenant]
+  );
+
   const setField = useCallback(
     (sectionKey: string, path: string, value: any) => {
       setDraft((all) => {
@@ -274,10 +291,11 @@ function CmsFieldEditor({
         }
 
         queueSection(sectionKey, content);
+        if (slug === "site-settings" && sectionKey === "contact") syncCompany(content);
         return { ...all, [sectionKey]: content };
       });
     },
-    [queueSection]
+    [queueSection, slug, syncCompany]
   );
 
   const live = page?.status === "published";

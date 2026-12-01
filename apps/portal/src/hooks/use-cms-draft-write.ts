@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuditLog } from "@/hooks/use-audit-log";
+import { pushSiteToCompany } from "@/lib/business-contact-sync";
 
 /**
  * The visual editor's write path: pending edits, then a real Publish.
@@ -104,7 +105,7 @@ function withoutBase(draft: any): any {
 }
 
 export function useCmsDraftWrite(previewSlug: string) {
-  const { tenant } = useTenant();
+  const { tenant, refetchTenant } = useTenant();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { logAction } = useAuditLog();
@@ -220,10 +221,14 @@ export function useCmsDraftWrite(previewSlug: string) {
     mutationFn: async () => {
       const { data: rows, error } = await sb
         .from("cms_page_sections")
-        .select("id, page_id, draft_content")
+        .select("id, page_id, section_key, draft_content")
         .eq("tenant_id", tenant!.id)
         .not("draft_content", "is", null);
       if (error) throw error;
+
+      // Business details published from the website go to Settings › Company details too.
+      const siteSettingsId = (rows ?? []).some((r: any) => r.section_key === "contact") ? await pageId("site-settings") : null;
+      const contactDraft = (rows ?? []).find((r: any) => r.section_key === "contact" && r.page_id === siteSettingsId)?.draft_content;
 
       const pages = new Set<string>();
       for (const r of (rows ?? []) as Row[]) {
@@ -258,6 +263,10 @@ export function useCmsDraftWrite(previewSlug: string) {
           .eq("id", id).eq("tenant_id", tenant!.id).select("id");
         if (pe) throw pe;
         if (!published?.length) throw new Error("This page could not be published for your account.");
+      }
+      if (contactDraft) {
+        // The website is already published; a failed copy must not report the publish as failed.
+        await pushSiteToCompany(tenant!.id, withoutBase(contactDraft)).then((changed) => changed && refetchTenant?.()).catch(() => undefined);
       }
       return pages.size;
     },

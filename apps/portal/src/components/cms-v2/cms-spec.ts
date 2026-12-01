@@ -830,7 +830,7 @@ export const SITE: PageSpec = {
     {
       key: "logo",
       title: "Logo",
-      blurb: "Also written to your tenant record, because the header picks the dark variant first.",
+      blurb: "Applies to your booking website only. Your portal logo is in Settings › Branding.",
       fields: [
         { key: "logo_url", label: "Logo", type: "image" },
         { key: "logo_alt", label: "Alt text", type: "text", hint: "Read aloud by screen readers." },
@@ -839,6 +839,7 @@ export const SITE: PageSpec = {
     {
       key: "contact",
       title: "Business details",
+      blurb: "The same details as Settings › Company details. Change them here or there and both update.",
       fields: [
         { key: "phone", label: "Phone", type: "text" },
         { key: "phone_display", label: "Phone as shown", type: "text", hint: "Formatted for display, e.g. (303) 555-0182." },
@@ -855,6 +856,7 @@ export const SITE: PageSpec = {
     {
       key: "footer",
       title: "Footer",
+      blurb: "The footer's links and columns are edited on the page itself: open any page and click them.",
       fields: [
         { key: "tagline", label: "Tagline", type: "textarea" },
         { key: "copyright_text", label: "Copyright", type: "text" },

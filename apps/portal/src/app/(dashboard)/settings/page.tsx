@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { pushCompanyToSite } from "@/lib/business-contact-sync";
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { supabase, supabaseUntyped } from '@/integrations/supabase/client';
@@ -89,7 +90,7 @@ import { isV2 } from '@/lib/v2';
 import { PromoCodesTableV2 } from '@/components/settings-v2/promo-codes-table-v2';
 import { SettingsIndexV2 } from '@/components/settings-v2/settings-index';
 import * as BusinessV2 from '@/components/settings-v2/business-settings-states';
-import { useCompanySiteOverrideV2 } from '@/hooks/use-company-site-override-v2';
+import { COMPANY_SITE_OVERRIDE_QUERY_KEY, useCompanySiteOverrideV2 } from '@/hooks/use-company-site-override-v2';
 import { BusinessRentalGate, DurationPageV2, LockboxPageV2, RequirementsPageV2, ReturnReminderPanelV2, makeBusinessSave } from '@/components/settings-v2/business-rules-pages';
 import { keepUnsavedBusinessEdits, rentalEditsCoveredBySections, rentalFormDiffers } from '@/components/settings-v2/business-rules-logic';
 import { SETTINGS_COLUMN_BESIDE_TRAX, SettingsField, SettingsPageHeader, SettingsPageHeaderSkeleton, SettingsPageSaveProvider, SettingsPanel, SettingsRow, SettingsRowAlignProvider, SettingsSection, SettingsStickySaveBar, SettingsTabPanel, SettingsTabs, Unit, useScrollToSection } from '@/components/settings-v2/settings-kit';
@@ -3220,6 +3221,20 @@ const Settings = () => {
                         writeTenant: async (patch) =>
                           await supabase.from('tenants').update(patch as never).eq('id', tenant?.id as string).select('id'),
                       });
+                      // The website's business details follow the company's.
+                      const changed = (k: 'contact_email' | 'contact_phone' | 'address') =>
+                        companyForm[k].trim() !== companySaved[k].trim() ? companyForm[k] : undefined;
+                      try {
+                        await pushCompanyToSite(tenant?.id as string, {
+                          email: changed('contact_email'),
+                          phone: changed('contact_phone'),
+                          address: changed('address'),
+                        });
+                        queryClient.invalidateQueries({ queryKey: ['cms-page'] });
+                        queryClient.invalidateQueries({ queryKey: [COMPANY_SITE_OVERRIDE_QUERY_KEY] });
+                      } catch {
+                        toast({ title: 'Website not updated', description: 'Your company details are saved, but the website still shows the old ones. Check Website › Site Settings.', variant: 'destructive' });
+                      }
                       await refetchTenant();
                       logAction({ action: "settings_updated", entityType: "settings", entityId: tenant?.id || "unknown", details: { section: "company" } });
                     }}
@@ -3248,6 +3263,20 @@ const Settings = () => {
                         writeTenant: async (patch) =>
                           await supabase.from('tenants').update(patch as never).eq('id', tenant?.id as string).select('id'),
                       });
+                      // The website's business details follow the company's.
+                      const changed = (k: 'contact_email' | 'contact_phone' | 'address') =>
+                        companyForm[k].trim() !== companySaved[k].trim() ? companyForm[k] : undefined;
+                      try {
+                        await pushCompanyToSite(tenant?.id as string, {
+                          email: changed('contact_email'),
+                          phone: changed('contact_phone'),
+                          address: changed('address'),
+                        });
+                        queryClient.invalidateQueries({ queryKey: ['cms-page'] });
+                        queryClient.invalidateQueries({ queryKey: [COMPANY_SITE_OVERRIDE_QUERY_KEY] });
+                      } catch {
+                        toast({ title: 'Website not updated', description: 'Your company details are saved, but the website still shows the old ones. Check Website › Site Settings.', variant: 'destructive' });
+                      }
                       await refetchTenant();
                       BusinessV2.TENANT_REGIONAL_QUERY_KEYS.forEach((queryKey) => void queryClient.invalidateQueries({ queryKey: [...queryKey] }));
                       logAction({ action: "settings_updated", entityType: "settings", entityId: tenant?.id || "unknown", details: { section: "general" } });
