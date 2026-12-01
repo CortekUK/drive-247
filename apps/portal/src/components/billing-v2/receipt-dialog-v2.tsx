@@ -117,7 +117,7 @@ export function ReceiptDialogV2({
               <Row label={invoice.paid_at ? "Paid" : "Date"} value={formatBillDate(invoice.paid_at || invoice.invoice_date || invoice.created_at) ?? "—"} />
               <Row label="Billed to" value={tenantName} />
               <Row label="Period" value={period} />
-              {cardLast4 && <Row label="Card" value={`${cardBrandLabel(cardBrand)} •••• ${cardLast4}`} />}
+              {cardLast4 && <Row label="Card on file" value={`${cardBrandLabel(cardBrand)} •••• ${cardLast4}`} />}
             </div>
 
             <Rule />
@@ -152,6 +152,21 @@ export function ReceiptDialogV2({
                       <span className="shrink-0 tabular-nums">{money(invoice.usage_amount)}</span>
                     </div>
                   )}
+                  {/* feat-005 (found live 1 Dec): a company off integration billing got
+                      "Monthly subscription $349.00 … TOTAL $244.30" with nothing between.
+                      Whatever Stripe took off (promo, referral reward, stay offer) is the
+                      difference between the lines and the total. */}
+                  {(() => {
+                    const lineSum = (invoice.base_amount ?? invoice.amount_due ?? 0) + (invoice.usage_amount ?? 0);
+                    const billed = invoice.amount_due ?? invoice.amount_paid ?? lineSum;
+                    const off = lineSum - billed;
+                    return off > 0 ? (
+                      <div className="flex items-baseline justify-between gap-4">
+                        <span className="min-w-0">Discounts</span>
+                        <span className="shrink-0 tabular-nums">−{money(off)}</span>
+                      </div>
+                    ) : null;
+                  })()}
                 </>
               )}
             </div>

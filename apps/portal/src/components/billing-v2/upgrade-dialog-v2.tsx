@@ -17,6 +17,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSubscriptionPlans } from "@/hooks/use-subscription-plans";
 import { useTenant } from "@/contexts/TenantContext";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
+import { useReferrals } from "@/hooks/use-referrals";
+import { useRetentionOffer } from "@/hooks/use-retention-offer";
+import { buildPriceTrail } from "@/lib/price-trail";
 import { formatBillDate, formatMoney } from "@/lib/integration-billing/catalog";
 import { PLATFORM_INCLUDED, PLATFORM_PLANS, prorate, type PlatformPlan } from "@/lib/platform-plans";
 import { ConfettiV2 } from "@/components/billing-v2/confetti-v2";
@@ -364,6 +367,8 @@ function Review({
 }) {
   const [checkout, setCheckout] = useState(false);
   const { isTrialing: inTrial } = useTenantSubscription();
+  const referralsForTrail = useReferrals().data;
+  const retentionForTrail = useRetentionOffer(false).data ?? null;
   const money = (c: number) => formatMoney(c, to.currency || currency);
   const p = prorate(from.amountCents, to.amountCents, periodStart, periodEnd);
   const nextBill = formatBillDate(periodEnd);
@@ -405,7 +410,11 @@ function Review({
   // feat-005 S2: in the free trial nothing is charged for a plan change; the
   // trial carries on and the first bill is the new plan (the server does the same).
   const dueToday = inTrial ? 0 : Math.max(0, p.dueNowCents - promoToday);
-  const monthlyOff = offCents(to.amountCents, offer);
+  // feat-005 F22: the next bill on the new plan keeps the discounts already
+  // running (signup code, stay offer, referral reward), worked out the same way
+  // as Billing's price; a code typed here comes on top.
+  const runningNext = buildPriceTrail(to.amountCents, referralsForTrail, [], retentionForTrail).todayCents;
+  const monthlyOff = to.amountCents - runningNext + offCents(runningNext, offer);
   const monthly = to.amountCents - monthlyOff;
 
   // ── request ────────────────────────────────────────────────────────────
@@ -539,7 +548,9 @@ function Review({
           <p className="mt-1 text-sm text-muted-foreground">
             {offer && monthlyOff > 0
               ? `${offer.discountText} ${offer.durationText}, then ${money(to.amountCents)}/month.`
-              : `${to.name} at its regular price, every month.`}
+              : monthlyOff > 0
+                ? `${to.name} with the discounts you already have.`
+                : `${to.name} at its regular price, every month.`}
           </p>
 
           {/* Promo code */}

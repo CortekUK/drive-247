@@ -1808,8 +1808,26 @@ function resolveChargeInvoiceId(charge: any): string | null {
  * Storing amount_refunded lets billing history show it and lets the admin
  * revenue roll-up subtract it.
  */
+/**
+ * feat-005 G10 (found live 1 Dec): on newer bills a charge no longer names its
+ * invoice, so a dispute (and a refund) was "not a subscription charge" and
+ * dropped. Our own invoice rows keep the charge and payment ids: use them.
+ */
+async function invoiceIdForCharge(supabase: any, charge: any): Promise<string | null> {
+  const direct = resolveChargeInvoiceId(charge);
+  if (direct) return direct;
+  const chargeId = typeof charge === "string" ? charge : charge?.id;
+  const piId = typeof charge?.payment_intent === "string" ? charge.payment_intent : charge?.payment_intent?.id;
+  for (const [col, val] of [["stripe_charge_id", chargeId], ["stripe_payment_intent_id", piId]] as const) {
+    if (!val) continue;
+    const { data } = await supabase.from("tenant_subscription_invoices").select("stripe_invoice_id").eq(col, val).maybeSingle();
+    if (data?.stripe_invoice_id) return data.stripe_invoice_id;
+  }
+  return null;
+}
+
 async function handleChargeRefunded(supabase: any, charge: any) {
-  const invoiceId = resolveChargeInvoiceId(charge);
+  const invoiceId = await invoiceIdForCharge(supabase, charge);
   if (!invoiceId) {
     console.log("Refunded charge has no invoice — not a subscription charge, ignoring");
     return;
@@ -1863,11 +1881,13 @@ async function handleChargeDispute(
   if (!targetInvoiceId && chargeId && stripe) {
     try {
       const charge: any = await stripe.charges.retrieve(chargeId);
-      targetInvoiceId = resolveChargeInvoiceId(charge);
+      targetInvoiceId = await invoiceIdForCharge(supabase, charge);
     } catch (e) {
       console.warn(`Could not retrieve charge ${chargeId} for dispute ${dispute.id}:`, (e as any)?.message ?? e);
     }
   }
+
+  if (!targetInvoiceId && chargeId) targetInvoiceId = await invoiceIdForCharge(supabase, { id: chargeId });
 
   if (!targetInvoiceId) {
     console.log(`Dispute ${dispute.id} (${eventType}) could not be tied to an invoice — likely a booking charge, ignoring`);
