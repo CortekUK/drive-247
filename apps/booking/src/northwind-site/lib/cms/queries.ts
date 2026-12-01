@@ -364,6 +364,7 @@ export interface BlogPostSummary {
   authorName: string | null;
   publishedAt: string | null;
   readingTimeMinutes: number | null;
+  category: string | null;
 }
 
 export interface BlogPostFull extends BlogPostSummary {
@@ -377,7 +378,7 @@ export interface BlogPostFull extends BlogPostSummary {
    Portal list shows Northwind's one post as Draft, and it must not be public
    simply because the site knows how to render posts now. */
 const PUBLIC_POST_COLUMNS =
-  "id, title, slug, excerpt, featured_image_url, author_name, published_at, reading_time_minutes";
+  "id, title, slug, excerpt, featured_image_url, author_name, published_at, reading_time_minutes, category:blog_categories(name)";
 
 interface PostRow {
   id: string;
@@ -388,6 +389,7 @@ interface PostRow {
   author_name: string | null;
   published_at: string | null;
   reading_time_minutes: number | null;
+  category?: { name: string | null } | null;
   content?: string;
   meta_title?: string | null;
   meta_description?: string | null;
@@ -404,6 +406,7 @@ function toSummary(row: PostRow): BlogPostSummary {
     authorName: row.author_name,
     publishedAt: row.published_at,
     readingTimeMinutes: row.reading_time_minutes,
+    category: row.category?.name ?? null,
   };
 }
 

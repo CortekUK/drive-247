@@ -38,7 +38,13 @@ const sb = supabase as any;
 const WRITABLE: Record<string, readonly string[]> = {
   faqs: ["question", "answer"],
   testimonials: ["review", "author", "company_name", "stars"],
+  // `category` is the category's name; the write finds or makes that category.
+  blog_posts: ["title", "excerpt", "content", "featured_image_url", "status", "category", "meta_title", "meta_description"],
 };
+
+/** "Post 3" -> "post-3", for a new category's address. */
+const slugify = (text: string) =>
+  text.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "category";
 
 /** Columns that hold a number, not text. */
 const NUMERIC: Record<string, (value: unknown) => number | null> = {
@@ -56,12 +62,21 @@ const NUMERIC: Record<string, (value: unknown) => number | null> = {
 const NEW_ROW: Record<string, () => Record<string, unknown>> = {
   testimonials: () => ({ author: "", company_name: "", review: "", stars: 5 }),
   faqs: () => ({ question: "", answer: "", is_active: true }),
+  // A draft: visitors see it only once it is published.
+  blog_posts: () => ({
+    title: "New post",
+    slug: `new-post-${Date.now().toString(36)}`,
+    excerpt: "",
+    content: "",
+    status: "draft",
+  }),
 };
 
 /** Which client query key to refresh once the row has changed. */
 const QUERY_KEY: Record<string, string> = {
   faqs: "faqs",
   testimonials: "testimonials",
+  blog_posts: "blog-posts",
 };
 
 export type RowPath = { table: string; id: string; column: string };
@@ -87,6 +102,27 @@ export function useCmsRowWrite() {
   const queryClient = useQueryClient();
   const { logAction } = useAuditLog();
 
+  /** The tenant's blog category with this name, made if there is none. Blank means no category. */
+  const categoryId = async (name: string): Promise<string | null> => {
+    const clean = name.trim();
+    if (!clean) return null;
+    const { data: found } = await sb
+      .from("blog_categories")
+      .select("id")
+      .eq("tenant_id", tenant!.id)
+      .ilike("name", clean)
+      .limit(1)
+      .maybeSingle();
+    if (found?.id) return found.id;
+    const { data: made, error } = await sb
+      .from("blog_categories")
+      .insert({ tenant_id: tenant!.id, name: clean, slug: `${slugify(clean)}-${Date.now().toString(36)}` })
+      .select("id")
+      .single();
+    if (error) throw error;
+    return made.id;
+  };
+
   const write = useMutation({
     mutationFn: async ({ path, value }: { path: string; value: unknown }) => {
       const parsed = parseRowPath(path);
@@ -96,9 +132,18 @@ export function useCmsRowWrite() {
       const stored = toNumber ? toNumber(value) : String(value ?? "");
       if (stored === null) throw new Error("That value is not allowed.");
 
+      let update: Record<string, unknown> = { [parsed.column]: stored };
+      if (parsed.table === "blog_posts" && parsed.column === "status") {
+        if (stored !== "draft" && stored !== "published") throw new Error("That value is not allowed.");
+        update = { status: stored, ...(stored === "published" ? { published_at: new Date().toISOString() } : {}) };
+      }
+      if (parsed.table === "blog_posts" && parsed.column === "category") {
+        update = { category_id: await categoryId(String(stored)) };
+      }
+
       const { data, error } = await sb
         .from(parsed.table)
-        .update({ [parsed.column]: stored })
+        .update(update)
         .eq("id", parsed.id)
         // The isolation boundary. Without it this updates any tenant's row.
         .eq("tenant_id", tenant.id)

@@ -22,6 +22,7 @@
  * session.
  */
 
+import { cmsEditorHref } from "@/lib/cms-editor-href";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -71,6 +72,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { LOCKED_PUBLISHED_SLUG, useCMSPage, useCMSPages } from "@/hooks/use-cms-pages";
 import { useCmsDraftWrite } from "@/hooks/use-cms-draft-write";
 import { useCmsRowWrite } from "@/hooks/use-cms-row-write";
+import { useRentalSettings } from "@/hooks/use-rental-settings";
 import { NewPromoCodeDialog } from "@/components/settings-v2/new-promo-code-dialog";
 import { CmsFieldsDialog, type CmsFieldTarget } from "./cms-fields-dialog";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
@@ -88,6 +90,7 @@ export const SITE_V2_PATHS: Record<string, string> = {
   contact: "/contact",
   privacy: "/privacy",
   terms: "/terms",
+  blog: "/blog",
 };
 
 type SectionInfo = { id: string; label: string; top: number; hidden?: boolean };
@@ -141,6 +144,7 @@ export function CmsVisualEditor({
    * `use-cms-row-write.ts`. Same preview, same click, different destination.
    */
   const { writeRow, addRow, removeRow, hidePromoCode } = useCmsRowWrite();
+  const { updateSettings: updateRentalSettings } = useRentalSettings();
 
   const frame = useRef<HTMLIFrameElement | null>(null);
   const stallTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -181,7 +185,10 @@ export function CmsVisualEditor({
 
   const siteBase = getSiteV2BaseUrl(tenant?.slug);
   const sitePath = SITE_V2_PATHS[slug] ?? "/";
-  const src = siteBase ? `${siteBase}${sitePath}?cms-edit=1` : "";
+  // The Blog editor can open one post in the preview, to edit its words in place.
+  const [postPath, setPostPath] = useState<string | null>(null);
+  useEffect(() => setPostPath(null), [slug]);
+  const src = siteBase ? `${siteBase}${postPath ?? sitePath}?cms-edit=1` : "";
   const siteOrigin = useMemo(() => (siteBase ? new URL(siteBase).origin : ""), [siteBase]);
   // The slug, tidied, until the page row arrives ("terms-and-conditions" -> "Terms and conditions").
   const pageName = page?.name ?? slug.charAt(0).toUpperCase() + slug.slice(1).replace(/-/g, " ");
@@ -304,6 +311,22 @@ export function CmsVisualEditor({
     });
   }, [toast]);
 
+  /** A dialog's save: table rows are written live and the preview refreshed; everything else is a draft. */
+  const saveFromDialog = useCallback(
+    (path: string, value: unknown, prev: unknown) =>
+      track(async () => {
+        if (path.startsWith("table:")) {
+          tellLiveRows();
+          await writeRow({ path, value });
+          scheduleRefresh(0);
+          return;
+        }
+        return writeDraft({ path, value, prev });
+      }, 0),
+    [track, tellLiveRows, writeRow, scheduleRefresh, writeDraft]
+  );
+
+
   useEffect(() => {
     const onMessage = async (event: MessageEvent) => {
       if (!siteOrigin || event.origin !== siteOrigin) return;
@@ -360,6 +383,11 @@ export function CmsVisualEditor({
             setNewPromoOpen(true);
             return;
           }
+          // A post is written in the post editor, where it stays a draft until it is published.
+          if (table === "blog_posts") {
+            router.push("/cms/blog/new");
+            return;
+          }
           await track(() => addRow({ table }), 0);
           tellLiveRows();
           break;
@@ -383,6 +411,36 @@ export function CmsVisualEditor({
             src: String(msg.src ?? ""),
             alt: typeof msg.alt === "string" ? msg.alt : undefined,
           });
+          break;
+        }
+        case "cms:action": {
+          if (msg.action === "blog-list") {
+            router.push("/cms/blog");
+            break;
+          }
+          const open = /^open-post:([a-z0-9-]+)$/i.exec(String(msg.action ?? ""));
+          if (open) {
+            setPostPath(`/blog/${open[1]}`);
+            break;
+          }
+          const draft = /^post-draft:([0-9a-f-]{36})$/i.exec(String(msg.action ?? ""));
+          if (draft && !readOnly) {
+            await saveFromDialog(`table:blog_posts.${draft[1]}.status`, "draft", "published");
+            toast({ title: "Moved to drafts", description: "Visitors no longer see it. Publish it again from All posts." });
+            break;
+          }
+          if (msg.action === "blog-back") {
+            setPostPath(null);
+            break;
+          }
+          if (readOnly) return;
+          // The blog switch is the same one as Website settings, Show blog. It is live, not a draft.
+          if (msg.action === "blog-on" || msg.action === "blog-off") {
+            const on = msg.action === "blog-on";
+            await track(() => updateRentalSettings({ blog_enabled: on } as never), 0);
+            toast({ title: on ? "Blog turned on" : "Blog turned off", description: on ? "Published posts show on your website." : "Visitors no longer see your blog." });
+            scheduleRefresh(0);
+          }
           break;
         }
         case "cms:fields-click": {
@@ -429,8 +487,13 @@ export function CmsVisualEditor({
           redo();
           break;
         case "cms:navigate": {
-          const target = SLUG_FOR_PATH[String(msg.href ?? "")];
-          if (target && target !== slug) router.push(`/cms/${target}`);
+          const href = String(msg.href ?? "");
+          if (slug === "blog" && /^\/blog(\/[a-z0-9-]+)?$/i.test(href)) {
+            setPostPath(href === "/blog" ? null : href);
+            break;
+          }
+          const target = SLUG_FOR_PATH[href];
+          if (target && target !== slug) router.push(cmsEditorHref(target));
           else if (!target)
             toast({ title: "Not a page you edit here", description: "That link opens part of the booking flow." });
           break;
@@ -446,7 +509,9 @@ export function CmsVisualEditor({
     writeRow,
     addRow,
     hidePromoCode,
+    updateRentalSettings,
     scheduleRefresh,
+    saveFromDialog,
     readOnly,
     track,
     tellLiveRows,
@@ -682,7 +747,7 @@ export function CmsVisualEditor({
           const path = imageTarget.path;
           record({ path, before: imageTarget.src, after: url });
           // Immediately, not on the debounce: the operator is looking at the picture.
-          await track(() => writeDraft({ path, value: url, prev: imageTarget.src }), 0);
+          await saveFromDialog(path, url, imageTarget.src);
         }}
       />
 
@@ -693,7 +758,7 @@ export function CmsVisualEditor({
           if (!richTarget) return;
           const { path, html: before } = richTarget;
           record({ path, before, after: html });
-          void track(() => writeDraft({ path, value: html, prev: before }), 0);
+          void saveFromDialog(path, html, before);
         }}
       />
 
@@ -703,7 +768,7 @@ export function CmsVisualEditor({
         onSave={(changes) => {
           for (const { path, before, after } of changes) {
             record({ path, before, after });
-            void track(() => writeDraft({ path, value: after, prev: before }), 0);
+            void saveFromDialog(path, after, before);
           }
         }}
       />
@@ -722,7 +787,7 @@ export function CmsVisualEditor({
           if (!linkTarget) return;
           const { path, href: before } = linkTarget;
           record({ path, before, after: href });
-          void track(() => writeDraft({ path, value: href, prev: before }), 0);
+          void saveFromDialog(path, href, before);
         }}
       />
 
@@ -733,7 +798,7 @@ export function CmsVisualEditor({
           if (!iconTarget || name === iconTarget.value) return;
           const { path, value: before } = iconTarget;
           record({ path, before, after: name });
-          void track(() => writeDraft({ path, value: name, prev: before }), 0);
+          void saveFromDialog(path, name, before);
         }}
       />
 
@@ -752,7 +817,11 @@ export function CmsVisualEditor({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {removing?.startsWith("table:faqs") ? "Remove this question?" : "Remove this review?"}
+              {removing?.startsWith("table:faqs")
+                ? "Remove this question?"
+                : removing?.startsWith("table:blog_posts")
+                  ? "Delete this post?"
+                  : "Remove this review?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               It comes off your website straight away. This cannot be undone.

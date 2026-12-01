@@ -156,7 +156,7 @@ export function CmsEditOverlay() {
     layer.setAttribute("aria-hidden", "true");
     document.body.appendChild(layer);
 
-    type Kind = "image" | "hide" | "list" | "item" | "link" | "car" | "cycle" | "rich" | "fields";
+    type Kind = "image" | "hide" | "list" | "item" | "link" | "car" | "cycle" | "rich" | "fields" | "action";
     type Handle = { el: HTMLElement; kind: Kind; frame: HTMLElement; group: HTMLElement; corner: "tl" | "tr" | "bottom" | "side" };
     let handles: Handle[] = [];
     let signature = "";
@@ -259,6 +259,10 @@ export function CmsEditOverlay() {
               post({ type: "cms:rich-click", path: el.dataset.cmsRich, html: el.dataset.cmsRichValue ?? "" }),
             ),
           ];
+        case "action":
+          return [
+            pill(el.dataset.cmsActionLabel ?? "Do this", () => post({ type: "cms:action", action: el.dataset.cmsAction }), "solid"),
+          ];
         case "fields":
           return [
             pill(`Edit ${el.dataset.cmsFieldsTitle ?? "details"}`, () =>
@@ -322,6 +326,7 @@ export function CmsEditOverlay() {
       cycle: "side",
       rich: "tl",
       fields: "tl",
+      action: "tr",
     };
 
     const SELECTORS: [Kind, string][] = [
@@ -334,6 +339,7 @@ export function CmsEditOverlay() {
       ["cycle", "[data-cms-cycle]"],
       ["rich", "[data-cms-rich]"],
       ["fields", "[data-cms-fields]"],
+      ["action", "[data-cms-action]"],
     ];
 
     /** What the handles depend on, so they are rebuilt only when it changes. */
@@ -351,6 +357,7 @@ export function CmsEditOverlay() {
         el.dataset.cmsRichValue ?? "",
         el.dataset.cmsLinkHref ?? "",
         el.dataset.cmsFields ?? "",
+        el.dataset.cmsAction ?? "",
         kind === "car" ? (el.closest<HTMLElement>("[data-cms-cars]")?.dataset.cmsCarsHidden ?? "") : "",
       ].join("|");
 

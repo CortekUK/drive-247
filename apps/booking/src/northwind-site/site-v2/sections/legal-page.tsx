@@ -1,7 +1,8 @@
 import Link from 'next/link';
 
 import { Editable, cmsFields, cmsLink, cmsRich, cmsSection } from '@nw/lib/cms/editable';
-import { htmlToBlocks } from '@nw/lib/cms/html';
+import { ArticleBlock } from '@nw/site-v2/blog/blog-v2';
+import { htmlToBlocks } from '@nw/site-v2/blog/html-blocks';
 import { isEditMode, loadSection } from '@nw/lib/cms/server';
 import type { CmsPageSlug } from '@nw/lib/cms/types';
 import { cn } from '@nw/lib/utils';
@@ -83,34 +84,10 @@ export async function LegalPage({
       <div className={cn(SITE_WIDE, 'pb-16 md:pb-28')}>
         <div className="max-w-[720px]" {...(editing ? cmsRich(`${base}.content`, legal.content, fallbackTitle.toLowerCase()) : {})}>
           {blocks.length > 0 ? (
-            <div className="flex flex-col gap-5">
-              {blocks.map((block, index) =>
-                block.kind === 'heading' ? (
-                  block.level === 2 ? (
-                    <h2 key={index} className="mt-4 text-[22px] font-extrabold tracking-[-0.03em] text-pv-fg md:text-[24px]">
-                      {block.text}
-                    </h2>
-                  ) : (
-                    <h3 key={index} className="mt-2 text-[18px] font-bold tracking-[-0.02em] text-pv-fg">
-                      {block.text}
-                    </h3>
-                  )
-                ) : block.kind === 'list' ? (
-                  block.ordered ? (
-                    <ol key={index} className="ml-5 flex list-decimal flex-col gap-2 text-[16px] leading-[1.8] text-pv-fg/85">
-                      {block.items.map((item, i) => <li key={i}>{item}</li>)}
-                    </ol>
-                  ) : (
-                    <ul key={index} className="ml-5 flex list-disc flex-col gap-2 text-[16px] leading-[1.8] text-pv-fg/85">
-                      {block.items.map((item, i) => <li key={i}>{item}</li>)}
-                    </ul>
-                  )
-                ) : (
-                  <p key={index} className="text-[16px] leading-[1.8] text-pv-fg/85">
-                    {block.text}
-                  </p>
-                ),
-              )}
+            <div>
+              {blocks.map((block, index) => (
+                <ArticleBlock key={index} block={block} />
+              ))}
             </div>
           ) : (
             <p className="text-[16px] leading-relaxed text-pv-muted-fg">

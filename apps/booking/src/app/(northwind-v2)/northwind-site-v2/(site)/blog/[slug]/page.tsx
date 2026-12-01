@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
-import { loadBlogEnabled, loadBlogPost } from "@nw/lib/cms/server";
-import { BlogArticleV2 } from "@nw/site-v2/blog/blog-v2";
+import { isEditMode, loadBlogEnabled, loadBlogPost, loadSection } from "@nw/lib/cms/server";
+import { BLOG_COPY, BlogArticleV2 } from "@nw/site-v2/blog/blog-v2";
 import { HomeCta } from "@nw/site-v2/sections/home-cta";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -22,12 +22,17 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 /** One blog post, v2. Same gating as v1: blog switched off or no such published post is a 404. */
 export default async function BlogPostV2Page({ params }: Params) {
   const { slug } = await params;
-  const [enabled, post] = await Promise.all([loadBlogEnabled(), loadBlogPost(slug)]);
-  if (!enabled || !post) notFound();
+  const [enabled, post, copy, editing] = await Promise.all([
+    loadBlogEnabled(),
+    loadBlogPost(slug),
+    loadSection("blog", "hero", BLOG_COPY),
+    isEditMode(),
+  ]);
+  if ((!enabled && !editing) || !post) notFound();
 
   return (
     <>
-      <BlogArticleV2 post={post} />
+      <BlogArticleV2 post={post} copy={copy} editing={editing} />
       <HomeCta page="blog" />
     </>
   );

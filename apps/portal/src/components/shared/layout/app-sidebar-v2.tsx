@@ -1,5 +1,6 @@
 "use client";
 
+import { cmsEditorHref } from "@/lib/cms-editor-href";
 import { Fragment, useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -917,7 +918,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
         id: p.id as string,
         slug: p.slug as string,
         name: p.name as string,
-        href: `/cms/${p.slug}`,
+        href: cmsEditorHref(p.slug),
         icon: CMS_PAGE_ICONS[p.slug] || FileText,
         published: p.status === "published",
       }));

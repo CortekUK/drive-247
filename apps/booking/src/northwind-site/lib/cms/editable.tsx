@@ -189,6 +189,18 @@ export function cmsLink(path: string, href: string) {
  * so the overlay draws an "Edit text" handle and the portal opens its text
  * editor. `html` is the stored value, handed to that editor as it is.
  */
+/**
+ * A button the portal acts on, like "Turn the blog on". Only actions the
+ * portal knows are ever carried out; anything else is ignored there.
+ */
+export function cmsAction(action: string, label: string, corner?: "tl" | "tr" | "bottom") {
+  return {
+    "data-cms-action": action,
+    "data-cms-action-label": label,
+    ...(corner ? { "data-cms-corner": corner } : {}),
+  } as const;
+}
+
 /** One field in a `cmsFields` form. */
 export type CmsField = { path: string; label: string; value: string; placeholder?: string; long?: boolean };
 
