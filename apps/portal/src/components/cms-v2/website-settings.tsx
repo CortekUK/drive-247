@@ -60,6 +60,10 @@ import { useRentalSettings } from "@/hooks/use-rental-settings";
 import { useCMSMedia } from "@/hooks/use-cms-media";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useWebsiteTenantSettings } from "@/hooks/use-website-tenant-settings";
+import { GroupHeading } from "./cms-page-editor";
+import { SITE } from "./cms-spec";
+
+const group = (id: string) => SITE.groups!.find((g) => g.id === id)!;
 
 /* ── surfaces, matching `cms-page-editor.tsx` ────────────────────────────── */
 
@@ -214,9 +218,11 @@ export function WebsiteSettings() {
 
   return (
     <div className="mt-0">
+      <GroupHeading group={group("search")} />
       <Section
-        title="Search &amp; sharing"
-        blurb="How your website looks in Google results and when someone pastes a link."
+        first
+        title="Search results and shared links"
+        blurb="The title, description and picture people see before they open your website."
         readOnly={!canEditSeo}
       >
         <Row label="Page title">
@@ -224,7 +230,7 @@ export function WebsiteSettings() {
             className={inputCls}
             disabled={!canEditSeo}
             value={draft.meta_title}
-            placeholder="Northwind Rentals — Car Hire in Denver"
+            placeholder="Northwind Rentals, car hire in Denver"
             onChange={(e) => set("meta_title", e.target.value)}
           />
           <Hint>Shown in the browser tab and as the headline in search results.</Hint>
@@ -265,7 +271,9 @@ export function WebsiteSettings() {
         </Row>
       </Section>
 
+      <GroupHeading group={group("extras")} />
       <Section
+        first
         title="Blog"
         blurb="Turns your blog page and its menu links on or off. The same switch is on the Blog page."
         readOnly={!canEditBlog}
@@ -292,7 +300,7 @@ export function WebsiteSettings() {
 
       <Section
         title="Visitor notice"
-        blurb="A banner across the top of your website — for a closure, a delay, or anything a visitor should read before booking."
+        blurb="A banner across the top of your website, for a closure, a delay or anything a visitor should read before booking."
         readOnly={!canEditNotice}
       >
         <Row label="Show notice">
@@ -347,21 +355,24 @@ function Section({
   title,
   blurb,
   readOnly,
+  first,
   children,
 }: {
   title: string;
   blurb: string;
   readOnly: boolean;
+  /** First under its group heading: no line above it. */
+  first?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <section className="border-t border-foreground/[0.07] py-6">
+    <section className={cn("border-t border-foreground/[0.07] py-6", first && "border-t-0 pt-0")}>
       <div className="pl-[22px]">
         <h2 className="font-heading text-[15px] font-semibold tracking-tight">{title}</h2>
         <p className="mt-0.5 text-[13px] text-muted-foreground">{blurb}</p>
         {readOnly && (
           <p className="mt-2 text-[12px] text-muted-foreground/70">
-            View only — this needs the matching Settings permission.
+            View only. This needs the matching Settings permission.
           </p>
         )}
         <div className="mt-3">{children}</div>
@@ -418,7 +429,7 @@ function GaHint({ value }: { value: string }) {
   }
   const valid = /^(G|GT)-[A-Z0-9]+$/.test(v);
   const message = valid
-    ? "Looks good — your Google tag loads on your website once you save."
+    ? "Looks good. Your Google tag loads on your website once you save."
     : v.startsWith("GTM-")
       ? "That's a Google Tag Manager container. Enter your GA4 Measurement ID (G-XXXXXXXXXX) instead."
       : v.startsWith("UA-")

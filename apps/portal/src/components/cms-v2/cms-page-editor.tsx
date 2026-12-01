@@ -37,7 +37,7 @@
  * `use-cms-section-write.ts`.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Award, Baby, Car, CarFront, Check, CheckCircle, ChevronRight, Clock, Crown,
   Droplets, Ellipsis, ExternalLink, FileCheck, Fuel, GlassWater, Headphones,
@@ -64,6 +64,7 @@ import {
   type FieldSpec,
   type SectionSpec,
   type SubFieldSpec,
+  type GroupSpec,
 } from "./cms-spec";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -376,16 +377,21 @@ function CmsFieldEditor({
           </p>
         )}
 
+        {spec.groups && <GroupNav groups={spec.groups} />}
+
         <div className="mt-9">
           {spec.sections.map((section, i) => {
             const content = draft[section.key] ?? {};
             const filled = hasContent(content, section);
+            const group = spec.groups?.find((g) => g.id === section.group);
+            const newGroup = !!group && spec.sections[i - 1]?.group !== section.group;
             return (
+              <Fragment key={section.key}>
+              {newGroup && <GroupHeading group={group} first={i === 0} />}
               <SectionBlock
-                key={section.key}
                 spec={section}
                 content={content}
-                first={i === 0}
+                first={i === 0 || newGroup}
                 readOnly={readOnly}
                 open={open[section.key] ?? filled}
                 onToggle={() =>
@@ -393,6 +399,7 @@ function CmsFieldEditor({
                 }
                 onField={(path, v) => setField(section.key, path, v)}
               />
+              </Fragment>
             );
           })}
         </div>
@@ -626,6 +633,71 @@ function SectionBlock({
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
+ * Groups: a heading over several sections, and a bar of buttons that jumps
+ * to each. Site settings uses them; its own block below the sections
+ * (`website-settings.tsx`) renders `GroupHeading` for the groups it fills.
+ * ═════════════════════════════════════════════════════════════════════════ */
+
+export const groupAnchor = (id: string) => `settings-${id}`;
+
+export function GroupHeading({ group, first }: { group: GroupSpec; first?: boolean }) {
+  return (
+    <div
+      id={groupAnchor(group.id)}
+      className={cn("scroll-mt-24 pb-4", first ? "pt-0" : "mt-6 border-t border-foreground/10 pt-10")}
+    >
+      <h2 className="font-heading text-[20px] font-medium tracking-tight">{group.title}</h2>
+      <p className="mt-1 text-[13px] text-muted-foreground">{group.blurb}</p>
+    </div>
+  );
+}
+
+function GroupNav({ groups }: { groups: readonly GroupSpec[] }) {
+  const [active, setActive] = useState(groups[0]?.id);
+
+  // Lights up the group being read: the last heading that has scrolled past the top third.
+  useEffect(() => {
+    const onScroll = () => {
+      let current = groups[0]?.id;
+      for (const g of groups) {
+        const el = document.getElementById(groupAnchor(g.id));
+        if (el && el.getBoundingClientRect().top < window.innerHeight / 3) current = g.id;
+      }
+      setActive(current);
+    };
+    onScroll();
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", onScroll, { capture: true });
+  }, [groups]);
+
+  return (
+    <nav
+      aria-label="Sections of this page"
+      className="sticky top-2 z-10 mt-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-background/90 p-1 ring-1 ring-foreground/[0.06] backdrop-blur [scrollbar-width:none]"
+    >
+      {groups.map((g) => (
+        <button
+          key={g.id}
+          type="button"
+          onClick={() => {
+            setActive(g.id);
+            document.getElementById(groupAnchor(g.id))?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+          className={cn(
+            "shrink-0 rounded-full px-3.5 py-1.5 text-[13px] transition-colors",
+            active === g.id
+              ? "bg-primary/10 font-medium text-primary"
+              : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground"
+          )}
+        >
+          {g.title}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
  * Fields
  *
  * Two columns — label left, control right, control capped. v1 stacks label,
@@ -647,7 +719,7 @@ function FieldRow({
   const wide =
     spec.type === "richtext" || spec.type === "list" || spec.type === "gallery" || spec.type === "lines";
 
-  return (
+  const row = (
     <div className={cn("gap-6 py-2.5", wide ? "block" : "grid grid-cols-[152px_minmax(0,1fr)] items-start max-sm:grid-cols-1 max-sm:gap-1.5")}>
       <label className={cn("block text-[13px] leading-snug text-muted-foreground", wide ? "mb-2" : "pt-2 max-sm:pt-0")}>
         {spec.label}
@@ -657,6 +729,15 @@ function FieldRow({
         {spec.hint && <p className="mt-1.5 text-[11px] text-muted-foreground/70">{spec.hint}</p>}
       </div>
     </div>
+  );
+  if (!spec.heading) return row;
+  return (
+    <>
+      <p className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/70 first:mt-0">
+        {spec.heading}
+      </p>
+      {row}
+    </>
   );
 }
 
