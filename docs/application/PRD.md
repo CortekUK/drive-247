@@ -14,6 +14,7 @@ feature's folder.
 | 002 | Promo codes, referrals and campaigns | Being built | Money off a new company's subscription by a code, a referral or a campaign such as Black Friday. |
 | 003 | Driver verification, part 1 | Being built | Staff press Verify on a customer, the customer checks their licence and face on their phone, and premium record checks go on the next bill. |
 | 004 | Onboarding call with Bryan, and his Call Calendar | Being built | A new company books, moves and cancels its free call with Bryan inside the portal, and Bryan runs all his calls from super admin. |
+| 009 | Companies by stage: customer health in three groups | Being built | Super admin shows each company as fully operational, incomplete or on trial with a six-item checklist, an at-risk list, and an email to the team for every new signup. |
 
 ## feat-001 · Account creation and the account
 
@@ -502,3 +503,37 @@ New York moves its clocks forward on 14 March 2027 and London on 28 March 2027. 
 - Bryan's list filtered to Done shows how many calls were held, and Missed how many were not.
 - The older tracker shows, for every new company, whether it has booked.
 - Ghulam can open the Call Calendar at any time and see the same numbers Bryan sees.
+
+## feat-009 · Companies by stage: customer health in three groups
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-009-customer-health-groups` · **From:** Bryan's document, item 1
+
+### In one line
+
+Super admin shows every rental company in one of three groups (fully operational, incomplete, on trial) with a six-item health checklist, an at-risk list, 30/60/90-day numbers, and an email to the team for every new signup.
+
+### Why we have it
+
+Active customers, half-finished setups and trials were all mixed in one list, and the health colour could say green for a company with no bookings. Bryan follows up with companies by phone: he needs to see who is fully running, who is stuck and on what, and who is on a trial, without opening Stripe.
+
+### Who it is for
+
+- **Bryan**, our onboarding specialist, who calls companies.
+- **Our team (Ghulam, Neema)**, who watch who might cancel.
+
+### What happens
+
+1. **The team opens Customer Management → Health.** At the top, three cards show bookings across paying companies in the last 30, 60 and 90 days, and how many companies had one. Under them are four tabs. The old 0–100 score stays further down the page.
+2. **Fully operational.** Paying companies with the website published, at least one car, Stripe connected and the Bonzah form sent. Each row shows its checklist ("6/6" with a tick or cross for each item), days since the last rental, the longest and average gap between rentals, days since the last login, and rentals in the last 30, 60 and 90 days.
+3. **Incomplete.** Paying companies missing any setup item. Each row says exactly what is missing in plain words, for example "Stripe not connected" or "Bonzah form not sent", so Bryan knows what to help with on the call.
+4. **Trial stage.** Everyone on a free trial, plus everyone who made an account but stopped at the card step. Each row shows name, email, phone, business, city and state, fleet size, how they heard about us, plan, whether a card was added, the trial end date, days left, whether the onboarding call is booked, and whether they saw the exit offer. Trials are kept out of the health numbers.
+5. **At risk.** Paying companies likely to cancel, each with its reason: due to pay within 7 days with no booking in 30 days, no login for 14 days, a failed payment, or a scheduled cancellation.
+6. **A new company signs up.** The team gets an email straight away with the person's name, email, phone, business, city and state, fleet size, how they heard about us, plan and portal link. It goes to the same list as Bryan's onboarding-call emails.
+
+### Health checklist
+
+Site published · at least one car · Stripe connected · Bonzah form sent · a booking in the last 30 days · a login in the last 14 days. The first four decide Fully operational or Incomplete; the last two show how active the company is.
+
+### What it does not do
+
+It does not change the 0–100 score, contact anyone by itself, or count test companies.

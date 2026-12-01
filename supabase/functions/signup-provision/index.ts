@@ -1817,6 +1817,40 @@ Deno.serve(async (req) => {
       console.error(`${LOG} welcome email threw for ${meta.email} (non-fatal):`, e);
     }
 
+    // feat-009 (Bryan's document, item 1): an instant notice to the team for every new signup, sent to
+    // the same list as Bryan's onboarding-call notices (ONBOARDING_CALL_NOTIFY_EMAILS). Never fatal.
+    try {
+      const notifyTo = (Deno.env.get("ONBOARDING_CALL_NOTIFY_EMAILS") ?? "").split(",").map((e) => e.trim()).filter(Boolean);
+      if (notifyTo.length && tenantId) {
+        const { data: attr } = await supabase.from("signup_attribution")
+          .select("phone, city_state, fleet_size, heard_about, heard_about_other")
+          .eq("auth_user_id", authUserId).maybeSingle();
+        const heard = attr?.heard_about === "other" ? (attr?.heard_about_other ?? "Other") : (attr?.heard_about ?? "Not given");
+        const rows: Array<[string, string]> = [
+          ["Name", meta.fullName], ["Email", meta.email], ["Phone", attr?.phone ?? "Not given"],
+          ["Business", companyName], ["City and state", attr?.city_state ?? "Not given"],
+          ["Fleet size", attr?.fleet_size ?? "Not given"], ["Heard about us", heard],
+          ["Plan", plan.name ?? meta.planId ?? ""], ["Portal", portalUrl],
+        ];
+        const html = `<p>A new company just signed up and started a trial.</p><table cellpadding="4">${
+          rows.map(([k, v]) => `<tr><td style="color:#737373">${escapeHtml(k)}</td><td><strong>${escapeHtml(v)}</strong></td></tr>`).join("")
+        }</table>`;
+        const notice = await sendResendEmail({
+          to: notifyTo,
+          subject: `New signup: ${companyName} (${meta.fullName})`,
+          html,
+          ...DRIVE247_SENDER,
+          tenantId,
+          source: "signup-provision:new-signup-notice",
+        });
+        if (!notice?.success) console.error(`${LOG} new-signup notice failed:`, notice?.error);
+      } else if (!notifyTo.length) {
+        console.warn(`${LOG} ONBOARDING_CALL_NOTIFY_EMAILS is not set, no new-signup notice sent`);
+      }
+    } catch (e) {
+      console.error(`${LOG} new-signup notice threw (non-fatal):`, e);
+    }
+
     return jsonResponse({
       success: true,
       tenantId,
