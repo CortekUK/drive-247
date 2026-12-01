@@ -19,6 +19,7 @@ feature's folder.
 | 011 | Portal activity | Being built | Each company's milestones (first login, first car, site published, Stripe, Bonzah, first booking) are recorded and shown to the team. |
 | 012 | Exit offer on every signup step and the website | Being built | The one-time 20% leave offer also shows on the steps before the card and, in a softer form, on the website's pages, once per visitor, tracked by page. |
 | 013 | Booking-site SEO | Being built | Each car's page gets its own search fields (automatic or written), operators make local pages for the places they serve, and the site carries structured data and a full sitemap. |
+| 014 | Review requests after each rental | Being built | After a rental is returned, the renter is asked once, by email (and text), for a review on the company's Google Business Profile. |
 
 ## feat-001 · Account creation and the account
 
@@ -626,4 +627,24 @@ Operators keep asking why they get no bookings, and many do not know how to do S
 ### What it does not do
 
 It does not buy ads, submit the site to Google for the operator, or change the original (v1) booking sites.
+
+## feat-014 · Review requests after each rental
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-014-review-requests` · **From:** Bryan's document, item 12
+
+### In one line
+
+After a rental is returned, the renter is asked once, by email and by text when the company has texts, for a review on the company's Google Business Profile.
+
+### Why we have it
+
+Real Google reviews are one of the biggest signals in local search, and they build trust on the booking site. It goes hand in hand with the SEO work (feat-013).
+
+### What happens
+
+1. **The company adds its review link** in Website → Settings → Google reviews (Google Business Profile → "Ask for reviews" → copy the link). Only a Google link is accepted.
+2. **A rental is returned.** Within 15 minutes the renter gets "How was your trip with <company>?" with a "Leave a review" button that opens the company's Google review page, and a short text when the company sends texts.
+3. **Each renter is asked once per rental.** Nothing is sent for rentals that ended before the link was added, still open, or cancelled.
+4. **Nothing is pre-written.** The renter writes their own review on Google.
+5. **The company sees** how many requests have gone out.
 
