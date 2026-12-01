@@ -48,9 +48,9 @@ export async function SiteV2Footer({ tenantName }: { tenantName: string | null }
   const vehicles = (fleet?.vehicles ?? []).slice(0, FOOTER_VEHICLES);
 
   const email = contact.email.trim();
-  /* `phone_display` is what a visitor reads; `phone` is the dialable one. */
-  const phone = contact.phone_display.trim() || contact.phone.trim();
-  const dial = (contact.phone.trim() || contact.phone_display.trim()).replace(/[^+\d]/g, '');
+  // One phone: shown as typed, and tapping it calls those digits. `phone_display` is only for sites saved before.
+  const phone = contact.phone.trim() || contact.phone_display.trim();
+  const dial = phone.replace(/[^+\d]/g, '');
   const address = [
     contact.address_line1,
     contact.address_line2,

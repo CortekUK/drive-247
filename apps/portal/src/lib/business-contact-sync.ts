@@ -27,7 +27,8 @@ export function siteAddressLine(c: SiteContact): string {
 export async function pushSiteToCompany(tenantId: string, contact: SiteContact): Promise<boolean> {
   const patch: Record<string, string> = {};
   const email = str(contact.email);
-  const phone = str(contact.phone_display) || str(contact.phone);
+  // One phone field now; `phone_display` is only read for sites saved before.
+  const phone = str(contact.phone) || str(contact.phone_display);
   const address = siteAddressLine(contact);
   if (email) patch.contact_email = email;
   if (phone) {

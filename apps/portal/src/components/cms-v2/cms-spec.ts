@@ -823,8 +823,12 @@ export const SITE: PageSpec = {
       title: "Business details",
       blurb: "The same details as Settings › Company details. Change them here or there and both update.",
       fields: [
-        { key: "phone", label: "Phone", type: "text" },
-        { key: "phone_display", label: "Phone as shown", type: "text", hint: "Formatted for display, e.g. (303) 555-0182." },
+        {
+          key: "phone",
+          label: "Phone",
+          type: "text",
+          hint: "Shown as you type it, e.g. (303) 555-0182. Tapping it on a phone calls this number.",
+        },
         { key: "email", label: "Email", type: "text" },
         { key: "address_line1", label: "Address line 1", type: "text" },
         { key: "address_line2", label: "Address line 2", type: "text" },

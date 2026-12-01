@@ -89,7 +89,8 @@ export async function ContactDetailsSection() {
   // One source for the email, phone and address: Site settings, which falls back to the
   // company details in the portal. Editing a card here edits that source.
   const email = site.email.trim() || info.email.address.trim();
-  const phone = site.phone_display.trim() || site.phone.trim() || info.phone.number.trim();
+  // One phone: Site settings' Phone (older sites may only have `phone_display`), then the Contact page's own.
+  const phone = site.phone.trim() || site.phone_display.trim() || info.phone.number.trim();
   const office =
     joinAddress([site.address_line1, site.address_line2, site.city, site.state, site.zip, site.country]) ||
     info.office.address.trim();
@@ -124,8 +125,8 @@ export async function ContactDetailsSection() {
       // Dials the number as shown, so changing it here changes where the call goes.
       href: phone ? `tel:${phone.replace(/[^+\d]/g, '')}` : undefined,
       path:
-        site.phone_display.trim() || site.phone.trim() || !info.phone.number.trim()
-          ? 'site-settings.contact.phone_display'
+        site.phone.trim() || site.phone_display.trim() || !info.phone.number.trim()
+          ? 'site-settings.contact.phone'
           : 'contact.contact_info.phone.number',
       notePath: 'contact.contact_info.phone.availability',
       placeholder: 'Your phone number',
