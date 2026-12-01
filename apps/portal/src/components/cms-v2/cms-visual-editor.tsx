@@ -72,6 +72,7 @@ import { LOCKED_PUBLISHED_SLUG, useCMSPage, useCMSPages } from "@/hooks/use-cms-
 import { useCmsDraftWrite } from "@/hooks/use-cms-draft-write";
 import { useCmsRowWrite } from "@/hooks/use-cms-row-write";
 import { NewPromoCodeDialog } from "@/components/settings-v2/new-promo-code-dialog";
+import { CmsFieldsDialog, type CmsFieldTarget } from "./cms-fields-dialog";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useToast } from "@/hooks/use-toast";
 import { getSiteV2BaseUrl } from "@/lib/site-v2-url";
@@ -161,6 +162,7 @@ export function CmsVisualEditor({
   /** The review or question waiting for "Remove" to be confirmed. */
   const [removing, setRemoving] = useState<string | null>(null);
   const [newPromoOpen, setNewPromoOpen] = useState(false);
+  const [fieldsTarget, setFieldsTarget] = useState<CmsFieldTarget | null>(null);
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   const [seoOpen, setSeoOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -379,6 +381,20 @@ export function CmsVisualEditor({
             src: String(msg.src ?? ""),
             alt: typeof msg.alt === "string" ? msg.alt : undefined,
           });
+          break;
+        }
+        case "cms:fields-click": {
+          if (readOnly || !Array.isArray(msg.fields)) return;
+          const fields = (msg.fields as any[])
+            .filter((f) => f && typeof f.path === "string" && typeof f.label === "string")
+            .map((f) => ({
+              path: f.path as string,
+              label: f.label as string,
+              value: typeof f.value === "string" ? f.value : "",
+              placeholder: typeof f.placeholder === "string" ? f.placeholder : undefined,
+              long: f.long === true,
+            }));
+          if (fields.length) setFieldsTarget({ title: String(msg.title ?? "details"), fields });
           break;
         }
         case "cms:rich-click": {
@@ -676,6 +692,17 @@ export function CmsVisualEditor({
           const { path, html: before } = richTarget;
           record({ path, before, after: html });
           void track(() => writeDraft({ path, value: html, prev: before }), 0);
+        }}
+      />
+
+      <CmsFieldsDialog
+        target={fieldsTarget}
+        onClose={() => setFieldsTarget(null)}
+        onSave={(changes) => {
+          for (const { path, before, after } of changes) {
+            record({ path, before, after });
+            void track(() => writeDraft({ path, value: after, prev: before }), 0);
+          }
         }}
       />
 

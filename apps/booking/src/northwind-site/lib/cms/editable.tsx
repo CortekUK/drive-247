@@ -189,6 +189,18 @@ export function cmsLink(path: string, href: string) {
  * so the overlay draws an "Edit text" handle and the portal opens its text
  * editor. `html` is the stored value, handed to that editor as it is.
  */
+/** One field in a `cmsFields` form. */
+export type CmsField = { path: string; label: string; value: string; placeholder?: string; long?: boolean };
+
+/**
+ * Several values that cannot be typed in place (an address in parts, a map
+ * link, the hints inside form boxes). The overlay draws an "Edit <title>"
+ * handle and the portal opens a small form with one box per field.
+ */
+export function cmsFields(title: string, fields: CmsField[]) {
+  return { "data-cms-fields": JSON.stringify(fields), "data-cms-fields-title": title } as const;
+}
+
 export function cmsRich(path: string, html: string, label = "text") {
   return { "data-cms-rich": path, "data-cms-rich-value": html, "data-cms-rich-label": label } as const;
 }

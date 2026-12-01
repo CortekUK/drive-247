@@ -115,6 +115,11 @@ export function CmsEditOverlay() {
             el.blur();
           }
         });
+        // The browser "clicks" a button when Space is let go, so that is stopped too.
+        el.addEventListener("keyup", (e) => {
+          e.stopPropagation();
+          if (e.key === " " && el.closest("button")) e.preventDefault();
+        });
         el.addEventListener("focusin", () => {
           el.dataset.cmsOriginal = el.textContent ?? "";
         });
@@ -151,7 +156,7 @@ export function CmsEditOverlay() {
     layer.setAttribute("aria-hidden", "true");
     document.body.appendChild(layer);
 
-    type Kind = "image" | "hide" | "list" | "item" | "link" | "car" | "cycle" | "rich";
+    type Kind = "image" | "hide" | "list" | "item" | "link" | "car" | "cycle" | "rich" | "fields";
     type Handle = { el: HTMLElement; kind: Kind; frame: HTMLElement; group: HTMLElement; corner: "tl" | "tr" | "bottom" | "side" };
     let handles: Handle[] = [];
     let signature = "";
@@ -254,6 +259,16 @@ export function CmsEditOverlay() {
               post({ type: "cms:rich-click", path: el.dataset.cmsRich, html: el.dataset.cmsRichValue ?? "" }),
             ),
           ];
+        case "fields":
+          return [
+            pill(`Edit ${el.dataset.cmsFieldsTitle ?? "details"}`, () =>
+              post({
+                type: "cms:fields-click",
+                title: el.dataset.cmsFieldsTitle ?? "details",
+                fields: readJson<unknown[]>(el.dataset.cmsFields, []),
+              }),
+            ),
+          ];
         case "cycle": {
           const options = readJson<(string | number)[]>(el.dataset.cmsCycleOptions, []);
           const current = el.dataset.cmsCycleValue ?? "";
@@ -306,6 +321,7 @@ export function CmsEditOverlay() {
       car: "tl",
       cycle: "side",
       rich: "tl",
+      fields: "tl",
     };
 
     const SELECTORS: [Kind, string][] = [
@@ -317,6 +333,7 @@ export function CmsEditOverlay() {
       ["car", "[data-cms-car]"],
       ["cycle", "[data-cms-cycle]"],
       ["rich", "[data-cms-rich]"],
+      ["fields", "[data-cms-fields]"],
     ];
 
     /** What the handles depend on, so they are rebuilt only when it changes. */
@@ -333,6 +350,7 @@ export function CmsEditOverlay() {
         el.dataset.cmsCycleValue ?? "",
         el.dataset.cmsRichValue ?? "",
         el.dataset.cmsLinkHref ?? "",
+        el.dataset.cmsFields ?? "",
         kind === "car" ? (el.closest<HTMLElement>("[data-cms-cars]")?.dataset.cmsCarsHidden ?? "") : "",
       ].join("|");
 
@@ -511,6 +529,9 @@ export function CmsEditOverlay() {
       post({ type: key === "y" || e.shiftKey ? "cms:redo" : "cms:undo" });
     };
     document.addEventListener("keydown", onKeyDown);
+    // Nothing on the site sends while it is being edited, like the contact form.
+    const onSubmit = (e: SubmitEvent) => e.preventDefault();
+    document.addEventListener("submit", onSubmit, true);
 
     // An icon whose choice is editable: clicking it asks the portal for the
     // picker. Capture phase, so the icon's own button (a date cell) stays shut.
@@ -565,6 +586,7 @@ export function CmsEditOverlay() {
     return () => {
       window.removeEventListener("message", onMessage);
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("submit", onSubmit, true);
       document.removeEventListener("click", onIconClick, true);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("pointerover", onPointerOver);

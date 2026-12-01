@@ -1,0 +1,21 @@
+/** The contact form's words (`contact / form`). Kept out of the client form so the server page can read them. */
+export const CONTACT_FORM_COPY = {
+  title: 'Send us a message',
+  subtitle: 'Tell us what you need and we will get back to you.',
+  name_label: 'Full name',
+  name_hint: 'Your name',
+  email_label: 'Email',
+  email_hint: 'you@example.com',
+  phone_label: 'Phone number',
+  phone_hint: 'Your phone number',
+  vehicle_label: 'Vehicle of interest',
+  vehicle_hint: 'Select an option',
+  details_label: 'Additional details',
+  details_hint: 'Type your message here',
+  button: 'Send message',
+  sending: 'Sending…',
+  failed: 'We could not send your message. Please try again in a moment.',
+  sent_title: 'Message sent',
+  sent_text: 'Thank you. We will be in touch shortly.',
+  again: 'Send another message',
+};
