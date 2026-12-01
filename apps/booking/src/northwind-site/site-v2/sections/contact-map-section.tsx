@@ -56,6 +56,8 @@ export async function ContactMapSection({ children }: { children?: React.ReactNo
   }
 
   const name = logo.logo_alt.trim() || 'Our';
+  // Clicking the map opens the business's own Google Maps link when it has one, else a search for the address.
+  const mapsLink = site.google_maps_url.trim() || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 
   return (
     <section className={cn(SITE_WIDE, 'grid gap-6 pb-16 pt-16 md:pb-28 md:pt-24 lg:grid-cols-2 lg:gap-10')}>
@@ -82,7 +84,7 @@ export async function ContactMapSection({ children }: { children?: React.ReactNo
             >
               {address}
             </p>
-            <div className={cn(CARD, 'mt-4 flex min-h-[280px] flex-1 overflow-hidden md:min-h-[320px]')}>
+            <div className={cn(CARD, 'relative mt-4 flex min-h-[280px] flex-1 overflow-hidden md:min-h-[320px]')}>
               <iframe
                 src={`https://maps.google.com/maps?q=${encodeURIComponent(address)}&z=14&output=embed&iwloc=near`}
                 title={`Map: ${name === 'Our' ? 'where we are' : name}`}
@@ -90,6 +92,16 @@ export async function ContactMapSection({ children }: { children?: React.ReactNo
                 referrerPolicy="no-referrer-when-downgrade"
                 className="block min-h-full w-full flex-1 border-0"
               />
+              {/* The whole map is one link; Google's own "Open in Maps" would only search the address text. */}
+              {editing ? null : (
+                <a
+                  href={mapsLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Open in Google Maps"
+                  className="absolute inset-0 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-pv-primary/40"
+                />
+              )}
             </div>
           </div>
         ) : null}

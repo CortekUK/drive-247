@@ -40,7 +40,7 @@ export function addressFields(
     { path: 'site-settings.contact.country', label: 'Country', value: site.country },
     {
       path: 'site-settings.contact.google_maps_url',
-      label: 'Google Maps link for "Get directions" (optional)',
+      label: 'Google Maps link, opened by "Get directions" and the map (optional)',
       value: site.google_maps_url.trim(),
       placeholder: 'https://maps.app.goo.gl/...',
     },
