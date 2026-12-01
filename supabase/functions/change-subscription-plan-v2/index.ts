@@ -121,6 +121,13 @@ async function resolveTarget(
   // One of the site's self-serve plans.
   const plan = await fetchSignupPlan(supabase, planKey);
   if (!plan) return { error: "Unknown plan.", status: 400 };
+  // feat-005 (found 1 Dec): a plan the admin has hidden is not on offer. Without
+  // this a company could call us directly with an old key ("starter", $1) and
+  // move to a plan the Billing screen never shows.
+  {
+    const { data: row } = await supabase.from("signup_plans").select("is_visible").eq("plan_key", plan.id).maybeSingle();
+    if (!row || row.is_visible !== true) return { error: "That plan isn't available.", status: 404 };
+  }
 
   let priceId: string;
   let productId: string;
