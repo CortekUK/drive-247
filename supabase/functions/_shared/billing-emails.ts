@@ -168,3 +168,42 @@ export async function sendCancellationApprovedEmail(supabase: any, tenantId: str
     console.error("[billing-emails] cancellation email not sent:", (e as Error)?.message ?? e);
   }
 }
+
+/** Access stopped: the grace window after a failed payment has run out (D13).
+ *  Sent once per overdue episode: skipped when one was already sent since the
+ *  oldest unpaid bill. Called by the hourly reconcile job. */
+// deno-lint-ignore no-explicit-any
+export async function sendAccessStoppedEmail(supabase: any, tenantId: string, invoice: { id: string; amount_due: number; currency: string; hosted_invoice_url?: string | null; since: string }): Promise<boolean> {
+  try {
+    const { data: already } = await supabase
+      .from("email_send_log").select("id")
+      .eq("tenant_id", tenantId).eq("notification_key", "billing_access_stopped").eq("status", "sent")
+      .gte("created_at", invoice.since).limit(1);
+    if (already && already.length) return false;
+    const { to, company, portalUrl } = await recipientAndName(supabase, tenantId);
+    if (!to) return false;
+    const amount = money(Number(invoice.amount_due ?? 0), invoice.currency);
+    const payLink = invoice.hosted_invoice_url || portalUrl;
+    const html = renderDrive247Email({
+      preheader: `Pay ${amount} to switch your Drive247 portal back on.`,
+      eyebrow: "Access stopped",
+      title: "Your portal is switched off",
+      intro: [
+        `We still couldn't take the payment of <strong>${escapeHtml(amount)}</strong> for ${escapeHtml(company)}, so access to your Drive247 portal has stopped.`,
+        `Your booking site keeps working for your renters, and nothing is deleted. Pay the bill and your portal switches back on by itself.`,
+      ],
+      cta: { label: "Pay now", href: payLink },
+      secondaryCta: { label: "Update card", href: portalUrl },
+      note: `Questions? Reply to this email or write to ${SUPPORT_EMAIL}.`,
+    });
+    await sendResendEmail({
+      ...DRIVE247_SENDER, to, subject: `Your Drive247 access has stopped: ${amount} is unpaid`, html, tenantId,
+      idempotencyKey: `billing-access-stopped-${invoice.id}`,
+      source: "reconcile-subscriptions", notificationKey: "billing_access_stopped",
+    }, supabase);
+    return true;
+  } catch (e) {
+    console.error("[billing-emails] access stopped email not sent:", (e as Error)?.message ?? e);
+    return false;
+  }
+}
