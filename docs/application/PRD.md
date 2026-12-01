@@ -22,6 +22,7 @@ feature's folder.
 | 014 | Review requests after each rental | Being built | After a rental is returned, the renter is asked once, by email (and text), for a review on the company's Google Business Profile. |
 | 015 | Own web domains for every company | Being built | Every company on the new portal can put its booking site on its own domain, and onboarding points them to it. |
 | 016 | Team test mode | Being built | A signup from a team address runs on Stripe test mode, becomes a test company, and is left out of reports. |
+| 017 | Monthly "your results" email | Being built | On the 1st of each month every live company is emailed its bookings, money kept against what a marketplace would have taken, and one suggestion. |
 
 ## feat-001 · Account creation and the account
 
@@ -688,4 +689,28 @@ Team members testing the signup were creating live trials on real cards, which w
 4. **The team manages the list** in Signups → Team accounts.
 
 For testing without touching the live site at all, the staging and ray sites remain the place to go.
+
+## feat-017 · Monthly "your results" email
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-017-monthly-results` · **From:** Bryan's document, item 11
+
+### In one line
+
+At the start of each month every live company gets an email with last month's bookings, the money they kept against what a marketplace would have taken, and one thing to try.
+
+### Why we have it
+
+Bryan's main point about cancellations: companies do not want to pay for a platform when they cannot see what it is earning them. Showing the value every month helps prevent that.
+
+### What happens
+
+1. **On the 1st of the month**, each live company's owner gets "Your November: 12 bookings, $4,310 kept" from support@drive-247.com.
+2. **The email shows** the bookings, the money that came in, the money they kept (the same figure as the "Money you kept" card in Insights), and what a marketplace taking 25% would have kept.
+3. **One suggestion**, the most useful for them, with a button: connect Stripe, add photos to the cars without them, publish the website, add a local page, or add the Google review link.
+4. **A company with no bookings** gets a short, kind version offering a free call with Bryan instead.
+5. **Replies go to support@**, so they reach Bryan.
+
+### What it does not do
+
+It does not email test companies, paused companies, or anyone twice for the same month.
 
