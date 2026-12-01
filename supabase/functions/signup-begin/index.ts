@@ -17,6 +17,7 @@
 // createUser call.
 // =============================================================================
 
+import { isTeamEmail } from "../_shared/team-email.ts";
 import { handleCors, errorResponse, jsonResponse } from "../_shared/cors.ts";
 import {
   sendCompleteRegistration,
@@ -342,7 +343,7 @@ Deno.serve(async (req) => {
       // Locked now. Later steps read THIS, not the env var, so flipping
       // SIGNUP_STRIPE_MODE mid-flight cannot strand an in-progress signup on
       // the wrong Stripe account.
-      mode: signupModeFor(rehearsal),
+      mode: signupModeFor(rehearsal, await isTeamEmail(supabase, email)),
       ...(rehearsal ? { rehearsal: { linkToNorthwind: rehearsal.linkToNorthwind } } : {}),
       createdAt: now,
       updatedAt: now,

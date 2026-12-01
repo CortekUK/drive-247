@@ -21,6 +21,7 @@ feature's folder.
 | 013 | Booking-site SEO | Being built | Each car's page gets its own search fields (automatic or written), operators make local pages for the places they serve, and the site carries structured data and a full sitemap. |
 | 014 | Review requests after each rental | Being built | After a rental is returned, the renter is asked once, by email (and text), for a review on the company's Google Business Profile. |
 | 015 | Own web domains for every company | Being built | Every company on the new portal can put its booking site on its own domain, and onboarding points them to it. |
+| 016 | Team test mode | Being built | A signup from a team address runs on Stripe test mode, becomes a test company, and is left out of reports. |
 
 ## feat-001 · Account creation and the account
 
@@ -666,4 +667,25 @@ Search rankings build up on whichever domain a site lives on. On a drive-247.com
 1. **A new company sees "Use your own web domain"** in its setup checklist, with a short reason, and opens the domain screen from it.
 2. **They type their domain** and get the DNS records to set; the screen checks by itself and says when it is live. HTTPS is set up for them.
 3. **Their drive-247.com address keeps working**, so nothing breaks while the domain is being set up.
+
+## feat-016 · Team test mode
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-016-team-test-mode` · **From:** Bryan's document, item 9
+
+### In one line
+
+When someone from the team signs up on the live website to test it, the signup runs on Stripe's test mode, the company is a test company, and it stays out of the numbers.
+
+### Why we have it
+
+Team members testing the signup were creating live trials on real cards, which would be charged unless cancelled, and the real signup numbers in Stripe and PostHog were harder to read.
+
+### What happens
+
+1. **A team member signs up** with a team address (anyone @cortek.uk, @cortek.io or @drive-247.com, or an address added to the list). The card step is in test mode: a test card works and no real card is charged.
+2. **Their company is a test company**, so Health, the newsletter and other reports leave it out.
+3. **In Signups** their rows are hidden unless "Show team signups" is ticked.
+4. **The team manages the list** in Signups → Team accounts.
+
+For testing without touching the live site at all, the staging and ray sites remain the place to go.
 
