@@ -6,6 +6,7 @@ import { isEditMode, loadSection, loadSiteContact } from '@nw/lib/cms/server';
 import { cn } from '@nw/lib/utils';
 import { CARD, SITE_WIDE } from '@nw/site-v2/kit';
 import { HOURS_COPY, OpeningHoursCard, loadOpeningHours } from '@nw/site-v2/sections/contact-hours';
+import { addressFields } from '@nw/site-v2/sections/contact-details-section';
 
 /**
  * Northwind booking site v2 — the lower half of /contact: on the left, when
@@ -74,7 +75,13 @@ export async function ContactMapSection({ children }: { children?: React.ReactNo
               <MapPin aria-hidden className="size-5 text-pv-primary" strokeWidth={2.25} />
               <Editable path="contact.map.title">{map.title}</Editable>
             </h2>
-            <p className="mt-1.5 text-[14.5px] text-pv-muted-fg">{address}</p>
+            {/* The map follows this address; in the editor it opens the address form. */}
+            <p
+              {...(editing ? { ...addressFields(site, info.office.address), 'data-cms-corner': 'side' } : {})}
+              className={cn('mt-1.5 text-[14.5px] text-pv-muted-fg', editing && 'w-fit')}
+            >
+              {address}
+            </p>
             <div className={cn(CARD, 'mt-4 flex min-h-[280px] flex-1 overflow-hidden md:min-h-[320px]')}>
               <iframe
                 src={`https://maps.google.com/maps?q=${encodeURIComponent(address)}&z=14&output=embed&iwloc=near`}

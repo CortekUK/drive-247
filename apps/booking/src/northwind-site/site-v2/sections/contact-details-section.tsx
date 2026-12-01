@@ -26,6 +26,27 @@ type DetailRow = {
   fields?: ReturnType<typeof cmsFields>;
 };
 
+/** The address form ("Edit address"): the "Visit us" card and the map above the form both open it. */
+export function addressFields(
+  site: { address_line1: string; address_line2: string; city: string; state: string; zip: string; country: string; google_maps_url: string },
+  officeFallback: string,
+) {
+  return cmsFields('address', [
+    { path: 'site-settings.contact.address_line1', label: 'Street', value: site.address_line1 || officeFallback, placeholder: '12 High Street' },
+    { path: 'site-settings.contact.address_line2', label: 'Second line (optional)', value: site.address_line2, placeholder: 'Unit 4' },
+    { path: 'site-settings.contact.city', label: 'City', value: site.city },
+    { path: 'site-settings.contact.state', label: 'State or county', value: site.state },
+    { path: 'site-settings.contact.zip', label: 'Postcode or ZIP', value: site.zip },
+    { path: 'site-settings.contact.country', label: 'Country', value: site.country },
+    {
+      path: 'site-settings.contact.google_maps_url',
+      label: 'Google Maps link for "Get directions" (optional)',
+      value: site.google_maps_url.trim(),
+      placeholder: 'https://maps.app.goo.gl/...',
+    },
+  ]);
+}
+
 const CARD_COPY = {
   email: { label: 'Email', action: 'Send an email' },
   phone: { label: 'Phone', action: 'Call us' },
@@ -138,20 +159,7 @@ export async function ContactDetailsSection() {
       path: '',
       notePath: '',
       placeholder: 'Your address',
-      fields: cmsFields('address', [
-        { path: 'site-settings.contact.address_line1', label: 'Street', value: site.address_line1 || info.office.address, placeholder: '12 High Street' },
-        { path: 'site-settings.contact.address_line2', label: 'Second line (optional)', value: site.address_line2, placeholder: 'Unit 4' },
-        { path: 'site-settings.contact.city', label: 'City', value: site.city },
-        { path: 'site-settings.contact.state', label: 'State or county', value: site.state },
-        { path: 'site-settings.contact.zip', label: 'Postcode or ZIP', value: site.zip },
-        { path: 'site-settings.contact.country', label: 'Country', value: site.country },
-        {
-          path: 'site-settings.contact.google_maps_url',
-          label: 'Google Maps link for "Get directions" (optional)',
-          value: mapLink,
-          placeholder: 'https://maps.app.goo.gl/...',
-        },
-      ]),
+      fields: addressFields(site, info.office.address),
     });
   }
 
