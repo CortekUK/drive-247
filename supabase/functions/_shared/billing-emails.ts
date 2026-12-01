@@ -248,3 +248,37 @@ export async function sendCancellationReminder(supabase: any, request: { id: str
     return false;
   }
 }
+
+/** feat-005 G10: a company disputed a charge on its Drive247 bill (a chargeback).
+ *  The team hears about it the moment Stripe opens the dispute, once per dispute. */
+// deno-lint-ignore no-explicit-any
+export async function sendDisputeAlert(supabase: any, tenantId: string, dispute: { id: string; amount?: number; currency?: string; reason?: string; evidence_details?: { due_by?: number } }, invoiceId: string): Promise<void> {
+  try {
+    const { data: settings } = await supabase
+      .from("admin_settings").select("notification_emails")
+      .order("created_at", { ascending: true }).limit(1).maybeSingle();
+    const team: string[] = (settings?.notification_emails ?? []).filter((e: unknown): e is string => typeof e === "string" && e.includes("@"));
+    if (!team.length) { console.warn(`[billing-emails] dispute ${dispute.id}: no team addresses set in admin_settings`); return; }
+    const { data: t } = await supabase.from("tenants").select("company_name, slug").eq("id", tenantId).maybeSingle();
+    const company = t?.company_name || t?.slug || "A company";
+    const amount = money(Number(dispute.amount ?? 0), dispute.currency || "usd");
+    const due = dispute.evidence_details?.due_by ? day(dispute.evidence_details.due_by) : "";
+    const html = renderDrive247Email({
+      preheader: `${company} disputed ${amount} on their Drive247 bill.`,
+      eyebrow: "Chargeback",
+      title: `${company} disputed a payment`,
+      intro: [
+        `${escapeHtml(company)} has disputed <strong>${escapeHtml(amount)}</strong> on their Drive247 bill (invoice ${escapeHtml(invoiceId)}).`,
+        `Reason given: ${escapeHtml(dispute.reason || "not given")}.${due ? ` Evidence is due by <strong>${escapeHtml(due)}</strong> in Stripe.` : ""}`,
+        `Please answer it in Stripe and check the company's access.`,
+      ],
+    });
+    await sendResendEmail({
+      ...DRIVE247_SENDER, to: team, subject: `Chargeback: ${company} disputed ${amount}`, html, tenantId,
+      idempotencyKey: `billing-dispute-${dispute.id}`,
+      source: "subscription-webhook", notificationKey: "billing_dispute_alert",
+    }, supabase);
+  } catch (e) {
+    console.error("[billing-emails] dispute alert not sent:", (e as Error)?.message ?? e);
+  }
+}

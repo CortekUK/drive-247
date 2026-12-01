@@ -1,4 +1,4 @@
-import { sendCardFailedEmail, sendTrialEndingEmail } from "../_shared/billing-emails.ts";
+import { sendCardFailedEmail, sendTrialEndingEmail, sendDisputeAlert } from "../_shared/billing-emails.ts";
 import { jsonResponse, errorResponse } from "../_shared/cors.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -1950,6 +1950,8 @@ async function handleChargeDispute(
   console.warn(
     `DISPUTE ${dispute.status} on platform invoice ${targetInvoiceId} (tenant ${data[0].tenant_id}) — review access and collections`
   );
+  // feat-005 G10: the team hears about a new chargeback straight away.
+  if (eventType === "charge.dispute.created") await sendDisputeAlert(supabase, data[0].tenant_id, dispute, targetInvoiceId);
 }
 
 async function handleCreditPurchase(
