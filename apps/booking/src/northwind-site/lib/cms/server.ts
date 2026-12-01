@@ -13,10 +13,12 @@ import {
   fetchFaqs,
   fetchPageSections,
   fetchPromotions,
+  fetchSitePromoCodes,
   fetchTestimonials,
   type BlogPostFull,
   type BlogPostSummary,
   type PromotionsResult,
+  type SitePromoCode,
 } from "./queries";
 import type { CmsPageSlug, FaqItem, PageSections, SiteContactContent, TestimonialItem } from "./types";
 
@@ -217,6 +219,12 @@ export const loadBlogEnabled = cache(async (): Promise<boolean> => {
   } catch {
     return false;
   }
+});
+
+export const loadSitePromoCodes = cache(async (): Promise<SitePromoCode[]> => {
+  const tenant = await resolveTenant();
+  if (!tenant) return [];
+  return fetchSitePromoCodes(tenant.id, tenant.currency_code);
 });
 
 export const loadPromotions = cache(async (): Promise<PromotionsResult | null> => {

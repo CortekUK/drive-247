@@ -129,10 +129,11 @@ export function cmsHide(path: string, hidden: boolean, label = "section", corner
  * For table rows (`table:testimonials`) there is no value: the portal inserts
  * or deletes the row itself.
  */
-export function cmsList(path: string, noun: string, value?: unknown, template?: unknown) {
+export function cmsList(path: string, noun: string, value?: unknown, template?: unknown, removeLabel?: string) {
   return {
     "data-cms-list": path,
     "data-cms-list-noun": noun,
+    ...(removeLabel ? { "data-cms-list-remove": removeLabel } : {}),
     ...(value === undefined ? {} : { "data-cms-list-value": JSON.stringify(value) }),
     ...(template === undefined ? {} : { "data-cms-list-template": JSON.stringify(template) }),
   } as const;

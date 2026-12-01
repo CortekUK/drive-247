@@ -29,6 +29,7 @@ import { Label as LabelV2 } from '@/components/ui-v2/label';
 import { Select as SelectV2, SelectContent as SelectContentV2, SelectItem as SelectItemV2, SelectTrigger as SelectTriggerV2, SelectValue as SelectValueV2 } from '@/components/ui-v2/select';
 // v2 only: the Booking site and Optional modules pages' switches.
 import { Switch as SwitchV2 } from '@/components/ui-v2/switch';
+import { Checkbox as CheckboxV2 } from '@/components/ui-v2/checkbox';
 import { Popover as PopoverV2, PopoverContent as PopoverContentV2, PopoverTrigger as PopoverTriggerV2 } from '@/components/ui-v2/popover';
 import { Calendar as CalendarV2 } from '@/components/ui-v2/calendar';
 import { Dialog as DialogV2, DialogContent as DialogContentV2, DialogDescription as DialogDescriptionV2, DialogFooter as DialogFooterV2, DialogHeader as DialogHeaderV2, DialogTitle as DialogTitleV2 } from '@/components/ui-v2/dialog';
@@ -102,6 +103,7 @@ import { useSettingsReadState, type RegisterSectionSave } from '@/components/set
 import { AutoExtendSettingsV2, PayAsYouGoSettingsV2 } from '@/components/settings-v2/payment-modes-v2';
 import dynamic from 'next/dynamic';
 import { PromoCodesSectionV2 } from '@/components/settings-v2/promo-codes-section-v2';
+import { NewPromoCodeDialog } from '@/components/settings-v2/new-promo-code-dialog';
 import { validatePromoDraft, validatePromoEdit, visiblePromoIssues, promoSaveError } from '@/lib/settings-money-states';
 import { parseLocalDate } from '@/lib/date-utils';
 import { useIsFetching } from '@tanstack/react-query';
@@ -2286,7 +2288,9 @@ const Settings = () => {
           expires_at: format(new Date(updatedPromo.expires_at), 'yyyy-MM-dd'),
           max_users: parseInt(updatedPromo.max_users) || 1,
           min_duration_days: parseInt(updatedPromo.min_duration_days) || null,
-          max_duration_days: parseInt(updatedPromo.max_duration_days) || null
+          max_duration_days: parseInt(updatedPromo.max_duration_days) || null,
+          // Newer than the generated types.
+          ...(typeof updatedPromo.show_on_site === 'boolean' ? ({ show_on_site: updatedPromo.show_on_site } as any) : {}),
         })
         .eq('id', updatedPromo.id)
         .eq('tenant_id', tenant.id)
@@ -2838,6 +2842,22 @@ const Settings = () => {
                       ) : null;
                     })()}
                   </div>
+                  {v2Chrome && (
+                    <label htmlFor="v2_edit_promo_show_on_site" className="flex cursor-pointer items-start gap-3">
+                      <CheckboxV2
+                        id="v2_edit_promo_show_on_site"
+                        checked={!!editingPromo.show_on_site}
+                        onCheckedChange={(checked) => setEditingPromo({ ...editingPromo, show_on_site: checked === true })}
+                        className="mt-0.5"
+                      />
+                      <span>
+                        <span className="block text-sm font-medium">Show on my website</span>
+                        <span className="block text-sm text-muted-foreground">
+                          Lists this code on your booking site&apos;s Promotions page until it expires.
+                        </span>
+                      </span>
+                    </label>
+                  )}
                 </div>
               )}
               {v2Chrome && updatePromoMutation.isError && (
@@ -3561,47 +3581,7 @@ const Settings = () => {
           return <AutoExtendSettingsV2 canEdit={canEditPage} registerSave={registerV2SectionSave} />;
 
         case 'promos': {
-          const promoIssuesV2 = visiblePromoIssues(validatePromoDraft(promoForm), promoSubmittedV2);
-          // Until the list is in (still loading, retrying, or failed) the code
-          // can't be checked for duplicates, so Add waits.
-          const promoCheckUnavailableV2 = !promoCodes;
-          const handleCreatePromoV2 = () => {
-            if (Object.keys(validatePromoDraft(promoForm)).length > 0) {
-              setPromoSubmittedV2(true);
-              return;
-            }
-            if (promoCodeError) return;
-            setPromoSubmittedV2(false);
-            // The mutation's own onSuccess still toasts, logs, clears the form
-            // and refetches; this only closes the dialog once the code is in.
-            // A failure leaves it open with the reason written above the footer.
-            createPromoMutation.mutate(promoForm, { onSuccess: () => setNewPromoOpenV2(false) });
-          };
-          const openNewPromoV2 = () => {
-            createPromoMutation.reset();
-            setPromoSubmittedV2(false);
-            setNewPromoOpenV2(true);
-          };
-          const promoFieldError = (message?: string) =>
-            message ? <span role="alert" className="text-destructive">{message}</span> : undefined;
-          // The two date fields: a v2 outline button that opens the v2 calendar.
-          const promoDateField = (value: Date | undefined, onPick: (date: Date) => void, label: string) => (
-            <PopoverV2>
-              <PopoverTriggerV2 asChild>
-                <ButtonV2
-                  variant="outline"
-                  className="w-full justify-start font-normal"
-                  aria-label={`${label}: ${value ? format(value, "PPP") : "pick a date"}`}
-                >
-                  <CalendarIcon data-icon="inline-start" className="text-muted-foreground" />
-                  {value ? format(value, "PPP") : <span className="text-muted-foreground">Pick a date</span>}
-                </ButtonV2>
-              </PopoverTriggerV2>
-              <PopoverContentV2 className="w-auto p-0" align="start">
-                <CalendarV2 mode="single" selected={value} onSelect={(date) => date && onPick(date)} initialFocus />
-              </PopoverContentV2>
-            </PopoverV2>
-          );
+          const openNewPromoV2 = () => setNewPromoOpenV2(true);
           // One code at a time, in its own dialog (a list page: no save bar).
           // Everything a code is made of is configured in there, so the page
           // itself is the plain table the Extras page is — team lead, Sep 20
@@ -3642,136 +3622,7 @@ const Settings = () => {
                 />
               </div>
 
-              {/* Closing mid-save would leave the operator with no idea whether
-                  the code was created, so the dialog holds while the insert is
-                  in flight. */}
-              <DialogV2
-                open={newPromoOpenV2}
-                onOpenChange={(open) => {
-                  if (!createPromoMutation.isPending) setNewPromoOpenV2(open);
-                }}
-              >
-                <DialogContentV2 className="sm:max-w-2xl">
-                  <DialogHeaderV2>
-                    <DialogTitleV2>New promo code</DialogTitleV2>
-                    <DialogDescriptionV2>
-                      A code customers type at checkout, or a discount that applies by itself on longer rentals.
-                    </DialogDescriptionV2>
-                  </DialogHeaderV2>
-                  <div className="-mx-1 max-h-[70vh] overflow-y-auto px-1 py-2">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <SettingsField label="Name" htmlFor="v2_promo_name" hint={promoFieldError(promoIssuesV2.name)}>
-                        <InputV2
-                          id="v2_promo_name"
-                          placeholder="Winter sale"
-                          value={promoForm.name}
-                          onChange={(e) => setPromoForm(prev => ({ ...prev, name: e.target.value }))}
-                          aria-invalid={promoIssuesV2.name ? true : undefined}
-                        />
-                      </SettingsField>
-                      <SettingsField label="Discount" htmlFor="v2_promo_value" hint={promoFieldError(promoIssuesV2.value)}>
-                        <div className="flex gap-2">
-                          <SelectV2 value={promoForm.type} onValueChange={(val) => setPromoForm(prev => ({ ...prev, type: val }))}>
-                            <SelectTriggerV2 className="w-32 shrink-0" aria-label="Discount type">
-                              <SelectValueV2 />
-                            </SelectTriggerV2>
-                            <SelectContentV2 tone="surface">
-                              <SelectItemV2 value="percentage">Percent</SelectItemV2>
-                              <SelectItemV2 value="value">Amount</SelectItemV2>
-                            </SelectContentV2>
-                          </SelectV2>
-                          <InputV2
-                            id="v2_promo_value"
-                            type="text"
-                            inputMode="decimal"
-                            placeholder={promoForm.type === 'percentage' ? '10' : '20.00'}
-                            value={promoForm.value}
-                            onChange={(e) => setPromoForm(prev => ({ ...prev, value: e.target.value.replace(/[^0-9.]/g, '') }))}
-                            aria-invalid={promoIssuesV2.value ? true : undefined}
-                          />
-                        </div>
-                      </SettingsField>
-                      <SettingsField
-                        label="Code"
-                        htmlFor="v2_promo_code"
-                        hint={promoCheckUnavailableV2 ? (promoCodesErrorV2 ? <span className="text-destructive">Couldn&apos;t check existing codes. Load the list below, then add.</span> : 'Checking existing codes…') : promoCodeError ? <span className="text-destructive">{promoCodeError}</span> : 'Made from the name and discount. You can change it.'}
-                      >
-                        <div className="flex gap-2">
-                          <InputV2
-                            id="v2_promo_code"
-                            value={promoForm.code}
-                            onChange={(e) => setPromoForm(prev => ({ ...prev, code: e.target.value.toUpperCase().replace(/\s/g, '') }))}
-                            placeholder="SUMMER20"
-                            aria-invalid={promoCodeError ? true : undefined}
-                          />
-                          <ButtonV2 variant="outline" onClick={generatePromoCode}>
-                            Generate
-                          </ButtonV2>
-                        </div>
-                      </SettingsField>
-                      <SettingsField label="Starts">
-                        {promoDateField(promoForm.created_at, (date) => setPromoForm(prev => ({ ...prev, created_at: date })), 'Starts')}
-                      </SettingsField>
-                      <SettingsField label="Expires" hint={promoFieldError(promoIssuesV2.expires_at)}>
-                        {promoDateField(promoForm.expires_at, (date) => setPromoForm(prev => ({ ...prev, expires_at: date })), 'Expires')}
-                      </SettingsField>
-                      <SettingsField label="Max uses" htmlFor="v2_promo_max_users" hint={promoFieldError(promoIssuesV2.max_users)}>
-                        <InputV2
-                          id="v2_promo_max_users"
-                          type="text"
-                          inputMode="numeric"
-                          placeholder="100"
-                          value={promoForm.max_users}
-                          onChange={(e) => setPromoForm(prev => ({ ...prev, max_users: digitsOnly(e.target.value) }))}
-                          aria-invalid={promoIssuesV2.max_users ? true : undefined}
-                        />
-                      </SettingsField>
-                      <SettingsField
-                        label="Apply by itself on rentals of"
-                        htmlFor="v2_promo_min_duration"
-                        hint="Optional. Leave empty for a code customers type. Only for rentals paid in full."
-                        className="sm:col-span-2"
-                      >
-                        <div className="flex items-center gap-2">
-                          <InputV2
-                            id="v2_promo_min_duration"
-                            type="text"
-                            inputMode="numeric"
-                            placeholder="14"
-                            value={promoForm.min_duration_days}
-                            onChange={(e) => setPromoForm(prev => ({ ...prev, min_duration_days: digitsOnly(e.target.value) }))}
-                            className="w-24"
-                          />
-                          <Unit>days</Unit>
-                          <Unit>up to</Unit>
-                          <InputV2
-                            id="v2_promo_max_duration"
-                            type="text"
-                            inputMode="numeric"
-                            placeholder="any"
-                            value={promoForm.max_duration_days}
-                            onChange={(e) => setPromoForm(prev => ({ ...prev, max_duration_days: digitsOnly(e.target.value) }))}
-                            className="w-24"
-                          />
-                          <Unit>days</Unit>
-                        </div>
-                      </SettingsField>
-                    </div>
-                  </div>
-                  {createPromoMutation.isError && !createPromoMutation.isPending ? (
-                    <SettingsSaveState status="error" error={promoSaveError(createPromoMutation.error)} />
-                  ) : null}
-                  <DialogFooterV2>
-                    <ButtonV2 variant="outline" onClick={() => setNewPromoOpenV2(false)} disabled={createPromoMutation.isPending}>
-                      Cancel
-                    </ButtonV2>
-                    <ButtonV2 onClick={handleCreatePromoV2} disabled={createPromoMutation.isPending || !!promoCodeError || promoCheckUnavailableV2}>
-                      {createPromoMutation.isPending && <Loader2 className="animate-spin" data-icon="inline-start" />}
-                      Add promo code
-                    </ButtonV2>
-                  </DialogFooterV2>
-                </DialogContentV2>
-              </DialogV2>
+              <NewPromoCodeDialog open={newPromoOpenV2} onOpenChange={setNewPromoOpenV2} />
             </div>
           );
         }

@@ -91,6 +91,8 @@ export interface PromoCodeRowV2 {
   max_duration_days?: number | null;
   /** false = turned off: the booking site refuses it and never auto-applies it. */
   is_active?: boolean | null;
+  /** Listed on the booking site's Promotions page. */
+  show_on_site?: boolean | null;
 }
 
 /** A code is off only when it was turned off explicitly; older rows have no flag. */
@@ -341,6 +343,7 @@ export function PromoCodesTableV2<T extends PromoCodeRowV2>({
           <li key={promo.id} className="flex items-start gap-3 rounded-2xl bg-muted/40 px-4 py-3">
             <div className="min-w-0 flex-1 space-y-1">
               <TruncatedText text={promo.name} className={LIST_CLASSES.identifier} />
+              {promo.show_on_site ? <p className="text-xs text-primary">On your website</p> : null}
               <CopyCode code={promo.code} onCopy={onCopy} />
               <p className={cn(SETTINGS_PHONE_FACTS.line, "text-sm")}>
                 <span
@@ -406,6 +409,7 @@ export function PromoCodesTableV2<T extends PromoCodeRowV2>({
                     <span className={`block truncate ${LIST_CLASSES.identifier}`} title={promo.name}>
                       {promo.name}
                     </span>
+                    {promo.show_on_site ? <span className="block text-xs text-primary">On your website</span> : null}
                   </ListCell>
                   {/* v1's Copy button, now the code itself: one click copies it. */}
                   <ListCell onClick={(e) => e.stopPropagation()}>

@@ -8,7 +8,7 @@ import { Skeleton } from '@nw/components/ui/skeleton';
 import { useCmsSection } from '@nw/hooks/use-cms';
 import { usePromotions } from '@nw/hooks/use-promotions';
 import { DEFAULT_PROMOTIONS_EMPTY_STATE } from '@nw/lib/cms/defaults';
-import { Editable } from '@nw/lib/cms/editable';
+import { Editable, cmsLink } from '@nw/lib/cms/editable';
 import { isRemoteImage } from '@nw/lib/cms/format';
 import type { PromotionsResult } from '@nw/lib/cms/queries';
 import type { PageSections, PromoItem } from '@nw/lib/cms/types';
@@ -38,7 +38,7 @@ export function PromotionsGrid({
   sectionsSeed: PageSections;
 }) {
   const { items, isLoading } = usePromotions(seed);
-  const { content: emptyState } = useCmsSection('promotions', 'empty_state', DEFAULT_PROMOTIONS_EMPTY_STATE, sectionsSeed);
+  const { content: emptyState } = useCmsSection('promotions', 'empty_state', { ...DEFAULT_PROMOTIONS_EMPTY_STATE, button_link: '/fleet' }, sectionsSeed);
 
   if (isLoading) {
     return (
@@ -68,7 +68,11 @@ export function PromotionsGrid({
         <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-pv-muted-fg md:text-[16px]">
           <Editable path="promotions.empty_state.description">{emptyState.description}</Editable>
         </p>
-        <Link href="/fleet" className={cn(PILL_DARK, 'mt-7')}>
+        <Link
+          href={emptyState.button_link?.trim() || '/fleet'}
+          {...cmsLink('promotions.empty_state.button_link', emptyState.button_link?.trim() || '/fleet')}
+          className={cn(PILL_DARK, 'mt-7')}
+        >
           <Editable path="promotions.empty_state.button_text">{emptyState.button_text}</Editable>
         </Link>
       </div>

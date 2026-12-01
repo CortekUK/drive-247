@@ -282,6 +282,54 @@ export async function fetchPromotions(
   }
 }
 
+/** A promo code the operator ticked "Show on my website" for, as the Promotions page lists it. */
+export interface SitePromoCode {
+  id: string;
+  name: string;
+  code: string;
+  discount: string;
+  validUntil: string;
+  /** "On rentals of 14 days or more": a discount that applies by itself, with no code to type. */
+  automatic: string;
+}
+
+export async function fetchSitePromoCodes(tenantId: string, currencyCode: string | null): Promise<SitePromoCode[]> {
+  try {
+    // `show_on_site` is newer than the generated types.
+    const { data, error } = await (supabase as any)
+      .from("promocodes")
+      .select("id, name, code, type, value, created_at, expires_at, is_active, min_duration_days, max_duration_days")
+      .eq("tenant_id", tenantId)
+      .eq("show_on_site", true)
+      .order("expires_at", { ascending: true, nullsFirst: false })
+      .limit(24);
+    if (error) {
+      console.error("[cms] promo codes query failed", { message: error.message, code: error.code });
+      return [];
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    return (data ?? [])
+      .filter((row: any) => row.is_active !== false)
+      .filter((row: any) => !row.expires_at || row.expires_at >= today)
+      .filter((row: any) => !row.created_at || row.created_at <= today)
+      .map((row: any): SitePromoCode => {
+        const min = Number(row.min_duration_days) || 0;
+        const max = Number(row.max_duration_days) || 0;
+        return {
+          id: row.id,
+          name: String(row.name ?? ""),
+          code: String(row.code ?? ""),
+          discount: formatDiscount(row.type === "value" ? "amount" : String(row.type ?? ""), Number(row.value), currencyCode),
+          validUntil: formatValidUntil(row.expires_at),
+          automatic: min > 0 ? (max > 0 ? `${min} to ${max} days` : `${min} days or more`) : "",
+        };
+      });
+  } catch (cause) {
+    console.error("[cms] promo codes query threw", cause);
+    return [];
+  }
+}
+
 function promoItemFromRow(
   row: PromotionRow,
   index: number,

@@ -179,7 +179,30 @@ export function useCmsRowWrite() {
       toast({ title: "Not removed", description: err?.message ?? "That could not be removed.", variant: "destructive" }),
   });
 
+  /** "Take off website" on a promo code: unticks "Show on my website". The code keeps working at checkout. */
+  const hidePromo = useMutation({
+    mutationFn: async (id: string) => {
+      if (!tenant?.id) throw new Error("No tenant");
+      const { data, error } = await sb
+        .from("promocodes")
+        .update({ show_on_site: false })
+        .eq("id", id)
+        .eq("tenant_id", tenant.id)
+        .select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("That promo code could not be found any more.");
+      return id;
+    },
+    onSuccess: (id) => {
+      queryClient.invalidateQueries({ queryKey: ["promocodes"] });
+      logAction({ action: "promotion_updated", entityType: "promotion", entityId: id, details: { show_on_site: false, via: "visual-editor" } });
+    },
+    onError: (err: any) =>
+      toast({ title: "Not changed", description: err?.message ?? "That could not be changed.", variant: "destructive" }),
+  });
+
   return {
+    hidePromoCode: hidePromo.mutateAsync,
     writeRow: write.mutateAsync,
     isWritingRow: write.isPending,
     addRow: add.mutateAsync,

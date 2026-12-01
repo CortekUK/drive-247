@@ -225,7 +225,7 @@ export function CmsEditOverlay() {
           const path = list?.dataset.cmsList ?? "";
           const key = el.dataset.cmsItem ?? "";
           return [
-            pill("Remove", () => {
+            pill(list?.dataset.cmsListRemove ?? "Remove", () => {
               if (path.startsWith("table:")) {
                 post({ type: "cms:row-remove", path: `${path}.${key}` });
                 return;

@@ -71,6 +71,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { LOCKED_PUBLISHED_SLUG, useCMSPage, useCMSPages } from "@/hooks/use-cms-pages";
 import { useCmsDraftWrite } from "@/hooks/use-cms-draft-write";
 import { useCmsRowWrite } from "@/hooks/use-cms-row-write";
+import { NewPromoCodeDialog } from "@/components/settings-v2/new-promo-code-dialog";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useToast } from "@/hooks/use-toast";
 import { getSiteV2BaseUrl } from "@/lib/site-v2-url";
@@ -136,7 +137,7 @@ export function CmsVisualEditor({
    * have no draft column, so they take a different write — see
    * `use-cms-row-write.ts`. Same preview, same click, different destination.
    */
-  const { writeRow, addRow, removeRow } = useCmsRowWrite();
+  const { writeRow, addRow, removeRow, hidePromoCode } = useCmsRowWrite();
 
   const frame = useRef<HTMLIFrameElement | null>(null);
   const stallTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -159,6 +160,7 @@ export function CmsVisualEditor({
   const [linkTarget, setLinkTarget] = useState<LinkTarget | null>(null);
   /** The review or question waiting for "Remove" to be confirmed. */
   const [removing, setRemoving] = useState<string | null>(null);
+  const [newPromoOpen, setNewPromoOpen] = useState(false);
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   const [seoOpen, setSeoOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -349,12 +351,24 @@ export function CmsVisualEditor({
         case "cms:row-add": {
           if (readOnly || typeof msg.table !== "string") return;
           const table = msg.table;
+          // A promo code is made in the same dialog as Settings, Promo codes.
+          if (table === "promocodes") {
+            setNewPromoOpen(true);
+            return;
+          }
           await track(() => addRow({ table }), 0);
           tellLiveRows();
           break;
         }
         case "cms:row-remove": {
           if (readOnly || typeof msg.path !== "string") return;
+          // Taking a promo code off the website only unticks it; the code still works at checkout.
+          if (msg.path.startsWith("table:promocodes.")) {
+            const id = msg.path.slice("table:promocodes.".length);
+            await track(() => hidePromoCode(id), 0);
+            scheduleRefresh(0);
+            return;
+          }
           setRemoving(msg.path);
           break;
         }
@@ -413,6 +427,8 @@ export function CmsVisualEditor({
     writeDraft,
     writeRow,
     addRow,
+    hidePromoCode,
+    scheduleRefresh,
     readOnly,
     track,
     tellLiveRows,
@@ -661,6 +677,13 @@ export function CmsVisualEditor({
           record({ path, before, after: html });
           void track(() => writeDraft({ path, value: html, prev: before }), 0);
         }}
+      />
+
+      <NewPromoCodeDialog
+        open={newPromoOpen}
+        onOpenChange={setNewPromoOpen}
+        defaultShowOnSite
+        onCreated={() => scheduleRefresh(0)}
       />
 
       <CmsLinkDialog

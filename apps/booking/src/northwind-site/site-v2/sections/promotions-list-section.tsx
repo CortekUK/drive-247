@@ -1,8 +1,9 @@
 import { DEFAULT_PROMOTIONS_TERMS } from '@nw/lib/cms/defaults';
-import { Editable, cmsSection } from '@nw/lib/cms/editable';
+import { Editable, cmsHide, cmsItem, cmsList, cmsSection } from '@nw/lib/cms/editable';
 import { getSection } from '@nw/lib/cms/merge';
 import { isEditMode, loadPageSections, loadPromotions } from '@nw/lib/cms/server';
 import { cn } from '@nw/lib/utils';
+import { PromoCodesSection } from '@nw/site-v2/sections/promo-codes-section';
 import { PromotionsGrid } from '@nw/site-v2/sections/promotions-grid';
 import { CARD, SITE_WIDE, SiteHeading } from '@nw/site-v2/kit';
 
@@ -19,22 +20,22 @@ import { CARD, SITE_WIDE, SiteHeading } from '@nw/site-v2/kit';
  */
 
 type Step = { number?: string; title?: string; description?: string };
-const EMPTY_HOW = { title: '', subtitle: '', steps: [] as Step[] };
+const EMPTY_HOW = { title: '', subtitle: '', steps: [] as Step[], hidden: false };
 
 export async function PromotionsListSection() {
   const [seed, sections, editing] = await Promise.all([loadPromotions(), loadPageSections('promotions'), isEditMode()]);
 
-  const terms = getSection(sections, 'terms', DEFAULT_PROMOTIONS_TERMS);
+  const terms = getSection(sections, 'terms', { ...DEFAULT_PROMOTIONS_TERMS, hidden: false });
   const termsTitle = terms.title.trim();
   const running = (seed?.items.length ?? 0) > 0;
-  const showTerms = (running || editing) && termsTitle !== '' && terms.terms.length > 0;
+  const showTerms = editing || (running && !terms.hidden && termsTitle !== '' && terms.terms.length > 0);
 
   const how = getSection(sections, 'how_it_works', EMPTY_HOW);
   // Kept with their STORED index: the editor writes back by position.
   const steps = (how.steps ?? [])
     .map((step, index) => ({ ...step, index }))
     .filter((step) => (step.title ?? '').trim() !== '');
-  const showSteps = (running && steps.length >= 2) || (editing && steps.length > 0);
+  const showSteps = editing || (running && !how.hidden && steps.length >= 2);
 
   return (
     <div className={cn(SITE_WIDE, 'pt-4')}>
@@ -42,27 +43,45 @@ export async function PromotionsListSection() {
         <PromotionsGrid seed={seed} sectionsSeed={sections} />
       </section>
 
+      <PromoCodesSection />
+
       {showSteps ? (
-        <section {...cmsSection('promotions.how_it_works', 'How it works')} className="pt-20 md:pt-28">
+        <section
+          {...cmsSection('promotions.how_it_works', 'How it works')}
+          {...cmsHide('promotions.how_it_works.hidden', !!how.hidden)}
+          className="pt-20 md:pt-28"
+        >
           <SiteHeading
             title={<Editable path="promotions.how_it_works.title">{how.title.trim() || 'How it works'}</Editable>}
             description={
-              how.subtitle.trim() ? <Editable path="promotions.how_it_works.subtitle">{how.subtitle}</Editable> : undefined
+              how.subtitle.trim() || editing ? (
+                <Editable path="promotions.how_it_works.subtitle" placeholder="A short line under the title">
+                  {how.subtitle}
+                </Editable>
+              ) : undefined
             }
           />
-          <ol data-reveal-group className={cn('mt-10 grid gap-4 lg:gap-5', steps.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2')}>
-            {steps.map((step, position) => (
-              <li key={step.index} className={cn(CARD, 'flex flex-col gap-4 p-6')}>
+          <ol
+            data-reveal-group
+            {...(editing ? cmsList('promotions.how_it_works.steps', 'step', how.steps ?? [], { number: '', title: 'New step', description: '' }) : {})}
+            className={cn('mt-10 grid gap-4 lg:gap-5', steps.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2', editing && 'pb-6')}
+          >
+            {(editing ? (how.steps ?? []).map((step, index) => ({ ...step, index })) : steps).map((step, position) => (
+              <li key={step.index} {...(editing ? cmsItem(step.index) : {})} className={cn(CARD, 'flex flex-col gap-4 p-6')}>
                 <span className="grid size-10 place-items-center rounded-full bg-pv-fg text-[15px] font-bold text-pv-bg">
                   {position + 1}
                 </span>
                 <div>
                   <h3 className="text-[19px] font-bold tracking-[-0.02em] text-pv-fg">
-                    <Editable path={`promotions.how_it_works.steps.${step.index}.title`}>{step.title}</Editable>
+                    <Editable path={`promotions.how_it_works.steps.${step.index}.title`} placeholder="Step title">
+                      {step.title}
+                    </Editable>
                   </h3>
-                  {(step.description ?? '').trim() !== '' ? (
+                  {(step.description ?? '').trim() !== '' || editing ? (
                     <p className="mt-2 text-[14.5px] leading-relaxed text-pv-muted-fg">
-                      <Editable path={`promotions.how_it_works.steps.${step.index}.description`}>{step.description}</Editable>
+                      <Editable path={`promotions.how_it_works.steps.${step.index}.description`} placeholder="What happens in this step">
+                        {step.description}
+                      </Editable>
                     </p>
                   ) : null}
                 </div>
@@ -73,16 +92,28 @@ export async function PromotionsListSection() {
       ) : null}
 
       {showTerms ? (
-        <section {...cmsSection('promotions.terms', 'Terms')} className="mx-auto max-w-3xl pt-16 md:pt-20">
+        <section
+          {...cmsSection('promotions.terms', 'Terms')}
+          {...cmsHide('promotions.terms.hidden', !!terms.hidden)}
+          className="mx-auto max-w-3xl pt-16 md:pt-20"
+        >
           <h2 className="text-[15px] font-bold text-pv-fg">
-            <Editable path="promotions.terms.title">{termsTitle}</Editable>
+            <Editable path="promotions.terms.title" placeholder="Offer terms">
+              {termsTitle}
+            </Editable>
           </h2>
-          <ul className="mt-3 flex flex-col gap-2">
+          <ul {...(editing ? cmsList('promotions.terms.terms', 'line', terms.terms, 'New term') : {})} className={cn('mt-3 flex flex-col gap-2', editing && 'pb-6')}>
             {terms.terms.map((term, index) => (
-              <li key={`${index}-${term.slice(0, 24)}`} className="flex gap-2.5 text-[14px] leading-relaxed text-pv-muted-fg">
+              <li
+                key={`${index}-${term.slice(0, 24)}`}
+                {...(editing ? cmsItem(index, 'tr') : {})}
+                className="flex gap-2.5 text-[14px] leading-relaxed text-pv-muted-fg"
+              >
                 <span aria-hidden className="mt-[9px] size-1.5 shrink-0 rounded-full bg-pv-muted-fg/50" />
                 <span className="min-w-0 flex-1">
-                  <Editable path={`promotions.terms.terms.${index}`}>{term}</Editable>
+                  <Editable path={`promotions.terms.terms.${index}`} placeholder="Type a term here">
+                    {term}
+                  </Editable>
                 </span>
               </li>
             ))}
