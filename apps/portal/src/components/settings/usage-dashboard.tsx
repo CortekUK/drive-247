@@ -270,7 +270,7 @@ function InvoiceHistoryTable({
 
                 {/* ── Payment: only while something is actually owed. */}
                 <td className="py-3 px-3 text-sm">
-                  {docStatus === "paid" || docStatus === "void" || docStatus === "refunded" ? (
+                  {docStatus === "paid" || docStatus === "void" || docStatus === "refunded" || docStatus === "partly_refunded" ? (
                     <span className="text-muted-foreground/50">&mdash;</span>
                   ) : docs.invoiceView ? (
                     <a

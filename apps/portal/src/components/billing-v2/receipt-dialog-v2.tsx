@@ -76,12 +76,12 @@ export function ReceiptDialogV2({
   const period = `${formatBillDate(invoice.period_start) ?? "—"} – ${formatBillDate(invoice.period_end) ?? "—"}`;
   // feat-005 (found live 1 Dec): $50 back on a $244.30 bill was stamped "REFUNDED".
   const refundedCents = (invoice as { amount_refunded?: number | null }).amount_refunded ?? 0;
-  const partlyRefunded = status === "refunded" && refundedCents > 0 && refundedCents < (invoice.amount_paid ?? 0);
+  const partlyRefunded = status === "partly_refunded";
   const stampLabel = partlyRefunded ? "Partly refunded" : BILLING_STATUS_LABEL[status];
   const stampTone =
     status === "paid"
       ? "border-green-600/60 text-green-700 dark:text-green-300"
-      : status === "refunded"
+      : status === "refunded" || status === "partly_refunded"
         ? "border-blue-600/60 text-blue-700 dark:text-blue-300"
         : status === "void"
           ? "border-neutral-400 text-muted-foreground"

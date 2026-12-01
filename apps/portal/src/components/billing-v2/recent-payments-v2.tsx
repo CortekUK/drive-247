@@ -24,6 +24,7 @@ import { LIST_TONES, type ListTone } from "@/components/shared/list-table-v2";
 const TONE: Record<BillingDocStatus, ListTone> = {
   paid: "success",
   refunded: "info",
+  partly_refunded: "info",
   due: "warning",
   overdue: "danger",
   failed: "danger",
@@ -122,7 +123,7 @@ export function RecentPaymentsV2({
   for (const inv of newestFirst) {
     const st = billingStatusOf(inv);
     const docs = billingDocumentsOf(inv);
-    const paidish = st === "paid" || st === "refunded";
+    const paidish = st === "paid" || st === "refunded" || st === "partly_refunded";
     const canPay = !paidish && !!docs.invoiceView && !payDisabled;
     rows.push({
       key: inv.id,

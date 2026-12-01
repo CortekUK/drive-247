@@ -27,7 +27,7 @@
  * new values nothing would ever write.
  */
 
-export type BillingDocStatus = "paid" | "failed" | "overdue" | "due" | "refunded" | "void";
+export type BillingDocStatus = "paid" | "failed" | "overdue" | "due" | "refunded" | "partly_refunded" | "void";
 
 export interface BillingDocRow {
   status: string;
@@ -51,7 +51,8 @@ export function billingStatusOf(inv: BillingDocRow): BillingDocStatus {
   const s = (inv.status || "").toLowerCase();
 
   if (s === "void" || s === "uncollectible") return "void";
-  if ((inv.amount_refunded ?? 0) > 0) return "refunded";
+  // feat-005: only part of the bill refunded is not "Refunded".
+  if ((inv.amount_refunded ?? 0) > 0) return (inv.amount_refunded ?? 0) < (inv.amount_paid ?? 0) ? "partly_refunded" : "refunded";
   if (s === "paid") return "paid";
 
   /* Everything below is an OPEN invoice — Stripe has raised the bill and not
@@ -72,6 +73,7 @@ export const BILLING_STATUS_LABEL: Record<BillingDocStatus, string> = {
   overdue: "Overdue",
   due: "Due",
   refunded: "Refunded",
+  partly_refunded: "Partly refunded",
   void: "Void",
 };
 
@@ -86,6 +88,7 @@ export const BILLING_STATUS_TONE: Record<BillingDocStatus, string> = {
   overdue: "bg-destructive/10 text-destructive",
   due: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
   refunded: "bg-blue-500/10 text-blue-700 dark:text-blue-400",
+  partly_refunded: "bg-blue-500/10 text-blue-700 dark:text-blue-400",
   void: "bg-muted text-muted-foreground",
 };
 
