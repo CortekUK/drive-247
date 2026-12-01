@@ -62,6 +62,8 @@ import {
 } from "@/components/ui-v2/dropdown-menu";
 import { CmsImagePicker, type ImageTarget } from "@/components/cms-v2/cms-image-picker";
 import { CmsIconPicker, type IconTarget } from "./cms-icon-picker";
+import { CmsLinkDialog, type LinkTarget } from "./cms-link-dialog";
+import { CmsRichTextDialog, type RichTarget } from "./cms-rich-text-dialog";
 import { CmsSeoPanel } from "@/components/cms-v2/cms-seo-panel";
 import { CmsSiteLoading } from "@/components/cms-v2/cms-site-loading";
 import { VersionHistoryDialog } from "@/components/website-content/version-history-dialog";
@@ -153,6 +155,8 @@ export function CmsVisualEditor({
   /** Which image the operator pressed "Change image" on, or null. */
   const [imageTarget, setImageTarget] = useState<ImageTarget | null>(null);
   const [iconTarget, setIconTarget] = useState<IconTarget | null>(null);
+  const [richTarget, setRichTarget] = useState<RichTarget | null>(null);
+  const [linkTarget, setLinkTarget] = useState<LinkTarget | null>(null);
   /** The review or question waiting for "Remove" to be confirmed. */
   const [removing, setRemoving] = useState<string | null>(null);
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
@@ -360,6 +364,20 @@ export function CmsVisualEditor({
             path: msg.path,
             src: String(msg.src ?? ""),
             alt: typeof msg.alt === "string" ? msg.alt : undefined,
+          });
+          break;
+        }
+        case "cms:rich-click": {
+          if (readOnly || typeof msg.path !== "string") return;
+          setRichTarget({ path: msg.path, html: typeof msg.html === "string" ? msg.html : "" });
+          break;
+        }
+        case "cms:link-click": {
+          if (readOnly || typeof msg.path !== "string") return;
+          setLinkTarget({
+            path: msg.path,
+            href: typeof msg.href === "string" ? msg.href : "",
+            label: typeof msg.label === "string" ? msg.label : "",
           });
           break;
         }
@@ -631,6 +649,28 @@ export function CmsVisualEditor({
           record({ path, before: imageTarget.src, after: url });
           // Immediately, not on the debounce: the operator is looking at the picture.
           await track(() => writeDraft({ path, value: url, prev: imageTarget.src }), 0);
+        }}
+      />
+
+      <CmsRichTextDialog
+        target={richTarget}
+        onClose={() => setRichTarget(null)}
+        onSave={(html) => {
+          if (!richTarget) return;
+          const { path, html: before } = richTarget;
+          record({ path, before, after: html });
+          void track(() => writeDraft({ path, value: html, prev: before }), 0);
+        }}
+      />
+
+      <CmsLinkDialog
+        target={linkTarget}
+        onClose={() => setLinkTarget(null)}
+        onSave={(href) => {
+          if (!linkTarget) return;
+          const { path, href: before } = linkTarget;
+          record({ path, before, after: href });
+          void track(() => writeDraft({ path, value: href, prev: before }), 0);
         }}
       />
 

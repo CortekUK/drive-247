@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -157,53 +157,63 @@ export function useCmsDraftWrite(previewSlug: string) {
     enabled: !!tenant?.id,
   });
 
+  // Writes are read-modify-write on one row, so they run one at a time: two
+  // quick edits must not both read the row before either has written it.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
   const writeDraft = useMutation({
     /**
      * `value` is text for a typed edit, and a boolean or a whole list for the
      * editor's handles (hide a section, add a promise, reorder the cars).
      */
-    mutationFn: async ({ path, value, prev }: { path: string; value: unknown; prev?: unknown }) => {
-      const [slug, sectionKey, ...field] = path.split(".");
-      if (!slug || !sectionKey || field.length === 0) throw new Error(`Bad CMS path: ${path}`);
-      const page_id = await pageId(slug);
-
-      const { data: row, error } = await sb
-        .from("cms_page_sections")
-        .select("id, page_id, content, draft_content")
-        .eq("page_id", page_id)
-        .eq("section_key", sectionKey)
-        .eq("tenant_id", tenant!.id)
-        .maybeSingle();
-      if (error) throw error;
-
-      const content = (row as Row | null)?.content ?? {};
-      const current = (row as Row | null)?.draft_content ?? content;
-      const next = setPath(current, field, value);
-
-      // Remember what this field showed before its first edit, while it still
-      // showed the published value (see BASE_KEY).
-      const relPath = field.join(".");
-      const base = { ...(current?.[BASE_KEY] ?? {}) };
-      if (prev !== undefined && !(relPath in base) && same(getPath(current, field), getPath(content, field))) {
-        base[relPath] = prev;
-      }
-      if (Object.keys(base).length) next[BASE_KEY] = base;
-
-      // Typed back to what is published: there is nothing to publish any more.
-      const clean = matchesPublished(next, content);
-      if (clean && !row) return { slug, sectionKey };
-
-      const { error: writeError } = await sb.from("cms_page_sections").upsert(
-        { page_id, section_key: sectionKey, tenant_id: tenant!.id, draft_content: clean ? null : next },
-        { onConflict: "page_id,section_key" }
-      );
-      if (writeError) throw writeError;
-      return { slug, sectionKey };
+    mutationFn: (args: { path: string; value: unknown; prev?: unknown }) => {
+      const run = queue.current.then(() => writeOne(args));
+      queue.current = run.catch(() => undefined);
+      return run;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cms-drafts", tenant?.id] }),
     onError: (err: any) =>
       toast({ title: "Not saved", description: err?.message ?? "That edit could not be saved.", variant: "destructive" }),
   });
+
+  async function writeOne({ path, value, prev }: { path: string; value: unknown; prev?: unknown }) {
+    const [slug, sectionKey, ...field] = path.split(".");
+    if (!slug || !sectionKey || field.length === 0) throw new Error(`Bad CMS path: ${path}`);
+    const page_id = await pageId(slug);
+
+    const { data: row, error } = await sb
+      .from("cms_page_sections")
+      .select("id, page_id, content, draft_content")
+      .eq("page_id", page_id)
+      .eq("section_key", sectionKey)
+      .eq("tenant_id", tenant!.id)
+      .maybeSingle();
+    if (error) throw error;
+
+    const content = (row as Row | null)?.content ?? {};
+    const current = (row as Row | null)?.draft_content ?? content;
+    const next = setPath(current, field, value);
+
+    // Remember what this field showed before its first edit, while it still
+    // showed the published value (see BASE_KEY).
+    const relPath = field.join(".");
+    const base = { ...(current?.[BASE_KEY] ?? {}) };
+    if (prev !== undefined && !(relPath in base) && same(getPath(current, field), getPath(content, field))) {
+      base[relPath] = prev;
+    }
+    if (Object.keys(base).length) next[BASE_KEY] = base;
+
+    // Typed back to what is published: there is nothing to publish any more.
+    const clean = matchesPublished(next, content);
+    if (clean && !row) return { slug, sectionKey };
+
+    const { error: writeError } = await sb.from("cms_page_sections").upsert(
+      { page_id, section_key: sectionKey, tenant_id: tenant!.id, draft_content: clean ? null : next },
+      { onConflict: "page_id,section_key" }
+    );
+    if (writeError) throw writeError;
+    return { slug, sectionKey };
+  }
 
   /** Move every pending edit into the live content and put the pages on the site. */
   const publish = useMutation({

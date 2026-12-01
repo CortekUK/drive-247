@@ -21,12 +21,13 @@ export interface UseTestimonialsResult {
 
 export function useTestimonials(
   seed?: readonly TestimonialItem[] | null,
+  editing = false,
 ): UseTestimonialsResult {
   const { tenant } = useTenant();
 
   const query = useQuery({
-    queryKey: ["testimonials", tenant?.id],
-    queryFn: () => fetchTestimonials(tenant?.id ?? ""),
+    queryKey: ["testimonials", tenant?.id, editing],
+    queryFn: () => fetchTestimonials(tenant?.id ?? "", editing),
     enabled: !!tenant,
     initialData: seed ? [...seed] : undefined,
   });

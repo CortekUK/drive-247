@@ -134,7 +134,8 @@ interface TestimonialRow {
  * the live schema, not assumed — so the only stable ordering is the one the
  * operator created them in.
  */
-export async function fetchTestimonials(tenantId: string): Promise<TestimonialItem[]> {
+/** `includeBlank`: the editor also gets a review with no words yet, so it can be typed into. */
+export async function fetchTestimonials(tenantId: string, includeBlank = false): Promise<TestimonialItem[]> {
   try {
     const { data, error } = await supabase
       .from("testimonials")
@@ -153,7 +154,7 @@ export async function fetchTestimonials(tenantId: string): Promise<TestimonialIt
     }
 
     return (data ?? [])
-      .filter((row) => row.review.trim() !== "")
+      .filter((row) => includeBlank || row.review.trim() !== "")
       .map((row) => ({
         id: row.id,
         quote: row.review,
@@ -176,7 +177,8 @@ interface FaqRow {
   display_order: number | null;
 }
 
-export async function fetchFaqs(tenantId: string): Promise<FaqItem[]> {
+/** `includeBlank`: the editor also gets a question with no words yet. */
+export async function fetchFaqs(tenantId: string, includeBlank = false): Promise<FaqItem[]> {
   try {
     const { data, error } = await supabase
       .from("faqs")
@@ -198,7 +200,7 @@ export async function fetchFaqs(tenantId: string): Promise<FaqItem[]> {
     }
 
     return (data ?? [])
-      .filter((row) => row.question.trim() !== "")
+      .filter((row) => includeBlank || row.question.trim() !== "")
       .map((row) => ({ id: row.id, question: row.question, answer: row.answer }));
   } catch (cause) {
     console.error("[cms] faqs query threw", cause);

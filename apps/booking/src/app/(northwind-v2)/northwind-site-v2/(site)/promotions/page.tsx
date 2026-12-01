@@ -26,7 +26,7 @@ export default function PromotionsPage() {
       <div className="relative -mt-16 sm:-mt-24 lg:-mt-36">
         <PromotionsListSection />
       </div>
-      <HomeCta />
+      <HomeCta page="promotions" />
     </>
   );
 }

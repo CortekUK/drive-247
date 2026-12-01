@@ -90,7 +90,7 @@ export function HomeFaqList({
   site?: Record<string, SiteFaqOverride>;
   editing?: boolean;
 }) {
-  const { faqs, isLoading } = useFaqs(seed);
+  const { faqs, isLoading } = useFaqs(seed, editing);
 
   if (isLoading) {
     return (
@@ -150,7 +150,7 @@ export function HomeFaqList({
               </span>
               <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-pv-fg md:text-[16px]">
                 {item.own ? (
-                  <Editable path={`table:faqs.${item.id}.question`}>{unnumbered(item.question)}</Editable>
+                  <Editable path={`table:faqs.${item.id}.question`} placeholder="Type the question here">{unnumbered(item.question)}</Editable>
                 ) : (
                   <Editable path={`home.faq_header.site.${item.id}.question`}>{item.question}</Editable>
                 )}
@@ -174,7 +174,7 @@ export function HomeFaqList({
           <AccordionPrimitive.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=closed]:ease-in data-[state=open]:animate-accordion-down data-[state=open]:ease-out motion-reduce:animate-none">
             <div className="pb-5 pl-[calc(14px+28px+14px)] pr-14 text-[14.5px] leading-relaxed text-pv-muted-fg sm:pl-[calc(16px+28px+16px)] sm:pr-16">
               {item.own ? (
-                <Editable path={`table:faqs.${item.id}.answer`}>{item.answer}</Editable>
+                <Editable path={`table:faqs.${item.id}.answer`} placeholder="Type the answer here.">{item.answer}</Editable>
               ) : (
                 <Editable path={`home.faq_header.site.${item.id}.answer`}>{item.answer}</Editable>
               )}

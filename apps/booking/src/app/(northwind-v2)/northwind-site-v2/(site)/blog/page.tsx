@@ -18,7 +18,7 @@ export default async function BlogIndexV2Page() {
   return (
     <>
       <BlogIndexV2 posts={posts} />
-      <HomeCta />
+      <HomeCta page="blog" />
     </>
   );
 }

@@ -33,7 +33,7 @@ export function TestimonialCard({ quote, author, rowId, stars, source, className
         </div>
       ) : null}
       <p className="flex-1 text-[15px] leading-relaxed text-pv-fg">
-        {rowId ? <Editable path={`table:testimonials.${rowId}.review`}>{quote}</Editable> : quote}
+        {rowId ? <Editable path={`table:testimonials.${rowId}.review`} placeholder="Type what the customer said here.">{quote}</Editable> : quote}
       </p>
       <div className="flex items-center gap-3 border-t border-pv-border pt-4">
         <span
@@ -44,7 +44,7 @@ export function TestimonialCard({ quote, author, rowId, stars, source, className
         </span>
         <div className="min-w-0">
           <p className="truncate text-[14px] font-semibold text-pv-fg">
-            {rowId ? <Editable path={`table:testimonials.${rowId}.author`}>{author}</Editable> : author}
+            {rowId ? <Editable path={`table:testimonials.${rowId}.author`} placeholder="Customer name">{author}</Editable> : author}
           </p>
           {rowId ? (
             <p className="truncate text-xs text-pv-muted-fg">

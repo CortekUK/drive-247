@@ -1,7 +1,7 @@
 import { DEFAULT_ABOUT_STORY } from "@nw/lib/cms/defaults";
-import { Editable, cmsSection } from "@nw/lib/cms/editable";
+import { Editable, cmsHide, cmsRich, cmsSection } from "@nw/lib/cms/editable";
 import { htmlToParagraphs } from "@nw/lib/cms/html";
-import { loadSection } from "@nw/lib/cms/server";
+import { isEditMode, loadSection } from "@nw/lib/cms/server";
 import { cn } from "@nw/lib/utils";
 import { AboutArt } from "@nw/site-v2/illustrations/page-scenes";
 import { EYEBROW, SITE_H2, SITE_WIDE } from "@nw/site-v2/kit";
@@ -18,13 +18,18 @@ import { EYEBROW, SITE_H2, SITE_WIDE } from "@nw/site-v2/kit";
  * surface of its own.
  */
 export async function AboutStory() {
-  const story = await loadSection("about", "about_story", DEFAULT_ABOUT_STORY);
+  const [story, editing] = await Promise.all([
+    loadSection("about", "about_story", { ...DEFAULT_ABOUT_STORY, eyebrow: "Our story", since_label: "since", hidden: false }),
+    isEditMode(),
+  ]);
+  if (story.hidden && !editing) return null;
   const [lead, ...rest] = htmlToParagraphs(story.content);
   const since = story.founded_year?.trim();
 
   return (
     <section
       {...cmsSection("about.about_story", "Your story")}
+      {...cmsHide("about.about_story.hidden", !!story.hidden)}
       aria-labelledby="about-story-title"
       className={cn(SITE_WIDE, "grid items-center gap-10 pt-6 md:pt-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16")}
     >
@@ -34,27 +39,35 @@ export async function AboutStory() {
 
       <div data-reveal style={{ "--d": "100ms" } as React.CSSProperties}>
         <span className={cn(EYEBROW, "bg-pv-card")}>
-          Our story
-          {since ? (
+          <Editable path="about.about_story.eyebrow">{story.eyebrow}</Editable>
+          {since || editing ? (
             <>
               <span aria-hidden className="text-pv-muted-fg">·</span>
-              {"since "}
-              <Editable path="about.about_story.founded_year">{since}</Editable>
+              <Editable path="about.about_story.since_label">{story.since_label}</Editable>{" "}
+              <Editable path="about.about_story.founded_year" placeholder="year">
+                {since}
+              </Editable>
             </>
           ) : null}
         </span>
         <h2 id="about-story-title" className={cn(SITE_H2, "mt-5")}>
           <Editable path="about.about_story.title">{story.title}</Editable>
         </h2>
-        {lead ? <p className="mt-5 text-[17px] leading-relaxed text-pv-fg/85 sm:mt-6 sm:text-[18px] md:text-[20px]">{lead}</p> : null}
-        {rest.map((paragraph, index) => (
-          <p
-            key={`${index}-${paragraph.slice(0, 24)}`}
-            className="mt-4 text-[16px] leading-relaxed text-pv-muted-on-tint"
-          >
-            {paragraph}
-          </p>
-        ))}
+        <div {...cmsRich("about.about_story.content", story.content, "story")}>
+          {lead ? (
+            <p className="mt-5 text-[17px] leading-relaxed text-pv-fg/85 sm:mt-6 sm:text-[18px] md:text-[20px]">{lead}</p>
+          ) : editing ? (
+            <p className="mt-5 text-[17px] leading-relaxed text-pv-muted-fg">Tell visitors how your business started.</p>
+          ) : null}
+          {rest.map((paragraph, index) => (
+            <p
+              key={`${index}-${paragraph.slice(0, 24)}`}
+              className="mt-4 text-[16px] leading-relaxed text-pv-muted-on-tint"
+            >
+              {paragraph}
+            </p>
+          ))}
+        </div>
       </div>
     </section>
   );

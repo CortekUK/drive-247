@@ -21,7 +21,7 @@ const VISIBLE = 2;
  * ones past the first two are marked: they show on the Reviews page only.
  */
 export function TestimonialQuotes({ seed, editing = false }: { seed: TestimonialItem[] | null; editing?: boolean }) {
-  const { testimonials, isLoading } = useTestimonials(seed);
+  const { testimonials, isLoading } = useTestimonials(seed, editing);
 
   if (isLoading) {
     return (

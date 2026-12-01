@@ -18,12 +18,12 @@ export interface UseFaqsResult {
   isLoading: boolean;
 }
 
-export function useFaqs(seed?: readonly FaqItem[] | null): UseFaqsResult {
+export function useFaqs(seed?: readonly FaqItem[] | null, editing = false): UseFaqsResult {
   const { tenant } = useTenant();
 
   const query = useQuery({
-    queryKey: ["faqs", tenant?.id],
-    queryFn: () => fetchFaqs(tenant?.id ?? ""),
+    queryKey: ["faqs", tenant?.id, editing],
+    queryFn: () => fetchFaqs(tenant?.id ?? "", editing),
     enabled: !!tenant,
     initialData: seed ? [...seed] : undefined,
   });

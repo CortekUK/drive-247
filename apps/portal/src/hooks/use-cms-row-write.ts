@@ -49,12 +49,13 @@ const NUMERIC: Record<string, (value: unknown) => number | null> = {
 };
 
 /**
- * A new row as the editor adds it: placeholder words the operator types over
- * in place. Never blank, because the site leaves out a review with no words.
+ * A new row as the editor adds it: blank. The site leaves out a review or a
+ * question with no words, so visitors never see it half-written; the editor
+ * shows it with grey hint text to type over.
  */
 const NEW_ROW: Record<string, () => Record<string, unknown>> = {
-  testimonials: () => ({ author: "Customer name", company_name: "", review: "Type what the customer said here.", stars: 5 }),
-  faqs: () => ({ question: "Type the question here", answer: "Type the answer here.", is_active: true }),
+  testimonials: () => ({ author: "", company_name: "", review: "", stars: 5 }),
+  faqs: () => ({ question: "", answer: "", is_active: true }),
 };
 
 /** Which client query key to refresh once the row has changed. */
@@ -126,7 +127,7 @@ export function useCmsRowWrite() {
       }),
   });
 
-  /** "Add review" / "Add question": a new row with placeholder words, live at once. */
+  /** "Add review" / "Add question": a new blank row. It shows on the site once it has words. */
   const add = useMutation({
     mutationFn: async ({ table }: { table: string }) => {
       const make = NEW_ROW[table];

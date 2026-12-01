@@ -173,13 +173,13 @@ export const loadSiteContact = cache(async (): Promise<SiteContactContent> => {
 export const loadTestimonials = cache(async (): Promise<TestimonialItem[] | null> => {
   const tenant = await resolveTenant();
   if (!tenant) return null;
-  return fetchTestimonials(tenant.id);
+  return fetchTestimonials(tenant.id, await isEditMode());
 });
 
 export const loadFaqs = cache(async (): Promise<FaqItem[] | null> => {
   const tenant = await resolveTenant();
   if (!tenant) return null;
-  return fetchFaqs(tenant.id);
+  return fetchFaqs(tenant.id, await isEditMode());
 });
 
 /** Published posts for this tenant, newest first. */

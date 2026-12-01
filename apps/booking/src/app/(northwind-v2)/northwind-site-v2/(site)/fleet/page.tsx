@@ -44,8 +44,8 @@ export default async function NorthwindV2FleetPage() {
       />
       <FleetPricingSection seed={seed} />
       <FleetCarsSection seed={seed} />
-      <TestimonialsSection />
-      <HomeCta />
+      <TestimonialsSection page="fleet" />
+      <HomeCta page="fleet" />
     </>
   );
 }

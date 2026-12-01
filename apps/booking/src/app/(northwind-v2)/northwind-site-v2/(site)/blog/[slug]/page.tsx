@@ -28,7 +28,7 @@ export default async function BlogPostV2Page({ params }: Params) {
   return (
     <>
       <BlogArticleV2 post={post} />
-      <HomeCta />
+      <HomeCta page="blog" />
     </>
   );
 }

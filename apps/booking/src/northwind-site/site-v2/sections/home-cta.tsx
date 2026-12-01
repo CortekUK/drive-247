@@ -14,45 +14,44 @@ import { StartBookingButton } from '@nw/site-v2/sections/start-booking';
  *
  * Every word is the operator's to edit in place (`home / home_cta_v2`,
  * defaults in `home-content.ts`), and the promises under the button (their
- * cancellation terms, say) can be added and removed there. On the home page
- * the section can be hidden.
+ * cancellation terms, say) can be added and removed there.
  *
- * Other pages close with the same scene (`page`). A page that has its own
- * closing call to action in the CMS (About's `about / final_cta`) puts its
- * heading, line and tagline here, each editable in place; whatever it leaves
- * empty falls back to the home page's.
+ * Other pages close with the same scene (`page`) and keep their own copy in
+ * `<page> / final_cta`: heading, line, button and tagline, each editable in
+ * place, and its own hide switch. Whatever a page leaves empty shows the home
+ * page's words.
  */
-const PAGE_CTA = {
-  about: { slug: 'about', key: 'final_cta' },
-} as const;
+type CtaPage = 'about' | 'fleet' | 'reviews' | 'promotions' | 'blog' | 'contact';
+type OwnCta = { title: string; description: string; button: string; tagline: string; hidden: boolean };
 
-export async function HomeCta({
-  page,
-  onTint = false,
-}: { page?: keyof typeof PAGE_CTA; onTint?: boolean } = {}) {
+export async function HomeCta({ page, onTint = false }: { page?: CtaPage; onTint?: boolean } = {}) {
   const [{ cta, editing }, own] = await Promise.all([
     loadHomeContent(),
     page
-      ? loadSection(PAGE_CTA[page].slug, PAGE_CTA[page].key, { title: '', description: '', tagline: '' })
+      ? loadSection<OwnCta>(page, 'final_cta', { title: '', description: '', button: '', tagline: '', hidden: false })
       : Promise.resolve(null),
   ]);
-  const ownPath = page ? `${PAGE_CTA[page].slug}.${PAGE_CTA[page].key}` : null;
-  const title = own?.title?.trim() ?? '';
-  const description = own?.description?.trim() ?? '';
+  // Every page has its own copy at `<page>.final_cta`; what it leaves empty shows the home page's words.
+  const ownPath = page ? `${page}.final_cta` : null;
+  const title = own?.title?.trim() || cta.title;
+  const description = own?.description?.trim() || cta.description;
+  const button = own?.button?.trim() || cta.button;
   const tagline = own?.tagline?.trim() ?? '';
 
   const onHome = !page;
-  if (onHome && cta.hidden && !editing) return null;
+  const hidden = onHome ? cta.hidden : !!own?.hidden;
+  if (hidden && !editing) return null;
+  const base = ownPath ?? 'home.home_cta_v2';
 
   // Kept with their STORED index: the editor writes back by position.
   const promises = cta.trust_points
     .map((point, index) => ({ point, index }))
-    .filter(({ point }) => editing || point.trim() !== '');
+    .filter(({ point }) => (onHome && editing) || point.trim() !== '');
 
   return (
     <section
       {...cmsSection(ownPath ?? 'home.home_cta_v2', 'Call to action')}
-      {...(onHome ? cmsHide('home.home_cta_v2.hidden', cta.hidden) : {})}
+      {...cmsHide(`${base}.hidden`, hidden)}
       aria-labelledby="cta-title"
       className={cn(
         'relative isolate overflow-hidden px-5 pt-20 text-center md:pt-28',
@@ -70,32 +69,22 @@ export async function HomeCta({
         id="cta-title"
         className="mx-auto max-w-4xl text-[38px] font-extrabold leading-[1.02] tracking-[-0.05em] text-pv-fg [text-wrap:balance] sm:text-[54px] lg:text-[68px]"
       >
-        {ownPath && title ? (
-          <Editable path={`${ownPath}.title`}>{title}</Editable>
-        ) : onHome ? (
-          <Editable path="home.home_cta_v2.title">{cta.title}</Editable>
-        ) : (
-          cta.title
-        )}
+        <Editable path={`${base}.title`}>{title}</Editable>
       </h2>
       <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-pv-muted-fg [text-wrap:balance] md:text-[20px]">
-        {ownPath && description ? (
-          <Editable path={`${ownPath}.description`}>{description}</Editable>
-        ) : onHome ? (
-          <Editable path="home.home_cta_v2.description">{cta.description}</Editable>
-        ) : (
-          cta.description
-        )}
+        <Editable path={`${base}.description`}>{description}</Editable>
       </p>
 
       <StartBookingButton className="mt-9 h-14 px-8 text-[16px]">
-        {onHome ? <Editable path="home.home_cta_v2.button">{cta.button}</Editable> : cta.button}
+        <Editable path={`${base}.button`}>{button}</Editable>
       </StartBookingButton>
 
-      {ownPath && tagline ? (
+      {ownPath && (tagline || editing) ? (
         <p className="mt-5 flex items-center justify-center gap-1.5 text-[14px] md:text-[15px] text-pv-muted-fg">
           <Check aria-hidden className="size-3.5 shrink-0 text-pv-primary" strokeWidth={3} />
-          <Editable path={`${ownPath}.tagline`}>{tagline}</Editable>
+          <Editable path={`${ownPath}.tagline`} placeholder="A short promise, e.g. Free cancellation">
+            {tagline}
+          </Editable>
         </p>
       ) : promises.length > 0 || (onHome && editing) ? (
         <ul

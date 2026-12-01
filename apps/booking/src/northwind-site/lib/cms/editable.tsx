@@ -181,3 +181,13 @@ export function cmsCycle(path: string, value: string | number, options: readonly
 export function cmsLink(path: string, href: string) {
   return { "data-cms-link": path, "data-cms-link-href": href } as const;
 }
+
+/**
+ * Formatted text (paragraphs, headings, lists) stored as HTML: the About
+ * story, Privacy, Terms, a blog post. It is too rich to type into in place,
+ * so the overlay draws an "Edit text" handle and the portal opens its text
+ * editor. `html` is the stored value, handed to that editor as it is.
+ */
+export function cmsRich(path: string, html: string, label = "text") {
+  return { "data-cms-rich": path, "data-cms-rich-value": html, "data-cms-rich-label": label } as const;
+}
