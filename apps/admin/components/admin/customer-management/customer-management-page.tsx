@@ -61,6 +61,7 @@ import { OnboardingCallsTab } from './onboarding-calls-tab';
 import { SignupsTab } from './signups-tab';
 import { ScopeCard } from './scope-card';
 import { CustomerHealthTab } from './customer-health-tab';
+import { HealthGroupsTab } from './health-groups-tab';
 import { LogRailLayout } from './log-rail';
 import { SendLog } from './logs-table';
 import { PAGE_DESCRIPTION } from '@/components/admin/header-buttons';
@@ -176,7 +177,13 @@ function CustomerManagementSections() {
   // The report needs none of the email settings, so it never waits on them
   // (or on the module being installed).
   if (tab === 'health') {
-    return <CustomerHealthTab />;
+    // feat-009: the three groups first, the 0–100 score underneath.
+    return (
+      <div className="space-y-10">
+        <HealthGroupsTab />
+        <CustomerHealthTab />
+      </div>
+    );
   }
   if (tab === 'signup-list') {
     return <SignupsTab />;
