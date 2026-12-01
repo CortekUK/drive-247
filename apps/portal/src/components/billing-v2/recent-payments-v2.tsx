@@ -107,7 +107,7 @@ export function RecentPaymentsV2({
           type="button"
           data-tour="billing-breakdown"
           onClick={onExplainPrice}
-          className="mr-7 whitespace-nowrap text-sm font-medium text-primary underline decoration-dotted underline-offset-4 transition-opacity duration-200 ease-out hover:opacity-70 motion-reduce:transition-none dark:text-[hsl(var(--v2-link,var(--primary)))]"
+          className="whitespace-nowrap text-sm font-medium text-primary underline decoration-dotted underline-offset-4 transition-opacity duration-200 ease-out hover:opacity-70 motion-reduce:transition-none dark:text-[hsl(var(--v2-link,var(--primary)))]"
         >
           Breakdown
         </button>
@@ -226,13 +226,13 @@ export function RecentPaymentsV2({
             key={r.key}
             data-tour={r.featured ? "billing-next-bill" : "billing-bill"}
             data-bill-state={r.state}
-            className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 lg:grid-cols-[minmax(8rem,1fr)_5.5rem_5.5rem_11rem] ${
+            className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto] ${
               r.featured
                 ? "mb-1 rounded-xl border border-primary/20 bg-primary/[0.06] px-4 py-3 text-foreground"
                 : "px-4 py-2.5"
             }`}
           >
-            <span className="min-w-0 whitespace-nowrap text-sm max-lg:order-1 max-lg:whitespace-normal">
+            <span className="min-w-0 truncate text-sm max-lg:order-1 max-lg:whitespace-normal">
               <span className={r.featured ? "font-semibold" : "font-medium"}>{r.title}</span>
               {r.note && <span className={`ml-2 ${r.featured ? "opacity-70" : "text-muted-foreground"}`}>{r.note}</span>}
               {/* Below xl the date column is hidden; the next bill still says when. */}
