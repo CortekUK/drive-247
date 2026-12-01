@@ -122,6 +122,135 @@ export function resolveBonzahWindow(opts: {
   return { startDate: r.date, time: r.time, endDate: String(opts.end).slice(0, 10) };
 }
 
+/**
+ * The instant a policy's cover runs out.
+ *
+ * Bonzah's rule (Brandon Rockow, 2026-11-30): CDW, RCLI, SLI and PAI "run in
+ * 24-hour increments from the pickup time on the rental agreement. If the
+ * pickup is 10:00 AM, the insurance expires at 10:00 AM on the last day."
+ *
+ * `coverEnd` is the policy row's trip_end_date, which is an EASTERN calendar
+ * date (resolveBonzahWindow converts the end to Bonzah's clock before it is
+ * stored). So the pickup time, on the tenant's clock, is placed on whichever
+ * local day lands on that Eastern date.
+ *
+ * Without a pickup time the policy was written by resolveBonzahTripStart: 15:00
+ * Eastern for a start on a later day, or shortly after the purchase for a
+ * same-day start. `coverStart` and `createdAt` of the row tell the two apart.
+ *
+ * The portal has a twin of this in apps/portal/src/lib/bonzah-dates.ts (and
+ * its byte-identical copy in apps/booking). Keep the three in step; this copy
+ * is the one that decides.
+ */
+export function bonzahCoverExpiresAt(opts: {
+  coverEnd: string;
+  pickupTime?: string | null;
+  timeZone?: string | null;
+  coverStart?: string | null;
+  createdAt?: string | null;
+}): Date {
+  const end = String(opts.coverEnd).slice(0, 10);
+  if (opts.pickupTime) {
+    const tz = opts.timeZone || 'America/New_York';
+    try {
+      const [y, m, d] = end.split('-').map(Number);
+      for (const shift of [0, -1, 1]) {
+        const local = new Date(Date.UTC(y, m - 1, d + shift)).toISOString().slice(0, 10);
+        const at = zonedInstant(local, opts.pickupTime, tz);
+        if (!Number.isNaN(at.getTime()) && zonedParts(at).date === end) return at;
+      }
+      const at = zonedInstant(end, opts.pickupTime, tz);
+      if (!Number.isNaN(at.getTime())) return at;
+    } catch {
+      // bad pickup time or zone — fall through to the date-only rule
+    }
+  }
+  let time = '15:00:00';
+  const created = opts.createdAt ? new Date(opts.createdAt) : null;
+  if (created && !Number.isNaN(created.getTime()) && opts.coverStart) {
+    const soon = zonedParts(new Date(created.getTime() + SAME_DAY_START_BUFFER_MIN * 60_000));
+    if (String(opts.coverStart).slice(0, 10) <= soon.date) time = soon.time;
+  }
+  return zonedInstant(end, time, 'America/New_York');
+}
+
+/** "2026-12-04 at 10:00 AM" on the tenant's clock, for the refusal's wording. */
+export function bonzahExpiryLabel(at: Date, timeZone?: string | null): string {
+  const tz = timeZone || 'America/New_York';
+  try {
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(at);
+    const clock = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(at);
+    return `${day} at ${clock}`;
+  } catch {
+    return at.toISOString();
+  }
+}
+
+/**
+ * Where a rental's live Bonzah cover stands right now: its last covered date
+ * and the instant it runs out. `excludeIds` leaves out rows that are the
+ * extension being bought, so a paid-for extension is not its own "live cover".
+ * The ONE place the extension lock is decided: bonzah-create-quote (before a
+ * quote) and bonzah-confirm-payment (before the balance is spent) both ask here.
+ */
+export async function bonzahLiveCover(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  rentalId: string,
+  tenantId: string,
+  excludeIds: string[] = [],
+): Promise<{ coverEnd: string | null; expiresAt: Date | null; expired: boolean; tooLateToExtend: boolean; label: string | null; timeZone: string }> {
+  const [{ data: rows }, { data: rental }, { data: tenant }] = await Promise.all([
+    supabase
+      .from('bonzah_insurance_policies')
+      .select('id, trip_start_date, trip_end_date, created_at')
+      .eq('rental_id', rentalId)
+      .in('status', ['active', 'payment_confirmed'])
+      .order('trip_end_date', { ascending: false })
+      .limit(20),
+    supabase.from('rentals').select('pickup_time').eq('id', rentalId).maybeSingle(),
+    supabase.from('tenants').select('timezone').eq('id', tenantId).maybeSingle(),
+  ]);
+  const timeZone: string = tenant?.timezone || 'America/New_York';
+  // deno-lint-ignore no-explicit-any
+  const row = (rows ?? []).find((r: any) => !excludeIds.includes(r.id));
+  if (!row?.trip_end_date) return { coverEnd: null, expiresAt: null, expired: true, tooLateToExtend: true, label: null, timeZone };
+  const coverEnd = String(row.trip_end_date).slice(0, 10);
+  const expiresAt = bonzahCoverExpiresAt({
+    coverEnd,
+    pickupTime: rental?.pickup_time ?? null,
+    timeZone,
+    coverStart: row.trip_start_date,
+    createdAt: row.created_at,
+  });
+  // A new quote starts where this cover ends. resolveBonzahWindow can only put
+  // the start there while that moment is still SAME_DAY_START_BUFFER_MIN away;
+  // any closer and the start slides past the expiry, which is cover bought
+  // after the policy ran out. So a NEW extension closes that many minutes early.
+  const now = Date.now();
+  return {
+    coverEnd,
+    expiresAt,
+    expired: now >= expiresAt.getTime(),
+    tooLateToExtend: now >= expiresAt.getTime() - SAME_DAY_START_BUFFER_MIN * 60_000,
+    label: bonzahExpiryLabel(expiresAt, timeZone),
+    timeZone,
+  };
+}
+
+/** Minutes before expiry by which a new extension has to be bought. */
+export const BONZAH_EXTENSION_CUTOFF_MIN = SAME_DAY_START_BUFFER_MIN;
+
+/** What an operator is told when an extension is refused because cover ran out. */
+export function bonzahExpiredExtensionMessage(label: string | null, expired = true): string {
+  if (!label) {
+    return `This rental has no Bonzah policy to extend, and Bonzah insurance can never be added after a rental has started. Upload the customer's own policy instead.`;
+  }
+  return expired
+    ? `Bonzah cover on this rental expired on ${label}. Bonzah policies run in 24-hour blocks from the pickup time, and an extension can only be bought before the current policy runs out. After that it is a new rental agreement and a new policy. Upload the customer's own policy instead.`
+    : `Bonzah cover on this rental expires on ${label}. An extension has to be bought at least ${BONZAH_EXTENSION_CUTOFF_MIN} minutes before that, so the new cover starts the moment the old one ends. After that it is a new rental agreement and a new policy. Upload the customer's own policy instead.`;
+}
+
 /** Today's date (YYYY-MM-DD) in `timeZone` — the tenant's — or Eastern if unknown/invalid. */
 export function todayInZone(timeZone: string | null | undefined): string {
   try {

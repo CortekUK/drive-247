@@ -26,9 +26,13 @@ Already done on production on 30 Nov, nothing needed from you:
 
 | Item | State |
 |---|---|
-| `VERIFICATION_SWEEP_SECRET` and its matching row in `private.platform_config` | Set, with a fresh value made for production |
-| The `verification-v2-sweep` scheduled job, every 5 minutes | Created, pointing at production |
-| The database change, the five `verification-v2*` functions, the private `verification-documents` bucket, the price list | Applied |
+| The database change, the five `verification-v2*` functions, the private `verification-documents` bucket, the price list | Done |
+| `VERIFICATION_SWEEP_SECRET` and its matching row in `private.platform_config` | Done, with a fresh value made for production |
+| The `verification-v2-sweep` scheduled job, every 5 minutes | Done. Its first run, at 13:15 UTC, succeeded. |
+
+## Room for the keys
+
+Supabase allows 100 secrets per project and production was full. Ghulam had six old ones removed on 30 Nov (four Veriff, `TWILIO_WHATSAPP_NUMBER`, `META_WHATSAPP_CONFIG_ID`). One slot went to the sweep secret. **Exactly five are left, which is the five keys above.** Do not add a sixth name; if the design needs one, tell Ghulam first so another old secret can be removed.
 
 ## What you need to do
 

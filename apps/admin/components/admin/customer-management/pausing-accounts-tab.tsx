@@ -179,6 +179,7 @@ export function PausingAccountsTab({ canEdit }: { canEdit: boolean }) {
       <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
         <li>Whole months only: minimum 1, maximum 2 (30 Oct → 30 Nov or 30 Dec). Anything else: &ldquo;Can only pause for minimum 1 month and max 2 months.&rdquo;</li>
         <li>The account switches back on by itself when the pause ends, so 2 months is never outstayed.</li>
+        <li>Drive247 staff can book a longer pause for an account (up to 6 months) at the owner&rsquo;s request; it shows here like any other.</li>
         <li>No pause may start in the last 10 days before a bill: &ldquo;You can not pause right now, as your subscription fee has X days left.&rdquo;</li>
         <li>The billing date never moves. Bills inside the pause are voided in Stripe (pause_collection), and the next one is on the usual day.</li>
         <li>While paused: no charges, nothing deleted, no new rentals, vehicles or customers, and the booking site shows &ldquo;Booking on hold for N days&rdquo;.</li>
