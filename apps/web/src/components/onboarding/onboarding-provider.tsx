@@ -2895,6 +2895,9 @@ export function OnboardingProvider({
   const offerProps = useCallback(
     () => ({
       plan: stateRef.current.planId ?? undefined,
+      // Item 5: where the offer was, so shown / accepted / dismissed can be read per step.
+      surface: "signup",
+      page: `signup:${stateRef.current.step}`,
       ...(fleetSizeRef.current ? { fleet_size: fleetSizeRef.current } : {}),
     }),
     [],

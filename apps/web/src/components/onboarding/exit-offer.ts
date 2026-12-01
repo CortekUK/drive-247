@@ -18,8 +18,19 @@ export const EXIT_OFFER_CODE = "WELCOME20";
 
 export const EXIT_OFFER_STORAGE_KEY = "d247.signup.exitOfferSeen";
 
+/**
+ * Bryan's document, item 5 (feat-012): the offer also shows on the steps before the card. There,
+ * accepting saves the code in the referral cookie (lib/referral-cookie.ts) and the card step applies
+ * it, as it already does for a code carried from an ad or a referral link.
+ */
+export const EXIT_OFFER_EARLY_STEPS: readonly string[] = ["plan", "account", "verify"];
+
 export interface ExitOfferGate {
   step: string;
+  /** A code already carried in the cookie (a referral, an ad's ?promo=, or this offer): no offer before the card. */
+  carriedCode?: boolean;
+  /** A running campaign puts its code on every signup: no offer before the card. */
+  campaign?: boolean;
   paid: boolean;
   /** A promo or referral code is already on this subscription. */
   promoApplied: boolean;
@@ -34,8 +45,9 @@ export interface ExitOfferGate {
 }
 
 export function shouldShowExitOffer(g: ExitOfferGate): boolean {
+  const early = EXIT_OFFER_EARLY_STEPS.includes(g.step) && !g.carriedCode && !g.campaign;
   return (
-    g.step === "payment" &&
+    (g.step === "payment" || early) &&
     !g.paid &&
     !g.promoApplied &&
     !g.busy &&

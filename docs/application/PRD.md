@@ -17,6 +17,7 @@ feature's folder.
 | 009 | Companies by stage: customer health in three groups | Being built | Super admin shows each company as fully operational, incomplete or on trial with a six-item checklist, an at-risk list, and an email to the team for every new signup. |
 | 010 | Trial-ending reminder | Being built | A company on its free trial is emailed 3, 2 and 1 days before its first payment, with the date, plan, price and how to change plan or cancel. |
 | 011 | Portal activity | Being built | Each company's milestones (first login, first car, site published, Stripe, Bonzah, first booking) are recorded and shown to the team. |
+| 012 | Exit offer on every signup step and the website | Being built | The one-time 20% leave offer also shows on the steps before the card and, in a softer form, on the website's pages, once per visitor, tracked by page. |
 
 ## feat-001 · Account creation and the account
 
@@ -578,4 +579,19 @@ Once someone starts a trial, our tracking stopped. What they do in their first d
 ### What it does not do
 
 It does not track renters, send anything, or slow down the portal.
+
+## feat-012 · Exit offer on every signup step and the website
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-012-exit-offer` · **From:** Bryan's document, item 5
+
+### In one line
+
+The one-time "20% off your first 3 months" offer, until now only on the card step, also shows on the earlier signup steps and, in a softer form, on the website's pages, once per visitor, tracked by page.
+
+### What happens
+
+1. **Someone leaves the signup before the card** (closes it, presses Escape or Back). The offer shows once. If they take it, they carry on and the code is already applied at the card step.
+2. **A visitor is about to leave a website page** (on a laptop, after a few seconds). A softer box says "Start your free trial" with 20% off your first 3 months; "Start my free trial" opens the signup with the code applied.
+3. **Nobody sees it twice**, whichever page they saw it on, and it never shows to someone who already has a code, is signed in, or during a campaign such as Black Friday.
+4. **The team sees where it works**: every shown, taken and dismissed offer records the page.
 
