@@ -108,7 +108,8 @@ export async function ContactDetailsSection() {
       value: email,
       note: info.email.response_time.trim(),
       href: email ? `mailto:${email}` : undefined,
-      path: site.email.trim() || !info.email.address.trim() ? 'site-settings.contact.email' : 'contact.contact_info.email.address',
+      // One email: editing it here changes Site settings, the same one the footer uses.
+      path: 'site-settings.contact.email',
       notePath: 'contact.contact_info.email.response_time',
       placeholder: 'you@yourcompany.com',
     });
@@ -124,10 +125,7 @@ export async function ContactDetailsSection() {
       note: info.phone.availability.trim(),
       // Dials the number as shown, so changing it here changes where the call goes.
       href: phone ? `tel:${phone.replace(/[^+\d]/g, '')}` : undefined,
-      path:
-        site.phone.trim() || site.phone_display.trim() || !info.phone.number.trim()
-          ? 'site-settings.contact.phone'
-          : 'contact.contact_info.phone.number',
+      path: 'site-settings.contact.phone',
       notePath: 'contact.contact_info.phone.availability',
       placeholder: 'Your phone number',
     });
