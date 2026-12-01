@@ -842,10 +842,23 @@ export const SITE: PageSpec = {
     {
       key: "footer",
       title: "Footer",
-      blurb: "The footer's links and columns are edited on the page itself: open any page and click them.",
+      blurb: "The strip at the bottom of every page. Its links and columns are edited on the page itself: open any page and click them.",
       fields: [
-        { key: "tagline", label: "Tagline", type: "textarea" },
-        { key: "copyright_text", label: "Copyright", type: "text" },
+        {
+          key: "tagline",
+          label: "Tagline",
+          type: "textarea",
+          // Same words as the site's default (DEFAULT_SITE_FOOTER in the booking app).
+          fallback: "Book your car online, day or night. We'll have it ready for you.",
+          hint: "The short line under your logo in the footer. Left blank, the grey words show.",
+        },
+        {
+          key: "copyright_text",
+          label: "Copyright",
+          type: "text",
+          fallback: `© ${new Date().getFullYear()} Your company. All rights reserved.`,
+          hint: "The last line of the page. Left blank, it shows this year and your company name, and updates itself each year.",
+        },
       ],
     },
     {

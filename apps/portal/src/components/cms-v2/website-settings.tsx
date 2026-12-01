@@ -29,7 +29,7 @@
  *
  *   SEO + hero image →  `useTenantBranding().updateBranding`  (v1's own path)
  *   Blog on/off      →  `useRentalSettings().updateSettings`  (v1's own path)
- *   Theme + notice   →  `useWebsiteTenantSettings().save`     (see that hook)
+ *   Notice           →  `useWebsiteTenantSettings().save`     (see that hook)
  *
  * Two screens writing the same column through two mutations is how they end up
  * disagreeing, so nothing here opens a bespoke write. `updateBranding` toasts
@@ -55,21 +55,11 @@ import { ExternalLink, Loader2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui-v2/button";
 import { Switch } from "@/components/ui-v2/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui-v2/select";
 import { useTenantBranding } from "@/hooks/use-tenant-branding";
 import { useRentalSettings } from "@/hooks/use-rental-settings";
 import { useCMSMedia } from "@/hooks/use-cms-media";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
-import {
-  useWebsiteTenantSettings,
-  type CustomerThemeMode,
-} from "@/hooks/use-website-tenant-settings";
+import { useWebsiteTenantSettings } from "@/hooks/use-website-tenant-settings";
 
 /* ── surfaces, matching `cms-page-editor.tsx` ────────────────────────────── */
 
@@ -220,15 +210,6 @@ export function WebsiteSettings() {
 
   /* ── theme, composed from the single enum, exactly as v1 does ──────────── */
 
-  const themeMode = siteValues.customer_theme_mode;
-  const themeToggleAllowed = themeMode === "dark" || themeMode === "light";
-  const themeDefault: "light" | "dark" =
-    themeMode === "light" || themeMode === "light_only" ? "light" : "dark";
-  const setTheme = (allowToggle: boolean, def: "light" | "dark") =>
-    void saveSiteValues({
-      customer_theme_mode: (allowToggle ? def : `${def}_only`) as CustomerThemeMode,
-    });
-
   const blogEnabled = (rentalSettings as unknown as { blog_enabled?: boolean })?.blog_enabled === true;
 
   return (
@@ -282,48 +263,6 @@ export function WebsiteSettings() {
           />
           <GaHint value={draft.ga_measurement_id} />
         </Row>
-      </Section>
-
-      <Section
-        title="Appearance"
-        blurb="Light or dark. Your brand colours stay in Settings → Branding, because they paint this portal too."
-        readOnly={!canEditSeo}
-      >
-        <Row label="Theme switch">
-          <div className="flex h-9 items-center">
-            <Switch
-              checked={themeToggleAllowed}
-              disabled={!canEditSeo || isSavingSite}
-              onCheckedChange={(checked) => setTheme(checked, themeDefault)}
-            />
-          </div>
-          <Hint>
-            Shows a light/dark control on your website. Turn it off to lock visitors to one theme.
-          </Hint>
-        </Row>
-
-        <Row label={themeToggleAllowed ? "Starts on" : "Always shows"}>
-          <Select
-            value={themeDefault}
-            disabled={!canEditSeo || isSavingSite}
-            onValueChange={(v) => setTheme(themeToggleAllowed, v as "light" | "dark")}
-          >
-            <SelectTrigger className="w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="light">Light</SelectItem>
-              <SelectItem value="dark">Dark</SelectItem>
-            </SelectContent>
-          </Select>
-          <Hint>
-            {themeMode === "light_only" && "Visitors always see the light theme — no switch is shown."}
-            {themeMode === "dark_only" && "Visitors always see the dark theme — no switch is shown."}
-            {themeMode === "light" && "New visitors start on light and can switch to dark."}
-            {themeMode === "dark" && "New visitors start on dark and can switch to light."}
-          </Hint>
-        </Row>
-
       </Section>
 
       <Section
