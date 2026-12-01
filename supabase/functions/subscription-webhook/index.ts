@@ -1180,6 +1180,16 @@ async function handleSubscriptionDeleted(supabase: any, subscription: any, accou
     .in("status", ["active", "pending"]);
   if (addonError) console.error("Error closing add-ons of the canceled subscription (non-fatal):", addonError);
 
+  // feat-005 (found 2 Dec): a pause booked on a subscription that has ended
+  // must end with it. Left "scheduled", it moved a returning company's next
+  // bill in Billing (Jan 16) while Stripe billed the new subscription on Dec 15.
+  const { error: pauseError } = await supabase
+    .from("tenant_subscription_pauses")
+    .update({ status: "ended", ended_at: endedAt, updated_at: new Date().toISOString() })
+    .eq("stripe_subscription_id", subscription.id)
+    .in("status", ["scheduled", "active"]);
+  if (pauseError) console.error("Error ending the pause of the canceled subscription (non-fatal):", pauseError);
+
   if (tenantId) {
     // Don't downgrade the tenant's plan if another subscription is still
     // active/trialing — e.g. the legacy UK subscription finally ending at
