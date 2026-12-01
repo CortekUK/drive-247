@@ -1,8 +1,8 @@
 # Eval results · feat-005-billing-subscriptions-add-ons
 
-**PASS** · 38/38 statements proved · 61 checks · 2026-11-30 19:51 UTC
+**PASS** · 38/38 statements proved · 61 checks · 2026-12-01 19:06 UTC
 
-Run on staging by `npm run eval -- feat-005`, at commit `966eac77` on `hamza/feat-002/referral-retest` (with uncommitted changes).
+Run on staging by `npm run eval -- feat-005`, at commit `d792b885` on `hamza/feat-002/referral-retest` (with uncommitted changes).
 This file is written by the command. Do not edit it by hand.
 
 | Statement | Result | Checks | Eval |
