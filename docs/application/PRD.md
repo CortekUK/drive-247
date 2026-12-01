@@ -20,6 +20,7 @@ feature's folder.
 | 012 | Exit offer on every signup step and the website | Being built | The one-time 20% leave offer also shows on the steps before the card and, in a softer form, on the website's pages, once per visitor, tracked by page. |
 | 013 | Booking-site SEO | Being built | Each car's page gets its own search fields (automatic or written), operators make local pages for the places they serve, and the site carries structured data and a full sitemap. |
 | 014 | Review requests after each rental | Being built | After a rental is returned, the renter is asked once, by email (and text), for a review on the company's Google Business Profile. |
+| 015 | Own web domains for every company | Being built | Every company on the new portal can put its booking site on its own domain, and onboarding points them to it. |
 
 ## feat-001 · Account creation and the account
 
@@ -641,4 +642,22 @@ Real Google reviews are one of the biggest signals in local search, and they bui
 3. **Each renter is asked once per rental.** Nothing is sent for rentals that ended before the link was added, still open, or cancelled.
 4. **Nothing is pre-written.** The renter writes their own review on Google.
 5. **The company sees** how many requests have gone out.
+
+## feat-015 · Own web domains for every company
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-015-own-domains` · **From:** Bryan's document, item 13
+
+### In one line
+
+Every company on the new portal can put its booking site on its own domain (name.com) by itself, with HTTPS done for them, and onboarding points them to it.
+
+### Why we have it
+
+Search rankings build up on whichever domain a site lives on. On a drive-247.com address the operator's SEO effort is not fully theirs; their own domain is better for them, and "the rankings you build are yours" is a strong selling point.
+
+### What happens
+
+1. **A new company sees "Use your own web domain"** in its setup checklist, with a short reason, and opens the domain screen from it.
+2. **They type their domain** and get the DNS records to set; the screen checks by itself and says when it is live. HTTPS is set up for them.
+3. **Their drive-247.com address keeps working**, so nothing breaks while the domain is being set up.
 
