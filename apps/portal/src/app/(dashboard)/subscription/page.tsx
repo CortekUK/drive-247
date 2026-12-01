@@ -72,7 +72,7 @@ import {
 } from "@/components/settings-v2/billing-states-v2";
 // Integration billing (northwind only): no Credits section, a line-by-line Next
 // invoice, and receipts line by line. docs/integration-billing/build-spec.md.
-import { useIntegrationBilling, useInvoiceLines } from "@/lib/integration-billing/hooks";
+import { useIntegrationBilling, useCreditsRetired, useInvoiceLines } from "@/lib/integration-billing/hooks";
 import { NextInvoiceCard } from "@/components/integration-billing/next-invoice-card";
 import { BillingPageV2 } from "@/components/billing-v2/billing-page-v2";
 
@@ -221,7 +221,7 @@ function SubscriptionPageV1() {
      plan), and the bill is shown line by line — "Platform subscription",
      "Inshur subscription" — never one merged amount. Every other tenant: false,
      and nothing below changes for them. Never against sample data. */
-  const creditsRetired = useIntegrationBilling();
+  const creditsRetired = useCreditsRetired();
   const lineByLine = creditsRetired && !previewActive;
   const viewingLines = useInvoiceLines(lineByLine ? viewingInvoice?.stripe_invoice_id : null);
 

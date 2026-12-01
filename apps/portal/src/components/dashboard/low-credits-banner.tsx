@@ -9,6 +9,11 @@ import { useCreditWallet } from "@/hooks/use-credit-wallet";
 import { useTenant } from "@/contexts/TenantContext";
 
 export function LowCreditsBanner() {
+  // feat-005 D3/D7: credits are retired; no low-balance warning.
+  return null;
+}
+
+export function LowCreditsBannerRetired() {
   const router = useRouter();
   const { tenant } = useTenant();
   const { wallet, balance, isLowBalance, isLoading } = useCreditWallet();

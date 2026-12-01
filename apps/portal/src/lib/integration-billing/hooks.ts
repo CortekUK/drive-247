@@ -26,6 +26,16 @@ export function useIntegrationBilling(): boolean {
   return isIntegrationBillingTenant(tenantSlug ?? tenant?.slug ?? null);
 }
 
+/**
+ * feat-005 D3/D7 (Ghulam, 30 Nov 2026): credits are retired for EVERY company,
+ * not only those on integration billing. Nothing costs credits, none are sold,
+ * and no balance, low-balance warning or pack offer is shown. Balances already
+ * held are left in the database untouched. Add-ons stay on useIntegrationBilling.
+ */
+export function useCreditsRetired(): boolean {
+  return true;
+}
+
 export const CATALOG_QUERY_KEY = 'integration-catalog-v2';
 export const SUBSCRIPTIONS_QUERY_KEY = 'integration-subscriptions-v2';
 export const UPCOMING_QUERY_KEY = 'integration-upcoming-invoice-v2';

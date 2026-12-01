@@ -134,7 +134,8 @@ export async function onMigrationTaskComplete(
         .is("migration_reward_granted_at", null)
         .select("id");
 
-      if (!claimErr && claimed && claimed.length > 0) {
+      // feat-005 D3: credits are retired; the migration reward gives none.
+      if (false && !claimErr && claimed && claimed.length > 0) {
         const { error: creditErr } = await supabase.rpc("add_credits", {
           p_tenant_id: tenantId,
           p_amount: REWARD_CREDITS,

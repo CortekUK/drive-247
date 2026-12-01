@@ -1247,7 +1247,8 @@ Deno.serve(async (req) => {
     // 100 live welcome credits. Non-fatal: a tenant without credits works, a
     // rollback over a gift does not.
     // Skipped for a rehearsal: every rerun would gift the canary another 100.
-    if (!adoptCanary) try {
+    // feat-005 D3: credits are retired; no welcome credits are given.
+    if (false && !adoptCanary) try {
       const { error: creditError } = await supabase.rpc("add_credits", {
         p_tenant_id: tenantId,
         p_amount: 100,

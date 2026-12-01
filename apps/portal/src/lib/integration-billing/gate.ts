@@ -37,7 +37,8 @@ export function creditsRetiredForSend(input: {
   return (
     !!input.requestTenantId &&
     !!input.rentalTenantId &&
-    input.requestTenantId === input.rentalTenantId &&
-    isIntegrationBillingTenant(input.tenantSlug)
+    // feat-005 D3: credits are retired for EVERY company (not only northwind).
+    // The ownership check stays: a send is free only for the rental's own company.
+    input.requestTenantId === input.rentalTenantId
   );
 }

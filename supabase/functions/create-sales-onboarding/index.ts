@@ -1270,7 +1270,8 @@ Deno.serve(async (req) => {
     // ---------------------------------------------------------------------
     // 8. 100 live welcome credits (non-fatal).
     // ---------------------------------------------------------------------
-    try {
+    // feat-005 D3: credits are retired; no welcome credits are given.
+    if (false) try {
       const { error: creditError } = await supabase.rpc("add_credits", {
         p_tenant_id: tenantId,
         p_amount: 100,
