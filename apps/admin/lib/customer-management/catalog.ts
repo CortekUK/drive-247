@@ -101,6 +101,8 @@ export const CUSTOMER_MANAGEMENT_VARIABLES: readonly {
   { key: "bonzah_form_url", label: "Portal page to fill in the Bonzah form", example: "https://northwind.portal.drive-247.com/settings?tab=insurance" },
   { key: "days_until_renewal", label: "Days until payment", example: "3" },
   { key: "days_until_renewal_text", label: "Days until payment, in words", example: "3 days" },
+  { key: "trial_end_date", label: "Trial end date (the first payment)", example: "16 Dec 2026" },
+  { key: "billing_url", label: "Portal page to change plan or cancel", example: "https://northwind.portal.drive-247.com/subscription" },
   { key: "receipt_amount", label: "Amount paid", example: "$149.00" },
   { key: "receipt_date", label: "Payment date", example: "06 Oct 2026" },
   { key: "receipt_reference", label: "Receipt number (Stripe invoice number)", example: "PZBCUROM-0001" },
@@ -289,6 +291,28 @@ const renewalBody = lines(
   "The Drive247 team",
 );
 
+/*
+ * Bryan's document, item 8: a company on its free trial gets these instead of the payment reminders
+ * (send_if on_trial / not_on_trial). Same countdown, counted back from the trial end.
+ */
+const trialBody = lines(
+  "Hi {{tenant_admin_name}},",
+  "",
+  "Your Drive247 free trial ends in {{days_until_renewal_text}}, on {{trial_end_date}}.",
+  "",
+  "- Plan: {{plan_name}}",
+  "- Price: {{plan_amount}} per {{plan_interval}}",
+  "- First payment: {{trial_end_date}}",
+  "",
+  "The card you added will be charged automatically on that date. There is nothing you need to do to keep your account.",
+  "",
+  "To change your plan or cancel before then, open Subscription in your portal: {{billing_url}}",
+  "",
+  "Questions? Just reply to this email.",
+  "",
+  "The Drive247 team",
+);
+
 const RENEWAL_SEEDS: CustomerManagementStepSeed[] = [
   {
     automation: "renewal",
@@ -299,6 +323,7 @@ const RENEWAL_SEEDS: CustomerManagementStepSeed[] = [
     sort_order: 10,
     subject: "{{days_until_renewal_text}} left to pay your Drive247 subscription",
     body_html: renewalBody,
+    send_if: "not_on_trial",
   },
   {
     automation: "renewal",
@@ -309,6 +334,7 @@ const RENEWAL_SEEDS: CustomerManagementStepSeed[] = [
     sort_order: 20,
     subject: "{{days_until_renewal_text}} left to pay your Drive247 subscription",
     body_html: renewalBody,
+    send_if: "not_on_trial",
   },
   {
     automation: "renewal",
@@ -319,6 +345,40 @@ const RENEWAL_SEEDS: CustomerManagementStepSeed[] = [
     sort_order: 30,
     subject: "{{days_until_renewal_text}} left to pay your Drive247 subscription",
     body_html: renewalBody,
+    send_if: "not_on_trial",
+  },
+  {
+    automation: "renewal",
+    step_key: "trial_3_days_before_end",
+    label: "Trial ends in 3 days",
+    offset_days: 3,
+    enabled: true,
+    sort_order: 5,
+    subject: "Your Drive247 free trial ends in {{days_until_renewal_text}}",
+    body_html: trialBody,
+    send_if: "on_trial",
+  },
+  {
+    automation: "renewal",
+    step_key: "trial_2_days_before_end",
+    label: "Trial ends in 2 days",
+    offset_days: 2,
+    enabled: true,
+    sort_order: 15,
+    subject: "Your Drive247 free trial ends in {{days_until_renewal_text}}",
+    body_html: trialBody,
+    send_if: "on_trial",
+  },
+  {
+    automation: "renewal",
+    step_key: "trial_1_day_before_end",
+    label: "Trial ends tomorrow",
+    offset_days: 1,
+    enabled: true,
+    sort_order: 25,
+    subject: "Your Drive247 free trial ends in {{days_until_renewal_text}}",
+    body_html: trialBody,
+    send_if: "on_trial",
   },
 ];
 
