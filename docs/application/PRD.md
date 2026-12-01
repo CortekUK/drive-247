@@ -16,6 +16,7 @@ feature's folder.
 | 004 | Onboarding call with Bryan, and his Call Calendar | Being built | A new company books, moves and cancels its free call with Bryan inside the portal, and Bryan runs all his calls from super admin. |
 | 009 | Companies by stage: customer health in three groups | Being built | Super admin shows each company as fully operational, incomplete or on trial with a six-item checklist, an at-risk list, and an email to the team for every new signup. |
 | 010 | Trial-ending reminder | Being built | A company on its free trial is emailed 3, 2 and 1 days before its first payment, with the date, plan, price and how to change plan or cancel. |
+| 011 | Portal activity | Being built | Each company's milestones (first login, first car, site published, Stripe, Bonzah, first booking) are recorded and shown to the team. |
 
 ## feat-001 · Account creation and the account
 
@@ -561,4 +562,26 @@ The signup card step promises "We'll email you 3 days before your trial ends". U
 ### What it does not do
 
 It does not change when anyone is charged, and does not email companies on a paused or cancelled subscription.
+
+## feat-011 · Portal activity
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-011-portal-activity` · **From:** Bryan's document, item 10
+
+### In one line
+
+Each company's first login, first car, published site, connected Stripe, sent Bonzah form and first booking are recorded with their date, and the team sees them in Health.
+
+### Why we have it
+
+Once someone starts a trial, our tracking stopped. What they do in their first days is the best sign of who will pay, and the health view needs it.
+
+### What happens
+
+1. **A company reaches a milestone** (its first car, its site published, and so on). It is recorded with the date, once, however it happened.
+2. **The team opens Health.** The Incomplete and Trial stage tabs show the six milestones for each company, green when done with the date, grey when not yet.
+3. **Companies that existed before** show what they had already done, dated from our records.
+
+### What it does not do
+
+It does not track renters, send anything, or slow down the portal.
 

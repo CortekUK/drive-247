@@ -44,6 +44,33 @@ interface TrialRow {
 
 const PLAN_LABEL: Record<string, string> = { starter_2: 'Starter', growth_2: 'Growth', scale_2: 'Scale' };
 
+/** feat-011 (item 10): the milestones recorded in tenant_activity_events, in the order a company usually reaches them. */
+const MILESTONES: Array<{ key: string; label: string }> = [
+  { key: 'first_login', label: 'First login' },
+  { key: 'car_added', label: 'Car added' },
+  { key: 'site_published', label: 'Site published' },
+  { key: 'stripe_connected', label: 'Stripe connected' },
+  { key: 'bonzah_submitted', label: 'Bonzah submitted' },
+  { key: 'first_booking', label: 'First booking' },
+];
+type Activity = Map<string, Map<string, string>>;
+
+function Milestones({ done }: { done: Map<string, string> | undefined }) {
+  return (
+    <span className="flex flex-wrap gap-1">
+      {MILESTONES.map((m) => {
+        const at = done?.get(m.key);
+        return (
+          <span key={m.key} title={at ? `${m.label}: ${shortDate(at)}` : `${m.label}: not yet`}
+            className={cn('rounded-full px-1.5 py-0.5 text-[10px] leading-none', at ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-muted text-muted-foreground')}>
+            {m.label}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 function ago(days: number | null, over = 180): string {
   if (days === null) return `over ${over} days`;
   if (days === 0) return 'today';
@@ -69,6 +96,7 @@ export function HealthGroupsTab() {
   const [rows, setRows] = useState<GroupedTenant[]>([]);
   const [trial, setTrial] = useState<TrialRow[]>([]);
   const [calls, setCalls] = useState<Map<string, string | null>>(new Map());
+  const [activity, setActivity] = useState<Activity>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -77,14 +105,20 @@ export function HealthGroupsTab() {
     setError(null);
     try {
       const db = supabase as any;
-      const [grouped, signups, callRows] = await Promise.all([
+      const [grouped, signups, callRows, events] = await Promise.all([
         loadGroupedTenants(),
         db.rpc('admin_signups'),
         db.from('tenant_onboarding_calls').select('tenant_id, call_booked_at, call_scheduled_for, call_cancelled_at'),
+        db.from('tenant_activity_events').select('tenant_id, event, occurred_at'),
       ]);
       if (signups.error) throw new Error(signups.error.message);
       setRows(grouped.filter((r) => r.tenant.tenant_type !== 'test' && r.tenant.status === 'active'));
       setTrial((signups.data ?? []) as TrialRow[]);
+      const act: Activity = new Map();
+      for (const e of (events.data ?? []) as { tenant_id: string; event: string; occurred_at: string }[]) {
+        (act.get(e.tenant_id) ?? act.set(e.tenant_id, new Map()).get(e.tenant_id)!).set(e.event, e.occurred_at);
+      }
+      setActivity(act);
       setCalls(new Map(((callRows.data ?? []) as any[]).map((c) => [c.tenant_id, c.call_cancelled_at ? null : c.call_scheduled_for ?? c.call_booked_at])));
     } catch (e) {
       setError((e as Error).message);
@@ -183,16 +217,17 @@ export function HealthGroupsTab() {
                   <Card><CardContent className="overflow-x-auto p-0">
                     <Table>
                       <TableHeader><TableRow>
-                        <TableHead>Company</TableHead><TableHead>What&apos;s missing</TableHead><TableHead>Health</TableHead><TableHead>Last login</TableHead><TableHead>Subscription</TableHead>
+                        <TableHead>Company</TableHead><TableHead>What&apos;s missing</TableHead><TableHead>Health</TableHead><TableHead>Activity</TableHead><TableHead>Last login</TableHead><TableHead>Subscription</TableHead>
                       </TableRow></TableHeader>
                       <TableBody>
-                        {incomplete.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">Nobody is half set up.</TableCell></TableRow>}
+                        {incomplete.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Nobody is half set up.</TableCell></TableRow>}
                         {incomplete.map((r) => (
                           <TableRow key={r.tenant.id}>
                             <TableCell>{companyCell(r)}</TableCell>
                             <TableCell><div className="flex flex-wrap gap-1">{r.grouped.missingSetup.map((k) => (
                               <span key={k} className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive">{MISSING_LABEL[k]}</span>))}</div></TableCell>
                             <TableCell><Checklist g={r.grouped} /></TableCell>
+                            <TableCell><Milestones done={activity.get(r.tenant.id)} /></TableCell>
                             <TableCell>{ago(r.grouped.daysSinceLastLogin, 90)}</TableCell>
                             <TableCell className="text-xs">{r.health.parts.payment.label}</TableCell>
                           </TableRow>
@@ -208,10 +243,10 @@ export function HealthGroupsTab() {
                       <TableHeader><TableRow>
                         <TableHead>Name</TableHead><TableHead>Business</TableHead><TableHead>Where</TableHead><TableHead>Fleet</TableHead>
                         <TableHead>Heard about us</TableHead><TableHead>Plan</TableHead><TableHead>Card</TableHead><TableHead>Trial ends</TableHead>
-                        <TableHead>Days left</TableHead><TableHead>Call booked</TableHead><TableHead>Saw exit offer</TableHead>
+                        <TableHead>Days left</TableHead><TableHead>Call booked</TableHead><TableHead>Saw exit offer</TableHead><TableHead>Activity</TableHead>
                       </TableRow></TableHeader>
                       <TableBody>
-                        {trialRows.length === 0 && <TableRow><TableCell colSpan={11} className="text-center text-muted-foreground">Nobody on a trial right now.</TableCell></TableRow>}
+                        {trialRows.length === 0 && <TableRow><TableCell colSpan={12} className="text-center text-muted-foreground">Nobody on a trial right now.</TableCell></TableRow>}
                         {trialRows.map((t) => {
                           const card = !!t.subscription_status;
                           const left = trialDaysLeft(t.trial_end, now);
@@ -229,6 +264,7 @@ export function HealthGroupsTab() {
                               <TableCell className={cn('tabular-nums', left !== null && left <= 3 && 'text-destructive')}>{left ?? '—'}</TableCell>
                               <TableCell className="text-xs">{call ? <span className="text-emerald-600">Yes · {shortDate(call)}</span> : 'No'}</TableCell>
                               <TableCell className="text-xs">{t.exit_offer_seen_at ? 'Yes' : 'No'}</TableCell>
+                              <TableCell>{t.tenant_id ? <Milestones done={activity.get(t.tenant_id)} /> : <span className="text-xs text-muted-foreground">No account yet</span>}</TableCell>
                             </TableRow>
                           );
                         })}
