@@ -304,6 +304,22 @@ Deno.serve(async (req) => {
     // made here, on the plan line only, after the company confirmed it in our
     // own dialog. The difference is charged to the saved card; if that payment
     // does not go through, Stripe keeps the old plan (pending_if_incomplete).
+    // feat-005 S2 (found live 1 Dec): in the free trial, Stripe's page ENDS the
+    // trial and charges the new plan in full today, and moves the billing date.
+    // A trial company keeps its trial: the plan line is swapped, nothing is
+    // charged, and the first bill (at trial end) is the new plan's price.
+    if (sub.status === "trialing") {
+      if (typeof body.promoCode === "string" && body.promoCode.trim()) {
+        return errorResponse("A code can't be added while changing plan in your free trial. Change plan first, then ask us to add the code.", 409);
+      }
+      await stripe.subscriptions.update(sub.id, {
+        items: [{ id: item.id, price: target.priceId, quantity: item.quantity ?? 1 }],
+        proration_behavior: "none",
+      } as never);
+      console.log(`${LOG} trial change for tenant ${tenantId}: ${currentPriceId} → ${target.priceId} (no charge)`);
+      return jsonResponse({ applied: true, trial: true });
+    }
+
     if ((sub.items?.data?.length ?? 0) > 1) {
       if (typeof body.promoCode === "string" && body.promoCode.trim()) {
         return errorResponse("A code can't be added while changing plan with an add-on on your bill. Change plan first, then ask us to add the code.", 409);

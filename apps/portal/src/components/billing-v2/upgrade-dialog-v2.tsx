@@ -16,6 +16,7 @@ import { Input } from "@/components/ui-v2/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useSubscriptionPlans } from "@/hooks/use-subscription-plans";
 import { useTenant } from "@/contexts/TenantContext";
+import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
 import { formatBillDate, formatMoney } from "@/lib/integration-billing/catalog";
 import { PLATFORM_INCLUDED, PLATFORM_PLANS, prorate, type PlatformPlan } from "@/lib/platform-plans";
 import { ConfettiV2 } from "@/components/billing-v2/confetti-v2";
@@ -362,6 +363,7 @@ function Review({
   onDone: () => void;
 }) {
   const [checkout, setCheckout] = useState(false);
+  const { isTrialing: inTrial } = useTenantSubscription();
   const money = (c: number) => formatMoney(c, to.currency || currency);
   const p = prorate(from.amountCents, to.amountCents, periodStart, periodEnd);
   const nextBill = formatBillDate(periodEnd);
@@ -400,7 +402,9 @@ function Review({
   };
 
   const promoToday = offer && !p.downgrade ? offCents(p.dueNowCents, offer.discountType === "percent" ? offer : null) : 0;
-  const dueToday = Math.max(0, p.dueNowCents - promoToday);
+  // feat-005 S2: in the free trial nothing is charged for a plan change; the
+  // trial carries on and the first bill is the new plan (the server does the same).
+  const dueToday = inTrial ? 0 : Math.max(0, p.dueNowCents - promoToday);
   const monthlyOff = offCents(to.amountCents, offer);
   const monthly = to.amountCents - monthlyOff;
 
@@ -490,7 +494,11 @@ function Review({
         <section>
           <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Today</p>
           <p className="mt-1 text-4xl font-bold tracking-tighter">{money(dueToday)}</p>
-          {p.downgrade ? (
+          {inTrial ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Nothing to pay now. Your free trial carries on, and your first bill{nextBill ? ` on ${nextBill}` : ""} is {to.name}.
+            </p>
+          ) : p.downgrade ? (
             <p className="mt-1 text-sm text-muted-foreground">
               Nothing to pay now. You keep {from.name} until {nextBill}, and move to {to.name} on that bill.
             </p>
