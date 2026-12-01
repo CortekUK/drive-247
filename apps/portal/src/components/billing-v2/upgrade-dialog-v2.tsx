@@ -645,8 +645,10 @@ function Review({
             {sample
               ? "Sample account: nothing is charged."
               : p.downgrade
-                ? "You'll confirm the switch on Stripe's secure page."
-                : "You'll confirm and pay on Stripe's secure page."}
+                ? "Nothing changes until then. You can switch back any time."
+                : inTrial
+                  ? "Nothing is charged. Your free trial carries on."
+                  : "You'll confirm and pay on Stripe's secure page."}
           </span>
         </div>
         <Button onClick={request} disabled={readOnly || sending} className="h-9 shrink-0 rounded-xl px-5">

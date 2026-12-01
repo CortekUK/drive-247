@@ -986,6 +986,19 @@ async function handleSubscriptionUpdated(
 
   if (error) { console.error("Error updating subscription:", error); throw error; }
 
+  // feat-005 D9: a booked downgrade has happened once the plan on the row is
+  // the booked plan (or its date has passed). Clear the booking.
+  if ((patch as { plan_name?: string }).plan_name) {
+    await supabase.from("tenant_subscriptions")
+      .update({ scheduled_plan_name: null, scheduled_plan_amount: null, scheduled_change_at: null })
+      .eq("stripe_subscription_id", subscription.id)
+      .eq("scheduled_plan_name", (patch as { plan_name?: string }).plan_name);
+  }
+  await supabase.from("tenant_subscriptions")
+    .update({ scheduled_plan_name: null, scheduled_plan_amount: null, scheduled_change_at: null })
+    .eq("stripe_subscription_id", subscription.id)
+    .lt("scheduled_change_at", new Date(Date.now() - 86_400_000).toISOString());
+
   if (!updated || updated.length === 0) {
     // We have never seen this subscription. Stripe is the source of truth, so
     // adopt it rather than dropping the event.

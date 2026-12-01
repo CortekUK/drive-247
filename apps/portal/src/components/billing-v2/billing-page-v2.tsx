@@ -520,6 +520,7 @@ export function BillingPageV2() {
               periodStart={shownSubscription?.current_period_start ?? null}
               cardOnFile={primaryCard ? { brand: primaryCard.brand, last4: primaryCard.last4 } : null}
               endsAt={shownSubscription?.cancel_at ?? null}
+              scheduledPlan={(shownSubscription as { scheduled_plan_name?: string | null; scheduled_plan_amount?: number | null; scheduled_change_at?: string | null } | null)?.scheduled_plan_name ? { name: (shownSubscription as any).scheduled_plan_name, amountCents: Number((shownSubscription as any).scheduled_plan_amount ?? 0), at: (shownSubscription as any).scheduled_change_at } : null}
               useStripeInvoice={lineByLine}
               invoices={shownInvoices}
               onViewInvoice={setViewingInvoice}

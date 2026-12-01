@@ -219,6 +219,16 @@ Deno.serve(async (req) => {
     const currentPriceId: string = item.price.id;
     const currentProductId: string = typeof item.price.product === "string" ? item.price.product : item.price.product.id;
 
+    // feat-005 D9: "Keep my plan" — drop a booked downgrade; nothing else changes.
+    if (body.action === "keep") {
+      if (sub.schedule) {
+        const existing = typeof sub.schedule === "string" ? sub.schedule : (sub.schedule as { id: string }).id;
+        try { await stripe.subscriptionSchedules.release(existing); } catch { /* already released */ }
+      }
+      await supabase.from("tenant_subscriptions").update({ scheduled_plan_name: null, scheduled_plan_amount: null, scheduled_change_at: null }).eq("stripe_subscription_id", sub.id);
+      return jsonResponse({ kept: true });
+    }
+
     const target = await resolveTarget(supabase, stripe, tenantId, account, mode, body.planKey, body.planId);
     if ("error" in target) return errorResponse(target.error, target.status);
 
@@ -325,6 +335,14 @@ Deno.serve(async (req) => {
     }
 
     // ── the session: Stripe's hosted confirm page ─────────────────────────
+    // feat-005 D9: choosing the plan you are on while a downgrade is booked
+    // keeps it: the booking is dropped and nothing else changes.
+    if (currentPriceId === target.priceId && sub.schedule) {
+      const existing = typeof sub.schedule === "string" ? sub.schedule : (sub.schedule as { id: string }).id;
+      try { await stripe.subscriptionSchedules.release(existing); } catch { /* already released */ }
+      await supabase.from("tenant_subscriptions").update({ scheduled_plan_name: null, scheduled_plan_amount: null, scheduled_change_at: null }).eq("stripe_subscription_id", sub.id);
+      return jsonResponse({ kept: true, planName: target.name });
+    }
     if (currentPriceId === target.priceId) return errorResponse("You're already on that plan.", 409);
     const returnUrl = typeof body.returnUrl === "string" ? body.returnUrl : "";
     if (!/^https?:\/\//.test(returnUrl)) return errorResponse("returnUrl is required");
@@ -391,6 +409,11 @@ Deno.serve(async (req) => {
           },
         ],
       } as never);
+      await supabase.from("tenant_subscriptions").update({
+        scheduled_plan_name: target.name,
+        scheduled_plan_amount: target.amountCents,
+        scheduled_change_at: new Date(periodEnd * 1000).toISOString(),
+      }).eq("stripe_subscription_id", sub.id);
       console.log(`${LOG} downgrade scheduled for tenant ${tenantId}: ${currentPriceId} → ${target.priceId} at ${new Date(periodEnd * 1000).toISOString()}`);
       return jsonResponse({ scheduled: true, effectiveAt: new Date(periodEnd * 1000).toISOString(), planName: target.name });
     }
@@ -400,6 +423,7 @@ Deno.serve(async (req) => {
     if (action === "session" && sub.schedule) {
       const existing = typeof sub.schedule === "string" ? sub.schedule : (sub.schedule as { id: string }).id;
       try { await stripe.subscriptionSchedules.release(existing); } catch { /* already released */ }
+      await supabase.from("tenant_subscriptions").update({ scheduled_plan_name: null, scheduled_plan_amount: null, scheduled_change_at: null }).eq("stripe_subscription_id", sub.id);
     }
 
     if (sub.status === "trialing") {
