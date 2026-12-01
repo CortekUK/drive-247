@@ -3,6 +3,7 @@ import { completeRows } from "@nw/lib/cms/merge";
 import { loadSection } from "@nw/lib/cms/server";
 import { Editable, cmsSection } from "@nw/lib/cms/editable";
 import { CARD, SITE_CONTAINER } from "@nw/site-v2/kit";
+import { ABOUT_TODAY } from "@nw/site-v2/sections/about-today";
 
 /** Two across on phones, then as many as the operator wrote (up to six). */
 const COLS: Record<number, string> = {
@@ -20,8 +21,20 @@ const COLS: Record<number, string> = {
  * of flat bordered cards: a big number and a muted label in each.
  */
 export async function StatsStrip() {
-  const stats = await loadSection("about", "stats", DEFAULT_STATS);
-  const items = completeRows(stats.items, DEFAULT_STATS.items).slice(0, 6);
+  const [stats, today] = await Promise.all([
+    loadSection("about", "stats", DEFAULT_STATS),
+    loadSection("about", "about_today", ABOUT_TODAY),
+  ]);
+  // Years still on our default, while the About page has the owner's own: show theirs, so the two pages agree.
+  const ownYears = today.years_value.trim();
+  const defaultYears = DEFAULT_STATS.items.find((row) => /year/i.test(row.label))?.value;
+  const items = completeRows(stats.items, DEFAULT_STATS.items)
+    .slice(0, 6)
+    .map((row) =>
+      ownYears && /year/i.test(row.label) && row.value === defaultYears
+        ? { ...row, value: ownYears, suffix: today.years_suffix.trim() }
+        : row,
+    );
 
   if (items.length === 0) return null;
 

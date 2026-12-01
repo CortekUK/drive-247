@@ -142,7 +142,7 @@ export async function ContactDetailsSection() {
       href: whatsapp ? `https://wa.me/${whatsapp.replace(/[^\d]/g, '')}` : undefined,
       path: 'contact.contact_info.whatsapp.number',
       notePath: 'contact.contact_info.whatsapp.description',
-      placeholder: 'WhatsApp number',
+      placeholder: 'WhatsApp number (often the same as your phone). Leave empty to hide this row',
     });
   }
 
@@ -158,7 +158,8 @@ export async function ContactDetailsSection() {
       path: '',
       notePath: '',
       placeholder: 'Your address',
-      fields: addressFields(site, info.office.address),
+      // Top right of the card is empty, so the pill covers no words there.
+      fields: { ...addressFields(site, info.office.address), 'data-cms-corner': 'tr' } as ReturnType<typeof cmsFields>,
     });
   }
 

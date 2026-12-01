@@ -13,7 +13,7 @@ import { cn } from '@nw/lib/utils';
  * and drop-off times to, so the page can never promise a time the booking
  * form refuses.
  *
- * Days with the same hours run together ("Tuesday – Friday"), a closed day
+ * Days with the same hours run together ("Tuesday to Friday"), a closed day
  * says so, today's row is marked (in the operator's time zone), and the zone
  * is named once under the list. "Always open" is one line. If the schedule
  * cannot be read, the card is left out rather than guessed at.
@@ -102,7 +102,7 @@ export const loadOpeningHours = cache(async (): Promise<OpeningHours | null> => 
       if (data[`${day}_enabled`] === false) return null;
       const open = clock(data[`${day}_open`]);
       const close = clock(data[`${day}_close`]);
-      return open && close ? `${open} – ${close}` : null;
+      return open && close ? `${open} to ${close}` : null;
     };
 
     const groups: HoursGroup[] = [];
@@ -111,7 +111,7 @@ export const loadOpeningHours = cache(async (): Promise<OpeningHours | null> => 
       if (i < DAYS.length && hoursOf(DAYS[i]) === hoursOf(DAYS[start])) continue;
       const run = DAYS.slice(start, i);
       groups.push({
-        days: run.length === 1 ? LABEL[run[0]] : `${LABEL[run[0]]} – ${LABEL[run[run.length - 1]]}`,
+        days: run.length === 1 ? LABEL[run[0]] : `${LABEL[run[0]]} to ${LABEL[run[run.length - 1]]}`,
         hours: hoursOf(DAYS[start]),
         today: today !== null && run.includes(today),
       });

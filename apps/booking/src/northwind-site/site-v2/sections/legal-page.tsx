@@ -66,14 +66,18 @@ export async function LegalPage({
           updated || editing ? (
             <span
               {...(editing
-                ? cmsFields('date', [
-                    {
-                      path: `${base}.last_updated`,
-                      label: 'Last updated (for example 2026-12-01)',
-                      value: legal.last_updated,
-                      placeholder: 'YYYY-MM-DD',
-                    },
-                  ])
+                ? {
+                    ...cmsFields('date', [
+                      {
+                        path: `${base}.last_updated`,
+                        label: 'Last updated (for example 2026-12-01)',
+                        value: legal.last_updated,
+                        placeholder: 'YYYY-MM-DD',
+                      },
+                    ]),
+                    // Beside the date line, not on top of it.
+                    'data-cms-corner': 'side',
+                  }
                 : {})}
             >
               <Editable path={`${base}.updated_label`}>{legal.updated_label}</Editable> {updated ?? 'not set'}
@@ -82,7 +86,8 @@ export async function LegalPage({
         }
       />
       <div className={cn(SITE_WIDE, 'pb-16 md:pb-28')}>
-        <div className="max-w-[720px]" {...(editing ? cmsRich(`${base}.content`, legal.content, fallbackTitle.toLowerCase()) : {})}>
+        {/* In the editor, room above the first line for the "Edit" pill. */}
+        <div className={cn('max-w-[720px]', editing && 'pt-12')} {...(editing ? cmsRich(`${base}.content`, legal.content, fallbackTitle.toLowerCase()) : {})}>
           {blocks.length > 0 ? (
             <div>
               {blocks.map((block, index) => (
