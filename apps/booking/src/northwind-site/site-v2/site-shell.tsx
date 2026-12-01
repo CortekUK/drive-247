@@ -32,6 +32,7 @@ import { SITE_EDGE } from '@nw/site-v2/kit';
 import { QuickBookTrigger } from '@nw/site-v2/quick-book/quick-book-dialog';
 import type { PageSections } from '@nw/lib/cms/types';
 import { Editable, cmsItem, cmsLink, cmsList } from '@nw/lib/cms/editable';
+import { useTrackVisits } from '@nw/lib/analytics/use-track-visits';
 import { DEFAULT_SITE_NAV, NEW_LINK, cleanLinks, isBlogLink, type SiteNavContent } from '@nw/lib/cms/site-chrome';
 import { cn } from '@nw/lib/utils';
 import { sanitizeNextPath, withNext } from '@/app/(northwind)/northwind-site/(auth)/_components/next-path';
@@ -82,6 +83,9 @@ export function SiteV2Shell({
 }) {
   const { tenant } = useTenant();
   const brandVars = brandHslVars(tenant?.primary_color);
+  const { status: customerStatus } = useCustomer();
+  // Counts visits for the portal's Website dashboard; never while editing.
+  useTrackVisits(customerStatus === 'loading' ? null : customerStatus === 'authenticated', editing);
 
   // Dialogs and popovers portal to <body>, outside `.pv2`: give <body> the
   // same tokens, font and brand colour while the site is mounted.
