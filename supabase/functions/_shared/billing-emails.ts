@@ -2,7 +2,7 @@
 // feat-005 D13 — Drive247's own billing emails to a rental company, as one set
 // (brief O4): one layout (renderDrive247Email), one sender, one place.
 //
-//   trialEnding      Stripe's customer.subscription.trial_will_end (3 days before)
+//   (trial ending is feat-010's, sent by customer-management-run)
 //   cardFailed       each invoice.payment_failed; firmer from the 3rd attempt; the
 //                    last one (no further retry) says access stops and when
 //   cancellationApproved   super admin approved a cancellation request
@@ -106,37 +106,6 @@ export async function sendCardFailedEmail(supabase: any, tenantId: string, invoi
     }, supabase);
   } catch (e) {
     console.error("[billing-emails] card failed email not sent:", (e as Error)?.message ?? e);
-  }
-}
-
-/** Trial ending: Stripe tells us 3 days before. */
-// deno-lint-ignore no-explicit-any
-export async function sendTrialEndingEmail(supabase: any, tenantId: string, subscription: any, amountCents: number | null): Promise<void> {
-  try {
-    const { to, company, portalUrl } = await recipientAndName(supabase, tenantId);
-    if (!to) return;
-    const ends = day(subscription.trial_end);
-    const amount = amountCents != null ? money(amountCents, subscription.currency) : null;
-    const html = renderDrive247Email({
-      preheader: `Your free trial ends ${ends}.`,
-      eyebrow: "Free trial",
-      title: `Your free trial ends ${ends}`,
-      intro: [
-        `Your 14-day free trial of Drive247 for ${escapeHtml(company)} ends on <strong>${escapeHtml(ends)}</strong>.`,
-        amount
-          ? `Your card will then be charged <strong>${escapeHtml(amount)}</strong>, and every month after that. Nothing to do if that's what you want.`
-          : `Your card will then be charged for your plan, and every month after that. Nothing to do if that's what you want.`,
-      ],
-      cta: { label: "Review my plan", href: portalUrl },
-      note: `Want to change plan or ask something first? Reply to this email or write to ${SUPPORT_EMAIL}.`,
-    });
-    await sendResendEmail({
-      ...DRIVE247_SENDER, to, subject: `Your Drive247 free trial ends ${ends}`, html, tenantId,
-      idempotencyKey: `billing-trial-ending-${subscription.id}-${subscription.trial_end}`,
-      source: "subscription-webhook", notificationKey: "billing_trial_ending",
-    }, supabase);
-  } catch (e) {
-    console.error("[billing-emails] trial ending email not sent:", (e as Error)?.message ?? e);
   }
 }
 
