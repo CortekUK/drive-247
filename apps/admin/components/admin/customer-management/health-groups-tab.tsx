@@ -97,6 +97,8 @@ export function HealthGroupsTab() {
   const [trial, setTrial] = useState<TrialRow[]>([]);
   const [calls, setCalls] = useState<Map<string, string | null>>(new Map());
   const [activity, setActivity] = useState<Activity>(new Map());
+  // feat-018 (Bryan's item 3): renters the vehicle finder sent each company in the last 30 days.
+  const [finderClicks, setFinderClicks] = useState<Map<string, number>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -105,12 +107,16 @@ export function HealthGroupsTab() {
     setError(null);
     try {
       const db = supabase as any;
-      const [grouped, signups, callRows, events] = await Promise.all([
+      const [grouped, signups, callRows, events, clicks] = await Promise.all([
         loadGroupedTenants(),
         db.rpc('admin_signups'),
         db.from('tenant_onboarding_calls').select('tenant_id, call_booked_at, call_scheduled_for, call_cancelled_at'),
         db.from('tenant_activity_events').select('tenant_id, event, occurred_at'),
+        db.from('finder_clicks').select('tenant_id').gte('clicked_at', new Date(Date.now() - 30 * 86_400_000).toISOString()),
       ]);
+      const fc = new Map<string, number>();
+      for (const c of (clicks.data ?? []) as { tenant_id: string }[]) fc.set(c.tenant_id, (fc.get(c.tenant_id) ?? 0) + 1);
+      setFinderClicks(fc);
       if (signups.error) throw new Error(signups.error.message);
       setRows(grouped.filter((r) => r.tenant.tenant_type !== 'test' && r.tenant.status === 'active'));
       setTrial((signups.data ?? []) as TrialRow[]);
@@ -194,10 +200,10 @@ export function HealthGroupsTab() {
                     <Table>
                       <TableHeader><TableRow>
                         <TableHead>Company</TableHead><TableHead>Health</TableHead><TableHead>Last rental</TableHead>
-                        <TableHead>Gaps between rentals</TableHead><TableHead>Last login</TableHead><TableHead className="text-right">30 / 60 / 90 days</TableHead>
+                        <TableHead>Gaps between rentals</TableHead><TableHead>Last login</TableHead><TableHead className="text-right">30 / 60 / 90 days</TableHead><TableHead className="text-right">Sent by the finder (30d)</TableHead>
                       </TableRow></TableHeader>
                       <TableBody>
-                        {operational.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">No fully operational companies yet.</TableCell></TableRow>}
+                        {operational.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">No fully operational companies yet.</TableCell></TableRow>}
                         {operational.map((r) => (
                           <TableRow key={r.tenant.id}>
                             <TableCell>{companyCell(r)}</TableCell>
@@ -206,6 +212,7 @@ export function HealthGroupsTab() {
                             <TableCell className="text-xs">{r.grouped.longestGapDays === null ? '—' : `longest ${r.grouped.longestGapDays}d${r.grouped.averageGapDays !== null ? ` · average ${r.grouped.averageGapDays}d` : ''}`}</TableCell>
                             <TableCell className={cn(!r.grouped.checks.login && 'text-destructive')}>{ago(r.grouped.daysSinceLastLogin, 90)}</TableCell>
                             <TableCell className="text-right tabular-nums">{r.grouped.rentals30} / {r.grouped.rentals60} / {r.grouped.rentals90}</TableCell>
+                            <TableCell className="text-right tabular-nums">{finderClicks.get(r.tenant.id) ?? 0}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
