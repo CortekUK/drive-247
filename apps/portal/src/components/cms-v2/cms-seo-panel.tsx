@@ -35,6 +35,20 @@ import { getSiteV2BaseUrl } from "@/lib/site-v2-url";
 
 const sb = supabase as any;
 
+/** Each website page's own title when its SEO title is blank (the booking site's route files). */
+const LIVE_PAGE_TITLES: Record<string, string> = {
+  about: "About",
+  fleet: "Fleet and Pricing",
+  reviews: "Reviews",
+  promotions: "Promotions",
+  contact: "Contact",
+  blog: "Blog",
+  privacy: "Privacy Policy",
+  terms: "Terms & Conditions",
+};
+/** What the website says under its title when no description is set anywhere. */
+const SITE_DEFAULT_DESCRIPTION = "Premium car rentals with exceptional service";
+
 /** Google cuts titles near 60 characters and descriptions near 160. */
 const TITLE_MAX = 60;
 const DESCRIPTION_MAX = 160;
@@ -199,11 +213,13 @@ function PageSeoForm({
 
   const siteName = branding?.app_name || tenant?.company_name || "Your site";
   const home = slug === "home";
+  // The title each website page uses when this one is blank (booking's route files), so the preview matches Google.
+  const routeTitle = LIVE_PAGE_TITLES[slug] ?? pageName;
   // What Google will show, after the site's own fallbacks (see booking's lib/cms/metadata.ts).
   const shownTitle = home
     ? form.title.trim() || branding?.meta_title || siteName
-    : `${form.title.trim() || pageName} · ${siteName}`;
-  const shownDescription = form.description.trim() || branding?.meta_description || "";
+    : `${form.title.trim() || routeTitle} · ${siteName}`;
+  const shownDescription = form.description.trim() || branding?.meta_description || SITE_DEFAULT_DESCRIPTION;
   const shareTitle = form.og_title.trim() || shownTitle;
   const shareDescription = form.og_description.trim() || shownDescription;
   const shareImage = form.og_image.trim() || branding?.og_image_url || "";
@@ -236,13 +252,13 @@ function PageSeoForm({
           label="Title"
           count={form.title.length}
           max={TITLE_MAX}
-          hint={home ? `Blank uses your site title.` : `Blank uses "${pageName}". Your site name is added after it.`}
+          hint={home ? `Blank uses your site title.` : `Blank uses "${routeTitle}". Your site name is added after it.`}
         >
           <input
             className={inputCls}
             disabled={readOnly}
             value={form.title}
-            placeholder={home ? siteName : pageName}
+            placeholder={home ? siteName : routeTitle}
             onChange={(e) => set("title", e.target.value)}
             onBlur={() => save("title", form.title)}
           />

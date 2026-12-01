@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 
+import { DEFAULT_SITE_LOGO } from "./defaults";
 import { loadSection, resolveTenant } from "./server";
 import type { CmsPageSlug } from "./types";
 
@@ -20,6 +22,42 @@ import type { CmsPageSlug } from "./types";
  * The root layout's `generateMetadata` still supplies the `%s · Tenant Name`
  * template, so a page only has to return its own half.
  */
+/** Where each CMS page lives on the site, for its canonical link. */
+const PAGE_PATH: Partial<Record<CmsPageSlug, string>> = {
+  home: "/",
+  about: "/about",
+  fleet: "/fleet",
+  reviews: "/reviews",
+  promotions: "/promotions",
+  contact: "/contact",
+  blog: "/blog",
+  privacy: "/privacy",
+  terms: "/terms",
+};
+
+/** This page's full address on the tenant's own domain, so Google treats one address as the real one. */
+export async function canonicalUrl(path: string): Promise<string | undefined> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  if (!host) return undefined;
+  const proto = h.get("x-forwarded-proto") ?? (host.includes("localhost") ? "http" : "https");
+  return `${proto}://${host}${path}`;
+}
+
+/**
+ * The picture for a shared link when the page has none of its own: the
+ * site-wide one, then the home page's, then the logo. Without it most pages
+ * shared to WhatsApp or Facebook showed no picture at all.
+ */
+export async function fallbackShareImage(siteWide: string | null | undefined): Promise<string> {
+  if (siteWide?.trim()) return siteWide.trim();
+  const [homeSeo, logo] = await Promise.all([
+    loadSection("home", "seo", { og_image: "" }),
+    loadSection("site-settings", "logo", DEFAULT_SITE_LOGO),
+  ]);
+  return homeSeo.og_image?.trim() || logo.logo_url?.trim() || "";
+}
+
 export async function pageMetadata(
   slug: CmsPageSlug,
   fallbackTitle: string,
@@ -47,7 +85,9 @@ export async function pageMetadata(
   const shareDescription = seo.og_description.trim() || description;
   // Next replaces the layout's whole `openGraph` with a page's, so the
   // site-wide picture has to be carried down here or it would be lost.
-  const shareImage = seo.og_image.trim() || tenant?.og_image_url?.trim() || "";
+  const shareImage = seo.og_image.trim() || (await fallbackShareImage(tenant?.og_image_url));
+  const path = PAGE_PATH[slug];
+  const canonical = path ? await canonicalUrl(path) : undefined;
 
   /* An empty title must be OMITTED, not returned as "". The home page passes no
      fallback — its title is the tenant's name, resolved once in the root layout
@@ -57,6 +97,7 @@ export async function pageMetadata(
     ...(description ? { description } : {}),
     ...(keywords.length > 0 ? { keywords } : {}),
     ...(seo.no_index === true ? { robots: { index: false, follow: true } } : {}),
+    ...(canonical ? { alternates: { canonical } } : {}),
     ...(shareTitle || shareDescription || shareImage
       ? {
           openGraph: {

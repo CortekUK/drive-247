@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
+import { canonicalUrl, fallbackShareImage } from "@nw/lib/cms/metadata";
 import { isEditMode, loadBlogEnabled, loadBlogPost, loadSection } from "@nw/lib/cms/server";
 import { BLOG_COPY, BlogArticleV2 } from "@nw/site-v2/blog/blog-v2";
 import { HomeCta } from "@nw/site-v2/sections/home-cta";
@@ -11,11 +12,29 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const post = await loadBlogPost(slug);
   if (!post) return {};
+  const title = post.metaTitle?.trim() || post.title;
+  const description = post.metaDescription?.trim() || post.excerpt || undefined;
+  // The post's cover photo is the picture on a shared link.
+  const image = post.featuredImageUrl?.trim() || (await fallbackShareImage(null));
+  const canonical = await canonicalUrl(`/blog/${post.slug}`);
   return {
-    title: post.metaTitle?.trim() || post.title,
-    description: post.metaDescription?.trim() || post.excerpt || undefined,
+    title,
+    description,
     /* The operator's own "hide from search" switch on the post. */
     robots: post.noindex ? { index: false, follow: false } : undefined,
+    ...(canonical ? { alternates: { canonical } } : {}),
+    openGraph: {
+      type: "article",
+      title,
+      ...(description ? { description } : {}),
+      ...(image ? { images: [{ url: image }] } : {}),
+    },
+    twitter: {
+      card: image ? "summary_large_image" : "summary",
+      title,
+      ...(description ? { description } : {}),
+      ...(image ? { images: [image] } : {}),
+    },
   };
 }
 
