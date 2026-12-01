@@ -74,6 +74,10 @@ export function ReceiptDialogV2({
   const money = (c: number) => formatMoney(c, invoice.currency);
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : money(c));
   const period = `${formatBillDate(invoice.period_start) ?? "—"} – ${formatBillDate(invoice.period_end) ?? "—"}`;
+  // feat-005 (found live 1 Dec): $50 back on a $244.30 bill was stamped "REFUNDED".
+  const refundedCents = (invoice as { amount_refunded?: number | null }).amount_refunded ?? 0;
+  const partlyRefunded = status === "refunded" && refundedCents > 0 && refundedCents < (invoice.amount_paid ?? 0);
+  const stampLabel = partlyRefunded ? "Partly refunded" : BILLING_STATUS_LABEL[status];
   const stampTone =
     status === "paid"
       ? "border-green-600/60 text-green-700 dark:text-green-300"
@@ -184,12 +188,18 @@ export function ReceiptDialogV2({
               </div>
             )}
 
+            {refundedCents > 0 && (
+              <div className="mt-2 flex items-baseline justify-between gap-4 text-sm">
+                <span className="min-w-0">Refunded</span>
+                <span className="shrink-0 tabular-nums">−{money(refundedCents)}</span>
+              </div>
+            )}
             {/* The stamp — the one thing on a paper receipt you read first. */}
             <div className="mt-6 flex justify-center">
               <span
                 className={`-rotate-6 rounded-md border-2 px-4 py-1 font-sans text-sm font-bold uppercase tracking-[0.25em] opacity-80 ${stampTone}`}
               >
-                {BILLING_STATUS_LABEL[status]}
+                {stampLabel}
               </span>
             </div>
 
