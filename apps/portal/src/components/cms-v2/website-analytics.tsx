@@ -300,7 +300,14 @@ export function WebsiteAnalytics() {
                   tickFormatter={(d) => format(new Date(d), days <= 7 ? "EEE" : "d MMM")}
                   dy={6}
                 />
-                <YAxis tickLine={false} axisLine={false} width={48} tick={{ fontSize: 11, fill: "var(--pv-ink-3)" }} />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  allowDecimals={false}
+                  domain={[0, (max: number) => Math.max(2, max)]}
+                  width={48}
+                  tick={{ fontSize: 11, fill: "var(--pv-ink-3)" }}
+                />
                 <Tooltip
                   cursor={{ stroke: "var(--pv-line-2)", strokeWidth: 1 }}
                   content={({ active, payload }) => {
@@ -368,7 +375,7 @@ export function WebsiteAnalytics() {
                       }}
                     />
                   </div>
-                  {prev !== null && prev > 0 && s.value <= prev && (
+                  {prev !== null && prev > 0 && s.value > 0 && s.value <= prev && (
                     <p className="mt-1 text-[11px] tabular-nums text-[var(--pv-ink-3)]">
                       {((s.value / prev) * 100).toFixed(0)}% of the step before
                     </p>
@@ -377,6 +384,13 @@ export function WebsiteAnalytics() {
               );
             })}
           </ol>
+          {/* Bookings can outnumber counted visits: made before counting began, or on another phone or computer. */}
+          {data.funnel[data.funnel.length - 1].value > data.funnel[0].value && (
+            <p className="mt-4 rounded-xl bg-[var(--pv-wash)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--pv-ink-3)]">
+              More bookings than visits: some came from visits before we started counting, or from a customer who
+              looked on one device and booked on another.
+            </p>
+          )}
         </Panel>
       </div>
 
@@ -396,8 +410,9 @@ export function WebsiteAnalytics() {
                 v: bestBar && bestBar.bookings > 0 ? `${bestBar.bookings} on ${bestBar.short}` : "-",
               },
               {
-                k: days > 30 ? "Average a week" : "Average a day",
-                v: (totals.bookings / Math.max(1, bookingBars.length)).toFixed(1),
+                // A small site books a few times a week, so longer periods read better per week than per day.
+                k: days <= 7 ? "Average a day" : "Average a week",
+                v: (days <= 7 ? totals.bookings / 7 : totals.bookings / (days / 7)).toFixed(1),
               },
               {
                 k: "Last period",
