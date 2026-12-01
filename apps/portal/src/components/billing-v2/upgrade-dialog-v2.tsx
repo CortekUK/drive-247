@@ -466,6 +466,15 @@ function Review({
         },
       });
       if (error) throw error;
+      // feat-005 D9: a downgrade is booked for the end of the paid period;
+      // nothing changes today and nothing is charged or credited.
+      if (data?.scheduled) {
+        const when = data.effectiveAt ? new Date(data.effectiveAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : "the end of this period";
+        toast.success(`You'll move to ${data.planName ?? to.name} on ${when}`, { description: "You keep your current plan until then. Nothing is charged or credited today." });
+        setSending(false);
+        onDone();
+        return;
+      }
       // feat-005: with an add-on on the bill, Stripe's own page can't be used;
       // the server changed the plan line itself. Record it, as the return does.
       if (data?.applied) {

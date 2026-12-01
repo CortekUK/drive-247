@@ -339,6 +339,69 @@ Deno.serve(async (req) => {
     // trial and charges the new plan in full today, and moves the billing date.
     // A trial company keeps its trial: the plan line is swapped, nothing is
     // charged, and the first bill (at trial end) is the new plan's price.
+    // feat-005 D9 (found live 1 Dec, F29): a downgrade switched at once and put
+    // a credit on the account. Ghulam: it takes effect at the END of the period
+    // already paid for, with no credit. A subscription schedule keeps the
+    // current plan, its add-ons and every discount until the period ends, then
+    // moves to the lower plan with the same add-ons and discounts. Nothing is
+    // charged or credited today. (In the free trial the plan is simply swapped
+    // for free, below.)
+    const currentAmount = Number(item.price.unit_amount ?? 0);
+    if (sub.status !== "trialing" && target.amountCents < currentAmount) {
+      if (typeof body.promoCode === "string" && body.promoCode.trim()) {
+        return errorResponse("A code can't be added to a downgrade. Ask us and we'll add it to your next bill.", 409);
+      }
+      // A schedule already on the subscription (an earlier downgrade): replace it.
+      if (sub.schedule) {
+        const existing = typeof sub.schedule === "string" ? sub.schedule : (sub.schedule as { id: string }).id;
+        try { await stripe.subscriptionSchedules.release(existing); } catch { /* already released */ }
+      }
+      // The plan row the new phase points at, so Billing names the plan right.
+      let planRowId = target.planRowId;
+      if (!planRowId) {
+        const { data: row } = await supabase.from("subscription_plans").insert({
+          tenant_id: tenantId, name: target.name, description: target.description, features: target.features,
+          amount: target.amountCents, currency: target.currency, interval: target.interval,
+          stripe_price_id: target.priceId, stripe_product_id: target.productId, stripe_account: account,
+          trial_days: 0, is_active: true, sort_order: 0,
+        }).select("id").single();
+        planRowId = row?.id ?? null;
+      }
+      const fresh = await stripe.subscriptions.retrieve(sub.id, { expand: ["discounts"] });
+      const schedule = await stripe.subscriptionSchedules.create({ from_subscription: sub.id });
+      const now = schedule.phases[0];
+      const itemsNow = (fresh.items?.data ?? []).map((i: { price: { id: string }; quantity?: number }) => ({ price: i.price.id, quantity: i.quantity ?? 1 }));
+      const itemsNext = (fresh.items?.data ?? []).map((i: { id: string; price: { id: string }; quantity?: number }) => ({
+        price: i.id === item.id ? target.priceId : i.price.id,
+        quantity: i.quantity ?? 1,
+      }));
+      const discounts = discountRefsOf(fresh as never).map((r) => ({ discount: r.discountId }));
+      const periodEnd = now.end_date;
+      await stripe.subscriptionSchedules.update(schedule.id, {
+        end_behavior: "release",
+        proration_behavior: "none",
+        phases: [
+          { items: itemsNow, discounts, start_date: now.start_date, end_date: periodEnd, metadata: fresh.metadata ?? {} },
+          {
+            items: itemsNext,
+            discounts,
+            iterations: 1,
+            proration_behavior: "none",
+            metadata: { ...(fresh.metadata ?? {}), ...(planRowId ? { plan_id: planRowId } : {}), plan_name: target.name },
+          },
+        ],
+      } as never);
+      console.log(`${LOG} downgrade scheduled for tenant ${tenantId}: ${currentPriceId} → ${target.priceId} at ${new Date(periodEnd * 1000).toISOString()}`);
+      return jsonResponse({ scheduled: true, effectiveAt: new Date(periodEnd * 1000).toISOString(), planName: target.name });
+    }
+
+    // An upgrade (or a move back to the same plan) while a downgrade is booked:
+    // the booking is dropped first, so the end-of-period switch never undoes it.
+    if (action === "session" && sub.schedule) {
+      const existing = typeof sub.schedule === "string" ? sub.schedule : (sub.schedule as { id: string }).id;
+      try { await stripe.subscriptionSchedules.release(existing); } catch { /* already released */ }
+    }
+
     if (sub.status === "trialing") {
       if (typeof body.promoCode === "string" && body.promoCode.trim()) {
         return errorResponse("A code can't be added while changing plan in your free trial. Change plan first, then ask us to add the code.", 409);
