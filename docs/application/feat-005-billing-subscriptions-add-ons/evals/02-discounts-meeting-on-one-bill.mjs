@@ -137,7 +137,7 @@ statement("02.9", "A plan change with a promotion code keeps the referral reward
   });
   const token = await signIn(LOGINS.admin);
 
-  const s = await fn("change-subscription-plan-v2", { tenantId: t.id, action: "session", planKey: "scale", promoCode: promo.code, returnUrl: "https://example.invalid/back" }, { as: token });
+  const s = await fn("change-subscription-plan-v2", { tenantId: t.id, action: "session", planKey: "scale_2", promoCode: promo.code, returnUrl: "https://example.invalid/back" }, { as: token });
   equal(s.status, 200, `session (${JSON.stringify(s.data).slice(0, 200)})`);
   const parked = await stripe(`subscriptions/${sub.id}`, { "expand[]": "discounts" }, "GET");
   equal(parked.metadata?.d247_pending_plan_promo, promo.id, "the code is parked, not sent to the page");
@@ -145,7 +145,7 @@ statement("02.9", "A plan change with a promotion code keeps the referral reward
 
   // What Stripe's confirm page does now: the price, and no discount list.
   await stripe(`subscriptions/${sub.id}`, { items: [{ id: sub.items.data[0].id, price: parked.metadata.d247_pending_plan_price }], proration_behavior: "none" });
-  const c = await fn("change-subscription-plan-v2", { tenantId: t.id, action: "confirm", planKey: "scale" }, { as: token });
+  const c = await fn("change-subscription-plan-v2", { tenantId: t.id, action: "confirm", planKey: "scale_2" }, { as: token });
   equal([c.status, c.data?.changed, c.data?.promoAdded], [200, true, true], `confirm (${JSON.stringify(c.data).slice(0, 200)})`);
 
   const after = await stripe(`subscriptions/${sub.id}`, { "expand[]": "discounts" }, "GET");
