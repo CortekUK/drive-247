@@ -2,9 +2,9 @@ import { FleetBrowser } from "@nw/site-v2/fleet/fleet-browser";
 import type { FleetSeed, FleetVehicle } from "@nw/components/fleet/fleet-vehicle";
 import { formatMoney } from "@nw/components/fleet/format";
 import { DEFAULT_RENTAL_RATES } from "@nw/lib/cms/defaults";
-import { loadSection } from "@nw/lib/cms/server";
+import { isEditMode, loadSection } from "@nw/lib/cms/server";
 import type { RentalRateCard } from "@nw/lib/cms/types";
-import { Editable, cmsSection } from "@nw/lib/cms/editable";
+import { Editable, cmsHide, cmsSection } from "@nw/lib/cms/editable";
 import { cn } from "@nw/lib/utils";
 import { DailyRateArt, MonthlyRateArt, WeeklyRateArt } from "@nw/site-v2/illustrations/page-scenes";
 import { SITE_WIDE } from "@nw/site-v2/kit";
@@ -21,10 +21,26 @@ type FleetPricingSectionProps = {
  * filter rail and the grid (`FleetBrowser`, where the client boundary
  * starts), the page's whole width. Every car is the home page's card.
  */
-export function FleetCarsSection({ seed = null }: FleetPricingSectionProps) {
+/** The operator's arrangement of the fleet page: their order and the cars kept off it. */
+const FLEET_CARS = { car_order: [] as string[], hidden_cars: [] as string[] };
+
+export async function FleetCarsSection({ seed = null }: FleetPricingSectionProps) {
+  const [layout, editing] = await Promise.all([loadSection("fleet", "fleet_cars", FLEET_CARS), isEditMode()]);
   return (
-    <section id="fleet" aria-label="Our cars" className={cn(SITE_WIDE, "scroll-mt-24 pt-8 md:pt-10")}>
-      <FleetBrowser seed={seed} />
+    <section
+      id="fleet"
+      aria-label="Our cars"
+      {...cmsSection("fleet.fleet_cars", "Cars")}
+      className={cn(SITE_WIDE, "scroll-mt-24 pt-8 md:pt-10")}
+    >
+      <FleetBrowser
+        seed={seed}
+        editing={editing}
+        layout={{
+          car_order: Array.isArray(layout.car_order) ? layout.car_order : [],
+          hidden_cars: Array.isArray(layout.hidden_cars) ? layout.hidden_cars : [],
+        }}
+      />
     </section>
   );
 }
@@ -50,8 +66,18 @@ const PERIOD: Record<Period, { label: string; days: number; unit: string; rent: 
  * The heading and each step's name are the operator's (`fleet / rental_rates`,
  * same editor paths as v1); a period no car is offered for is left out.
  */
+const RATES_COPY = {
+  hidden: false,
+  intro: "Rent by the day, the week or the month. The longer you keep a car, the less each day costs.",
+  daily_note: "Any number of days",
+};
+
 export async function FleetPricingSection({ seed = null }: FleetPricingSectionProps) {
-  const rates = await loadSection("fleet", "rental_rates", DEFAULT_RENTAL_RATES);
+  const [rates, editing] = await Promise.all([
+    loadSection("fleet", "rental_rates", { ...DEFAULT_RENTAL_RATES, ...RATES_COPY }),
+    isEditMode(),
+  ]);
+  if (rates.hidden && !editing) return null;
   const cars = seed?.vehicles ?? [];
   const currency = seed?.currencyCode ?? null;
 
@@ -69,7 +95,7 @@ export async function FleetPricingSection({ seed = null }: FleetPricingSectionPr
         .filter((saving) => saving > 0);
       const best = savings.length > 0 ? Math.round(Math.max(...savings) * 100) : 0;
       const card: RentalRateCard = rates[key];
-      return { key, lowest, perDay: lowest / days, best, title: card.title.trim() };
+      return { key, lowest, perDay: lowest / days, best, title: card.title.trim() || PERIOD[key].label };
     })
     .filter((step): step is NonNullable<typeof step> => step !== null);
 
@@ -78,6 +104,7 @@ export async function FleetPricingSection({ seed = null }: FleetPricingSectionPr
   return (
     <section
       {...cmsSection("fleet.rental_rates", "Rates")}
+      {...cmsHide("fleet.rental_rates.hidden", !!rates.hidden)}
       aria-labelledby="fleet-rates-title"
       className={cn(SITE_WIDE, "pt-10 md:pt-14")}
     >
@@ -87,7 +114,7 @@ export async function FleetPricingSection({ seed = null }: FleetPricingSectionPr
             <Editable path="fleet.rental_rates.section_title">{rates.section_title}</Editable>
           </h2>
           <p className="mt-1.5 text-[14px] leading-relaxed text-pv-muted-on-tint">
-            Rent by the day, the week or the month. The longer you keep a car, the less each day costs.
+            <Editable path="fleet.rental_rates.intro">{rates.intro}</Editable>
           </p>
         </div>
 
@@ -101,7 +128,7 @@ export async function FleetPricingSection({ seed = null }: FleetPricingSectionPr
                 </span>
                 <span className="min-w-0">
                   <span className="block text-[13px] font-semibold uppercase tracking-[0.08em] text-pv-muted-fg">
-                    {title ? <Editable path={`fleet.rental_rates.${key}.title`}>{title}</Editable> : PERIOD[key].label}
+                    <Editable path={`fleet.rental_rates.${key}.title`}>{title}</Editable>
                   </span>
                   <span className="mt-1 block whitespace-nowrap text-[15px] text-pv-muted-fg">
                     from{" "}
@@ -109,7 +136,9 @@ export async function FleetPricingSection({ seed = null }: FleetPricingSectionPr
                     {PERIOD[key].unit}
                   </span>
                   {key === "daily" ? (
-                    <span className="mt-0.5 block text-[13px] text-pv-muted-fg">Any number of days</span>
+                    <span className="mt-0.5 block text-[13px] text-pv-muted-fg">
+                      <Editable path="fleet.rental_rates.daily_note">{rates.daily_note}</Editable>
+                    </span>
                   ) : (
                     <span className="mt-0.5 block text-[13px] text-pv-muted-fg">
                       about {formatMoney(Math.round(perDay), currency)} a day

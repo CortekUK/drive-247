@@ -10,6 +10,7 @@ import type { FleetSeed } from '@nw/components/fleet/fleet-vehicle';
 import { PvDialogContent } from '@nw/portal-v2/dialog';
 import { CARD, EmptyState } from '@nw/site-v2/kit';
 import { VehicleCard } from '@nw/site-v2/sections/vehicle-card';
+import { cmsCar, cmsCars } from '@nw/lib/cms/editable';
 import { cn } from '@nw/lib/utils';
 
 import { ActiveFilterChips } from './active-filter-chips';
@@ -17,7 +18,7 @@ import { FleetFilterPanel } from './fleet-filter-panel';
 import { FleetGridSkeleton, FleetListSkeleton } from './fleet-skeletons';
 import { FleetToolbar } from './fleet-toolbar';
 import { TripIntentBanner } from './trip-intent-banner';
-import { useFleetBrowser } from './use-fleet-browser';
+import { useFleetBrowser, type FleetLayout } from './use-fleet-browser';
 
 const PAGE_SIZE = 12;
 import { VehicleListRow } from './vehicle-list-row';
@@ -28,6 +29,9 @@ interface FleetBrowserProps {
    * the client query lands — so server HTML and hydration match.
    */
   seed?: FleetSeed | null;
+  /** The operator's car order and hidden cars (`fleet / fleet_cars`). */
+  layout?: FleetLayout;
+  editing?: boolean;
 }
 
 /**
@@ -36,8 +40,11 @@ interface FleetBrowserProps {
  * toolbar, then cards or divided rows. On phones the rail becomes a v2 DIALOG
  * with the "Show N" confirm pinned at its foot. All state is `useFleetBrowser`.
  */
-export function FleetBrowser({ seed = null }: FleetBrowserProps) {
-  const fleet = useFleetBrowser(seed);
+export function FleetBrowser({ seed = null, layout, editing = false }: FleetBrowserProps) {
+  const fleet = useFleetBrowser(seed, layout, editing);
+  const hidden = new Set(layout?.hidden_cars ?? []);
+  // The move and hide handles follow the operator's own order, so they show only under "Recommended".
+  const arranging = editing && fleet.sort === 'recommended';
 
   // A page of cars at a time, so a big fleet does not turn the page into an
   // endless scroll before the footer. 12 fills three or four columns evenly.
@@ -190,17 +197,26 @@ export function FleetBrowser({ seed = null }: FleetBrowserProps) {
             ))}
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1680px]:grid-cols-4 lg:gap-5">
+          <div
+            {...(arranging ? cmsCars('fleet.fleet_cars', fleet.results.map((vehicle) => vehicle.id), layout?.hidden_cars ?? []) : {})}
+            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1680px]:grid-cols-4 lg:gap-5"
+          >
             {shown.map((vehicle) => (
-              <VehicleCard
-                compact
+              <div
                 key={vehicle.id}
-                vehicle={vehicle}
-                currencyCode={fleet.currencyCode}
-                distanceUnit={fleet.distanceUnit}
-                period={fleet.period}
-                tripIntent={fleet.tripIntent}
-              />
+                {...(arranging ? cmsCar(vehicle.id) : {})}
+                {...(editing && hidden.has(vehicle.id) ? { 'data-cms-hidden': 'true' } : {})}
+                className="grid"
+              >
+                <VehicleCard
+                  compact
+                  vehicle={vehicle}
+                  currencyCode={fleet.currencyCode}
+                  distanceUnit={fleet.distanceUnit}
+                  period={fleet.period}
+                  tripIntent={fleet.tripIntent}
+                />
+              </div>
             ))}
           </div>
         )}
