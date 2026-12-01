@@ -343,7 +343,7 @@ async function subscribe(ctx: OperatorContext, body: Any, deps: IntegrationBilli
   // 3. Not already on, and whether the free month still applies.
   const { data: prior, error: priorError } = await db
     .from('tenant_integration_subscriptions_v2')
-    .select('id, status, stripe_subscription_id, first_bill_at, canceled_at')
+    .select('id, status, stripe_subscription_id, first_bill_at, canceled_at, first_month_free')
     .eq('tenant_id', ctx.tenant.id)
     .eq('integration_key', info.key);
   if (priorError) return isMissingTable(priorError) ? NOT_SET_UP : fail(500, 'Your subscriptions could not be loaded. Try again.');
@@ -370,9 +370,12 @@ async function subscribe(ctx: OperatorContext, body: Any, deps: IntegrationBilli
   if (rows.some((r) => r.status === 'active' || r.status === 'pending')) {
     return fail(409, `You are already subscribed to ${info.name}.`, 'already_subscribed');
   }
-  // "First" means the first time it was ever on a bill.
+  // "First" means once per company and add-on, ever (feat-005 S9, found 1 Dec):
+  // a free month already given counts even if it was removed before its first
+  // bill, or a company could subscribe, remove and resubscribe for free months.
   const firstMonthFree =
-    entry.first_month_free === true && !rows.some((r) => r.status === 'canceled' && wasOnABill(r, deps.now()));
+    entry.first_month_free === true &&
+    !rows.some((r) => r.first_month_free === true || (r.status === 'canceled' && wasOnABill(r, deps.now())));
 
   let mode: StripeMode;
   try {

@@ -153,6 +153,8 @@ export function useIntegrationSubscriptions(): {
     const onLivePlan = !Array.isArray(liveIds) || liveIds.includes(row.stripe_subscription_id);
     if (live && onLivePlan) byKey[row.integration_key] = row;
     if ((row.status === 'canceled' || (live && !onLivePlan)) && wasOnABill(row)) everBilled.add(row.integration_key);
+    // feat-005 S9: a free month already given is used up, billed or not (mirrors integration-billing core.ts).
+    if (row.first_month_free === true) everBilled.add(row.integration_key);
   }
   return { byKey, everBilled, isLoading: enabled && query.isLoading };
 }
