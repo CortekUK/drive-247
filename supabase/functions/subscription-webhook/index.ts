@@ -931,6 +931,29 @@ async function handleSubscriptionUpdated(
     ...(account === "uae" ? { stripe_account: "uae" } : {}),
   };
 
+  // feat-005 (found live 1 Dec): a plan change records the new plan in the
+  // subscription's metadata (change-subscription-plan-v2 `confirm`), and this
+  // handler never copied it, so the row kept the old plan and Billing the old
+  // price. Sync plan_id / plan_name, and the amount of the PLAN line (not an
+  // add-on, not a metered charge).
+  const metaPlanId: string | null = fullSub?.metadata?.plan_id || null;
+  if (metaPlanId) {
+    let planName: string | null = fullSub.metadata?.plan_name || null;
+    if (!planName) {
+      const { data: plan } = await supabase.from("subscription_plans").select("name").eq("id", metaPlanId).maybeSingle();
+      planName = plan?.name || null;
+    }
+    const planItem = (fullSub.items?.data ?? []).find((i: any) => {
+      const product = typeof i?.price?.product === "string" ? i.price.product : i?.price?.product?.id;
+      return !String(product ?? "").startsWith("d247_integration_") && i?.price?.recurring?.usage_type !== "metered";
+    });
+    Object.assign(patch, {
+      plan_id: metaPlanId,
+      ...(planName ? { plan_name: planName } : {}),
+      ...(planItem?.price?.unit_amount != null ? { amount: planItem.price.unit_amount } : {}),
+    });
+  }
+
   // Belt and braces on top of reading fullSub: never move a row OUT of a
   // terminal state. Nothing legitimately un-cancels a subscription — Stripe
   // issues a new subscription id for that — so any event trying to is stale.
