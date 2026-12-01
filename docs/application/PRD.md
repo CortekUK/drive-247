@@ -15,6 +15,7 @@ feature's folder.
 | 003 | Driver verification, part 1 | Being built | Staff press Verify on a customer, the customer checks their licence and face on their phone, and premium record checks go on the next bill. |
 | 004 | Onboarding call with Bryan, and his Call Calendar | Being built | A new company books, moves and cancels its free call with Bryan inside the portal, and Bryan runs all his calls from super admin. |
 | 009 | Companies by stage: customer health in three groups | Being built | Super admin shows each company as fully operational, incomplete or on trial with a six-item checklist, an at-risk list, and an email to the team for every new signup. |
+| 010 | Trial-ending reminder | Being built | A company on its free trial is emailed 3, 2 and 1 days before its first payment, with the date, plan, price and how to change plan or cancel. |
 
 ## feat-001 · Account creation and the account
 
@@ -537,3 +538,27 @@ Site published · at least one car · Stripe connected · Bonzah form sent · a 
 ### What it does not do
 
 It does not change the 0–100 score, contact anyone by itself, or count test companies.
+
+## feat-010 · Trial-ending reminder
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-010-trial-ending-reminder` · **From:** Bryan's document, item 8
+
+### In one line
+
+A company on its free trial is emailed 3, 2 and 1 days before its first payment, with the date, the plan, the price, and how to change plan or cancel.
+
+### Why we have it
+
+The signup card step promises "We'll email you 3 days before your trial ends". Until now trials got the payment reminder ("left to pay your subscription"), which does not say the trial is ending or how to change plan or cancel, and Bryan was sending some of these by hand.
+
+### What happens
+
+1. **Three days before the trial ends** the owner gets "Your Drive247 free trial ends in 3 days" from support@drive-247.com: the end date, the plan, the price, that the card is charged automatically that day, and a link to Subscription in their portal to change plan or cancel. Replies reach Bryan.
+2. **Two days and one day before**, the same email again with the days left. A company that signs up with less than three days of trial gets only the latest one.
+3. **A paying company** keeps getting the payment reminder, never the trial email.
+4. **The team** sees the trial emails in Customer Management → Automation, and can edit their words there.
+
+### What it does not do
+
+It does not change when anyone is charged, and does not email companies on a paused or cancelled subscription.
+

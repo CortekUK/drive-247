@@ -495,6 +495,10 @@ const SEND_IF_TEXT: Record<StepSendIf, string> = {
     'Only sent while the company has not submitted the Bonzah form (a rejected form counts as not submitted). First on the day set below, then again every "Repeat every" days, until the form is sent. This checks the form only, not whether Bonzah is connected. Only for companies that sign up from now on.',
   stripe_connected:
     'Sent once, within about 30 seconds of the company connecting Stripe — new and existing companies alike. Companies that had already connected Stripe when this email was added are not sent it.',
+  on_trial:
+    'Only sent while the company is on its free trial: the trial-ending reminder, counted back from the trial end date. Companies past their trial get the payment reminders instead.',
+  not_on_trial:
+    'Only sent once the company is past its free trial: the payment reminder, counted back from the next payment date. Companies on a trial get the trial-ending reminders instead.',
   bonzah_active:
     'Sent once, within about 30 seconds of Bonzah going live for the company (switched on, credentials saved, live mode) — new and existing companies alike. Submitting the form is earlier and does not trigger it. Companies already live on Bonzah when this email was added are not sent it.',
 };
