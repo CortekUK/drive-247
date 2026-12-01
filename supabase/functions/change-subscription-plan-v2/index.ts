@@ -179,7 +179,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const tenantId = typeof body.tenantId === "string" ? body.tenantId : "";
-    const action = body.action === "confirm" ? "confirm" : "session";
+    const action = body.action === "confirm" ? "confirm" : body.action === "preview" ? "preview" : "session";
     if (!tenantId) return errorResponse("tenantId is required");
 
     const access = await authorizeTenantAccess(supabase, user.id, tenantId);
@@ -221,6 +221,37 @@ Deno.serve(async (req) => {
 
     const target = await resolveTarget(supabase, stripe, tenantId, account, mode, body.planKey, body.planId);
     if ("error" in target) return errorResponse(target.error, target.status);
+
+    // feat-005 F55: what Stripe itself would charge for this change, so the
+    // portal's "Today" and "From your next bill" are Stripe's numbers, with
+    // every discount on the subscription (signup code, stay offer, referral
+    // reward), not a full-price estimate. Read only: nothing changes.
+    if (action === "preview") {
+      const swap = [{ id: item.id, price: target.priceId, quantity: item.quantity ?? 1 }];
+      const inTrial = sub.status === "trialing";
+      let todayCents = 0;
+      if (!inTrial) {
+        const now = await stripe.invoices.retrieveUpcoming({
+          subscription: sub.id,
+          subscription_items: swap,
+          subscription_proration_behavior: "always_invoice",
+          subscription_proration_date: Math.floor(Date.now() / 1000),
+        } as never);
+        // With always_invoice the preview IS the bill Stripe raises today, discounts included.
+        todayCents = Math.max(0, (now as { total: number }).total ?? 0);
+      }
+      const next = await stripe.invoices.retrieveUpcoming({
+        subscription: sub.id,
+        subscription_items: swap,
+        subscription_proration_behavior: "none",
+      } as never);
+      return jsonResponse({
+        todayCents,
+        nextBillCents: (next as { total: number }).total,
+        nextBillAt: (next as { next_payment_attempt?: number | null; period_end?: number }).next_payment_attempt ?? (next as { period_end?: number }).period_end ?? null,
+        trial: inTrial,
+      });
+    }
 
     // ── after the return: record the change, if it happened ───────────────
     if (action === "confirm") {

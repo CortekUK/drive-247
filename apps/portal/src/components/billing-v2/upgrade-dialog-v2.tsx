@@ -132,7 +132,13 @@ export function UpgradeDialogV2({
   });
   const plans: PlatformPlan[] = useMemo(() => {
     const own = (tenantPlans ?? []).filter((p) => p.is_active);
-    if (own.length >= 2) {
+    // feat-005 (found locally 1 Dec): a plan change saves the new site plan as
+    // a row of the operator's own, so after one change "own" held Starter and
+    // Growth and hid Scale for good. Own plans that are only copies of the
+    // site plans are not a custom price list: show the site list.
+    const siteNames = new Set((sitePlans ?? []).map((p) => p.name.toLowerCase()));
+    const onlyCopiesOfSitePlans = own.length > 0 && siteNames.size > 0 && own.every((p) => siteNames.has(String(p.name).toLowerCase()));
+    if (own.length >= 2 && !onlyCopiesOfSitePlans) {
       return own.map((p) => ({
         id: p.id,
         name: p.name,
@@ -369,6 +375,22 @@ function Review({
   const { isTrialing: inTrial } = useTenantSubscription();
   const referralsForTrail = useReferrals().data;
   const retentionForTrail = useRetentionOffer(false).data ?? null;
+  // feat-005 F55: Stripe's own figures for this change (every discount on the
+  // bill included). The local estimate shows only until they arrive.
+  const { tenant: previewTenant } = useTenant();
+  const isSitePlanForPreview = !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(to.id);
+  const stripePreview = useQuery({
+    queryKey: ["plan-change-preview", previewTenant?.id, to.id],
+    enabled: !!previewTenant?.id && !sample && !readOnly,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("change-subscription-plan-v2", {
+        body: { tenantId: previewTenant!.id, action: "preview", ...(isSitePlanForPreview ? { planKey: to.id } : { planId: to.id }) },
+      });
+      if (error || typeof data?.todayCents !== "number") return null;
+      return data as { todayCents: number; nextBillCents: number; trial: boolean };
+    },
+  }).data ?? null;
   const money = (c: number) => formatMoney(c, to.currency || currency);
   const p = prorate(from.amountCents, to.amountCents, periodStart, periodEnd);
   const nextBill = formatBillDate(periodEnd);
@@ -409,11 +431,11 @@ function Review({
   const promoToday = offer && !p.downgrade ? offCents(p.dueNowCents, offer.discountType === "percent" ? offer : null) : 0;
   // feat-005 S2: in the free trial nothing is charged for a plan change; the
   // trial carries on and the first bill is the new plan (the server does the same).
-  const dueToday = inTrial ? 0 : Math.max(0, p.dueNowCents - promoToday);
+  const dueToday = inTrial ? 0 : stripePreview ? Math.max(0, stripePreview.todayCents - promoToday) : Math.max(0, p.dueNowCents - promoToday);
   // feat-005 F22: the next bill on the new plan keeps the discounts already
   // running (signup code, stay offer, referral reward), worked out the same way
   // as Billing's price; a code typed here comes on top.
-  const runningNext = buildPriceTrail(to.amountCents, referralsForTrail, [], retentionForTrail).todayCents;
+  const runningNext = stripePreview?.nextBillCents ?? buildPriceTrail(to.amountCents, referralsForTrail, [], retentionForTrail).todayCents;
   const monthlyOff = to.amountCents - runningNext + offCents(runningNext, offer);
   const monthly = to.amountCents - monthlyOff;
 
@@ -514,9 +536,13 @@ function Review({
           ) : (
             <>
               <p className="mt-1 text-sm text-muted-foreground">
-                For the {p.daysLeft} day{p.daysLeft === 1 ? "" : "s"} left in this billing period (of {p.periodDays}).
+                {stripePreview ? "For the rest of this billing period, as Stripe will charge it." : <>For the {p.daysLeft} day{p.daysLeft === 1 ? "" : "s"} left in this billing period (of {p.periodDays}).</>}
               </p>
               <div className="mt-4 rounded-xl bg-muted/40 px-4 py-1">
+                {stripePreview ? (
+                  <Row label={`${to.name} for the rest of this period`} sub="With the discounts on your bill, as Stripe charges it" value={money(stripePreview.todayCents)} />
+                ) : (
+                  <>
                 <Row
                   label={`${to.name} for ${p.daysLeft} days`}
                   sub={`${money(to.amountCents)} × ${p.daysLeft}/${p.periodDays}`}
@@ -528,6 +554,8 @@ function Review({
                   value={`−${money(p.creditCents)}`}
                   tone="credit"
                 />
+                  </>
+                )}
                 {promoToday > 0 && offer && (
                   <Row label={`Code ${offer.displayCode}`} sub={offer.discountText} value={`−${money(promoToday)}`} tone="credit" />
                 )}
