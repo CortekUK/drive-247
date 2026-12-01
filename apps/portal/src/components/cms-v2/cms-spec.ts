@@ -676,14 +676,6 @@ export const PAGES: PageSpec[] = [
           { key: "button_text", label: "Button", type: "text" },
         ],
       },
-      {
-        key: "terms",
-        title: "Terms",
-        fields: [
-          { key: "title", label: "Heading", type: "text", fallback: "Terms & conditions" },
-          { key: "terms", label: "Terms", type: "lines", noun: "term" },
-        ],
-      },
       seo("Offers"),
     ],
   },

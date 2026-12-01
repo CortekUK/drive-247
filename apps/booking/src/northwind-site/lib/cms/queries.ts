@@ -292,7 +292,7 @@ export interface SitePromoCode {
   validUntil: string;
   /** "On rentals of 14 days or more": a discount that applies by itself, with no code to type. */
   automatic: string;
-  /** "Starts 16th December 2026" for a code whose first day is still ahead; "" once it can be used. Visitors never see these. */
+  /** "Starts 16th December 2026" for a code whose first day is still ahead; "" once it can be used. The site shows it as coming soon, without its code. */
   startsOn: string;
 }
 

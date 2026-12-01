@@ -1,6 +1,6 @@
 import { CalendarClock, Timer } from 'lucide-react-nw';
 
-import { Editable, cmsAction, cmsGhost, cmsHide, cmsItem, cmsList, cmsSection } from '@nw/lib/cms/editable';
+import { Editable, cmsAction, cmsHide, cmsItem, cmsList, cmsSection } from '@nw/lib/cms/editable';
 import { isEditMode, loadSection, loadSitePromoCodes } from '@nw/lib/cms/server';
 import { cn } from '@nw/lib/utils';
 import { CARD, SiteHeading } from '@nw/site-v2/kit';
@@ -13,6 +13,7 @@ export const PROMO_CODES = {
   automatic_label: 'Comes off by itself on rentals of',
   copy: 'Copy',
   copied: 'Copied',
+  coming_soon: 'Coming soon',
 };
 
 /**
@@ -26,8 +27,8 @@ export async function PromoCodesSection() {
     loadSection('promotions', 'promo_codes', PROMO_CODES),
     isEditMode(),
   ]);
-  // A code whose first day is still ahead shows in the editor only, faded, with its start date.
-  const codes = editing ? all : all.filter((promo) => !promo.startsOn);
+  // Codes customers can use now come first; one still ahead shows as coming soon, without its code.
+  const codes = [...all.filter((promo) => !promo.startsOn), ...all.filter((promo) => promo.startsOn)];
   if (!editing && (copy.hidden || codes.length === 0)) return null;
 
   return (
@@ -59,7 +60,6 @@ export async function PromoCodesSection() {
           <li
             key={promo.id}
             {...(editing ? cmsItem(promo.id) : {})}
-            {...cmsGhost(editing && promo.startsOn !== '', `Visitors see this code from its first day. ${promo.startsOn}.`)}
             className={cn(CARD, 'flex flex-col gap-3 p-5')}
           >
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -67,12 +67,22 @@ export async function PromoCodesSection() {
               {promo.name ? <p className="truncate text-[14px] font-medium text-pv-muted-fg">{promo.name}</p> : null}
             </div>
             {promo.startsOn ? (
-              <p className="flex items-center gap-1.5 text-[13px] font-medium text-pv-primary">
-                <CalendarClock aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
-                {promo.startsOn}. Not on your website until then.
-              </p>
-            ) : null}
-            <PromoCodeCopy code={promo.code} copyLabel={copy.copy} copiedLabel={copy.copied} />
+              <>
+                <span className="w-fit rounded-full bg-pv-tint px-3 py-1 text-[12.5px] font-semibold text-pv-primary">
+                  <Editable path="promotions.promo_codes.coming_soon">{copy.coming_soon}</Editable>
+                </span>
+                {/* The code stays hidden until its first day, so nobody copies one checkout would refuse. */}
+                <p className="flex h-[52px] items-center gap-2 rounded-xl border border-dashed border-pv-border px-4 text-[14px] font-medium text-pv-fg">
+                  <CalendarClock aria-hidden className="size-4 shrink-0 text-pv-primary" strokeWidth={1.75} />
+                  {promo.startsOn}
+                </p>
+                {editing ? (
+                  <p className="text-[12px] italic text-pv-muted-fg">Code {promo.code} shows to visitors from that day.</p>
+                ) : null}
+              </>
+            ) : (
+              <PromoCodeCopy code={promo.code} copyLabel={copy.copy} copiedLabel={copy.copied} />
+            )}
             {promo.automatic ? (
               <p className="flex items-center gap-1.5 text-[13px] text-pv-muted-fg">
                 <Timer aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
