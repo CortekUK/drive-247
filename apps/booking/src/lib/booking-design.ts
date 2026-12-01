@@ -69,6 +69,8 @@ export const V2_ONLY_SEGMENTS: readonly string[] = [
   'about',
   'blog',
   'booking',
+  // feat-013: local pages (city, zip, airport) — /car-rental/<slug>.
+  'car-rental',
   'contact',
   'fleet',
   'forgot-password',

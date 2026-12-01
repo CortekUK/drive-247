@@ -3,7 +3,7 @@ import { Mail, MapPin, Phone } from 'lucide-react-nw';
 
 import { loadFleetSeed } from '@nw/components/fleet/fleet-seed';
 import { DEFAULT_SITE_SOCIAL } from '@nw/lib/cms/defaults';
-import { getTenantSlug, loadBlogEnabled, loadSection, loadSiteContact } from '@nw/lib/cms/server';
+import { getTenantSlug, loadBlogEnabled, loadLocalPages, loadSection, loadSiteContact } from '@nw/lib/cms/server';
 import { socialLinks } from '@nw/lib/cms/social';
 import { FOOTER_LINKS } from '@nw/lib/constants';
 import { cn } from '@nw/lib/utils';
@@ -33,13 +33,14 @@ const HEADING = 'text-[14px] font-bold text-white';
 
 export async function SiteV2Footer({ tenantName }: { tenantName: string | null }) {
   const slug = await getTenantSlug();
-  const [contact, social, fleet, blogEnabled] = await Promise.all([
+  const [contact, social, fleet, blogEnabled, localPages] = await Promise.all([
     // Site settings > Contact, with the company's own details (Settings >
     // General) filling what it leaves blank.
     loadSiteContact(),
     loadSection('site-settings', 'social', DEFAULT_SITE_SOCIAL),
     slug ? loadFleetSeed(slug) : Promise.resolve(null),
     loadBlogEnabled(),
+    loadLocalPages(),
   ]);
 
   const vehicles = (fleet?.vehicles ?? []).slice(0, FOOTER_VEHICLES);
@@ -99,6 +100,22 @@ export async function SiteV2Footer({ tenantName }: { tenantName: string | null }
               </ul>
             </div>
           ))}
+
+          {/* feat-013 (Bryan's item 2): the operator's local pages, so renters and Google find them. */}
+          {localPages.length > 0 ? (
+            <div className="space-y-3">
+              <h3 className={HEADING}>Areas we serve</h3>
+              <ul className="space-y-2.5">
+                {localPages.slice(0, 8).map((p) => (
+                  <li key={p.slug} className="min-w-0">
+                    <Link href={`/car-rental/${p.slug}`} className={cn(LINK, 'truncate')}>
+                      {p.kind === 'airport' ? p.name : `Car rental in ${p.name}`}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           {vehicles.length > 0 ? (
             <div className="space-y-3">

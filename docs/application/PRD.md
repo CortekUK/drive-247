@@ -18,6 +18,7 @@ feature's folder.
 | 010 | Trial-ending reminder | Being built | A company on its free trial is emailed 3, 2 and 1 days before its first payment, with the date, plan, price and how to change plan or cancel. |
 | 011 | Portal activity | Being built | Each company's milestones (first login, first car, site published, Stripe, Bonzah, first booking) are recorded and shown to the team. |
 | 012 | Exit offer on every signup step and the website | Being built | The one-time 20% leave offer also shows on the steps before the card and, in a softer form, on the website's pages, once per visitor, tracked by page. |
+| 013 | Booking-site SEO | Being built | Each car's page gets its own search fields (automatic or written), operators make local pages for the places they serve, and the site carries structured data and a full sitemap. |
 
 ## feat-001 · Account creation and the account
 
@@ -594,4 +595,29 @@ The one-time "20% off your first 3 months" offer, until now only on the card ste
 2. **A visitor is about to leave a website page** (on a laptop, after a few seconds). A softer box says "Start your free trial" with 20% off your first 3 months; "Start my free trial" opens the signup with the code applied.
 3. **Nobody sees it twice**, whichever page they saw it on, and it never shows to someone who already has a code, is signed in, or during a campaign such as Black Friday.
 4. **The team sees where it works**: every shown, taken and dismissed offer records the page.
+
+## feat-013 · Booking-site SEO
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-013-booking-seo` · **From:** Bryan's document, item 2 · v2 sites only
+
+### In one line
+
+Operators get found on Google: every car's page has its own title, description and keywords, they can make a page for each city, zip code or airport they serve, and every booking site carries structured data and a full sitemap.
+
+### Why we have it
+
+Operators keep asking why they get no bookings, and many do not know how to do SEO. Local pages and properly set-up car pages are what show up when renters search locally ("Toyota Corolla rental in Philadelphia", "car rental Tampa airport").
+
+### What happens
+
+1. **Every car already has good search text.** Its page is titled from its year, make, model, city and price, for example "2022 Toyota Corolla rental in Philadelphia, PA | Northwind Rentals", without the operator doing anything.
+2. **The operator can change it** in the car's Listing tab, under Search (Google), with a preview of how it shows on Google, or press "Fill in automatically" to start from the automatic text.
+3. **The operator adds a local page** in Website → Settings → Local pages: they pick City, Zip code or Airport, type the place, and press "Draft from my details". The draft is written from their own cars, prices, pickup places, delivery and age rule, so it is unique to them. They edit it and switch it live.
+4. **A page that is too alike** another of theirs (only the city swapped) is flagged, because Google ranks those pages lower.
+5. **Renters find the page** at /car-rental/tampa: the operator's text, their cars with prices, and a button to book. It is linked from the site's footer under "Areas we serve".
+6. **Google understands the site**: each car page and local page describes itself in structured data, and the sitemap lists every page, car and local page, on the operator's own domain when they have one.
+
+### What it does not do
+
+It does not buy ads, submit the site to Google for the operator, or change the original (v1) booking sites.
 
