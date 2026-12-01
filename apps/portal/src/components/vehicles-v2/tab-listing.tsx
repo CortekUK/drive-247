@@ -23,6 +23,7 @@
  * decide it, each with a way straight to the tab that owns it.
  */
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CircleCheck, ChevronRight } from "lucide-react";
 import {
@@ -55,6 +56,7 @@ export function ListingTab<K extends string>({
   durations,
   allowance,
   extras,
+  children,
 }: {
   live: boolean;
   /** Everything standing between this car and a customer seeing it. */
@@ -76,6 +78,8 @@ export function ListingTab<K extends string>({
   durations: string;
   allowance: string;
   extras: string;
+  /** feat-013: the car's search fields, under what the customer sees. */
+  children?: ReactNode;
 }) {
   const fmt = useFmt();
   const hard = blockers.filter((b) => b.severity === "hard");
@@ -202,6 +206,7 @@ export function ListingTab<K extends string>({
           above and never shown on the site.
         </Aside>
       )}
+      {children}
     </Panel>
   );
 }
