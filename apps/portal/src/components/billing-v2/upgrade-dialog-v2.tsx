@@ -380,7 +380,7 @@ function Review({
   // bill included). The local estimate shows only until they arrive.
   const { tenant: previewTenant } = useTenant();
   const isSitePlanForPreview = !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(to.id);
-  const stripePreview = useQuery({
+  const previewQuery = useQuery({
     queryKey: ["plan-change-preview", previewTenant?.id, to.id],
     enabled: !!previewTenant?.id && !sample && !readOnly,
     staleTime: 60_000,
@@ -391,7 +391,11 @@ function Review({
       if (error || typeof data?.todayCents !== "number") return null;
       return data as { todayCents: number; nextBillCents: number; trial: boolean };
     },
-  }).data ?? null;
+  });
+  const stripePreview = previewQuery.data ?? null;
+  // feat-005 (found on ray2): until Stripe answers, show no figure rather than an
+  // estimate that then jumps (it took ~8s: $116.00 became $81.00).
+  const previewPending = previewQuery.isLoading && !sample && !readOnly;
   const money = (c: number) => formatMoney(c, to.currency || currency);
   const p = prorate(from.amountCents, to.amountCents, periodStart, periodEnd);
   const nextBill = formatBillDate(periodEnd);
@@ -534,7 +538,7 @@ function Review({
         {/* ── today ──────────────────────────────────────────────────── */}
         <section>
           <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Today</p>
-          <p className="mt-1 text-4xl font-bold tracking-tighter">{money(dueToday)}</p>
+          <p className="mt-1 text-4xl font-bold tracking-tighter">{previewPending ? <span className="animate-pulse text-muted-foreground">…</span> : money(dueToday)}</p>
           {inTrial ? (
             <p className="mt-1 text-sm text-muted-foreground">
               Nothing to pay now. Your free trial carries on, and your first bill{nextBill ? ` on ${nextBill}` : ""} is {to.name}.
@@ -546,9 +550,9 @@ function Review({
           ) : (
             <>
               <p className="mt-1 text-sm text-muted-foreground">
-                {stripePreview ? "For the rest of this billing period, as Stripe will charge it." : <>For the {p.daysLeft} day{p.daysLeft === 1 ? "" : "s"} left in this billing period (of {p.periodDays}).</>}
+                {previewPending ? "Working out what Stripe will charge…" : stripePreview ? "For the rest of this billing period, as Stripe will charge it." : <>For the {p.daysLeft} day{p.daysLeft === 1 ? "" : "s"} left in this billing period (of {p.periodDays}).</>}
               </p>
-              <div className="mt-4 rounded-xl bg-muted/40 px-4 py-1">
+              {!previewPending && <div className="mt-4 rounded-xl bg-muted/40 px-4 py-1">
                 {stripePreview ? (
                   <Row label={`${to.name} for the rest of this period`} sub="With the discounts on your bill, as Stripe charges it" value={money(stripePreview.todayCents)} />
                 ) : (
@@ -570,7 +574,7 @@ function Review({
                   <Row label={`Code ${offer.displayCode}`} sub={offer.discountText} value={`−${money(promoToday)}`} tone="credit" />
                 )}
                 <Row label="Due today" value={money(dueToday)} strong />
-              </div>
+              </div>}
             </>
           )}
         </section>
@@ -579,7 +583,7 @@ function Review({
         <section>
           <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">From your next bill{nextBill ? `, ${nextBill}` : ""}</p>
           <div className="mt-1 flex items-baseline gap-2">
-            <p className="text-4xl font-bold tracking-tighter">{money(monthly)}</p>
+            <p className="text-4xl font-bold tracking-tighter">{previewPending ? <span className="animate-pulse text-muted-foreground">…</span> : money(monthly)}</p>
             <span className="text-sm text-muted-foreground">/month</span>
             {monthlyOff > 0 && <span className="text-sm text-muted-foreground line-through">{money(to.amountCents)}</span>}
           </div>
@@ -652,7 +656,7 @@ function Review({
                   : "You'll confirm and pay on Stripe's secure page."}
           </span>
         </div>
-        <Button onClick={request} disabled={readOnly || sending} className="h-9 shrink-0 rounded-xl px-5">
+        <Button onClick={request} disabled={readOnly || sending || previewPending} className="h-9 shrink-0 rounded-xl px-5">
           {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : p.downgrade ? "Continue to switch" : "Continue to payment"}
         </Button>
       </div>
@@ -783,7 +787,7 @@ function DemoCheckout({
         <DialogTitle className="mt-8 text-sm font-medium text-muted-foreground">
           {verb} to {to.name}
         </DialogTitle>
-        <p className="mt-1 text-4xl font-bold tracking-tighter">{money(dueToday)}</p>
+        <p className="mt-1 text-4xl font-bold tracking-tighter">{previewPending ? <span className="animate-pulse text-muted-foreground">…</span> : money(dueToday)}</p>
         <DialogDescription className="mt-1">
           {proration.downgrade ? `Nothing today · ${money(monthly)}/month from ${nextBill}` : `due today · then ${money(monthly)}/month from ${nextBill}`}
         </DialogDescription>
