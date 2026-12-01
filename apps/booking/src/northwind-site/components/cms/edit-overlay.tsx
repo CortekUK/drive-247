@@ -458,8 +458,13 @@ export function CmsEditOverlay() {
       // Pills pinned to the top of a tall section stay below the site's sticky header.
       const header = document.querySelector<HTMLElement>("header.sticky, header.fixed");
       const inset = Math.max(8, (header?.getBoundingClientRect().bottom ?? 0) + 8);
+      // Frames and pills never reach past the screen's sides, so the editor never scrolls sideways
+      // (a carousel's off-screen cars, a pill beside the last footer column on a phone).
+      const vw = document.documentElement.clientWidth;
       for (const handle of handles) {
-        const rect = handle.el.getBoundingClientRect();
+        const full = handle.el.getBoundingClientRect();
+        const clipLeft = Math.max(0, full.left);
+        const rect = { top: full.top, height: full.height, left: clipLeft, width: Math.max(0, Math.min(vw, full.right) - clipLeft) };
         const { frame, group } = handle;
         // Document coordinates: the layer has no positioned ancestor.
         frame.style.top = `${rect.top + window.scrollY}px`;
@@ -491,6 +496,12 @@ export function CmsEditOverlay() {
               : Math.max(8, rect.width - width - 8);
           group.style.top = `${top}px`;
           group.style.left = `${left}px`;
+        }
+        const groupWidth = group.offsetWidth || 120;
+        const maxLeft = vw - rect.left - groupWidth - 4;
+        if ((parseFloat(group.style.left) || 0) > maxLeft) {
+          if (handle.corner === "side") group.style.top = `${rect.height + 4}px`;
+          group.style.left = `${Math.max(4 - rect.left, Math.min(maxLeft, handle.corner === "side" ? 0 : maxLeft))}px`;
         }
       }
     };
