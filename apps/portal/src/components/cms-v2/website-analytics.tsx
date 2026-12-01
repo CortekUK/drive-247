@@ -13,7 +13,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { format } from "date-fns";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, LabelList, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { cn } from "@/lib/utils";
 import { Eyebrow, MagnitudeBar, Spark } from "@/components/dashboard-v2/home/ui";
@@ -156,18 +156,25 @@ export function WebsiteAnalytics() {
         date: d.date,
         bookings: d.bookings,
         label: format(new Date(d.date), "EEE d MMM"),
+        short: format(new Date(d.date), "d MMM"),
       }));
-    const weeks: { date: string; bookings: number; label: string }[] = [];
+    const weeks: { date: string; bookings: number; label: string; short: string }[] = [];
     for (let i = 0; i < data.days.length; i += 7) {
       const chunk = data.days.slice(i, i + 7);
       weeks.push({
         date: chunk[0].date,
         bookings: chunk.reduce((a, d) => a + d.bookings, 0),
         label: `Week of ${format(new Date(chunk[0].date), "d MMM")}`,
+        short: `week of ${format(new Date(chunk[0].date), "d MMM")}`,
       });
     }
     return weeks;
   }, [data, days]);
+  // The first bar with the most bookings, for "Best day".
+  const bestBar = bookingBars.reduce<(typeof bookingBars)[number] | null>(
+    (best, b) => (!best || b.bookings > best.bookings ? b : best),
+    null
+  );
 
   if (isLoading || !data) {
     return (
@@ -379,44 +386,103 @@ export function WebsiteAnalytics() {
           title="Bookings from the site"
           delay={240}
           className="lg:col-span-2"
-          aside={<span className="text-[11.5px] tabular-nums text-[var(--pv-ink-3)]">{num(totals.bookings)} total</span>}
         >
-          <div className="min-h-[190px] flex-1 text-[var(--pv-accent)]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={bookingBars}
-                margin={{ top: 6, right: 0, bottom: 0, left: -12 }}
-                barCategoryGap={days <= 7 ? "28%" : "18%"}
-              >
-                <CartesianGrid vertical={false} stroke="var(--pv-line)" />
-                <XAxis dataKey="date" hide />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  allowDecimals={false}
-                  width={40}
-                  tick={{ fontSize: 11, fill: "var(--pv-ink-3)" }}
-                />
-                <Tooltip
-                  cursor={{ fill: "var(--pv-wash)" }}
-                  content={({ active, payload }) => {
-                    if (!active || !payload?.length) return null;
-                    const p = payload[0].payload as {
-                      label: string;
-                      bookings: number;
-                    };
-                    return (
-                      <TipShell label={p.label}>
-                        <p className="mt-1 text-[17px] font-semibold tabular-nums text-[var(--pv-ink)]">{p.bookings}</p>
-                        <p className="text-[11.5px] text-[var(--pv-ink-3)]">{p.bookings === 1 ? "booking" : "bookings"}</p>
-                      </TipShell>
-                    );
-                  }}
-                />
-                <Bar dataKey="bookings" fill="currentColor" radius={[4, 4, 0, 0]} animationDuration={500} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {/* The numbers an owner asks first: how many, the best day, a normal day, and against last time. */}
+          <dl className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              { k: "Bookings", v: num(totals.bookings) },
+              {
+                k: days > 30 ? "Best week" : "Best day",
+                v: bestBar && bestBar.bookings > 0 ? `${bestBar.bookings} on ${bestBar.short}` : "-",
+              },
+              {
+                k: days > 30 ? "Average a week" : "Average a day",
+                v: (totals.bookings / Math.max(1, bookingBars.length)).toFixed(1),
+              },
+              {
+                k: "Last period",
+                v:
+                  previous.bookings === 0 && totals.bookings === 0
+                    ? "-"
+                    : `${num(previous.bookings)} (${totals.bookings >= previous.bookings ? "+" : ""}${totals.bookings - previous.bookings})`,
+              },
+            ].map((s) => (
+              <div key={s.k} className="rounded-xl bg-[var(--pv-wash)] px-3 py-2.5">
+                <dt className="text-[11px] text-[var(--pv-ink-3)]">{s.k}</dt>
+                <dd className="mt-0.5 text-[15px] font-semibold tabular-nums text-[var(--pv-ink)]">{s.v}</dd>
+              </div>
+            ))}
+          </dl>
+          {totals.bookings === 0 ? (
+            <Empty>No bookings from the website in this period yet.</Empty>
+          ) : (
+            <div className="min-h-[200px] flex-1 text-[var(--pv-accent)]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={bookingBars}
+                  margin={{ top: 18, right: 0, bottom: 0, left: -12 }}
+                  barCategoryGap={days <= 7 ? "28%" : "18%"}
+                >
+                  <defs>
+                    <linearGradient id="booking-bar" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="currentColor" stopOpacity={1} />
+                      <stop offset="100%" stopColor="currentColor" stopOpacity={0.55} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid vertical={false} stroke="var(--pv-line)" />
+                  <XAxis
+                    dataKey="date"
+                    tickLine={false}
+                    axisLine={false}
+                    interval={days > 30 ? 1 : tickEvery}
+                    tick={{ fontSize: 11, fill: "var(--pv-ink-3)" }}
+                    tickFormatter={(d) => format(new Date(d), days <= 7 ? "EEE" : "d MMM")}
+                    dy={6}
+                  />
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    allowDecimals={false}
+                    domain={[0, (max: number) => Math.max(2, max)]}
+                    width={40}
+                    tick={{ fontSize: 11, fill: "var(--pv-ink-3)" }}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "var(--pv-wash)" }}
+                    content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const p = payload[0].payload as {
+                        label: string;
+                        bookings: number;
+                      };
+                      return (
+                        <TipShell label={p.label}>
+                          <p className="mt-1 text-[17px] font-semibold tabular-nums text-[var(--pv-ink)]">{p.bookings}</p>
+                          <p className="text-[11.5px] text-[var(--pv-ink-3)]">{p.bookings === 1 ? "booking" : "bookings"}</p>
+                        </TipShell>
+                      );
+                    }}
+                  />
+                  <Bar
+                    dataKey="bookings"
+                    fill="url(#booking-bar)"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={36}
+                    background={{ fill: "var(--pv-wash)", radius: 6 }}
+                    animationDuration={500}
+                  >
+                    <LabelList
+                      dataKey="bookings"
+                      position="top"
+                      offset={6}
+                      formatter={(v: number) => (v > 0 ? v : "")}
+                      style={{ fontSize: 11, fontWeight: 600, fill: "var(--pv-ink-2)" }}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </Panel>
 
         <Panel title="Where visitors come from" delay={320}>
