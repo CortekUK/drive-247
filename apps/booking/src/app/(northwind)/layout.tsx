@@ -1,3 +1,4 @@
+import { NwBookingPauseGate } from "@/northwind-site/components/nw-booking-pause-gate";
 import type { Metadata } from "next";
 import { DM_Sans } from "next/font/google";
 import { headers } from "next/headers";
@@ -81,7 +82,7 @@ export default async function NorthwindRootLayout({
       </head>
       <body className="font-sans">
         <Providers tenantSlug={tenantSlug}>
-          {children}
+          <NwBookingPauseGate>{children}</NwBookingPauseGate>
           {editMode && <CmsEditOverlay />}
         </Providers>
       </body>
