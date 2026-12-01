@@ -19,6 +19,7 @@ import {
   billsAroundPause,
   checkPause,
   localYmd,
+  nextBillOnOrAfter,
   parseYmd,
   PAUSE_BLOCKED_LAST_DAYS,
   toYmd,
@@ -197,7 +198,16 @@ function PickPause({
               mode="range"
               selected={{ from: start ? ymdToLocal(start) : undefined, to: end ? ymdToLocal(end) : undefined }}
               onSelect={(_range, day) => pickDay(day)}
-              disabled={{ before: today }}
+              // While picking the start, the last days before a bill are greyed out
+              // (the same rule checkPause applies), not refused after the click.
+              disabled={[
+                { before: today },
+                (d: Date) => {
+                  if (start || !knownBill) return false;
+                  const bill = nextBillOnOrAfter(knownBill, interval, d);
+                  return Math.ceil((bill.getTime() - d.getTime()) / 86_400_000) <= PAUSE_BLOCKED_LAST_DAYS;
+                },
+              ]}
               defaultMonth={today}
               numberOfMonths={1}
             />

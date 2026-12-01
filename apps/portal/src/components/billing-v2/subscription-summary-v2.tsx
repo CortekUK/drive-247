@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useSubscriptionPause } from "@/hooks/use-subscription-pause";
+import { useCancellationRequest } from "@/hooks/use-cancellation-request";
 import { billsAroundPause } from "@/lib/subscription-pause";
 
 /**
@@ -256,6 +257,7 @@ export function SubscriptionSummaryV2({
     // reload is the one refresh that reaches every copy of it.
     setTimeout(() => window.location.reload(), 1200);
   };
+  const { pending: cancelPending } = useCancellationRequest();
   const per = interval === "year" ? "year" : "month";
   const billLine = endsAt
     ? `Access ends ${formatBillDate(endsAt)}`
@@ -329,12 +331,19 @@ export function SubscriptionSummaryV2({
               )}
             </p>
           )}
+          {/* A cancellation request waiting for the team: said here, not only when Cancel is clicked again. */}
+          {!endsAt && cancelPending?.created_at && (
+            <p className="mt-2 text-sm font-medium text-amber-700 dark:text-amber-300">
+              Cancellation requested on {formatBillDate(cancelPending.created_at)}. Our team will be in touch; nothing changes until then.
+            </p>
+          )}
         </AutoSkeleton>
       </div>
 
       <RecentPaymentsV2
         invoices={invoices}
-        upcoming={endsAt ? null : { date: upcomingAt, amount: nextTotal, currency: cur }}
+        // While the discounts load, the plan's full price is not the bill: show no amount yet.
+        upcoming={endsAt ? null : { date: upcomingAt, amount: loading ? null : nextTotal, currency: cur }}
         onViewInvoice={onViewInvoice}
         payDisabled={payDisabled}
         onExplainPrice={baseCents != null ? () => setTrailOpen(true) : undefined}

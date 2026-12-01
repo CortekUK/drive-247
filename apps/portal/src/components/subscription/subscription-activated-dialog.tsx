@@ -162,7 +162,7 @@ export function SubscriptionActivatedDialog() {
           {trialing
             ? "We’ll email you before your first payment. "
             : "Your receipt has been emailed to you. "}
-          You can review invoices and payment details any time under Settings &rsaquo; Subscription.
+          You can review invoices and payment details any time on the Billing page.
         </p>
 
         <DialogFooter>

@@ -142,7 +142,15 @@ export function ReceiptDialogV2({
               ) : (
                 <>
                   <div className="flex items-baseline justify-between gap-4">
-                    <span className="min-w-0">Monthly subscription</span>
+                    <span className="min-w-0">
+                      {/* A bill raised by a plan change covers part of a month, not a month. */}
+                      {(invoice as { billing_reason?: string | null }).billing_reason === "subscription_update" ||
+                      ((d) => d > 0 && d < 25 * 86_400_000)(
+                        new Date(invoice.period_end ?? 0).getTime() - new Date(invoice.period_start ?? 0).getTime(),
+                      )
+                        ? "Plan change, rest of the period"
+                        : "Monthly subscription"}
+                    </span>
                     <span className="shrink-0 tabular-nums">{money(invoice.base_amount ?? invoice.amount_due)}</span>
                   </div>
                   {invoice.usage_amount != null && invoice.usage_amount > 0 && (
