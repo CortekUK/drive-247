@@ -34,7 +34,7 @@ import {
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { requireActiveSubscription } from "../_shared/subscription-gate.ts";
-import { sendAccessStoppedEmail } from "../_shared/billing-emails.ts";
+import { sendAccessStoppedEmail, sendCancellationReminder } from "../_shared/billing-emails.ts";
 
 type Mode = "test" | "live";
 
@@ -600,6 +600,20 @@ Deno.serve(async (req) => {
       }
     } catch (e) {
       console.error("[reconcile] access-stopped emails failed:", (e as Error)?.message ?? e);
+    }
+
+    // feat-005 D11: a cancellation request unanswered for 24 hours reminds the team once.
+    try {
+      const dayAgo = new Date(Date.now() - 24 * 3_600_000).toISOString();
+      const { data: waiting } = await supabase
+        .from("go_live_requests").select("id, tenant_id, created_at")
+        .eq("integration_type", "subscription_cancellation").eq("status", "pending").lte("created_at", dayAgo);
+      for (const w of waiting ?? []) {
+        if (onlyTenantId && w.tenant_id !== onlyTenantId) continue;
+        await sendCancellationReminder(supabase, w);
+      }
+    } catch (e) {
+      console.error("[reconcile] cancellation reminders failed:", (e as Error)?.message ?? e);
     }
   }
   /** How often the card lookup beyond default_payment_method actually helps. */

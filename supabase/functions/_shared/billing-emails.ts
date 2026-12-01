@@ -207,3 +207,44 @@ export async function sendAccessStoppedEmail(supabase: any, tenantId: string, in
     return false;
   }
 }
+
+/** feat-005 D11: a cancellation request nobody has answered within one working
+ *  day (24 hours) reminds the team, once per request. Called hourly. */
+// deno-lint-ignore no-explicit-any
+export async function sendCancellationReminder(supabase: any, request: { id: string; tenant_id: string; created_at: string }): Promise<boolean> {
+  try {
+    const { data: already } = await supabase
+      .from("email_send_log").select("id")
+      .eq("tenant_id", request.tenant_id).eq("notification_key", "billing_cancel_reminder").eq("status", "sent")
+      .gte("created_at", request.created_at).limit(1);
+    if (already && already.length) return false;
+    const { data: settings } = await supabase
+      .from("admin_settings").select("notification_emails")
+      .order("created_at", { ascending: true }).limit(1).maybeSingle();
+    const team: string[] = (settings?.notification_emails ?? []).filter((e: unknown): e is string => typeof e === "string" && e.includes("@"));
+    if (!team.length) return false;
+    const { data: t } = await supabase.from("tenants").select("company_name, slug").eq("id", request.tenant_id).maybeSingle();
+    const company = t?.company_name || t?.slug || "A company";
+    const adminUrl = Deno.env.get("ADMIN_APP_URL") || "https://admin.drive-247.com";
+    const hours = Math.floor((Date.now() - new Date(request.created_at).getTime()) / 3_600_000);
+    const html = renderDrive247Email({
+      preheader: `${company} asked to cancel ${hours} hours ago. Nobody has answered yet.`,
+      eyebrow: "Reminder",
+      title: "A cancellation request is waiting",
+      intro: [
+        `${escapeHtml(company)} asked to cancel their Drive247 subscription <strong>${hours} hours ago</strong>, and nobody has answered yet.`,
+        `We promised them an answer within one working day. Please call them, then approve or reject the request.`,
+      ],
+      cta: { label: "Open the request", href: `${adminUrl}/admin/requests` },
+    });
+    await sendResendEmail({
+      ...DRIVE247_SENDER, to: team, subject: `Reminder: ${company}'s cancellation request is waiting (${hours}h)`, html, tenantId: request.tenant_id,
+      idempotencyKey: `billing-cancel-reminder-${request.id}`,
+      source: "reconcile-subscriptions", notificationKey: "billing_cancel_reminder",
+    }, supabase);
+    return true;
+  } catch (e) {
+    console.error("[billing-emails] cancellation reminder not sent:", (e as Error)?.message ?? e);
+    return false;
+  }
+}
