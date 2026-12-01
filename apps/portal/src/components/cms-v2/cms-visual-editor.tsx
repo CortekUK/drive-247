@@ -168,6 +168,8 @@ export function CmsVisualEditor({
   /** The review or question waiting for "Remove" to be confirmed. */
   const [removing, setRemoving] = useState<string | null>(null);
   const [newPromoOpen, setNewPromoOpen] = useState(false);
+  // The promo code the Edit button on its card opened; null for a new code.
+  const [editPromoId, setEditPromoId] = useState<string | null>(null);
   const [fieldsTarget, setFieldsTarget] = useState<CmsFieldTarget | null>(null);
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   const [seoOpen, setSeoOpen] = useState(false);
@@ -380,6 +382,7 @@ export function CmsVisualEditor({
           const table = msg.table;
           // A promo code is made in the same dialog as Settings, Promo codes.
           if (table === "promocodes") {
+            setEditPromoId(null);
             setNewPromoOpen(true);
             return;
           }
@@ -434,6 +437,12 @@ export function CmsVisualEditor({
             break;
           }
           if (readOnly) return;
+          const promo = /^promo-edit:([0-9a-f-]{36})$/i.exec(String(msg.action ?? ""));
+          if (promo) {
+            setEditPromoId(promo[1]);
+            setNewPromoOpen(true);
+            break;
+          }
           // The blog switch is the same one as Website settings, Show blog. It is live, not a draft.
           if (msg.action === "blog-on" || msg.action === "blog-off") {
             const on = msg.action === "blog-on";
@@ -778,6 +787,7 @@ export function CmsVisualEditor({
         open={newPromoOpen}
         onOpenChange={setNewPromoOpen}
         defaultShowOnSite
+        editId={editPromoId}
         onCreated={() => scheduleRefresh(0)}
       />
 

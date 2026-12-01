@@ -1,6 +1,6 @@
 import { CalendarClock, Timer } from 'lucide-react-nw';
 
-import { Editable, cmsGhost, cmsHide, cmsItem, cmsList, cmsSection } from '@nw/lib/cms/editable';
+import { Editable, cmsAction, cmsGhost, cmsHide, cmsItem, cmsList, cmsSection } from '@nw/lib/cms/editable';
 import { isEditMode, loadSection, loadSitePromoCodes } from '@nw/lib/cms/server';
 import { cn } from '@nw/lib/utils';
 import { CARD, SiteHeading } from '@nw/site-v2/kit';
@@ -88,6 +88,8 @@ export async function PromoCodesSection() {
                 {promo.validUntil}
               </p>
             ) : null}
+            {/* The code, discount and dates are the code's own: they open its form in the portal. */}
+            {editing ? <span {...cmsAction(`promo-edit:${promo.id}`, 'Edit code, discount and dates', 'tl')} className="block h-9 w-56" /> : null}
           </li>
         ))}
       </ul>

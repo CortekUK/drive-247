@@ -640,10 +640,20 @@ export const PAGES: PageSpec[] = [
         key: "feedback_cta",
         title: "Ask for a review",
         fields: [
-          { key: "title", label: "Heading", type: "text" },
-          { key: "description", label: "Description", type: "textarea" },
-          { key: "button_text", label: "Button", type: "text" },
-          { key: "empty_state_message", label: "Before you have reviews", type: "textarea" },
+          { key: "title", label: "Heading", type: "text", fallback: "Rented with us recently?" },
+          {
+            key: "description",
+            label: "Description",
+            type: "textarea",
+            fallback: "We read every review, and they help other drivers decide. It takes a minute.",
+          },
+          { key: "button_text", label: "Button", type: "text", fallback: "Leave a review" },
+          {
+            key: "empty_state_message",
+            label: "Before you have reviews",
+            type: "textarea",
+            fallback: "We only publish reviews from real rentals, so this fills up as customers come back.",
+          },
         ],
       },
       seo("Reviews"),
@@ -656,26 +666,6 @@ export const PAGES: PageSpec[] = [
     name: "Promotions",
     blurb: "Offers and how to claim them. The offers themselves live under Promotions.",
     sections: [
-      {
-        key: "how_it_works",
-        title: "How it works",
-        fields: [
-          { key: "title", label: "Heading", type: "text", fallback: "How it works" },
-          { key: "subtitle", label: "Subheading", type: "textarea" },
-          {
-            key: "steps",
-            label: "Steps",
-            type: "list",
-            noun: "step",
-            item: [
-              { key: "icon", label: "Icon", type: "icon", icons: ICONS_STEPS },
-              { key: "number", label: "No.", type: "text" },
-              { key: "title", label: "Title", type: "text" },
-              { key: "description", label: "Description", type: "textarea" },
-            ],
-          },
-        ],
-      },
       {
         key: "empty_state",
         title: "When nothing is running",

@@ -1,6 +1,9 @@
 "use client";
 
 /**
+ * The promo code dialog. Opens blank to make a code, or filled in to change
+ * one (`editId`; the website editor's "Edit" button on a code card).
+ *
  * The "New promo code" dialog. Settings, Promo codes opens it from its
  * "Add promo code" button, and the website editor opens the same dialog from
  * "+ Add promo code" on the Promotions page, so a code is made the same way
@@ -56,17 +59,35 @@ const blankForm = (showOnSite: boolean) => ({
   show_on_site: showOnSite,
 });
 
+/** A saved code as the form holds it. Dates are stored as plain days, so they are read as local days. */
+const formFromRow = (row: any): ReturnType<typeof blankForm> => ({
+  name: String(row.name ?? ""),
+  code: String(row.code ?? ""),
+  promo_id: Number(row.promo_id) || 1,
+  type: String(row.type ?? "percentage"),
+  value: row.value == null ? "" : String(row.value),
+  created_at: row.created_at ? new Date(`${String(row.created_at).slice(0, 10)}T00:00:00`) : new Date(),
+  expires_at: row.expires_at ? new Date(`${String(row.expires_at).slice(0, 10)}T00:00:00`) : new Date(),
+  max_users: row.max_users == null ? "" : String(row.max_users),
+  min_duration_days: row.min_duration_days == null ? "" : String(row.min_duration_days),
+  max_duration_days: row.max_duration_days == null ? "" : String(row.max_duration_days),
+  show_on_site: row.show_on_site === true,
+});
+
 export function NewPromoCodeDialog({
   open,
   onOpenChange,
   defaultShowOnSite = false,
   onCreated,
+  editId = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Ticked already when the dialog is opened from the website's Promotions page. */
   defaultShowOnSite?: boolean;
   onCreated?: (id: string) => void;
+  /** Change this saved code instead of making a new one. */
+  editId?: string | null;
 }) {
   const { tenant } = useTenant();
   const { logAction } = useAuditLog();
@@ -92,6 +113,26 @@ export function NewPromoCodeDialog({
   const create = useMutation({
     mutationFn: async (draft: ReturnType<typeof blankForm>) => {
       if (!tenant?.id) throw new Error("Tenant ID not found");
+      if (editId) {
+        const { error } = await (supabase as any)
+          .from("promocodes")
+          .update({
+            name: draft.name,
+            code: draft.code,
+            type: draft.type,
+            value: parseFloat(draft.value),
+            created_at: format(draft.created_at, "yyyy-MM-dd"),
+            expires_at: format(draft.expires_at, "yyyy-MM-dd"),
+            max_users: parseInt(draft.max_users) || 1,
+            min_duration_days: parseInt(draft.min_duration_days) || null,
+            max_duration_days: parseInt(draft.max_duration_days) || null,
+            show_on_site: draft.show_on_site,
+          })
+          .eq("id", editId)
+          .eq("tenant_id", tenant.id);
+        if (error) throw error;
+        return { id: editId };
+      }
       const { data, error } = await (supabase as any)
         .from("promocodes")
         .insert({
@@ -115,8 +156,8 @@ export function NewPromoCodeDialog({
       return data as { id: string };
     },
     onSuccess: (row) => {
-      toast({ title: "Success", description: "Promo code created successfully" });
-      logAction({ action: "promotion_created", entityType: "promotion", entityId: row?.id || "unknown", details: { section: "promo_codes" } });
+      toast({ title: "Success", description: editId ? "Promo code updated" : "Promo code created successfully" });
+      logAction({ action: editId ? "promotion_updated" : "promotion_created", entityType: "promotion", entityId: row?.id || "unknown", details: { section: "promo_codes" } });
       queryClient.invalidateQueries({ queryKey: ["promocodes"] });
       setForm(blankForm(defaultShowOnSite));
       onOpenChange(false);
@@ -132,9 +173,23 @@ export function NewPromoCodeDialog({
     if (!open) return;
     create.reset();
     setSubmitted(false);
-    setForm(blankForm(defaultShowOnSite));
+    if (!editId) setForm(blankForm(defaultShowOnSite));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, defaultShowOnSite]);
+  }, [open, defaultShowOnSite, editId]);
+
+  // Editing: fill the form once the saved code is in the list.
+  const editRow = editId ? (promoCodes ?? []).find((p: any) => p.id === editId) : null;
+  const [filledFor, setFilledFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) {
+      setFilledFor(null);
+      return;
+    }
+    if (editRow && filledFor !== editRow.id) {
+      setForm(formFromRow(editRow));
+      setFilledFor(editRow.id);
+    }
+  }, [open, editRow, filledFor]);
 
   // {number}{first 3 letters of the name}{value}, the first number not taken.
   const generate = useCallback(() => {
@@ -146,12 +201,14 @@ export function NewPromoCodeDialog({
     setForm((prev) => ({ ...prev, code: `${id}${namePart}${form.value}`, promo_id: id }));
   }, [form.name, form.value, promoCodes]);
 
+  // A new code is made up from the name and value; an existing code keeps its own.
   useEffect(() => {
-    generate();
-  }, [form.name, form.value, promoCodes, generate]);
+    if (!editId) generate();
+  }, [form.name, form.value, promoCodes, generate, editId]);
 
   const codeTaken =
-    !!form.code && (promoCodes ?? []).some((p: any) => String(p.code).toUpperCase() === form.code.toUpperCase());
+    !!form.code &&
+    (promoCodes ?? []).some((p: any) => p.id !== editId && String(p.code).toUpperCase() === form.code.toUpperCase());
   const codeError = codeTaken ? "This code already exists. Please use a unique code." : "";
   const issues = visiblePromoIssues(validatePromoDraft(form), submitted);
   const checkUnavailable = !promoCodes;
@@ -190,7 +247,7 @@ export function NewPromoCodeDialog({
     <DialogV2 open={open} onOpenChange={(next) => !create.isPending && onOpenChange(next)}>
       <DialogContentV2 className="sm:max-w-2xl">
         <DialogHeaderV2>
-          <DialogTitleV2>New promo code</DialogTitleV2>
+          <DialogTitleV2>{editId ? "Edit promo code" : "New promo code"}</DialogTitleV2>
           <DialogDescriptionV2>
             A code customers type at checkout, or a discount that applies by itself on longer rentals.
           </DialogDescriptionV2>
@@ -326,9 +383,9 @@ export function NewPromoCodeDialog({
           <ButtonV2 variant="outline" onClick={() => onOpenChange(false)} disabled={create.isPending}>
             Cancel
           </ButtonV2>
-          <ButtonV2 onClick={submit} disabled={create.isPending || !!codeError || checkUnavailable}>
+          <ButtonV2 onClick={submit} disabled={create.isPending || !!codeError || checkUnavailable || (!!editId && !editRow)}>
             {create.isPending && <Loader2 className="animate-spin" data-icon="inline-start" />}
-            Add promo code
+            {editId ? "Save changes" : "Add promo code"}
           </ButtonV2>
         </DialogFooterV2>
       </DialogContentV2>

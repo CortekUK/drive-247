@@ -2,7 +2,7 @@ import { MessageSquarePlus, Star } from 'lucide-react-nw';
 import Link from 'next/link';
 
 import { DEFAULT_FEEDBACK_CTA } from '@nw/lib/cms/defaults';
-import { Editable, GHOST_NOTE, cmsGhost, cmsItem, cmsLink, cmsList, cmsSection } from '@nw/lib/cms/editable';
+import { Editable, cmsHide, cmsItem, cmsLink, cmsList, cmsSection } from '@nw/lib/cms/editable';
 import { isEditMode, loadSection, loadTestimonials } from '@nw/lib/cms/server';
 import type { TestimonialItem } from '@nw/lib/cms/types';
 import { cn } from '@nw/lib/utils';
@@ -77,6 +77,7 @@ export async function RealStoriesSection({ sample = false }: { sample?: boolean 
           buttonLink={buttonLink}
           summary={cta.summary_text}
           editing={editing}
+          hidden={!!cta.hide_ask}
         />
       ) : null}
       {stories.length === 0 ? (
@@ -119,9 +120,9 @@ export async function RealStoriesSection({ sample = false }: { sample?: boolean 
         </ul>
       ) : null}
 
-      {stories.length === 0 && (title !== '' || button !== '' || editing) ? (
+      {stories.length === 0 && (!cta.hide_ask || editing) ? (
         <div className="mx-auto mt-4 max-w-3xl">
-          <ReviewAsk title={title} description={description} button={button} buttonLink={buttonLink} editing={editing} />
+          <ReviewAsk title={title} description={description} button={button} buttonLink={buttonLink} editing={editing} hidden={!!cta.hide_ask} />
         </div>
       ) : null}
 
@@ -129,7 +130,7 @@ export async function RealStoriesSection({ sample = false }: { sample?: boolean 
   );
 }
 
-type AskProps = { title: string; description: string; button: string; buttonLink: string; editing: boolean };
+type AskProps = { title: string; description: string; button: string; buttonLink: string; editing: boolean; hidden: boolean };
 
 /**
  * The top of the wall: how the reviews add up (the average of the star
@@ -141,7 +142,7 @@ function ReviewsBar({ stories, summary, ...ask }: AskProps & { stories: readonly
   const rated = stories.filter((story) => story.stars > 0);
   const average = rated.length > 0 ? rated.reduce((sum, story) => sum + story.stars, 0) / rated.length : 0;
   const count = stories.length;
-  const showAsk = ask.title !== '' || ask.button !== '' || ask.editing;
+  const showAsk = !ask.hidden || ask.editing;
 
   return (
     <div data-reveal className={cn(CARD, 'flex flex-col gap-5 p-5 md:p-6 lg:flex-row lg:items-center lg:gap-8')}>
@@ -172,11 +173,9 @@ function ReviewsBar({ stories, summary, ...ask }: AskProps & { stories: readonly
 }
 
 /** The operator's ask to past renters (`reviews / feedback_cta`): their words, set small, with the button. */
-function ReviewAsk({ title, description, button, buttonLink, editing, bare = false }: AskProps & { bare?: boolean }) {
-  // The live site leaves this out until it has a heading or a button.
-  const unused = editing && title === '' && button === '';
+function ReviewAsk({ title, description, button, buttonLink, editing, hidden, bare = false }: AskProps & { bare?: boolean }) {
   return (
-    <div {...cmsGhost(unused)} className={cn('flex flex-col gap-4 sm:flex-row sm:items-center', !bare && cn(CARD, 'p-5'))}>
+    <div {...(editing ? cmsHide('reviews.feedback_cta.hide_ask', hidden, 'box', 'tr') : {})} className={cn('flex flex-col gap-4 sm:flex-row sm:items-center', !bare && cn(CARD, 'p-5'))}>
       <span aria-hidden className="hidden size-11 shrink-0 place-items-center rounded-xl bg-pv-tint text-pv-primary sm:grid">
         <MessageSquarePlus className="size-5" strokeWidth={2} />
       </span>
@@ -193,7 +192,6 @@ function ReviewAsk({ title, description, button, buttonLink, editing, bare = fal
             </Editable>
           </p>
         ) : null}
-        {unused ? <p className="mt-1 text-[12px] italic text-pv-muted-fg">{GHOST_NOTE}</p> : null}
       </div>
       {button !== '' || editing ? (
         <Link

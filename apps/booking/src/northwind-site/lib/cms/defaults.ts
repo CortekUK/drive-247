@@ -167,12 +167,13 @@ export const DEFAULT_REVIEWS_HERO = {
   subtitle: "",
 };
 
-/** `reviews / feedback_cta`. Empty: every field is the operator's to write. */
+/** `reviews / feedback_cta`. The ask to past renters shows with these words until the operator writes their own or hides it. */
 export const DEFAULT_FEEDBACK_CTA = {
-  title: "",
-  description: "",
-  button_text: "",
-  empty_state_message: "",
+  title: "Rented with us recently?",
+  description: "We read every review, and they help other drivers decide. It takes a minute.",
+  button_text: "Leave a review",
+  empty_state_message: "We only publish reviews from real rentals, so this fills up as customers come back.",
+  hide_ask: false,
 };
 
 /* ------------------------------------------------------------------- about */
