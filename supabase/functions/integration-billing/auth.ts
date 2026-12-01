@@ -144,7 +144,7 @@ export async function authenticateOperator(
     }
   }
 
-  let tenantQuery = db.from('tenants').select('id, slug');
+  let tenantQuery = db.from('tenants').select('id, slug, portal_experience');
   if (appUser.tenant_id) {
     tenantQuery = tenantQuery.eq('id', appUser.tenant_id);
   } else if (isSuperAdmin) {
@@ -158,7 +158,7 @@ export async function authenticateOperator(
   if (tenantError) return deny(500, 'Your company could not be loaded. Try again.');
   if (!tenant?.id) return deny(403, 'Your account is not linked to a company.');
 
-  if (!isIntegrationBillingTenant(tenant.slug)) {
+  if (!isIntegrationBillingTenant(tenant.slug, (tenant as { portal_experience?: string | null }).portal_experience === 'v2')) {
     return deny(403, 'Premium integrations are not available for this company yet.', 'not_available');
   }
 

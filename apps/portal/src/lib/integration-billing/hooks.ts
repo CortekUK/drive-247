@@ -10,6 +10,7 @@ import { useTenant } from '@/contexts/TenantContext';
 import { supabaseUntyped } from '@/integrations/supabase/client';
 import { isMissingTableError } from '@/lib/agreements-v2/status';
 import { isIntegrationBillingTenant } from './gate';
+import { usePortalOnV2 } from '@/lib/v2-context';
 import { catalogFromRows, type CatalogEntry, type CatalogRow } from './catalog';
 import {
   fetchInvoiceLines,
@@ -23,7 +24,8 @@ import {
 /** Is the signed-in tenant on integration billing (premium integrations, no credits)? */
 export function useIntegrationBilling(): boolean {
   const { tenant, tenantSlug } = useTenant();
-  return isIntegrationBillingTenant(tenantSlug ?? tenant?.slug ?? null);
+  const onV2 = usePortalOnV2();
+  return isIntegrationBillingTenant(tenantSlug ?? tenant?.slug ?? null, onV2);
 }
 
 /**
