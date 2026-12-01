@@ -287,7 +287,8 @@ function LevelDetail({
           return r ? (
             <li
               key={k}
-              className="grid grid-cols-[2rem_minmax(0,1fr)_8rem_6.5rem] items-center gap-4 rounded-xl border border-border/60 bg-card/50 px-4 py-3"
+              // On a phone the date column is dropped: four fixed columns left the name 0px wide.
+              className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border/60 bg-card/50 px-4 py-3 sm:grid-cols-[2rem_minmax(0,1fr)_8rem_6.5rem] sm:gap-4"
             >
               <span className="text-xs font-medium tabular-nums text-muted-foreground">#{k}</span>
               <span className="flex min-w-0 items-center gap-3">
@@ -296,7 +297,7 @@ function LevelDetail({
                 </span>
                 <span className="truncate text-sm font-semibold">{r.name}</span>
               </span>
-              <span className="text-sm text-muted-foreground">{formatBillDate(r.since)}</span>
+              <span className="hidden text-sm text-muted-foreground sm:block">{formatBillDate(r.since)}</span>
               <span className="justify-self-end rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-medium text-green-700 dark:bg-green-500/15 dark:text-green-300">
                 Subscribed
               </span>
