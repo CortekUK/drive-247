@@ -129,6 +129,7 @@ export function IntegrationDialogBody({
   subscription,
   everBilled,
   children,
+  interactive = false,
 }: {
   name: string;
   integrationKey: string;
@@ -136,6 +137,9 @@ export function IntegrationDialogBody({
   subscription: IntegrationSubscriptionRow | undefined;
   everBilled: boolean;
   children: ReactNode;
+  /** A panel that runs its own setup screens stays clickable under the price
+   *  block; the server still refuses the add-on's use until it is paid for. */
+  interactive?: boolean;
 }) {
   // Someone already paying keeps a working panel even if the integration is
   // later marked not available: that flag stops new subscribers, not old ones.
@@ -182,6 +186,7 @@ export function IntegrationDialogBody({
       entry={entry}
       subscription={subscription}
       everBilled={everBilled}
+      interactive={interactive}
     >
       {children}
     </PremiumSection>
@@ -195,6 +200,7 @@ function PremiumSection({
   subscription,
   everBilled,
   children,
+  interactive = false,
 }: {
   name: string;
   integrationKey: string;
@@ -202,6 +208,7 @@ function PremiumSection({
   subscription: IntegrationSubscriptionRow | undefined;
   everBilled: boolean;
   children: ReactNode;
+  interactive?: boolean;
 }) {
   const [step, setStep] = useState<"pitch" | "confirm">("pitch");
   const [done, setDone] = useState<SubscribeResult | null>(null);
@@ -367,7 +374,7 @@ function PremiumSection({
           {comingSoon ? "Coming soon" : "Subscribe"}
         </Button>
       </div>
-      <ReadOnlyPanel>{children}</ReadOnlyPanel>
+      {interactive ? children : <ReadOnlyPanel>{children}</ReadOnlyPanel>}
     </div>
   );
 }
