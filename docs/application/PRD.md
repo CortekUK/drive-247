@@ -53,7 +53,7 @@ The same work also makes sure everything a person does with their account afterw
 8. **They type the wrong code.** They are told it is wrong and how many tries are left. After 5 wrong tries the code stops working and they ask for a new one.
 9. **The code has expired or never arrived.** They tap "Send a new code". The new code replaces the old one.
 10. **They typed their email wrong at signup.** The code went nowhere. In the same window they tap "Wrong email?", correct the address, and a new code goes to the right one. The account now uses the corrected email.
-11. **They close the window without finishing.** They can use the portal. Every time they come back, a reminder asks them to finish. Three days after signing up, the portal asks for the code and password before letting them do anything else.
+11. **They try to close the window without finishing.** The email code can't be skipped: until they enter it, the window has no "Not now" and no close button (Haris, 2 December 2026). Once the email is proved they can put off choosing a password and use the portal; every time they come back, a reminder asks them to finish. Three days after signing up, the portal asks for the password before letting them do anything else.
 12. **They closed the browser before choosing a password.** They come back on another day, or on another device, and have no password. On the sign-in page they tap "Email me a sign-in code", enter the code from their email, and are in. The window from story 7 then asks them to choose a password.
 
 **Their profile**
@@ -500,7 +500,7 @@ New York moves its clocks forward on 14 March 2027 and London on 28 March 2027. 
 
 ## feat-019 · New Year offer: NEWYEAR20
 
-**Status:** Being built · **Built by:** Haris · **Folder:** `feat-019-new-year-offer`
+**Status:** Live since 2 December 2026 · **Built by:** Haris · **Folder:** `feat-019-new-year-offer`
 
 ### In one line
 
@@ -520,7 +520,7 @@ The Meta ad for the New Year is ready ("My New Year deal. Twenty percent off Dri
 ### What happens
 
 1. **A visitor opens drive-247.com.** A bar at the top says "New Year offer: 20% off your first 3 months. Ends 31 Dec." with a "Start free trial" button. It replaces the Black Friday bar.
-2. **They look at the prices.** Each plan shows its price for the first 3 months: Starter $103.20 (was $129), Growth $183.20 (was $229), Scale $279.20 (was $349).
+2. **They look at the prices.** Each plan shows its price for the first 3 months: Starter $103.20 (was $129), Growth $183.20 (was $229), Scale $279.20 (was $349). Under each price: "20% off for your first 3 months. New accounts only. Ends 31 Dec, 11:59pm ET." (added 2 Dec at Neema's request).
 3. **They sign up.** They don't type a code: NEWYEAR20 is applied to every new signup by itself.
 4. **They reach the card step.** It says "$0 today", then "~~$229~~ $183.20/mo for 3 months, then $229", and "No charge today. Your first payment is on [the day their trial ends]." Under it: "New Year offer: 20% off your first 3 months" and the fine print "20% off your first 3 monthly payments after the 14-day free trial. New accounts only. Ends 31 Dec 2026, 11:59pm ET."
 5. **They try to leave.** The popup says "Your New Year price is saved until Thu 31 Dec", "20% off your first 3 months, plus 14 days free", and offers "Email me a link to finish later".

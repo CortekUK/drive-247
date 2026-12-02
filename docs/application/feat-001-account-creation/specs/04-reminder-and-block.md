@@ -63,7 +63,8 @@ The trial keeps running whether or not the window is done; nothing is charged or
 |---|---|
 | 04.4 (worked examples) | `evals/04-reminder-and-block.test.ts` (Vitest) |
 | 04.7 | `evals/04-reminder-and-block.test.ts` |
-| 04.1, 04.2, 04.3, 04.5, 04.6, 04.8 | QA report (a flow across visits; the clock is moved on a test account) |
+| 04.2 | `evals/04-reminder-and-block.test.ts` (the dialog's source), QA report item 33 |
+| 04.1, 04.3, 04.5, 04.6, 04.8 | QA report (a flow across visits; the clock is moved on a test account) |
 
 ## Not in this spec
 

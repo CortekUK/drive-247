@@ -1,12 +1,12 @@
 # QA report · feat-019 · New Year offer: NEWYEAR20
 
-**Checked by:** Haris · **Status:** 0 of 10 checked · **Evals:** 21/21 proved (`evals/RESULTS.md`)
+**Checked by:** Haris · **Status:** 1 of 10 checked · **Evals:** 22/22 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
 | 1. Full check | https://ray1.drive-247.com (staging database, Stripe test mode) | 0 of 8 |
 | 2. Staging look | https://staging.drive-247.com | 0 of 1 |
-| 3. Production check | https://drive-247.com, live | 0 of 1 |
+| 3. Production check | https://drive-247.com, live | 1 of 1 |
 
 Every signup on the test sites is in Stripe test mode: pay with `4242 4242 4242 4242`, any future date, any 3-digit code. Use a new email for each signup (`hariszahid432+ny1@gmail.com`, `+ny2`, ...).
 
@@ -19,7 +19,7 @@ Every signup on the test sites is in Stripe test mode: pay with `4242 4242 4242 
   1. On an iPhone, open Safari in a private tab: `https://ray1.drive-247.com/?signup=start&promo=NEWYEAR20&utm_source=meta&utm_medium=paid_social&utm_campaign=newyear26&utm_content=ny_sal_offerfirst`.
   2. Close the signup and look at the top of the page and the pricing cards.
   3. Start the free trial on Growth, make the account, and stop at the card step.
-- **You should see:** The bar "New Year offer: 20% off your first 3 months. Ends 31 Dec." No Black Friday anywhere. Pricing: $103.20 / $183.20 / $279.20 with $129 / $229 / $349 crossed out. Card step: "$0 today", "then ~~$229~~ $183.20/mo for 3 months, then $229", "No charge today. Your first payment is on [today + 14 days].", the headline and the fine print "… Ends 31 Dec 2026, 11:59pm ET."
+- **You should see:** The bar "New Year offer: 20% off your first 3 months. Ends 31 Dec." No Black Friday anywhere. Pricing: $103.20 / $183.20 / $279.20 with $129 / $229 / $349 crossed out, and under each "20% off for your first 3 months. New accounts only. Ends 31 Dec, 11:59pm ET." (spec 01.10). Card step: "$0 today", "then ~~$229~~ $183.20/mo for 3 months, then $229", "No charge today. Your first payment is on [today + 14 days].", the headline and the fine print "… Ends 31 Dec 2026, 11:59pm ET."
 - **How to be sure:** The words match the ad's fine print exactly.
 - [ ] Checked
 
@@ -96,4 +96,4 @@ Every signup on the test sites is in Stripe test mode: pay with `4242 4242 4242 
 - **Why by hand:** The only place live Stripe and the real ad link meet.
 - **Do:** Right after the relay, on an iPhone, open `https://drive-247.com/?signup=start&promo=NEWYEAR20&utm_source=meta&utm_medium=paid_social&utm_campaign=newyear26&utm_content=ny_static_zero` and sign up to the card step. Take a screenshot of the card step. If you add a card: with team test mode live (feat-016), a team address (`@cortek.uk`) and the 4242 card; without it, a real card is only saved, not charged, during the 14-day trial. Check the subscription in Stripe, then cancel it the same day.
 - **You should see:** The New Year bar and "~~$229~~ $183.20/mo for 3 months, then $229". Send Neema: "NEWYEAR20 live", the time, and the screenshot.
-- [ ] Checked
+- [x] Checked · Haris, 2 Dec 2026, on drive-247.com in Chrome on the laptop (not yet on an iPhone): the bar "New Year offer: 20% off your first 3 months. Ends 31 Dec."; the card step on Starter "$0 today", "then ~~$129~~ $103.20/mo for 3 months, then $129", first payment 16 December, the fine print "New accounts only. Ends 31 Dec 2026, 11:59pm ET.", and the timeline 16 Dec, 16 Jan, 16 Feb at $103.20 "with NEWYEAR20", 16 Mar $129. No card added. NEWYEAR20's live Stripe coupon `CTsVhnT4` now exists (made on first use).

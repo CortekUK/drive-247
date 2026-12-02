@@ -1,8 +1,8 @@
 # Eval results · feat-001-account-creation
 
-**PASS** · 62/62 statements proved · 123 checks · 2026-11-30 12:07 UTC
+**PASS** · 63/63 statements proved · 126 checks · 2026-12-02 19:08 UTC
 
-Run on staging by `npm run eval -- feat-001`, at commit `bba2bc14` on `staging` (with uncommitted changes).
+Run on staging by `npm run eval -- feat-001`, at commit `eb3898650` on `haris/docs/newyear-verify-email-docs` (with uncommitted changes).
 This file is written by the command. Do not edit it by hand.
 
 | Statement | Result | Checks | Eval |
@@ -31,6 +31,7 @@ This file is written by the command. Do not edit it by hand.
 | 03.10 | pass | 1 | `03-verify-and-password-window.mjs` |
 | 03.11 | pass | 1 | `03-verify-and-password-window.mjs` |
 | 03.13 | pass | 1 | `03-verify-and-password-window.mjs` |
+| 04.2 | pass | 3 | `04-reminder-and-block.test.ts` |
 | 04.4 | pass | 5 | `04-reminder-and-block.test.ts` |
 | 04.6 | pass | 9 | `04-reminder-and-block.test.ts` |
 | 04.7 | pass | 2 | `04-reminder-and-block.test.ts` |
