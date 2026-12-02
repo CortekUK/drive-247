@@ -14,13 +14,16 @@ the portal waits for it.
   card, prompt or transit on screen (`data-first-rental-tour`, `data-tour-prompt`,
   `data-tour-transit`), read from the page so the tours themselves are not changed. *(Found testing
   step 5: without this, the verify window opened underneath the Trax tour card.)*
-- 04.2 Closing the window lets the person use the portal.
+- 04.2 The email code can't be skipped: while the email is not proved the window has no "Not now",
+  no close button, and Esc or a click outside does nothing *(Haris, 2 Dec 2026: "it must have to
+  verify its email")*. Once the email is proved, closing the password part lets the person use the
+  portal until the deadline.
 - 04.3 On every later visit (each new page load or sign-in) the window opens again while a pending
   flag is set.
 - 04.4 The deadline is 72 hours after the account was created (`auth.users.created_at`), in UTC.
 - 04.5 After the deadline the window cannot be closed, and the rest of the portal is not usable
   until both parts are done. `/settings` and `/subscription` are not exempt; only signing out is.
-- 04.6 Before the deadline the window says how long is left. Over a day left, whole days are
+- 04.6 Before the deadline the password part says how long is left (the email part says "Enter it to keep using your portal."). Over a day left, whole days are
   counted up ("3 days left" straight after signup); under a day, whole hours ("23 hours left"),
   then "Less than an hour left".
 - 04.7 A person with no pending flag (Google signups, people who finished) never sees the window.
