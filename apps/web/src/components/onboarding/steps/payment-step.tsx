@@ -179,6 +179,14 @@ function trialTimeline(
   return stops;
 }
 
+/** feat-019: " for 3 months, then $229" (empty for a forever code). */
+function offerMonthsText(promo: PromoOffer, fullCents?: number): string {
+  if (promo.duration === "forever") return "";
+  const months = promo.duration === "repeating" ? Math.max(1, promo.durationMonths ?? 1) : 1;
+  const then = typeof fullCents === "number" ? `, then ${formatCents(fullCents)}` : "";
+  return ` for ${months === 1 ? "the first month" : `${months} months`}${then}`;
+}
+
 /** "$79", "$79.20" from cents. */
 function formatCents(cents: number): string {
   const dollars = cents / 100;
@@ -634,9 +642,17 @@ export function PaymentStep({
           // here, before the card is saved, so day 6 is never a surprise.
           <div className="shrink-0 text-right max-[359.98px]:shrink">
             <p className="text-2xl font-bold tracking-tighter">$0</p>
-            <p className="text-xs text-muted-foreground">
-              today · then {promo ? "discounted" : `$${plan.priceUsd}`}/month
-            </p>
+            {/* feat-019 (New Year brief): the offer price itself, "$229 $183.20/mo
+                for 3 months, then $229", so it matches the ad and the banner. */}
+            {promo && trialDiscountCents !== null ? (
+              <p className="text-xs text-muted-foreground" data-testid="trial-offer-price">
+                then <span className="line-through"><span className="sr-only">was </span>{formatCents(plan.amountCents)}</span>{" "}
+                <span className="font-medium text-foreground">{formatCents(trialDiscountCents)}/mo</span>
+                {offerMonthsText(promo, plan.amountCents)}
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">today · then ${plan.priceUsd}/month</p>
+            )}
           </div>
         ) : promo && typeof amountDueCents === "number" ? (
           // A promo / referral code: the figure is Stripe's own first invoice,

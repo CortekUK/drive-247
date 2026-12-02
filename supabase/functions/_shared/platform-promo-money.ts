@@ -252,6 +252,58 @@ export function chooseSignupCode(input: CodeChoiceInput): CodeChoice {
   return { ok: true, code: null, source: null, creditReferralCode: null };
 }
 
+// ─────────────────────────────────────────── feat-019 · keep the better code ──
+
+/** What a code takes off, as stored on `platform_promo_codes`. */
+export interface CodeTerms {
+  discountType: MoneyDiscountType;
+  discountValue: number;
+  duration: "once" | "repeating" | "forever";
+  durationMonths: number | null;
+}
+
+/** A "forever" code is counted over a year of bills when two codes are compared. */
+export const FOREVER_COMPARE_BILLS = 12;
+
+/**
+ * The money a code takes off this plan over the bills it covers: 20% for 3
+ * months on Growth is 3 × $45.80 = $137.40. Used only to compare two codes.
+ */
+export function codeValueCents(amountCents: number, t: CodeTerms): number {
+  const bills = t.duration === "once" ? 1 : t.duration === "forever" ? FOREVER_COMPARE_BILLS : Math.max(1, t.durationMonths ?? 1);
+  return discountOffCents(amountCents, { type: t.discountType, value: t.discountValue }) * bills;
+}
+
+/**
+ * New Year brief (1 Dec 2026): someone who signed up during an earlier campaign
+ * and has not added a card yet keeps that campaign's code until their trial
+ * ends (the five Black Friday signups keep BF30), unless the code they would
+ * get now is worth more. Never both. A tie keeps what they already have, so
+ * their unfinished subscription is not replaced for nothing.
+ */
+export interface KeptCode {
+  /** The campaign code on the unfinished signup's subscription. */
+  terms: CodeTerms;
+  /** That subscription's trial end (ms). */
+  trialEndsMs: number | null;
+  /** Still waiting for a card (not paid, not cancelled). */
+  awaitingCard: boolean;
+  /** The code row is a campaign code and not switched off. */
+  usable: boolean;
+}
+
+export function keepEarlierCode(
+  amountCents: number,
+  kept: KeptCode | null,
+  chosen: CodeTerms | null,
+  nowMs: number,
+): boolean {
+  if (!kept || !kept.usable || !kept.awaitingCard) return false;
+  if (kept.trialEndsMs == null || kept.trialEndsMs <= nowMs) return false;
+  if (!chosen) return true;
+  return codeValueCents(amountCents, kept.terms) >= codeValueCents(amountCents, chosen);
+}
+
 // ───────────────────────────────────────────────────────────── campaigns ──
 
 export interface CampaignWindow {

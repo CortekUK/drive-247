@@ -18,6 +18,7 @@ import { AccountStep, type ResetShellState } from "./steps/account-step";
 import { EXIT_OFFER_CODE, isPhoneLike, shouldShowExitOffer } from "./exit-offer";
 import { ExitOfferPanel, type FinishLaterState } from "./exit-offer-panel";
 import { useCurrentOffer } from "@/lib/use-current-offer";
+import { campaignPopupWords } from "@/lib/campaign";
 import { PaymentStep } from "./steps/payment-step";
 import { OpenInBrowserPanel } from "./open-in-browser-panel";
 import { VerifyStep } from "./steps/verify-step";
@@ -522,6 +523,7 @@ export function OnboardingScreen() {
                       ref={offerPrimaryRef}
                       applying={offerApplying}
                       blackFriday={blackFriday}
+                      campaignWords={currentOffer.campaign ? campaignPopupWords(currentOffer.campaign) : null}
                       offerTerms={leaveOffer ? `${leaveOffer.discountText} ${leaveOffer.durationText}` : undefined}
                       offerShort={leaveOffer?.discountText}
                       showFinishLater={phoneLike || blackFriday}
