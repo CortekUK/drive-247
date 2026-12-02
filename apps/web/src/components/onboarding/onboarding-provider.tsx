@@ -22,7 +22,8 @@ import {
 import { captureSignup, captureStepCompleted, captureStepViewed, identifyAccount } from "@/lib/analytics";
 import { inAppBrowser, saveLead } from "@/lib/signup-lead";
 import { handoffLink } from "@/lib/open-in-browser";
-import { readMetaSignals, trackRegistration, trackStartTrial } from "@/lib/meta-tracking";
+import { readMetaSignals, readUtm, trackRegistration, trackStartTrial, trackTrialNoCard } from "@/lib/meta-tracking";
+import { cardSkipEnabledInBrowser, isCardSkipRequested, markCardSkipRequested } from "@/lib/card-skip";
 import {
   isHeardAbout,
   type HeardAbout,
@@ -416,6 +417,12 @@ interface OnboardingShellValue {
    * browser (2 hours). Null when it could not be made.
    */
   makeBrowserHandoffLink(): Promise<string | null>;
+  /** feat-021: the super-admin switch, so the card step shows "Skip for now". */
+  cardSkipEnabled: boolean;
+  /** feat-021: "Skip for now, I'll add it later": build the portal with no card. */
+  skipCard(): Promise<void>;
+  /** feat-021: true from the press of Skip (the leave popup stays away). */
+  cardSkipping: boolean;
 }
 
 /**
@@ -439,6 +446,9 @@ const OnboardingShellContext = createContext<OnboardingShellValue>({
   sendFinishLaterLink: async () => false,
   inAppBrowser: null,
   makeBrowserHandoffLink: async () => null,
+  cardSkipEnabled: false,
+  skipCard: async () => {},
+  cardSkipping: false,
 });
 
 export function useOnboarding(): OnboardingContextValue {
@@ -649,6 +659,8 @@ function buildProvisionRequest(v: TenantFormValues): ProvisionRequest {
     ...(v.brandColor ? { brandColor: v.brandColor } : {}),
     ...(v.siteTheme ? { siteTheme: v.siteTheme } : {}),
     tracking: readMetaSignals(),
+    // feat-021: "Skip for now". The server honours it only while the switch is on.
+    ...(isCardSkipRequested() ? { skipCard: true } : {}),
   };
 }
 
@@ -662,7 +674,20 @@ function buildProvisionRequest(v: TenantFormValues): ProvisionRequest {
  * id is then built the way the server builds it. Never in the dev mock.
  */
 async function reportStartTrial(res: ProvisionResponse): Promise<void> {
-  if (isMockSignup() || res.startTrialEventId === null) return;
+  if (isMockSignup()) return;
+  // feat-021: a skip is never a StartTrial (sent when the card is added); the
+  // pixel reports it as TrialNoCard, under the id the server used for its copy.
+  if (res.cardSkipped) {
+    try {
+      const { data } = await getBrowserSupabase().auth.getSession();
+      const user = data.session?.user;
+      if (user) trackTrialNoCard({ userId: user.id, email: user.email ?? "" });
+    } catch {
+      /* tracking never gets in the way */
+    }
+    return;
+  }
+  if (res.startTrialEventId === null) return;
   try {
     const { data } = await getBrowserSupabase().auth.getSession();
     const user = data.session?.user;
@@ -3066,6 +3091,58 @@ export function OnboardingProvider({
     }
   }, [continueToProvisioning, handleSessionLoss]);
 
+  /**
+   * feat-021 · "Skip for now, I'll add it later". The trial subscription is
+   * already made (the card step made it); the portal is built with no card and
+   * the person is signed in to it. The leave popup never shows after this.
+   * The server checks the switch again and refuses if it is off, in which case
+   * the build screen shows the error and the card step is one tap away.
+   */
+  const [cardSkipEnabled, setCardSkipEnabled] = useState(false);
+  const [cardSkipping, setCardSkipping] = useState(false);
+  useEffect(() => {
+    if (state.step !== "payment" || isMockSignup()) return;
+    let live = true;
+    void cardSkipEnabledInBrowser().then((on) => {
+      if (live) setCardSkipEnabled(on);
+    });
+    return () => {
+      live = false;
+    };
+  }, [state.step]);
+
+  const skipCard = useCallback(async () => {
+    const s = stateRef.current;
+    if (s.step !== "payment" || s.busy || markPaidInFlightRef.current) return;
+    markPaidInFlightRef.current = true;
+    setCardSkipping(true);
+    markCardSkipRequested();
+    // The leave popup is for someone leaving; this person is going in.
+    try {
+      writeExitOfferSeen();
+    } catch {
+      /* storage blocked */
+    }
+    setExitOfferSeen(true);
+    if (!isMockSignup()) {
+      const phone = typeof window !== "undefined" && window.matchMedia?.("(max-width: 640px)").matches;
+      captureSignup("signup_card_skipped", {
+        step: 5,
+        step_name: "card",
+        ...promoCodeProps(),
+        ...(readUtm() ?? {}),
+        device: phone ? "phone" : "desktop",
+      });
+      captureStepCompleted(5, { skipped: true });
+      void saveLead("card");
+    }
+    try {
+      await continueToProvisioning();
+    } finally {
+      markPaidInFlightRef.current = false;
+    }
+  }, [continueToProvisioning]);
+
   const updateBusiness = useCallback((patch: Partial<BusinessDraft>) => {
     dispatch({ type: "business", patch });
   }, []);
@@ -3301,6 +3378,9 @@ export function OnboardingProvider({
       noteExitOfferShown,
       trackExitOffer,
       sendFinishLaterLink,
+      cardSkipEnabled,
+      skipCard,
+      cardSkipping,
     }),
     [
       resolving,
@@ -3316,6 +3396,9 @@ export function OnboardingProvider({
       trackExitOffer,
       sendFinishLaterLink,
       makeBrowserHandoffLink,
+      cardSkipEnabled,
+      skipCard,
+      cardSkipping,
     ],
   );
 

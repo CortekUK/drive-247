@@ -81,6 +81,31 @@ export async function middleware(request: NextRequest) {
   // the v2 portal gets the v2 booking site; every other tenant resolves to
   // 'original' and continues exactly as before.
   const onV2Portal = tenantSlug ? await readTenantGetsV2Site(tenantSlug) : false;
+
+  // feat-021: a company that skipped the card at signup has its booking site on
+  // hold until a card is added. The public sees "Opening soon"; the owner sees
+  // the real site with their private preview link (?preview=, then a cookie),
+  // and the portal's visual editor (?cms-edit=1) keeps working.
+  if (tenantSlug && v2SiteCache.get(tenantSlug)?.held && !pathname.startsWith(OPENING_SOON_PATH)) {
+    const previewParam = request.nextUrl.searchParams.get(PREVIEW_PARAM);
+    const previewCookie = request.cookies.get(PREVIEW_COOKIE)?.value;
+    const editing = request.nextUrl.searchParams.get('cms-edit') === '1';
+    const token = previewParam || previewCookie || '';
+    const previewing = editing || (token ? await previewTokenOk(tenantSlug, token) : false);
+    if (!previewing) {
+      const url = request.nextUrl.clone();
+      url.pathname = OPENING_SOON_PATH;
+      url.search = '';
+      return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+    }
+    if (previewParam && previewParam !== previewCookie) {
+      const url = request.nextUrl.clone();
+      url.searchParams.delete(PREVIEW_PARAM);
+      const response = NextResponse.redirect(url, 307);
+      response.cookies.set(PREVIEW_COOKIE, previewParam, { path: '/', sameSite: 'lax', httpOnly: true, secure: true });
+      return response;
+    }
+  }
   const sitePreview = parseSitePreview(request.nextUrl.searchParams.get(SITE_PREVIEW_PARAM));
   const siteVersion: SiteVersion = usesNewDesign(tenantSlug, onV2Portal)
     ? sitePreview ?? parseSitePreview(request.cookies.get(SITE_PREVIEW_COOKIE)?.value) ?? (await fetchNorthwindSiteVersion())
@@ -218,22 +243,54 @@ async function fetchNorthwindSiteVersion(): Promise<SiteVersion> {
 const V2_SITE_TTL_MS = 30_000;
 const V2_SITE_TIMEOUT_MS = 1500;
 const V2_SITE_CACHE_MAX = 1000;
-const v2SiteCache = new Map<string, { on: boolean; at: number }>();
+const v2SiteCache = new Map<string, { on: boolean; held: boolean; at: number }>();
+
+// feat-021 · "Opening soon" while a skipper has no card (tenants.booking_site_held).
+const OPENING_SOON_PATH = '/opening-soon';
+const PREVIEW_PARAM = 'preview';
+const PREVIEW_COOKIE = 'd247_preview';
+const previewCache = new Map<string, { ok: boolean; at: number }>();
+
+/** The owner's preview token, checked by booking_preview_ok() (the token itself is never readable). */
+async function previewTokenOk(tenantSlug: string, token: string): Promise<boolean> {
+  if (!/^[a-f0-9]{20,100}$/.test(token)) return false;
+  const key = `${tenantSlug}:${token}`;
+  const hit = previewCache.get(key);
+  if (hit && Date.now() - hit.at < V2_SITE_TTL_MS) return hit.ok;
+  try {
+    const { data, error } = await supabase
+      .rpc('booking_preview_ok', { p_slug: tenantSlug, p_token: token })
+      .abortSignal(AbortSignal.timeout(V2_SITE_TIMEOUT_MS));
+    const ok = !error && data === true;
+    if (previewCache.size >= V2_SITE_CACHE_MAX) previewCache.clear();
+    previewCache.set(key, { ok, at: Date.now() });
+    return ok;
+  } catch {
+    return false;
+  }
+}
 
 async function readTenantGetsV2Site(tenantSlug: string): Promise<boolean> {
   const hit = v2SiteCache.get(tenantSlug);
   if (hit && Date.now() - hit.at < V2_SITE_TTL_MS) return hit.on;
   try {
-    const { data, error } = await supabase
-      .from('tenants')
-      .select('portal_experience, payment_provider, booking_v2_enabled, custom_site_eligible')
-      .eq('slug', tenantSlug)
-      .abortSignal(AbortSignal.timeout(V2_SITE_TIMEOUT_MS))
-      .maybeSingle();
+    const read = (cols: string) =>
+      supabase
+        .from('tenants')
+        .select(cols)
+        .eq('slug', tenantSlug)
+        .abortSignal(AbortSignal.timeout(V2_SITE_TIMEOUT_MS))
+        .maybeSingle();
+    const base = 'portal_experience, payment_provider, booking_v2_enabled, custom_site_eligible';
+    let { data, error } = await read(`${base}, booking_site_held`);
+    // feat-021: a database without booking_site_held yet (code ahead of the
+    // migration) must not take the v2 site down: read without it, nothing held.
+    if (error && /booking_site_held/.test(error.message ?? '')) ({ data, error } = await read(base));
     if (error) return hit?.on ?? false;
-    const on = tenantGetsV2Site(data);
+    const on = tenantGetsV2Site(data as Parameters<typeof tenantGetsV2Site>[0]);
+    const held = (data as { booking_site_held?: boolean } | null)?.booking_site_held === true;
     if (v2SiteCache.size >= V2_SITE_CACHE_MAX) v2SiteCache.clear();
-    v2SiteCache.set(tenantSlug, { on, at: Date.now() });
+    v2SiteCache.set(tenantSlug, { on, held, at: Date.now() });
     return on;
   } catch {
     return hit?.on ?? false;

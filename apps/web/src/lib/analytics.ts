@@ -45,6 +45,8 @@ export type SignupEvent =
   | "signup_account_created"
   | "signup_plan_changed"
   | "signup_trial_started"
+  // feat-021: "Skip for now, I'll add it later" on the card step.
+  | "signup_card_skipped"
   // The card step's one-time "Not ready just yet?" offer.
   | "exit_offer_shown"
   | "exit_offer_accepted"

@@ -618,3 +618,12 @@ verify_jwt = false
 
 [functions.verification-v2-sweep]
 verify_jwt = false
+
+# feat-021 "Skip for now": the hourly "Add card" emails (pg_cron with
+# x-platform-secret, a super-admin JWT, or the service role; checked in code).
+[functions.card-reminder-run]
+verify_jwt = false
+
+# feat-021: the emails' "Add card" button (a hashed token in the link).
+[functions.card-link]
+verify_jwt = false

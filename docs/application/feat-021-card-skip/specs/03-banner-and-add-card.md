@@ -1,0 +1,56 @@
+# Spec 03 · The banner and "Add card" in the portal
+
+**Feature:** feat-021 · **PRD stories:** 3, 4, 5 · **Status:** Built (not deployed)
+
+## What this covers
+
+The banner on every portal page while there is no card, and the card form it opens.
+
+## Behaviour
+
+- **03.1** While the Drive247 subscription is `trialing` with no card and the trial has not ended (`needsCard`), every portal page shows: "Your free trial ends on [date] ([n] days left). Add a card to keep your account and booking site." with **Add card**. It cannot be dismissed.
+- **03.2** In the last 3 days it is amber and says "Your account closes on [date] ([n] days left). …". The usual trial countdown banner (which talks about charging the card) stands down while this one shows.
+- **03.3** **Add card** opens the same card form as the signup: Stripe's Payment Element with card, Apple Pay and Google Pay (`auto`), on a setup intent from `platform-card` `start` (the subscription's own pending setup intent when still usable, else a new one for the same customer). The portal's address is registered with Stripe for Apple Pay on the way.
+- **03.4** When Stripe says the card is saved, `platform-card` `finish` sets it as the default on **both** the Stripe customer and the subscription, writes the card to `tenant_subscriptions`, and never sends a trial end: the trial end date stays and the trial never restarts.
+- **03.5** The discount on the subscription is left as it is: NEWYEAR20 for someone who signed up during the New Year offer (even after 31 Dec), BF30 for someone who kept it. Never both.
+- **03.6** A card that is declined or fails 3-D Secure shows Stripe's message on the form; nothing is cancelled and the trial carries on with no card.
+- **03.7** Only an admin of the company (or a super admin) can add the card; a setup intent from another customer is refused.
+- **03.8** `?addCard=1&src=<source>` on any portal page opens the form (the emails' button lands there); the parameters are taken off the address first.
+
+## Worked examples
+
+| # | Trial ends | Now | Banner |
+|---|---|---|---|
+| 1 | 17 Dec 12:00 | 3 Dec 12:00 | "ends on 17 December (14 days left)", blue |
+| 2 | 17 Dec 12:00 | 14 Dec 12:01 | "closes on 17 December (3 days left)", amber |
+| 3 | 17 Dec 12:00 | 16 Dec 13:00 | "closes on 17 December (1 day left)", amber |
+| 4 | 17 Dec 12:00 | 17 Dec 12:01 | none (trial over) |
+| 5 | card on file | any | none |
+
+## Database
+
+`tenant_subscriptions` card fields (existing).
+
+## Functions
+
+`platform-card` (`start`, `finish`, `preview`).
+
+## Screens
+
+`components/banners/sources/no-card-trial-banner.tsx`, `components/card-skip/add-card-host.tsx` (mounted in `(dashboard)/layout.tsx`), `lib/card-skip.ts`.
+
+## Money and safety
+
+Saving a card charges nothing. The trial end date is never sent to Stripe, so it can't move. The discount is not touched.
+
+## Proof
+
+| Statement | Proved by |
+|---|---|
+| 03.1, 03.2 and every worked example | `evals/03-banner-and-add-card.test.ts` (Vitest: `needsCard`, `noCardBanner`) |
+| 03.3–03.5, 03.7 | `evals/03-banner-and-add-card.test.ts` (source); `evals/staging.mjs` (a real card on staging: defaults, trial end, coupon) |
+| 03.6, 03.8 | QA report (a declined test card; the emails' link) |
+
+## Not in this spec
+
+Publish (04), emails (05), tracking (06).

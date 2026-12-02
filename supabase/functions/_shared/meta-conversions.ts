@@ -32,6 +32,8 @@ export interface MetaBrowserSignals {
   fbc?: string;
   /** The page the signup happened on. */
   sourceUrl?: string;
+  /** feat-021: the ad's utm_* values from the landing page, kept for a StartTrial sent days later. */
+  utm?: Record<string, string>;
 }
 
 export interface MetaSignupInput {
@@ -50,6 +52,11 @@ export type StartTrialInput = MetaSignupInput;
 /** One id per account, shared by the browser and the server event. Never reused. */
 export function startTrialEventId(userId: string): string {
   return `${userId}_trial`;
+}
+
+/** feat-021: the report-only custom event for a signup that skipped the card. */
+export function trialNoCardEventId(userId: string): string {
+  return `${userId}_trialnocard`;
 }
 
 /** The same, for `CompleteRegistration`. */
@@ -108,6 +115,37 @@ function clientIp(req: Request): string | undefined {
  */
 export function sendStartTrial(input: MetaSignupInput): Promise<boolean> {
   return sendEvent("StartTrial", startTrialEventId(input.userId), input, { currency: "USD", value: 0 });
+}
+
+/**
+ * feat-021: `StartTrial` for a signup that skipped the card and has now added
+ * one, days later. Same event id as a card-first trial (`<user>_trial`), so
+ * the account is counted once whichever way it came; the click id and UTMs
+ * saved at signup tie it back to the ad.
+ */
+export function sendStartTrialLater(input: MetaSignupInput): Promise<boolean> {
+  return sendEvent("StartTrial", startTrialEventId(input.userId), input, {
+    currency: "USD",
+    value: 0,
+    ...utmData(input.signals?.utm),
+  });
+}
+
+/**
+ * feat-021: `TrialNoCard`, a custom event for a skip. Report only: campaigns
+ * are never optimised for it, so a skip never counts as a trial.
+ */
+export function sendTrialNoCard(input: MetaSignupInput): Promise<boolean> {
+  return sendEvent("TrialNoCard", trialNoCardEventId(input.userId), input, utmData(input.signals?.utm));
+}
+
+/** utm_* values, cleaned (short strings only), for an event's custom data. */
+function utmData(utm: Record<string, string> | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(utm ?? {})) {
+    if (/^utm_[a-z]{2,10}$/.test(k) && typeof v === "string" && v.length <= 200) out[k] = v;
+  }
+  return out;
 }
 
 /**
