@@ -43,6 +43,7 @@ import { handleCors, errorResponse } from "../_shared/cors.ts";
 import { exchangeSquareCode, SQUARE_OAUTH_SCOPES } from "../_shared/payments/square-oauth.ts";
 import { squareFetch } from "../_shared/payments/square-client.ts";
 import { SquareError, type SquareMode } from "../_shared/payments/types.ts";
+import { isLeanTenant, squareModeToSetAfterConnect } from "../_shared/lean-tenants.ts";
 
 const LOG = "[square-oauth-callback]";
 
@@ -543,7 +544,7 @@ Deno.serve(async (req) => {
     // connected).
     const { data: tenantRow, error: tenantError } = await supabase
       .from("tenants")
-      .select("id, currency_code")
+      .select("id, currency_code, slug, portal_experience, square_mode")
       .eq("id", stateRow.tenant_id)
       .maybeSingle();
 
@@ -617,6 +618,32 @@ Deno.serve(async (req) => {
         `${LOG} tenant ${stateRow.tenant_id} connected but NOT chargeable — ${unusableReason}: ${unusableDetail}`,
       );
       return redirectBack(stateRow, "incomplete", unusableReason);
+    }
+
+    // ── 6. feat-020: a lean (v2) tenant goes live with its live connection ────
+    // The lean product has no test modes and no switch, and the portal now
+    // connects it live; payments read tenants.square_mode, so set it to live
+    // here, after the same checks set-square-mode makes (a card-capable
+    // location in the account's currency, both passed above).
+    const t = tenantRow as { slug?: string | null; portal_experience?: string | null; square_mode?: string | null };
+    const setMode = squareModeToSetAfterConnect({
+      lean: isLeanTenant(t.slug ?? null, t.portal_experience === "v2"),
+      connectedMode: mode,
+      usable: true,
+      tenantMode: t.square_mode ?? null,
+    });
+    if (setMode) {
+      const { error: modeError } = await supabase
+        .from("tenants")
+        .update({ square_mode: setMode })
+        .eq("id", stateRow.tenant_id);
+      if (modeError) {
+        // The connection is stored; only the switch failed. Say so plainly
+        // rather than report a connection payments cannot use.
+        console.error(`${LOG} tenant ${stateRow.tenant_id}: could not set square_mode=live: ${modeError.message}`);
+        return redirectBack(stateRow, "error", "mode_not_set");
+      }
+      console.log(`${LOG} tenant ${stateRow.tenant_id} (lean) square_mode test -> live`);
     }
 
     return redirectBack(stateRow, "ok");

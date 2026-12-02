@@ -14,7 +14,8 @@ feature's folder.
 | 002 | Promo codes, referrals and campaigns | Being built | Money off a new company's subscription by a code, a referral or a campaign such as Black Friday. |
 | 003 | Driver verification, part 1 | Being built | Staff press Verify on a customer, the customer checks their licence and face on their phone, and premium record checks go on the next bill. |
 | 004 | Onboarding call with Bryan, and his Call Calendar | Being built | A new company books, moves and cancels its free call with Bryan inside the portal, and Bryan runs all his calls from super admin. |
-| 019 | New Year offer: NEWYEAR20 | Being built | 20% off the first 3 monthly payments for every new signup until 31 Dec, with the same price on the ad, the banner and the card step. |
+| 019 | New Year offer: NEWYEAR20 | Live | 20% off the first 3 monthly payments for every new signup until 31 Dec, with the same price on the ad, the banner and the card step. |
+| 020 | New accounts connect Square live | Built | A company on the new portal presses Connect Square and gets Square's real login, and its payments then go to its real Square account. |
 
 ## feat-001 · Account creation and the account
 
@@ -555,3 +556,42 @@ The Meta ad for the New Year is ready ("My New Year deal. Twenty percent off Dri
 - Stripe: new subscriptions carry `promo: NEWYEAR20`, with 3 discounted invoices.
 - PostHog: `signup_trial_started` with `promo_code = NEWYEAR20`, split by `utm_content`.
 - When it goes live, Neema gets a message "NEWYEAR20 live" with the time and a screenshot of the card step showing the 20% price.
+
+## feat-020 · New accounts connect Square live
+
+**Status:** Built 3 December 2026 · **Built by:** Haris · **Folder:** `feat-020-square-connect-live`
+
+### In one line
+
+A company on the new portal presses "Connect Square" and gets Square's real sign-in page, and once connected its card payments go to its real Square account.
+
+### Why we have it
+
+On 3 December Dunn Tranportaion pressed "Connect Square" and got Square's test page: "To start the OAuth flow for a sandbox account, first launch the seller test account from the Developer Console." Every new account starts in Square's test mode, and the new portal has no test/live switch, so no new company on the new portal could connect its real Square account. Proven Rentals would have hit the same.
+
+### Who it is for
+
+- **A company owner on the new portal** who takes payments with Square.
+- **Bryan**, who sets them up.
+
+### What happens
+
+1. **The owner presses "Connect Square"** under Integrations. Square's normal sign-in page opens.
+2. **They sign in and allow access.** They come back to the portal, connected.
+3. **Their account switches to live by itself** once the connection can take cards (an active card location in the account's currency). Their booking site's card payments go to their Square account.
+4. **If their Square account can't take cards yet** (no active location, or a different currency), they are told, and nothing is switched.
+
+### The rules
+
+- Only accounts on the new portal change. Accounts on the old portal keep their own Test / Go live switch.
+- An account is never switched to live without a Square connection that can take cards.
+
+### What it does not do
+
+- It does not move Rental Kingdom's existing test connection; that is settled with the owner.
+- It does not change the old portal's Payments page.
+
+### How we know it is working
+
+- Dunn's portal shows Square connected, `square_connections` has a live, active row for Dunn, and `tenants.square_mode` is `live`.
+- Dunn's first booking payment shows in their Square dashboard.
