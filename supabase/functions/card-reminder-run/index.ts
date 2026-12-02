@@ -220,6 +220,15 @@ async function authorized(req: Request, supabase: any, serviceKey: string): Prom
   const bearer = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
   if (!bearer) return false;
   if (bearer === serviceKey) return true;
+  // The service role key in another format (legacy JWT vs sb_secret_): proved by
+  // using it for something only the service role may do.
+  try {
+    const asBearer = createClient(Deno.env.get("SUPABASE_URL")!, bearer, { auth: { persistSession: false } });
+    const { error } = await asBearer.auth.admin.listUsers({ page: 1, perPage: 1 });
+    if (!error) return true;
+  } catch {
+    /* not a service key */
+  }
   const { data: { user } } = await supabase.auth.getUser(bearer);
   if (!user) return false;
   const { data: appUser } = await supabase
