@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadStripe, type Stripe as StripeJs } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -69,6 +70,7 @@ async function functionError(error: unknown): Promise<string> {
 export function AddCardHost() {
   const { tenant } = useTenant();
   const { refetch } = useTenantSubscription();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState<CardSource>("banner");
   const [start, setStart] = useState<StartAnswer | null>(null);
@@ -166,6 +168,10 @@ export function AddCardHost() {
               onSaved={() => {
                 addedRef.current = true;
                 refetch();
+                // The trial countdown's next-bill figure was read with no card
+                // (Stripe answers then without the discount): read it again.
+                void queryClient.invalidateQueries({ queryKey: ["trial-next-invoice"] });
+                void queryClient.invalidateQueries({ queryKey: ["booking-site-held"] });
                 toast.success(source === "publish" ? "Card added. Your booking site is going live." : "Card added. You're all set.");
                 close(true);
               }}

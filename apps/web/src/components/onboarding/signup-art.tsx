@@ -28,6 +28,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { carSvg, type CarPaint } from "@/components/landing-v2/car-art";
 import { cn } from "@/lib/utils";
+import { isCardSkipRequested } from "@/lib/card-skip";
 
 const TOKENS =
   "[--sa-ink:#151530] [--sa-card:#ffffff] [--sa-lite:#e4e4ef] [--sa-acc:#4f46e5] [--sa-acc2:#6d63f5] [--sa-soft:#eceafe] [--sa-on:#ffffff] [--sa-mut:#a1a1b5] [--sa-shadow:rgba(30,27,75,0.10)] [--sa-line:#dedeea] [--sa-icon:#4b4b66] " +
@@ -364,16 +365,18 @@ function SceneDetails({ name, address }: { name: string; address: string }) {
  */
 function SceneCard() {
   const id = useArtId();
+  // feat-021: someone who pressed "Skip for now" gave no card, so no card drops in.
+  const skipped = isCardSkipRequested();
   return (
     <g>
       <Ground rx={104} />
       <Chip x={14} y={138} w={80} label="$0 today" tick={false} wait={1400} />
-      <Chip x={302} y={88} w={88} label="Card saved" wait={1650} bob="7s" />
+      <Chip x={302} y={88} w={skipped ? 104 : 88} label={skipped ? "No card needed" : "Card saved"} wait={1650} bob="7s" />
       <BrandFill id={`${id}g`} />
       <g className="sa-float">
         <rect x="118" y="82" width="170" height="124" rx="18" fill="var(--sa-shadow)" />
         <rect x="115" y="78" width="170" height="124" rx="18" fill="var(--sa-soft)" {...S} />
-        <g className="sa-drop">
+        {!skipped && <g className="sa-drop">
           <rect x="133" y="50" width="134" height="88" rx="12" fill={`url(#${id}g)`} {...S} />
           <rect x="147" y="66" width="22" height="16" rx="4" fill="#fff" opacity=".85" />
           <path d="M147 74 h22 M158 66 v16" stroke="var(--sa-acc)" strokeWidth="1" opacity=".6" />
@@ -382,7 +385,7 @@ function SceneCard() {
           <text x="147" y="108" fontSize="11" fontWeight="700" fill="#fff" fontFamily={FONT} letterSpacing="2">
             •••• 4242
           </text>
-        </g>
+        </g>}
         <path d="M115 120 h170 v64 a18 18 0 0 1 -18 18 h-134 a18 18 0 0 1 -18 -18 z" fill="var(--sa-card)" {...S} />
         <path d="M128 132 h144" stroke="var(--sa-lite)" strokeWidth="1.6" strokeDasharray="4 4" />
         <g className="sa-shackle">
