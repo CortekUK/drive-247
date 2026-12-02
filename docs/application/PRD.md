@@ -24,7 +24,9 @@ feature's folder.
 | 016 | Team test mode | Being built | A signup from a team address runs on Stripe test mode, becomes a test company, and is left out of reports. |
 | 017 | Monthly "your results" email | Being built | On the 1st of each month every live company is emailed its bookings, money kept against what a marketplace would have taken, and one suggestion. |
 | 018 | Drive247 vehicle finder | Being built | Renters search cars by zip code on drive-247.com and book on the rental company's own website; we count the renters we send. |
-| 019 | New Year offer: NEWYEAR20 | Being built | 20% off the first 3 monthly payments for every new signup until 31 Dec, with the same price on the ad, the banner and the card step. |
+| 019 | New Year offer: NEWYEAR20 | Live | 20% off the first 3 monthly payments for every new signup until 31 Dec, with the same price on the ad, the banner and the card step. |
+| 020 | New accounts connect Square live | Built | A company on the new portal presses Connect Square and gets Square's real login, and its payments then go to its real Square account. |
+| 021 | "Skip for now" on the card step | Being built | A new signup can skip the card page and go straight into their portal; the portal and four emails ask for the card before the 14-day trial ends. Behind one switch, off until Neema turns it on. |
 
 ## feat-001 · Account creation and the account
 
@@ -63,7 +65,7 @@ The same work also makes sure everything a person does with their account afterw
 8. **They type the wrong code.** They are told it is wrong and how many tries are left. After 5 wrong tries the code stops working and they ask for a new one.
 9. **The code has expired or never arrived.** They tap "Send a new code". The new code replaces the old one.
 10. **They typed their email wrong at signup.** The code went nowhere. In the same window they tap "Wrong email?", correct the address, and a new code goes to the right one. The account now uses the corrected email.
-11. **They close the window without finishing.** They can use the portal. Every time they come back, a reminder asks them to finish. Three days after signing up, the portal asks for the code and password before letting them do anything else.
+11. **They try to close the window without finishing.** The email code can't be skipped: until they enter it, the window has no "Not now" and no close button (Haris, 2 December 2026). Once the email is proved they can put off choosing a password and use the portal; every time they come back, a reminder asks them to finish. Three days after signing up, the portal asks for the password before letting them do anything else.
 12. **They closed the browser before choosing a password.** They come back on another day, or on another device, and have no password. On the sign-in page they tap "Email me a sign-in code", enter the code from their email, and are in. The window from story 7 then asks them to choose a password.
 
 **Their profile**
@@ -743,7 +745,7 @@ Version 1 has no renter accounts, payments or reviews on Drive247, and is not a 
 
 ## feat-019 · New Year offer: NEWYEAR20
 
-**Status:** Being built · **Built by:** Haris · **Folder:** `feat-019-new-year-offer`
+**Status:** Live since 2 December 2026 · **Built by:** Haris · **Folder:** `feat-019-new-year-offer`
 
 ### In one line
 
@@ -763,7 +765,7 @@ The Meta ad for the New Year is ready ("My New Year deal. Twenty percent off Dri
 ### What happens
 
 1. **A visitor opens drive-247.com.** A bar at the top says "New Year offer: 20% off your first 3 months. Ends 31 Dec." with a "Start free trial" button. It replaces the Black Friday bar.
-2. **They look at the prices.** Each plan shows its price for the first 3 months: Starter $103.20 (was $129), Growth $183.20 (was $229), Scale $279.20 (was $349).
+2. **They look at the prices.** Each plan shows its price for the first 3 months: Starter $103.20 (was $129), Growth $183.20 (was $229), Scale $279.20 (was $349). Under each price: "20% off for your first 3 months. New accounts only. Ends 31 Dec, 11:59pm ET." (added 2 Dec at Neema's request).
 3. **They sign up.** They don't type a code: NEWYEAR20 is applied to every new signup by itself.
 4. **They reach the card step.** It says "$0 today", then "~~$229~~ $183.20/mo for 3 months, then $229", and "No charge today. Your first payment is on [the day their trial ends]." Under it: "New Year offer: 20% off your first 3 months" and the fine print "20% off your first 3 monthly payments after the 14-day free trial. New accounts only. Ends 31 Dec 2026, 11:59pm ET."
 5. **They try to leave.** The popup says "Your New Year price is saved until Thu 31 Dec", "20% off your first 3 months, plus 14 days free", and offers "Email me a link to finish later".
@@ -798,3 +800,93 @@ The Meta ad for the New Year is ready ("My New Year deal. Twenty percent off Dri
 - Stripe: new subscriptions carry `promo: NEWYEAR20`, with 3 discounted invoices.
 - PostHog: `signup_trial_started` with `promo_code = NEWYEAR20`, split by `utm_content`.
 - When it goes live, Neema gets a message "NEWYEAR20 live" with the time and a screenshot of the card step showing the 20% price.
+
+## feat-020 · New accounts connect Square live
+
+**Status:** Built 3 December 2026 · **Built by:** Haris · **Folder:** `feat-020-square-connect-live`
+
+### In one line
+
+A company on the new portal presses "Connect Square" and gets Square's real sign-in page, and once connected its card payments go to its real Square account.
+
+### Why we have it
+
+On 3 December Dunn Tranportaion pressed "Connect Square" and got Square's test page: "To start the OAuth flow for a sandbox account, first launch the seller test account from the Developer Console." Every new account starts in Square's test mode, and the new portal has no test/live switch, so no new company on the new portal could connect its real Square account. Proven Rentals would have hit the same.
+
+### Who it is for
+
+- **A company owner on the new portal** who takes payments with Square.
+- **Bryan**, who sets them up.
+
+### What happens
+
+1. **The owner presses "Connect Square"** under Integrations. Square's normal sign-in page opens.
+2. **They sign in and allow access.** They come back to the portal, connected.
+3. **Their account switches to live by itself** once the connection can take cards (an active card location in the account's currency). Their booking site's card payments go to their Square account.
+4. **If their Square account can't take cards yet** (no active location, or a different currency), they are told, and nothing is switched.
+
+### The rules
+
+- Only accounts on the new portal change. Accounts on the old portal keep their own Test / Go live switch.
+- An account is never switched to live without a Square connection that can take cards.
+
+### What it does not do
+
+- It does not move Rental Kingdom's existing test connection; that is settled with the owner.
+- It does not change the old portal's Payments page.
+
+### How we know it is working
+
+- Dunn's portal shows Square connected, `square_connections` has a live, active row for Dunn, and `tenants.square_mode` is `live`.
+- Dunn's first booking payment shows in their Square dashboard.
+
+## feat-021 · "Skip for now" on the card step
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-021-card-skip` · **Brief:** Neema, "Build spec: Skip for now on the card step", 2 December 2026
+
+### In one line
+
+A new signup can press "Skip for now, I'll add it later" on the card page and go straight into their portal; the portal and four emails then ask for the card, and with no card by the end of the 14-day trial the account closes, exactly as today.
+
+### Why we have it
+
+Many people make an account and stop at the card page. Letting them in first lets them set up their cars and booking site and see what they get before they are asked for a card. Everything sits behind one switch, so it can be turned off without a release.
+
+### Who it is for
+
+- **A new company owner** who is not ready to give a card on day one.
+- **Neema**, who switches it on and compares card-first trials with skippers.
+- **Bryan**, who follows up with people who have no card.
+
+### What happens
+
+1. **The card page.** The main button still says "Start my free trial" with the card form. Under it, a smaller link: "Skip for now, I'll add it later". Above the form: "No charge today. Your trial is free until [trial end date]." The New Year price shows exactly as now. Apple Pay and Google Pay show where the device supports them.
+2. **They press Skip.** Their portal is built, they are signed in and land on the portal home with the welcome state. The leave popup is not shown to someone who pressed Skip.
+3. **A banner on every portal page** while there is no card: "Your free trial ends on [date] ([n] days left). Add a card to keep your account and booking site." with an "Add card" button. It can't be dismissed. In the last 3 days it turns amber and says "Your account closes on [date]".
+4. **Add card** opens the same card form as the signup (with Apple Pay and Google Pay). The card becomes the default for their Drive247 subscription. The trial end date stays the same; the trial never restarts.
+5. **Their discount.** If they signed up while NEWYEAR20 was running, they get NEWYEAR20 when they add the card, even after 31 December. If they already have BF30, they keep BF30. Never both.
+6. **Publishing needs a card.** They can set up everything (cars, Stripe connection, branding) and preview their booking site, but publishing it to take real bookings needs a card. On "Publish" they see the card form: "Add a card to go live. No charge until [date]." After the card is added, publishing goes ahead in the same click.
+7. **Four emails** while there is still no card, each with one button "Add card" that signs them in to the portal with the card form open. Day 1 "Welcome to Drive247: 3 things to set up first", day 7 "You're halfway through your free trial", day 12 "Your free trial ends in 2 days", day 13 "Your Drive247 account closes tomorrow". They stop the moment a card is added. When NEWYEAR20 or BF30 applies, each email says so.
+8. **The trial ends with no card.** The account closes, exactly as today.
+
+### The rules
+
+- One switch, `card_skip_enabled`, in super admin. It starts **off**: off means today's signup exactly, card page included.
+- Turning it off while people are mid-trial: existing skippers keep their banner and emails; only new signups lose the Skip link.
+- Meta's StartTrial is sent only when a card is added (through the pixel and the Conversions API), never on a skip, so the ad campaigns keep optimising for real trials. A skip sends a report-only custom event, TrialNoCard.
+- A card that is declined or fails 3-D Secure shows the error on the card form and leaves them on their no-card trial. Nothing is cancelled.
+- A card added on the last day works, as long as it is before the trial end time.
+- Several accounts from one person: today's behaviour, and the reminder emails go once per email address.
+- Inside the Facebook app Apple Pay can't show; the "email me a link to finish in Safari" option stays next to the card form.
+
+### What it does not do
+
+- It does not change the trial length or charge anyone earlier.
+- It does not change people who already added a card.
+
+### How we know it is working
+
+- PostHog: `signup_card_skipped`, `card_added_later` (with where they added it: banner, an email, publish, Bryan), `card_reminder_email_sent`.
+- Stripe: the subscription carries `d247_card_skipped: true` and `d247_card_added_at`, so on Wednesday 23 December Neema can compare card-first trials with skippers.
+- Super admin → Retention → Signups shows a "No card" badge, days left, "skipped" or "left at card page", and a filter "No card, trial ends in the next 3 days".
+- By Tuesday 8 December Neema gets a screenshot of the card page, the portal banner, and the Meta test events showing no StartTrial on a skip. She switches it on on Wednesday 9 December.

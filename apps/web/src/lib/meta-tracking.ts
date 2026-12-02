@@ -21,6 +21,9 @@ export const META_PIXEL_ID = "2196369497442053";
 /** Our own copy of the ad click id, in Meta's `_fbc` format. */
 const CLICK_COOKIE = "d247_fbc";
 const CLICK_COOKIE_DAYS = 90;
+/** feat-021: the ad's utm_* values, kept like the click id so a StartTrial sent days later is tied to the ad. */
+const UTM_COOKIE = "d247_utm";
+const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"] as const;
 /** Named for the first event it guarded; it now guards every event id. */
 const SENT_KEY_PREFIX = "d247_start_trial_sent:";
 
@@ -49,6 +52,7 @@ function readCookie(name: string): string | null {
  * A newer click replaces an older one.
  */
 export function captureAdClick(): void {
+  captureUtm();
   try {
     const fbclid = new URLSearchParams(window.location.search).get("fbclid");
     if (!fbclid || fbclid.length > 400 || !/^[\w.-]+$/.test(fbclid)) return;
@@ -61,11 +65,47 @@ export function captureAdClick(): void {
   }
 }
 
+/**
+ * feat-021: when the address carries utm_* values, keep them for 90 days (a
+ * newer ad replaces an older one). Short values only; nothing else is kept.
+ */
+function captureUtm(): void {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const utm: Record<string, string> = {};
+    for (const k of UTM_KEYS) {
+      const v = params.get(k);
+      if (v && v.length <= 200) utm[k] = v;
+    }
+    if (!Object.keys(utm).length) return;
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${UTM_COOKIE}=${encodeURIComponent(JSON.stringify(utm))}; Max-Age=${CLICK_COOKIE_DAYS * 24 * 60 * 60}; Path=/; SameSite=Lax${secure}`;
+  } catch {
+    /* cookies blocked */
+  }
+}
+
+/** The kept utm_* values, if any. */
+export function readUtm(): Record<string, string> | undefined {
+  try {
+    const raw = readCookie(UTM_COOKIE);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const out: Record<string, string> = {};
+    for (const k of UTM_KEYS) if (typeof parsed[k] === "string") out[k] = parsed[k] as string;
+    return Object.keys(out).length ? out : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** What the signup sends to the server so its event can be tied to the ad click. */
 export interface MetaBrowserSignals {
   fbp?: string;
   fbc?: string;
   sourceUrl?: string;
+  /** feat-021: the ad's utm_* values. */
+  utm?: Record<string, string>;
 }
 
 /** Meta's own cookies, with our saved click id as the fallback for `_fbc`. */
@@ -77,6 +117,8 @@ export function readMetaSignals(): MetaBrowserSignals {
     const fbc = readCookie("_fbc") ?? readCookie(CLICK_COOKIE);
     if (fbc) signals.fbc = fbc;
     signals.sourceUrl = `${window.location.origin}${window.location.pathname}`;
+    const utm = readUtm();
+    if (utm) signals.utm = utm;
     return signals;
   } catch {
     return {};
@@ -88,6 +130,7 @@ function sendOnce(
   eventName: string,
   input: { eventId: string; userId: string; email: string },
   params?: Record<string, unknown>,
+  custom = false,
 ): void {
   try {
     const send = fbq();
@@ -101,7 +144,7 @@ function sendOnce(
     }
     const email = input.email.trim().toLowerCase();
     send("init", META_PIXEL_ID, { ...(email ? { em: email } : {}), external_id: input.userId });
-    send("track", eventName, params ?? {}, { eventID: input.eventId });
+    send(custom ? "trackCustom" : "track", eventName, params ?? {}, { eventID: input.eventId });
   } catch {
     /* never let tracking break the signup */
   }
@@ -125,4 +168,13 @@ export function trackStartTrial(input: { eventId: string; userId: string; email:
  */
 export function trackRegistration(input: { userId: string; email: string }): void {
   sendOnce("CompleteRegistration", { ...input, eventId: `${input.userId}_signup` });
+}
+
+/**
+ * feat-021: `TrialNoCard`, a custom event when someone skips the card. Report
+ * only (campaigns never optimise for it). Never StartTrial: that is sent when
+ * the card is added. Same id as the server's copy, so Meta counts the pair once.
+ */
+export function trackTrialNoCard(input: { userId: string; email: string }): void {
+  sendOnce("TrialNoCard", { ...input, eventId: `${input.userId}_trialnocard` }, {}, true);
 }

@@ -125,6 +125,9 @@ export function OnboardingScreen() {
     noteExitOfferShown,
     trackExitOffer,
     sendFinishLaterLink,
+    cardSkipEnabled,
+    skipCard,
+    cardSkipping,
   } = useOnboardingShell();
 
   const contentRef = useRef<HTMLDivElement>(null);
@@ -228,7 +231,8 @@ export function OnboardingScreen() {
     busy: state.busy,
     seenLocally: exitOfferSeen,
     seenOnAccount: false,
-    covered: exitOffer !== null || !isOpen || planPickerOpen,
+    // feat-021: someone who pressed "Skip for now" is going in, not leaving.
+    covered: exitOffer !== null || !isOpen || planPickerOpen || cardSkipping,
   });
   const offerAllowedRef = useRef(offerAllowed);
   useEffect(() => {
@@ -274,7 +278,7 @@ export function OnboardingScreen() {
   const backGuardRef = useRef(false);
   const guardWanted =
     phoneLike && isOpen && (state.step === "payment" || EXIT_OFFER_EARLY_STEPS.includes(state.step)) &&
-    !state.payment.paid && !exitOfferSeen && !state.payment.promo;
+    !state.payment.paid && !exitOfferSeen && !state.payment.promo && !cardSkipping;
   useEffect(() => {
     if (!guardWanted || backGuardRef.current) return;
     try {
@@ -632,6 +636,8 @@ export function OnboardingScreen() {
                           planPickerOpen={planPickerOpen}
                           onPlanPickerOpenChange={setPlanPickerOpen}
                           topSlot={state.payment.paid ? null : <OpenInBrowserPanel />}
+                          onSkip={cardSkipEnabled ? () => void skipCard() : undefined}
+                          skipping={cardSkipping}
                         />
                       ) : null}
                     </div>

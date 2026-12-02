@@ -1,8 +1,8 @@
 # Eval results · feat-019-new-year-offer
 
-**PASS** · 21/21 statements proved · 70 checks · 2026-12-02 11:15 UTC
+**PASS** · 22/22 statements proved · 73 checks · 2026-12-02 18:47 UTC
 
-Run on staging by `npm run eval -- feat-019`, at commit `479db9efc` on `haris/feat/new_year-discount` (with uncommitted changes).
+Run on staging by `npm run eval -- feat-019`, at commit `eb3898650` on `staging` (with uncommitted changes).
 This file is written by the command. Do not edit it by hand.
 
 | Statement | Result | Checks | Eval |
@@ -16,6 +16,7 @@ This file is written by the command. Do not edit it by hand.
 | 01.7 | pass | 1 | `01-offer.mjs` |
 | 01.8 | pass | 1 | `01-offer.mjs` |
 | 01.9 | pass | 1 | `01-offer.mjs` |
+| 01.10 | pass | 3 | `01-offer.test.ts` |
 | 02.1 | pass | 1 | `02-keep-the-better-code.mjs` |
 | 02.2 | pass | 3 | `02-keep-the-better-code.mjs`, `02-keep-the-better-code.test.ts` |
 | 02.3 | pass | 4 | `02-keep-the-better-code.mjs`, `02-keep-the-better-code.test.ts` |

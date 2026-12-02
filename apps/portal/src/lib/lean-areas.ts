@@ -443,6 +443,22 @@ export function resolveBoldSignModeForLean(
 }
 
 /**
+ * feat-020 · The mode a lean tenant CONNECTS Square in: always live (the lean
+ * product has no test modes, and Square's sandbox login refuses real accounts).
+ * Everyone else keeps `tenants.square_mode`. Mirrored in
+ * supabase/functions/_shared/lean-tenants.ts, where the OAuth callback then
+ * switches the lean tenant's own `square_mode` to live once the live
+ * connection can take cards.
+ */
+export function resolveSquareConnectModeForLean(
+  tenantMode: string | null | undefined,
+  lean: boolean,
+): 'test' | 'live' {
+  if (lean) return 'live';
+  return tenantMode === 'live' ? 'live' : 'test';
+}
+
+/**
  * Should test/live mode switches, TEST badges and sandbox-override UI be hidden?
  *
  * PRESENTATION ONLY, and the distinction is load-bearing. This changes nothing

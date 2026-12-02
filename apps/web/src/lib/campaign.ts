@@ -173,3 +173,26 @@ export function campaignPopupWords(campaign: Pick<CurrentCampaign, "name" | "end
   }
   return { label, terms, until };
 }
+
+/**
+ * The plan cards' small print while a campaign runs (Neema, 2 Dec 2026: the
+ * cards must say "new accounts only" and the end time in ET). Pure.
+ *
+ *   ends 2027-01-01T04:59:59Z -> "New accounts only. Ends 31 Dec, 11:59pm ET."
+ */
+export function campaignCardSmallPrint(endsAt: string | null | undefined): string {
+  const endMs = Date.parse(endsAt ?? "");
+  if (!Number.isFinite(endMs)) return "New accounts only.";
+  // The last moment of the offer, in Eastern time, where the ads say it ends.
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).formatToParts(new Date(endMs - 1000));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  const time = `${get("hour")}:${get("minute")}${get("dayPeriod").toLowerCase()}`;
+  return `New accounts only. Ends ${get("day")} ${get("month")}, ${time} ET.`;
+}

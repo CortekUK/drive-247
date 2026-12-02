@@ -94,8 +94,19 @@ export default async function Home({
   const current = await fetchCurrentOffer(testNow);
   const campaign = current.campaign;
   const blackFriday = !!campaign;
+  const campaignOffer = campaign ? campaign.offer ?? (await lookupPromoOffer(campaign.code)) : null;
+  // The cards' small print ("New accounts only. Ends 31 Dec, 11:59pm ET.") needs the campaign's end.
   const offer = campaign
-    ? campaign.offer ?? (await lookupPromoOffer(campaign.code))
+    ? campaignOffer && {
+        ...campaignOffer,
+        campaign: {
+          name: campaign.name,
+          headline: campaign.headline,
+          finePrint: campaign.finePrint,
+          bannerText: campaign.bannerText,
+          endsAt: campaign.endsAt,
+        },
+      }
     : ref
       ? await lookupPromoOffer(ref)
       : null;

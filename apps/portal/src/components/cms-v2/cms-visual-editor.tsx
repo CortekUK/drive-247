@@ -35,6 +35,7 @@ import { useCmsRowWrite } from "@/hooks/use-cms-row-write";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { getSiteV2BaseUrl } from "@/lib/site-v2-url";
 import { useCmsOutline } from "@/stores/cms-outline-store";
+import { useCardForPublish } from "@/hooks/use-card-for-publish";
 
 /** Where each CMS page renders on the v2 site. `reviews` is /reviews here (v1 served it at /testimonials). */
 export const SITE_V2_PATHS: Record<string, string> = {
@@ -62,6 +63,8 @@ export function CmsVisualEditor({
   const readOnly = !canEdit("cms");
   const { pendingSections, writeDraft, publish, isPublishing, discard, isDiscarding } =
     useCmsDraftWrite(slug);
+  // feat-021: a booking site on hold until a card is added ("Opening soon").
+  const { held: siteHeld, ensureCard } = useCardForPublish();
   /**
    * The FAQ questions and the customer quotes are rows in their own tables and
    * have no draft column, so they take a different write — see
@@ -314,9 +317,12 @@ export function CmsVisualEditor({
           <Button
             size="sm"
             className="max-sm:ml-auto"
-            disabled={isPublishing || isDiscarding || saving > 0 || (live && pending === 0)}
+            disabled={isPublishing || isDiscarding || saving > 0 || (live && pending === 0 && !siteHeld)}
             onClick={async () => {
-              await publish();
+              // feat-021: a site on hold (no card yet) needs the card first;
+              // once it is added, this same click publishes.
+              if (!(await ensureCard())) return;
+              if (!live || pending > 0) await publish();
               post({ type: "cms:refresh" });
             }}
           >
@@ -325,7 +331,7 @@ export function CmsVisualEditor({
             ) : (
               <UploadCloud className="size-3.5" />
             )}
-            {!live ? "Put it on the website" : pending > 0 ? "Publish changes" : "Published"}
+            {siteHeld ? "Publish your site" : !live ? "Put it on the website" : pending > 0 ? "Publish changes" : "Published"}
           </Button>
         )}
       </div>

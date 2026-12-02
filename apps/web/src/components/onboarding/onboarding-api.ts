@@ -80,6 +80,8 @@ export interface ProvisionRequest {
   acceptedTerms: boolean;
   /** Meta's browser cookies, so the server's StartTrial event is tied to the ad click. */
   tracking?: MetaBrowserSignals;
+  /** feat-021: "Skip for now, I'll add it later" (honoured only while the switch is on). */
+  skipCard?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -179,6 +181,8 @@ export interface ProvisionResponse {
    * from a server that predates it.
    */
   startTrialEventId?: string | null;
+  /** feat-021: the portal was built with no card (the person pressed Skip). */
+  cardSkipped?: boolean;
 }
 
 /** The envelope every signup function returns on failure. */

@@ -130,3 +130,42 @@ export async function readTenantOnV2ById(
     return false;
   }
 }
+
+/**
+ * The lean product has NO test modes — Square connects live too (feat-020).
+ *
+ * New v2 accounts are created with `tenants.square_mode = 'test'` (the column's
+ * default) and the lean portal shows no switch, so "Connect Square" sent real
+ * operators to Square's SANDBOX login, which refuses every real account ("To
+ * start the OAuth flow for a sandbox account, first launch the seller test
+ * account from the Developer Console"). Dunn Tranportaion, 2-3 Dec 2026.
+ *
+ * Lean tenants connect live whatever the column says; everyone else keeps the
+ * column (default test).
+ */
+export function resolveSquareConnectModeForLean(
+  tenantMode: string | null | undefined,
+  lean: boolean,
+): 'test' | 'live' {
+  if (lean) return 'live';
+  return tenantMode === 'live' ? 'live' : 'test';
+}
+
+/**
+ * After a Square connection is stored: should the tenant's own
+ * `square_mode` now be switched to live? Only for a lean tenant, only for a
+ * LIVE connection that can take cards (a card-capable location in the
+ * account's currency), and only when the column still says test. Payments
+ * read `tenants.square_mode`, so without this a lean tenant would hold a live
+ * connection while every payment looked for a sandbox one.
+ */
+export function squareModeToSetAfterConnect(args: {
+  lean: boolean;
+  connectedMode: 'test' | 'live';
+  usable: boolean;
+  tenantMode: string | null | undefined;
+}): 'live' | null {
+  const { lean, connectedMode, usable, tenantMode } = args;
+  if (!lean || connectedMode !== 'live' || !usable) return null;
+  return tenantMode === 'live' ? null : 'live';
+}

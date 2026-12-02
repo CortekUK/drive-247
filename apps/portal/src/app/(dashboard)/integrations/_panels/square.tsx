@@ -30,9 +30,10 @@
 // note above `deriveSquareVerdict`.
 //
 // LEAN MODE. `isTestModeUiHidden` is true for the canary: no mode row, no TEST
-// badge, and `set-square-mode` is never called from here. Presentation only —
-// the connect and disconnect calls send the tenant's OWN `square_mode`,
-// because hiding a concept must not change what the money does.
+// badge, and `set-square-mode` is never called from here. The lean product has
+// no test modes, so Connect always goes to Square's live login (feat-020); the
+// callback then sets the tenant's `square_mode` to live once the connection can
+// take cards. Disconnect sends the tenant's OWN `square_mode`.
 //
 // ⚠️ Every query lives in `square-data.ts` and every one carries the tenant
 // filter. See the isolation note at the top of that file.
@@ -51,6 +52,7 @@ import {
 
 import { useAuth } from "@/stores/auth-store";
 import { useIsTestModeUiHidden } from "@/lib/lean-context";
+import { resolveSquareConnectModeForLean } from "@/lib/lean-areas";
 import { Button } from "@/components/ui-v2/button";
 import { Checkbox } from "@/components/ui-v2/checkbox";
 import {
@@ -284,7 +286,11 @@ export default function SquarePanel({ tenant, onBack, fromIntro }: IntegrationPa
   const verdict = useMemo(() => deriveSquareVerdict(snapshot), [snapshot]);
   const live = verdict.rail === "square" && !!verdict.connection;
   const mode: SquareMode = snapshot?.squareMode ?? "test";
-  const connect = useConnectSquare(tenant, mode);
+  // feat-020: a lean tenant connects LIVE whatever its column says (the column
+  // defaults to test, and Square's sandbox login refuses real accounts). The
+  // OAuth callback then switches the tenant's square_mode to live. Disconnect
+  // keeps the tenant's own mode: it removes the connection payments use.
+  const connect = useConnectSquare(tenant, resolveSquareConnectModeForLean(snapshot?.squareMode, hideModeUi));
   const disconnect = useDisconnectSquare(tenant, mode);
 
   const [screen, setScreen] = useState<Screen>("home");
