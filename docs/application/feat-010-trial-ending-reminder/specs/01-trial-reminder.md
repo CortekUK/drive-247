@@ -16,6 +16,7 @@ plan or cancel.
 - **01.3** Nobody gets both wordings for the same payment.
 - **01.4** The trial email says when the trial ends, the plan, the price per interval, that the card is charged automatically on that date, and links to the portal's Subscription page (`{{billing_url}}`) to change plan or cancel. Replies go to support@drive-247.com.
 - **01.5** Three trial emails, 3, 2 and 1 days before the trial ends. As today, only the latest due one is sent, so a company that comes in late gets one, not three.
+- **01.7** A trial with no card (feat-021 "Skip for now") gets none of these: they say the card will be charged. That company gets feat-021's "Add card" emails instead.
 - **01.6** New variables for every email: `{{trial_end_date}}` and `{{billing_url}}`. Super admin → Customer Management → Automation shows them, and explains the two new conditions.
 
 ## Database
