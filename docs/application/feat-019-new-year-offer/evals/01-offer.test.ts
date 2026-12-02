@@ -8,7 +8,7 @@ import {
   couponMonthsForPaidBills,
   paidBillsCovered,
 } from "../../../../supabase/functions/_shared/platform-promo-money";
-import { campaignPopupWords } from "../../../../apps/web/src/lib/campaign";
+import { campaignCardSmallPrint, campaignPopupWords } from "../../../../apps/web/src/lib/campaign";
 
 const NEWYEAR20 = { type: "percent" as const, value: 20 };
 const END = "2027-01-01T04:59:59Z";
@@ -70,5 +70,17 @@ describe("01.6 the leave popup's words come from the campaign", () => {
     expect(campaignPopupWords({ name: "Spring", endsAt: "not a date", offer: null })).toEqual({
       label: "Spring", terms: "your offer", until: null,
     });
+  });
+});
+
+describe("01.10 the plan cards say new accounts only and the end time in ET", () => {
+  it("01.10 ends 2027-01-01T04:59:59Z -> Ends 31 Dec, 11:59pm ET", () => {
+    expect(campaignCardSmallPrint("2027-01-01T04:59:59Z")).toBe("New accounts only. Ends 31 Dec, 11:59pm ET.");
+  });
+  it("01.10 an end on the minute still shows the last minute of the offer", () => {
+    expect(campaignCardSmallPrint("2027-01-01T05:00:00Z")).toBe("New accounts only. Ends 31 Dec, 11:59pm ET.");
+  });
+  it("01.10 no end date: only the part that is known", () => {
+    expect(campaignCardSmallPrint(null)).toBe("New accounts only.");
   });
 });

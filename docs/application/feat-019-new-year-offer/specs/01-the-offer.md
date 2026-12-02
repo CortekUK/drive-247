@@ -20,6 +20,7 @@ way BF30 did; this feature adds the data and removes the last Black Friday words
 - **01.7** At 2027-01-01 05:00 UTC (midnight Eastern) there is no campaign: the banner goes, prices go back to normal, and the code is expired, so an old tab can't get it late.
 - **01.8** The migration can run twice; it adds one code and one campaign.
 - **01.9** The code is saved on the Stripe customer (`promo: NEWYEAR20`) and subscription (`promo`, `d247_promo_code`, `d247_promo_code_id`), and the phone number keeps going to Stripe's Phone field.
+- **01.10** While a campaign runs, each plan card's offer line ends with the small print: "20% off for your first 3 months. New accounts only. Ends 31 Dec, 11:59pm ET." (`campaignCardSmallPrint`, from the campaign's end in Eastern time).
 
 ## Worked examples
 
@@ -54,6 +55,7 @@ The server alone decides the code (feat-002 spec 05). The code and the campaign 
 |---|---|
 | 01.1, 01.2, 01.5, 01.7, 01.8 | `evals/01-offer.mjs` (staging) |
 | 01.3, 01.4 and every worked example | `evals/01-offer.test.ts` (Vitest) |
+| 01.10 | `evals/01-offer.test.ts` (card small print), QA report (screens) |
 | 01.6 | `evals/01-offer.test.ts` (popup words), `evals/01-offer.mjs` (source), QA report (screens) |
 | 01.9 | `evals/01-offer.mjs` (source), QA report (Stripe dashboard) |
 

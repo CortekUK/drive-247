@@ -9,6 +9,7 @@ import {
   type SignupPlanId,
 } from "@/lib/plans";
 import { discountedPrice, type PromoOffer } from "@/lib/promo-offer";
+import { campaignCardSmallPrint } from "@/lib/campaign";
 import { cn } from "@/lib/utils";
 import "./plan-cards.css";
 
@@ -97,6 +98,7 @@ export function PlanCard({ plan, onSelect, offer, tone = "lilac", showTrial = tr
         {offer && (
           <p className="pc-note">
             {offer.discountText} {offer.durationText}
+            {offer.campaign ? `. ${campaignCardSmallPrint(offer.campaign.endsAt)}` : null}
           </p>
         )}
         {/* Said once above the grid when every plan has the same trial. */}
