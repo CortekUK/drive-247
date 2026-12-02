@@ -254,10 +254,10 @@ export function CmsVisualEditor({
             <span
               className={cn(
                 "size-1.5 rounded-full",
-                live ? "bg-success" : "border border-muted-foreground/40"
+                siteHeld ? "bg-amber-500" : live ? "bg-success" : "border border-muted-foreground/40"
               )}
             />
-            {live ? "On your website" : "Not on your website"}
+            {siteHeld ? "Opening soon: goes live when you add a card" : live ? "On your website" : "Not on your website"}
             {/* There is no Save button and there never will be — typing IS the
                 save. So the save state has to be said out loud here, or the
                 operator has no way to know their words are safe. */}

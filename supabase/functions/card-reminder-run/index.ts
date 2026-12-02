@@ -157,7 +157,9 @@ async function handleOne(supabase: any, supabaseUrl: string, row: any, t: any, n
       idempotencyKey: `card-reminder-${t.id}-${day}`,
       source: "card-reminder-run",
     } as any,
-    supabase,
+    // No database client on purpose: with one, sendResendEmail swaps the
+    // sender for the company's own {slug}@drive-247.com. These come from
+    // Drive247 (support@), like the signup emails (QA, 3 Dec).
   );
   const ok = result?.success !== false && !result?.error;
   await supabase
