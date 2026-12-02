@@ -185,7 +185,9 @@ export function SubscriptionSummaryV2({
   // offer from the cancel flow, and (via referrals) codes and rewards.
   const integrationSubs = useIntegrationSubscriptions();
   const premium: PremiumIntegration[] = Object.values(integrationSubs.byKey)
-    .filter((r) => (r.status === "active" || r.status === "pending") && r.monthly_price_cents > 0)
+    // feat-005 G6: a removed add-on (canceled_at set) is off the Stripe bill already,
+    // though the company keeps it until the period ends; it is not part of the bill.
+    .filter((r) => (r.status === "active" || r.status === "pending") && !r.canceled_at && r.monthly_price_cents > 0)
     .map((r) => ({ key: r.integration_key, monthlyCents: r.monthly_price_cents, since: r.subscribed_at }));
   const realRetention = useRetentionOffer(payDisabled).data ?? null;
   // The sample account (billing preview) gets a full set of sources to review;
