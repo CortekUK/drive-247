@@ -24,6 +24,7 @@ feature's folder.
 | 016 | Team test mode | Being built | A signup from a team address runs on Stripe test mode, becomes a test company, and is left out of reports. |
 | 017 | Monthly "your results" email | Being built | On the 1st of each month every live company is emailed its bookings, money kept against what a marketplace would have taken, and one suggestion. |
 | 018 | Drive247 vehicle finder | Being built | Renters search cars by zip code on drive-247.com and book on the rental company's own website; we count the renters we send. |
+| 019 | New Year offer: NEWYEAR20 | Being built | 20% off the first 3 monthly payments for every new signup until 31 Dec, with the same price on the ad, the banner and the card step. |
 
 ## feat-001 · Account creation and the account
 
@@ -739,3 +740,61 @@ It answers operators' biggest question, "how do I get bookings?", and it is a st
 
 Version 1 has no renter accounts, payments or reviews on Drive247, and is not a marketplace: the booking and the money stay with the company.
 
+
+## feat-019 · New Year offer: NEWYEAR20
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-019-new-year-offer`
+
+### In one line
+
+Black Friday is over, and the New Year offer follows it: 20% off the first 3 monthly payments for every new signup, from go-live until Thursday 31 December, 11:59pm Eastern.
+
+### Why we have it
+
+The Meta ad for the New Year is ready ("My New Year deal. Twenty percent off Drive247. Three whole months!", "Ends December thirty-first."). Someone who taps the ad must see the same 20%, the same prices and the same end date on the banner and at the card step, or they stop trusting the offer. It must be live on drive-247.com by Thursday 3 December, 12pm UK, so the ad can be switched on.
+
+### Who it is for
+
+- **A new company owner** who taps the ad or visits drive-247.com in December.
+- **Someone who started during Black Friday** and has not added a card yet.
+- **Someone on a free trial with no card**, whom Bryan sends his link.
+- **Neema**, who runs the ads and needs the numbers.
+
+### What happens
+
+1. **A visitor opens drive-247.com.** A bar at the top says "New Year offer: 20% off your first 3 months. Ends 31 Dec." with a "Start free trial" button. It replaces the Black Friday bar.
+2. **They look at the prices.** Each plan shows its price for the first 3 months: Starter $103.20 (was $129), Growth $183.20 (was $229), Scale $279.20 (was $349).
+3. **They sign up.** They don't type a code: NEWYEAR20 is applied to every new signup by itself.
+4. **They reach the card step.** It says "$0 today", then "~~$229~~ $183.20/mo for 3 months, then $229", and "No charge today. Your first payment is on [the day their trial ends]." Under it: "New Year offer: 20% off your first 3 months" and the fine print "20% off your first 3 monthly payments after the 14-day free trial. New accounts only. Ends 31 Dec 2026, 11:59pm ET."
+5. **They try to leave.** The popup says "Your New Year price is saved until Thu 31 Dec", "20% off your first 3 months, plus 14 days free", and offers "Email me a link to finish later".
+6. **They add their card.** The 14-day trial starts. Their first 3 payments are 20% off; the 4th is the full price.
+7. **Stripe shows the code.** The customer and the subscription both say `promo: NEWYEAR20`, and the customer's phone number is there.
+8. **The offer ends.** At midnight Eastern on 1 January the bar disappears and the prices and the card step go back to normal by themselves. Nobody has to switch it off. People who signed up before then keep their 20% for their 3 payments.
+9. **A Black Friday signup comes back.** The five people who stopped at the card step after Black Friday (Rene Castro, Robert Whitmore, Rodney Brown, Abdelbari Messaoui, Sandro Neris) already have 30% off on their unfinished signup. They keep the 30% if they add a card before their trial ends, even through Bryan's New Year link.
+10. **Someone with an earlier, smaller discount comes back.** They get the New Year 20% instead. Never both.
+11. **Bryan sends his link** `drive-247.com/?signup=start&promo=NEWYEAR20` to someone on a free trial with no card. They sign in and get NEWYEAR20 at the card step.
+12. **Someone who already has a card on file** does not get NEWYEAR20 by themselves. As with Black Friday, Neema decides and the team adds it by hand.
+13. **Neema reads the numbers.** PostHog's `signup_opened`, `signup_account_created` and `signup_trial_started` carry `promo_code: NEWYEAR20` (BF30 for someone keeping it).
+14. **The ad's link keeps its tracking.** `utm_campaign=newyear26` and `utm_content` (`ny_sal_offerfirst` for the Big Sal video, `ny_static_zero` for the image ad) go through the signup as they do today, and `?promo=NEWYEAR20` on the link applies the same offer.
+15. **Someone opens the ad inside the Facebook app.** At the card step they can also press "Email me a link to finish in Safari or on your computer". The email's link opens the signup on the New Year price. (Sandro and LeQuint both stopped at this step after Black Friday.)
+
+### The rules
+
+- 20% off the first 3 monthly payments after the 14-day free trial, on every plan. New accounts only.
+- Applied by our server to every new signup while the offer runs. Another code typed during the offer is refused, as during Black Friday. A referral link still credits the referrer.
+- Runs from go-live to Thursday 31 December 2026, 11:59pm Eastern (Friday 1 January, 4:59am UK). It switches off by itself.
+- Someone still at the card step keeps the better of the discount they were given earlier and the New Year one, until their trial ends. Never both.
+- People with a card already on file are not changed automatically.
+
+### What it does not do
+
+- It does not change anyone who is already paying.
+- It does not add a timer or a countdown to the site.
+- It does not change the Black Friday signups who already added a card: they keep BF30 as Stripe holds it.
+
+### How we know it is working
+
+- Super admin → Promo codes → Campaigns shows "New Year 2026" as Running and how many companies redeemed NEWYEAR20.
+- Stripe: new subscriptions carry `promo: NEWYEAR20`, with 3 discounted invoices.
+- PostHog: `signup_trial_started` with `promo_code = NEWYEAR20`, split by `utm_content`.
+- When it goes live, Neema gets a message "NEWYEAR20 live" with the time and a screenshot of the card step showing the 20% price.

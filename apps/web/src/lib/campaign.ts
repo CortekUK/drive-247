@@ -130,3 +130,46 @@ export function currentOfferInBrowser(maxAgeMs = 60_000): Promise<CurrentOffer> 
 export function lastKnownOffer(): CurrentOffer | null {
   return cached?.value ?? null;
 }
+
+/**
+ * feat-019 · The leave popup's words for the running campaign, from what super
+ * admin saved (Black Friday's words used to be written into the popup). Pure,
+ * so Vitest runs it.
+ *
+ *   name "New Year 2026", 20% repeating 3 months, ends 2027-01-01T04:59:59Z
+ *   -> { label: "New Year", terms: "20% off your first 3 months", until: "Thu 31 Dec" }
+ */
+export function campaignPopupWords(campaign: Pick<CurrentCampaign, "name" | "endsAt" | "offer">): {
+  label: string;
+  terms: string;
+  until: string | null;
+} {
+  const label = campaign.name.replace(/\s*\b(19|20)\d{2}\b\s*$/, "").trim() || campaign.name.trim();
+  const o = campaign.offer;
+  let terms = "your offer";
+  if (o) {
+    const off = o.discountType === "percent" ? `${o.discountValue}% off` : `$${o.discountValue} off`;
+    const months = o.duration === "repeating" ? Math.max(1, o.durationMonths ?? 1) : 1;
+    terms =
+      o.duration === "forever"
+        ? `${off} every month`
+        : months === 1
+          ? `${off} your first month`
+          : `${off} your first ${months} months`;
+  }
+  // The end is exclusive (11:59:59pm ET is the last moment), so the day shown is
+  // the one a second before it, in Eastern time, where the ads say it ends.
+  const endMs = Date.parse(campaign.endsAt);
+  let until: string | null = null;
+  if (Number.isFinite(endMs)) {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York",
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    }).formatToParts(new Date(endMs - 1000));
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+    until = `${get("weekday")} ${get("day")} ${get("month")}`;
+  }
+  return { label, terms, until };
+}

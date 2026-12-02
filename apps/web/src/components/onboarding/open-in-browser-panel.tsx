@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ExternalLink, Loader2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Loader2, Mail } from "lucide-react";
 
 import { captureSignup } from "@/lib/analytics";
 import {
@@ -20,6 +20,7 @@ import { useOnboardingShell } from "./onboarding-provider";
 import { SIGNUP_ENTER, SIGNUP_HIT, SIGNUP_QUIET } from "./signup-ui";
 
 type State = "idle" | "making" | "opened" | "failed";
+type EmailState = "idle" | "sending" | "sent" | "failed";
 
 /**
  * "Pay with Apple Pay in Safari", on the card step, only inside the Facebook,
@@ -35,7 +36,7 @@ type State = "idle" | "making" | "opened" | "failed";
  * screen, so the link is put there first) and offers to copy the link.
  */
 export function OpenInBrowserPanel() {
-  const { inAppBrowser, makeBrowserHandoffLink } = useOnboardingShell();
+  const { inAppBrowser, makeBrowserHandoffLink, sendFinishLaterLink } = useOnboardingShell();
   // `inAppBrowser` is only set after mount (the server has no user agent), so
   // reading the platform here never differs between server and browser.
   const platform: PhonePlatform = inAppBrowser ? phonePlatform() : "other";
@@ -43,6 +44,7 @@ export function OpenInBrowserPanel() {
   const [state, setState] = useState<State>("idle");
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
+  const [emailState, setEmailState] = useState<EmailState>("idle");
 
   const browser = browserName(platform);
   const wallet = walletName(platform);
@@ -63,6 +65,18 @@ export function OpenInBrowserPanel() {
     // browser never sees them, and someone whose app kept the link needs them.
     setState("opened");
     window.location.href = externalBrowserLink(made, platform);
+  }
+
+  /*
+   * New Year brief (1 Dec 2026): people stopped at this step inside the
+   * Facebook app after Black Friday. Some can't switch browsers at all, so they
+   * can email themselves the same 7-day "finish later" link (it carries the
+   * running campaign's code) and finish in Safari or on their computer.
+   */
+  async function emailLink() {
+    setEmailState("sending");
+    captureSignup("finish_later_requested", { surface: "in_app_browser", app: inAppBrowser, platform });
+    setEmailState((await sendFinishLaterLink()) ? "sent" : "failed");
   }
 
   async function copy() {
@@ -118,6 +132,30 @@ export function OpenInBrowserPanel() {
           )}
         </div>
       )}
+
+      <div className="mt-3 border-t border-zinc-200 pt-3 dark:border-white/10">
+        {emailState === "sent" ? (
+          <p className={cn("text-xs leading-relaxed text-muted-foreground", SIGNUP_ENTER)} role="status" data-testid="in-app-email-sent">
+            Sent. Open the email in {browser} or on your computer to finish.
+          </p>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void emailLink()}
+            disabled={emailState === "sending"}
+            data-testid="in-app-email-link"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-medium text-foreground ring-1 ring-foreground/15 transition-colors duration-200 hover:bg-foreground/[0.03] disabled:opacity-60 dark:ring-white/15"
+          >
+            {emailState === "sending" ? <Loader2 className="size-4 animate-spin" /> : <Mail className="size-4" />}
+            Email me a link to finish in {browser} or on your computer
+          </button>
+        )}
+        {emailState === "failed" && (
+          <p className="mt-2 text-xs text-amber-700 dark:text-amber-400" role="status">
+            We couldn&apos;t send that just now. Please try again.
+          </p>
+        )}
+      </div>
 
       <p className="mt-3 text-xs text-muted-foreground">Or enter your card below.</p>
     </div>

@@ -679,11 +679,19 @@ async function reportStartTrial(res: ProvisionResponse): Promise<void> {
 }
 
 /**
- * The code this signup is using, for PostHog: BF30 during Black Friday,
- * otherwise the carried promo / referral code. Nothing when there is none.
+ * The code the server put on this signup's subscription, once the card step
+ * has asked (feat-019: someone keeping BF30 during New Year is reported as
+ * BF30, not NEWYEAR20).
+ */
+let appliedSignupCode: string | null = null;
+
+/**
+ * The code this signup is using, for PostHog: the code the server applied when
+ * known, else the running campaign's (NEWYEAR20 during New Year), else the
+ * carried promo / referral code. Nothing when there is none.
  */
 function promoCodeProps(): { promo_code?: string } {
-  const code = lastKnownOffer()?.campaign?.code ?? readReferralCodeFromDocument();
+  const code = appliedSignupCode ?? lastKnownOffer()?.campaign?.code ?? readReferralCodeFromDocument();
   return code ? { promo_code: code } : {};
 }
 
@@ -1134,6 +1142,7 @@ export function OnboardingProvider({
           void continueToProvisioningRef.current?.();
           return;
         }
+        appliedSignupCode = res.promo?.displayCode ?? null;
         dispatch({
           type: "payment",
           patch: {

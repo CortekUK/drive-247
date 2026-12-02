@@ -17,21 +17,35 @@ import {
 
 export type FinishLaterState = "idle" | "sending" | "sent" | "failed";
 
+/** What the campaign popup says, worked out by `campaignPopupWords` (lib/campaign.ts). */
+export interface CampaignPopupWords {
+  /** "New Year", "Black Friday". */
+  label: string;
+  /** "20% off your first 3 months". */
+  terms: string;
+  /** The last day in Eastern time, "Thu 31 Dec"; null when unknown. */
+  until: string | null;
+}
+
 /**
  * "Not ready just yet?" — drawn inside the signup card, in place of the card
  * step (which stays mounted behind it, so a half-typed card survives). The
  * owner's copy, word for word; no capitals, exclamation marks or timers.
  *
- * During Black Friday (`blackFriday`) every signup already has BF30, which is
- * more than WELCOME20, so the popup offers no code: it says the price is kept
- * and offers the "email me a link" (on every device). Neema's copy.
+ * During a campaign (`blackFriday`; Black Friday was the first, New Year the
+ * second) every signup already has the campaign's code, so the popup offers no
+ * code: it says the price is kept and offers the "email me a link" (on every
+ * device). Neema's copy, with the campaign's own name, offer and end date
+ * (`campaignWords`, feat-019).
  */
 export const ExitOfferPanel = forwardRef<
   HTMLButtonElement,
   {
     applying: boolean;
-    /** Black Friday copy: no code to apply, the link is the main button. */
+    /** Campaign copy: no code to apply, the link is the main button. */
     blackFriday?: boolean;
+    /** feat-019: the running campaign's words, e.g. { label: "New Year", terms: "20% off your first 3 months", until: "Thu 31 Dec" }. */
+    campaignWords?: CampaignPopupWords | null;
     /** feat-002: what the leave offer's code gives, e.g. "20% off for your first 3 months". */
     offerTerms?: string;
     /** The short form on the button, e.g. "20% off". */
@@ -43,24 +57,25 @@ export const ExitOfferPanel = forwardRef<
     onFinishLater(): void;
     onDismiss(): void;
   }
->(function ExitOfferPanel({ applying, blackFriday = false, offerTerms = "20% off for your first 3 months", offerShort = "20% off", showFinishLater, finishLater, onAccept, onFinishLater, onDismiss }, ref) {
+>(function ExitOfferPanel({ applying, blackFriday = false, campaignWords = null, offerTerms = "20% off for your first 3 months", offerShort = "20% off", showFinishLater, finishLater, onAccept, onFinishLater, onDismiss }, ref) {
   const sent = finishLater === "sent";
   if (blackFriday) {
+    const words = campaignWords ?? { label: "offer", terms: offerTerms, until: null };
     return (
       <section aria-labelledby="signup-exit-offer-title" aria-describedby="signup-exit-offer-lead">
         <ScreenHead
           titleId="signup-exit-offer-title"
-          title="Your Black Friday price is saved until Monday"
+          title={words.until ? `Your ${words.label} price is saved until ${words.until}` : `Your ${words.label} price is saved`}
           lead={
             <span id="signup-exit-offer-lead">
-              30% off your first 3 months, plus 14 days free. Want us to email you a link to finish later?
+              {words.terms}, plus 14 days free. Want us to email you a link to finish later?
             </span>
           }
         />
         <ColumnActions className="mt-10">
           {sent ? (
             <p role="status" className={cn("py-2 text-center text-[14px] text-muted-foreground", SIGNUP_ENTER)}>
-              Sent. Your Black Friday price is in the link.
+              Sent. Your {words.label} price is in the link.
             </p>
           ) : (
             <>
