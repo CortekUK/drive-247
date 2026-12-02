@@ -1926,19 +1926,27 @@ async function handleChargeDispute(
   }
 
   const closed = eventType === "charge.dispute.closed";
-  const { data, error } = await supabase
-    .from("tenant_subscription_invoices")
-    .update({
-      dispute_status: dispute.status || (closed ? "closed" : "needs_response"),
-      disputed_at: new Date().toISOString(),
-    })
-    .eq("stripe_invoice_id", targetInvoiceId)
-    .select("id, tenant_id");
-
-  if (error) { console.error("Error recording dispute:", error); throw error; }
+  // feat-005 (found 2 Dec): Stripe can send the dispute before invoice.paid has
+  // stored the bill (2s apart with a fast dispute). Wait briefly for the row,
+  // and if it is still missing, fail so Stripe redelivers instead of the
+  // dispute being dropped for good.
+  let data: any[] | null = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const res = await supabase
+      .from("tenant_subscription_invoices")
+      .update({
+        dispute_status: dispute.status || (closed ? "closed" : "needs_response"),
+        disputed_at: new Date().toISOString(),
+      })
+      .eq("stripe_invoice_id", targetInvoiceId)
+      .select("id, tenant_id");
+    if (res.error) { console.error("Error recording dispute:", res.error); throw res.error; }
+    data = res.data;
+    if (data && data.length) break;
+    await new Promise((r) => setTimeout(r, 3000));
+  }
   if (!data || data.length === 0) {
-    console.log(`Dispute for invoice ${targetInvoiceId} matched no platform invoice row`);
-    return;
+    throw new Error(`Dispute ${dispute.id}: platform invoice ${targetInvoiceId} not stored yet; Stripe will redeliver`);
   }
   console.warn(
     `DISPUTE ${dispute.status} on platform invoice ${targetInvoiceId} (tenant ${data[0].tenant_id}) — review access and collections`
