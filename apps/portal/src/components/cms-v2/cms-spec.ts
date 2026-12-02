@@ -877,7 +877,7 @@ export const SITE: PageSpec = {
       key: "logo",
       group: "brand",
       title: "Logo",
-      blurb: "Shown at the top of every page and in the footer. Your portal logo is in Settings › Branding.",
+      blurb: "Only for your booking website: shown at the top of every page and in the footer. Your portal keeps its own logo from Settings › Branding.",
       fields: [
         { key: "logo_url", label: "Logo", type: "image" },
         { key: "logo_alt", label: "Logo name", type: "text", hint: "Your business name, read aloud by screen readers." },
