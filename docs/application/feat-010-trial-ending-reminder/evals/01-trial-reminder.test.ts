@@ -36,4 +36,9 @@ describe("01 trial-ending reminder", () => {
   it("01.5 three trial emails: 3, 2 and 1 days before the trial ends", () => {
     for (const k of ["trial_3_days_before_end", "trial_2_days_before_end", "trial_1_day_before_end"]) expect(migration).toContain(k);
   });
+  it("01.7 a trial with no card (feat-021) gets none of the trial emails; a card on file changes nothing", () => {
+    expect(renewalStepsFor(STEPS, "trialing", false)).toEqual([]);
+    expect(renewalStepsFor(STEPS, "trialing", true).map((s) => s.step_key)).toEqual(keys("trialing"));
+    expect(renewalStepsFor(STEPS, "active", false).map((s) => s.step_key)).toEqual(keys("active"));
+  });
 });

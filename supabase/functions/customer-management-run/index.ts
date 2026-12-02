@@ -460,7 +460,7 @@ async function handleRequest(req: Request): Promise<Response> {
 
   const { data: subRows } = await db
     .from('tenant_subscriptions')
-    .select('tenant_id, status, current_period_end, trial_end, cancel_at, created_at, plan_name, amount, currency, interval')
+    .select('tenant_id, status, current_period_end, trial_end, cancel_at, created_at, plan_name, amount, currency, interval, card_last4')
     .in('tenant_id', tenantIds);
 
   const subsByTenant = new Map<string, SubRow[]>();
@@ -817,7 +817,8 @@ function renewalCandidates(args: {
     : sub;
 
   // Item 8: a company on its free trial gets the trial-ending emails; everyone else the payment reminders.
-  steps = renewalStepsFor(steps, effective?.status);
+  // feat-021: a trial with no card ("Skip for now") gets the Add card emails instead.
+  steps = renewalStepsFor(steps, effective?.status, effective ? (effective as { card_last4?: string | null }).card_last4 != null : null);
 
   let billing = nextBillingDate(effective, now);
   if (testMode && billing.skip) {
