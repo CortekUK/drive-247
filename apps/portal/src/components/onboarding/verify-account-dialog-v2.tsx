@@ -12,8 +12,11 @@
  *      the portal's own PasswordChangePanelV2 in its password-only mode.
  *
  * When it shows (spec 04): on every visit while a flag is set, after the
- * first-run questions; it can be closed ("Not now") until 72 hours after the
- * account was made, and after that it stays until both parts are done.
+ * first-run questions. The email code can't be skipped: there is no "Not now",
+ * close button, Esc or outside click until the email is proved (Haris,
+ * 2 Dec 2026: "it must have to verify its email"). The password can still be
+ * left for later until 72 hours after the account was made; after that it
+ * stays until it is done too.
  *
  * The server does every check (signup-verify-email, signup-set-password); this
  * only draws the answers. The rules for when it shows are lib/signup-verify.ts.
@@ -103,7 +106,9 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
   // Every visit: a page load or a new sign-in opens it again (spec 04.3).
   // After the first-run questions and any tour (spec 04.1). Once overdue it no
   // longer waits for a tour either: the portal waits for it (04.5).
-  const open = pending && !suppressed && !firstRunShowing && !firstRunLoading && (!tourOnScreen || overdue) && (!dismissed || overdue);
+  // The email part can never be closed; the password part only once overdue.
+  const mustFinish = overdue || stage !== "password";
+  const open = pending && !suppressed && !firstRunShowing && !firstRunLoading && (!tourOnScreen || overdue) && (!dismissed || mustFinish);
 
   /** The token's copy of app_metadata is stale after a change: fetch a fresh one. */
   const refresh = useCallback(async () => {
@@ -192,17 +197,17 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next && !overdue) setDismissed(true);
+        if (!next && !mustFinish) setDismissed(true);
       }}
     >
       <DialogContent
-        showCloseButton={!overdue}
+        showCloseButton={!mustFinish}
         // minmax(0,1fr): the content may shrink to the window, so nothing in it
         // (code boxes, a long email) can push past the edge on a 360px phone.
         className="grid-cols-[minmax(0,1fr)] sm:max-w-lg max-sm:px-5"
-        onEscapeKeyDown={(e) => overdue && e.preventDefault()}
-        onPointerDownOutside={(e) => overdue && e.preventDefault()}
-        onInteractOutside={(e) => overdue && e.preventDefault()}
+        onEscapeKeyDown={(e) => mustFinish && e.preventDefault()}
+        onPointerDownOutside={(e) => mustFinish && e.preventDefault()}
+        onInteractOutside={(e) => mustFinish && e.preventDefault()}
         data-testid="verify-account-dialog"
       >
         {stage === "password" ? (
@@ -282,7 +287,7 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
               <DialogTitle className="text-xl">Check your email</DialogTitle>
               <DialogDescription>
                 <Mail aria-hidden className="mr-1 inline size-3.5 align-[-2px]" />
-                We sent a 6-digit code to <span className="font-medium text-foreground [overflow-wrap:anywhere]">{email}</span>. {deadlineLine}
+                We sent a 6-digit code to <span className="font-medium text-foreground [overflow-wrap:anywhere]">{email}</span>. Enter it to keep using your portal.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
@@ -317,13 +322,6 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
                   Wrong email?
                 </button>
               </div>
-              {!overdue && (
-                <div className="border-t border-border pt-3 text-right">
-                  <Button variant="ghost" className="min-h-11" onClick={() => setDismissed(true)} disabled={busy}>
-                    Not now
-                  </Button>
-                </div>
-              )}
             </div>
           </>
         )}
