@@ -89,7 +89,7 @@ export const GLASS_PALETTE = `
   ${ROOT} body {
     /* Template 2's pane (.g2 / .g2-glass in site.css) with the landing accent
        as its tint: frosted glass thin enough that the colour behind shows
-       through, a bright rim, a tight contact shadow and a long soft one in a
+       through, no white rim, a tight contact shadow and a long soft one in a
        deep shade of the accent. */
     /* The tenant's brand colour (Settings → Branding), not a fixed purple: pick
        green there and the room, the glass tint and the shadows turn green. */
@@ -97,16 +97,12 @@ export const GLASS_PALETTE = `
     --lg-glass: linear-gradient(150deg,
       color-mix(in oklab, var(--lg-accent) 3%, rgb(255 255 255 / 0.5)),
       color-mix(in oklab, var(--lg-accent) 4%, rgb(255 255 255 / 0.34)));
-    --lg-rim: rgb(255 255 255 / 0.7);
+    --lg-rim: transparent;
     --lg-light: 255 255 255;
     --lg-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.95),
-      inset 0 -1px 1px rgb(255 255 255 / 0.4),
       0 2px 6px -2px rgb(20 18 50 / 0.12),
       0 30px 60px -30px color-mix(in oklab, var(--lg-accent) 24%, rgb(10 10 30 / 0.48));
     --lg-shadow-lift:
-      inset 0 1px 0 rgb(255 255 255 / 1),
-      inset 0 -1px 1px rgb(255 255 255 / 0.5),
       0 4px 10px -4px rgb(20 18 50 / 0.16),
       0 44px 70px -32px color-mix(in oklab, var(--lg-accent) 24%, rgb(10 10 30 / 0.56));
     --lg-frost: blur(24px) saturate(140%);
@@ -115,13 +111,11 @@ export const GLASS_PALETTE = `
     --lg-glass: linear-gradient(150deg,
       color-mix(in oklab, var(--lg-accent) 14%, rgb(26 28 46 / 0.62)),
       color-mix(in oklab, var(--lg-accent) 16%, rgb(26 28 46 / 0.44)));
-    --lg-rim: rgb(255 255 255 / 0.16);
+    --lg-rim: transparent;
     --lg-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.2),
       0 2px 6px -2px rgb(0 0 0 / 0.3),
       0 30px 60px -30px rgb(0 0 0 / 0.7);
     --lg-shadow-lift:
-      inset 0 1px 0 rgb(255 255 255 / 0.26),
       0 4px 10px -4px rgb(0 0 0 / 0.4),
       0 44px 70px -32px rgb(0 0 0 / 0.8);
     --lg-frost: blur(24px) saturate(140%);
@@ -274,12 +268,12 @@ export const GLASS_PALETTE = `
   html[data-portal-look="glass"] .pv .rounded-xl[class~="bg-[var(--pv-paper)]"],
   html[data-portal-look="glass"] .pv .rounded-xl[class~="bg-[var(--pv-wash)]"] {
     background: rgb(255 255 255 / 0.48);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), inset 0 0 0 1px rgb(255 255 255 / 0.25);
+    box-shadow: none;
   }
   html[data-portal-look="glass"].dark .pv .rounded-xl[class~="bg-[var(--pv-paper)]"],
   html[data-portal-look="glass"].dark .pv .rounded-xl[class~="bg-[var(--pv-wash)]"] {
     background: rgb(255 255 255 / 0.08);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+    box-shadow: none;
   }
 
   /* Buttons in a card press like glass too. */
@@ -313,14 +307,13 @@ export const GLASS_PALETTE = `
   ${FRAME} [data-slot="sidebar-menu-button"][data-active="true"] {
     background-color: rgb(255 255 255 / 0.8);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 1),
       0 1px 2px rgb(20 18 50 / 0.08),
       0 10px 22px -12px color-mix(in oklab, var(--lg-accent) 55%, transparent);
   }
   ${FRAME_DARK} [data-slot="sidebar-menu-button"]:hover { background-color: rgb(255 255 255 / 0.08); }
   ${FRAME_DARK} [data-slot="sidebar-menu-button"][data-active="true"] {
     background-color: rgb(255 255 255 / 0.14);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 10px 22px -12px rgb(0 0 0 / 0.6);
+    box-shadow: 0 10px 22px -12px rgb(0 0 0 / 0.6);
   }
 
   /* ── The top bar's search field: a glass capsule ────────────────────── */
@@ -329,7 +322,7 @@ export const GLASS_PALETTE = `
     -webkit-backdrop-filter: var(--lg-frost);
     backdrop-filter: var(--lg-frost);
     /* A little more definition than a card gets (Ghulam, Nov 2026): a fine
-       accent line around the capsule under the white rim, and a closer shadow. */
+       accent line around the capsule, and a closer shadow. */
     border-color: var(--lg-rim);
     border-radius: 999px;
     box-shadow:
@@ -350,13 +343,12 @@ export const GLASS_PALETTE = `
     border: 1px solid var(--lg-rim);
     border-radius: 999px;
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.95),
       0 1px 3px -1px rgb(20 18 50 / 0.14),
       0 14px 26px -16px color-mix(in oklab, var(--lg-accent) 24%, rgb(10 10 30 / 0.39));
     transition: transform 420ms ${SPRING}, box-shadow 300ms ease-out;
   }
   ${FRAME_DARK} [data-slot="sidebar-inset"] > header .ml-auto :is(button, a) {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 14px 26px -16px rgb(0 0 0 / 0.7);
+    box-shadow: 0 14px 26px -16px rgb(0 0 0 / 0.7);
   }
   ${FRAME} [data-slot="sidebar-inset"] > header .ml-auto :is(button, a):hover { transform: translateY(-1px) scale(1.04); }
   ${FRAME} [data-slot="sidebar-inset"] > header .ml-auto :is(button, a):active { transform: scale(0.94); }
@@ -380,23 +372,22 @@ export const GLASS_PALETTE = `
       gap: 3px;
       max-width: 400px;
       border-radius: 999px;
-      border: 1px solid rgb(255 255 255 / 0.85);
+      border: 1px solid transparent;
       /* Opaque, tinted with the accent, so nothing behind shows through the labels. */
       background: linear-gradient(150deg,
         color-mix(in oklab, var(--lg-accent) 16%, rgb(246 246 252)),
         color-mix(in oklab, var(--lg-accent) 24%, rgb(232 232 246)));
       box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.95),
         0 1px 2px color-mix(in oklab, var(--lg-accent) 24%, rgb(10 10 30 / 0.14)),
         0 18px 36px -14px color-mix(in oklab, var(--lg-accent) 24%, rgb(10 10 30 / 0.36));
       animation: pv-glass-in 720ms ${SETTLE} both;
     }
     html[data-portal-look="glass"].dark body [data-mobile-tab-bar] > nav {
-      border-color: rgb(255 255 255 / 0.16);
+      border-color: transparent;
       background: linear-gradient(150deg,
         color-mix(in oklab, var(--lg-accent) 18%, rgb(28 29 48)),
         color-mix(in oklab, var(--lg-accent) 12%, rgb(18 19 34)));
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 18px 36px -14px rgb(0 0 0 / 0.7);
+      box-shadow: 0 18px 36px -14px rgb(0 0 0 / 0.7);
     }
     /* Idle tabs are bare icons and labels on the bar (Ghulam, Nov 2026: no
        capsule around any of them, the active one included). The tab you are
@@ -423,9 +414,7 @@ export const GLASS_PALETTE = `
       border-radius: 50%;
       background-image: linear-gradient(180deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0) 55%);
       box-shadow:
-        inset 0 1.5px 0 rgb(255 255 255 / 0.55),
         inset 0 -3px 6px color-mix(in oklab, var(--lg-accent) 24%, rgb(10 10 30 / 0.36)),
-        0 0 0 1px rgb(255 255 255 / 0.6),
         0 8px 16px -6px color-mix(in oklab, var(--lg-accent) 24%, rgb(10 10 30 / 0.8));
     }
   }
@@ -450,7 +439,7 @@ export const GLASS_PALETTE = `
       color-mix(in oklab, var(--lg-accent) 3%, rgb(255 255 255 / 0.9)),
       color-mix(in oklab, var(--lg-accent) 5%, rgb(255 255 255 / 0.78)));
     --lg-well: rgb(255 255 255 / 0.48);
-    --lg-well-rim: inset 0 1px 0 rgb(255 255 255 / 0.85), inset 0 0 0 1px rgb(255 255 255 / 0.25);
+    --lg-well-rim: none;
     /* The sheet a page's content sits on (see "The content sheet" below). */
     --lg-sheet: linear-gradient(160deg, rgb(255 255 255 / 0.46), rgb(255 255 255 / 0.3));
     /* A bar inside a card (a table's sticky header): light, but frosted, so
@@ -462,7 +451,7 @@ export const GLASS_PALETTE = `
       color-mix(in oklab, var(--lg-accent) 10%, rgb(24 26 44 / 0.92)),
       color-mix(in oklab, var(--lg-accent) 12%, rgb(24 26 44 / 0.82)));
     --lg-well: rgb(255 255 255 / 0.07);
-    --lg-well-rim: inset 0 1px 0 rgb(255 255 255 / 0.12);
+    --lg-well-rim: none;
     --lg-sheet: linear-gradient(160deg, rgb(20 22 38 / 0.5), rgb(20 22 38 / 0.36));
     --lg-bar: rgb(255 255 255 / 0.06);
   }
@@ -504,23 +493,22 @@ export const GLASS_PALETTE = `
   /* The record dock, matched to the phone tab bar: an opaque capsule tinted
      with the accent, bare icons, the centre stage button a bead of accent. */
   ${ROOT} body [data-record-dock][data-record-dock] > nav[aria-label] {
-    border: 1px solid rgb(255 255 255 / 0.85);
+    border: 1px solid transparent;
     background: linear-gradient(150deg,
       color-mix(in oklab, var(--lg-accent) 16%, rgb(246 246 252)),
       color-mix(in oklab, var(--lg-accent) 24%, rgb(232 232 246)));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.95),
       0 1px 2px color-mix(in oklab, var(--lg-accent) 24%, rgb(10 10 30 / 0.14)),
       0 18px 36px -14px color-mix(in oklab, var(--lg-accent) 24%, rgb(10 10 30 / 0.36));
   }
   ${ROOT}.dark body [data-record-dock][data-record-dock] > nav[aria-label] {
-    border-color: rgb(255 255 255 / 0.16);
+    border-color: transparent;
     background: linear-gradient(150deg,
       color-mix(in oklab, var(--lg-accent) 18%, rgb(28 29 48)),
       color-mix(in oklab, var(--lg-accent) 12%, rgb(18 19 34)));
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 18px 36px -14px rgb(0 0 0 / 0.7);
+    box-shadow: 0 18px 36px -14px rgb(0 0 0 / 0.7);
   }
   /* Seven buttons at full size need 350px, wider than a 360 to 375 phone
      leaves, so the last one hit the edge. They shrink with the screen instead. */
@@ -568,7 +556,7 @@ export const GLASS_PALETTE = `
   }
   ${ROOT} .v2-theme [data-first-rental-tour] [data-tour-tile] > div:first-child[class] {
     background: rgb(255 255 255 / 0.3);
-    border-color: rgb(255 255 255 / 0.5);
+    border-color: transparent;
   }
   ${ROOT}.dark .v2-theme [data-first-rental-tour] [data-tour-tile] > div:first-child[class] {
     background: rgb(255 255 255 / 0.04);

@@ -172,15 +172,15 @@ function ThemePreview({ look, dark }: { look: PortalLook; dark: boolean }) {
           background: 'linear-gradient(150deg, color-mix(in oklab, hsl(var(--primary)) 16%, rgb(26 28 46 / 0.62)), rgb(26 28 46 / 0.4))',
           backdropFilter: 'blur(10px) saturate(140%)',
           WebkitBackdropFilter: 'blur(10px) saturate(140%)',
-          border: '1px solid rgb(255 255 255 / 0.16)',
-          boxShadow: 'inset 0 1px 0 rgb(255 255 255 / 0.2), 0 10px 18px -12px rgb(0 0 0 / 0.7)',
+          border: '1px solid transparent',
+          boxShadow: '0 10px 18px -12px rgb(0 0 0 / 0.7)',
         }
       : {
           background: 'linear-gradient(150deg, rgb(255 255 255 / 0.62), rgb(255 255 255 / 0.36))',
           backdropFilter: 'blur(10px) saturate(140%)',
           WebkitBackdropFilter: 'blur(10px) saturate(140%)',
-          border: '1px solid rgb(255 255 255 / 0.75)',
-          boxShadow: 'inset 0 1px 0 rgb(255 255 255 / 0.95), 0 10px 18px -12px rgb(30 30 80 / 0.55)',
+          border: '1px solid transparent',
+          boxShadow: '0 10px 18px -12px rgb(30 30 80 / 0.55)',
         }
     : {
         background: dark ? 'rgb(24 25 38)' : '#ffffff',
