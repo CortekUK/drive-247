@@ -5,6 +5,10 @@ import { useTenant } from "@/contexts/TenantContext";
 import { useAuditLog } from "@/hooks/use-audit-log";
 import type { CMSPage, CMSPageWithSections } from "@/types/cms";
 
+
+/** The one page that can never be unpublished. */
+export const LOCKED_PUBLISHED_SLUG = "home";
+
 export const useCMSPages = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -170,6 +174,12 @@ export const useCMSPages = () => {
   // Unpublish (revert to draft) mutation
   const unpublishPageMutation = useMutation({
     mutationFn: async (pageId: string) => {
+      // The home page is the website's front door: it is always on the site.
+      const { data: target } = await supabase.from("cms_pages").select("slug").eq("id", pageId).maybeSingle();
+      if (target?.slug === LOCKED_PUBLISHED_SLUG) {
+        throw new Error("The home page is always on your website, so it cannot be taken off.");
+      }
+
       let updateQuery = supabase
         .from("cms_pages")
         .update({
@@ -190,8 +200,8 @@ export const useCMSPages = () => {
     onSuccess: (_data, pageId) => {
       queryClient.invalidateQueries({ queryKey: ["cms-pages"] });
       toast({
-        title: "Page Unpublished",
-        description: "Page is now in draft mode.",
+        title: "Page unpublished",
+        description: "Your changes are kept. Publish again any time.",
       });
       logAction({
         action: "cms_page_unpublished",

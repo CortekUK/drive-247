@@ -395,6 +395,18 @@
   background-color: color-mix(in srgb, var(--brand-progress-bar) 8%, transparent);
 }
 
+/* An icon the operator can swap: a click opens the portal's icon picker. */
+.cms-edit-mode [data-cms-icon] {
+  cursor: pointer;
+  border-radius: 4px;
+  outline: 1.5px dashed transparent;
+  outline-offset: 3px;
+  transition: outline-color 120ms ease;
+}
+.cms-edit-mode [data-cms-icon]:hover {
+  outline-color: color-mix(in srgb, var(--brand-progress-bar) 70%, transparent);
+}
+
 /* Empty fields still need a target. A field an operator has never filled in
    renders as nothing at all, which in edit mode means there is nowhere to
    click — so in edit mode only, an empty marked node shows its placeholder. */
@@ -402,6 +414,15 @@
   content: attr(data-cms-placeholder);
   opacity: 0.45;
   font-style: italic;
+}
+/* An optional block the live site leaves out while it is empty (`cmsGhost`). */
+.cms-edit-mode [data-cms-ghost] {
+  opacity: 0.55;
+  transition: opacity 150ms ease-out;
+}
+.cms-edit-mode [data-cms-ghost]:hover,
+.cms-edit-mode [data-cms-ghost]:focus-within {
+  opacity: 1;
 }
 .cms-edit-mode [data-cms][data-cms-placeholder]:empty {
   display: inline-block;
@@ -455,6 +476,91 @@
 }
 .cms-image-frame:has(.cms-image-btn:hover) {
   outline-color: var(--brand-progress-bar);
+}
+
+/* The other handles: hide/show, add, remove, link, car. Only images keep a
+   dashed outline all the time; the rest stay quiet until the pointer is over
+   their element, so a page full of controls still reads as the page. */
+.cms-pill-group {
+  pointer-events: auto;
+  position: absolute;
+  display: flex;
+  gap: 4px;
+  white-space: nowrap;
+}
+.cms-pill-group .cms-image-btn {
+  position: static;
+}
+.cms-frame-hide,
+.cms-frame-list,
+.cms-frame-item,
+.cms-frame-link,
+.cms-frame-car,
+.cms-frame-cycle {
+  outline-color: transparent;
+}
+.cms-frame-hide .cms-pill-group,
+.cms-frame-item .cms-pill-group,
+.cms-frame-link .cms-pill-group,
+.cms-frame-car .cms-pill-group,
+.cms-frame-cycle .cms-pill-group,
+.cms-frame-list .cms-pill-group {
+  opacity: 0;
+  /* Hidden buttons must not catch clicks meant for the text under them. */
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.cms-image-frame.is-hover > .cms-pill-group {
+  opacity: 1;
+  pointer-events: auto;
+}
+.cms-frame-item.is-hover,
+.cms-frame-car.is-hover,
+.cms-frame-cycle.is-hover,
+.cms-frame-link.is-hover {
+  outline-color: color-mix(in srgb, var(--brand-progress-bar) 45%, transparent);
+}
+.cms-frame-hide.is-hover {
+  outline-color: color-mix(in srgb, var(--brand-progress-bar) 25%, transparent);
+  outline-offset: -2px;
+}
+/* Touch screens have no hover: show the controls all the time. */
+@media (hover: none) {
+  .cms-pill-group {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+}
+.cms-pill-soft {
+  background: #fff !important;
+  color: #111 !important;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.08) !important;
+}
+.cms-pill-danger {
+  background: #dc2626 !important;
+}
+
+/* Hidden in edit mode: still on the page so it can be shown again, but faded
+   and labelled. On the public site a hidden part is not rendered at all. */
+.cms-edit-mode [data-cms-hidden="true"] {
+  position: relative;
+  opacity: 0.38;
+  filter: grayscale(0.6);
+}
+.cms-edit-mode [data-cms-hidden="true"]::after {
+  content: "Hidden from your website";
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #111;
+  color: #fff;
+  font: 600 11px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────

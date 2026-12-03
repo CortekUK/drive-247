@@ -44,10 +44,12 @@ import {
 import { formatMileage, formatMoney } from '@nw/components/fleet/format';
 import { Skeleton } from '@nw/components/ui/skeleton';
 import { useTenant } from '@nw/contexts/TenantContext';
+import { Editable, cmsCar, cmsCars, cmsHide, cmsSection } from '@nw/lib/cms/editable';
 import { useVehicles } from '@nw/hooks/use-vehicles';
 import { cn } from '@nw/lib/utils';
 import { OPEN_TRIP_DATES_EVENT } from '@nw/site-v2/home';
 import { CarFloor, IllustratedCar, PerDayArt } from '@nw/site-v2/illustrations/home-scenes';
+import { HOME_FLEET, type FleetContent } from '@nw/site-v2/home-content';
 import { CARD, SITE_WIDE } from '@nw/site-v2/kit';
 
 /** How many cars the home row carries before "See all". */
@@ -147,7 +149,27 @@ function useMarquee(row: React.RefObject<HTMLUListElement | null>, on: boolean, 
   }, [row, on, loopFrom]);
 }
 
-export function HomeFleet({ seed }: { seed: FleetSeed | null }) {
+/**
+ * The operator's order first (`car_order`), then any car they have not placed,
+ * in the fleet's own order. Hidden cars are left out, except in the editor,
+ * where they stay (faded) so they can be shown again.
+ */
+function arrange(fleet: FleetVehicle[], content: FleetContent, editing: boolean) {
+  const rank = new Map(content.car_order.map((id, index) => [id, index]));
+  const ordered = [...fleet].sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
+  const hidden = new Set(content.hidden_cars);
+  return editing ? ordered : ordered.filter((vehicle) => !hidden.has(vehicle.id));
+}
+
+export function HomeFleet({
+  seed,
+  content = HOME_FLEET,
+  editing = false,
+}: {
+  seed: FleetSeed | null;
+  content?: FleetContent;
+  editing?: boolean;
+}) {
   const { tenant } = useTenant();
   const { vehicles, isLoading, isError } = useVehicles();
 
@@ -155,7 +177,9 @@ export function HomeFleet({ seed }: { seed: FleetSeed | null }) {
   const fleet = live.length > 0 ? live : (seed?.vehicles ?? NO_VEHICLES);
   const currencyCode = tenant?.currency_code ?? seed?.currencyCode ?? null;
   const distanceUnit = tenant?.distance_unit ?? seed?.distanceUnit ?? null;
-  const shown = fleet.slice(0, ROW_LIMIT);
+  // The editor shows every car so each can be moved or shown again.
+  const shown = arrange(fleet, content, editing).slice(0, editing ? fleet.length : ROW_LIMIT);
+  const hiddenCars = new Set(content.hidden_cars);
 
   const loading = fleet.length === 0 && isLoading;
   const empty = fleet.length === 0 && !isLoading;
@@ -189,23 +213,32 @@ export function HomeFleet({ seed }: { seed: FleetSeed | null }) {
     el.scrollBy({ left: direction * (slide.getBoundingClientRect().width + gap), behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
 
-  const marquee = useMarqueeMode() && !loading && shown.length > 1;
+  // Never in the editor: a row that drifts away under the pointer cannot be edited.
+  const marquee = useMarqueeMode() && !editing && !loading && shown.length > 1;
   // The first copy starts after the per-day card and the cars.
   useMarquee(row, marquee, shown.length + 1);
 
   const fleetLink = fleet.length > 1 ? `See all ${fleet.length}` : 'See all';
 
   return (
-    <section id="cars" aria-labelledby="home-cars-title" className={cn(SITE_WIDE, 'pt-16 md:pt-24')}>
+    <section
+      id="cars"
+      aria-labelledby="home-cars-title"
+      {...cmsSection('home.home_fleet', 'Cars')}
+      {...cmsHide('home.home_fleet.hidden', content.hidden)}
+      className={cn(SITE_WIDE, 'pt-16 md:pt-24')}
+    >
       <div data-reveal className="flex items-end justify-between gap-6">
         <div className="min-w-0">
           <h2
             id="home-cars-title"
             className="text-[32px] font-extrabold leading-[1.05] tracking-[-0.045em] text-pv-fg sm:text-[42px] lg:text-[48px]"
           >
-            Ready to drive
+            <Editable path="home.home_fleet.title">{content.title}</Editable>
           </h2>
-          <p className="mt-2 text-[15px] text-pv-muted-fg md:text-[16px]">Swipe through our cars. Tap one to book it.</p>
+          <p className="mt-2 text-[15px] text-pv-muted-fg md:text-[16px]">
+            <Editable path="home.home_fleet.subtitle">{content.subtitle}</Editable>
+          </p>
         </div>
 
         {fleet.length > 0 ? (
@@ -244,9 +277,10 @@ export function HomeFleet({ seed }: { seed: FleetSeed | null }) {
             onScroll={measure}
             aria-label="Our cars"
             data-reveal-group
+            {...(editing ? cmsCars('home.home_fleet', shown.map((vehicle) => vehicle.id), content.hidden_cars) : {})}
             className="-mx-5 mt-7 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:scroll-px-0 sm:px-0 sm:gap-5 [&::-webkit-scrollbar]:hidden"
           >
-            <PerDayCard />
+            <PerDayCard content={content} />
             {loading
               ? Array.from({ length: 4 }, (_, index) => (
                   <li key={index} aria-hidden className={cn(CARD, SLIDE, 'overflow-hidden')}>
@@ -259,13 +293,20 @@ export function HomeFleet({ seed }: { seed: FleetSeed | null }) {
                   </li>
                 ))
               : shown.map((vehicle) => (
-                  <CarCard key={vehicle.id} vehicle={vehicle} currencyCode={currencyCode} distanceUnit={distanceUnit} />
+                  <CarCard
+                    key={vehicle.id}
+                    vehicle={vehicle}
+                    currencyCode={currencyCode}
+                    distanceUnit={distanceUnit}
+                    editing={editing}
+                    hidden={hiddenCars.has(vehicle.id)}
+                  />
                 ))}
             {/* The marquee's second set, so the loop is seamless: out of the
                 accessibility tree and the tab order, since it repeats the first. */}
             {marquee ? (
               <>
-                <PerDayCard copy />
+                <PerDayCard copy content={content} />
                 {shown.map((vehicle) => (
                   <CarCard key={`copy-${vehicle.id}`} copy vehicle={vehicle} currencyCode={currencyCode} distanceUnit={distanceUnit} />
                 ))}
@@ -287,7 +328,7 @@ export function HomeFleet({ seed }: { seed: FleetSeed | null }) {
 const copyProps = (copy: boolean) =>
   copy ? ({ 'aria-hidden': true, inert: true } as unknown as React.HTMLAttributes<HTMLLIElement>) : {};
 
-function PerDayCard({ copy = false }: { copy?: boolean }) {
+function PerDayCard({ copy = false, content }: { copy?: boolean; content: FleetContent }) {
   const addDates = () => {
     const target = document.getElementById('trip-dates');
     const smooth = !prefersReducedMotion();
@@ -301,16 +342,18 @@ function PerDayCard({ copy = false }: { copy?: boolean }) {
       <div className="rounded-xl bg-pv-card px-4 py-3">
         <PerDayArt className="max-w-[230px]" />
       </div>
-      <p className="mt-5 text-[20px] font-bold tracking-[-0.02em] text-pv-fg">Prices are per day</p>
+      <p className="mt-5 text-[20px] font-bold tracking-[-0.02em] text-pv-fg">
+        <Editable path="home.home_fleet.per_day_title">{content.per_day_title}</Editable>
+      </p>
       <p className="mt-2 text-[14px] leading-relaxed text-pv-muted-fg">
-        Add your dates in the search above and we&apos;ll show you the total for your trip.
+        <Editable path="home.home_fleet.per_day_body">{content.per_day_body}</Editable>
       </p>
       <button
         type="button"
         onClick={addDates}
         className="group/add mt-auto inline-flex min-h-11 items-center gap-1.5 self-start pt-3 text-[14px] font-semibold text-pv-fg hover:text-pv-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pv-primary/30"
       >
-        Add dates
+        <Editable path="home.home_fleet.per_day_button">{content.per_day_button}</Editable>
         <ArrowRight
           aria-hidden
           className="size-4 transition-transform duration-200 ease-out group-hover/add:translate-x-0.5 motion-reduce:transition-none"
@@ -331,8 +374,13 @@ function CarCard({
   currencyCode,
   distanceUnit,
   copy = false,
+  editing = false,
+  hidden = false,
 }: {
   copy?: boolean;
+  editing?: boolean;
+  /** Hidden from the home row; only ever true in the editor. */
+  hidden?: boolean;
   vehicle: FleetVehicle;
   currencyCode: string | null;
   distanceUnit: string | null;
@@ -350,6 +398,8 @@ function CarCard({
   return (
     <li
       {...copyProps(copy)}
+      {...(editing && !copy ? cmsCar(vehicle.id) : {})}
+      {...(editing && !copy && hidden ? { 'data-cms-hidden': 'true' } : {})}
       className={cn(
         CARD,
         SLIDE,

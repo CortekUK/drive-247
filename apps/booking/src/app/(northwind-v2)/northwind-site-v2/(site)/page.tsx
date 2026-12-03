@@ -2,6 +2,8 @@ import { loadFleetSeed } from "@nw/components/fleet/fleet-seed";
 import { pageMetadata } from "@nw/lib/cms/metadata";
 import { getTenantSlug } from "@nw/lib/cms/server";
 import { SiteV2Hero } from "@nw/site-v2/home";
+import { shows } from "@nw/site-v2/home-content";
+import { loadHomeContent } from "@nw/site-v2/home-content-loader";
 import { FleetSection } from "@nw/site-v2/sections/fleet-section";
 import { HomeCta } from "@nw/site-v2/sections/home-cta";
 import { HomeFaq } from "@nw/site-v2/sections/home-faq";
@@ -37,16 +39,16 @@ async function heroCars() {
 }
 
 export default async function NorthwindV2Home() {
-  const hero = await heroCars();
+  const [hero, content] = await Promise.all([heroCars(), loadHomeContent()]);
   return (
     <>
       <ScrollReveal />
-      <SiteV2Hero cars={hero.cars} currencyCode={hero.currencyCode} />
-      <FleetSection />
-      <WhyRentSection />
-      <HomeSteps />
-      <TestimonialsSection />
-      <HomeFaq />
+      <SiteV2Hero cars={hero.cars} currencyCode={hero.currencyCode} content={content.hero} />
+      <FleetSection content={content} />
+      <WhyRentSection content={content} />
+      {shows(content.steps, content.editing) ? <HomeSteps content={content.steps} editing={content.editing} /> : null}
+      <TestimonialsSection home />
+      <HomeFaq content={content} />
       <HomeCta />
     </>
   );

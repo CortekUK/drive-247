@@ -23,7 +23,7 @@
  *      image: red = x, green = y, 128 = no movement.
  *   4. THE FILTER. An SVG filter loads that image (feImage) and moves the
  *      backdrop's pixels by it (feDisplacementMap, red → x, green → y), with a
- *      touch of blur and saturation, and a rim-light image blended on top. The
+ *      touch of blur and saturation, and no white rim light. The
  *      element then uses it as `backdrop-filter: url(#…)`.
  *
  * CHROME ONLY. An SVG filter as a backdrop-filter is a Chromium feature; it is
@@ -64,9 +64,6 @@ const BEZEL_MIN = 10;
 const BEZEL_MAX = 34;
 /** Glass thickness at the top of the bezel, as a multiple of the bezel width. */
 const THICKNESS = 2.1;
-/** Where the rim light comes from: -60°, top right (and its mirror, bottom left). */
-const LIGHT = { x: Math.cos((-60 * Math.PI) / 180), y: Math.sin((-60 * Math.PI) / 180) };
-const RIM_WIDTH = 2.5;
 
 /** The bezel's height, 0 at the outer edge to 1 where the flat pane begins. */
 function bezelHeight(x: number): number {
@@ -103,23 +100,19 @@ interface Lens {
   radius: number;
 }
 
-/** Draw the displacement map and the rim light for one rounded rectangle. */
+/** Draw the displacement map for one rounded rectangle. */
 function buildImages(width: number, height: number, radius: number) {
   const bezel = Math.min(Math.max(radius, BEZEL_MIN), BEZEL_MAX, Math.min(width, height) / 2);
   const { offsets, max } = displacementProfile(bezel);
 
   const map = document.createElement('canvas');
-  const light = document.createElement('canvas');
-  map.width = light.width = width;
-  map.height = light.height = height;
+  map.width = width;
+  map.height = height;
   const mapCtx = map.getContext('2d');
-  const lightCtx = light.getContext('2d');
-  if (!mapCtx || !lightCtx || max <= 0) return null;
+  if (!mapCtx || max <= 0) return null;
 
   const mapData = mapCtx.createImageData(width, height);
-  const lightData = lightCtx.createImageData(width, height);
   const m = mapData.data;
-  const l = lightData.data;
 
   const cx = width / 2;
   const cy = height / 2;
@@ -166,21 +159,12 @@ function buildImages(width: number, height: number, radius: number) {
       m[i + 1] = 128 + dy * 127;
       m[i + 2] = 128;
       m[i + 3] = 255;
-
-      // Rim light: brightest where the edge faces the light (or faces away).
-      if (inside >= 0 && inside < RIM_WIDTH) {
-        const facing = Math.abs(nx * LIGHT.x + ny * LIGHT.y);
-        const alpha = Math.pow(facing, 1.6) * (1 - inside / RIM_WIDTH);
-        l[i] = l[i + 1] = l[i + 2] = 255;
-        l[i + 3] = Math.round(alpha * 235);
-      }
     }
   }
   mapCtx.putImageData(mapData, 0, 0);
-  lightCtx.putImageData(lightData, 0, 0);
   // feDisplacementMap moves a pixel by scale × (channel − 0.5), so the full
   // displacement needs twice the largest offset.
-  return { mapUrl: map.toDataURL(), lightUrl: light.toDataURL(), scale: max * 2 };
+  return { mapUrl: map.toDataURL(), scale: max * 2 };
 }
 
 function svgEl<K extends keyof SVGElementTagNameMap>(name: K, attrs: Record<string, string | number>) {
@@ -254,9 +238,7 @@ export function useGlassRefraction(enabled: boolean) {
           yChannelSelector: 'G',
           result: 'bent',
         }),
-        svgEl('feColorMatrix', { in: 'bent', type: 'saturate', values: 1.5, result: 'rich' }),
-        feImage(images.lightUrl, width, height, 'rim'),
-        svgEl('feBlend', { in: 'rim', in2: 'rich', mode: 'screen' })
+        svgEl('feColorMatrix', { in: 'bent', type: 'saturate', values: 1.5 })
       );
       defs.appendChild(filter);
       current?.filter.remove();

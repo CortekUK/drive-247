@@ -524,7 +524,11 @@ export default function DashboardLayout({
   // one on a first visit); v1 keeps its generic skeleton exactly as it was.
   const frameWash = v2Theme ? "bg-background bg-app-gradient" : "bg-background";
   const loadingView = v2Chrome ? (
-    <ShapeSkeleton className={frameWash} fallback={<GenericFrameSkeleton className={frameWash} />} />
+    <>
+      {/* The Glass look covers the first-load skeleton too, so it does not flash white or grey first. */}
+      <GlassRoot />
+      <ShapeSkeleton className={frameWash} fallback={<GenericFrameSkeleton className={frameWash} />} />
+    </>
   ) : (
     <LoadingSkeleton />
   );

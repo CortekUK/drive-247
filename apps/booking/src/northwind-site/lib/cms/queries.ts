@@ -2,6 +2,7 @@ import { supabase } from "@nw/integrations/supabase/client";
 
 import {
   formatDiscount,
+  formatStartsOn,
   formatValidUntil,
   promoAccent,
   promoImage,
@@ -134,7 +135,8 @@ interface TestimonialRow {
  * the live schema, not assumed — so the only stable ordering is the one the
  * operator created them in.
  */
-export async function fetchTestimonials(tenantId: string): Promise<TestimonialItem[]> {
+/** `includeBlank`: the editor also gets a review with no words yet, so it can be typed into. */
+export async function fetchTestimonials(tenantId: string, includeBlank = false): Promise<TestimonialItem[]> {
   try {
     const { data, error } = await supabase
       .from("testimonials")
@@ -153,7 +155,8 @@ export async function fetchTestimonials(tenantId: string): Promise<TestimonialIt
     }
 
     return (data ?? [])
-      .filter((row) => row.review.trim() !== "")
+      // A review still holding the editor's hint words was never written, so visitors do not see it.
+      .filter((row) => includeBlank || (row.review.trim() !== "" && row.review.trim() !== "Type what the customer said here."))
       .map((row) => ({
         id: row.id,
         quote: row.review,
@@ -176,7 +179,8 @@ interface FaqRow {
   display_order: number | null;
 }
 
-export async function fetchFaqs(tenantId: string): Promise<FaqItem[]> {
+/** `includeBlank`: the editor also gets a question with no words yet. */
+export async function fetchFaqs(tenantId: string, includeBlank = false): Promise<FaqItem[]> {
   try {
     const { data, error } = await supabase
       .from("faqs")
@@ -198,7 +202,7 @@ export async function fetchFaqs(tenantId: string): Promise<FaqItem[]> {
     }
 
     return (data ?? [])
-      .filter((row) => row.question.trim() !== "")
+      .filter((row) => includeBlank || row.question.trim() !== "")
       .map((row) => ({ id: row.id, question: row.question, answer: row.answer }));
   } catch (cause) {
     console.error("[cms] faqs query threw", cause);
@@ -280,6 +284,57 @@ export async function fetchPromotions(
   }
 }
 
+/** A promo code the operator ticked "Show on my website" for, as the Promotions page lists it. */
+export interface SitePromoCode {
+  id: string;
+  name: string;
+  code: string;
+  discount: string;
+  validUntil: string;
+  /** "On rentals of 14 days or more": a discount that applies by itself, with no code to type. */
+  automatic: string;
+  /** "Starts 16th December 2026" for a code whose first day is still ahead; "" once it can be used. The site shows it as coming soon, without its code. */
+  startsOn: string;
+}
+
+export async function fetchSitePromoCodes(tenantId: string, currencyCode: string | null): Promise<SitePromoCode[]> {
+  try {
+    // `show_on_site` is newer than the generated types.
+    const { data, error } = await (supabase as any)
+      .from("promocodes")
+      .select("id, name, code, type, value, created_at, expires_at, is_active, min_duration_days, max_duration_days")
+      .eq("tenant_id", tenantId)
+      .eq("show_on_site", true)
+      .order("expires_at", { ascending: true, nullsFirst: false })
+      .limit(24);
+    if (error) {
+      console.error("[cms] promo codes query failed", { message: error.message, code: error.code });
+      return [];
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    return (data ?? [])
+      .filter((row: any) => row.is_active !== false)
+      .filter((row: any) => !row.expires_at || row.expires_at >= today)
+      .map((row: any): SitePromoCode => {
+        const min = Number(row.min_duration_days) || 0;
+        const max = Number(row.max_duration_days) || 0;
+        return {
+          id: row.id,
+          name: String(row.name ?? ""),
+          code: String(row.code ?? ""),
+          discount: formatDiscount(row.type === "value" ? "amount" : String(row.type ?? ""), Number(row.value), currencyCode),
+          validUntil: formatValidUntil(row.expires_at),
+          automatic: min > 0 ? (max > 0 ? `${min} to ${max} days` : `${min} days or more`) : "",
+          // The code's first day; the site lists it only from then.
+          startsOn: row.created_at && row.created_at > today ? formatStartsOn(row.created_at) : "",
+        };
+      });
+  } catch (cause) {
+    console.error("[cms] promo codes query threw", cause);
+    return [];
+  }
+}
+
 function promoItemFromRow(
   row: PromotionRow,
   index: number,
@@ -314,6 +369,7 @@ export interface BlogPostSummary {
   authorName: string | null;
   publishedAt: string | null;
   readingTimeMinutes: number | null;
+  category: string | null;
 }
 
 export interface BlogPostFull extends BlogPostSummary {
@@ -327,7 +383,7 @@ export interface BlogPostFull extends BlogPostSummary {
    Portal list shows Northwind's one post as Draft, and it must not be public
    simply because the site knows how to render posts now. */
 const PUBLIC_POST_COLUMNS =
-  "id, title, slug, excerpt, featured_image_url, author_name, published_at, reading_time_minutes";
+  "id, title, slug, excerpt, featured_image_url, author_name, published_at, reading_time_minutes, category:blog_categories(name)";
 
 interface PostRow {
   id: string;
@@ -338,6 +394,7 @@ interface PostRow {
   author_name: string | null;
   published_at: string | null;
   reading_time_minutes: number | null;
+  category?: { name: string | null } | null;
   content?: string;
   meta_title?: string | null;
   meta_description?: string | null;
@@ -354,6 +411,7 @@ function toSummary(row: PostRow): BlogPostSummary {
     authorName: row.author_name,
     publishedAt: row.published_at,
     readingTimeMinutes: row.reading_time_minutes,
+    category: row.category?.name ?? null,
   };
 }
 

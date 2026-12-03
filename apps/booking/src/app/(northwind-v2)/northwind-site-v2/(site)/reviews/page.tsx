@@ -23,7 +23,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
       <ScrollReveal />
       <ReviewsHero />
       <RealStoriesSection sample={sample !== '0'} />
-      <HomeCta />
+      <HomeCta page="reviews" />
     </>
   );
 }

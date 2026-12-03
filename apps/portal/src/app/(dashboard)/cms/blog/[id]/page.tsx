@@ -55,7 +55,6 @@ import {
   FileText,
   Search,
   Eye,
-  Lock,
   AlertTriangle,
   CalendarIcon,
 } from "lucide-react";
@@ -220,9 +219,9 @@ export default function BlogPostEditorPage() {
   const isSaving = isCreating || isUpdating;
   const post = existingPost;
   const isPublished = post?.status === "published";
-  const isLocked = isPublished; // Published posts are locked for editing
+  // A live post can be changed too; saving updates it on the website straight away.
+  const isLocked = false;
 
-  // Fields disabled when: no edit access OR post is published (locked)
   const fieldsDisabled = !hasEditAccess || isLocked;
 
   const handleSave = useCallback(async () => {
@@ -291,7 +290,7 @@ export default function BlogPostEditorPage() {
           published_at: publishDate.toISOString(),
         });
         setIsDirty(false);
-        toast.success("Post saved");
+        toast.success(isPublished ? "Saved. Your website shows the change now." : "Post saved");
       }
     } catch (err: any) {
       // Error toast already shown by hook
@@ -299,7 +298,7 @@ export default function BlogPostEditorPage() {
   }, [
     isNew, savedPostId, postId, title, slug, excerpt, content,
     featuredImage, categoryId, isFeatured, authorName,
-    metaTitle, metaDescription, metaKeywords, canonicalUrl, noindex, publishDate,
+    metaTitle, metaDescription, metaKeywords, canonicalUrl, noindex, publishDate, isPublished,
     createPost, updatePost, router,
   ]);
 
@@ -372,7 +371,7 @@ export default function BlogPostEditorPage() {
           {isPublished && (
             <Badge className="bg-green-500/20 text-green-600">Published</Badge>
           )}
-          {isDirty && !isPublished && (
+          {isDirty && (
             <Badge variant="outline" className="text-amber-600 border-amber-300">
               Unsaved
             </Badge>
@@ -402,7 +401,7 @@ export default function BlogPostEditorPage() {
                   ) : (
                     <Save className="h-4 w-4 mr-2" />
                   )}
-                  Save Draft
+                  {isPublished ? "Save changes" : "Save Draft"}
                 </Button>
               )}
               {isPublished ? (
@@ -438,12 +437,12 @@ export default function BlogPostEditorPage() {
         </div>
       )}
 
-      {/* Published lock banner */}
+      {/* A live post is edited in place */}
       {isPublished && hasEditAccess && (
-        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg p-3 flex items-center gap-2 text-sm text-amber-800 dark:text-amber-200">
-          <Lock className="h-4 w-4 flex-shrink-0" />
+        <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-lg p-3 flex items-center gap-2 text-sm text-emerald-800 dark:text-emerald-200">
+          <Eye className="h-4 w-4 flex-shrink-0" />
           <span>
-            This post is live on your website. <strong>Unpublish it first</strong> to make changes.
+            This post is live on your website. When you press <strong>Save changes</strong>, visitors see the new version.
           </span>
         </div>
       )}

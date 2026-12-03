@@ -86,7 +86,7 @@ export const DEFAULT_BOOKING_HEADER: BookingHeaderContent = {
   all_makes_label: "All",
   view_all_text: "View all vehicles",
   empty_text: "New vehicles are being added to this fleet.",
-  error_text: "We could not load the fleet just now — please try again shortly.",
+  error_text: "We could not load the fleet just now. Please try again shortly.",
 };
 
 export const DEFAULT_TESTIMONIALS_HEADER: TestimonialsHeaderContent = {
@@ -167,12 +167,13 @@ export const DEFAULT_REVIEWS_HERO = {
   subtitle: "",
 };
 
-/** `reviews / feedback_cta`. Empty: every field is the operator's to write. */
+/** `reviews / feedback_cta`. The ask to past renters shows with these words until the operator writes their own or hides it. */
 export const DEFAULT_FEEDBACK_CTA = {
-  title: "",
-  description: "",
-  button_text: "",
-  empty_state_message: "",
+  title: "Rented with us recently?",
+  description: "We read every review, and they help other drivers decide. It takes a minute.",
+  button_text: "Leave a review",
+  empty_state_message: "We only publish reviews from real rentals, so this fills up as customers come back.",
+  hide_ask: false,
 };
 
 /* ------------------------------------------------------------------- about */
@@ -187,7 +188,7 @@ export const DEFAULT_ABOUT_STORY: AboutStoryContent = {
   title: "Uncompromising Standards",
   founded_year: "",
   content:
-    "“What began as a boutique service has grown into the trusted choice for executives and discerning clients. We recognized a need for a service that truly understood the unique requirements of premium hire — offering flexible terms without compromising on quality.”",
+    "“What began as a boutique service has grown into the trusted choice for executives and discerning clients. We recognized a need for a service that truly understood the unique requirements of premium hire, offering flexible terms without compromising on quality.”",
 };
 
 export const DEFAULT_WHY_CHOOSE_US: WhyChooseUsContent = {
@@ -216,7 +217,7 @@ export const DEFAULT_WHY_CHOOSE_US: WhyChooseUsContent = {
       icon: "calendar-days",
       title: "24/7 Availability",
       description:
-        "Whether weekday or weekend, we’re ready to respond at a moment’s notice — anywhere across the USA.",
+        "Whether weekday or weekend, we’re ready to respond at a moment’s notice, anywhere across the USA.",
     },
     {
       icon: "shield",
@@ -229,10 +230,10 @@ export const DEFAULT_WHY_CHOOSE_US: WhyChooseUsContent = {
 
 export const DEFAULT_STATS: StatsContent = {
   items: [
-    { icon: "calendar", value: "15+", suffix: "", label: "Years of Excellence." },
-    { icon: "car", value: "28+", suffix: "", label: "Premium Assets." },
-    { icon: "route", value: "1,500+", suffix: "", label: "Journeys Completed." },
-    { icon: "star", value: "4.9/5", suffix: "", label: "Client Rating." },
+    { icon: "calendar", value: "15+", suffix: "", label: "Years in business" },
+    { icon: "car", value: "28+", suffix: "", label: "Cars in our fleet" },
+    { icon: "route", value: "1,500+", suffix: "", label: "Trips completed" },
+    { icon: "star", value: "4.9/5", suffix: "", label: "Customer rating" },
   ],
 };
 

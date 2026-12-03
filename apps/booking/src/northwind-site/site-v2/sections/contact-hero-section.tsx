@@ -1,6 +1,6 @@
 import { DEFAULT_CONTACT_HERO } from '@nw/lib/cms/defaults';
 import { Editable, cmsSection } from '@nw/lib/cms/editable';
-import { loadSection } from '@nw/lib/cms/server';
+import { isEditMode, loadSection } from '@nw/lib/cms/server';
 import { CenteredHeader } from '@nw/site-v2/kit';
 
 /**
@@ -10,7 +10,7 @@ import { CenteredHeader } from '@nw/site-v2/kit';
  * come right after.
  */
 export async function ContactHeroSection() {
-  const hero = await loadSection('contact', 'hero', DEFAULT_CONTACT_HERO);
+  const [hero, editing] = await Promise.all([loadSection('contact', 'hero', DEFAULT_CONTACT_HERO), isEditMode()]);
   const subtitle = hero.subtitle.trim();
 
   return (
@@ -18,7 +18,13 @@ export async function ContactHeroSection() {
       cms={cmsSection('contact.hero', 'Hero')}
       wave
       title={<Editable path="contact.hero.title">{hero.title}</Editable>}
-      description={subtitle ? <Editable path="contact.hero.subtitle">{subtitle}</Editable> : undefined}
+      description={
+        subtitle || editing ? (
+          <Editable path="contact.hero.subtitle" placeholder="A short line under the title">
+            {subtitle}
+          </Editable>
+        ) : undefined
+      }
     />
   );
 }

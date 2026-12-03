@@ -1,8 +1,11 @@
 import { Manrope } from "next/font/google";
 
-import { loadBlogEnabled, loadPageSections, resolveTenant } from "@nw/lib/cms/server";
+import { getSection } from "@nw/lib/cms/merge";
+import { loadBlogEnabled, loadPageSections, isEditMode, resolveTenant } from "@nw/lib/cms/server";
+import { DEFAULT_SITE_NAV } from "@nw/lib/cms/site-chrome";
 import { SiteV2Footer } from "@nw/site-v2/site-footer";
 import { SiteV2Shell } from "@nw/site-v2/site-shell";
+import { VisitorNotice } from "@nw/site-v2/visitor-notice";
 
 /**
  * Northwind booking site v2 — the public pages' frame (header, footer, brand
@@ -19,23 +22,29 @@ import { SiteV2Shell } from "@nw/site-v2/site-shell";
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
 
 export default async function SiteV2Layout({ children }: { children: React.ReactNode }) {
-  const [siteSettings, tenant, blogEnabled] = await Promise.all([
+  const [siteSettings, tenant, blogEnabled, editing] = await Promise.all([
     loadPageSections("site-settings"),
     resolveTenant(),
     loadBlogEnabled(),
+    isEditMode(),
   ]);
   const tenantName = tenant?.app_name || tenant?.company_name || null;
 
   return (
+    <>
+    <VisitorNotice enabled={tenant?.maintenance_banner_enabled} message={tenant?.maintenance_banner_message} />
     <SiteV2Shell
       fontClass={manrope.variable}
       tenantName={tenantName}
       tenantLogoUrl={tenant?.logo_url?.trim() || null}
       siteSettings={siteSettings}
       blogEnabled={blogEnabled}
+      nav={getSection(siteSettings, "navigation", DEFAULT_SITE_NAV)}
+      editing={editing}
       footer={<SiteV2Footer tenantName={tenantName} />}
     >
       {children}
     </SiteV2Shell>
+    </>
   );
 }

@@ -28,7 +28,7 @@ export default function AboutPage() {
         <AboutStory />
       </AboutBackdrop>
       <AboutToday />
-      <TestimonialsSection />
+      <TestimonialsSection page="about" />
       <HomeCta page="about" />
     </>
   );

@@ -29,7 +29,7 @@
  *
  *   SEO + hero image →  `useTenantBranding().updateBranding`  (v1's own path)
  *   Blog on/off      →  `useRentalSettings().updateSettings`  (v1's own path)
- *   Theme + notice   →  `useWebsiteTenantSettings().save`     (see that hook)
+ *   Notice           →  `useWebsiteTenantSettings().save`     (see that hook)
  *
  * Two screens writing the same column through two mutations is how they end up
  * disagreeing, so nothing here opens a bespoke write. `updateBranding` toasts
@@ -55,21 +55,15 @@ import { ExternalLink, Loader2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui-v2/button";
 import { Switch } from "@/components/ui-v2/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui-v2/select";
 import { useTenantBranding } from "@/hooks/use-tenant-branding";
 import { useRentalSettings } from "@/hooks/use-rental-settings";
 import { useCMSMedia } from "@/hooks/use-cms-media";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
-import {
-  useWebsiteTenantSettings,
-  type CustomerThemeMode,
-} from "@/hooks/use-website-tenant-settings";
+import { useWebsiteTenantSettings } from "@/hooks/use-website-tenant-settings";
+import { GroupHeading } from "./cms-page-editor";
+import { SITE } from "./cms-spec";
+
+const group = (id: string) => SITE.groups!.find((g) => g.id === id)!;
 
 /* ── surfaces, matching `cms-page-editor.tsx` ────────────────────────────── */
 
@@ -220,22 +214,15 @@ export function WebsiteSettings() {
 
   /* ── theme, composed from the single enum, exactly as v1 does ──────────── */
 
-  const themeMode = siteValues.customer_theme_mode;
-  const themeToggleAllowed = themeMode === "dark" || themeMode === "light";
-  const themeDefault: "light" | "dark" =
-    themeMode === "light" || themeMode === "light_only" ? "light" : "dark";
-  const setTheme = (allowToggle: boolean, def: "light" | "dark") =>
-    void saveSiteValues({
-      customer_theme_mode: (allowToggle ? def : `${def}_only`) as CustomerThemeMode,
-    });
-
   const blogEnabled = (rentalSettings as unknown as { blog_enabled?: boolean })?.blog_enabled === true;
 
   return (
     <div className="mt-0">
+      <GroupHeading group={group("search")} />
       <Section
-        title="Search &amp; sharing"
-        blurb="How your website looks in Google results and when someone pastes a link."
+        first
+        title="Search results and shared links"
+        blurb="The title, description and picture people see before they open your website."
         readOnly={!canEditSeo}
       >
         <Row label="Page title">
@@ -243,7 +230,7 @@ export function WebsiteSettings() {
             className={inputCls}
             disabled={!canEditSeo}
             value={draft.meta_title}
-            placeholder="Northwind Rentals — Car Hire in Denver"
+            placeholder="Northwind Rentals, car hire in Denver"
             onChange={(e) => set("meta_title", e.target.value)}
           />
           <Hint>Shown in the browser tab and as the headline in search results.</Hint>
@@ -284,59 +271,11 @@ export function WebsiteSettings() {
         </Row>
       </Section>
 
+      <GroupHeading group={group("extras")} />
       <Section
-        title="Appearance"
-        blurb="Light or dark, and the image behind your hero. Your logo and brand colours stay in Settings → Branding, because they paint this portal too."
-        readOnly={!canEditSeo}
-      >
-        <Row label="Theme switch">
-          <div className="flex h-9 items-center">
-            <Switch
-              checked={themeToggleAllowed}
-              disabled={!canEditSeo || isSavingSite}
-              onCheckedChange={(checked) => setTheme(checked, themeDefault)}
-            />
-          </div>
-          <Hint>
-            Shows a light/dark control on your website. Turn it off to lock visitors to one theme.
-          </Hint>
-        </Row>
-
-        <Row label={themeToggleAllowed ? "Starts on" : "Always shows"}>
-          <Select
-            value={themeDefault}
-            disabled={!canEditSeo || isSavingSite}
-            onValueChange={(v) => setTheme(themeToggleAllowed, v as "light" | "dark")}
-          >
-            <SelectTrigger className="w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="light">Light</SelectItem>
-              <SelectItem value="dark">Dark</SelectItem>
-            </SelectContent>
-          </Select>
-          <Hint>
-            {themeMode === "light_only" && "Visitors always see the light theme — no switch is shown."}
-            {themeMode === "dark_only" && "Visitors always see the dark theme — no switch is shown."}
-            {themeMode === "light" && "New visitors start on light and can switch to dark."}
-            {themeMode === "dark" && "New visitors start on dark and can switch to light."}
-          </Hint>
-        </Row>
-
-        <Row label="Hero image">
-          <ImagePicker
-            value={draft.hero_background_url}
-            readOnly={!canEditSeo}
-            onChange={(v) => set("hero_background_url", v)}
-          />
-          <Hint>The picture behind the headline at the top of your home page.</Hint>
-        </Row>
-      </Section>
-
-      <Section
+        first
         title="Blog"
-        blurb="Whether the blog appears in your website's navigation."
+        blurb="Turns your blog page and its menu links on or off. The same switch is on the Blog page."
         readOnly={!canEditBlog}
       >
         <Row label="Show blog">
@@ -361,7 +300,7 @@ export function WebsiteSettings() {
 
       <Section
         title="Visitor notice"
-        blurb="A banner across the top of your website — for a closure, a delay, or anything a visitor should read before booking."
+        blurb="A banner across the top of your website, for a closure, a delay or anything a visitor should read before booking."
         readOnly={!canEditNotice}
       >
         <Row label="Show notice">
@@ -416,21 +355,24 @@ function Section({
   title,
   blurb,
   readOnly,
+  first,
   children,
 }: {
   title: string;
   blurb: string;
   readOnly: boolean;
+  /** First under its group heading: no line above it. */
+  first?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <section className="border-t border-foreground/[0.07] py-6">
+    <section className={cn("border-t border-foreground/[0.07] py-6", first && "border-t-0 pt-0")}>
       <div className="pl-[22px]">
         <h2 className="font-heading text-[15px] font-semibold tracking-tight">{title}</h2>
         <p className="mt-0.5 text-[13px] text-muted-foreground">{blurb}</p>
         {readOnly && (
           <p className="mt-2 text-[12px] text-muted-foreground/70">
-            View only — this needs the matching Settings permission.
+            View only. This needs the matching Settings permission.
           </p>
         )}
         <div className="mt-3">{children}</div>
@@ -487,7 +429,7 @@ function GaHint({ value }: { value: string }) {
   }
   const valid = /^(G|GT)-[A-Z0-9]+$/.test(v);
   const message = valid
-    ? "Looks good — your Google tag loads on your website once you save."
+    ? "Looks good. Your Google tag loads on your website once you save."
     : v.startsWith("GTM-")
       ? "That's a Google Tag Manager container. Enter your GA4 Measurement ID (G-XXXXXXXXXX) instead."
       : v.startsWith("UA-")

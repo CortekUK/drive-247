@@ -6,6 +6,7 @@ import { Upload, X, Image, Link, Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { shrinkImage } from "@/lib/shrink-image";
 
 interface HeroImageUploadProps {
   currentImageUrl?: string;
@@ -36,7 +37,10 @@ export function HeroImageUpload({
       return;
     }
 
+    setUploading(true);
+    file = await shrinkImage(file);
     if (file.size > 10 * 1024 * 1024) {
+      setUploading(false);
       toast.error("Please upload an image smaller than 10MB");
       return;
     }

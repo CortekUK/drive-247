@@ -1,6 +1,6 @@
 import { DEFAULT_REVIEWS_HERO } from '@nw/lib/cms/defaults';
 import { Editable, cmsSection } from '@nw/lib/cms/editable';
-import { loadSection } from '@nw/lib/cms/server';
+import { isEditMode, loadSection } from '@nw/lib/cms/server';
 import { cn } from '@nw/lib/utils';
 import { ReviewsCrowdArt, ReviewsCrowdArtSmall } from '@nw/site-v2/illustrations/crowd-scene';
 import { SITE_WIDE } from '@nw/site-v2/kit';
@@ -13,7 +13,7 @@ import { SITE_WIDE } from '@nw/site-v2/kit';
  * under their feet, so the crowd stands on the page itself.
  */
 export async function ReviewsHero() {
-  const hero = await loadSection('reviews', 'hero', DEFAULT_REVIEWS_HERO);
+  const [hero, editing] = await Promise.all([loadSection('reviews', 'hero', DEFAULT_REVIEWS_HERO), isEditMode()]);
   const title = hero.title.trim() || DEFAULT_REVIEWS_HERO.title;
   const subtitle = hero.subtitle.trim();
 
@@ -29,12 +29,14 @@ export async function ReviewsHero() {
         >
           <Editable path="reviews.hero.title">{title}</Editable>
         </h1>
-        {subtitle ? (
+        {subtitle || editing ? (
           <p
             style={{ '--d': '120ms' } as React.CSSProperties}
             className="nw-rise mt-5 max-w-[38rem] text-[16px] leading-relaxed text-pv-muted-fg [text-wrap:balance] md:text-[18px]"
           >
-            <Editable path="reviews.hero.subtitle">{subtitle}</Editable>
+            <Editable path="reviews.hero.subtitle" placeholder="A short line under the title">
+              {subtitle}
+            </Editable>
           </p>
         ) : null}
       </header>

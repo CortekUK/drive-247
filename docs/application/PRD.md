@@ -14,6 +14,7 @@ feature's folder.
 | 002 | Promo codes, referrals and campaigns | Being built | Money off a new company's subscription by a code, a referral or a campaign such as Black Friday. |
 | 003 | Driver verification, part 1 | Being built | Staff press Verify on a customer, the customer checks their licence and face on their phone, and premium record checks go on the next bill. |
 | 004 | Onboarding call with Bryan, and his Call Calendar | Being built | A new company books, moves and cancels its free call with Bryan inside the portal, and Bryan runs all his calls from super admin. |
+| 006 | Website editor and website numbers | Being built | A rental company edits every page of its booking website by clicking on the page itself, publishes when ready, and sees real numbers for who visits and who books. |
 | 019 | New Year offer: NEWYEAR20 | Live | 20% off the first 3 monthly payments for every new signup until 31 Dec, with the same price on the ad, the banner and the card step. |
 | 020 | New accounts connect Square live | Built | A company on the new portal presses Connect Square and gets Square's real login, and its payments then go to its real Square account. |
 
@@ -498,6 +499,119 @@ New York moves its clocks forward on 14 March 2027 and London on 28 March 2027. 
 - Bryan's list filtered to Done shows how many calls were held, and Missed how many were not.
 - The older tracker shows, for every new company, whether it has booked.
 - Ghulam can open the Call Calendar at any time and see the same numbers Bryan sees.
+
+## feat-006 · Website editor and website numbers
+
+**Status:** Being built · **Built by:** Hamna · **Folder:** `feat-006-website-editor`
+
+### In one line
+
+A rental company edits every page of its own booking website by clicking on the page itself, chooses which pages are public, and sees real numbers for how many people visit the site and how many of them book.
+
+### Why we have it
+
+Every rental company on Drive247 gets its own booking website. Before this, only the home page could be changed, and only partly. The other pages showed our default words, a company could not add its own reviews or questions, and the website dashboard in the portal showed sample numbers, not real ones. Ghulam asked for every page to be fully editable on the page itself, for a company to decide which pages are public, and for the dashboard to show real visitors and bookings. A company that can make the site its own, and can see that it brings in bookings, is more likely to send its customers there and to stay with us.
+
+### Who it is for
+
+- **A company owner or manager**: edits the website from the portal and reads its numbers.
+- **A visitor**: someone looking at the company's website to rent a car. They see only what has been published.
+- **A signed-in customer**: a visitor who has an account with the company and is signed in.
+- **Our team (Ghulam)**: who wants every company's site to look like its own and wants proof that the site brings bookings.
+
+### What happens
+
+**Editing a page**
+
+1. **The owner opens the website editor.** In the portal they switch to Website and pick a page from the list: Home, About Us, Our Fleet, Reviews, Promotions, Contact, Blog, Privacy Policy, Terms & Conditions or Site Settings. The real page opens inside the portal, the same as a visitor would see it.
+2. **The owner changes some words.** They click any heading, sentence, button label or number on the page and type. Pictures that are drawings are part of the design and cannot be changed.
+3. **The owner changes where a button goes.** They click the button and choose "Change link". They pick one of their own pages or type a web address.
+4. **The owner hides a section.** Sections have a Hide button. A hidden section stays in the editor, faded, so it can be shown again. Visitors do not see it.
+5. **The owner picks an icon.** Where the page shows small icons, for example the booking steps, they click the icon and pick another from a list.
+6. **The owner makes a mistake.** They press Undo, or Ctrl+Z, and the last change goes back. Redo puts it back again.
+7. **The owner looks at the page on a phone.** A switch shows the page at phone width, the way most visitors see it.
+8. **The owner sets how the page shows on Google.** Each page has a Google panel: the title, the short description, search words, a picture and words for when the link is shared, and a switch to hide the page from Google. The preview in the panel shows the same title and description Google gets. Every page tells Google its one real address, and every page has a picture when shared: its own, else the site's, else the home page's, else the logo. A blog post uses its cover photo.
+
+**Publishing**
+
+9. **The owner is happy with the changes.** They press Publish. Visitors now see the new version. Until then, visitors keep seeing the old one, and the editor says "Saved, but visitors will not see it until you publish".
+10. **The owner publishes a page for the first time.** The page becomes public. Before that, visitors see our default page in its place.
+11. **The owner takes a page down.** They press Unpublish page. Visitors see our default page again. The home page cannot be taken down: the editor says "Your home page is always published".
+
+**Each page**
+
+12. **Home.** Every text can be changed, every section hidden, the cars can be put in a new order, and the reviews and questions can be added, changed and removed.
+13. **About Us.** Every text and button can be changed, and the page has its own button at the bottom with its own words and link.
+14. **Our Fleet.** The heading and the words about prices can be changed. The owner can put the cars in a new order or hide a car from the website. The line "7 cars · from $45 a day" is worked out from the cars themselves, so it is always true; the owner can only hide it. To change the price, they change the car's price in Vehicles.
+15. **Reviews.** The owner adds, changes and removes reviews, and changes the summary at the top and its links. Beside the summary, "Rented with us recently?" asks past renters for a review, with a "Leave a review" button. It shows with these words until the owner writes their own, and the owner can hide it.
+16. **Promotions.** The owner's promo codes can be shown on the website. Each code has a "Show on site" box. An "Add promo code" button in the editor makes a new code without leaving the page, and an "Edit" button on each code card opens the same form to change its name, code, discount and dates.
+17. **Contact.** Every text can be changed. The address and the hints inside the contact form are changed through a small form beside the page. The map shows the business address and moves when the address changes; an "Edit address" button beside it opens the same form. A visitor who clicks the map gets the business's own Google Maps link if the owner pasted one in that form, otherwise a Google Maps search for the address. The opening hours come from the company's working hours in Settings. The email and phone on the Contact page are the same ones as in Site Settings: changing them on either screen changes both.
+18. **Blog.** A bar at the top says whether the blog is on and has three buttons: Write a new post, All posts and drafts, and Turn blog off (or on). Each post card is one link: clicking it opens that post in the post editor, where its picture, title, category, text, date and draft or published state are changed. A live post can be changed without taking it down: "Save changes" updates it on the website straight away.
+19. **Privacy Policy and Terms & Conditions.** The whole text can be changed, with headings and lists.
+20. **The menu at the top and the footer.** The owner renames, moves, adds and removes menu links and footer links, adds and removes footer columns, and changes where each link goes. A Blog link only shows to visitors while the blog is on.
+
+**Site Settings**
+
+21. **The owner opens Site Settings.** It is split into four groups, with a bar at the top that jumps to each and shows which one they are reading: Business details, Logo and footer, Google and sharing, and Optional parts.
+22. **Business details.** One phone number and one email for the whole website, then the address and an optional Google Maps link. The same details in Settings, Company details change too, and the other way round. A field left blank uses the company's own details, and the note under it says so.
+23. **Logo and footer.** The website logo (the portal's own logo stays in Settings, Branding), the footer's short line and copyright line, and the social media links that show as icons in the footer and on the About page. A blank footer line shows our default words, which are shown greyed in the box.
+24. **Google and sharing.** The site title, description, picture for shared links and the Google tag for the whole site. A page without its own settings uses these.
+25. **Optional parts.** The blog switch, and a notice banner across the top of the website for a closure or delay.
+
+**Pictures**
+
+26. **The owner uploads a photo from a phone or camera.** The portal makes it smaller before sending it, so it uploads in seconds instead of minutes and the website loads faster. It still looks sharp on the website.
+
+**The website's numbers**
+
+27. **A visitor opens the website.** Each page they open is counted, with where they came from (Google, Google Maps, Facebook, Instagram, another search engine, another website, or typed the address), and whether they are on a phone, a tablet or a computer. Nothing that names them is kept.
+28. **The owner opens the website dashboard.** They pick 7, 30 or 90 days and see:
+    - visitors, bookings from the site, the share of visitors who book, and signed-in customers, each compared with the period before;
+    - visitors by day, with the period before as a dotted line;
+    - the path from visit to booking: visited, looked at the cars, opened a car to book, booked and paid;
+    - bookings by day or by week, with the total, the best day, the average a day and the period before;
+    - where visitors came from, the most viewed pages with the time spent on each, and phone against computer;
+    - how many people have the site open right now.
+29. **There is no earlier period to compare with.** No up or down arrow is shown, rather than a false "0%".
+30. **There are no visits yet in the chosen period.** Each box says "No visits in this period yet."
+31. **The owner edits the site in the portal.** Their own looking around in the editor is not counted as visits.
+
+### The rules
+
+- The home page is always published.
+- Page words, sections, links, the menu, the footer and Site Settings wait for Publish. Reviews, questions, blog posts and promo codes change on the website as soon as they are saved.
+- Pictures that are drawings cannot be changed. Photos the owner uploaded can.
+- The car count and the lowest price are worked out from the cars. They can be hidden, not typed.
+- A promo code shows on the website only when its "Show on site" box is ticked.
+- A ticked promo code that has not started yet shows as "Coming soon" with its start date, and its code stays hidden until that day, so nobody copies a code that checkout would refuse. After its end date it leaves the site.
+- The review request on the Reviews page shows unless the owner hides it.
+- A review the owner added but never wrote is not shown to visitors.
+- When promo codes are listed, the "check back soon" offers box is not shown to visitors.
+- The years in business on the home page follow the number the owner typed on the About page, so the two pages agree.
+- In the editor, anything visitors cannot see yet is faded, and says why.
+- A Blog link in the menu or footer shows to visitors only while the blog is on.
+- A booking counts as "from the site" when it was paid through the website. This is the same rule the main dashboard uses.
+- A visitor is one browser. A visit ends after 30 minutes without a new page.
+- Search engine robots and the owner's own editing are not counted.
+- Visits are counted from the day this goes live. Earlier bookings have no visit behind them, so the share of visitors who book never shows more than 100%.
+- "On your site now" means a page opened in the last 5 minutes.
+
+### What it does not do
+
+- It does not change the portal's own look. Colours and the portal logo stay in Settings, Branding.
+- It does not let the owner change the drawings, or move sections into a different order.
+- It does not let the owner type the car count or the "from" price.
+- It does not show how fast the site loads. We have no real measure of that yet, so the dashboard does not pretend to.
+- It does not count visits from before it went live, and it does not name visitors.
+- It does not offer a light and dark choice for the new website. The new website is light only.
+- It is for the new booking website. Companies still on the older website are not changed.
+
+### How we know it is working
+
+- Open any page in the editor, change a word and publish: the website shows the new word.
+- The website dashboard shows real visitors and bookings, and its bookings from the site match the website slice of the main dashboard's booking sources.
+- The list of pages in the editor shows which pages are published.
+- Changing the phone number in Site Settings shows the same number in Settings, Company details.
 
 ## feat-019 · New Year offer: NEWYEAR20
 

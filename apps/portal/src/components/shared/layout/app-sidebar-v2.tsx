@@ -1,5 +1,6 @@
 "use client";
 
+import { cmsEditorHref } from "@/lib/cms-editor-href";
 import { Fragment, useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -111,7 +112,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
 import { useSoftSubscriptionBlock } from "@/hooks/use-soft-subscription-block";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
-import { useCMSPages } from "@/hooks/use-cms-pages";
+import { LOCKED_PUBLISHED_SLUG, useCMSPages } from "@/hooks/use-cms-pages";
 import { useCmsOutline } from "@/stores/cms-outline-store";
 import { getTabKeysForRoute } from "@/lib/permissions";
 import { UserMenuV2, SettingsLinkV2 } from "@/components/shared/layout/user-menu-v2";
@@ -917,7 +918,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
         id: p.id as string,
         slug: p.slug as string,
         name: p.name as string,
-        href: `/cms/${p.slug}`,
+        href: cmsEditorHref(p.slug),
         icon: CMS_PAGE_ICONS[p.slug] || FileText,
         published: p.status === "published",
       }));
@@ -1521,19 +1522,27 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
                     {/* Trailing status button — green when the page is live on
                         the website, grey when it is not. Kept outside the Link
                         so toggling a page never also navigates to it. */}
-                    {!collapsed && (
+                    {!collapsed && (() => {
+                      // Home is always on the site: a live home page has no off switch.
+                      const locked = item.slug === LOCKED_PUBLISHED_SLUG && item.published;
+                      return (
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <button
                             type="button"
                             role="switch"
                             aria-checked={item.published}
-                            aria-label={`${item.published ? "Unpublish" : "Publish"} ${item.name}`}
-                            disabled={isPublishing || isUnpublishing}
-                            onClick={() =>
-                              item.published ? unpublishPage(item.id) : publishPage(item.id)
+                            aria-label={
+                              locked ? `${item.name} is always on your website` : `${item.published ? "Unpublish" : "Publish"} ${item.name}`
                             }
-                            className={`mr-1 h-3.5 w-3.5 shrink-0 cursor-pointer rounded-full ring-offset-1 ring-offset-sidebar transition-all hover:ring-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+                            aria-disabled={locked || undefined}
+                            disabled={isPublishing || isUnpublishing}
+                            onClick={() => {
+                              if (locked) return;
+                              if (item.published) unpublishPage(item.id);
+                              else publishPage(item.id);
+                            }}
+                            className={`mr-1 h-3.5 w-3.5 shrink-0 rounded-full ${locked ? "cursor-default" : "cursor-pointer"} ring-offset-1 ring-offset-sidebar transition-all hover:ring-2 disabled:cursor-not-allowed disabled:opacity-50 ${
                               item.published
                                 ? "bg-green-500 hover:ring-green-500/40"
                                 : "bg-muted-foreground/25 hover:ring-muted-foreground/30"
@@ -1541,10 +1550,15 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
                           />
                         </TooltipTrigger>
                         <TooltipContent side="right">
-                          {item.published ? "Live — click to unpublish" : "Off — click to publish"}
+                          {locked
+                            ? "Published. Home is always published"
+                            : item.published
+                              ? "Published. Click to unpublish"
+                              : "Not published. Click to publish"}
                         </TooltipContent>
                       </Tooltip>
-                    )}
+                      );
+                    })()}
                   </SidebarMenuItem>
 
                   {/* The page's own sections, dropped under it while you are
@@ -1567,7 +1581,10 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
                                 : "text-sidebar-foreground/55 hover:text-foreground"
                             }`}
                           >
-                            <span className="min-w-0 flex-1 truncate">{section.label}</span>
+                            <span className={`min-w-0 flex-1 truncate ${section.hidden ? "line-through opacity-60" : ""}`}>
+                              {section.label}
+                            </span>
+                            {section.hidden && <span className="shrink-0 text-[10px] text-muted-foreground">Hidden</span>}
                             {outlineDirtyIds.includes(section.id) && (
                               <span className="size-1 shrink-0 rounded-full bg-amber-500" />
                             )}
