@@ -148,9 +148,14 @@ export function CheckoutSteps({
     return (
       <div key="card" className="qb-screen">
         <StepHeading title={first ? `Last step, ${first}` : "Last step"} lead="Pay by card to confirm your booking." />
-        <div className="mx-auto mt-9 grid w-full max-w-[28rem] gap-10 sm:mt-10 lg:max-w-[60rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:items-start lg:gap-16">
-          <div className="min-w-0">{summary(false)}</div>
-          <PaymentPanel {...booking.paymentPanelProps} inline />
+        <div className="mx-auto mt-9 grid w-full max-w-[28rem] gap-10 sm:mt-10 lg:max-w-[60rem] lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:items-start lg:gap-16">
+          <div className="min-w-0 space-y-5 lg:order-2">
+            {summary(false)}
+            <TotalWithBreakdown total={total} breakdown={<PriceBlock {...booking.priceBlockProps} className="rounded-none border-0 bg-transparent p-0 pt-2" />} />
+          </div>
+          <div className="min-w-0 lg:order-1">
+            <PaymentPanel {...booking.paymentPanelProps} inline />
+          </div>
         </div>
       </div>
     );
@@ -167,15 +172,16 @@ export function CheckoutSteps({
         }
       />
 
-      {/* Two columns on a laptop so the whole screen fits: the trip and the bill, then who is driving. */}
-      <div className="mx-auto mt-9 grid w-full max-w-[28rem] gap-9 sm:mt-10 lg:max-w-[62rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:items-start lg:gap-14">
-        <div className="min-w-0 space-y-5">
+      {/* Two columns on a laptop so the whole screen fits: who is driving, then the trip and the bill. */}
+      <div className="mx-auto mt-9 grid w-full max-w-[28rem] gap-9 sm:mt-10 lg:max-w-[62rem] lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:items-start lg:gap-14">
+        {/* The trip and the total: on top on a phone, on the right from a laptop up. */}
+        <div className="min-w-0 space-y-5 lg:order-2">
           {paidHandoff !== null ? <PaidBookingNotice handoff={paidHandoff} /> : null}
           {summary(true)}
           <TotalWithBreakdown total={total} breakdown={<PriceBlock {...booking.priceBlockProps} className="rounded-none border-0 bg-transparent p-0 pt-2" />} />
         </div>
 
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-6 lg:order-1">
           <div onBlur={booking.handleFormBlur}>
             <DetailsFields booking={booking} />
           </div>
