@@ -20,8 +20,9 @@ import "./pricing-breakdown.css";
  * The drawing, name, price and button of each card stay pinned to the top of the screen while its
  * breakdown scrolls, so the price is always in view next to the line being compared.
  *
- * Add-ons are priced by use. Their live prices are credits today and the monthly add-on
- * prices are not agreed, so no figure is quoted here.
+ * Add-ons (texts to renters, Turo Sync, CheckMyDriver, INSHUR) are a flat monthly price
+ * each, switched on and off in the portal. Credits are gone (Ghulam, 3 Dec 2026). Prices
+ * are set by a super admin, so no figure is quoted here.
  */
 
 /* What a business of each size is called, smallest first. Enterprise is always the last. */
@@ -81,7 +82,10 @@ const ROWS: { label: string; phone?: true; plan(p: SignupPlan): Val; enterprise(
   { label: "Renter portal and records", plan: () => "yes", enterprise: () => "yes" },
   { label: "Payments into your own account", phone: true, plan: () => ({ text: "0% commission" }), enterprise: () => ({ text: "0% commission" }) },
   { label: "Insights, finances and Trax", plan: () => "yes", enterprise: () => "yes" },
-  { label: "ID checks, e-sign and texts", plan: () => "addon", enterprise: () => "addon" },
+  // Ghulam, 3 Dec 2026: credits are gone. ID checks and e-sign come with every
+  // plan; texts to renters (Twilio) are a monthly add-on, switched on in the portal.
+  { label: "ID checks and e-sign", plan: () => "yes", enterprise: () => "yes" },
+  { label: "Texts to renters", plan: () => "addon", enterprise: () => "addon" },
   { label: "Staff logins and bookings", plan: () => ({ text: "Unlimited" }), enterprise: () => ({ text: "Unlimited" }) },
 ];
 
@@ -272,7 +276,7 @@ export function PricingBreakdown({
         )}
       </div>
 
-      <p className="pb-foot">No setup fee and no contract. Add-ons are priced by use, so you pay for them only when you use them.</p>
+      <p className="pb-foot">No setup fee and no contract. Add-ons are a flat monthly price, and you pay only for the ones you switch on.</p>
     </div>
   );
 }
