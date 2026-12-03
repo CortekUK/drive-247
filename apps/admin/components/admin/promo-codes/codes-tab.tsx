@@ -27,6 +27,14 @@ type Status = 'all' | 'active' | 'inactive' | 'superseded';
  */
 export function CodesTab({ canEdit }: { canEdit: boolean }) {
   const [codes, setCodes] = useState<PromoCode[]>([]);
+  // Plan names for the "Plans:" line, so it reads "Starter · $129", not the
+  // internal key "starter_2" (found in the admin recheck, 4 Dec).
+  const [planNames, setPlanNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    promoApi<{ plans: Array<{ plan_key: string; name: string; amount_cents: number }> }>('list_signup_plans')
+      .then(r => setPlanNames(Object.fromEntries((r.plans ?? []).map(p => [p.plan_key, `${p.name} · $${(p.amount_cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}`]))))
+      .catch(() => setPlanNames({}));
+  }, []);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<Status>('active');
   const [search, setSearch] = useState('');
@@ -159,7 +167,7 @@ export function CodesTab({ canEdit }: { canEdit: boolean }) {
                     {c.discountText} <span className="text-muted-foreground">{c.durationText}</span>
                     {c.expires_at && <p className="text-xs text-muted-foreground">Expires {new Date(c.expires_at).toLocaleDateString()}</p>}
                     {c.restrict_signup_plan_keys && c.restrict_signup_plan_keys.length > 0 && (
-                      <p className="text-xs text-muted-foreground">Plans: {c.restrict_signup_plan_keys.join(', ')}</p>
+                      <p className="text-xs text-muted-foreground">Plans: {c.restrict_signup_plan_keys.map(k => planNames[k] ?? k).join(', ')}</p>
                     )}
                   </TableCell>
                   <TableCell className="text-sm">{c.redemptions ?? 0}{c.max_redemptions ? ` / ${c.max_redemptions}` : ''}</TableCell>

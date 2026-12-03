@@ -9,6 +9,7 @@ import { DocumentsEmptyArt } from '@/components/admin/illustrations/scenes/docum
 import { useEffect, useState, type ReactNode } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { trialAllowedOnReturn } from '@/lib/returning-trial';
 import { loadFleetCounts, describeFleet, type FleetCounts } from '@/lib/fleet-counts';
 import { toast } from '@/components/ui/sonner';
 import { cn } from '@/lib/utils';
@@ -466,6 +467,8 @@ export default function TenantDetailsPage() {
 
   // Plans state
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
+  /** Whether this company would get a plan's free trial: yes, already subscribed, or back within 3 months (none). */
+  const [trialOnReturn, setTrialOnReturn] = useState<'yes' | 'subscribed' | 'returning'>('yes');
   const [plansLoading, setPlansLoading] = useState(false);
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
@@ -963,6 +966,16 @@ export default function TenantDetailsPage() {
         .select('plan_id')
         .eq('tenant_id', tenantId)
         .in('status', ['active', 'trialing', 'past_due']);
+
+      // Whether this company would get a plan's free trial now (Ghulam, 3 Dec:
+      // only if it never subscribed, or left at least 90 days ago). Same rule as
+      // supabase/functions/_shared/returning-trial.ts, which checkout enforces.
+      const { data: pastSubs } = await supabase
+        .from('tenant_subscriptions')
+        .select('status, ended_at, canceled_at, cancel_at, updated_at, created_at')
+        .eq('tenant_id', tenantId);
+      const liveNow = (pastSubs || []).some((s: any) => ['active', 'trialing', 'past_due', 'paused'].includes(String(s.status)));
+      setTrialOnReturn(liveNow ? 'subscribed' : trialAllowedOnReturn(pastSubs || []) ? 'yes' : 'returning');
 
       const countMap: Record<string, number> = {};
       (subCounts || []).forEach((s: any) => {
@@ -2761,7 +2774,11 @@ export default function TenantDetailsPage() {
                             {plan.interval}
                             {plan.billing_model === 'upfront_monthly'
                               ? <Badge variant="secondary" className="ml-2 text-[10px]">upfront · 1st charge +1mo</Badge>
-                              : plan.trial_days > 0 && <Badge variant="default" className="ml-2 text-[10px]">{plan.trial_days}d trial</Badge>}
+                              : plan.trial_days > 0 && (trialOnReturn === 'yes'
+                                ? <Badge variant="default" className="ml-2 text-[10px]">{plan.trial_days}d trial</Badge>
+                                : trialOnReturn === 'subscribed'
+                                  ? <Badge variant="outline" className="ml-2 text-[10px]" title={`New companies get ${plan.trial_days} days free; this one is already subscribed`}>{plan.trial_days}d trial · new companies</Badge>
+                                  : <Badge variant="outline" className="ml-2 text-[10px]" title="This company left less than 3 months ago, so it pays from day one">No trial · back within 3 months</Badge>)}
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-1.5">
