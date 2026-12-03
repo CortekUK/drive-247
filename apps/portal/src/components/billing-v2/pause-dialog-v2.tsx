@@ -241,7 +241,10 @@ function PickPause({
             <Notice tone="ok">
               Paused for {check.months} month{check.months === 1 ? "" : "s"}.{" "}
               {bills.skipped.length > 0
-                ? `No charge on ${bills.skipped.map((b) => formatBillDate(b.toISOString())).join(" or ")}. When you're back, you pay only for the days from then until that bill's month ends. `
+                ? // Ghulam, 3 Dec 2026: the days used after the pause are charged when
+                  // it ends (subscription-pause.ts chargeDaysUsedAfterPause), so say
+                  // exactly that rather than "no charge".
+                  `Nothing is charged on ${bills.skipped.map((b) => formatBillDate(b.toISOString())).join(" or ")}. When you're back on ${formatBillDate(check.endsAt.toISOString())}, you pay only for the days from then until ${formatBillDate(bills.nextBill.toISOString())}. `
                 : ""}
               Your next bill is on {formatBillDate(bills.nextBill.toISOString())}, your usual billing day.
             </Notice>
