@@ -35,6 +35,29 @@ function isBookingRoute(pathname: string | null): boolean {
 
 export function BookingPauseGate({ children }: { children: React.ReactNode }) {
   const { tenant } = useTenant();
+  return (
+    <BookingPauseGateFor tenantId={tenant?.id ?? null} companyName={tenant?.company_name ?? null}>
+      {children}
+    </BookingPauseGateFor>
+  );
+}
+
+/**
+ * feat-005 (found live 1 Dec): the same gate for any site, given the company.
+ * The new booking sites (northwind, northwind-v2) have their own tenant context,
+ * so they pass the company in; before this they had no pause gate at all and a
+ * renter could start a booking at a paused company.
+ */
+export function BookingPauseGateFor({
+  tenantId,
+  companyName,
+  children,
+}: {
+  tenantId: string | null;
+  companyName: string | null;
+  children: React.ReactNode;
+}) {
+  const tenant = tenantId ? { id: tenantId, company_name: companyName } : null;
   const pathname = usePathname();
 
   const { data } = useQuery({

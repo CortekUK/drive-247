@@ -691,13 +691,17 @@ export function IntegrationsBoard() {
                     // A panel that runs its own screens (Turo Sync's setup steps)
                     // is not wrapped: the read-only fieldset would switch off its
                     // Back / Next. Its add-on and Beta pills still show above.
-                    return gated && !entry?.ownsScreens ? (
+                    // feat-005 (found 1 Dec): a paid add-on whose panel runs its own
+                    // screens (Twilio Messages) still gets its price and Subscribe;
+                    // the panel stays clickable (interactive) instead of read-only.
+                    return gated && (!entry?.ownsScreens || billing!.isPremium) ? (
                       <IntegrationDialogBody
                         name={selected.name}
                         integrationKey={key!}
                         entry={billing!}
                         subscription={subscriptionsByKey[key!]}
                         everBilled={everBilled.has(key!)}
+                        interactive={!!entry?.ownsScreens}
                       >
                         {rawPanel}
                       </IntegrationDialogBody>

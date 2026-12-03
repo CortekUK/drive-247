@@ -10,11 +10,13 @@ import { useTenant } from '@/contexts/TenantContext';
 import { supabaseUntyped } from '@/integrations/supabase/client';
 import { isMissingTableError } from '@/lib/agreements-v2/status';
 import { isIntegrationBillingTenant } from './gate';
+import { usePortalOnV2 } from '@/lib/v2-context';
 import { catalogFromRows, type CatalogEntry, type CatalogRow } from './catalog';
 import {
   fetchInvoiceLines,
   fetchUpcomingInvoice,
   subscribeToIntegration,
+  removeIntegration,
   type InvoiceSummary,
   type SubscribeResult,
   type UpcomingInvoice,
@@ -23,7 +25,18 @@ import {
 /** Is the signed-in tenant on integration billing (premium integrations, no credits)? */
 export function useIntegrationBilling(): boolean {
   const { tenant, tenantSlug } = useTenant();
-  return isIntegrationBillingTenant(tenantSlug ?? tenant?.slug ?? null);
+  const onV2 = usePortalOnV2();
+  return isIntegrationBillingTenant(tenantSlug ?? tenant?.slug ?? null, onV2);
+}
+
+/**
+ * feat-005 D3/D7 (Ghulam, 30 Nov 2026): credits are retired for EVERY company,
+ * not only those on integration billing. Nothing costs credits, none are sold,
+ * and no balance, low-balance warning or pack offer is shown. Balances already
+ * held are left in the database untouched. Add-ons stay on useIntegrationBilling.
+ */
+export function useCreditsRetired(): boolean {
+  return true;
 }
 
 export const CATALOG_QUERY_KEY = 'integration-catalog-v2';
@@ -140,6 +153,8 @@ export function useIntegrationSubscriptions(): {
     const onLivePlan = !Array.isArray(liveIds) || liveIds.includes(row.stripe_subscription_id);
     if (live && onLivePlan) byKey[row.integration_key] = row;
     if ((row.status === 'canceled' || (live && !onLivePlan)) && wasOnABill(row)) everBilled.add(row.integration_key);
+    // feat-005 S9: a free month already given is used up, billed or not (mirrors integration-billing core.ts).
+    if (row.first_month_free === true) everBilled.add(row.integration_key);
   }
   return { byKey, everBilled, isLoading: enabled && query.isLoading };
 }
@@ -153,6 +168,18 @@ export function useSubscribeToIntegration() {
       queryClient.invalidateQueries({ queryKey: [SUBSCRIPTIONS_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [UPCOMING_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: ['tenant-subscription'] });
+    },
+  });
+}
+
+/** feat-005 G6: the company removes its own add-on. */
+export function useRemoveIntegration() {
+  const queryClient = useQueryClient();
+  return useMutation<{ endsAt: string }, Error, string>({
+    mutationFn: (integrationKey: string) => removeIntegration(integrationKey),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: [SUBSCRIPTIONS_QUERY_KEY] });
+      queryClient.invalidateQueries({ queryKey: [UPCOMING_QUERY_KEY] });
     },
   });
 }

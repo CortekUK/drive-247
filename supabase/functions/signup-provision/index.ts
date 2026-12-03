@@ -91,6 +91,7 @@ import {
   stripeAttributionMetadata,
   type SignupAttribution,
 } from "../_shared/signup-attribution.ts";
+import { discoverRedemption } from "../_shared/platform-promo.ts";
 
 const LOG = "[signup-provision]";
 
@@ -1246,7 +1247,8 @@ Deno.serve(async (req) => {
     // 100 live welcome credits. Non-fatal: a tenant without credits works, a
     // rollback over a gift does not.
     // Skipped for a rehearsal: every rerun would gift the canary another 100.
-    if (!adoptCanary) try {
+    // feat-005 D3: credits are retired; no welcome credits are given.
+    if (false && !adoptCanary) try {
       const { error: creditError } = await supabase.rpc("add_credits", {
         p_tenant_id: tenantId,
         p_amount: 100,
@@ -1481,6 +1483,27 @@ Deno.serve(async (req) => {
     });
 
     await linkSignupAttributionTenant(supabase, authUserId, tenantId);
+
+    // ---- 7a'. The code they joined with, recorded now. Non-fatal. ---------
+    // The portal's Billing page reads the signup discount from this record.
+    // Left to the referral engine (every 15 minutes, off on staging), a new
+    // company saw the full $129 on Billing while Stripe would take $90.30.
+    // Same function the engine uses; it marks the subscription scanned, so the
+    // engine skips it. If this fails, the engine still records it later.
+    try {
+      await discoverRedemption(
+        supabase,
+        { id: tenantId, subscription_stripe_mode: mode },
+        {
+          tenant_id: tenantId,
+          stripe_subscription_id: subscription.id,
+          stripe_account: SIGNUP_STRIPE_ACCOUNT,
+          created_at: new Date().toISOString(),
+        },
+      );
+    } catch (e) {
+      console.warn(`${LOG} could not record the signup code for ${tenantId} now; the referral engine will (non-fatal):`, e);
+    }
 
     // ---- 7b. Customer id on the tenant. Non-fatal. -----------------------
     // This is resolver step 1 for invoice.paid / invoice.payment_failed, and it

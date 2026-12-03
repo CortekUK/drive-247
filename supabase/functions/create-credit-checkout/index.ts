@@ -12,6 +12,10 @@ Deno.serve(async (req) => {
   const corsResponse = handleCors(req);
   if (corsResponse) return corsResponse;
 
+  // feat-005 D3/D7 (Ghulam, 30 Nov 2026): credits are no longer sold. Every
+  // service that cost credits is free; balances already held are left as they are.
+  return errorResponse("Credits are no longer sold. E-signatures, verifications and messages are now included in your plan.", 410);
+
   try {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) return errorResponse("Missing authorization", 401);

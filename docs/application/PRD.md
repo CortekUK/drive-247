@@ -14,6 +14,7 @@ feature's folder.
 | 002 | Promo codes, referrals and campaigns | Being built | Money off a new company's subscription by a code, a referral or a campaign such as Black Friday. |
 | 003 | Driver verification, part 1 | Being built | Staff press Verify on a customer, the customer checks their licence and face on their phone, and premium record checks go on the next bill. |
 | 004 | Onboarding call with Bryan, and his Call Calendar | Being built | A new company books, moves and cancels its free call with Bryan inside the portal, and Bryan runs all his calls from super admin. |
+| 005 | Billing, subscriptions and add-ons | Being built | How a rental company pays Drive247: plan, changes, pause, cancel, failed cards, add-ons, discounts on the bill and billing emails. |
 | 006 | Website editor and website numbers | Being built | A rental company edits every page of its booking website by clicking on the page itself, publishes when ready, and sees real numbers for who visits and who books. |
 | 019 | New Year offer: NEWYEAR20 | Live | 20% off the first 3 monthly payments for every new signup until 31 Dec, with the same price on the ad, the banner and the card step. |
 | 020 | New accounts connect Square live | Built | A company on the new portal presses Connect Square and gets Square's real login, and its payments then go to its real Square account. |
@@ -499,6 +500,86 @@ New York moves its clocks forward on 14 March 2027 and London on 28 March 2027. 
 - Bryan's list filtered to Done shows how many calls were held, and Missed how many were not.
 - The older tracker shows, for every new company, whether it has booked.
 - Ghulam can open the Call Calendar at any time and see the same numbers Bryan sees.
+
+## feat-005 · Billing, subscriptions and add-ons
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-005-billing-subscriptions-add-ons`
+
+### In one line
+
+Everything about how a rental company pays Drive247: its plan, changing it, pausing, cancelling, a card that fails, add-ons, the discounts on its bill, and every email and reminder around them.
+
+### Why we have it
+
+A rental company should always know what it will pay, when, and why, and the bill should match what the portal promised to the cent. Today some of this works, some of it is missing, and some of it does not match what we decided. Ghulam set out the decisions and the gaps on 30 November 2026. This feature walks every flow, fixes what is wrong, builds what is missing, and proves each money number on a real Stripe bill.
+
+It is built in slices. The first slice is **discounts on the bill**: how a referrer's reward, a promo code, a leave offer, a loyalty reward and a discount from our team sit together on one bill. The other slices are listed under "What happens" and are written out in full as each is built.
+
+### Who it is for
+
+- **A rental company**: a company that pays Drive247 every month.
+- **A referrer**: a rental company whose code brought in other companies, and who earns money off its own bill for it.
+- **Ghulam and our team**: who set prices, give discounts, approve cancellations and look after a company whose card failed.
+
+### What happens
+
+**Discounts on the bill (first slice)**
+
+1. **A referrer reaches a reward level.** Sunset Rentals is on Growth at $229 a month. One company it referred pays its first bill, so Sunset reaches the first level. Within 15 minutes its subscription carries the reward: 10% off every bill. Its next bill is $206.10.
+2. **A referrer moves up a level.** A third referred company pays its first bill. Sunset moves to 20%. The 10% reward is taken off and the 20% reward put on, in one change. The next bill is $183.20. There is never more than one referral reward on a bill.
+3. **A referrer drops a level.** One referred company cancels, and Sunset is back to 2 that count. The next bill goes back to 10%. If no company counts any more, the reward comes off and the bill is the full price again.
+4. **A referrer still has its own signup discount.** Sunset joined with BF30, 30% off its first 3 bills, and has since reached the 10% level. Both stay. The signup discount is taken first and the reward is taken from what is left: $229 less 30% is $160.30, less 10% of that is $144.27. They are never added into 40%.
+5. **Our team gives a one-off discount.** Ghulam gives Sunset $20 off its next bill from super admin. The referral reward and the signup discount stay. The reward is still taken last.
+6. **A referrer accepts the leave offer.** Sunset starts to cancel, is offered 10% off its next bill, and accepts. The offer joins the other discounts; the referral reward stays and is still taken last.
+7. **A referrer changes plan.** Sunset moves from Growth to Scale. Its referral reward follows it to the new plan and keeps its level. Its signup discount, if it still has bills left, moves for exactly those bills.
+8. **A referrer's reward never touches an add-on or a usage charge.** The reward is money off the plan. An add-on line or a charge for a premium check on the same bill is billed in full.
+9. **The referrer sees it.** Under Billing, Referrals, Sunset sees its level, the reward on every bill, and how much it has saved so far. Each bill's receipt lists every discount as its own line.
+
+**Other slices (to be written in full as built)**
+
+10. **Plans and plan changes.** An upgrade is charged straight away for the rest of the month. A downgrade starts on the next bill, with no credit.
+11. **Pausing.** A company pauses for 1 or 2 months and is not billed while paused.
+12. **Cancelling.** A company asks to cancel. A person on our team approves it within one working day, and the team is reminded if nobody has.
+13. **A card that fails.** The company keeps working for its grace window of 7 days, is told each day, and is stopped when the window ends. Paying the bill brings everything back by itself.
+14. **Add-ons.** CheckMyDriver, Inshur and Turo Sync cost $20 a month each, for every company on the new portal. A company can add or remove one itself; a removed add-on runs to the end of the month, with no refund.
+15. **Credits end.** Every service that costs credits today becomes free. Credits already held are left as they are and are never asked for again.
+16. **Billing emails.** Our own emails for a trial ending, a failed card and each reminder, access stopped, and a cancellation. The receipt stays Stripe's.
+
+**Checked on the test site so far (30 Nov – 1 Dec 2026)**
+
+17. **A company with an add-on changes plan.** Northwind has Twilio Messages at $20 a month on its bill and moves from Starter to Growth. It confirms in our own dialog, the difference ($130.00) is charged to its saved card, and only the plan line changes: the add-on and its free first month stay. If the card fails, the plan stays as it was. (Before, Stripe refused any plan change while an add-on was on the bill.)
+18. **A company adds an add-on.** Nothing is charged today. The next bill shows the $20 line and a "first month free" line taking it back off. A company that drops it before that bill and adds it again still gets one free month, never two.
+19. **A company says the price is too high.** It is offered 10% off its next bill, and the offer shows exactly what the next bill will be. Hamza Both Rounds (Starter, BF30, 30% referral reward) is offered $56.89, and Stripe bills $56.89. The offer is made once per company; the second time, the company goes straight to the cancellation request.
+20. **A card fails.** The company is marked as payment due at once. Its sidebar says "Your payment is due", Billing opens on a "Payment required" card with a button to pay the bill and one to change the card, and the failed bill has its own Pay now link. When it pays, everything comes back by itself and the Pay now link goes.
+21. **A new company is never pulled away from Billing.** The first-rental walkthrough steps aside while a payment is due and never runs on Billing or Settings. (Before, it pulled a new company back to the dashboard every time it opened Billing, so it could not pay.)
+22. **A company whose payment failed is never told it went through.** The "Your subscription is active" greeting shows only for a subscription that is really running.
+
+Not yet as decided, and to be built: a downgrade still takes effect at once with a credit (story 10 says end of the month, no credit); no email is sent when a card fails (story 16); Stripe retries a failed card every few days, not every day (story 13); add-ons are still Northwind only and credits are still charged (stories 14 and 15). Not yet checked by hand: pausing, the grace window running out, and cancelling a plan that has an add-on.
+
+### The rules
+
+- Discounts on one bill are taken one after the other, each from what is left. They are never added together.
+- The referral reward is always taken last.
+- A referrer has at most one referral reward on its subscription at a time.
+- Reward levels: 10% off every bill from 1 subscribed referral, 20% from 3, 30% from 5. The level is the one reached; levels never add up.
+- A referred company counts only once it has paid a bill after its trial, and only while it stays subscribed.
+- A change in level shows on the next bill, not on a bill already made.
+- The referral reward is money off the plan only, never off an add-on or a usage charge.
+- Each percent is worked out to the nearest cent, half up, the same way Stripe does.
+- Plans: Starter $129, Growth $229, Scale $349 a month.
+
+### What it does not do
+
+- It does not give a referrer money back for bills already paid.
+- It does not let a referral reward take a bill below $0, or carry anything over to a later bill.
+- It does not change what a renter pays a rental company.
+- It does not cover the UK Stripe account.
+
+### How we know it is working
+
+- In Stripe, every referrer's subscription carries exactly one referral reward, and it matches the level shown on its Referrals page.
+- A test company's real Stripe bill, with two or three discounts on it, matches the amount worked out by hand to the cent.
+- The "saved so far" on a referrer's page equals the sum of the reward lines on its paid bills.
 
 ## feat-006 · Website editor and website numbers
 

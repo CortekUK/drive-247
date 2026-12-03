@@ -6,6 +6,11 @@ import { useCreditWallet } from "@/hooks/use-credit-wallet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function CreditBalance() {
+  // feat-005 D3/D7: credits are retired; no balance is shown to anyone.
+  return null;
+}
+
+export function CreditBalanceRetired() {
   const { balance, isLowBalance, isLoading } = useCreditWallet();
 
   if (isLoading) return null;

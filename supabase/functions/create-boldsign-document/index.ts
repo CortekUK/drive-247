@@ -1064,7 +1064,8 @@ Deno.serve(async (req) => {
     // Blocking credit check BEFORE sending to BoldSign
     const isTestMode = boldsignMode === 'test';
     let creditDeductionResult: any = null;
-    if (tenantId) {
+    // feat-005 D3: credits are retired for every company; nothing is deducted.
+    if (false && tenantId) {
       const { data: deductResult, error: deductError } = await supabase.rpc('deduct_credits', {
         p_tenant_id: tenantId,
         p_category: 'esign',

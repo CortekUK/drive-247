@@ -251,6 +251,7 @@ export function reasonText(reason: string): string {
     plan_not_eligible: 'This code does not apply to this plan',
     programme_disabled: 'The referral programme is switched off',
     owner_disabled: "This operator's referrals are switched off",
+    owner_not_subscribed: "Paused: this operator is not subscribed",
     self_referral: 'An operator cannot use their own code',
     not_new_operator: 'Codes are for new operators only',
     already_referred: 'This operator was already referred by someone',

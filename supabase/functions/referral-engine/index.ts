@@ -29,6 +29,7 @@ import { sendResendEmail } from "../_shared/resend-service.ts";
 import { escapeHtml, portalBaseUrl } from "../_shared/subscription-link.ts";
 import {
   computeReferrerStanding,
+  discoverRedemption,
   discountRefsOf,
   ensureReferralCode,
   liveSubscriptionOf,
@@ -206,7 +207,7 @@ Deno.serve(async (req) => {
       if (!t) continue;
       report.referrersEvaluated++;
       try {
-        const out = await evaluateReferrer(supabase, t, now);
+        const out = await evaluateReferrer(supabase, t, now, settings.enabled);
         if (out.tierChanged) report.tiersChanged++;
         if (out.stripeChanged) report.stripeUpdates++;
         report.savingsRecorded += await recordSavings(supabase, t);
@@ -280,85 +281,11 @@ async function ensureCodeForTenant(
 
 // ─────────────────────────────────────────────────────────────── step 2 ──
 
-/** Look at one live subscription we have not seen: did it redeem one of our codes? */
-async function discoverRedemption(
-  supabase: any,
-  t: Tenant,
-  row: { tenant_id: string; stripe_subscription_id: string; stripe_account: string; created_at: string },
-): Promise<boolean> {
-  const account = row.stripe_account === "uae" ? "uae" : "uk";
-  const mode = modeOf(t);
-  const stripe = stripeFor(account, mode);
-  const sub = await stripe.subscriptions.retrieve(row.stripe_subscription_id, { expand: ["discounts"] });
-
-  let foundCodeId: string | null = null;
-  let discountEnd: number | null = null;
-  const refs = discountRefsOf(sub);
-  const couponIds = refs.map(r => r.couponId).filter((c): c is string => !!c && !isTierCouponId(c));
-  if (couponIds.length > 0) {
-    const { data: mirrors } = await supabase
-      .from("platform_promo_code_stripe")
-      .select("promo_code_id, stripe_coupon_id")
-      .in("stripe_coupon_id", couponIds);
-    const hit = ((mirrors ?? []) as Array<{ promo_code_id: string; stripe_coupon_id: string }>)[0];
-    if (hit) {
-      foundCodeId = hit.promo_code_id;
-      const expanded = ((sub as any).discounts ?? []) as Array<any>;
-      const d = expanded.find(x => typeof x === "object" && x?.coupon?.id === hit.stripe_coupon_id);
-      discountEnd = d?.end ?? null;
-    }
-  }
-
-  if (foundCodeId) {
-    const { data: codeRow } = await supabase.from("platform_promo_codes").select(PROMO_CODE_COLUMNS).eq("id", foundCodeId).maybeSingle();
-    if (codeRow) {
-      const { referralId } = await recordRedemption(supabase, {
-        code: toCodeRow(codeRow),
-        tenantId: t.id,
-        subscriptionId: row.stripe_subscription_id,
-        account,
-        mode,
-        discountEndsAt: discountEnd ? new Date(discountEnd * 1000).toISOString() : null,
-        source: sub.metadata?.subscription_link_id ? "payment_link" : "self_serve_checkout",
-        redeemedAt: row.created_at,
-      });
-      void referralId;
-    }
-  }
-
-  // feat-002 · which code wins, row 2: during a campaign the new company got
-  // the campaign's discount, but came by a referral link. The referrer still
-  // gets the referral (no referee discount: it was the campaign's).
-  const creditCodeId = (sub.metadata as Record<string, string> | undefined)?.d247_credit_referral_code_id;
-  if (creditCodeId) {
-    const { data: refCode } = await supabase.from("platform_promo_codes").select(PROMO_CODE_COLUMNS).eq("id", creditCodeId).maybeSingle();
-    const code = refCode ? toCodeRow(refCode) : null;
-    if (code && code.kind === "referral" && code.owner_tenant_id && code.owner_tenant_id !== t.id) {
-      await attachReferral(supabase, {
-        referrerTenantId: code.owner_tenant_id,
-        referredTenantId: t.id,
-        promoCodeId: code.id,
-        redemptionId: null,
-        source: "self_serve_checkout",
-        refereeDiscountApplied: false,
-        note: "Joined during a campaign: the campaign's discount, referral credited.",
-      });
-    }
-  }
-
-  await supabase.from("referral_subscription_scans").upsert({
-    stripe_subscription_id: row.stripe_subscription_id,
-    tenant_id: t.id,
-    scanned_at: new Date().toISOString(),
-    found_promo_code_id: foundCodeId,
-  }, { onConflict: "stripe_subscription_id" });
-  return !!foundCodeId;
-}
 
 // ─────────────────────────────────────────────────────────── steps 3–4, 6 ──
 
 async function evaluateReferrer(
-  supabase: any, t: Tenant, now: Date,
+  supabase: any, t: Tenant, now: Date, programmeOn: boolean,
 ): Promise<{ tierChanged: boolean; stripeChanged: boolean }> {
   const standing = await computeReferrerStanding(supabase, t.id);
   const { data: prev } = await supabase
@@ -367,7 +294,11 @@ async function evaluateReferrer(
     .eq("tenant_id", t.id)
     .maybeSingle();
 
-  const tier = standing.tier;
+  // feat-005 F12: referrals switched off (the programme, or this operator) means
+  // no reward: the next run takes it off, as super admin's settings promise.
+  const { data: own } = await supabase
+    .from("tenant_referral_settings").select("referrals_enabled").eq("tenant_id", t.id).maybeSingle();
+  const tier = programmeOn && own?.referrals_enabled !== false ? standing.tier : null;
   const prevValue = prev?.current_discount_value != null ? Number(prev.current_discount_value) : null;
   const tierChanged =
     (prev?.current_discount_type ?? null) !== (tier?.discount_type ?? null) ||

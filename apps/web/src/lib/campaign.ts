@@ -32,6 +32,8 @@ export interface CurrentOffer {
   /** The code the leave offer gives (super admin, or the campaign's), when usable. */
   leaveOfferCode: string | null;
   leaveOffer?: PromoOffer | null;
+  /** feat-005 F8: days a referral link is remembered (super admin setting); null = unknown. */
+  linkCookieDays?: number | null;
 }
 
 /** What the card step's code carries while a campaign is the reason for it. */
@@ -86,7 +88,7 @@ export async function fetchCurrentOffer(nowIso: string | null, extraHeaders: Rec
     });
     if (!res.ok) return NO_OFFER;
     const body = (await res.json()) as Partial<CurrentOffer>;
-    return { campaign: body.campaign ?? null, leaveOfferCode: body.leaveOfferCode ?? null, leaveOffer: body.leaveOffer ?? null };
+    return { campaign: body.campaign ?? null, leaveOfferCode: body.leaveOfferCode ?? null, leaveOffer: body.leaveOffer ?? null, linkCookieDays: body.linkCookieDays ?? null };
   } catch {
     return NO_OFFER;
   }

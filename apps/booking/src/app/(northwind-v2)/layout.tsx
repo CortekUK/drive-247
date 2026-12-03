@@ -1,3 +1,4 @@
+import { NwBookingPauseGate } from "@/northwind-site/components/nw-booking-pause-gate";
 import type { Metadata, Viewport } from "next";
 import { DM_Sans } from "next/font/google";
 import { headers } from "next/headers";
@@ -117,7 +118,7 @@ export default async function NorthwindV2RootLayout({ children }: { children: Re
         <Providers tenantSlug={tenantSlug}>
           {/* Installs the service worker that shows the offline page and receives push while the app is closed. */}
           <ServiceWorkerRegistrarV2 />
-          {children}
+          <NwBookingPauseGate>{children}</NwBookingPauseGate>
           {editMode && <CmsEditOverlay />}
         </Providers>
       </body>

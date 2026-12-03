@@ -74,10 +74,14 @@ export function ReceiptDialogV2({
   const money = (c: number) => formatMoney(c, invoice.currency);
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : money(c));
   const period = `${formatBillDate(invoice.period_start) ?? "—"} – ${formatBillDate(invoice.period_end) ?? "—"}`;
+  // feat-005 (found live 1 Dec): $50 back on a $244.30 bill was stamped "REFUNDED".
+  const refundedCents = (invoice as { amount_refunded?: number | null }).amount_refunded ?? 0;
+  const partlyRefunded = status === "partly_refunded";
+  const stampLabel = partlyRefunded ? "Partly refunded" : BILLING_STATUS_LABEL[status];
   const stampTone =
     status === "paid"
       ? "border-green-600/60 text-green-700 dark:text-green-300"
-      : status === "refunded"
+      : status === "refunded" || status === "partly_refunded"
         ? "border-blue-600/60 text-blue-700 dark:text-blue-300"
         : status === "void"
           ? "border-neutral-400 text-muted-foreground"
@@ -117,7 +121,7 @@ export function ReceiptDialogV2({
               <Row label={invoice.paid_at ? "Paid" : "Date"} value={formatBillDate(invoice.paid_at || invoice.invoice_date || invoice.created_at) ?? "—"} />
               <Row label="Billed to" value={tenantName} />
               <Row label="Period" value={period} />
-              {cardLast4 && <Row label="Card" value={`${cardBrandLabel(cardBrand)} •••• ${cardLast4}`} />}
+              {cardLast4 && <Row label="Card on file" value={`${cardBrandLabel(cardBrand)} •••• ${cardLast4}`} />}
             </div>
 
             <Rule />
@@ -138,7 +142,15 @@ export function ReceiptDialogV2({
               ) : (
                 <>
                   <div className="flex items-baseline justify-between gap-4">
-                    <span className="min-w-0">Monthly subscription</span>
+                    <span className="min-w-0">
+                      {/* A bill raised by a plan change covers part of a month, not a month. */}
+                      {(invoice as { billing_reason?: string | null }).billing_reason === "subscription_update" ||
+                      ((d) => d > 0 && d < 25 * 86_400_000)(
+                        new Date(invoice.period_end ?? 0).getTime() - new Date(invoice.period_start ?? 0).getTime(),
+                      )
+                        ? "Plan change, rest of the period"
+                        : "Monthly subscription"}
+                    </span>
                     <span className="shrink-0 tabular-nums">{money(invoice.base_amount ?? invoice.amount_due)}</span>
                   </div>
                   {invoice.usage_amount != null && invoice.usage_amount > 0 && (
@@ -152,6 +164,21 @@ export function ReceiptDialogV2({
                       <span className="shrink-0 tabular-nums">{money(invoice.usage_amount)}</span>
                     </div>
                   )}
+                  {/* feat-005 (found live 1 Dec): a company off integration billing got
+                      "Monthly subscription $349.00 … TOTAL $244.30" with nothing between.
+                      Whatever Stripe took off (promo, referral reward, stay offer) is the
+                      difference between the lines and the total. */}
+                  {(() => {
+                    const lineSum = (invoice.base_amount ?? invoice.amount_due ?? 0) + (invoice.usage_amount ?? 0);
+                    const billed = invoice.amount_due ?? invoice.amount_paid ?? lineSum;
+                    const off = lineSum - billed;
+                    return off > 0 ? (
+                      <div className="flex items-baseline justify-between gap-4">
+                        <span className="min-w-0">Discounts</span>
+                        <span className="shrink-0 tabular-nums">−{money(off)}</span>
+                      </div>
+                    ) : null;
+                  })()}
                 </>
               )}
             </div>
@@ -169,12 +196,18 @@ export function ReceiptDialogV2({
               </div>
             )}
 
+            {refundedCents > 0 && (
+              <div className="mt-2 flex items-baseline justify-between gap-4 text-sm">
+                <span className="min-w-0">Refunded</span>
+                <span className="shrink-0 tabular-nums">−{money(refundedCents)}</span>
+              </div>
+            )}
             {/* The stamp — the one thing on a paper receipt you read first. */}
             <div className="mt-6 flex justify-center">
               <span
                 className={`-rotate-6 rounded-md border-2 px-4 py-1 font-sans text-sm font-bold uppercase tracking-[0.25em] opacity-80 ${stampTone}`}
               >
-                {BILLING_STATUS_LABEL[status]}
+                {stampLabel}
               </span>
             </div>
 

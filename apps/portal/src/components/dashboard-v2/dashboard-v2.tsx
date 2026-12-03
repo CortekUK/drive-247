@@ -3,7 +3,7 @@
 // v1 components, imported and not edited. These are operational alerts that
 // must survive a visual refresh — see the note above the JSX.
 import { LowCreditsBanner } from "@/components/dashboard/low-credits-banner";
-import { useIntegrationBilling } from "@/lib/integration-billing/hooks";
+import { useIntegrationBilling, useCreditsRetired } from "@/lib/integration-billing/hooks";
 import { BonzahStatusBanner } from "@/components/dashboard/bonzah-status-banner";
 import { BonzahPendingAlert } from "@/components/dashboard/bonzah-pending-alert";
 import { HomeBands } from "@/components/dashboard-v2/home/home-bands";
@@ -36,7 +36,7 @@ import { useFakeQuickTourQuiet } from "@/lib/fake-quick-tour";
 
 export function DashboardV2() {
   // Integration billing (northwind): no credits, so no low-credits banner (D3).
-  const creditsRetired = useIntegrationBilling();
+  const creditsRetired = useCreditsRetired();
   // /fake-quick-tour keeps every dialog shut while its run is on screen.
   const fakeTourQuiet = useFakeQuickTourQuiet();
   return (

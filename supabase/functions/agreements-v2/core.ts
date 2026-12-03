@@ -294,7 +294,8 @@ async function send(ctx: AgreementsContextV2, body: Record<string, unknown>, dep
   // With nothing deducted, the refund and the auto-refill below do nothing.
   // deno-lint-ignore no-explicit-any
   let deducted: any = null;
-  if (!isIntegrationBillingTenant(tenant.slug)) {
+  // feat-005 D3: credits are retired for every company; nothing is deducted.
+  if (false && !isIntegrationBillingTenant(tenant.slug)) {
     const { data, error: deductError } = await client.rpc('deduct_credits', {
       p_tenant_id: tenant.id,
       p_category: 'esign',

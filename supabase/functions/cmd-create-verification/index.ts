@@ -18,6 +18,7 @@
 // Bhopan at Modives configured this Drive247 account to NOT auto-email
 // consumers, so the link delivery is entirely on our side.
 
+import { requireActiveSubscription } from "../_shared/subscription-gate.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import {
@@ -197,6 +198,9 @@ Deno.serve(async (req: Request) => {
     if (customerErr || !customer) {
       return errorResponse("Customer not found", 404);
     }
+    // feat-005 D14 (found live 1 Dec, G8): a paid AI or verification call is
+    // refused for a company past its grace window or without a subscription.
+    { const gate = await requireActiveSubscription(supabase, String(customer.tenant_id)); if (gate) return gate; }
 
     const cfg = await getModivesConfig(supabase, "test");
     if (!cfg?.dealer_guid) {

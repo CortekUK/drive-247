@@ -118,7 +118,7 @@ export function AgreementsPageV2() {
   const { canEdit, canEditSettings } = useManagerPermissions();
   const canSend = canEdit("agreements");
   // Integration billing (northwind): e-signing is on the plan — no credits to mention.
-  const creditsSentence = useIntegrationBilling() ? "" : " Sending uses e-sign credits.";
+  const creditsSentence = ""; // feat-005 D3: credits retired for every company
   const canCreateTemplate = canEditSettings("templates");
 
   const list = useAgreementsListV2();

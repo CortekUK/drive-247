@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { CreditsPanel } from "@/components/billing/credits-panel";
-import { useIntegrationBilling } from "@/lib/integration-billing/hooks";
+import { useIntegrationBilling, useCreditsRetired } from "@/lib/integration-billing/hooks";
 
 // Thin host page — all behaviour lives in CreditsPanel, which the CANARY also
 // renders as a Credits section on /subscription. The other 36 tenants keep this
@@ -14,7 +14,7 @@ import { useIntegrationBilling } from "@/lib/integration-billing/hooks";
 // is on the plan (docs/integration-billing/build-spec.md, D3) — so an old
 // /credits link lands on Billing instead of a wallet it can no longer use.
 export default function CreditsPage() {
-  const creditsRetired = useIntegrationBilling();
+  const creditsRetired = useCreditsRetired();
   const router = useRouter();
   useEffect(() => {
     if (creditsRetired) router.replace("/subscription");

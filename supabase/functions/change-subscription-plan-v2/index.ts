@@ -40,7 +40,16 @@ import {
 import { authorizeTenantAccess } from "../_shared/tenant-auth.ts";
 import { fetchSignupPlan } from "../_shared/signup-plans.ts";
 import { getOrCreateSignupPrice } from "../_shared/signup-stripe.ts";
-import { carryPromoToNewProduct } from "../_shared/platform-promo.ts";
+import { carryPromoToNewProduct, discountRefsOf } from "../_shared/platform-promo.ts";
+import { isTierCouponId } from "../_shared/platform-promo-rules.ts";
+
+/**
+ * feat-005 F1: a promo code typed for a plan change is parked here at "session"
+ * and added on "confirm". Sending it to Stripe's confirm page as `discounts`
+ * REPLACED the whole list: the referral reward and the signup discount were lost.
+ */
+const PENDING_PROMO = "d247_pending_plan_promo";
+const PENDING_PRICE = "d247_pending_plan_price";
 
 const LOG = "[change-subscription-plan-v2]";
 const LIVE_STATUSES = ["active", "trialing", "past_due"];
@@ -112,6 +121,13 @@ async function resolveTarget(
   // One of the site's self-serve plans.
   const plan = await fetchSignupPlan(supabase, planKey);
   if (!plan) return { error: "Unknown plan.", status: 400 };
+  // feat-005 (found 1 Dec): a plan the admin has hidden is not on offer. Without
+  // this a company could call us directly with an old key ("starter", $1) and
+  // move to a plan the Billing screen never shows.
+  {
+    const { data: row } = await supabase.from("signup_plans").select("is_visible").eq("plan_key", plan.id).maybeSingle();
+    if (!row || row.is_visible !== true) return { error: "That plan isn't available.", status: 404 };
+  }
 
   let priceId: string;
   let productId: string;
@@ -170,7 +186,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const tenantId = typeof body.tenantId === "string" ? body.tenantId : "";
-    const action = body.action === "confirm" ? "confirm" : "session";
+    const action = body.action === "confirm" ? "confirm" : body.action === "preview" ? "preview" : "session";
     if (!tenantId) return errorResponse("tenantId is required");
 
     const access = await authorizeTenantAccess(supabase, user.id, tenantId);
@@ -196,13 +212,63 @@ Deno.serve(async (req) => {
     const stripe = getSubscriptionStripeClientForAccount(account, mode);
 
     const sub = await stripe.subscriptions.retrieve(live.stripe_subscription_id);
-    const item = sub.items?.data?.[0];
+    // feat-005 S1: the plan is the line that is neither an add-on
+    // (product d247_integration_*) nor a per-use (metered) charge. Never simply
+    // the first line: add-ons sit on the same subscription.
+    const productOf = (i: { price: { product: string | { id: string } } }) =>
+      typeof i.price.product === "string" ? i.price.product : i.price.product.id;
+    const item =
+      (sub.items?.data ?? []).find(
+        (i: { price: { product: string | { id: string }; recurring?: { usage_type?: string } | null } }) =>
+          !productOf(i).startsWith("d247_integration_") && i.price.recurring?.usage_type !== "metered",
+      ) ?? null;
     if (!item) return errorResponse("The subscription has no plan on it. Please contact support.", 409);
     const currentPriceId: string = item.price.id;
     const currentProductId: string = typeof item.price.product === "string" ? item.price.product : item.price.product.id;
 
+    // feat-005 D9: "Keep my plan" — drop a booked downgrade; nothing else changes.
+    if (body.action === "keep") {
+      if (sub.schedule) {
+        const existing = typeof sub.schedule === "string" ? sub.schedule : (sub.schedule as { id: string }).id;
+        try { await stripe.subscriptionSchedules.release(existing); } catch { /* already released */ }
+      }
+      await supabase.from("tenant_subscriptions").update({ scheduled_plan_name: null, scheduled_plan_amount: null, scheduled_change_at: null }).eq("stripe_subscription_id", sub.id);
+      return jsonResponse({ kept: true });
+    }
+
     const target = await resolveTarget(supabase, stripe, tenantId, account, mode, body.planKey, body.planId);
     if ("error" in target) return errorResponse(target.error, target.status);
+
+    // feat-005 F55: what Stripe itself would charge for this change, so the
+    // portal's "Today" and "From your next bill" are Stripe's numbers, with
+    // every discount on the subscription (signup code, stay offer, referral
+    // reward), not a full-price estimate. Read only: nothing changes.
+    if (action === "preview") {
+      const swap = [{ id: item.id, price: target.priceId, quantity: item.quantity ?? 1 }];
+      const inTrial = sub.status === "trialing";
+      let todayCents = 0;
+      if (!inTrial) {
+        const now = await stripe.invoices.retrieveUpcoming({
+          subscription: sub.id,
+          subscription_items: swap,
+          subscription_proration_behavior: "always_invoice",
+          subscription_proration_date: Math.floor(Date.now() / 1000),
+        } as never);
+        // With always_invoice the preview IS the bill Stripe raises today, discounts included.
+        todayCents = Math.max(0, (now as { total: number }).total ?? 0);
+      }
+      const next = await stripe.invoices.retrieveUpcoming({
+        subscription: sub.id,
+        subscription_items: swap,
+        subscription_proration_behavior: "none",
+      } as never);
+      return jsonResponse({
+        todayCents,
+        nextBillCents: (next as { total: number }).total,
+        nextBillAt: (next as { next_payment_attempt?: number | null; period_end?: number }).next_payment_attempt ?? (next as { period_end?: number }).period_end ?? null,
+        trial: inTrial,
+      });
+    }
 
     // ── after the return: record the change, if it happened ───────────────
     if (action === "confirm") {
@@ -252,14 +318,151 @@ Deno.serve(async (req) => {
       } catch (e) {
         console.error(`${LOG} could not move the promo discount for ${tenantId} (non-fatal):`, e);
       }
+      // feat-005 F1: the code typed for this change joins the discounts already
+      // there (kept by id); the referral reward stays last. Non-fatal.
+      let promoAdded = false;
+      const pending = sub.metadata?.[PENDING_PROMO];
+      if (pending && sub.metadata?.[PENDING_PRICE] === target.priceId) {
+        try {
+          const fresh = await stripe.subscriptions.retrieve(sub.id, { expand: ["discounts"] });
+          const refs = discountRefsOf(fresh as never);
+          const others = refs.filter(r => !isTierCouponId(r.couponId)).map(r => ({ discount: r.discountId }));
+          const tiers = refs.filter(r => isTierCouponId(r.couponId)).map(r => ({ discount: r.discountId }));
+          await stripe.subscriptions.update(sub.id, {
+            discounts: [...others, { promotion_code: pending }, ...tiers],
+            metadata: { [PENDING_PROMO]: "", [PENDING_PRICE]: "" },
+          } as never);
+          promoAdded = true;
+        } catch (e) {
+          console.error(`${LOG} could not add the plan-change promo for ${tenantId} (non-fatal):`, e);
+        }
+      }
       console.log(`${LOG} tenant ${tenantId} now on ${target.name} (${target.priceId})`);
-      return jsonResponse({ changed: true, planName: target.name, promoCarried: carried });
+      return jsonResponse({ changed: true, planName: target.name, promoCarried: carried, promoAdded });
     }
 
     // ── the session: Stripe's hosted confirm page ─────────────────────────
+    // feat-005 D9: choosing the plan you are on while a downgrade is booked
+    // keeps it: the booking is dropped and nothing else changes.
+    if (currentPriceId === target.priceId && sub.schedule) {
+      const existing = typeof sub.schedule === "string" ? sub.schedule : (sub.schedule as { id: string }).id;
+      try { await stripe.subscriptionSchedules.release(existing); } catch { /* already released */ }
+      await supabase.from("tenant_subscriptions").update({ scheduled_plan_name: null, scheduled_plan_amount: null, scheduled_change_at: null }).eq("stripe_subscription_id", sub.id);
+      return jsonResponse({ kept: true, planName: target.name });
+    }
     if (currentPriceId === target.priceId) return errorResponse("You're already on that plan.", 409);
     const returnUrl = typeof body.returnUrl === "string" ? body.returnUrl : "";
     if (!/^https?:\/\//.test(returnUrl)) return errorResponse("returnUrl is required");
+
+    // feat-005 (found live 30 Nov): Stripe's confirm page refuses a subscription
+    // with more than one line ("cannot update … because it has multiple items"),
+    // so a company with an add-on could never change plan. Then the change is
+    // made here, on the plan line only, after the company confirmed it in our
+    // own dialog. The difference is charged to the saved card; if that payment
+    // does not go through, Stripe keeps the old plan (pending_if_incomplete).
+    // feat-005 S2 (found live 1 Dec): in the free trial, Stripe's page ENDS the
+    // trial and charges the new plan in full today, and moves the billing date.
+    // A trial company keeps its trial: the plan line is swapped, nothing is
+    // charged, and the first bill (at trial end) is the new plan's price.
+    // feat-005 D9 (found live 1 Dec, F29): a downgrade switched at once and put
+    // a credit on the account. Ghulam: it takes effect at the END of the period
+    // already paid for, with no credit. A subscription schedule keeps the
+    // current plan, its add-ons and every discount until the period ends, then
+    // moves to the lower plan with the same add-ons and discounts. Nothing is
+    // charged or credited today. (In the free trial the plan is simply swapped
+    // for free, below.)
+    const currentAmount = Number(item.price.unit_amount ?? 0);
+    if (sub.status !== "trialing" && target.amountCents < currentAmount) {
+      if (typeof body.promoCode === "string" && body.promoCode.trim()) {
+        return errorResponse("A code can't be added to a downgrade. Ask us and we'll add it to your next bill.", 409);
+      }
+      // A schedule already on the subscription (an earlier downgrade): replace it.
+      if (sub.schedule) {
+        const existing = typeof sub.schedule === "string" ? sub.schedule : (sub.schedule as { id: string }).id;
+        try { await stripe.subscriptionSchedules.release(existing); } catch { /* already released */ }
+      }
+      // The plan row the new phase points at, so Billing names the plan right.
+      let planRowId = target.planRowId;
+      if (!planRowId) {
+        const { data: row } = await supabase.from("subscription_plans").insert({
+          tenant_id: tenantId, name: target.name, description: target.description, features: target.features,
+          amount: target.amountCents, currency: target.currency, interval: target.interval,
+          stripe_price_id: target.priceId, stripe_product_id: target.productId, stripe_account: account,
+          trial_days: 0, is_active: true, sort_order: 0,
+        }).select("id").single();
+        planRowId = row?.id ?? null;
+      }
+      const fresh = await stripe.subscriptions.retrieve(sub.id, { expand: ["discounts"] });
+      const schedule = await stripe.subscriptionSchedules.create({ from_subscription: sub.id });
+      const now = schedule.phases[0];
+      const itemsNow = (fresh.items?.data ?? []).map((i: { price: { id: string }; quantity?: number }) => ({ price: i.price.id, quantity: i.quantity ?? 1 }));
+      const itemsNext = (fresh.items?.data ?? []).map((i: { id: string; price: { id: string }; quantity?: number }) => ({
+        price: i.id === item.id ? target.priceId : i.price.id,
+        quantity: i.quantity ?? 1,
+      }));
+      const discounts = discountRefsOf(fresh as never).map((r) => ({ discount: r.discountId }));
+      const periodEnd = now.end_date;
+      await stripe.subscriptionSchedules.update(schedule.id, {
+        end_behavior: "release",
+        proration_behavior: "none",
+        phases: [
+          { items: itemsNow, discounts, start_date: now.start_date, end_date: periodEnd, metadata: fresh.metadata ?? {} },
+          {
+            items: itemsNext,
+            discounts,
+            iterations: 1,
+            proration_behavior: "none",
+            metadata: { ...(fresh.metadata ?? {}), ...(planRowId ? { plan_id: planRowId } : {}), plan_name: target.name },
+          },
+        ],
+      } as never);
+      await supabase.from("tenant_subscriptions").update({
+        scheduled_plan_name: target.name,
+        scheduled_plan_amount: target.amountCents,
+        scheduled_change_at: new Date(periodEnd * 1000).toISOString(),
+      }).eq("stripe_subscription_id", sub.id);
+      console.log(`${LOG} downgrade scheduled for tenant ${tenantId}: ${currentPriceId} → ${target.priceId} at ${new Date(periodEnd * 1000).toISOString()}`);
+      return jsonResponse({ scheduled: true, effectiveAt: new Date(periodEnd * 1000).toISOString(), planName: target.name });
+    }
+
+    // An upgrade (or a move back to the same plan) while a downgrade is booked:
+    // the booking is dropped first, so the end-of-period switch never undoes it.
+    if (action === "session" && sub.schedule) {
+      const existing = typeof sub.schedule === "string" ? sub.schedule : (sub.schedule as { id: string }).id;
+      try { await stripe.subscriptionSchedules.release(existing); } catch { /* already released */ }
+      await supabase.from("tenant_subscriptions").update({ scheduled_plan_name: null, scheduled_plan_amount: null, scheduled_change_at: null }).eq("stripe_subscription_id", sub.id);
+    }
+
+    if (sub.status === "trialing") {
+      if (typeof body.promoCode === "string" && body.promoCode.trim()) {
+        return errorResponse("A code can't be added while changing plan in your free trial. Change plan first, then ask us to add the code.", 409);
+      }
+      await stripe.subscriptions.update(sub.id, {
+        items: [{ id: item.id, price: target.priceId, quantity: item.quantity ?? 1 }],
+        proration_behavior: "none",
+      } as never);
+      console.log(`${LOG} trial change for tenant ${tenantId}: ${currentPriceId} → ${target.priceId} (no charge)`);
+      return jsonResponse({ applied: true, trial: true });
+    }
+
+    if ((sub.items?.data?.length ?? 0) > 1) {
+      if (typeof body.promoCode === "string" && body.promoCode.trim()) {
+        return errorResponse("A code can't be added while changing plan with an add-on on your bill. Change plan first, then ask us to add the code.", 409);
+      }
+      try {
+        await stripe.subscriptions.update(sub.id, {
+          items: [{ id: item.id, price: target.priceId, quantity: item.quantity ?? 1 }],
+          proration_behavior: "always_invoice",
+          payment_behavior: "pending_if_incomplete",
+        } as never);
+      } catch (e) {
+        const msg = (e as { message?: string })?.message ?? "";
+        console.error(`${LOG} direct change failed for ${tenantId}:`, msg);
+        return errorResponse(`Your card couldn't be charged for the change, so your plan stays as it is. ${msg}`.trim(), 402);
+      }
+      console.log(`${LOG} direct change for tenant ${tenantId}: ${currentPriceId} → ${target.priceId}`);
+      return jsonResponse({ applied: true });
+    }
 
     let promotionCodeId: string | null = null;
     if (typeof body.promoCode === "string" && body.promoCode.trim()) {
@@ -267,14 +470,24 @@ Deno.serve(async (req) => {
       promotionCodeId = found.data[0]?.id ?? null;
       if (!promotionCodeId) return errorResponse("That promo code can't be used here.", 400);
     }
+    // feat-005 F1: park the code for "confirm" (or clear one left by an
+    // abandoned session), instead of handing Stripe a list that replaces all.
+    if ((sub.metadata?.[PENDING_PROMO] ?? "") !== (promotionCodeId ?? "") || (promotionCodeId && sub.metadata?.[PENDING_PRICE] !== target.priceId)) {
+      await stripe.subscriptions.update(sub.id, {
+        metadata: { [PENDING_PROMO]: promotionCodeId ?? "", [PENDING_PRICE]: promotionCodeId ? target.priceId : "" },
+      });
+    }
 
     // Allowed moves for this flow only: the current price and the target, each
     // under its product. A fresh configuration per session, as
     // create-subscription-portal-session does, so the account's default portal
     // settings (plan changes off) are never touched.
+    // feat-005 F23: the site plans (starter_2/growth_2/scale_2) share ONE
+    // product, and Stripe refuses two prices with the same interval under one
+    // product ("must have unique billing intervals"). Then only the target goes.
     const products = new Map<string, Set<string>>();
-    products.set(currentProductId, new Set([currentPriceId]));
-    (products.get(target.productId) ?? products.set(target.productId, new Set()).get(target.productId)!).add(target.priceId);
+    if (currentProductId !== target.productId) products.set(currentProductId, new Set([currentPriceId]));
+    products.set(target.productId, new Set([target.priceId]));
 
     const configuration = await stripe.billingPortal.configurations.create({
       business_profile: { headline: "Change your Drive247 plan" },
@@ -284,7 +497,9 @@ Deno.serve(async (req) => {
         subscription_cancel: { enabled: false },
         subscription_update: {
           enabled: true,
-          default_allowed_updates: ["price", "promotion_code"],
+          // No "promotion_code": the page's own code box would replace every
+          // discount on the subscription (feat-005 F1).
+          default_allowed_updates: ["price"],
           proration_behavior: "always_invoice",
           products: [...products].map(([product, prices]) => ({ product, prices: [...prices] })),
         },
@@ -300,7 +515,6 @@ Deno.serve(async (req) => {
         subscription_update_confirm: {
           subscription: sub.id,
           items: [{ id: item.id, price: target.priceId, quantity: item.quantity ?? 1 }],
-          ...(promotionCodeId ? { discounts: [{ promotion_code: promotionCodeId }] } : {}),
         },
         after_completion: { type: "redirect", redirect: { return_url: returnUrl } },
       },

@@ -112,6 +112,9 @@ export function CancelFlowDialogV2({
   const [step, setStep] = useState<Step>("start");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [sending, setSending] = useState(false);
+  // feat-005 F24: the price when the offer was accepted. Billing refreshes to the
+  // discounted price straight after, and 10% off that again is not the bill.
+  const [priceAtOffer, setPriceAtOffer] = useState<number | null>(null);
   const termsQuery = useRetentionOfferTerms(!!sample);
   // A failed read falls back to the default: the edge function is the one that
   // decides, and it refuses a tenant who has already used theirs.
@@ -176,6 +179,7 @@ export function CancelFlowDialogV2({
 
   /** The offer is applied server-side, in Stripe, once per tenant. */
   async function acceptOffer() {
+    setPriceAtOffer(monthlyCents);
     const { data, error } = await supabase.functions.invoke("accept-retention-offer", { body: { monthlyCents } });
     if (error) {
       let message = error.message;
@@ -274,7 +278,7 @@ export function CancelFlowDialogV2({
             eyebrow="Offer accepted"
             title={`${percent}% off, on its way`}
             body={`Thanks for staying. Your next ${billsLabel(months)} will be ${percent}% lower${
-              monthlyCents != null ? ` — ${money(Math.round(monthlyCents * (1 - percent / 100)))}/month instead of ${money(monthlyCents)}` : ""
+              priceAtOffer != null ? ` — ${money(Math.round(priceAtOffer * (1 - percent / 100)))}/month instead of ${money(priceAtOffer)}` : ""
             }. You'll see it on your next invoice, then it's back to your regular price.`}
             onClose={() => onOpenChange(false)}
           />
@@ -282,12 +286,14 @@ export function CancelFlowDialogV2({
           <Done
             // A little sad, a little funny: the car under its own rain cloud.
             Art={RetentionLeavingArt}
-            title="Your subscription is cancelled"
-            body="We're sorry to see you go — thank you for running your business with Drive247."
-            closeLabel="Goodbye"
+            // feat-005 F4 (Ghulam's D11): cancelling is a request a person approves.
+            // Nothing has ended yet, so never say "cancelled" here.
+            title="Your cancellation request is in"
+            body="Someone on our team will confirm it with you within one working day. Until then nothing changes: your plan stays on and your next bill is not cancelled yet."
+            closeLabel="Close"
             extra={
               <div className="w-full rounded-2xl bg-muted/40 px-5 py-4 text-left text-sm">
-                <p className="font-medium">When it&apos;s cancelled</p>
+                <p className="font-medium">Once it&apos;s confirmed</p>
                 <ul className="mt-2 space-y-1.5 text-muted-foreground">
                   <li>Your booking website goes offline</li>
                   <li>New bookings and online payments stop</li>

@@ -57,7 +57,7 @@ export function PaymentHistoryDialogV2({
     .filter((r) => r.status === "failed" || r.status === "overdue" || r.status === "due")
     .sort((a, b) => newestFirst(a.inv, b.inv));
   const past = withStatus
-    .filter((r) => r.status === "paid" || r.status === "refunded")
+    .filter((r) => r.status === "paid" || r.status === "refunded" || r.status === "partly_refunded")
     .sort((a, b) => newestFirst(a.inv, b.inv));
 
   /* ONE trail, oldest at the top and the next bill at the bottom — read down

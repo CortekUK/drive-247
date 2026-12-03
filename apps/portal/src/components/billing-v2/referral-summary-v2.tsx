@@ -77,13 +77,14 @@ export function ReferralSummaryV2({ readOnly = false }: { readOnly?: boolean }) 
             <button
               type="button"
               onClick={() => setShareOpen(true)}
+              data-tour="billing-referral-share"
               aria-label="Share your code"
               title="Share your code"
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-primary/15 bg-primary/[0.04] text-foreground transition-colors duration-200 ease-out hover:bg-primary/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 motion-reduce:transition-none"
             >
               <Share2 className="h-4 w-4" aria-hidden />
             </button>
-            <button type="button" onClick={() => setClaimOpen(true)} disabled={readOnly} className="inline-flex h-8 items-center rounded-lg px-3.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 border border-primary/15 bg-primary/[0.04] text-foreground transition-colors duration-200 ease-out hover:bg-primary/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 motion-reduce:transition-none">
+            <button type="button" data-tour="billing-referral-claim" onClick={() => setClaimOpen(true)} disabled={readOnly} className="inline-flex h-8 items-center rounded-lg px-3.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 border border-primary/15 bg-primary/[0.04] text-foreground transition-colors duration-200 ease-out hover:bg-primary/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 motion-reduce:transition-none">
               Claim
             </button>
           </span>
@@ -131,7 +132,7 @@ function Ladder({
   const hinted = shownIdx >= tiers.length;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-tour="billing-referral-levels" className="flex min-h-0 flex-1 flex-col">
       <div className="mb-3 flex shrink-0 items-center justify-between gap-4">
         <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Your reward level</p>
         {actions}
@@ -252,7 +253,8 @@ function LevelDetail({
         <div className="shrink-0">
           <p className="text-xs text-muted-foreground">
             Level {idx + 1} of {tiers.length}
-            {isCurrent ? " · You're here" : reached ? " · Passed" : ""}
+            {/* feat-005 F9: an unreached level must not read like a reward the company has. */}
+            {isCurrent ? " · You're here" : reached ? " · Passed" : " · Not reached yet"}
           </p>
           <p className="mt-0.5 text-lg font-medium tracking-tight">{t.reward}</p>
         </div>
@@ -285,7 +287,8 @@ function LevelDetail({
           return r ? (
             <li
               key={k}
-              className="grid grid-cols-[2rem_minmax(0,1fr)_8rem_6.5rem] items-center gap-4 rounded-xl border border-border/60 bg-card/50 px-4 py-3"
+              // On a phone the date column is dropped: four fixed columns left the name 0px wide.
+              className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border/60 bg-card/50 px-4 py-3 sm:grid-cols-[2rem_minmax(0,1fr)_8rem_6.5rem] sm:gap-4"
             >
               <span className="text-xs font-medium tabular-nums text-muted-foreground">#{k}</span>
               <span className="flex min-w-0 items-center gap-3">
@@ -294,7 +297,7 @@ function LevelDetail({
                 </span>
                 <span className="truncate text-sm font-semibold">{r.name}</span>
               </span>
-              <span className="text-sm text-muted-foreground">{formatBillDate(r.since)}</span>
+              <span className="hidden text-sm text-muted-foreground sm:block">{formatBillDate(r.since)}</span>
               <span className="justify-self-end rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-medium text-green-700 dark:bg-green-500/15 dark:text-green-300">
                 Subscribed
               </span>

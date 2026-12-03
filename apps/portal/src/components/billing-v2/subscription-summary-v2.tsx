@@ -20,7 +20,12 @@ import type { PlanAction } from "@/components/billing-v2/manage-plan-dialog-v2";
 import { CancelFlowDialogV2 } from "@/components/billing-v2/cancel-flow-dialog-v2";
 import { UpgradeDialogV2 } from "@/components/billing-v2/upgrade-dialog-v2";
 import { PauseDialogV2 } from "@/components/billing-v2/pause-dialog-v2";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "@/contexts/TenantContext";
 import { useSubscriptionPause } from "@/hooks/use-subscription-pause";
+import { useCancellationRequest } from "@/hooks/use-cancellation-request";
 import { billsAroundPause } from "@/lib/subscription-pause";
 
 /**
@@ -70,18 +75,20 @@ export function discountCents(text: string | null | undefined, base: number): nu
   return -Math.min(off, base);
 }
 
+/**
+ * feat-005 F16: discounts are taken one after the other, each on what is left,
+ * in Stripe's order: the signup discount first, the referral reward LAST (feat-005
+ * spec 02.2/02.4). Taking each off the full price showed $77.40 for Starter with
+ * BF30 and the 10% level, while Stripe charged $81.27.
+ */
 function rowsFromReferrals(base: number, data: ReferralsData | undefined): Row[] {
   const rows: Row[] = [];
-  if (!data?.enabled) return rows;
+  // feat-005 F18: the code they joined with is a promo, not the referral
+  // programme: it shows even when referrals are switched off. Only the reward
+  // depends on the programme.
+  if (!data) return rows;
   const { standing, joinedWith } = data;
-  if (standing.reward) {
-    rows.push({
-      key: "referral-reward",
-      label: "Referral reward",
-      detail: `${standing.reward} · ${standing.activeReferrals} subscribed referral${standing.activeReferrals === 1 ? "" : "s"}`,
-      amount: discountCents(standing.reward, base),
-    });
-  }
+  let remaining = base;
   if (joinedWith?.active) {
     const who = joinedWith.code ? `Joined with ${joinedWith.code}` : "Signup discount";
     const left =
@@ -95,6 +102,16 @@ function rowsFromReferrals(base: number, data: ReferralsData | undefined): Row[]
       label: who,
       detail: [joinedWith.discountText, left].filter(Boolean).join(" · "),
       amount: discountCents(joinedWith.discountText, base),
+    });
+    const off = rows[rows.length - 1].amount;
+    if (off != null) remaining = Math.max(0, base + off);
+  }
+  if (data.enabled && standing.reward) {
+    rows.push({
+      key: "referral-reward",
+      label: "Referral reward",
+      detail: `${standing.reward} · ${standing.activeReferrals} subscribed referral${standing.activeReferrals === 1 ? "" : "s"}`,
+      amount: discountCents(standing.reward, remaining),
     });
   }
   return rows;
@@ -116,6 +133,7 @@ export function SubscriptionSummaryV2({
   periodStart,
   cardOnFile,
   endsAt,
+  scheduledPlan = null,
   useStripeInvoice,
   invoices,
   onViewInvoice,
@@ -135,6 +153,8 @@ export function SubscriptionSummaryV2({
   cardOnFile?: { brand: string | null; last4: string } | null;
   /** Set when the subscription is scheduled to end: then there is no next bill. */
   endsAt: string | null;
+  /** feat-005 D9: a booked downgrade: the plan, its list price and when it starts. */
+  scheduledPlan?: { name: string; amountCents: number; at: string | null } | null;
   /** Read Stripe's upcoming invoice (real subscription on integration billing). */
   useStripeInvoice: boolean;
   /** For Payment history. */
@@ -165,7 +185,9 @@ export function SubscriptionSummaryV2({
   // offer from the cancel flow, and (via referrals) codes and rewards.
   const integrationSubs = useIntegrationSubscriptions();
   const premium: PremiumIntegration[] = Object.values(integrationSubs.byKey)
-    .filter((r) => (r.status === "active" || r.status === "pending") && r.monthly_price_cents > 0)
+    // feat-005 G6: a removed add-on (canceled_at set) is off the Stripe bill already,
+    // though the company keeps it until the period ends; it is not part of the bill.
+    .filter((r) => (r.status === "active" || r.status === "pending") && !r.canceled_at && r.monthly_price_cents > 0)
     .map((r) => ({ key: r.integration_key, monthlyCents: r.monthly_price_cents, since: r.subscribed_at }));
   const realRetention = useRetentionOffer(payDisabled).data ?? null;
   // The sample account (billing preview) gets a full set of sources to review;
@@ -215,9 +237,34 @@ export function SubscriptionSummaryV2({
   const upcomingAt = billInPause
     ? billsAroundPause(new Date(billAt!), interval, new Date(pause!.starts_at), new Date(pause!.ends_at)).nextBill.toISOString()
     : billAt;
+  // feat-005 D9: with a downgrade booked for the next bill, that bill is the
+  // lower plan with the same discounts (worked out the same way as the price).
+  const nextTotal =
+    scheduledPlan && !invoice
+      ? buildPriceTrail(scheduledPlan.amountCents, trailReferrals, trailIntegrations, retention).todayCents
+      : total;
+  // feat-005 D9: undo a booked downgrade.
+  const queryClient = useQueryClient();
+  const { tenant: keepTenant } = useTenant();
+  const [keeping, setKeeping] = useState(false);
+  const keepPlan = async () => {
+    if (!keepTenant?.id) return;
+    setKeeping(true);
+    const { error } = await supabase.functions.invoke("change-subscription-plan-v2", { body: { tenantId: keepTenant.id, action: "keep" } });
+    setKeeping(false);
+    if (error) { toast.error("Couldn't keep your plan", { description: "Please try again in a moment." }); return; }
+    toast.success(`You're staying on ${planName}`, { description: "The switch is cancelled. Nothing else changes." });
+    void queryClient.invalidateQueries();
+    // The subscription row is read through the tenant's billing context too; a
+    // reload is the one refresh that reaches every copy of it.
+    setTimeout(() => window.location.reload(), 1200);
+  };
+  const { pending: cancelPending } = useCancellationRequest();
   const per = interval === "year" ? "year" : "month";
   const billLine = endsAt
     ? `Access ends ${formatBillDate(endsAt)}`
+    : scheduledPlan
+      ? `Moving to ${scheduledPlan.name} on ${formatBillDate(scheduledPlan.at) ?? "your next bill"}`
     : formatBillDate(invoice?.date ?? nextBillAt)
       ? `Next bill ${formatBillDate(invoice?.date ?? nextBillAt)}`
       : null;
@@ -275,12 +322,30 @@ export function SubscriptionSummaryV2({
               </button>
             </span>
           </div>
+          {/* feat-005: a booked downgrade or an approved cancellation, said where the price is. */}
+          {(endsAt || scheduledPlan) && billLine && (
+            <p data-tour="billing-scheduled" className={`mt-2 text-sm font-medium ${endsAt ? "text-red-600 dark:text-red-300" : "text-primary"}`}>
+              {billLine}
+              {!endsAt && scheduledPlan && planName && !readOnly && (
+                <button type="button" disabled={keeping} onClick={keepPlan} className="ml-2 text-sm font-medium text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground disabled:opacity-50">
+                  {keeping ? "Keeping…" : `Keep ${planName}`}
+                </button>
+              )}
+            </p>
+          )}
+          {/* A cancellation request waiting for the team: said here, not only when Cancel is clicked again. */}
+          {!endsAt && cancelPending?.created_at && (
+            <p className="mt-2 text-sm font-medium text-amber-700 dark:text-amber-300">
+              Cancellation requested on {formatBillDate(cancelPending.created_at)}. Our team will be in touch; nothing changes until then.
+            </p>
+          )}
         </AutoSkeleton>
       </div>
 
       <RecentPaymentsV2
         invoices={invoices}
-        upcoming={endsAt ? null : { date: upcomingAt, amount: total, currency: cur }}
+        // While the discounts load, the plan's full price is not the bill: show no amount yet.
+        upcoming={endsAt ? null : { date: upcomingAt, amount: loading ? null : nextTotal, currency: cur }}
         onViewInvoice={onViewInvoice}
         payDisabled={payDisabled}
         onExplainPrice={baseCents != null ? () => setTrailOpen(true) : undefined}
@@ -334,7 +399,7 @@ export function SubscriptionSummaryV2({
         open={historyOpen}
         onOpenChange={setHistoryOpen}
         invoices={invoices}
-        upcoming={endsAt ? null : { date: upcomingAt, amount: total, currency: cur, estimated: !invoice && estimate }}
+        upcoming={endsAt ? null : { date: upcomingAt, amount: nextTotal, currency: cur, estimated: !invoice && estimate }}
         onViewInvoice={(inv) => {
           setHistoryOpen(false);
           onViewInvoice(inv);

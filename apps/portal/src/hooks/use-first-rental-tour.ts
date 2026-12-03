@@ -612,6 +612,10 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
 
   useEffect(() => {
     if (phase === 'idle') return;
+    // feat-005 F26: never pull someone off a page while the tour is told to
+    // step aside (Billing, Settings, a payment due). The pause effect below
+    // then parks the run; without this the push back to the step's route won.
+    if (suppressed) return;
 
     // The prompt lives on the dashboard only. Leave with it, and it goes.
     if (phase === 'prompt') {
@@ -749,7 +753,7 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
       if (timer) clearTimeout(timer);
       if (openTimer) clearTimeout(openTimer);
     };
-  }, [phase, index, steps, pathname, router, finish, pause, skipForward]);
+  }, [phase, index, steps, pathname, router, finish, pause, skipForward, suppressed]);
 
   // --- Autostart ---------------------------------------------------------
   //

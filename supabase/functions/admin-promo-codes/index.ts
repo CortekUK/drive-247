@@ -209,8 +209,13 @@ async function doAttach(
   if (!args.referrerTenantId || !args.referredTenantId) throw new Error("Choose both operators");
   if (args.referrerTenantId === args.referredTenantId) throw new Error("An operator cannot refer themselves");
   const { data: existing } = await supabase
-    .from("referrals").select("id").eq("referred_tenant_id", args.referredTenantId).eq("status", "active").maybeSingle();
+    .from("referrals").select("id, referrer_tenant_id").eq("referred_tenant_id", args.referredTenantId).eq("status", "active").maybeSingle();
+  if (existing?.referrer_tenant_id === args.referrerTenantId) throw new Error("This operator is already this referrer's referral.");
   if (existing) throw new Error("This operator is already attached to a referrer. Void that referral first.");
+  // feat-005 F3: never the reverse of a live referral (A referred B, so B cannot have referred A).
+  const { data: reverse } = await supabase
+    .from("referrals").select("id").eq("referrer_tenant_id", args.referredTenantId).eq("referred_tenant_id", args.referrerTenantId).eq("status", "active").maybeSingle();
+  if (reverse) throw new Error("These two operators are already linked the other way round: the one you picked as the new operator referred the referrer.");
 
   let promoCodeId: string | null = null;
   let redemptionId: string | null = null;
@@ -287,9 +292,26 @@ Deno.serve(async (req) => {
         if (rows.length) {
           const { data: reds } = await supabase.from("promo_code_redemptions").select("promo_code_id").in("promo_code_id", rows.map(r => r.id));
           for (const r of (reds ?? []) as Array<{ promo_code_id: string }>) counts.set(r.promo_code_id, (counts.get(r.promo_code_id) ?? 0) + 1);
+          // feat-005 F7: a referral link used during a campaign brings a company in
+          // with the campaign's discount, so it has no redemption of its own.
+          const { data: credited } = await supabase.from("referrals").select("promo_code_id")
+            .in("promo_code_id", rows.map(r => r.id)).is("redemption_id", null).neq("status", "void");
+          for (const r of (credited ?? []) as Array<{ promo_code_id: string }>) counts.set(r.promo_code_id, (counts.get(r.promo_code_id) ?? 0) + 1);
+        }
+        // feat-005 F14: a referral code works only while its owner is subscribed.
+        const ownerIds = [...new Set(rows.map(r => r.owner_tenant_id).filter((x): x is string => !!x))];
+        const subscribedOwners = new Set<string>();
+        if (ownerIds.length) {
+          const { data: live } = await supabase.from("tenant_subscriptions").select("tenant_id")
+            .in("tenant_id", ownerIds).in("status", ["active", "trialing", "past_due"]);
+          for (const l of (live ?? []) as Array<{ tenant_id: string }>) subscribedOwners.add(l.tenant_id);
         }
         return jsonResponse({
-          codes: rows.map(r => ({ ...codeView(r, r.owner_tenant_id ? owners.get(r.owner_tenant_id) : null), redemptions: counts.get(r.id) ?? 0 })),
+          codes: rows.map(r => ({
+            ...codeView(r, r.owner_tenant_id ? owners.get(r.owner_tenant_id) : null),
+            redemptions: counts.get(r.id) ?? 0,
+            ownerSubscribed: r.owner_tenant_id ? subscribedOwners.has(r.owner_tenant_id) : null,
+          })),
         });
       }
 
@@ -356,7 +378,7 @@ Deno.serve(async (req) => {
           liveSubscriptionOf(supabase, tenantId),
         ]);
         const { data: made } = await supabase
-          .from("referrals").select("id, referred_tenant_id, referred_name_snapshot, source, status, attributed_at, voided_at, void_reason, note")
+          .from("referrals").select("id, referred_tenant_id, referred_name_snapshot, referrer_name_snapshot, source, status, attributed_at, voided_at, void_reason, note")
           .eq("referrer_tenant_id", tenantId).order("attributed_at", { ascending: false });
         const { data: received } = await supabase
           .from("referrals").select("id, referrer_tenant_id, referrer_name_snapshot, source, status, attributed_at")
