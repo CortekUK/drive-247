@@ -1,10 +1,10 @@
 # QA report · feat-005 · Billing, subscriptions and add-ons
 
-**Checked by:** Hamza · **Status:** 0 of 30 checked · **Evals:** 38/38 statements proved on staging (`evals/RESULTS.md`, 2 Dec, commit `d96ece99`). Referral programme (feat-002) re-proved alongside: 53/53.
+**Checked by:** Hamza · **Status:** 0 of 37 checked · **Evals:** 38/38 statements proved on staging (`evals/RESULTS.md`, 2 Dec, commit `d96ece99`). Referral programme (feat-002) re-proved alongside: 53/53.
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2.drive-247.com`, `{company}.portal.ray2.drive-247.com`, `admin.ray2.drive-247.com` | 0 of 26 |
+| 1. Full check | `ray2.drive-247.com`, `{company}.portal.ray2.drive-247.com`, `admin.ray2.drive-247.com` | 0 of 33 |
 | 2. Staging look | the staging sites, after the relay reaches staging | 0 of 2 |
 | 3. Production check | northwind, live | 0 of 2 |
 
@@ -19,7 +19,7 @@
 | Hamza Ray Two | `hamza-ray-two.portal.ray2.drive-247.com` | `+24` | Came back after a cancel (in trial) |
 | Hamza QA Three Cars | `hamza-qa-three-cars.portal.ray2.drive-247.com` | `+3` | On a plan made only for it ($99) |
 
-**Known and not tested here:** the scheduled jobs on staging are refused (their key is out of date), so nothing that runs on a schedule happens by itself on staging. Items that depend on a job say so.
+**Scheduled jobs:** fixed 4 Dec; the jobs on staging now use the current key (item 36). Three jobs that use their own secrets are still refused.
 
 ## Part 1 · Full check (ray2)
 
@@ -218,6 +218,57 @@
 - **Rows:** Growth $229 with BF30 and 10% reward = $144.27 (item 1). Scale with the same = $219.87 (item 2). Starter with the same = $81.27 (item 3). Leave offer on $144.27 = $129.84 (item 9). Referral 20% off on each plan (item 18).
 - [ ] Checked
 
+### 31. Staff book a long pause (Ghulam, 4 Dec)
+
+- **Why by hand:** Ghulam's answer: staff can pause an account for up to 6 months; a screen and a flow.
+- **Do:** super admin → Customer Management → Pausing Accounts → "Book a pause for a company". Pick Hamza QA Three Cars, a first day at least a few days away, 4 months. Book pause. Then press **Cancel** on it in the Pauses list.
+- **You should see:** months 1 to 6 to choose from; the pause appears in the list as booked; Cancel removes it. A 7-month pause cannot be chosen, and a second pause for the same company is refused: "This company already has a pause booked".
+- **How to be sure:** sign in to the company; its own Billing still offers only 1 or 2 months.
+- [ ] Checked
+
+### 32. No subscription link button for a subscribed company (Ghulam, 4 Dec)
+
+- **Why by hand:** a screen.
+- **Do:** super admin → Hamza QA Three Cars (subscribed), then Hamza Ray Two (cancelled). Look at the Subscription section.
+- **You should see:** no "Generate subscription link" button on Hamza QA Three Cars; the button is still there on Hamza Ray Two.
+- [ ] Checked
+
+### 33. Credits are gone from the super admin and the menu (Ghulam, 4 Dec)
+
+- **Why by hand:** screens; adds to item 22.
+- **Do:** super admin → any company page; super admin → Settings → push notifications; the portal sidebar of any company.
+- **You should see:** no Credits tile or Credits window on the company page, no credit wallet notifications, no Credits item in the portal menu. A failed agreement says "This agreement wasn't sent. Please send it again." with no link to Credits.
+- [ ] Checked
+
+### 34. Code end dates are midnight US Eastern (Ghulam, 4 Dec)
+
+- **Why by hand:** a timezone; what the screen shows.
+- **Do:** super admin → Promo Codes → New campaign code. Code `QAET` plus today's date, Expires on 15 Jan 2027. Create. Read the list, then delete the code.
+- **You should see:** "Expires Jan 15, 2027 (ET)". Edit it: the date field still says 15 Jan 2027.
+- **How to be sure:** the stored end is 23:59:59 New York time on 15 Jan, which is 04:59:59 on 16 Jan in UTC (03:59:59 in summer, because of daylight saving).
+- [ ] Checked
+
+### 35. Team email list (Ghulam, 4 Dec)
+
+- **Why by hand:** a setting.
+- **Do:** super admin → Settings, the team email list.
+- **You should see:** bryan@drive-247.com, neemacortek@gmail.com, ilyasghulam35@gmail.com. Do not send a test alert: these are real people.
+- [ ] Checked
+
+### 36. Scheduled jobs run on staging (Ghulam, 4 Dec)
+
+- **Why by hand:** not covered by an eval; it depends on time.
+- **Do:** ask Claude to read the job answers of the last 10 minutes on staging.
+- **You should see:** most jobs answer 200. Still open, for Ghulam: 3 jobs refused because they use their own secrets (`x-platform-secret`, `x-sweep-secret`) or none (lockbox), and about 12 calls that fail inside the function (503). These were not run by hand because they message renters.
+- [ ] Checked
+
+### 37. Referral checks with the New Year campaign paused (Ghulam, 4 Dec)
+
+- **Why by hand:** a shared setting was changed and put back.
+- **Do:** read `feat-002 … evals/RESULTS.md`, statements 05.2 and 05.4; then super admin → Promo Codes → Campaigns.
+- **You should see:** 05.2 and 05.4 proved (run 4 Dec with the campaign paused for 15 seconds); the New Year campaign is Scheduled again. Invoice table row security stays off, as Ghulam said.
+- [ ] Checked
+
 ## Part 2 · Staging look
 
 ### 27. Billing loads on staging
@@ -252,4 +303,5 @@
 - `integration_catalog_v2`: $20/month on `turo_sync`, `inshur`, `checkmydriver`.
 - Functions, one at a time, each checked: `change-subscription-plan-v2`, `approve-cancellation-request`, `subscription-webhook`, `integration-billing`, `reconcile-subscriptions`, `tenant-referrals`, `accept-retention-offer`, `send-lead-message`, `cmd-resend-link`, `ai-draft-message`, `ai-extract-from-conversation`, `ai-rank-matches`, `ai-suggest-next-action`, `cmd-create-verification`, `create-credit-checkout`, `agreements-v2`, `create-boldsign-document`, `signup-provision`, `create-sales-onboarding`, `stripe-oauth-callback`.
 - Production must have a team email list in super admin (`admin_settings.notification_emails`), or the cancellation reminder and the chargeback alert reach nobody.
+- 4 Dec, Ghulam's follow-ups (commit `430c1d79`): new function `admin-subscription-pause`; `subscription-pause` and `subscription-pause-run` redeployed; staging cron jobs switched to the new secret key (production keeps its own; check its jobs use its current key).
 - Haris's feat-010 sends the trial-ending emails; ours was removed so a company gets one set.
