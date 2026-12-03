@@ -115,6 +115,17 @@ function readSaved(): Saved | null {
   }
 }
 
+/**
+ * "Change car" on the checkout page (/booking/<id>): hand the flow the trip the
+ * customer is on and the car they had, so /booking?step=car opens on the same
+ * dates with that car marked, and picking another is one tap. Without it the
+ * flow would fall back to whatever it last saved, or to the first legal day.
+ */
+export function seedFlowForCarChange(trip: Trip, vehicleId: string | null) {
+  const ok = isIsoDate(trip.pickupDate) && isIsoDate(trip.dropoffDate) && !!trip.pickupTime && !!trip.dropoffTime;
+  writeSaved({ trip: ok ? trip : readSaved()?.trip ?? null, vehicleId });
+}
+
 function writeSaved(saved: Saved | null) {
   try {
     if (saved === null) window.sessionStorage.removeItem(STORAGE_KEY);

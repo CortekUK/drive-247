@@ -69,6 +69,8 @@ interface BookingCheckoutStepProps {
   onPromoCodeChange: (value: string) => void;
   onApplyPromo: (code: string) => void;
   onBack: () => void;
+  /** Back to the car list with everything else kept, to swap the car. */
+  onChangeVehicle?: () => void;
   // Reused existing document ID (needs rental_id linking at checkout)
   uploadedDocumentId?: string | null;
   // Bonzah insurance props
@@ -95,6 +97,7 @@ export default function BookingCheckoutStep({
   onPromoCodeChange,
   onApplyPromo,
   onBack,
+  onChangeVehicle,
   uploadedDocumentId,
   bonzahPremium = 0,
   bonzahCoverage,
@@ -1639,9 +1642,21 @@ export default function BookingCheckoutStep({
               <div className="flex items-start gap-3">
                 <Car className="w-5 h-5 text-accent mt-0.5 flex-shrink-0" />
                 <div className="flex-1">
-                  <p className="font-medium">
-                    {vehicleDisplayName(selectedVehicle, tenant)}
-                  </p>
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="font-medium">
+                      {vehicleDisplayName(selectedVehicle, tenant)}
+                    </p>
+                    {onChangeVehicle && (
+                      <button
+                        type="button"
+                        data-testid="change-vehicle"
+                        onClick={onChangeVehicle}
+                        className="flex-shrink-0 text-sm font-medium text-primary hover:underline"
+                      >
+                        Change car
+                      </button>
+                    )}
+                  </div>
                   {/* Build the subtitle from whichever parts survive, then join.
                       The old form hardcoded the separator, so hiding the plate
                       left a dangling "Black • " on the payment summary. */}

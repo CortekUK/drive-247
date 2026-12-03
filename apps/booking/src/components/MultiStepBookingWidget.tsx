@@ -4808,9 +4808,23 @@ const MultiStepBookingWidget = ({
                       </div>
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-sm truncate">
-                        {vehicleDisplayName(selectedVehicle, tenant)}
-                      </p>
+                      <div className="flex items-start gap-2">
+                        <p className="font-semibold text-sm truncate flex-1 min-w-0">
+                          {vehicleDisplayName(selectedVehicle, tenant)}
+                        </p>
+                        {/* Wrong car? Take it off here and pick another from the list,
+                            without starting the booking over. */}
+                        <button
+                          type="button"
+                          data-testid="remove-selected-vehicle"
+                          aria-label={`Remove ${vehicleDisplayName(selectedVehicle, tenant)}`}
+                          title="Remove this car"
+                          onClick={() => setFormData({ ...formData, vehicleId: '' })}
+                          className="-mr-1 -mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                       <p className="text-xs text-muted-foreground">{estimatedBooking.days} days</p>
                       {(() => {
                         let displayPrice = estimatedBooking.total;
@@ -4926,8 +4940,28 @@ const MultiStepBookingWidget = ({
           </div>
 
 
+          {/* Phones have no summary column: the chosen car, with a way to take it off. */}
+          {selectedVehicle && (
+            <div className="lg:hidden mt-8 flex items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3">
+              <Check className="h-4 w-4 flex-shrink-0 text-primary" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Your car</p>
+                <p className="truncate text-sm font-semibold">{vehicleDisplayName(selectedVehicle, tenant)}</p>
+              </div>
+              <button
+                type="button"
+                data-testid="remove-selected-vehicle-mobile"
+                aria-label={`Remove ${vehicleDisplayName(selectedVehicle, tenant)}`}
+                onClick={() => setFormData({ ...formData, vehicleId: '' })}
+                className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
           {/* Mobile Action Bar */}
-          <div className="flex flex-col sm:flex-row gap-3 lg:hidden mt-8">
+          <div className={cn("flex flex-col sm:flex-row gap-3 lg:hidden", selectedVehicle ? "mt-3" : "mt-8")}>
             <Button onClick={() => transitionToStep(1)} variant="outline" className="w-full sm:flex-1" size="lg">
               <ChevronLeft className="mr-2 w-5 h-5" /> Back
             </Button>
@@ -6429,6 +6463,7 @@ const MultiStepBookingWidget = ({
             }}
             onApplyPromo={validatePromoCode}
             onBack={() => transitionToStep(4)}
+            onChangeVehicle={() => transitionToStep(2)}
             uploadedDocumentId={uploadedDocumentId}
             bonzahPremium={bonzahPremium}
             bonzahCoverage={bonzahCoverage}

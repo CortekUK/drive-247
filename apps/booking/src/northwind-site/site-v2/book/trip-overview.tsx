@@ -1,6 +1,6 @@
 "use client";
 
-import { Car, Globe, MapPin, Pencil, RotateCcw } from "lucide-react-nw";
+import { Car, Globe, MapPin, Pencil, RotateCcw, X } from "lucide-react-nw";
 
 import { formatClockLabel } from "@nw/components/booking/time-utils";
 import { rentalCaption } from "@nw/components/booking/price-lines";
@@ -93,12 +93,26 @@ export function TripOverview({
                 <IllustratedCar id="nwbfov" className="w-[86%]" />
               )}
             </span>
-            <span className="min-w-0">
+            <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px] font-semibold text-pv-fg">{chosen.fleet.name}</span>
               <span className="block truncate text-[12px] text-pv-muted-fg">
                 {[chosen.fleet.categoryLabel, chosen.fleet.year].filter(Boolean).join(" · ")}
               </span>
             </span>
+            {/* Wrong car? Take it off here and pick another from the list,
+                without starting over. On the trip step "Edit" (above) leads back. */}
+            {flow.step === "car" ? (
+              <button
+                type="button"
+                data-testid="remove-selected-vehicle"
+                aria-label={`Remove ${chosen.fleet.name}`}
+                title="Remove this car"
+                onClick={() => flow.chooseCar(null)}
+                className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-pv-muted-fg transition-colors duration-200 hover:bg-pv-muted hover:text-pv-fg motion-reduce:transition-none"
+              >
+                <X aria-hidden className="size-4" />
+              </button>
+            ) : null}
           </div>
         ) : (
           <div className="flex items-center gap-3 rounded-xl border border-dashed border-pv-border p-3">
