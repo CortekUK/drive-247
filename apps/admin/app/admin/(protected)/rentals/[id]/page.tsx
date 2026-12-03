@@ -1232,7 +1232,15 @@ export default function TenantDetailsPage() {
       setShowPlanModal(false);
       loadPlans(tenant.id);
     } catch (error: any) {
-      toast.error(`Something went wrong while saving the plan. Please try again.`);
+      // Show the server's own reason ("The trial can be at most 90 days", say)
+      // rather than a generic line; it sits in the response body on a non-2xx.
+      let reason = '';
+      try {
+        const body = await error?.context?.json?.();
+        if (body?.error) reason = String(body.error);
+      } catch { /* no body to read */ }
+      if (!reason && error?.message && !/non-2xx/i.test(error.message)) reason = error.message;
+      toast.error(reason || `Something went wrong while saving the plan. Please try again.`);
     } finally {
       setPlanSaving(false);
     }
