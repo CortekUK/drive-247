@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Button } from "@/components/ui-v2/button";
 import type { TenantSubscriptionInvoice } from "@/hooks/use-tenant-subscription";
 import { cardBrandLabel } from "@/components/subscription/card-brand-icon";
-import { billingDocumentsOf, billingStatusOf, BILLING_STATUS_LABEL } from "@/lib/billing-documents";
+import { billPeriodOf, billingDocumentsOf, billingStatusOf, BILLING_STATUS_LABEL } from "@/lib/billing-documents";
 import { formatBillDate, formatMoney } from "@/lib/integration-billing/catalog";
 
 /**
@@ -73,7 +73,8 @@ export function ReceiptDialogV2({
   const docs = billingDocumentsOf(invoice);
   const money = (c: number) => formatMoney(c, invoice.currency);
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : money(c));
-  const period = `${formatBillDate(invoice.period_start) ?? "—"} – ${formatBillDate(invoice.period_end) ?? "—"}`;
+  const covers = billPeriodOf(invoice as Parameters<typeof billPeriodOf>[0]);
+  const period = `${formatBillDate(covers.start) ?? "—"} – ${formatBillDate(covers.end) ?? "—"}`;
   // feat-005 (found live 1 Dec): $50 back on a $244.30 bill was stamped "REFUNDED".
   const refundedCents = (invoice as { amount_refunded?: number | null }).amount_refunded ?? 0;
   const partlyRefunded = status === "partly_refunded";

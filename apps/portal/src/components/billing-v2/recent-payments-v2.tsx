@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type React from "react";
 import { Download } from "lucide-react";
 import type { TenantSubscriptionInvoice } from "@/hooks/use-tenant-subscription";
-import { BILLING_STATUS_LABEL, billingDocumentsOf, billingStatusOf, type BillingDocStatus } from "@/lib/billing-documents";
+import { BILLING_STATUS_LABEL, billPeriodOf, billingDocumentsOf, billingStatusOf, type BillingDocStatus } from "@/lib/billing-documents";
 import { formatBillDate, formatMoney } from "@/lib/integration-billing/catalog";
 import { LIST_TONES, type ListTone } from "@/components/shared/list-table-v2";
 
@@ -72,8 +72,9 @@ function shortDate(iso: string | null): string | null {
 }
 
 function period(inv: TenantSubscriptionInvoice): string {
-  const a = shortDate(inv.period_start);
-  const b = shortDate(inv.period_end);
+  const covers = billPeriodOf(inv as Parameters<typeof billPeriodOf>[0]);
+  const a = shortDate(covers.start);
+  const b = shortDate(covers.end);
   return a && b ? `${a} – ${b}` : a ?? b ?? "—";
 }
 

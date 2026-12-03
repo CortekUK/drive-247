@@ -121,3 +121,33 @@ export function billingDocumentsOf(inv: BillingDocRow): BillingDocuments {
     hasReceipt: !!receipt,
   };
 }
+
+/**
+ * The period a bill really covers, for its label ("Dec 2 – Jan 2").
+ *
+ * Stripe's invoice-level period_start/period_end are NOT the period paid for:
+ * on a first bill (subscription_create) both are the moment it was made, so
+ * the label read "Dec 2 – Dec 2"; on a renewal they are the month just gone.
+ * For a plan bill the invoice-level period_end is the bill date, and the bill
+ * pays for one interval from there. The stored columns stay as they are: the
+ * grace window and the payment-failed lock anchor on period_end on purpose.
+ * Any other bill (a part-month charge, a one-off) keeps its stored period.
+ */
+export function billPeriodOf(
+  inv: { period_start: string | null; period_end: string | null; billing_reason?: string | null },
+  interval: string | null | undefined = "month",
+): { start: string | null; end: string | null } {
+  const reason = inv.billing_reason ?? "";
+  if ((reason === "subscription_create" || reason === "subscription_cycle") && inv.period_end) {
+    const start = new Date(inv.period_end);
+    if (!Number.isNaN(start.getTime())) {
+      const months = interval === "year" ? 12 : 1;
+      const y = start.getUTCFullYear();
+      const m = start.getUTCMonth() + months;
+      const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      const end = new Date(Date.UTC(y, m, Math.min(start.getUTCDate(), last), start.getUTCHours(), start.getUTCMinutes()));
+      return { start: start.toISOString(), end: end.toISOString() };
+    }
+  }
+  return { start: inv.period_start, end: inv.period_end };
+}
