@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check } from "lucide-react-nw";
+import { Check, Loader2 } from "lucide-react-nw";
 
 import { Skeleton } from "@nw/components/ui/skeleton";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
@@ -29,6 +29,7 @@ export function CarList({
   chosen,
   onChoose,
   onContinue,
+  continuing = false,
   onBack,
   onChangeDates,
   onChangePlace,
@@ -41,6 +42,8 @@ export function CarList({
   chosen: PricedCar | null;
   onChoose: (id: string) => void;
   onContinue: () => void;
+  /** Continue was tapped and the next screen is being worked out. */
+  continuing?: boolean;
   onBack: () => void;
   onChangeDates: () => void;
   onChangePlace: () => void;
@@ -177,7 +180,8 @@ export function CarList({
           </p>
         ) : null}
         <div className="mx-auto mt-0 w-full max-w-[28rem] lg:mx-0 lg:mt-6 lg:max-w-none">
-          <button type="button" disabled={!chosen} onClick={onContinue} className={PRIMARY_BUTTON}>
+          <button type="button" disabled={!chosen || continuing} onClick={onContinue} className={PRIMARY_BUTTON}>
+            {continuing ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}
             Continue
           </button>
           <div className="mt-3 flex justify-center">

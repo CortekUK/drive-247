@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { Skeleton } from "@nw/components/ui/skeleton";
+import { useRentalExtras } from "@nw/hooks/use-rental-extras";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
 import { useBookingStore, useHydrateBookingStore } from "@nw/lib/stores/booking-store";
 import { cn } from "@nw/lib/utils";
@@ -112,6 +113,24 @@ export function BookingFlowPage({ presetVehicleId }: { presetVehicleId?: string 
   useEffect(() => {
     if (step === "car" && !flow.carsLoading && cars.length > 0 && !chosen) flow.chooseCar(cars[0].vehicle.id);
   }, [step, flow, cars, chosen]);
+  // The chosen car's extras, loaded here so Continue goes straight to the right
+  // screen: extras when there is something to add, else your details.
+  const chosenId = chosen?.vehicle.id ?? null;
+  const chosenExtras = useRentalExtras({
+    vehicleId: chosenId,
+    startDate: flow.tripValid ? flow.trip.pickupDate : null,
+    endDate: flow.tripValid ? flow.trip.dropoffDate : null,
+  });
+  const extrasPending = chosenId !== null && chosenExtras.isLoading;
+  const [waitingForExtras, setWaitingForExtras] = useState(false);
+  const afterCar = (car: NonNullable<typeof chosen>): Step =>
+    chosenExtras.extras.length > 0 || car.quote.unlimitedMileage.available ? "extras" : "pay";
+  // Continue was tapped before the extras arrived: move on once they do.
+  useEffect(() => {
+    if (!waitingForExtras || extrasPending || !chosen) return;
+    setWaitingForExtras(false);
+    go(afterCar(chosen));
+  }, [waitingForExtras, extrasPending, chosen]); // eslint-disable-line react-hooks/exhaustive-deps
   const whereLine = hydrated ? describeWhere(where, store) : null;
   const tripLine = `${prettyDate(flow.trip.pickupDate)} to ${prettyDate(flow.trip.dropoffDate)} · ${flow.days} ${flow.days === 1 ? "day" : "days"}`;
 
@@ -181,11 +200,13 @@ export function BookingFlowPage({ presetVehicleId }: { presetVehicleId?: string 
                 error={flow.carsError}
                 chosen={chosen}
                 onChoose={(id) => flow.chooseCar(id)}
+                continuing={waitingForExtras}
                 onContinue={() => {
                   if (!chosen) return;
                   saveTrip();
                   useBookingStore.getState().startVehicle(chosen.vehicle.id);
-                  go("extras");
+                  if (extrasPending) setWaitingForExtras(true);
+                  else go(afterCar(chosen));
                 }}
                 onBack={() => go("where")}
                 onChangeDates={() => go("when")}
