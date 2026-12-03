@@ -7,6 +7,7 @@ import {
   getSubscriptionStripeClientForAccount,
 } from "../_shared/subscription-stripe.ts";
 import { CREDIT_CONFIG } from "../_shared/credit-config.ts";
+import { creditsRetiredReply, originHost } from "../_shared/credits-retired.ts";
 
 Deno.serve(async (req) => {
   const corsResponse = handleCors(req);
@@ -14,7 +15,22 @@ Deno.serve(async (req) => {
 
   // feat-005 D3/D7 (Ghulam, 30 Nov 2026): credits are no longer sold. Every
   // service that cost credits is free; balances already held are left as they are.
-  return errorResponse("Credits are no longer sold. E-signatures, verifications and messages are now included in your plan.", 410);
+  // Always a 200: a portal tab opened before the release shows a bare
+  // "non-2xx status code" error for anything else. See _shared/credits-retired.ts.
+  {
+    const origin = req.headers.get("Origin");
+    const host = originHost(origin);
+    let customHosts: string[] = [];
+    if (host && !host.endsWith("drive-247.com") && !host.endsWith("localhost")) {
+      // A company's own portal domain (e.g. portal.globalmotionrentals.com).
+      try {
+        const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+        const { data } = await admin.from("tenants").select("custom_portal_domain").ilike("custom_portal_domain", host).limit(1);
+        customHosts = (data ?? []).map((r: { custom_portal_domain: string | null }) => r.custom_portal_domain ?? "").filter(Boolean);
+      } catch (_) { /* falls back to the sentence */ }
+    }
+    return jsonResponse(creditsRetiredReply(origin, customHosts), 200);
+  }
 
   try {
     const authHeader = req.headers.get("Authorization");
