@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { VehicleBookingPage } from "@nw/site-v2/booking/vehicle-booking-page";
+import { BookingFlowPage, BookingFlowSkeleton } from "@nw/site-v2/book/booking-flow-page";
 import { loadSiteContact, loadVehicleSeo, resolveTenant } from "@nw/lib/cms/server";
 import { vehicleSeoDefaults } from "@nw/lib/seo-text";
 
 /**
  * /booking/<vehicleId> — v2. A thin server component because `params` is a
  * Promise and a client component cannot await it; the page itself is a live
- * client form.
+ * client form: the same step-by-step booking as /booking, with this car
+ * already picked.
  *
  * feat-013 (Bryan's document, item 2): each car's page carries its own search fields — the ones the
  * operator wrote in the portal (Listing → Search), or the automatic ones built from make, model,
@@ -85,13 +87,14 @@ export default async function VehicleBookingRouteV2({
           : {}),
       }
     : null;
-  // A non-UUID segment reaches `useVehicle`, which renders the not-found state.
   return (
     <>
       {jsonLd && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       )}
-      <VehicleBookingPage vehicleId={vehicleId} />
+      <Suspense fallback={<BookingFlowSkeleton />}>
+        <BookingFlowPage presetVehicleId={vehicleId} />
+      </Suspense>
     </>
   );
 }

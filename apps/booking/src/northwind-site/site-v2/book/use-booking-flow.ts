@@ -47,7 +47,7 @@ import { readTripIntentFromLocation, withTripIntent } from "@nw/lib/booking/trip
 import type { Holiday, VehicleDailyPrice, VehicleOverride } from "@nw/lib/domain";
 import { computeQuote, QUOTE_INPUT_DEFAULTS } from "@nw/lib/quote/compute-quote";
 import { toQuoteVehicle } from "@nw/lib/quote/quote-vehicle";
-import type { QuoteResult } from "@nw/lib/quote/types";
+import type { QuoteDeliverySelection, QuoteResult } from "@nw/lib/quote/types";
 import { useBookingStore } from "@nw/lib/stores/booking-store";
 import type { Vehicle } from "@nw/lib/vehicles/types";
 
@@ -168,7 +168,11 @@ export function describeTimezone(zone: string, at: Date = new Date()) {
   return { zone, city, name: part("long") || zone, short: part("short") };
 }
 
-export function useBookingFlow() {
+/** How each car is collected and returned, so its total includes those fees. */
+export type DeliveryLegs = (vehicle: Vehicle) => { pickup: QuoteDeliverySelection; return: QuoteDeliverySelection };
+
+export function useBookingFlow(options: { deliveryFor?: DeliveryLegs } = {}) {
+  const { deliveryFor } = options;
   const { tenant } = useTenant();
   const rules = useMemo(() => deriveBookingRules(tenant), [tenant]);
   const router = useRouter();
@@ -404,11 +408,12 @@ export function useBookingFlow() {
         holidays: fleetRules.data.holidays,
         vehicleOverrides: fleetRules.data.overrides.get(vehicle.id) ?? [],
         dailyPrices: fleetRules.data.dailyPrices.get(vehicle.id) ?? [],
+        ...(deliveryFor ? { pickupDelivery: deliveryFor(vehicle).pickup, returnDelivery: deliveryFor(vehicle).return } : {}),
       });
       if (quote.ready) out.push({ vehicle, fleet: toFleetVehicle(vehicle), quote });
     }
     return out;
-  }, [fleetRules.data, freeCars, tenant, current.pickupDate, current.dropoffDate]);
+  }, [fleetRules.data, freeCars, tenant, current.pickupDate, current.dropoffDate, deliveryFor]);
 
   const carsLoading = datesForQuery !== null && (fleet.isLoading || availability.isLoading || (freeIds.length > 0 && fleetRules.isPending));
   const cheapest = useMemo(

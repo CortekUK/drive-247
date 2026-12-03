@@ -1,6 +1,6 @@
-import { BookingPageSkeleton } from "@nw/site-v2/booking/vehicle-booking-page";
+import { BookingFlowSkeleton } from "@nw/site-v2/book/booking-flow-page";
 
-/** /booking/<vehicleId> while it loads — on from "Continue to checkout", say. */
+/** /booking/<vehicleId> while it loads: the booking screens' own skeleton. */
 export default function VehicleBookingLoadingV2() {
-  return <BookingPageSkeleton />;
+  return <BookingFlowSkeleton />;
 }
