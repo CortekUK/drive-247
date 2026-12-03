@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui-v2/button";
 import { Calendar } from "@/components/ui-v2/calendar";
 import { formatBillDate } from "@/lib/integration-billing/catalog";
+import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
 import {
   addMonths,
   billsAroundPause,
@@ -123,6 +124,12 @@ function PickPause({
   onClose: () => void;
 }) {
   const { request } = useSubscriptionPauseActions();
+  // Found in the ray2 recheck (3 Dec): a company on its free trial could fill
+  // the whole form and was only refused at the end. Say so up front; the
+  // subscription-pause function refuses it too.
+  const { subscription } = useTenantSubscription();
+  const trialEnd = subscription?.trial_end ? new Date(subscription.trial_end) : null;
+  const onTrial = subscription?.status === "trialing" || (!!trialEnd && trialEnd.getTime() > Date.now());
   const [start, setStart] = useState<string | null>(null);
   const [end, setEnd] = useState<string | null>(null);
 
@@ -236,8 +243,13 @@ function PickPause({
           {!knownBill && (
             <Notice tone="warn">Your billing date isn't known yet, so a pause can't be booked right now.</Notice>
           )}
+          {onTrial && (
+            <Notice tone="warn">
+              You can pause once your free trial has ended{trialEnd ? `, on ${formatBillDate(trialEnd.toISOString())}` : ""}.
+            </Notice>
+          )}
           {check && !check.ok && <Notice tone="warn">{check.message}</Notice>}
-          {check?.ok && bills && (
+          {check?.ok && bills && !onTrial && (
             <Notice tone="ok">
               Paused for {check.months} month{check.months === 1 ? "" : "s"}.{" "}
               {bills.skipped.length > 0
@@ -264,7 +276,7 @@ function PickPause({
         <Button variant="ghost" onClick={onClose} className="h-9 rounded-xl px-4">
           Not now
         </Button>
-        <Button onClick={confirm} disabled={!check?.ok || busy || readOnly} className="h-9 rounded-xl px-5">
+        <Button onClick={confirm} disabled={!check?.ok || busy || readOnly || onTrial} className="h-9 rounded-xl px-5">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Pause subscription"}
         </Button>
       </Footer>
