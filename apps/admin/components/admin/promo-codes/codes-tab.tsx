@@ -4,6 +4,7 @@ import { HEADER_ACTIONS, HEADER_PRIMARY, HeaderIconButton } from '@/components/a
 import { EmptyState, NoMatchState } from '@/components/admin/empty-state';
 import { PromotionsEmptyArt } from '@/components/admin/illustrations/scenes/promotions';
 import { useCallback, useEffect, useState } from 'react';
+import { easternDateLabel, easternEndOfDayIso, easternYmd } from '@/lib/eastern-time';
 import { Loader2, Pencil, Plus, Power, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -165,7 +166,7 @@ export function CodesTab({ canEdit }: { canEdit: boolean }) {
                   </TableCell>
                   <TableCell className="text-sm">
                     {c.discountText} <span className="text-muted-foreground">{c.durationText}</span>
-                    {c.expires_at && <p className="text-xs text-muted-foreground">Expires {new Date(c.expires_at).toLocaleDateString()}</p>}
+                    {c.expires_at && <p className="text-xs text-muted-foreground">Expires {easternDateLabel(c.expires_at)} (ET)</p>}
                     {c.restrict_signup_plan_keys && c.restrict_signup_plan_keys.length > 0 && (
                       <p className="text-xs text-muted-foreground">Plans: {c.restrict_signup_plan_keys.map(k => planNames[k] ?? k).join(', ')}</p>
                     )}
@@ -218,7 +219,7 @@ export function CodeTermsDialog({ code, onClose, onSaved }: { code: PromoCode | 
   const [codeText, setCodeText] = useState(code?.code ?? '');
   const [terms, setTerms] = useState<TermsDraft>(draftFromTerms(code ?? { discount_type: 'percent', discount_value: 50, duration: 'repeating', duration_months: 3 }));
   const [maxUses, setMaxUses] = useState(code?.max_redemptions ? String(code.max_redemptions) : '');
-  const [expires, setExpires] = useState(code?.expires_at ? code.expires_at.slice(0, 10) : '');
+  const [expires, setExpires] = useState(code?.expires_at ? easternYmd(code.expires_at) : '');
   // feat-002: the plan limit is picked from the plans on sale, not typed.
   const [plans, setPlans] = useState<string[]>(code?.restrict_signup_plan_keys ?? []);
   const [planOptions, setPlanOptions] = useState<Array<{ plan_key: string; name: string; amount_cents: number }>>([]);
@@ -238,8 +239,9 @@ export function CodeTermsDialog({ code, onClose, onSaved }: { code: PromoCode | 
         ...termsFromDraft(terms),
         ...(isCampaign ? {
           max_redemptions: maxUses.trim() ? Number(maxUses) : null,
-          // End of the chosen day, UTC: "expires 31 Oct" means usable on 31 Oct.
-          expires_at: expires ? new Date(`${expires}T23:59:59Z`).toISOString() : null,
+          // End of the chosen day in US Eastern (Ghulam, 4 Dec), like campaigns:
+          // "expires 31 Oct" means usable until 23:59:59 on 31 Oct in New York.
+          expires_at: expires ? easternEndOfDayIso(expires) : null,
           restrict_signup_plan_keys: plans,
         } : {}),
         note,

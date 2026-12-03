@@ -45,7 +45,6 @@ import {
 } from '@/components/ui/dialog';
 import { useRegisterSidebarSections } from '@/components/admin/sidebar-sections';
 import { CardBrandIcon } from '@/components/ui/card-brand-icon';
-import { TenantCreditsTab } from '@/components/admin/tenant-credits-tab';
 import { TenantTimelineTab } from '@/components/admin/tenant-timeline-tab';
 import { LinkPromoPicker } from '@/components/admin/promo-codes/link-promo-picker';
 import { InvoiceStatusBadge, SubscriptionTrail } from '@/components/admin/subscription-trail';
@@ -73,7 +72,6 @@ import {
   CircleDot,
   ShieldCheck,
   ArrowRightLeft,
-  Coins,
   LayoutTemplate,
   KeyRound,
   Copy,
@@ -498,7 +496,6 @@ export default function TenantDetailsPage() {
   const [showModeConfirm, setShowModeConfirm] = useState(false);
   const [pendingModeChange, setPendingModeChange] = useState<{ type: 'stripe' | 'bonzah' | 'boldsign' | 'subscription_stripe'; newMode: 'test' | 'live' } | null>(null);
   const [showSubscriptionDetail, setShowSubscriptionDetail] = useState(false);
-  const [showCreditsDetail, setShowCreditsDetail] = useState(false);
   // Which Integrations tile has its detail dialog open.
   const [openIntegration, setOpenIntegration] = useState<'booking-site' | 'stripe' | 'bonzah' | 'tesla' | 'boldsign' | null>(null);
   // One-time subscription discount (Stripe coupon, duration:once → next invoice only)
@@ -1633,14 +1630,7 @@ export default function TenantDetailsPage() {
         onOpen={() => setOpenIntegration('booking-site')}
       />
     ),
-    <IntegrationTile
-      key="credits"
-      logo={<Coins size={64} className="text-amber-500" />}
-      name="Credits"
-      description="Verification credit wallet and transaction history."
-      status={<IntegrationStatus tone="neutral" label="Balance" />}
-      onOpen={() => setShowCreditsDetail(true)}
-    />,
+    // Credits tile removed (Ghulam, 4 Dec): credits are gone everywhere.
     <IntegrationTile
       key="stripe"
       logo={<IntegrationLogo src={brandLogo('stripe.com')} alt="Stripe" />}
@@ -2281,6 +2271,10 @@ export default function TenantDetailsPage() {
                       subscribed. Its state (live, expired) is in the tooltip
                       and the link panel above. */}
                   {(() => {
+                    // Ghulam, 4 Dec: hidden while the company already has a live
+                    // subscription; a link is for a company that has none (or
+                    // whose subscription has ended).
+                    if (['active', 'trialing', 'past_due', 'paused'].includes(String(subscription?.status ?? ''))) return null;
                     const label = subLinkBusy
                       ? 'Working…'
                       : subLinkLive
@@ -2918,19 +2912,6 @@ export default function TenantDetailsPage() {
                 </div>
               </>
             )}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Credits Detail Dialog */}
-      <Dialog open={showCreditsDetail} onOpenChange={setShowCreditsDetail}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Credits Management</DialogTitle>
-            <DialogDescription>View balances, adjust credits, and transaction history for {tenant.company_name}</DialogDescription>
-          </DialogHeader>
-          <div className="min-w-0 pt-2">
-            <TenantCreditsTab tenantId={params.id as string} />
           </div>
         </DialogContent>
       </Dialog>

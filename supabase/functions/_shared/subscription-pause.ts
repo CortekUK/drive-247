@@ -20,6 +20,8 @@ import {
 
 export const PAUSE_MIN_MONTHS = 1;
 export const PAUSE_MAX_MONTHS = 2;
+/** Drive247 staff may book a longer pause at the owner's request (Ghulam, 4 Dec 2026). */
+export const PAUSE_MAX_MONTHS_STAFF = 6;
 /** No pause may start in the last N days before a bill. */
 export const PAUSE_BLOCKED_LAST_DAYS = 10;
 
@@ -72,7 +74,7 @@ export function nextBillOnOrAfter(knownBill: Date, interval: string, from: Date)
 /* ------------------------------------------------------------------------ */
 
 export type PauseCheck =
-  | { ok: true; months: 1 | 2; startsAt: Date; endsAt: Date; startDate: string; endDate: string }
+  | { ok: true; months: number; startsAt: Date; endsAt: Date; startDate: string; endDate: string }
   | { ok: false; code: string; message: string };
 
 /**
@@ -91,7 +93,10 @@ export function checkPause(args: {
   now: Date;
   knownBill: Date;
   interval: string;
+  /** Longest pause in months: 2 for tenants (default), up to 6 for Drive247 staff. */
+  maxMonths?: number;
 }): PauseCheck {
+  const maxMonths = Math.min(Math.max(args.maxMonths ?? PAUSE_MAX_MONTHS, 1), PAUSE_MAX_MONTHS_STAFF);
   const start = parseYmd(args.startDate);
   const end = parseYmd(args.endDate);
   if (!start || !end) return { ok: false, code: "bad_dates", message: "Pick a start and an end date." };
@@ -104,14 +109,24 @@ export function checkPause(args: {
     return { ok: false, code: "in_past", message: "A pause can't start in the past." };
   }
 
-  if (end.getTime() > addMonths(start, PAUSE_MAX_MONTHS).getTime()) {
-    return { ok: false, code: "too_long", message: MSG_MAX };
+  if (end.getTime() > addMonths(start, maxMonths).getTime()) {
+    return {
+      ok: false,
+      code: "too_long",
+      message: maxMonths === PAUSE_MAX_MONTHS ? MSG_MAX : `A pause can be at most ${maxMonths} months.`,
+    };
   }
-  let months: 1 | 2 | null = null;
-  for (const m of [1, 2] as const) {
+  let months: number | null = null;
+  for (let m = 1; m <= maxMonths; m++) {
     if (toYmd(addMonths(start, m)) === args.endDate) months = m;
   }
-  if (!months) return { ok: false, code: "not_whole_months", message: MSG_MONTHS };
+  if (!months) {
+    return {
+      ok: false,
+      code: "not_whole_months",
+      message: maxMonths === PAUSE_MAX_MONTHS ? MSG_MONTHS : `A pause is a whole number of months, from 1 to ${maxMonths}.`,
+    };
+  }
 
   // A pause that starts today starts now; a later one at the start of its day.
   const startsAt = start.getTime() <= args.now.getTime() ? new Date(args.now) : start;
