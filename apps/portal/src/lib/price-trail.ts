@@ -224,7 +224,7 @@ export function buildPriceTrail(
           key: "retention",
           kind: "retention",
           title: "Loyalty discount",
-          detail: `${retention.percent}% off ${retention.bills} bills — just for you, when you told us the price was too high`,
+          detail: `${retention.percent}% off ${retention.bills === 1 ? "your next bill" : `${retention.bills} bills`} — just for you, when you told us the price was too high`,
           date: retention.acceptedAt,
         };
       },
@@ -234,7 +234,7 @@ export function buildPriceTrail(
         at: ends,
         apply: () => {
           retentionPct = 0;
-          return { key: "retention-ended", kind: "ended", title: "Loyalty discount ended", detail: `${retention.percent}% off ${retention.bills} bills`, date: new Date(ends).toISOString() };
+          return { key: "retention-ended", kind: "ended", title: "Loyalty discount ended", detail: `${retention.percent}% off ${retention.bills === 1 ? "one bill" : `${retention.bills} bills`}`, date: new Date(ends).toISOString() };
         },
       });
     }
