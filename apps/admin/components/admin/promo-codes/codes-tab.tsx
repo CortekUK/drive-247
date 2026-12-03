@@ -164,9 +164,15 @@ export function CodesTab({ canEdit }: { canEdit: boolean }) {
                   </TableCell>
                   <TableCell className="text-sm">{c.redemptions ?? 0}{c.max_redemptions ? ` / ${c.max_redemptions}` : ''}</TableCell>
                   <TableCell>
-                    <Badge variant={c.status === 'active' ? 'success' : c.status === 'inactive' ? 'warning' : 'outline'}>
-                      {c.status === 'active' ? 'Active' : c.status === 'inactive' ? 'Off' : 'Old version'}
-                    </Badge>
+                    {/* Found in the ray2 recheck (3 Dec): BF30 expired on 1 Dec but still
+                        read "Active". Signups refuse it already; the label now agrees. */}
+                    {c.status === 'active' && c.expires_at && new Date(c.expires_at).getTime() <= Date.now() ? (
+                      <Badge variant="outline">Expired</Badge>
+                    ) : (
+                      <Badge variant={c.status === 'active' ? 'success' : c.status === 'inactive' ? 'warning' : 'outline'}>
+                        {c.status === 'active' ? 'Active' : c.status === 'inactive' ? 'Off' : 'Old version'}
+                      </Badge>
+                    )}
                   </TableCell>
                   <TableCell className="text-right">
                     {canEdit && c.status !== 'superseded' && (
