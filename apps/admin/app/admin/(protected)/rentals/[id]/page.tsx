@@ -663,7 +663,9 @@ export default function TenantDetailsPage() {
         toast.info('Another admin just generated a link — showing theirs.');
       } else if (data?.url) {
         setSubLinkUrl(data.url);
-        await navigator.clipboard?.writeText(data.url).catch(() => {});
+        // Not awaited: in an unfocused window the copy can wait forever and
+        // left the button stuck on "Working…" (found in the admin action tests).
+        void navigator.clipboard?.writeText(data.url).catch(() => {});
         toast.success('Link generated and copied — paste it to the client.');
       }
       await loadSubscriptionLink(tenantId);
