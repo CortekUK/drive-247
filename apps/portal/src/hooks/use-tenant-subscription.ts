@@ -63,6 +63,8 @@ export interface TenantSubscriptionInvoice {
   usage_amount: number | null;
   usage_quantity: number | null;
   attempt_count: number | null;
+  /** When Stripe tries the card again; null once the last try has failed. */
+  next_payment_attempt?: string | null;
   /**
    * Stripe's date for the invoice.
    *
@@ -426,15 +428,29 @@ export function useTenantSubscription() {
       ? Math.max(0, Math.ceil((graceEndsAt - Date.now()) / 86_400_000))
       : 0;
 
+  /**
+   * Ghulam, 3 Dec 2026: once Stripe's LAST retry has failed, the portal locks at
+   * once ("subscription payment failed, pay here") until the dues are paid; it
+   * does not wait for the grace window. Stripe marks the last try by leaving no
+   * next attempt on an invoice it has already tried.
+   */
+  const retriesExhausted =
+    isPastDue &&
+    !!openInvoice &&
+    Number(openInvoice.attempt_count ?? 0) >= 1 &&
+    !openInvoice.next_payment_attempt;
+
   /** Inside the configured window — warn, do not block. */
-  const isInGracePeriod = isPastDue && graceEndsAt != null && Date.now() < graceEndsAt;
+  const isInGracePeriod =
+    isPastDue && !retriesExhausted && graceEndsAt != null && Date.now() < graceEndsAt;
 
   /**
    * Past the window — hard block. Fails SAFE: if we cannot establish an anchor
    * (graceEndsAt null, e.g. the invoice never synced) we treat the tenant as
    * still in grace rather than locking them out on missing data.
    */
-  const isGraceExpired = isPastDue && graceEndsAt != null && Date.now() >= graceEndsAt;
+  const isGraceExpired =
+    retriesExhausted || (isPastDue && graceEndsAt != null && Date.now() >= graceEndsAt);
 
   /** Escalate the warning's urgency over the window. */
   const graceSeverity: "none" | "warning" | "critical" = !isInGracePeriod

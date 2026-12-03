@@ -66,14 +66,16 @@ export async function sendCardFailedEmail(supabase: any, tenantId: string, invoi
     const firm = attempt >= 3;
 
     const subject = last
-      ? `Action needed: your Drive247 payment of ${amount} failed — access stops ${stopsAt}`
+      ? `Subscription payment failed: your Drive247 portal and booking site are on hold until ${amount} is paid`
       : firm
         ? `Reminder: your Drive247 payment of ${amount} is still unpaid`
         : `Your Drive247 payment of ${amount} didn't go through`;
     const intro = last
       ? [
           `We tried your card for the last time and the payment of <strong>${escapeHtml(amount)}</strong> for ${escapeHtml(company)} still didn't go through.`,
-          `Unless it is paid, access to your Drive247 portal stops on <strong>${escapeHtml(stopsAt)}</strong>. Your booking site keeps working for your renters.`,
+          // Ghulam, 3 Dec 2026: after the last try, the portal and the booking
+          // site are on hold at once until all dues are paid.
+          `Your Drive247 portal and your booking site are now on hold until it is paid. Pay it and both come back straight away.`,
         ]
       : firm
         ? [
@@ -86,14 +88,14 @@ export async function sendCardFailedEmail(supabase: any, tenantId: string, invoi
           ];
 
     const html = renderDrive247Email({
-      preheader: last ? `Access stops ${stopsAt} unless the payment is made.` : `Pay ${amount} or update your card before ${stopsAt}.`,
+      preheader: last ? `Pay ${amount} and your portal and booking site come back straight away.` : `Pay ${amount} or update your card before ${stopsAt}.`,
       eyebrow: last ? "Final reminder" : firm ? "Reminder" : "Payment failed",
-      title: last ? "Your payment is still unpaid" : "Your payment didn't go through",
+      title: last ? "Subscription payment failed" : "Your payment didn't go through",
       intro,
       details: { rows: [
         { label: "Amount", value: escapeHtml(amount) },
         { label: "Attempt", value: String(attempt) },
-        { label: "Pay before", value: escapeHtml(stopsAt) },
+        last ? { label: "Status", value: "On hold until paid" } : { label: "Pay before", value: escapeHtml(stopsAt) },
       ] },
       cta: { label: "Pay now", href: payLink },
       secondaryCta: { label: "Update card", href: portalUrl },
