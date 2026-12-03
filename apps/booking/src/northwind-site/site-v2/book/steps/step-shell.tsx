@@ -1,14 +1,16 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react-nw";
+import Link from "next/link";
+import { Loader2, X } from "lucide-react-nw";
 
 import { cn } from "@nw/lib/utils";
 
 /**
- * The frame every booking screen shares: thin progress lines, one heading and
- * one line under it, the screen itself in a centred column, and a bar along
- * the bottom with Back, the trip so far and the one way on. Modelled on the
- * signup on drive-247.com: one question per screen, nothing else loud.
+ * The frame every booking screen shares, drawn like the Drive247 signup
+ * (apps/web onboarding/signup-ui.tsx): the whole window, no site header or
+ * footer, a close cross in the corner, one big heading, the fields, one
+ * full-width button with a quiet Back under it, and thin progress lines at the
+ * bottom of the window.
  */
 
 export const STEP_ORDER = ["when", "where", "car", "extras", "pay"] as const;
@@ -22,33 +24,65 @@ const STEP_NAMES: Record<Step, string> = {
   pay: "Pay",
 };
 
-export function StepProgress({ step }: { step: Step }) {
-  const index = STEP_ORDER.indexOf(step);
+/** The column the fields and the button sit in. */
+export const FLOW_COLUMN = "mx-auto w-full max-w-[28rem]";
+
+export function FlowFrame({ step, children }: { step: Step; children: React.ReactNode }) {
   return (
-    <div className="flex justify-center">
-      <p className="sr-only">
-        Step {index + 1} of {STEP_ORDER.length}: {STEP_NAMES[step]}
-      </p>
-      <ol aria-hidden className="flex w-full max-w-[240px] gap-1.5">
-        {STEP_ORDER.map((key, i) => (
-          <li
-            key={key}
-            className={cn(
-              "h-1 flex-1 rounded-full transition-colors duration-300 motion-reduce:transition-none",
-              i <= index ? "bg-pv-primary" : "bg-pv-border",
-            )}
-          />
-        ))}
-      </ol>
+    <div className="relative flex min-h-dvh flex-col">
+      <Link
+        href="/"
+        aria-label="Close and go to the home page"
+        title="Close"
+        className="absolute right-4 top-4 z-10 grid size-10 place-items-center rounded-full text-pv-muted-fg transition-colors duration-200 hover:bg-pv-fg/[0.05] hover:text-pv-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/25 sm:right-8 sm:top-6"
+      >
+        <X aria-hidden className="size-5" strokeWidth={1.75} />
+      </Link>
+      {/* Short screens sit in the middle of the window, long ones start near the top. */}
+      <main className="flex flex-1 flex-col px-5 pb-6 pt-16 sm:px-8 sm:pt-20">
+        <div className="my-auto w-full">{children}</div>
+      </main>
+      <StepLines step={step} />
     </div>
   );
 }
 
+/** One short line per step, the current one longer and in the accent. */
+function StepLines({ step }: { step: Step }) {
+  const current = STEP_ORDER.indexOf(step);
+  return (
+    <div className="flex justify-center pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2">
+      <div
+        role="progressbar"
+        aria-valuemin={1}
+        aria-valuemax={STEP_ORDER.length}
+        aria-valuenow={current + 1}
+        aria-label={`Step ${current + 1} of ${STEP_ORDER.length}: ${STEP_NAMES[step]}`}
+        className="flex items-center gap-1.5"
+      >
+        {STEP_ORDER.map((key, i) => (
+          <span
+            key={key}
+            aria-hidden
+            className={cn(
+              "h-[3px] rounded-full transition-all duration-500 ease-out motion-reduce:transition-none",
+              i === current ? "w-9 bg-pv-primary" : i < current ? "w-5 bg-pv-primary/40" : "w-5 bg-pv-fg/[0.12]",
+            )}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The signup's heading: display size, medium weight, tight, centred. */
 export function StepHeading({ title, lead }: { title: React.ReactNode; lead?: React.ReactNode }) {
   return (
-    <header className="mx-auto mt-7 max-w-2xl text-center sm:mt-10">
-      <h1 className="text-balance text-[26px] font-bold leading-[1.08] tracking-[-0.035em] text-pv-fg sm:text-[40px]">{title}</h1>
-      {lead ? <p className="mx-auto mt-2.5 max-w-[52ch] text-pretty text-[15px] leading-relaxed text-pv-muted-fg">{lead}</p> : null}
+    <header className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
+      <h1 className="max-w-[22ch] text-balance text-[clamp(26px,7vw,30px)] font-medium leading-[1.06] tracking-[-0.032em] text-pv-fg sm:text-[clamp(2.25rem,5vw,3.5rem)] sm:[@media(max-height:760px)]:text-[clamp(1.9rem,4vw,2.75rem)]">
+        {title}
+      </h1>
+      {lead ? <p className="max-w-[52ch] text-pretty text-[15px] leading-relaxed text-pv-muted-fg">{lead}</p> : null}
     </header>
   );
 }
@@ -60,56 +94,48 @@ export interface StepAction {
   busy?: boolean;
 }
 
+export const PRIMARY_BUTTON =
+  "inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-pv-primary px-7 text-[15px] font-semibold text-pv-primary-fg transition-[background-color,transform] duration-200 ease-out hover:bg-pv-primary-hover active:translate-y-px focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/30 disabled:cursor-not-allowed disabled:bg-pv-primary/25 motion-reduce:transition-none";
+
+export const QUIET_LINK =
+  "cursor-pointer rounded-full text-[14px] text-pv-muted-fg underline-offset-4 transition-colors duration-200 hover:text-pv-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/25";
+
 /**
- * The bar at the foot of every screen. Sticky, so it rides the bottom of the
- * window while the screen scrolls and parks above the site footer at the end.
+ * Under a screen's fields: what is chosen so far in one quiet line, the one
+ * way on as a full-width pill, why it is off when it is, and Back.
  */
-export function StepBar({
+export function StepActions({
   onBack,
   summary,
   note,
   action,
+  className,
 }: {
   onBack?: () => void;
-  /** The trip so far, one or two short lines. */
   summary?: React.ReactNode;
-  /** Why the button is dead, or a word from the last try. */
   note?: React.ReactNode;
   action: StepAction;
+  className?: string;
 }) {
   return (
-    <div className="sticky bottom-0 z-20 -mx-4 mt-10 border-t border-pv-border bg-pv-bg/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm md:-mx-6 md:px-6">
-      <div className="mx-auto w-full max-w-3xl">
-        {note ? (
-          <p role="status" className="mb-2 text-center text-[12px] leading-snug text-pv-muted-fg sm:text-left">
-            {note}
-          </p>
-        ) : null}
-        <div className="flex items-center gap-3">
-          {onBack ? (
-            <button
-              type="button"
-              onClick={onBack}
-              aria-label="Back"
-              title="Back"
-              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-pv-fg ring-1 ring-pv-border transition-colors duration-200 hover:bg-pv-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/30 motion-reduce:transition-none"
-            >
-              <ArrowLeft aria-hidden className="size-4" strokeWidth={2} />
-            </button>
-          ) : null}
-          <div className="min-w-0 flex-1 text-[12.5px] leading-snug text-pv-muted-fg">{summary}</div>
-          <button
-            type="button"
-            onClick={action.onClick}
-            disabled={action.disabled || action.busy}
-            className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-pv-primary px-5 text-[15px] font-semibold text-pv-primary-fg transition-[transform,opacity] duration-200 ease-out hover:scale-[1.015] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 motion-reduce:transition-none sm:px-7"
-          >
-            {action.busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}
-            {action.label}
-            {!action.busy ? <ArrowRight aria-hidden className="size-4" strokeWidth={2.25} /> : null}
+    <div className={cn(FLOW_COLUMN, "mt-9 flex flex-col items-stretch gap-3", className)}>
+      {summary ? <div className="text-center text-[13px] leading-snug text-pv-muted-fg">{summary}</div> : null}
+      <button type="button" onClick={action.onClick} disabled={action.disabled || action.busy} className={PRIMARY_BUTTON}>
+        {action.busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}
+        {action.label}
+      </button>
+      {note ? (
+        <p role="status" className="text-center text-[12.5px] leading-snug text-pv-muted-fg">
+          {note}
+        </p>
+      ) : null}
+      {onBack ? (
+        <div className="flex justify-center">
+          <button type="button" onClick={onBack} className={cn(QUIET_LINK, "px-2 py-1")}>
+            Back
           </button>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -117,15 +143,11 @@ export function StepBar({
 /** A plain message in place of a screen that cannot show yet. */
 export function StepNotice({ title, body, action }: { title: string; body: string; action?: { label: string; onClick: () => void } }) {
   return (
-    <div className="mx-auto max-w-md rounded-2xl border border-pv-border bg-pv-card px-6 py-10 text-center">
-      <p className="text-[16px] font-semibold text-pv-fg">{title}</p>
-      <p className="mt-1.5 text-[14px] text-pv-muted-fg">{body}</p>
+    <div className={cn(FLOW_COLUMN, "text-center")}>
+      <p className="text-[17px] font-semibold text-pv-fg">{title}</p>
+      <p className="mt-1.5 text-[14px] leading-relaxed text-pv-muted-fg">{body}</p>
       {action ? (
-        <button
-          type="button"
-          onClick={action.onClick}
-          className="mt-4 h-10 cursor-pointer rounded-full bg-pv-muted px-5 text-[13px] font-semibold text-pv-fg hover:bg-pv-tint"
-        >
+        <button type="button" onClick={action.onClick} className={cn(PRIMARY_BUTTON, "mt-6")}>
           {action.label}
         </button>
       ) : null}

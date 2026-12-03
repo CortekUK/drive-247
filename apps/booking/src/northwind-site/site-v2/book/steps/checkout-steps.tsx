@@ -12,18 +12,11 @@ import { useCustomerAuthStore } from "@nw/lib/stores/customer-auth-store";
 import { cn } from "@nw/lib/utils";
 import type { RentalExtra } from "@nw/lib/vehicles/types";
 import { PriceBlock } from "@nw/site-v2/booking/booking-checkout";
-import {
-  CheckboxRow,
-  FIELD_INPUT_CLASS,
-  FieldError,
-  NativeDateField,
-  QuantityStepper,
-  TextField,
-} from "@nw/site-v2/booking/field-primitives";
 import { PaymentPanel } from "@nw/site-v2/booking/payment-panel";
 import { PaidBookingNotice } from "@nw/site-v2/booking/vehicle-booking-page";
 
-import { StepBar, StepHeading, StepNotice, StepProgress, type Step } from "./step-shell";
+import { BirthDateField, CheckboxRow, FLOW_INPUT, FieldError, PhoneField, QuantityStepper, TextField } from "./flow-fields";
+import { FLOW_COLUMN, QUIET_LINK, StepActions, StepHeading, StepNotice, type Step } from "./step-shell";
 
 /**
  * Screens 4 and 5: extras, then pay. Both run on `useVehicleBooking`, the
@@ -58,14 +51,16 @@ export function CheckoutSteps({
   }
   if (booking.vehicleLoading || booking.tenantLoading || !booking.hydrated || (step === "extras" && (!ready || noExtras))) {
     return (
-      <>
-        <StepProgress step={step} />
-        <div className="mx-auto mt-10 w-full max-w-xl space-y-4" aria-busy aria-label="Loading">
-          <Skeleton className="mx-auto h-10 w-2/3 rounded-xl bg-pv-muted" />
-          <Skeleton className="h-24 w-full rounded-2xl bg-pv-muted" />
-          <Skeleton className="h-24 w-full rounded-2xl bg-pv-muted" />
+      <div className="flex flex-col items-center" aria-busy aria-label="Loading">
+        <Skeleton className="h-11 w-3/4 max-w-[460px] rounded-xl bg-pv-fg/[0.06]" />
+        <Skeleton className="mt-4 h-4 w-full max-w-[380px] bg-pv-fg/[0.06]" />
+        <div className={cn(FLOW_COLUMN, "mt-10 space-y-7")}>
+          <Skeleton className="h-12 w-full rounded-lg bg-pv-fg/[0.06]" />
+          <Skeleton className="h-12 w-full rounded-lg bg-pv-fg/[0.06]" />
+          <Skeleton className="h-12 w-full rounded-lg bg-pv-fg/[0.06]" />
         </div>
-      </>
+        <Skeleton className={cn(FLOW_COLUMN, "mt-9 h-12 rounded-full bg-pv-fg/[0.06]")} />
+      </div>
     );
   }
   if (booking.notFound || booking.isError || !vehicle) {
@@ -81,10 +76,8 @@ export function CheckoutSteps({
 
   const carLine = (
     <>
-      <span className="block truncate font-semibold text-pv-fg">{vehicle.displayName}</span>
-      <span className="block truncate">
-        {quote.ready ? `${formatCurrency(quote.grandTotal)} total` : "Working out the price"}
-      </span>
+      <span className="font-semibold text-pv-fg">{vehicle.displayName}</span>,{" "}
+      {quote.ready ? `${formatCurrency(quote.grandTotal)} total` : "working out the price"}
     </>
   );
 
@@ -93,10 +86,9 @@ export function CheckoutSteps({
     const mileage = quote.unlimitedMileage.available;
     return (
       <>
-        <StepProgress step="extras" />
         <div key="extras" className="qb-screen">
           <StepHeading title="Anything else?" lead="Add what you'd like ready with the car. You can skip this." />
-          <div className="mx-auto mt-8 w-full max-w-xl space-y-3 sm:mt-10">
+          <div className="mx-auto mt-9 w-full max-w-[32rem] space-y-3 sm:mt-10">
             {extras.length > 0 ? (
               <ul className="grid grid-cols-1 gap-3">
                 {extras.map((extra) => (
@@ -112,7 +104,7 @@ export function CheckoutSteps({
               </ul>
             ) : null}
             {mileage ? (
-              <div className={cn("rounded-2xl border p-4", form.addUnlimitedMileage ? "border-pv-primary bg-pv-tint" : "border-pv-border bg-pv-card")}>
+              <div className={cn("rounded-2xl border px-4 py-3.5", form.addUnlimitedMileage ? "border-pv-primary bg-pv-primary/[0.05]" : "border-pv-fg/[0.09] bg-pv-card/70")}>
                 <CheckboxRow
                   id="unlimited-mileage"
                   checked={form.addUnlimitedMileage}
@@ -124,8 +116,8 @@ export function CheckoutSteps({
               </div>
             ) : null}
           </div>
+          <StepActions onBack={() => go("car")} summary={carLine} action={{ label: "Continue", onClick: () => go("pay") }} />
         </div>
-        <StepBar onBack={() => go("car")} summary={carLine} action={{ label: "Continue", onClick: () => go("pay") }} />
       </>
     );
   }
@@ -141,90 +133,103 @@ export function CheckoutSteps({
         }`
       : null;
 
-  return (
-    <>
-      <StepProgress step="pay" />
-      <div key="pay" className="qb-screen">
-        <StepHeading
-          title={rules.collectPaymentUpfront ? "Your details and payment" : "Your details"}
-          lead={
-            rules.collectPaymentUpfront
-              ? "Check your trip, tell us who is driving, then pay by card."
-              : "Check your trip and tell us who is driving. Nothing is charged now."
-          }
-        />
+  const total = quote.ready ? formatCurrency(quote.grandTotal) : null;
+  const summary = (changeable: boolean) => (
+    <section className="divide-y divide-pv-fg/[0.08] border-y border-pv-fg/[0.08]">
+      <SummaryRow label="Car" value={vehicle.displayName} onChange={changeable ? () => go("car") : undefined} />
+      <SummaryRow label="When" value={dates ?? "Not chosen yet"} onChange={changeable ? () => go("when") : undefined} />
+      <SummaryRow label="Where" value={where ?? "Not chosen yet"} onChange={changeable ? () => go("where") : undefined} />
+    </section>
+  );
 
-        <div className="mx-auto mt-8 w-full max-w-xl space-y-5 sm:mt-10">
-          {paidHandoff !== null ? <PaidBookingNotice handoff={paidHandoff} /> : null}
-
-          <section className="divide-y divide-pv-border rounded-2xl border border-pv-border bg-pv-card">
-            <SummaryRow label="Car" value={vehicle.displayName} onChange={() => go("car")} />
-            <SummaryRow label="When" value={dates ?? "Not chosen yet"} onChange={() => go("when")} />
-            <SummaryRow label="Where" value={where ?? "Not chosen yet"} onChange={() => go("where")} />
-          </section>
-
-          <div onBlur={booking.handleFormBlur}>
-            <DetailsFields booking={booking} />
-          </div>
-
-          <PromoField booking={booking} />
-
-          {rules.installmentsEnabled ? (
-            <CheckboxRow id="wants-installments" checked={form.wantsInstallments} onChange={(checked) => form.set("wantsInstallments", checked)}>
-              I&apos;d like to pay in installments. The team will set up the plan after the booking is confirmed.
-            </CheckboxRow>
-          ) : null}
-
-          <div className="space-y-3" onBlur={booking.handleFormBlur}>
-            <CheckboxRow
-              id="agree-terms"
-              checked={form.agreeTerms}
-              onChange={(checked) => form.set("agreeTerms", checked)}
-              required
-              error={formProps.errorFor("agreeTerms")}
-            >
-              I agree to the rental terms and conditions and the privacy policy.
-            </CheckboxRow>
-            <CheckboxRow
-              id="agree-charges"
-              checked={form.agreeCharges}
-              onChange={(checked) => form.set("agreeCharges", checked)}
-              required
-              error={formProps.errorFor("agreeCharges")}
-            >
-              I authorise charges after the rental for fuel, extra mileage, tolls, fines or damage, as in the rental agreement.
-            </CheckboxRow>
-            {rules.smsConsentRequired ? (
-              <CheckboxRow id="sms-consent" checked={form.smsConsent} onChange={(checked) => form.set("smsConsent", checked)} optional>
-                Text me booking updates. Message and data rates may apply; reply STOP to opt out.
-              </CheckboxRow>
-            ) : null}
-          </div>
-
-          <PriceBlock {...booking.priceBlockProps} />
+  // The card, on a screen of its own once the booking is saved (the signup's "Last step").
+  if (paymentOpen) {
+    const first = form.customerName.trim().split(/\s+/)[0] ?? "";
+    return (
+      <div key="card" className="qb-screen">
+        <StepHeading title={first ? `Last step, ${first}` : "Last step"} lead="Pay by card to confirm your booking." />
+        <div className="mx-auto mt-9 grid w-full max-w-[28rem] gap-10 sm:mt-10 lg:max-w-[60rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:items-start lg:gap-16">
+          <div className="min-w-0">{summary(false)}</div>
+          <PaymentPanel {...booking.paymentPanelProps} inline />
         </div>
       </div>
+    );
+  }
 
-      {paymentOpen ? null : (
-        <StepBar
-          onBack={() => go(noExtras ? "car" : "extras")}
-          summary={
+  return (
+    <div key="pay" className="qb-screen">
+      <StepHeading
+        title="Your details"
+        lead={
+          rules.collectPaymentUpfront
+            ? "Tell us who is driving, then pay by card on the next screen."
+            : "Tell us who is driving. Nothing is charged now."
+        }
+      />
+
+      <div className={cn(FLOW_COLUMN, "mt-9 space-y-7 sm:mt-10")}>
+        {paidHandoff !== null ? <PaidBookingNotice handoff={paidHandoff} /> : null}
+
+        {summary(true)}
+
+        <div onBlur={booking.handleFormBlur}>
+          <DetailsFields booking={booking} />
+        </div>
+
+        <PromoField booking={booking} />
+
+        {rules.installmentsEnabled ? (
+          <CheckboxRow id="wants-installments" checked={form.wantsInstallments} onChange={(checked) => form.set("wantsInstallments", checked)}>
+            I&apos;d like to pay in installments. The team will set up the plan after the booking is confirmed.
+          </CheckboxRow>
+        ) : null}
+
+        <div className="space-y-3" onBlur={booking.handleFormBlur}>
+          <CheckboxRow
+            id="agree-terms"
+            checked={form.agreeTerms}
+            onChange={(checked) => form.set("agreeTerms", checked)}
+            required
+            error={formProps.errorFor("agreeTerms")}
+          >
+            I agree to the rental terms and conditions and the privacy policy.
+          </CheckboxRow>
+          <CheckboxRow
+            id="agree-charges"
+            checked={form.agreeCharges}
+            onChange={(checked) => form.set("agreeCharges", checked)}
+            required
+            error={formProps.errorFor("agreeCharges")}
+          >
+            I authorise charges after the rental for fuel, extra mileage, tolls, fines or damage, as in the rental agreement.
+          </CheckboxRow>
+          {rules.smsConsentRequired ? (
+            <CheckboxRow id="sms-consent" checked={form.smsConsent} onChange={(checked) => form.set("smsConsent", checked)} optional>
+              Text me booking updates. Message and data rates may apply; reply STOP to opt out.
+            </CheckboxRow>
+          ) : null}
+        </div>
+
+        <PriceBlock {...booking.priceBlockProps} className="rounded-none border-0 border-t border-pv-fg/[0.08] bg-transparent px-0 pb-0" />
+      </div>
+
+      <StepActions
+        onBack={() => go(noExtras ? "car" : "extras")}
+        summary={
+          total ? (
             <>
-              <span className="block text-[11px]">Total</span>
-              <span className="block text-[17px] font-bold tabular-nums text-pv-fg">{quote.ready ? formatCurrency(quote.grandTotal) : "—"}</span>
+              Total <span className="font-semibold tabular-nums text-pv-fg">{total}</span>
             </>
-          }
-          note={note}
-          action={{
-            label: rules.collectPaymentUpfront ? "Go to payment" : "Send enquiry",
-            onClick: checkout.onCheckout,
-            disabled: block !== null,
-          }}
-        />
-      )}
-
-      <PaymentPanel {...booking.paymentPanelProps} />
-    </>
+          ) : null
+        }
+        note={note}
+        action={{
+          label: rules.collectPaymentUpfront ? "Continue to payment" : "Send enquiry",
+          onClick: checkout.onCheckout,
+          disabled: block !== null,
+        }}
+      />
+    </div>
   );
 }
 
@@ -233,22 +238,23 @@ type Booking = ReturnType<typeof useVehicleBooking>;
 function Frame({ step, title, body, action }: { step: Step; title: string; body: string; action?: { label: string; onClick: () => void } }) {
   return (
     <>
-      <StepProgress step={step} />
-      <div className="mt-10">
+      <div data-step={step}>
         <StepNotice title={title} body={body} action={action} />
       </div>
     </>
   );
 }
 
-function SummaryRow({ label, value, onChange }: { label: string; value: string; onChange: () => void }) {
+function SummaryRow({ label, value, onChange }: { label: string; value: string; onChange?: () => void }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <span className="w-14 shrink-0 text-[12px] font-medium text-pv-muted-fg">{label}</span>
-      <span className="min-w-0 flex-1 text-[14px] font-medium text-pv-fg">{value}</span>
-      <button type="button" onClick={onChange} className="shrink-0 cursor-pointer rounded-full px-2 py-1 text-[13px] font-semibold text-pv-link hover:underline">
-        Change
-      </button>
+    <div className="flex items-baseline gap-3 py-3">
+      <span className="w-14 shrink-0 text-[13px] text-pv-muted-fg">{label}</span>
+      <span className="min-w-0 flex-1 text-[14.5px] text-pv-fg">{value}</span>
+      {onChange ? (
+        <button type="button" onClick={onChange} className={cn(QUIET_LINK, "shrink-0 text-[13px] text-pv-primary hover:text-pv-primary-hover")}>
+          Change
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -258,15 +264,15 @@ function DetailsFields({ booking }: { booking: Booking }) {
   const signedIn = useCustomerAuthStore((s) => !!s.membership?.customer?.email);
   const errorFor = formProps.errorFor;
   return (
-    <section className="space-y-4">
-      <h2 className="text-[15px] font-semibold text-pv-fg">Who is driving</h2>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <section aria-label="Who is driving">
+      <div className="grid grid-cols-1 gap-6">
         <TextField
           id="customer-name"
           label="Full name"
           value={form.customerName}
           onChange={(value) => form.set("customerName", value)}
-          placeholder="As on your licence"
+          placeholder="Jordan Miller"
+          hint="As it is on your driving licence."
           autoComplete="name"
           required
           error={errorFor("customerName")}
@@ -285,24 +291,19 @@ function DetailsFields({ booking }: { booking: Booking }) {
           required
           error={errorFor("customerEmail")}
         />
-        <TextField
+        <PhoneField
           id="customer-phone"
-          label="Phone"
-          type="tel"
-          inputMode="tel"
+          label="Phone number"
           value={form.customerPhone}
           onChange={(value) => form.set("customerPhone", value)}
-          placeholder="+1 555 000 0000"
-          autoComplete="tel"
           required
           error={errorFor("customerPhone")}
         />
-        <NativeDateField
+        <BirthDateField
           id="driver-dob"
           label="Date of birth"
           value={form.driverDOB}
           onChange={(value) => form.set("driverDOB", value)}
-          autoComplete="bday"
           required
           hint={`Drivers must be at least ${rules.minimumAge}.`}
           error={errorFor("driverDOB")}
@@ -334,7 +335,7 @@ function PromoField({ booking }: { booking: Booking }) {
     return (
       <div className="space-y-2">
         {applied}
-        <button type="button" onClick={() => setOpen(true)} className="cursor-pointer text-[13px] font-semibold text-pv-link hover:underline">
+        <button type="button" onClick={() => setOpen(true)} className={cn(QUIET_LINK, "text-[13.5px] text-pv-primary hover:text-pv-primary-hover")}>
           Have a promo code?
         </button>
       </div>
@@ -343,7 +344,7 @@ function PromoField({ booking }: { booking: Booking }) {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-start gap-2">
+      <div className="flex items-end gap-3">
         <Input
           id="promo-code"
           value={form.promoCode}
@@ -359,7 +360,7 @@ function PromoField({ booking }: { booking: Booking }) {
             event.preventDefault();
             void promo.apply(form.promoCode);
           }}
-          className={cn(FIELD_INPUT_CLASS, "min-w-0 flex-1 uppercase placeholder:normal-case")}
+          className={cn(FLOW_INPUT, "min-w-0 flex-1 uppercase placeholder:normal-case")}
         />
         {promo.promo ? (
           <button
@@ -368,7 +369,7 @@ function PromoField({ booking }: { booking: Booking }) {
               promo.clear();
               form.set("promoCode", "");
             }}
-            className="h-11 shrink-0 cursor-pointer rounded-full bg-pv-muted px-5 text-[14px] font-semibold text-pv-fg hover:bg-pv-tint"
+            className="h-10 shrink-0 cursor-pointer rounded-full px-4 text-[14px] font-medium text-pv-muted-fg ring-1 ring-pv-fg/15 hover:text-pv-fg"
           >
             Clear
           </button>
@@ -377,7 +378,7 @@ function PromoField({ booking }: { booking: Booking }) {
             type="button"
             disabled={promo.isValidating || form.promoCode.trim() === ""}
             onClick={() => void promo.apply(form.promoCode)}
-            className="inline-flex h-11 min-w-[88px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-pv-muted px-5 text-[14px] font-semibold text-pv-fg hover:bg-pv-tint disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 min-w-[84px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-pv-primary px-5 text-[14px] font-semibold text-pv-primary-fg hover:bg-pv-primary-hover disabled:cursor-not-allowed disabled:bg-pv-primary/25"
           >
             {promo.isValidating ? <Loader2 className="size-4 animate-spin" aria-label="Checking" /> : "Apply"}
           </button>
@@ -407,7 +408,7 @@ function ExtraRow({
     <div
       className={cn(
         "flex items-center gap-3 rounded-2xl border p-3.5 transition-colors duration-200 motion-reduce:transition-none",
-        added ? "border-pv-primary bg-pv-tint" : "border-pv-border bg-pv-card",
+        added ? "border-pv-primary bg-pv-primary/[0.05]" : "border-pv-fg/[0.09] bg-pv-card/70",
         soldOut && "opacity-60",
       )}
     >

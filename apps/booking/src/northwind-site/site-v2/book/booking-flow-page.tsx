@@ -7,11 +7,10 @@ import { Skeleton } from "@nw/components/ui/skeleton";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
 import { useBookingStore, useHydrateBookingStore } from "@nw/lib/stores/booking-store";
 import { cn } from "@nw/lib/utils";
-import { SITE_CONTAINER } from "@nw/site-v2/kit";
 
 import { CarList, carsForPlace } from "./steps/car-list";
 import { CheckoutSteps } from "./steps/checkout-steps";
-import { STEP_ORDER, StepBar, StepHeading, StepNotice, StepProgress, type Step } from "./steps/step-shell";
+import { FLOW_COLUMN, FlowFrame, QUIET_LINK, STEP_ORDER, StepActions, StepHeading, StepNotice, type Step } from "./steps/step-shell";
 import { WhenStep } from "./steps/when-step";
 import { WhereStep, currentMode, deliveryLegsFor, describeWhere, useWhereSetup, whereComplete } from "./steps/where-step";
 import { prettyDate } from "./trip-calendar";
@@ -114,73 +113,26 @@ export function BookingFlowPage({ presetVehicleId }: { presetVehicleId?: string 
 
   if (!flow.restored || !hydrated) return <BookingFlowSkeleton />;
 
-  return (
-    <div className={cn(SITE_CONTAINER, "pt-6 sm:pt-10")}>
-      {step === "extras" || step === "pay" ? (
-        store.vehicleId ? (
+  if (step === "extras" || step === "pay") {
+    return (
+      <FlowFrame step={step}>
+        {store.vehicleId ? (
           <CheckoutSteps vehicleId={store.vehicleId} step={step} go={go} where={whereLine} />
         ) : (
-          <>
-            <StepProgress step={step} />
-            <div className="mt-10">
-              <StepNotice title="Choose a car first" body="Pick your car, then add extras and pay." action={{ label: "Choose a car", onClick: () => go("car") }} />
-            </div>
-          </>
-        )
-      ) : (
-        <>
-          <StepProgress step={step} />
-          <div key={step} className="qb-screen">
-            {step === "when" ? (
-              <>
-                <StepHeading title="When do you need it?" lead="Pick the day and time you collect the car, and when you bring it back." />
-                <WhenStep flow={flow} />
-              </>
-            ) : step === "where" ? (
-              <>
-                <StepHeading title="Where do you want it?" lead="Tell us where you will collect the car." />
-                {where.loading ? (
-                  <Skeleton className="mx-auto mt-10 h-40 w-full max-w-xl rounded-2xl bg-pv-muted" />
-                ) : (
-                  <WhereStep setup={where} />
-                )}
-              </>
-            ) : (
-              <>
-                <StepHeading title="Choose your car" lead={`Free from ${prettyDate(flow.trip.pickupDate)} to ${prettyDate(flow.trip.dropoffDate)}, priced for the whole trip.`} />
-                {flow.tripValid && presetVehicleId && !flow.carsLoading && !cars.some((c) => c.vehicle.id === presetVehicleId) ? (
-                  <p role="status" className="mx-auto mt-6 max-w-xl rounded-xl bg-pv-tint px-4 py-2.5 text-center text-[13px] text-pv-fg">
-                    {flow.bookedCars.find((v) => v.id === presetVehicleId)?.name ?? "The car you chose"} isn&apos;t free on these dates. Change
-                    the dates, or pick another car below.
-                  </p>
-                ) : null}
-                {flow.tripValid ? (
-                  <CarList
-                    cars={cars}
-                    loading={flow.carsLoading}
-                    error={flow.carsError}
-                    chosenId={chosen?.vehicle.id ?? null}
-                    onChoose={(id) => flow.chooseCar(id)}
-                    onChangeDates={() => go("when")}
-                    onChangePlace={() => go("where")}
-                    hiddenAt={
-                      cars.length === 0 && flow.results.length > 0
-                        ? (where.pickupLocations.find((l) => l.id === store.pickupLocationId)?.name ?? "this pickup point")
-                        : null
-                    }
-                    pickupLocations={where.pickupLocations}
-                  />
-                ) : (
-                  <div className="mt-8">
-                    <StepNotice title="Choose your dates first" body="Pick when you need the car, then choose it." action={{ label: "Choose dates", onClick: () => go("when") }} />
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+          <StepNotice title="Choose a car first" body="Pick your car, then add extras and pay." action={{ label: "Choose a car", onClick: () => go("car") }} />
+        )}
+      </FlowFrame>
+    );
+  }
 
-          {step === "when" ? (
-            <StepBar
+  return (
+    <FlowFrame step={step}>
+      <div key={step} className="qb-screen">
+        {step === "when" ? (
+          <>
+            <StepHeading title="When do you need it?" lead="Pick the day and time you collect the car, and when you bring it back." />
+            <WhenStep flow={flow} />
+            <StepActions
               summary={flow.tripValid ? tripLine : null}
               action={{
                 label: "Continue",
@@ -191,58 +143,103 @@ export function BookingFlowPage({ presetVehicleId }: { presetVehicleId?: string 
                 },
               }}
             />
-          ) : step === "where" ? (
-            <StepBar
+          </>
+        ) : step === "where" ? (
+          <>
+            <StepHeading title="Where do you want it?" lead="Tell us where you will collect the car." />
+            {where.loading ? (
+              <div className={cn(FLOW_COLUMN, "mt-10 space-y-3")}>
+                <Skeleton className="h-16 w-full rounded-2xl bg-pv-fg/[0.06]" />
+                <Skeleton className="h-16 w-full rounded-2xl bg-pv-fg/[0.06]" />
+              </div>
+            ) : (
+              <WhereStep setup={where} />
+            )}
+            <StepActions
               onBack={() => go("when")}
               summary={tripLine}
               action={{ label: "Continue", disabled: where.loading || !whereComplete(where, store), onClick: () => go("car") }}
             />
-          ) : (
-            <StepBar
-              onBack={() => go("where")}
-              summary={
-                chosen ? (
-                  <>
-                    <span className="block truncate font-semibold text-pv-fg">{chosen.fleet.name}</span>
-                    <span className="block truncate">{formatCurrency(chosen.quote.grandTotal)} for the trip</span>
-                  </>
-                ) : (
-                  (whereLine ?? tripLine)
-                )
-              }
-              action={{
-                label: "Continue",
-                disabled: !chosen || !flow.tripValid,
-                onClick: () => {
-                  if (!chosen) return;
-                  saveTrip();
-                  useBookingStore.getState().startVehicle(chosen.vehicle.id);
-                  go("extras");
-                },
-              }}
-            />
-          )}
-        </>
-      )}
-    </div>
+          </>
+        ) : (
+          <>
+            <StepHeading title="Choose your car" lead={`Free from ${prettyDate(flow.trip.pickupDate)} to ${prettyDate(flow.trip.dropoffDate)}, priced for the whole trip.`} />
+            {flow.tripValid && presetVehicleId && !flow.carsLoading && !cars.some((c) => c.vehicle.id === presetVehicleId) ? (
+              <p role="status" className="mx-auto mt-6 max-w-xl text-center text-[13px] leading-relaxed text-pv-primary">
+                {flow.bookedCars.find((v) => v.id === presetVehicleId)?.name ?? "The car you chose"} isn&apos;t free on these dates. Change
+                the dates, or pick another car below.
+              </p>
+            ) : null}
+            {flow.tripValid ? (
+              <CarList
+                cars={cars}
+                loading={flow.carsLoading}
+                error={flow.carsError}
+                chosenId={chosen?.vehicle.id ?? null}
+                onChoose={(id) => flow.chooseCar(id)}
+                onChangeDates={() => go("when")}
+                onChangePlace={() => go("where")}
+                hiddenAt={
+                  cars.length === 0 && flow.results.length > 0
+                    ? (where.pickupLocations.find((l) => l.id === store.pickupLocationId)?.name ?? "this pickup point")
+                    : null
+                }
+                pickupLocations={where.pickupLocations}
+              />
+            ) : (
+              <div className="mt-9">
+                <StepNotice title="Choose your dates first" body="Pick when you need the car, then choose it." action={{ label: "Choose dates", onClick: () => go("when") }} />
+              </div>
+            )}
+            {cars.length > 0 || flow.carsLoading ? (
+              <StepActions
+                onBack={() => go("where")}
+                summary={
+                  chosen ? (
+                    <>
+                      <span className="font-semibold text-pv-fg">{chosen.fleet.name}</span>, {formatCurrency(chosen.quote.grandTotal)} for the trip
+                    </>
+                  ) : (
+                    "Tap a car to choose it."
+                  )
+                }
+                action={{
+                  label: "Continue",
+                  disabled: !chosen || !flow.tripValid,
+                  onClick: () => {
+                    if (!chosen) return;
+                    saveTrip();
+                    useBookingStore.getState().startVehicle(chosen.vehicle.id);
+                    go("extras");
+                  },
+                }}
+              />
+            ) : (
+              <div className="mt-4 flex justify-center">
+                <button type="button" onClick={() => go("where")} className={cn(QUIET_LINK, "px-2 py-1")}>
+                  Back
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </FlowFrame>
   );
 }
 
 /** The page while it loads, shaped like the first screen so nothing jumps. */
 export function BookingFlowSkeleton() {
-  const bar = "bg-pv-muted";
+  const bar = "bg-pv-fg/[0.06]";
   return (
-    <div className={cn(SITE_CONTAINER, "pt-6 sm:pt-10")} aria-busy aria-label="Loading">
-      <Skeleton className={cn("mx-auto h-1 w-[240px] rounded-full", bar)} />
-      <div className="mx-auto mt-7 flex max-w-2xl flex-col items-center sm:mt-10">
-        <Skeleton className={cn("h-10 w-3/4 max-w-[420px] rounded-xl", bar)} />
-        <Skeleton className={cn("mt-3.5 h-4 w-full max-w-[420px]", bar)} />
+    <div className="flex min-h-dvh flex-col items-center justify-center px-5" aria-busy aria-label="Loading">
+      <Skeleton className={cn("h-11 w-3/4 max-w-[460px] rounded-xl", bar)} />
+      <Skeleton className={cn("mt-4 h-4 w-full max-w-[380px]", bar)} />
+      <div className="mt-10 w-full max-w-[32rem] space-y-7">
+        <Skeleton className={cn("h-12 w-full rounded-lg", bar)} />
+        <Skeleton className={cn("h-12 w-full rounded-lg", bar)} />
       </div>
-      <div className="mx-auto mt-8 w-full max-w-xl space-y-4 sm:mt-10">
-        <Skeleton className={cn("h-[124px] w-full rounded-2xl", bar)} />
-        <Skeleton className={cn("h-[124px] w-full rounded-2xl", bar)} />
-      </div>
-      <div aria-hidden className="h-24" />
+      <Skeleton className={cn("mt-9 h-12 w-full max-w-[28rem] rounded-full", bar)} />
     </div>
   );
 }

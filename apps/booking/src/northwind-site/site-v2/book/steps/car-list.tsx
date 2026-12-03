@@ -40,23 +40,23 @@ export function CarList({
 }) {
   if (loading) {
     return (
-      <div className="mx-auto mt-8 grid w-full max-w-4xl gap-4 sm:mt-10 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mx-auto mt-9 grid w-full max-w-4xl gap-4 sm:mt-10 sm:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2].map((n) => (
-          <Skeleton key={n} className="h-[260px] w-full rounded-2xl bg-pv-muted" />
+          <Skeleton key={n} className="h-[260px] w-full rounded-2xl bg-pv-fg/[0.06]" />
         ))}
       </div>
     );
   }
   if (error) {
     return (
-      <div className="mt-8">
+      <div className="mt-9">
         <StepNotice title="We couldn't load the cars" body="Please try again in a moment." />
       </div>
     );
   }
   if (cars.length === 0 && hiddenAt) {
     return (
-      <div className="mt-8">
+      <div className="mt-9">
         <StepNotice
           title={`Nothing at ${hiddenAt} then`}
           body="Other places have cars free on these dates."
@@ -67,7 +67,7 @@ export function CarList({
   }
   if (cars.length === 0) {
     return (
-      <div className="mt-8">
+      <div className="mt-9">
         <StepNotice title="Nothing is free then" body="Try moving your trip by a day or two." action={{ label: "Change dates", onClick: onChangeDates }} />
       </div>
     );
@@ -75,7 +75,7 @@ export function CarList({
 
   return (
     // Centred, so one or two cars do not sit off to the left.
-    <ul className="mx-auto mt-8 flex w-full max-w-4xl flex-wrap justify-center gap-4 sm:mt-10">
+    <ul className="mx-auto mt-9 flex w-full max-w-4xl flex-wrap justify-center gap-4 sm:mt-10">
       {cars.map((car, i) => (
         <li key={car.vehicle.id} className="qb-rise-in w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)]" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
           <CarOption
@@ -102,11 +102,11 @@ function CarOption({ car, selected, onChoose, location }: { car: PricedCar; sele
       aria-pressed={selected}
       onClick={onChoose}
       className={cn(
-        "group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl border-2 bg-pv-card text-left outline-none transition-colors duration-200 focus-visible:ring-4 focus-visible:ring-pv-primary/20 motion-reduce:transition-none",
-        selected ? "border-pv-primary" : "border-pv-border hover:border-pv-primary/40",
+        "group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl border bg-pv-card/80 text-left outline-none transition-[border-color,box-shadow,background-color] duration-200 focus-visible:ring-[3px] focus-visible:ring-pv-primary/25 motion-reduce:transition-none",
+        selected ? "border-pv-primary bg-pv-card shadow-[0_0_0_1px_var(--pv-primary)]" : "border-pv-fg/[0.09] hover:border-pv-primary/40 hover:bg-pv-card",
       )}
     >
-      <span className="relative block aspect-[16/10] overflow-hidden bg-pv-tint/60">
+      <span className="relative block aspect-[16/10] overflow-hidden bg-pv-tint/40">
         {v.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- operator-supplied hosts
           <img src={v.photoUrl} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
@@ -130,7 +130,7 @@ function CarOption({ car, selected, onChoose, location }: { car: PricedCar; sele
       </span>
 
       <span className="flex flex-1 flex-col p-4">
-        <span className="block truncate text-[16px] font-bold tracking-[-0.02em] text-pv-fg">{v.name}</span>
+        <span className="block truncate text-[16px] font-semibold tracking-[-0.015em] text-pv-fg">{v.name}</span>
         {meta !== "" ? <span className="mt-0.5 block truncate text-[13px] text-pv-muted-fg">{meta}</span> : null}
         {location ? (
           <span className="mt-1.5 inline-flex items-center gap-1 text-[12px] text-pv-muted-fg">
@@ -139,7 +139,7 @@ function CarOption({ car, selected, onChoose, location }: { car: PricedCar; sele
           </span>
         ) : null}
         <span className="mt-auto flex items-baseline justify-between gap-3 pt-3">
-          <span className="text-[20px] font-extrabold tabular-nums tracking-[-0.02em] text-pv-fg">{formatCurrency(quote.grandTotal)}</span>
+          <span className="text-[20px] font-semibold tabular-nums tracking-[-0.02em] text-pv-fg">{formatCurrency(quote.grandTotal)}</span>
           <span className="text-[12px] text-pv-muted-fg">
             for {days} {days === 1 ? "day" : "days"}
           </span>

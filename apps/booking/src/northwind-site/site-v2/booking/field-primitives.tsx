@@ -320,7 +320,7 @@ export function NativeDateField({
  * The calendar's day button on the v2 tokens: the chosen day is a solid accent
  * square, today is tinted, unavailable days are struck through and faded.
  */
-function PvDayButton({
+export function PvDayButton({
   className,
   day,
   modifiers,

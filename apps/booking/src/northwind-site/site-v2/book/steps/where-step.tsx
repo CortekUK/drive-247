@@ -6,7 +6,6 @@ import { MapPin } from "lucide-react-nw";
 import { carPickupArrangement } from "@nw/components/booking/car-pickup-arrangement";
 import { describeLocationOption, fixedReturnSecondary, requiredLegs } from "@nw/components/booking/booking-form-logic";
 import { deriveBookingRules, resolveDeliveryModes, type BookingRules, type DeliveryModeAvailability } from "@nw/components/booking/booking-rules";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@nw/components/ui/select";
 import { useTenant } from "@nw/contexts/TenantContext";
 import { usePickupLocations } from "@nw/hooks/use-pickup-locations";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
@@ -15,17 +14,8 @@ import { useBookingStore, type BookingFormState, type DeliveryOption } from "@nw
 import { cn } from "@nw/lib/utils";
 import type { QuoteDeliverySelection } from "@nw/lib/quote/types";
 import type { PickupLocation, Vehicle } from "@nw/lib/vehicles/types";
-import {
-  CheckboxRow,
-  FIELD_TRIGGER_CLASS,
-  FieldLabel,
-  ModeCard,
-  Pill,
-  SELECT_CONTENT,
-  SELECT_ITEM_CLASS,
-  TextField,
-} from "@nw/site-v2/booking/field-primitives";
-import { ICON_TILE } from "@nw/site-v2/kit";
+
+import { CheckboxRow, ModeCard, Pill, SelectField, TextField } from "./flow-fields";
 
 /**
  * Screen 2: where. How the customer gets the car (collect from us, a pickup
@@ -137,7 +127,7 @@ export function WhereStep({ setup }: { setup: WhereSetup }) {
   }, [tenant, formatCurrency]);
 
   return (
-    <div className="mx-auto mt-8 w-full max-w-xl space-y-5 sm:mt-10">
+    <div className="mx-auto mt-9 w-full max-w-[30rem] space-y-6 sm:mt-10">
       {modes.showChooser ? (
         <div role="radiogroup" aria-label="How you get the car" className="grid grid-cols-1 gap-3">
           {modes.fixed ? (
@@ -170,13 +160,11 @@ export function WhereStep({ setup }: { setup: WhereSetup }) {
       ) : null}
 
       {mode === "fixed" && rules.fixedPickupAddress && !modes.showChooser ? (
-        <div className="flex items-start gap-3 rounded-2xl border border-pv-border bg-pv-card p-4">
-          <span aria-hidden className={ICON_TILE}>
-            <MapPin strokeWidth={1.75} className="size-4" />
-          </span>
+        <div className="flex items-start gap-3 border-b border-pv-fg/15 pb-3">
+          <MapPin aria-hidden strokeWidth={1.75} className="mt-0.5 size-4 shrink-0 text-pv-primary" />
           <div className="min-w-0">
-            <p className="text-[12px] font-medium text-pv-muted-fg">Collect from and return to</p>
-            <p className="mt-0.5 text-[15px] font-semibold text-pv-fg">{rules.fixedPickupAddress}</p>
+            <p className="text-[13px] font-medium text-pv-muted-fg">Collect from and return to</p>
+            <p className="mt-1 text-[17px] text-pv-fg sm:text-[18px]">{rules.fixedPickupAddress}</p>
             {fixedReturnSecondary(rules) ? <p className="mt-1 text-[12px] text-pv-muted-fg">Return to {fixedReturnSecondary(rules)}</p> : null}
           </div>
         </div>
@@ -268,30 +256,22 @@ function LocationSelect({
   formatCurrency: (amount: number) => string;
 }) {
   if (locations.length === 0) {
-    return <p className="rounded-xl bg-pv-muted px-4 py-3 text-[13px] text-pv-muted-fg">No locations are open for this right now.</p>;
+    return <p className="text-center text-[13px] text-pv-muted-fg">No locations are open for this right now.</p>;
   }
   return (
-    <div className="space-y-1.5">
-      <FieldLabel htmlFor={id} required>
-        {label}
-      </FieldLabel>
-      <Select value={value ?? undefined} onValueChange={onChange}>
-        <SelectTrigger id={id} aria-required className={FIELD_TRIGGER_CLASS}>
-          <SelectValue placeholder="Choose a location" />
-        </SelectTrigger>
-        <SelectContent className={cn(SELECT_CONTENT)}>
-          {locations.map((location) => (
-            <SelectItem key={location.id} value={location.id} className={SELECT_ITEM_CLASS}>
-              {describeLocationOption(location, formatCurrency)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+    <SelectField
+      id={id}
+      label={label}
+      required
+      value={value}
+      onChange={onChange}
+      placeholder="Choose a location"
+      options={locations.map((location) => ({ value: location.id, label: describeLocationOption(location, formatCurrency) }))}
+    />
   );
 }
 
-/** One short line for the bottom bar: where the car is collected. */
+/** One short line for the summary: where the car is collected. */
 export function describeWhere(setup: WhereSetup, s: BookingFormState): string | null {
   const mode = currentMode(s.deliveryOption, setup.modes);
   if (mode === "location") return setup.pickupLocations.find((l) => l.id === s.pickupLocationId)?.name ?? null;
