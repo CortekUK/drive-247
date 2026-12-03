@@ -1,9 +1,9 @@
 "use client";
 
-import { CalendarDays } from "lucide-react-nw";
+import { CalendarDays, Clock } from "lucide-react-nw";
 import * as React from "react";
 
-import { formatIsoDateLabel, localDateToIso, resolveDatePickerState } from "@nw/components/booking/time-utils";
+import { formatClockLabel, formatIsoDateLabel, localDateToIso, resolveDatePickerState } from "@nw/components/booking/time-utils";
 import { Calendar } from "@nw/components/ui/calendar";
 import { Input } from "@nw/components/ui/input";
 import { Label } from "@nw/components/ui/label";
@@ -353,7 +353,7 @@ export function PhoneField({
             onChange(composePhone(picked, number));
           }}
         >
-          <SelectTrigger aria-label="Country code" className={cn(FIELD_TRIGGER_CLASS, "w-[6.5rem] shrink-0")}>
+          <SelectTrigger aria-label="Country code" className={cn(FIELD_TRIGGER_CLASS, "w-[5.75rem] shrink-0")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent className={cn(SELECT_CONTENT, "max-h-72")}>
@@ -384,7 +384,7 @@ export function PhoneField({
 
 /* ─────────────────────────── date of birth ─────────────────────────── */
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
@@ -442,7 +442,7 @@ export function BirthDateField({
       <FieldLabel htmlFor={id} required={required}>
         {label}
       </FieldLabel>
-      <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
+      <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)_minmax(0,1.1fr)] gap-2.5">
         <SelectField
           id={id}
           ariaLabel="Birth month"
@@ -543,5 +543,164 @@ export function Pill({ children, tone = "neutral" }: { children: React.ReactNode
     >
       {children}
     </span>
+  );
+}
+
+/* ─────────────────────────────── time ─────────────────────────────── */
+
+const PARTS_OF_DAY = [
+  { name: "Morning", from: 0, to: 12 },
+  { name: "Afternoon", from: 12, to: 17 },
+  { name: "Evening", from: 17, to: 24 },
+] as const;
+
+const hourOf = (slot: string) => Number(slot.slice(0, 2));
+const minuteOf = (slot: string) => slot.slice(3, 5);
+
+function hourLabel(hour: number): string {
+  const h = hour % 12 === 0 ? 12 : hour % 12;
+  return `${h} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+/**
+ * A time in two taps instead of a long list: the hour from a small grid
+ * grouped by part of the day, then the minutes from one row. Times the rules
+ * do not allow are greyed out. `slots` are "HH:MM".
+ */
+export function TimePicker({
+  id,
+  label,
+  value,
+  slots,
+  isOpen,
+  onChange,
+  className,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  slots: readonly string[];
+  isOpen: (slot: string) => boolean;
+  onChange: (slot: string) => void;
+  className?: string;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [hour, setHour] = React.useState<number | null>(value ? hourOf(value) : null);
+  React.useEffect(() => {
+    if (value) setHour(hourOf(value));
+  }, [value]);
+
+  const byHour = React.useMemo(() => {
+    const map = new Map<number, string[]>();
+    for (const slot of slots) {
+      const h = hourOf(slot);
+      map.set(h, [...(map.get(h) ?? []), slot]);
+    }
+    return map;
+  }, [slots]);
+  const minutes = React.useMemo(() => [...new Set(slots.map(minuteOf))].sort(), [slots]);
+  const hourOpen = (h: number) => (byHour.get(h) ?? []).some(isOpen);
+
+  const pickHour = (h: number) => {
+    setHour(h);
+    const keep = value ? `${String(h).padStart(2, "0")}:${minuteOf(value)}` : null;
+    const next = keep && byHour.get(h)?.includes(keep) && isOpen(keep) ? keep : (byHour.get(h) ?? []).find(isOpen);
+    if (next) onChange(next);
+  };
+
+  return (
+    <div className={className}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            id={id}
+            type="button"
+            className={cn(
+              FLOW_INPUT,
+              "flex cursor-pointer items-center justify-between gap-2 text-left",
+              open && "border-pv-primary shadow-[inset_0_-1px_0_0_var(--pv-primary)]",
+              value ? "text-pv-fg" : "text-pv-fg/30",
+            )}
+          >
+            <span className="truncate">{value ? formatClockLabel(value) : "Choose a time"}</span>
+            <Clock aria-hidden className="size-4 shrink-0 text-pv-muted-fg" strokeWidth={1.75} />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          collisionPadding={12}
+          className="w-[19.5rem] max-w-[calc(100vw-1.5rem)] rounded-2xl border-pv-border bg-pv-card p-4 text-pv-fg shadow-lg"
+        >
+          <div className="space-y-3">
+            {PARTS_OF_DAY.map((part) => {
+              const hours = [...byHour.keys()].filter((h) => h >= part.from && h < part.to).sort((a, b) => a - b);
+              if (hours.length === 0) return null;
+              return (
+                <div key={part.name}>
+                  <p className="mb-1.5 text-[12px] font-medium text-pv-muted-fg">{part.name}</p>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {hours.map((h) => {
+                      const can = hourOpen(h);
+                      const on = hour === h;
+                      return (
+                        <button
+                          key={h}
+                          type="button"
+                          disabled={!can}
+                          aria-pressed={on}
+                          onClick={() => pickHour(h)}
+                          className={cn(
+                            "h-9 cursor-pointer rounded-lg text-[13px] font-medium tabular-nums transition-colors duration-150 motion-reduce:transition-none",
+                            "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/25",
+                            on ? "bg-pv-primary text-pv-primary-fg" : "bg-pv-fg/[0.04] text-pv-fg hover:bg-pv-primary/10",
+                            "disabled:cursor-not-allowed disabled:bg-transparent disabled:text-pv-fg/25 disabled:line-through",
+                          )}
+                        >
+                          {hourLabel(h)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {minutes.length > 1 ? (
+            <div className="mt-4 border-t border-pv-fg/[0.08] pt-3">
+              <p className="mb-1.5 text-[12px] font-medium text-pv-muted-fg">Minutes</p>
+              <div className="grid grid-cols-4 gap-1.5">
+                {minutes.map((m) => {
+                  const slot = hour === null ? null : `${String(hour).padStart(2, "0")}:${m}`;
+                  const can = slot !== null && (byHour.get(hour!) ?? []).includes(slot) && isOpen(slot);
+                  const on = value !== "" && slot === value;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      disabled={!can}
+                      aria-pressed={on}
+                      onClick={() => {
+                        if (!slot) return;
+                        onChange(slot);
+                        setOpen(false);
+                      }}
+                      className={cn(
+                        "h-9 cursor-pointer rounded-lg text-[13px] font-medium tabular-nums transition-colors duration-150 motion-reduce:transition-none",
+                        "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/25",
+                        on ? "bg-pv-primary text-pv-primary-fg" : "bg-pv-fg/[0.04] text-pv-fg hover:bg-pv-primary/10",
+                        "disabled:cursor-not-allowed disabled:bg-transparent disabled:text-pv-fg/25",
+                      )}
+                    >
+                      :{m}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </PopoverContent>
+      </Popover>
+    </div>
   );
 }

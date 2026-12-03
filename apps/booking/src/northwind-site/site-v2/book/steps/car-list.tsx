@@ -1,27 +1,35 @@
 "use client";
 
-import { Check, MapPin } from "lucide-react-nw";
+import { useMemo, useState } from "react";
+import { Check } from "lucide-react-nw";
 
 import { Skeleton } from "@nw/components/ui/skeleton";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
 import { cn } from "@nw/lib/utils";
 import type { PickupLocation } from "@nw/lib/vehicles/types";
-import { CarFloor, IllustratedCar } from "@nw/site-v2/illustrations/home-scenes";
+import { IllustratedCar } from "@nw/site-v2/illustrations/home-scenes";
 
 import type { PricedCar } from "../use-booking-flow";
-import { StepNotice } from "./step-shell";
+import { PRIMARY_BUTTON, QUIET_LINK, StepNotice } from "./step-shell";
+
+/** Category chips show once the list is longer than this, across more than one category. */
+const CHIPS_FROM = 6;
 
 /**
- * Screen 3: the car. Only the cars free for the whole trip, cheapest first,
- * each with its total for the trip. A photo, a name and a price: no search,
- * filters or counts.
+ * Screen 3: the car, as a showroom that never scrolls the page. On a laptop
+ * the cars free for the trip are a slim list on the left that scrolls inside
+ * its own box, and the chosen one stands large on the right with its price
+ * and the way on. On a phone the list scrolls in its box with the chosen car
+ * and Continue under it. A long list gets category chips on top.
  */
 export function CarList({
   cars,
   loading,
   error,
-  chosenId,
+  chosen,
   onChoose,
+  onContinue,
+  onBack,
   onChangeDates,
   onChangePlace,
   hiddenAt,
@@ -30,20 +38,36 @@ export function CarList({
   cars: readonly PricedCar[];
   loading: boolean;
   error: boolean;
-  chosenId: string | null;
+  chosen: PricedCar | null;
   onChoose: (id: string) => void;
+  onContinue: () => void;
+  onBack: () => void;
   onChangeDates: () => void;
   onChangePlace: () => void;
   /** Set when cars are free on these dates, but none at the pickup point chosen. */
   hiddenAt: string | null;
   pickupLocations: readonly PickupLocation[];
 }) {
+  const { formatCurrency } = useTenantBranding();
+  const [category, setCategory] = useState<string | null>(null);
+  const categories = useMemo(() => {
+    const seen = new Set<string>();
+    for (const car of cars) if (car.fleet.categoryLabel) seen.add(car.fleet.categoryLabel);
+    return [...seen];
+  }, [cars]);
+  const showChips = cars.length > CHIPS_FROM && categories.length > 1;
+  const shown = showChips && category ? cars.filter((car) => car.fleet.categoryLabel === category) : cars;
+  const locationOf = (car: PricedCar) => pickupLocations.find((l) => l.id === car.vehicle.pickupLocationId)?.name ?? null;
+
   if (loading) {
     return (
-      <div className="mx-auto mt-9 grid w-full max-w-4xl gap-4 sm:mt-10 sm:grid-cols-2 lg:grid-cols-3">
-        {[0, 1, 2].map((n) => (
-          <Skeleton key={n} className="h-[260px] w-full rounded-2xl bg-pv-fg/[0.06]" />
-        ))}
+      <div className={cn(SHOWROOM, "mt-9")} aria-busy aria-label="Loading cars">
+        <div className="space-y-2">
+          {[0, 1, 2, 3, 4].map((n) => (
+            <Skeleton key={n} className="h-[68px] w-full rounded-2xl bg-pv-fg/[0.06]" />
+          ))}
+        </div>
+        <Skeleton className="hidden aspect-[16/10] w-full rounded-3xl bg-pv-fg/[0.06] lg:block" />
       </div>
     );
   }
@@ -73,77 +97,146 @@ export function CarList({
     );
   }
 
+  const days = chosen?.quote.rentalDays ?? 0;
+  const forDays = `for ${days} ${days === 1 ? "day" : "days"}`;
+
   return (
-    // Centred, so one or two cars do not sit off to the left.
-    <ul className="mx-auto mt-9 flex w-full max-w-4xl flex-wrap justify-center gap-4 sm:mt-10">
-      {cars.map((car, i) => (
-        <li key={car.vehicle.id} className="qb-rise-in w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)]" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
-          <CarOption
-            car={car}
-            selected={chosenId === car.vehicle.id}
-            onChoose={() => onChoose(car.vehicle.id)}
-            location={pickupLocations.find((l) => l.id === car.vehicle.pickupLocationId)?.name ?? null}
-          />
-        </li>
-      ))}
-    </ul>
+    <div className={cn(SHOWROOM, "mt-8 sm:mt-9")}>
+      {/* The list: its own scroll box, so the page itself stays still. */}
+      <div className="flex min-h-0 min-w-0 flex-col">
+        {showChips ? (
+          <div role="group" aria-label="Show cars by type" className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+            {[null, ...categories].map((value) => (
+              <button
+                key={value ?? "all"}
+                type="button"
+                aria-pressed={category === value}
+                onClick={() => setCategory(value)}
+                className={cn(
+                  "h-9 shrink-0 cursor-pointer rounded-full border px-4 text-[13px] font-medium transition-colors duration-200 motion-reduce:transition-none",
+                  category === value
+                    ? "border-pv-primary bg-pv-primary/[0.06] text-pv-primary"
+                    : "border-pv-fg/[0.09] bg-pv-card/70 text-pv-fg hover:bg-pv-card",
+                )}
+              >
+                {value ?? "All"}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <ul
+          role="radiogroup"
+          aria-label="Cars free for your trip"
+          className={cn(
+            "-mx-1 space-y-2 overflow-y-auto overscroll-contain px-1 py-1",
+            showChips ? LIST_HEIGHT_WITH_CHIPS : LIST_HEIGHT,
+            "[mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem),transparent)] pb-10",
+          )}
+        >
+          {shown.map((car) => (
+            <li key={car.vehicle.id}>
+              <CarRow car={car} selected={chosen?.vehicle.id === car.vehicle.id} onChoose={() => onChoose(car.vehicle.id)} />
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* The chosen car. Large on a laptop; a short line on a phone. */}
+      <aside aria-live="polite" className="min-w-0">
+        {chosen ? (
+          <div key={chosen.vehicle.id} className="hidden lg:block">
+            <div className="relative aspect-[16/10] overflow-hidden rounded-3xl bg-pv-tint/50">
+              {chosen.fleet.photoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- operator-supplied hosts
+                <img src={chosen.fleet.photoUrl} alt={chosen.fleet.name} className="size-full object-cover animate-in fade-in-0 duration-300 motion-reduce:animate-none" />
+              ) : (
+                <span className="absolute inset-0 flex items-center justify-center">
+                  <IllustratedCar id={`nwsd${chosen.vehicle.id.replace(/[^a-zA-Z0-9]/g, "")}`} className="w-[80%]" />
+                </span>
+              )}
+            </div>
+            <div className="mt-5 flex items-start justify-between gap-6">
+              <div className="min-w-0">
+                <h2 className="truncate text-[24px] font-semibold tracking-[-0.025em] text-pv-fg">{chosen.fleet.name}</h2>
+                <p className="mt-1 text-[14px] text-pv-muted-fg">
+                  {[chosen.fleet.categoryLabel, chosen.fleet.year].filter(Boolean).join(", ")}
+                  {locationOf(chosen) ? `. Collected at ${locationOf(chosen)}` : ""}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-[24px] font-semibold tabular-nums tracking-[-0.025em] text-pv-fg">{formatCurrency(chosen.quote.grandTotal)}</p>
+                <p className="text-[13px] text-pv-muted-fg">{forDays}, all in</p>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {chosen ? (
+          <p className="mb-3 text-center text-[13px] text-pv-muted-fg lg:hidden">
+            <span className="font-semibold text-pv-fg">{chosen.fleet.name}</span>, {formatCurrency(chosen.quote.grandTotal)} {forDays}
+          </p>
+        ) : null}
+        <div className="mx-auto mt-0 w-full max-w-[28rem] lg:mx-0 lg:mt-6 lg:max-w-none">
+          <button type="button" disabled={!chosen} onClick={onContinue} className={PRIMARY_BUTTON}>
+            Continue
+          </button>
+          <div className="mt-3 flex justify-center">
+            <button type="button" onClick={onBack} className={cn(QUIET_LINK, "px-2 py-1")}>
+              Back
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
   );
 }
 
-function CarOption({ car, selected, onChoose, location }: { car: PricedCar; selected: boolean; onChoose: () => void; location: string | null }) {
+/** List on the left, chosen car on the right, from a laptop up. One column below. */
+const SHOWROOM =
+  "mx-auto grid w-full max-w-[28rem] grid-cols-1 gap-5 lg:max-w-[64rem] lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] lg:items-start lg:gap-12";
+/** The list's box fills what the window has left under the heading. */
+const LIST_HEIGHT = "h-[max(13rem,calc(100dvh-27rem))] lg:h-[max(18rem,calc(100dvh-22rem))]";
+const LIST_HEIGHT_WITH_CHIPS = "h-[max(11rem,calc(100dvh-30rem))] lg:h-[max(15rem,calc(100dvh-25rem))]";
+
+function CarRow({ car, selected, onChoose }: { car: PricedCar; selected: boolean; onChoose: () => void }) {
   const { formatCurrency } = useTenantBranding();
   const { fleet: v, quote } = car;
-  const meta = [v.categoryLabel, v.year].filter((part) => part != null && part !== "").join(" · ");
-  const days = quote.rentalDays;
+  const meta = [v.categoryLabel, v.year].filter((part) => part != null && part !== "").join(", ");
 
   return (
     <button
       type="button"
-      aria-pressed={selected}
+      role="radio"
+      aria-checked={selected}
       onClick={onChoose}
       className={cn(
-        "group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl border bg-pv-card/80 text-left outline-none transition-[border-color,box-shadow,background-color] duration-200 focus-visible:ring-[3px] focus-visible:ring-pv-primary/25 motion-reduce:transition-none",
-        selected ? "border-pv-primary bg-pv-card shadow-[0_0_0_1px_var(--pv-primary)]" : "border-pv-fg/[0.09] hover:border-pv-primary/40 hover:bg-pv-card",
+        "flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-2 pr-4 text-left outline-none transition-[border-color,box-shadow,background-color] duration-200 focus-visible:ring-[3px] focus-visible:ring-pv-primary/25 motion-reduce:transition-none",
+        selected ? "border-pv-primary bg-pv-primary/[0.05] shadow-[0_0_0_1px_var(--pv-primary)]" : "border-pv-fg/[0.09] bg-pv-card/70 hover:bg-pv-card",
       )}
     >
-      <span className="relative block aspect-[16/10] overflow-hidden bg-pv-tint/40">
+      <span className="relative block h-[50px] w-[76px] shrink-0 overflow-hidden rounded-xl bg-pv-tint/50">
         {v.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- operator-supplied hosts
           <img src={v.photoUrl} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
         ) : (
-          <>
-            <CarFloor className="absolute inset-x-0 bottom-0 h-[50%] w-full text-[#d6d4e6] dark:text-[#3f3f46]" />
-            <span className="absolute inset-0 flex items-end justify-center pb-[13%]">
-              <IllustratedCar id={`nwst${v.id.replace(/[^a-zA-Z0-9]/g, "")}`} className="w-[78%]" />
-            </span>
-          </>
+          <span className="absolute inset-0 flex items-center justify-center">
+            <IllustratedCar id={`nwst${v.id.replace(/[^a-zA-Z0-9]/g, "")}`} className="w-[84%]" />
+          </span>
         )}
-        <span
-          aria-hidden
-          className={cn(
-            "absolute right-3 top-3 grid size-7 place-items-center rounded-full transition-colors duration-200",
-            selected ? "bg-pv-primary text-pv-primary-fg" : "bg-pv-card/90 text-transparent ring-1 ring-pv-border",
-          )}
-        >
-          <Check className="size-3.5" strokeWidth={3} />
-        </span>
       </span>
-
-      <span className="flex flex-1 flex-col p-4">
-        <span className="block truncate text-[16px] font-semibold tracking-[-0.015em] text-pv-fg">{v.name}</span>
-        {meta !== "" ? <span className="mt-0.5 block truncate text-[13px] text-pv-muted-fg">{meta}</span> : null}
-        {location ? (
-          <span className="mt-1.5 inline-flex items-center gap-1 text-[12px] text-pv-muted-fg">
-            <MapPin aria-hidden className="size-3.5 shrink-0" />
-            <span className="truncate">Collected at {location}</span>
-          </span>
-        ) : null}
-        <span className="mt-auto flex items-baseline justify-between gap-3 pt-3">
-          <span className="text-[20px] font-semibold tabular-nums tracking-[-0.02em] text-pv-fg">{formatCurrency(quote.grandTotal)}</span>
-          <span className="text-[12px] text-pv-muted-fg">
-            for {days} {days === 1 ? "day" : "days"}
-          </span>
-        </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-semibold tracking-[-0.01em] text-pv-fg">{v.name}</span>
+        {meta !== "" ? <span className="mt-0.5 block truncate text-[12.5px] text-pv-muted-fg">{meta}</span> : null}
+      </span>
+      <span className="shrink-0 text-[15px] font-semibold tabular-nums tracking-[-0.02em] text-pv-fg">{formatCurrency(quote.grandTotal)}</span>
+      <span
+        aria-hidden
+        className={cn(
+          "grid size-5 shrink-0 place-items-center rounded-full border transition-colors duration-200",
+          selected ? "border-pv-primary bg-pv-primary text-pv-primary-fg" : "border-pv-fg/20 text-transparent",
+        )}
+      >
+        <Check className="size-3" strokeWidth={3} />
       </span>
     </button>
   );

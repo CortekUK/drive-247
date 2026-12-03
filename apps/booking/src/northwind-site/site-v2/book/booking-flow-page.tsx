@@ -108,6 +108,10 @@ export function BookingFlowPage({ presetVehicleId }: { presetVehicleId?: string 
     [flow.results, mode, store.pickupLocationId, where.pickupLocations],
   );
   const chosen = flow.chosen && cars.some((c) => c.vehicle.id === flow.chosen?.vehicle.id) ? flow.chosen : null;
+  // The showroom always has a car on show: the cheapest, until another is tapped.
+  useEffect(() => {
+    if (step === "car" && !flow.carsLoading && cars.length > 0 && !chosen) flow.chooseCar(cars[0].vehicle.id);
+  }, [step, flow, cars, chosen]);
   const whereLine = hydrated ? describeWhere(where, store) : null;
   const tripLine = `${prettyDate(flow.trip.pickupDate)} to ${prettyDate(flow.trip.dropoffDate)} · ${flow.days} ${flow.days === 1 ? "day" : "days"}`;
 
@@ -175,8 +179,15 @@ export function BookingFlowPage({ presetVehicleId }: { presetVehicleId?: string 
                 cars={cars}
                 loading={flow.carsLoading}
                 error={flow.carsError}
-                chosenId={chosen?.vehicle.id ?? null}
+                chosen={chosen}
                 onChoose={(id) => flow.chooseCar(id)}
+                onContinue={() => {
+                  if (!chosen) return;
+                  saveTrip();
+                  useBookingStore.getState().startVehicle(chosen.vehicle.id);
+                  go("extras");
+                }}
+                onBack={() => go("where")}
                 onChangeDates={() => go("when")}
                 onChangePlace={() => go("where")}
                 hiddenAt={
@@ -191,36 +202,13 @@ export function BookingFlowPage({ presetVehicleId }: { presetVehicleId?: string 
                 <StepNotice title="Choose your dates first" body="Pick when you need the car, then choose it." action={{ label: "Choose dates", onClick: () => go("when") }} />
               </div>
             )}
-            {cars.length > 0 || flow.carsLoading ? (
-              <StepActions
-                onBack={() => go("where")}
-                summary={
-                  chosen ? (
-                    <>
-                      <span className="font-semibold text-pv-fg">{chosen.fleet.name}</span>, {formatCurrency(chosen.quote.grandTotal)} for the trip
-                    </>
-                  ) : (
-                    "Tap a car to choose it."
-                  )
-                }
-                action={{
-                  label: "Continue",
-                  disabled: !chosen || !flow.tripValid,
-                  onClick: () => {
-                    if (!chosen) return;
-                    saveTrip();
-                    useBookingStore.getState().startVehicle(chosen.vehicle.id);
-                    go("extras");
-                  },
-                }}
-              />
-            ) : (
+            {flow.tripValid && !flow.carsLoading && cars.length === 0 ? (
               <div className="mt-4 flex justify-center">
                 <button type="button" onClick={() => go("where")} className={cn(QUIET_LINK, "px-2 py-1")}>
                   Back
                 </button>
               </div>
-            )}
+            ) : null}
           </>
         )}
       </div>

@@ -2,11 +2,11 @@
 
 import { Globe } from "lucide-react-nw";
 
-import { addDaysIso, formatClockLabel, localDateToIso } from "@nw/components/booking/time-utils";
+import { addDaysIso, localDateToIso } from "@nw/components/booking/time-utils";
 import { cn } from "@nw/lib/utils";
 
 import type { BookingFlow } from "../use-booking-flow";
-import { DateField, SelectField } from "./flow-fields";
+import { DateField, TimePicker } from "./flow-fields";
 
 /**
  * Screen 1: when. Pickup and return as two plain rows, a date and a time each,
@@ -119,7 +119,7 @@ function Leg({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-/** A time dropdown that greys out the times the rules do not allow. */
+/** The two-tap time picker, greying out the times the rules do not allow. */
 function TimeSelect({
   id,
   label,
@@ -135,15 +135,5 @@ function TimeSelect({
   isOpen: (slot: string) => boolean;
   onChange: (slot: string) => void;
 }) {
-  return (
-    <SelectField
-      id={id}
-      label={label}
-      value={value === "" ? null : value}
-      onChange={onChange}
-      placeholder="Time"
-      options={slots.map((slot) => ({ value: slot, label: formatClockLabel(slot) }))}
-      isDisabled={(slot) => !isOpen(slot)}
-    />
-  );
+  return <TimePicker id={id} label={label} value={value} slots={slots} isOpen={isOpen} onChange={onChange} />;
 }

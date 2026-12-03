@@ -110,15 +110,25 @@ export function StepActions({
   note,
   action,
   className,
+  sticky = false,
 }: {
   onBack?: () => void;
   summary?: React.ReactNode;
   note?: React.ReactNode;
   action: StepAction;
   className?: string;
+  /** Rides the bottom of the window over a long list, on a soft fade (no line). */
+  sticky?: boolean;
 }) {
   return (
-    <div className={cn(FLOW_COLUMN, "mt-9 flex flex-col items-stretch gap-3", className)}>
+    <div
+      className={cn(
+        FLOW_COLUMN,
+        "mt-9 flex flex-col items-stretch gap-3",
+        sticky && "sticky bottom-0 z-10 mt-4 max-w-none bg-gradient-to-t from-pv-bg from-60% to-transparent pb-3 pt-8 [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-[28rem]",
+        className,
+      )}
+    >
       {summary ? <div className="text-center text-[13px] leading-snug text-pv-muted-fg">{summary}</div> : null}
       <button type="button" onClick={action.onClick} disabled={action.disabled || action.busy} className={PRIMARY_BUTTON}>
         {action.busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}

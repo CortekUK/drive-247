@@ -167,68 +167,87 @@ export function CheckoutSteps({
         }
       />
 
-      <div className={cn(FLOW_COLUMN, "mt-9 space-y-7 sm:mt-10")}>
-        {paidHandoff !== null ? <PaidBookingNotice handoff={paidHandoff} /> : null}
-
-        {summary(true)}
-
-        <div onBlur={booking.handleFormBlur}>
-          <DetailsFields booking={booking} />
+      {/* Two columns on a laptop so the whole screen fits: the trip and the bill, then who is driving. */}
+      <div className="mx-auto mt-9 grid w-full max-w-[28rem] gap-9 sm:mt-10 lg:max-w-[62rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:items-start lg:gap-14">
+        <div className="min-w-0 space-y-5">
+          {paidHandoff !== null ? <PaidBookingNotice handoff={paidHandoff} /> : null}
+          {summary(true)}
+          <TotalWithBreakdown total={total} breakdown={<PriceBlock {...booking.priceBlockProps} className="rounded-none border-0 bg-transparent p-0 pt-2" />} />
         </div>
 
-        <PromoField booking={booking} />
+        <div className="min-w-0 space-y-6">
+          <div onBlur={booking.handleFormBlur}>
+            <DetailsFields booking={booking} />
+          </div>
 
-        {rules.installmentsEnabled ? (
-          <CheckboxRow id="wants-installments" checked={form.wantsInstallments} onChange={(checked) => form.set("wantsInstallments", checked)}>
-            I&apos;d like to pay in installments. The team will set up the plan after the booking is confirmed.
-          </CheckboxRow>
-        ) : null}
+          <PromoField booking={booking} />
 
-        <div className="space-y-3" onBlur={booking.handleFormBlur}>
-          <CheckboxRow
-            id="agree-terms"
-            checked={form.agreeTerms}
-            onChange={(checked) => form.set("agreeTerms", checked)}
-            required
-            error={formProps.errorFor("agreeTerms")}
-          >
-            I agree to the rental terms and conditions and the privacy policy.
-          </CheckboxRow>
-          <CheckboxRow
-            id="agree-charges"
-            checked={form.agreeCharges}
-            onChange={(checked) => form.set("agreeCharges", checked)}
-            required
-            error={formProps.errorFor("agreeCharges")}
-          >
-            I authorise charges after the rental for fuel, extra mileage, tolls, fines or damage, as in the rental agreement.
-          </CheckboxRow>
-          {rules.smsConsentRequired ? (
-            <CheckboxRow id="sms-consent" checked={form.smsConsent} onChange={(checked) => form.set("smsConsent", checked)} optional>
-              Text me booking updates. Message and data rates may apply; reply STOP to opt out.
+          {rules.installmentsEnabled ? (
+            <CheckboxRow id="wants-installments" checked={form.wantsInstallments} onChange={(checked) => form.set("wantsInstallments", checked)}>
+              I&apos;d like to pay in installments. The team will set up the plan after the booking is confirmed.
             </CheckboxRow>
           ) : null}
+
+          <div className="space-y-3" onBlur={booking.handleFormBlur}>
+            <CheckboxRow
+              id="agree-terms"
+              checked={form.agreeTerms}
+              onChange={(checked) => form.set("agreeTerms", checked)}
+              required
+              error={formProps.errorFor("agreeTerms")}
+            >
+              I agree to the rental terms and conditions and the privacy policy.
+            </CheckboxRow>
+            <CheckboxRow
+              id="agree-charges"
+              checked={form.agreeCharges}
+              onChange={(checked) => form.set("agreeCharges", checked)}
+              required
+              error={formProps.errorFor("agreeCharges")}
+            >
+              I authorise charges after the rental for fuel, extra mileage, tolls, fines or damage, as in the rental agreement.
+            </CheckboxRow>
+            {rules.smsConsentRequired ? (
+              <CheckboxRow id="sms-consent" checked={form.smsConsent} onChange={(checked) => form.set("smsConsent", checked)} optional>
+                Text me booking updates. Message and data rates may apply; reply STOP to opt out.
+              </CheckboxRow>
+            ) : null}
+          </div>
+
+          <StepActions
+            className="mt-2 max-w-none"
+            onBack={() => go(noExtras ? "car" : "extras")}
+            note={note}
+            action={{
+              label: rules.collectPaymentUpfront ? (total ? `Continue to payment, ${total}` : "Continue to payment") : "Send enquiry",
+              onClick: checkout.onCheckout,
+              disabled: block !== null,
+            }}
+          />
         </div>
-
-        <PriceBlock {...booking.priceBlockProps} className="rounded-none border-0 border-t border-pv-fg/[0.08] bg-transparent px-0 pb-0" />
       </div>
+    </div>
+  );
+}
 
-      <StepActions
-        onBack={() => go(noExtras ? "car" : "extras")}
-        summary={
-          total ? (
-            <>
-              Total <span className="font-semibold tabular-nums text-pv-fg">{total}</span>
-            </>
-          ) : null
-        }
-        note={note}
-        action={{
-          label: rules.collectPaymentUpfront ? "Continue to payment" : "Send enquiry",
-          onClick: checkout.onCheckout,
-          disabled: block !== null,
-        }}
-      />
+/** The total in one line, with every charge folded behind a link. */
+function TotalWithBreakdown({ total, breakdown }: { total: string | null; breakdown: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[15px] text-pv-muted-fg">Total</span>
+        <span className="text-[22px] font-semibold tabular-nums tracking-[-0.02em] text-pv-fg">{total ?? "…"}</span>
+      </div>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={cn(QUIET_LINK, "mt-1 text-[13px] text-pv-primary hover:text-pv-primary-hover")}
+      >
+        {open ? "Hide the breakdown" : "See what's included"}
+      </button>
+      {open ? <div className="mt-2">{breakdown}</div> : null}
     </div>
   );
 }
@@ -265,14 +284,13 @@ function DetailsFields({ booking }: { booking: Booking }) {
   const errorFor = formProps.errorFor;
   return (
     <section aria-label="Who is driving">
-      <div className="grid grid-cols-1 gap-6">
+      <div className="grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-2">
         <TextField
           id="customer-name"
-          label="Full name"
+          label="Name on your licence"
           value={form.customerName}
           onChange={(value) => form.set("customerName", value)}
           placeholder="Jordan Miller"
-          hint="As it is on your driving licence."
           autoComplete="name"
           required
           error={errorFor("customerName")}
