@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Loader2, Package, Ticket } from "lucide-react-nw";
 
 import { describeExtra, describePromoDiscount } from "@nw/components/booking/booking-form-logic";
@@ -40,17 +40,23 @@ export function CheckoutSteps({
 }: {
   vehicleId: string;
   step: Extract<Step, "extras" | "pay">;
-  go: (step: Step) => void;
+  go: (step: Step, options?: { replace?: boolean }) => void;
   /** Where the car is collected, for the trip summary. */
   where: string | null;
 }) {
   const booking = useVehicleBooking(vehicleId);
   const { vehicle, form, rules, quote, checkout, formProps, paymentOpen, paidHandoff, formatCurrency } = booking;
+  const ready = !booking.vehicleLoading && !booking.tenantLoading && booking.hydrated && !booking.extrasLoading;
+  // A car with nothing to add skips the extras screen.
+  const noExtras = ready && quote.ready && formProps.extras.length === 0 && !quote.unlimitedMileage.available;
+  useEffect(() => {
+    if (step === "extras" && noExtras) go("pay", { replace: true });
+  }, [step, noExtras, go]);
 
   if (booking.tenantError) {
     return <Frame step={step} title="This site is not available" body={booking.tenantError} />;
   }
-  if (booking.vehicleLoading || booking.tenantLoading || !booking.hydrated) {
+  if (booking.vehicleLoading || booking.tenantLoading || !booking.hydrated || (step === "extras" && (!ready || noExtras))) {
     return (
       <>
         <StepProgress step={step} />
@@ -91,11 +97,6 @@ export function CheckoutSteps({
         <div key="extras" className="qb-screen">
           <StepHeading title="Anything else?" lead="Add what you'd like ready with the car. You can skip this." />
           <div className="mx-auto mt-8 w-full max-w-xl space-y-3 sm:mt-10">
-            {extras.length === 0 && !mileage ? (
-              <p className="rounded-2xl border border-pv-border bg-pv-card px-5 py-8 text-center text-[14px] text-pv-muted-fg">
-                There are no extras for this car.
-              </p>
-            ) : null}
             {extras.length > 0 ? (
               <ul className="grid grid-cols-1 gap-3">
                 {extras.map((extra) => (
@@ -206,7 +207,7 @@ export function CheckoutSteps({
 
       {paymentOpen ? null : (
         <StepBar
-          onBack={() => go("extras")}
+          onBack={() => go(noExtras ? "car" : "extras")}
           summary={
             <>
               <span className="block text-[11px]">Total</span>

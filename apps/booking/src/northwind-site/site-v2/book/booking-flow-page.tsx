@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 
 import { Skeleton } from "@nw/components/ui/skeleton";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
@@ -58,8 +58,6 @@ export function BookingFlowPage({ presetVehicleId }: { presetVehicleId?: string 
   );
   const flow = useBookingFlow({ deliveryFor });
   const { formatCurrency } = useTenantBranding();
-  const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
 
   // Back from the card's bank check, or a "finish your booking" email: open on pay.
@@ -69,17 +67,20 @@ export function BookingFlowPage({ presetVehicleId }: { presetVehicleId?: string 
   const requested = searchParams?.get("step") ?? null;
   const step: Step = isStep(requested) ? requested : (entry ?? "when");
 
+  // The step lives in the URL, changed in the browser only: no server trip, so
+  // the next screen (or its skeleton) shows at once.
   const go = useCallback(
-    (next: Step) => {
-      const params = new URLSearchParams(searchParams?.toString() ?? "");
+    (next: Step, options: { replace?: boolean } = {}) => {
+      const params = new URLSearchParams(window.location.search);
       if (next === "when") params.delete("step");
       else params.set("step", next);
       const query = params.toString();
-      const path = pathname ?? "/booking";
-      router.push(query === "" ? path : `${path}?${query}`, { scroll: false });
+      const url = query === "" ? window.location.pathname : `${window.location.pathname}?${query}`;
+      if (options.replace) window.history.replaceState(null, "", url);
+      else window.history.pushState(null, "", url);
       if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     },
-    [pathname, router, searchParams],
+    [],
   );
 
   // A car chosen on the fleet page starts the booking already picked.
