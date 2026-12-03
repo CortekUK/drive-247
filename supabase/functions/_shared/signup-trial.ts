@@ -91,6 +91,23 @@ export function savedPaymentMethodOf(sub: any): string | null {
   return typeof pm === "string" ? pm : typeof pm?.id === "string" ? pm.id : null;
 }
 
+/**
+ * Ghulam, 3 Dec 2026: the trial starts when the account is finished (the card
+ * is entered, or "Skip for now" is pressed), not when the card step opened.
+ * The subscription is made when the step opens, so its clock already ran while
+ * the person was on the step. This gives the new trial end: now + the trial's
+ * own length, in whole Unix seconds. null when there is nothing to move (not a
+ * trial, or the end would not move later).
+ */
+export function restartedTrialEnd(sub: any, nowMs: number = Date.now()): number | null {
+  if (sub?.status !== "trialing") return null;
+  if (typeof sub.trial_start !== "number" || typeof sub.trial_end !== "number") return null;
+  const lengthSec = sub.trial_end - sub.trial_start;
+  if (lengthSec <= 0) return null;
+  const next = Math.floor(nowMs / 1000) + lengthSec;
+  return next > sub.trial_end ? next : null;
+}
+
 /** ISO date the trial ends, or null. */
 export function trialEndIso(sub: any): string | null {
   return typeof sub?.trial_end === "number" ? new Date(sub.trial_end * 1000).toISOString() : null;

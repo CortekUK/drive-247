@@ -171,6 +171,8 @@ export interface SignupMetadata {
   cardSkipped?: boolean;
   cardSkippedAt?: string;
   cardAddedAt?: string;
+  /** Ghulam, 3 Dec: the trial clock was restarted at the end of signup (done once). */
+  trialRestartedAt?: string;
   tracking?: { fbp?: string; fbc?: string; sourceUrl?: string; utm?: Record<string, string> } | null;
 }
 
