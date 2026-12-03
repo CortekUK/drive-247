@@ -161,6 +161,12 @@ export function BookingFlowPage({ presetVehicleId }: { presetVehicleId?: string 
                     chosenId={chosen?.vehicle.id ?? null}
                     onChoose={(id) => flow.chooseCar(id)}
                     onChangeDates={() => go("when")}
+                    onChangePlace={() => go("where")}
+                    hiddenAt={
+                      cars.length === 0 && flow.results.length > 0
+                        ? (where.pickupLocations.find((l) => l.id === store.pickupLocationId)?.name ?? "this pickup point")
+                        : null
+                    }
                     pickupLocations={where.pickupLocations}
                   />
                 ) : (

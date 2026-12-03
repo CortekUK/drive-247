@@ -23,6 +23,8 @@ export function CarList({
   chosenId,
   onChoose,
   onChangeDates,
+  onChangePlace,
+  hiddenAt,
   pickupLocations,
 }: {
   cars: readonly PricedCar[];
@@ -31,6 +33,9 @@ export function CarList({
   chosenId: string | null;
   onChoose: (id: string) => void;
   onChangeDates: () => void;
+  onChangePlace: () => void;
+  /** Set when cars are free on these dates, but none at the pickup point chosen. */
+  hiddenAt: string | null;
   pickupLocations: readonly PickupLocation[];
 }) {
   if (loading) {
@@ -46,6 +51,17 @@ export function CarList({
     return (
       <div className="mt-8">
         <StepNotice title="We couldn't load the cars" body="Please try again in a moment." />
+      </div>
+    );
+  }
+  if (cars.length === 0 && hiddenAt) {
+    return (
+      <div className="mt-8">
+        <StepNotice
+          title={`Nothing at ${hiddenAt} then`}
+          body="Other places have cars free on these dates."
+          action={{ label: "Change place", onClick: onChangePlace }}
+        />
       </div>
     );
   }
