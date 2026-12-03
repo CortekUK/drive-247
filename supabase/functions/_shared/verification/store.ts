@@ -142,6 +142,8 @@ export async function finishStandard(sb: Sb, sessionId: string, decision: any, p
       ...(d.document_number ? { license_number: d.document_number } : {}),
       ...(d.region ? { license_state: d.region } : {}),
       ...(d.expiry ? { licence_expiry_date: d.expiry } : {}),
+      ...(d.full_name ? { licence_name: d.full_name } : {}),
+      ...(d.issued ? { licence_issue_date: d.issued } : {}),
       licence_document_type: d.document_type,
       licence_document_subtype: d.document_subtype,
       licence_issuing_country: d.country,

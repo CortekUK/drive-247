@@ -20,6 +20,7 @@
 // throws; a missing table, a read error or an unexpected value is null.
 // =============================================================================
 
+import { pickSignupMode } from "./signup-mode.ts";
 import { getSignupStripeMode } from "./signup-stripe.ts";
 
 /** The canary a linked rehearsal is provisioned into. Keyed on SLUG (V2_PLAN §2). */
@@ -83,8 +84,9 @@ async function readHubTestEmail(supabase: any, wanted: string): Promise<Rehearsa
 }
 
 /** The Stripe mode a signup should lock: the rehearsal's choice, else the env default. */
-export function signupModeFor(rehearsal: Rehearsal | null): "test" | "live" {
-  return rehearsal ? rehearsal.stripeMode : getSignupStripeMode();
+export function signupModeFor(rehearsal: Rehearsal | null, team = false): "test" | "live" {
+  // feat-016 (Bryan's item 9): a team member's signup always runs on Stripe test mode.
+  return pickSignupMode(rehearsal ? rehearsal.stripeMode : null, team, getSignupStripeMode());
 }
 
 /**

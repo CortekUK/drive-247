@@ -597,6 +597,13 @@ export interface PaymentStepProps {
    * Safari" panel inside the Facebook / Instagram app.
    */
   topSlot?: ReactNode;
+  /**
+   * feat-021: "Skip for now, I'll add it later", under the main button. Given
+   * only while the super-admin switch is on and the step is a free trial.
+   */
+  onSkip?(): void;
+  /** feat-021: the skip is under way (the build screen is about to open). */
+  skipping?: boolean;
 }
 
 // ---------------------------------------------------------------------------

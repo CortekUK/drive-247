@@ -50,6 +50,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useTenant } from "@/contexts/TenantContext";
+import { VehicleSeoSection } from "./vehicle-seo-section";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useRentalSettings } from "@/hooks/use-rental-settings";
 import { useBlockedDates } from "@/hooks/use-blocked-dates";
@@ -1034,7 +1035,16 @@ export function VehicleDetailV2({ vehicleId }: { vehicleId: string }) {
               durations={activeDurations.join(", ")}
               allowance={listingAllowance}
               extras={offeredExtras}
-            />
+            >
+              <VehicleSeoSection
+                vehicleId={vehicle.id}
+                make={vehicle.make}
+                model={vehicle.model}
+                year={vehicle.year}
+                daily={Number(vehicle.daily_rent) || 0}
+                canEdit={!readOnly}
+              />
+            </ListingTab>
           )}
 
           {section === "money" && (

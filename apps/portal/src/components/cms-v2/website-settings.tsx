@@ -53,6 +53,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, Loader2, Plus } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { LocalPagesSection } from "./local-pages-section";
+import { ReviewRequestsSection } from "./review-requests-section";
+import { getSiteV2BaseUrl } from "@/lib/site-v2-url";
+import { useTenant } from "@/contexts/TenantContext";
 import { Button } from "@/components/ui-v2/button";
 import { Switch } from "@/components/ui-v2/switch";
 import { useTenantBranding } from "@/hooks/use-tenant-branding";
@@ -108,6 +112,8 @@ export function WebsiteSettings() {
   const { canEditSettings } = useManagerPermissions();
 
   const canEditSeo = canEditSettings("branding");
+  const { tenantSlug: localPagesSlug } = useTenant();
+  const localPagesSiteUrl = localPagesSlug ? getSiteV2BaseUrl(localPagesSlug) : null;
   const canEditBlog = canEditSettings("rental");
   const canEditNotice = canEditSettings("general");
 
@@ -327,6 +333,22 @@ export function WebsiteSettings() {
           />
           <Hint>Left empty, a general maintenance message is shown instead.</Hint>
         </Row>
+      </Section>
+
+      <Section
+        title="Local pages"
+        blurb="A page for each city, zip code or airport you serve, so renters searching there find you. Shown in your footer and sitemap."
+        readOnly={!canEditSeo}
+      >
+        <LocalPagesSection readOnly={!canEditSeo} siteUrl={localPagesSiteUrl} />
+      </Section>
+
+      <Section
+        title="Google reviews"
+        blurb="After each rental is returned, the renter is asked once for a review on your Google Business Profile."
+        readOnly={!canEditSeo}
+      >
+        <ReviewRequestsSection readOnly={!canEditSeo} />
       </Section>
 
       {/* The one Save on the screen. Absent entirely until something changed, so

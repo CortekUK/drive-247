@@ -162,6 +162,16 @@ export interface SignupMetadata {
    * real signup. `linkToNorthwind` makes signup-provision adopt the canary.
    */
   rehearsal?: { linkToNorthwind: boolean };
+  /**
+   * feat-021: the person pressed "Skip for now" on the card step and the
+   * portal was built with no card. `tracking` keeps the ad click (fbc/fbp) and
+   * the UTMs from that moment, so the StartTrial sent when the card is added
+   * days later is tied to the same ad. `cardAddedAt` is set once it is.
+   */
+  cardSkipped?: boolean;
+  cardSkippedAt?: string;
+  cardAddedAt?: string;
+  tracking?: { fbp?: string; fbc?: string; sourceUrl?: string; utm?: Record<string, string> } | null;
 }
 
 /**

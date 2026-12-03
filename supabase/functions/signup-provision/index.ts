@@ -78,9 +78,11 @@ import { bookingLink as onboardingCallLink } from "../_shared/onboarding-call-jo
 import { buildCmsContent, seedTenantCmsContent } from "../_shared/tenant-cms-content.ts";
 import { readRehearsalFor, REHEARSAL_TENANT_SLUG } from "../_shared/signup-rehearsal.ts";
 import { isSecured, markTrialGrantUsed, savedPaymentMethodOf } from "../_shared/signup-trial.ts";
+import { maySkipCard } from "../_shared/card-skip.ts";
 import {
   metaTestCode,
   sendStartTrial,
+  sendTrialNoCard,
   startTrialEventId,
   type MetaBrowserSignals,
 } from "../_shared/meta-conversions.ts";
@@ -303,6 +305,32 @@ interface ProvisionRequest {
   acceptedTerms?: boolean;
   /** Meta's browser cookies, so the server's StartTrial event can be tied to the ad click. */
   tracking?: MetaBrowserSignals;
+  /**
+   * feat-021: "Skip for now, I'll add it later" on the card step. Honoured only
+   * while the super-admin switch is on and the subscription is a live trial;
+   * otherwise the card is required as before.
+   */
+  skipCard?: boolean;
+}
+
+/** feat-021: the super-admin switch (admin_settings.card_skip_enabled, "on if any row says on"). */
+async function readCardSkipSwitch(supabase: any): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.rpc("card_skip_enabled");
+    if (error) {
+      console.error(`${LOG} card_skip_enabled() failed — treating the switch as off:`, error.message);
+      return false;
+    }
+    return data === true;
+  } catch {
+    return false;
+  }
+}
+
+/** feat-021: the owner's private preview link token while their booking site is held. */
+function newPreviewToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 Deno.serve(async (req) => {
@@ -854,7 +882,21 @@ Deno.serve(async (req) => {
       return await fail("PAYMENT_REQUIRED", "We couldn't verify your payment", 402);
     }
 
-    if (!isSecured(subscription)) {
+    // feat-021: "Skip for now". A live trial with no card yet may be built when
+    // the person asked to skip and the switch is on. Stripe still ends the
+    // trial with `missing_payment_method: "cancel"`, exactly as today.
+    let cardSkipped = false;
+    // A retry after a reload no longer carries the flag; the skip saved below does.
+    if (!isSecured(subscription) && (body.skipCard === true || meta.cardSkipped === true)) {
+      cardSkipped = maySkipCard({
+        skipRequested: true,
+        switchOn: await readCardSkipSwitch(supabase),
+        subscriptionStatus: subscription.status,
+      });
+      if (cardSkipped) console.log(`${LOG} ${authUserId} skipped the card (trial ${subscription.id})`);
+    }
+
+    if (!isSecured(subscription) && !cardSkipped) {
       if (subscription.status === "incomplete_expired" || subscription.status === "canceled") {
         return await fail(
           "PAYMENT_EXPIRED",
@@ -886,6 +928,14 @@ Deno.serve(async (req) => {
     }
 
     await markMilestone(supabase, authUserId, "payment_verified");
+    // feat-021: remembered at once, so a retry after a crash is still a skip.
+    if (cardSkipped) {
+      await writeSignupMeta(supabase, authUserId, {
+        cardSkipped: true,
+        cardSkippedAt: meta.cardSkippedAt ?? new Date().toISOString(),
+        tracking: body.tracking ?? null,
+      });
+    }
 
     // =====================================================================
     // 3. Brand palette. extractBrandColorsFromText never throws — it falls back
@@ -1095,6 +1145,7 @@ Deno.serve(async (req) => {
     // creates in the admin app never names it and keeps the DEFAULT 'v1', which
     // is what keeps the ~56 existing tenants where they are.
     // See ops/portal_experience.sql.
+    const previewToken = cardSkipped ? newPreviewToken() : null;
     const tenantRow = {
       company_name: companyName,
       admin_name: firstName,
@@ -1106,6 +1157,9 @@ Deno.serve(async (req) => {
       status: "active",
       tenant_type: isProduction ? "production" : "test",
       portal_experience: "v2",
+      // feat-021: a skipper's booking site shows "Opening soon" until a card
+      // is added; the owner previews it with this private token.
+      ...(cardSkipped ? { booking_site_held: true, booking_preview_token: previewToken } : {}),
       // The booking site's starting theme, when one was picked; otherwise the
       // column default stands.
       ...(siteTheme ? { customer_theme_mode: siteTheme } : {}),
@@ -1130,6 +1184,9 @@ Deno.serve(async (req) => {
         tenant_type: _tenantType,
         portal_experience: _experience,
         boldsign_mode: _boldsign,
+        // feat-021: a rehearsal never puts the canary's real site on hold.
+        booking_site_held: _held,
+        booking_preview_token: _previewToken,
         ...adoptRow
       } = tenantRow as Record<string, unknown>;
       ({ data: tenant, error: tenantError } = await supabase
@@ -1548,6 +1605,8 @@ Deno.serve(async (req) => {
           tenant_id: tenantId!,
           plan_id: planRowId!,
           plan_name: plan.name,
+          // feat-021: so card-first trials and skippers can be compared later.
+          ...(cardSkipped ? { d247_card_skipped: "true" } : {}),
         },
       });
       await stripe.customers.update(subscription.customer as string, {
@@ -1742,7 +1801,20 @@ Deno.serve(async (req) => {
      * The id goes back to the browser so its pixel sends the same event under
      * the same id and Meta counts the pair once. Never fails the signup.
      */
-    const trackStartTrial = (mode === "live" && !adoptCanary) || !!metaTestCode();
+    const trackMeta = (mode === "live" && !adoptCanary) || !!metaTestCode();
+    // feat-021: a skip is never a StartTrial (the campaigns optimise for it);
+    // it is reported as TrialNoCard, and StartTrial goes when the card is added.
+    const trackStartTrial = trackMeta && !cardSkipped;
+    if (trackMeta && cardSkipped) {
+      await sendTrialNoCard({
+        userId: authUserId,
+        email: meta.email,
+        fullName: meta.fullName,
+        phone: body.businessPhone ?? phoneForMeta(meta.phone),
+        signals: body.tracking ?? null,
+        req,
+      });
+    }
     if (trackStartTrial) {
       await sendStartTrial({
         userId: authUserId,
@@ -1767,6 +1839,13 @@ Deno.serve(async (req) => {
      * point, and a Resend outage must not turn a completed signup into an error
      * the client will retry. A failure is logged for support to pick up.
      */
+    // feat-021: the preview link carries the token the tenant row holds (a
+    // retry that adopted an earlier half-built tenant keeps that one's token).
+    let sitePreviewToken: string | null = null;
+    if (cardSkipped) {
+      const { data: held } = await supabase.from("tenants").select("booking_preview_token").eq("id", tenantId).maybeSingle();
+      sitePreviewToken = (held as { booking_preview_token?: string | null } | null)?.booking_preview_token ?? previewToken;
+    }
     try {
       const company = escapeHtml(companyName);
       const name = escapeHtml(firstName);
@@ -1795,17 +1874,24 @@ Deno.serve(async (req) => {
         eyebrow: "Welcome to Drive247",
         title: `Hi ${name}, your portal is ready`,
         intro: [
-          trialEndText
+          trialEndText && cardSkipped
+            // feat-021: no card yet. The site is on hold until one is added.
+            ? `${company} is all set up. Your ${trialDays > 0 ? `${trialDays}-day ` : ""}free trial runs until <strong>${trialEndText}</strong>. Add a card in your portal any time before then to keep your account and put your booking site live. No charge until ${trialEndText}.`
+            : trialEndText
             ? `${company} is all set up. Your ${trialDays > 0 ? `${trialDays}-day ` : ""}free trial is on, and nothing is charged until <strong>${trialEndText}</strong>. We&rsquo;ll email you 3 days before your trial ends.`
             : `${company} is all set up on the ${escapeHtml(plan.name)} plan.`,
         ],
         cta: { label: "Open your portal", href: portalUrl },
-        secondaryCta: { label: "See your booking site", href: bookingUrl },
+        secondaryCta: cardSkipped && sitePreviewToken
+          ? { label: "Preview your booking site", href: `${bookingUrl}/?preview=${sitePreviewToken}` }
+          : { label: "See your booking site", href: bookingUrl },
         steps: {
           heading: "Get set up in four steps",
           items: [
             `${emailLink(`${portalUrl}/vehicles`, "Add your first car")}, with photos and a daily price.`,
-            `${emailLink(bookingUrl, "See your booking site live")}. This is where your customers book.`,
+            cardSkipped && sitePreviewToken
+              ? `${emailLink(`${bookingUrl}/?preview=${sitePreviewToken}`, "Preview your booking site")}. It goes live for your customers once you add a card.`
+              : `${emailLink(bookingUrl, "See your booking site live")}. This is where your customers book.`,
             `${emailLink(`${portalUrl}/settings?tab=payments`, "Connect Stripe")} to take payments when customers book.`,
             `${emailLink(`${portalUrl}/settings?tab=insurance`, "Turn on insurance with Bonzah")} so customers can add cover.`,
           ],
@@ -1840,6 +1926,40 @@ Deno.serve(async (req) => {
       console.error(`${LOG} welcome email threw for ${meta.email} (non-fatal):`, e);
     }
 
+    // feat-009 (Bryan's document, item 1): an instant notice to the team for every new signup, sent to
+    // the same list as Bryan's onboarding-call notices (ONBOARDING_CALL_NOTIFY_EMAILS). Never fatal.
+    try {
+      const notifyTo = (Deno.env.get("ONBOARDING_CALL_NOTIFY_EMAILS") ?? "").split(",").map((e) => e.trim()).filter(Boolean);
+      if (notifyTo.length && tenantId) {
+        const { data: attr } = await supabase.from("signup_attribution")
+          .select("phone, city_state, fleet_size, heard_about, heard_about_other")
+          .eq("auth_user_id", authUserId).maybeSingle();
+        const heard = attr?.heard_about === "other" ? (attr?.heard_about_other ?? "Other") : (attr?.heard_about ?? "Not given");
+        const rows: Array<[string, string]> = [
+          ["Name", meta.fullName], ["Email", meta.email], ["Phone", attr?.phone ?? "Not given"],
+          ["Business", companyName], ["City and state", attr?.city_state ?? "Not given"],
+          ["Fleet size", attr?.fleet_size ?? "Not given"], ["Heard about us", heard],
+          ["Plan", plan.name ?? meta.planId ?? ""], ["Portal", portalUrl],
+        ];
+        const html = `<p>A new company just signed up and started a trial.</p><table cellpadding="4">${
+          rows.map(([k, v]) => `<tr><td style="color:#737373">${escapeHtml(k)}</td><td><strong>${escapeHtml(v)}</strong></td></tr>`).join("")
+        }</table>`;
+        const notice = await sendResendEmail({
+          to: notifyTo,
+          subject: `New signup: ${companyName} (${meta.fullName})`,
+          html,
+          ...DRIVE247_SENDER,
+          tenantId,
+          source: "signup-provision:new-signup-notice",
+        });
+        if (!notice?.success) console.error(`${LOG} new-signup notice failed:`, notice?.error);
+      } else if (!notifyTo.length) {
+        console.warn(`${LOG} ONBOARDING_CALL_NOTIFY_EMAILS is not set, no new-signup notice sent`);
+      }
+    } catch (e) {
+      console.error(`${LOG} new-signup notice threw (non-fatal):`, e);
+    }
+
     return jsonResponse({
       success: true,
       tenantId,
@@ -1851,6 +1971,7 @@ Deno.serve(async (req) => {
       contentSeeded,
       milestones: PROVISION_MILESTONES,
       startTrialEventId: trackStartTrial ? startTrialEventId(authUserId) : null,
+      cardSkipped,
     });
   } catch (error) {
     // Last resort. The lock is released on a best-effort basis so a crash does

@@ -165,7 +165,11 @@ export type StepSendIf =
   /** Event: sent once, as soon as Stripe is connected. */
   | "stripe_connected"
   /** Event: sent once, as soon as Bonzah is active (live). */
-  | "bonzah_active";
+  | "bonzah_active"
+  /** Renewal: only while the company is on its free trial (the trial-ending emails, Bryan's item 8). */
+  | "on_trial"
+  /** Renewal: only once the company is past its trial (the payment reminders). */
+  | "not_on_trial";
 
 /** Steps sent once when something happens, not on a signup day. */
 export const EVENT_SEND_IF: readonly StepSendIf[] = ["stripe_connected", "bonzah_active"];

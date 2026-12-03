@@ -15,7 +15,8 @@ import {
   type SignupStep,
 } from "./onboarding-types";
 import { AccountStep, type ResetShellState } from "./steps/account-step";
-import { EXIT_OFFER_CODE, isPhoneLike, shouldShowExitOffer } from "./exit-offer";
+import { EXIT_OFFER_CODE, EXIT_OFFER_EARLY_STEPS, isPhoneLike, shouldShowExitOffer } from "./exit-offer";
+import { readReferralCodeFromDocument, writeReferralCodeInDocument } from "@/lib/referral-cookie";
 import { ExitOfferPanel, type FinishLaterState } from "./exit-offer-panel";
 import { useCurrentOffer } from "@/lib/use-current-offer";
 import { campaignPopupWords } from "@/lib/campaign";
@@ -124,6 +125,9 @@ export function OnboardingScreen() {
     noteExitOfferShown,
     trackExitOffer,
     sendFinishLaterLink,
+    cardSkipEnabled,
+    skipCard,
+    cardSkipping,
   } = useOnboardingShell();
 
   const contentRef = useRef<HTMLDivElement>(null);
@@ -219,13 +223,16 @@ export function OnboardingScreen() {
 
   const offerAllowed = shouldShowExitOffer({
     step: state.step,
+    carriedCode: typeof document !== "undefined" && Boolean(readReferralCodeFromDocument()),
+    campaign: blackFriday,
     paid: state.payment.paid,
     // During the offer the applied code IS the offer, so it does not hide the popup.
     promoApplied: Boolean(state.payment.promo) && !blackFriday,
     busy: state.busy,
     seenLocally: exitOfferSeen,
     seenOnAccount: false,
-    covered: exitOffer !== null || !isOpen || planPickerOpen,
+    // feat-021: someone who pressed "Skip for now" is going in, not leaving.
+    covered: exitOffer !== null || !isOpen || planPickerOpen || cardSkipping,
   });
   const offerAllowedRef = useRef(offerAllowed);
   useEffect(() => {
@@ -270,7 +277,8 @@ export function OnboardingScreen() {
    */
   const backGuardRef = useRef(false);
   const guardWanted =
-    phoneLike && isOpen && state.step === "payment" && !state.payment.paid && !exitOfferSeen && !state.payment.promo;
+    phoneLike && isOpen && (state.step === "payment" || EXIT_OFFER_EARLY_STEPS.includes(state.step)) &&
+    !state.payment.paid && !exitOfferSeen && !state.payment.promo && !cardSkipping;
   useEffect(() => {
     if (!guardWanted || backGuardRef.current) return;
     try {
@@ -333,6 +341,12 @@ export function OnboardingScreen() {
 
   const acceptExitOffer = useCallback(async () => {
     trackExitOffer("exit_offer_accepted");
+    if (state.step !== "payment") {
+      // Before the card (item 5): keep the code; the card step applies it like any carried code.
+      writeReferralCodeInDocument(leaveOfferCode);
+      setExitOffer(null);
+      return;
+    }
     setOfferApplying(true);
     let problem: string | null = null;
     try {
@@ -345,7 +359,7 @@ export function OnboardingScreen() {
     // The code is the owner's to create. Until it exists (or if it is
     // switched off) they stay on the card step at the full price, told quietly.
     setOfferNotice(problem ? "That offer couldn't be applied just now. You can still start your free trial." : null);
-  }, [applyPromoCode, trackExitOffer, leaveOfferCode]);
+  }, [applyPromoCode, trackExitOffer, leaveOfferCode, state.step]);
 
   const dismissExitOffer = useCallback(() => {
     const trigger = exitOffer;
@@ -526,7 +540,7 @@ export function OnboardingScreen() {
                       campaignWords={currentOffer.campaign ? campaignPopupWords(currentOffer.campaign) : null}
                       offerTerms={leaveOffer ? `${leaveOffer.discountText} ${leaveOffer.durationText}` : undefined}
                       offerShort={leaveOffer?.discountText}
-                      showFinishLater={phoneLike || blackFriday}
+                      showFinishLater={(phoneLike || blackFriday) && state.step === "payment"}
                       finishLater={finishLater}
                       onAccept={() => void acceptExitOffer()}
                       onFinishLater={() => void requestFinishLater()}
@@ -622,6 +636,8 @@ export function OnboardingScreen() {
                           planPickerOpen={planPickerOpen}
                           onPlanPickerOpenChange={setPlanPickerOpen}
                           topSlot={state.payment.paid ? null : <OpenInBrowserPanel />}
+                          onSkip={cardSkipEnabled ? () => void skipCard() : undefined}
+                          skipping={cardSkipping}
                         />
                       ) : null}
                     </div>

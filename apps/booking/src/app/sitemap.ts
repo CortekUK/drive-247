@@ -17,7 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       return entries;
     }
 
-    const siteUrl = `https://${tenantSlug}.drive-247.com`;
+    let siteUrl = `https://${tenantSlug}.drive-247.com`;
 
     const supabase = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -47,9 +47,40 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Get tenant ID
     const { data: tenant } = await supabase
       .from("tenants")
-      .select("id, blog_enabled")
+      .select("id, blog_enabled, custom_booking_domain, custom_domain_live_at")
       .eq("slug", tenantSlug)
       .single();
+
+    // feat-013 (Bryan's item 2): the company's own domain once it is live, so Google indexes the
+    // address the company's SEO effort is building; the subdomain otherwise. Re-point what was added.
+    const own = (tenant as any)?.custom_domain_live_at && (tenant as any)?.custom_booking_domain
+      ? `https://${String((tenant as any).custom_booking_domain).replace(/^https?:\/\//, "").replace(/\/.*$/, "")}`
+      : null;
+    if (own) {
+      for (const e of entries) e.url = e.url.replace(siteUrl, own);
+      siteUrl = own;
+    }
+
+    if (tenant?.id) {
+      // Every car on the website, and every published local page (/car-rental/<slug>).
+      const { data: cars } = await (supabase as any)
+        .from("vehicles")
+        .select("id")
+        .eq("tenant_id", tenant.id)
+        .eq("show_on_website", true)
+        .eq("is_disposed", false);
+      for (const car of cars ?? []) {
+        entries.push({ url: `${siteUrl}/booking/${car.id}`, changeFrequency: "weekly", priority: 0.8 });
+      }
+      const { data: locals } = await (supabase as any)
+        .from("tenant_local_pages")
+        .select("slug, updated_at")
+        .eq("tenant_id", tenant.id)
+        .eq("published", true);
+      for (const lp of locals ?? []) {
+        entries.push({ url: `${siteUrl}/car-rental/${lp.slug}`, lastModified: new Date(lp.updated_at), changeFrequency: "monthly", priority: 0.8 });
+      }
+    }
 
     if (tenant?.blog_enabled) {
       // Get published blog posts

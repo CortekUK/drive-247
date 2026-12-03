@@ -61,6 +61,9 @@ export function SubscriptionActivatedDialog() {
 
   useEffect(() => {
     if (!isResolved || !isSubscribed || !subId) return;
+    // feat-021: a trial with no card ("Skip for now") is not "fully set up";
+    // the no-card banner speaks to it instead.
+    if (subscription?.status === "trialing" && !subscription?.card_last4) return;
     if (wizardPending) return;
     if (wizardTakesOver) {
       try {
@@ -89,7 +92,7 @@ export function SubscriptionActivatedDialog() {
       // silently swallowing the only confirmation they get.
     }
     setOpen(true);
-  }, [isResolved, isSubscribed, subId, subscription?.current_period_start, subscription?.created_at, wizardPending, wizardTakesOver]);
+  }, [isResolved, isSubscribed, subId, subscription?.current_period_start, subscription?.created_at, subscription?.status, subscription?.card_last4, wizardPending, wizardTakesOver]);
 
   const acknowledge = () => {
     try {

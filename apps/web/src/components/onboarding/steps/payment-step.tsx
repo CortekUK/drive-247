@@ -311,6 +311,8 @@ export function PaymentStep({
   plans = [],
   onChangePlan,
   topSlot = null,
+  onSkip,
+  skipping = false,
 }: PaymentStepProps) {
   // Plans you can switch to: the live catalogue, with the current plan in it.
   const switchable = plans.length > 1 && onChangePlan ? plans : [];
@@ -326,6 +328,8 @@ export function PaymentStep({
 
   // Review 1 (V12–V13): a trial gets its own timeline, starting today at $0.
   const trialEndDate = isTrial ? resolveTrialEnd(trialEndsAt, trialDays) : null;
+  // feat-021: "Skip for now" only on a free trial, only while the switch is on.
+  const canSkip = isTrial && typeof onSkip === "function";
   const trialDiscountCents = promo
     ? (bill?.discountedBillCents ?? discountedCents(plan.amountCents, promo))
     : null;
@@ -784,6 +788,13 @@ export function PaymentStep({
       </div>
 
       <div className="signup-rise signup-rise-4 mx-auto mt-10 w-full min-w-0 max-w-[34rem] lg:mx-0 lg:mt-0 lg:max-w-none">
+      {/* feat-021: with "Skip for now" on, the form says first that the trial is free. */}
+      {canSkip && trialEndDate && (
+        <p className="mb-4 text-sm text-muted-foreground" data-testid="skip-trial-free-until">
+          <span className="font-medium text-foreground">No charge today.</span>{" "}
+          Your trial is free until {formatFirstPayment(trialEndDate)}.
+        </p>
+      )}
       {isConfigError || isUnexplainedGap ? (
         <ConfigurationErrorPanel />
       ) : stripeJs === "failed" ? (
@@ -839,6 +850,18 @@ export function PaymentStep({
               </>
             )}
           </ColumnButton>
+          {/* feat-021: the smaller way in without a card (Neema's spec, item 1). */}
+          {canSkip && (
+            <button
+              type="button"
+              onClick={onSkip}
+              disabled={busy || skipping}
+              className="mx-auto mt-3 block text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60"
+              data-testid="skip-card"
+            >
+              {skipping ? "Opening your portal…" : "Skip for now, I'll add it later"}
+            </button>
+          )}
         </div>
       )}
 

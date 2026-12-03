@@ -59,6 +59,7 @@
 // (applied 2026-10-06). Without them this function returns 503 and sends
 // nothing — it fails closed.
 
+import { renewalStepsFor } from "../_shared/renewal-steps.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
 import {
@@ -181,7 +182,9 @@ interface StepRow {
   created_at: string;
 }
 
-type SendIf = 'stripe_not_connected' | 'bonzah_form_not_submitted' | 'stripe_connected' | 'bonzah_active';
+type SendIf = 'stripe_not_connected' | 'bonzah_form_not_submitted' | 'stripe_connected' | 'bonzah_active'
+  // Renewal steps only (Bryan's document, item 8): the trial wording or the paid-plan wording.
+  | 'on_trial' | 'not_on_trial';
 
 /**
  * EVENT steps: a confirmation sent once, on the first tick after the thing
@@ -457,7 +460,7 @@ async function handleRequest(req: Request): Promise<Response> {
 
   const { data: subRows } = await db
     .from('tenant_subscriptions')
-    .select('tenant_id, status, current_period_end, trial_end, cancel_at, created_at, plan_name, amount, currency, interval')
+    .select('tenant_id, status, current_period_end, trial_end, cancel_at, created_at, plan_name, amount, currency, interval, card_last4')
     .in('tenant_id', tenantIds);
 
   const subsByTenant = new Map<string, SubRow[]>();
@@ -788,7 +791,8 @@ function renewalCandidates(args: {
   now: Date;
   grace: number;
 }): Candidate[] {
-  const { tenant, sub, steps, compressed, settings, now, grace } = args;
+  const { tenant, sub, compressed, settings, now, grace } = args;
+  let steps = args.steps;
   const testMode = settings.test_mode === true;
 
   const simDate =
@@ -811,6 +815,10 @@ function renewalCandidates(args: {
         interval: sub?.interval ?? 'month',
       }
     : sub;
+
+  // Item 8: a company on its free trial gets the trial-ending emails; everyone else the payment reminders.
+  // feat-021: a trial with no card ("Skip for now") gets the Add card emails instead.
+  steps = renewalStepsFor(steps, effective?.status, effective ? (effective as { card_last4?: string | null }).card_last4 != null : null);
 
   let billing = nextBillingDate(effective, now);
   if (testMode && billing.skip) {
@@ -860,6 +868,7 @@ function renewalCandidates(args: {
       vars: {
         ...planVars(effective),
         renewal_date: formatDay(billing.date),
+        trial_end_date: formatDay(billing.date),
         // The step's own number, not arithmetic on the clock: the "3 days
         // left" email says 3 even if the tick ran a few seconds late.
         days_until_renewal: String(step.offset_days),
@@ -1090,6 +1099,8 @@ function baseVars(tenant: TenantRow, recipient: string | null): Record<string, s
     sign_in_email: recipient || tenant.contact_email || '',
     portal_url: portalUrl(tenant.slug),
     booking_url: bookingUrl(tenant.slug),
+    // Item 8: where to change plan or cancel (Subscription page: Manage plan, Cancel).
+    billing_url: billingUrl(tenant.slug),
     // The deep links the portal's own setup checklist uses
     // (use-setup-status.ts). They work on v1 and v2 alike: v2 forwards
     // ?tab=payments to the Integrations board, and ?tab=insurance still renders.

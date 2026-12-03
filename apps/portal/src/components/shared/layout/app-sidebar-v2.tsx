@@ -168,6 +168,7 @@ import {
   sectionHref as customerSectionHref,
 } from "@/components/customers-v2/customer-detail/sections";
 import { useCustomerRailHeader } from "@/components/customers-v2/customer-detail/use-customer-detail-v2";
+import { useCardForPublish } from "@/hooks/use-card-for-publish";
 
 /** Website nav order — matches the order the pages appear on the live site. */
 const CMS_PAGE_ORDER = [
@@ -347,6 +348,8 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
     isPublishing,
     isUnpublishing,
   } = useCMSPages();
+  // feat-021: publishing a page on a site that is on hold asks for the card first.
+  const { ensureCard: ensureCardToPublish } = useCardForPublish();
   const leadManagementEnabled = (tenant as { lead_management_enabled?: boolean } | null)?.lead_management_enabled === true;
   const automationsEnabled = (tenant as { automations_enabled?: boolean } | null)?.automations_enabled === true;
   const vehicleOwnersEnabled = (tenant as { vehicle_owners_enabled?: boolean } | null)?.vehicle_owners_enabled === true;
@@ -1540,7 +1543,8 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
                             onClick={() => {
                               if (locked) return;
                               if (item.published) unpublishPage(item.id);
-                              else publishPage(item.id);
+                              // feat-021: a company with no card adds one before a page goes live.
+                              else void ensureCardToPublish().then((ok) => ok && publishPage(item.id));
                             }}
                             className={`mr-1 h-3.5 w-3.5 shrink-0 rounded-full ${locked ? "cursor-default" : "cursor-pointer"} ring-offset-1 ring-offset-sidebar transition-all hover:ring-2 disabled:cursor-not-allowed disabled:opacity-50 ${
                               item.published

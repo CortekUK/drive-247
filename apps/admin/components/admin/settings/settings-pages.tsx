@@ -19,6 +19,7 @@ import { PlatformPushSettings } from '@/components/admin/PlatformPushSettings';
 import { InstallDashboardSettings } from '@/components/admin/InstallDashboardSettings';
 import { LandingVersionSwitch } from '@/components/admin/landing-version-switch';
 import { SignupOtpSwitch } from '@/components/admin/signup-otp-switch';
+import { CardSkipSwitch } from '@/components/admin/card-skip-switch';
 import { NorthwindSiteVersionCard } from '@/components/admin/developer/northwind-site-version-card';
 import { cn } from '@/lib/utils';
 import {
@@ -325,11 +326,14 @@ export function BookingSiteSettingsPage() {
 export function SignupSettingsPage() {
   return (
     <InstantPage
-      title="Email verification"
-      description="How a new operator proves their email address during self-serve signup. Changes save as you make them."
+      title="Signup"
+      description="How self-serve signup works: the email code and the card step. Changes save as you make them."
     >
       <SettingsSection title="Self-serve signup">
         <SignupOtpSwitch />
+      </SettingsSection>
+      <SettingsSection title="Card step">
+        <CardSkipSwitch />
       </SettingsSection>
     </InstantPage>
   );

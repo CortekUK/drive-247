@@ -4,7 +4,7 @@ import { Mail, MapPin, Phone } from 'lucide-react-nw';
 import { loadFleetSeed } from '@nw/components/fleet/fleet-seed';
 import { DEFAULT_SITE_SOCIAL } from '@nw/lib/cms/defaults';
 import { Editable, cmsHide, cmsItem, cmsLink, cmsList, cmsSection } from '@nw/lib/cms/editable';
-import { getTenantSlug, isEditMode, loadBlogEnabled, loadSection, loadSiteContact } from '@nw/lib/cms/server';
+import { getTenantSlug, isEditMode, loadBlogEnabled, loadLocalPages, loadSection, loadSiteContact } from '@nw/lib/cms/server';
 import { DEFAULT_SITE_FOOTER, NEW_COLUMN, NEW_LINK, cleanColumns, isBlogLink } from '@nw/lib/cms/site-chrome';
 import { socialLinks } from '@nw/lib/cms/social';
 import { cn } from '@nw/lib/utils';
@@ -34,7 +34,7 @@ const HEADING = 'text-[14px] font-bold text-white';
 
 export async function SiteV2Footer({ tenantName }: { tenantName: string | null }) {
   const slug = await getTenantSlug();
-  const [contact, social, fleet, blogEnabled, copy, editing] = await Promise.all([
+  const [contact, social, fleet, blogEnabled, copy, editing, localPages] = await Promise.all([
     // Site settings > Contact, with the company's own details (Settings >
     // General) filling what it leaves blank.
     loadSiteContact(),
@@ -43,6 +43,7 @@ export async function SiteV2Footer({ tenantName }: { tenantName: string | null }
     loadBlogEnabled(),
     loadSection('site-settings', 'footer', DEFAULT_SITE_FOOTER),
     isEditMode(),
+    loadLocalPages(),
   ]);
 
   const vehicles = (fleet?.vehicles ?? []).slice(0, FOOTER_VEHICLES);
@@ -122,6 +123,22 @@ export async function SiteV2Footer({ tenantName }: { tenantName: string | null }
                 </ul>
               </div>
             ))}
+
+          {/* feat-013 (Bryan's item 2): the operator's local pages, so renters and Google find them. */}
+          {localPages.length > 0 ? (
+            <div className="space-y-3">
+              <h3 className={HEADING}>Areas we serve</h3>
+              <ul className="space-y-2.5">
+                {localPages.slice(0, 8).map((p) => (
+                  <li key={p.slug} className="min-w-0">
+                    <Link href={`/car-rental/${p.slug}`} className={cn(LINK, 'truncate')}>
+                      {p.kind === 'airport' ? p.name : `Car rental in ${p.name}`}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           {showCars ? (
             <div

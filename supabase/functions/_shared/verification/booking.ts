@@ -6,6 +6,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.4
 import { deriveBookingOrigin } from "../booking-origin.ts";
 import { newToken, renterUrl } from "./link.ts";
 import { isVerificationEnabled } from "./permissions.ts";
+import { verificationStanding } from "./standing.ts";
 import { addEvent, OPEN, setCustomerStatus } from "./store.ts";
 
 type Sb = SupabaseClient;
@@ -31,18 +32,26 @@ export function bookingOriginFromSite(slug: string, customDomain: string | null,
   return deriveBookingOrigin(slug, req);
 }
 
-/** What the documents page needs to know (spec 06, booking site). */
+/**
+ * What the documents page needs to know (spec 06, booking site; spec 13). `standing` is the shared rule:
+ * "verified" (licence valid today) skips the check; an expired or unknown expiry asks for it again.
+ */
 export async function bookingVerificationState(sb: Sb, tenantSlug: string | null, customerId: string | null) {
-  if (!isVerificationEnabled(tenantSlug) || !customerId) return { enabled: false as const, status: null };
-  const { data } = await sb.from("customers").select("verification_status").eq("id", customerId).maybeSingle();
-  return { enabled: true as const, status: (data?.verification_status as string | null) ?? "not_verified" };
+  if (!isVerificationEnabled(tenantSlug) || !customerId) return { enabled: false as const, status: null, standing: null, reason: null };
+  const { data } = await sb.from("customers").select("verification_status, licence_expiry_date").eq("id", customerId).maybeSingle();
+  const status = (data?.verification_status as string | null) ?? "not_verified";
+  const answer = verificationStanding(status, data?.licence_expiry_date as string | null);
+  return { enabled: true as const, status, standing: answer.standing, reason: answer.reason };
 }
 
-/** The old documents-page identity words, from the new status: done, retry, or still to do. */
-export function identityStatusFromV2(status: string | null): "submitted" | "rejected" | "pending" | null {
-  if (status === "verified" || status === "needs_review") return "submitted";
-  if (status === "failed") return "rejected";
-  if (status === "link_sent" || status === "in_progress") return "pending";
+/**
+ * The documents page's identity words, from the shared rule (spec 13.4 to 13.6): done when verified with a
+ * valid licence or waiting on staff; "try again" when it failed; still to do when the licence ran out.
+ */
+export function identityStatusFromV2(standing: string | null): "submitted" | "rejected" | "pending" | null {
+  if (standing === "verified" || standing === "under_review") return "submitted";
+  if (standing === "failed") return "rejected";
+  if (standing === "in_progress") return "pending";
   return null;
 }
 

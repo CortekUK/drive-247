@@ -62,6 +62,7 @@ import { FeedbackForcePrompt } from "@/components/feedback/feedback-force-prompt
 import { WelcomePackPrompt } from "@/components/welcome/welcome-pack-prompt";
 import { FirstRunWizard } from "@/components/onboarding/first-run-wizard";
 import { VerifyAccountDialogV2 } from "@/components/onboarding/verify-account-dialog-v2";
+import { AddCardHost } from "@/components/card-skip/add-card-host";
 import { GoogleLinkReturn } from "@/components/shared/layout/sign-in-methods-v2";
 import { FirstRunHandoffGate } from "@/components/onboarding/first-run-handoff-gate";
 import { LightUntilChosen } from "@/components/onboarding/light-until-chosen";
@@ -1052,6 +1053,8 @@ export default function DashboardLayout({
             questions above; can be closed until 72 hours after signup.
             Renders nothing for anyone else. */}
         <VerifyAccountDialogV2 suppressed={promptsSuppressed || fakeTourQuiet} />
+        {/* feat-021: the card form for a trial with no card (banner, Publish, the emails' link). */}
+        <AddCardHost />
         {/* feat-001 spec 07: back from connecting Google. */}
         <GoogleLinkReturn />
 

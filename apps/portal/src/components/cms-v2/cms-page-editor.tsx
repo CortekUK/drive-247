@@ -37,6 +37,7 @@
  * `use-cms-section-write.ts`.
  */
 
+import { useCardForPublish } from "@/hooks/use-card-for-publish";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Award, Baby, Car, CarFront, Check, CheckCircle, ChevronRight, Clock, Crown,
@@ -224,6 +225,7 @@ function CmsFieldEditor({
   const { tenant, refetchTenant } = useTenant();
   const { data: page, isLoading } = useCMSPage(slug);
   const { publishPage, unpublishPage, isPublishing, isUnpublishing } = useCMSPages();
+  const { ensureCard } = useCardForPublish();
   const { queueSection, flushNow, saveState } = useCmsSectionWrite(slug);
   const { canEdit } = useManagerPermissions();
   const readOnly = !canEdit("cms");
@@ -411,7 +413,11 @@ function CmsFieldEditor({
         <OffSiteBar
           busy={isPublishing}
           disabled={readOnly}
-          onPublish={() => page?.id && publishPage(page.id)}
+          onPublish={async () => {
+            // feat-021: a site on hold needs the card first; then this click publishes.
+            if (!page?.id || !(await ensureCard())) return;
+            publishPage(page.id);
+          }}
         />
       )}
 

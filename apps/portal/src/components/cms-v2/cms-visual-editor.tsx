@@ -79,6 +79,7 @@ import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useToast } from "@/hooks/use-toast";
 import { getSiteV2BaseUrl } from "@/lib/site-v2-url";
 import { useCmsOutline } from "@/stores/cms-outline-store";
+import { useCardForPublish } from "@/hooks/use-card-for-publish";
 
 /** Where each CMS page renders on the v2 site. `reviews` is /reviews here (v1 served it at /testimonials). */
 export const SITE_V2_PATHS: Record<string, string> = {
@@ -138,6 +139,8 @@ export function CmsVisualEditor({
   const readOnly = !canEdit("cms");
   const { pendingSections, writeDraft, publish, isPublishing, discard, isDiscarding } =
     useCmsDraftWrite(slug);
+  // feat-021: a booking site on hold until a card is added ("Opening soon").
+  const { held: siteHeld, ensureCard } = useCardForPublish();
   /**
    * The FAQ questions and the customer quotes are rows in their own tables and
    * have no draft column, so they take a different write — see
@@ -583,7 +586,18 @@ export function CmsVisualEditor({
         <div className="min-w-0 flex-1 max-sm:basis-full">
           <h1 className="truncate font-heading text-[17px] font-medium leading-tight">{pageName}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <StatusChip live={live} locked={locked} />
+            {/* feat-021: a site on hold (no card yet) says so before anything else. */}
+            {siteHeld ? (
+              <span
+                className="inline-flex h-6 items-center gap-1.5 rounded-full bg-warning/10 px-2.5 text-[11.5px] font-medium text-warning"
+                title="Your website goes live when you add a card"
+              >
+                <span className="size-1.5 rounded-full bg-warning" />
+                Opening soon: goes live when you add a card
+              </span>
+            ) : (
+              <StatusChip live={live} locked={locked} />
+            )}
             <ChangesChip saving={saving > 0} pending={pending} live={live} ready={ready} />
           </div>
         </div>
@@ -693,20 +707,23 @@ export function CmsVisualEditor({
             {/* Always there: disabled-and-present says "nothing to publish". */}
             <Button
               size="sm"
-              disabled={busy || (live && pending === 0)}
+              disabled={busy || (live && pending === 0 && !siteHeld)}
               onClick={async () => {
-                await publish();
+                // feat-021: a site on hold (no card yet) needs the card first;
+                // once it is added, this same click publishes.
+                if (!(await ensureCard())) return;
+                if (!live || pending > 0) await publish();
                 post({ type: "cms:refresh" });
               }}
             >
               {isPublishing ? (
                 <Loader2 className="size-3.5 animate-spin" />
-              ) : live && pending === 0 ? (
+              ) : live && pending === 0 && !siteHeld ? (
                 <Check className="size-3.5" />
               ) : (
                 <UploadCloud className="size-3.5" />
               )}
-              {!live ? "Publish page" : pending > 0 ? "Publish changes" : "Published"}
+              {siteHeld ? "Publish your site" : !live ? "Publish page" : pending > 0 ? "Publish changes" : "Published"}
             </Button>
           </div>
         )}
