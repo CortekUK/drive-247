@@ -134,10 +134,12 @@ export function billingDocumentsOf(inv: BillingDocRow): BillingDocuments {
  * Any other bill (a part-month charge, a one-off) keeps its stored period.
  */
 export function billPeriodOf(
-  inv: { period_start: string | null; period_end: string | null; billing_reason?: string | null },
+  inv: { period_start: string | null; period_end: string | null; billing_reason?: string | null; amount_due?: number | null },
   interval: string | null | undefined = "month",
 ): { start: string | null; end: string | null } {
   const reason = inv.billing_reason ?? "";
+  // A $0 first bill only marks a free trial starting: show its date alone.
+  if (reason === "subscription_create" && (inv.amount_due ?? 1) === 0) return { start: inv.period_end ?? inv.period_start, end: null };
   if ((reason === "subscription_create" || reason === "subscription_cycle") && inv.period_end) {
     const start = new Date(inv.period_end);
     if (!Number.isNaN(start.getTime())) {

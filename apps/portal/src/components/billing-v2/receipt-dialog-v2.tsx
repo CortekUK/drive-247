@@ -74,7 +74,9 @@ export function ReceiptDialogV2({
   const money = (c: number) => formatMoney(c, invoice.currency);
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : money(c));
   const covers = billPeriodOf(invoice as Parameters<typeof billPeriodOf>[0]);
-  const period = `${formatBillDate(covers.start) ?? "—"} – ${formatBillDate(covers.end) ?? "—"}`;
+  const period = covers.end
+    ? `${formatBillDate(covers.start) ?? "—"} – ${formatBillDate(covers.end) ?? "—"}`
+    : formatBillDate(covers.start) ?? "—";
   // feat-005 (found live 1 Dec): $50 back on a $244.30 bill was stamped "REFUNDED".
   const refundedCents = (invoice as { amount_refunded?: number | null }).amount_refunded ?? 0;
   const partlyRefunded = status === "partly_refunded";
