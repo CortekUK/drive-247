@@ -542,7 +542,7 @@ export function SubscriptionSettings() {
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
               {isGraceExpired
-                ? "Your subscription has expired, and your access has been canceled. Please pay your pending invoice to restore access."
+                ? "Your subscription payment failed, and your access is on hold until all dues are paid. Please pay your pending invoice here to restore access."
                 : "Please settle your outstanding invoice to keep your subscription active."}
             </p>
             {/* BOTH actions are required, and paying alone is not enough.
