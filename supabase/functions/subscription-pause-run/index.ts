@@ -15,7 +15,7 @@
 // (tenant_pause_ends_at), so restrictions start and stop on the minute.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
-import { errText, stripePause, stripeResume } from "../_shared/subscription-pause.ts";
+import { chargeDaysUsedAfterPause, errText, stripePause, stripeResume } from "../_shared/subscription-pause.ts";
 
 const MAX_STRIPE_ATTEMPTS = 5;
 
@@ -63,6 +63,13 @@ Deno.serve(async (req) => {
             // Stripe's own resumes_at has already lifted it in practice; keep
             // the note in case it did not.
             patch.stripe_error = `Resume: ${errText(e)}`;
+          }
+          // Ghulam, 3 Dec: the days used after the pause are charged, not voided.
+          try {
+            const did = await chargeDaysUsedAfterPause(db, p.tenant_id, target, p, new Date(p.ends_at));
+            console.log("[SUBSCRIPTION-PAUSE-RUN] days used", p.id, did);
+          } catch (e) {
+            patch.stripe_error = `Days used charge: ${errText(e)}`;
           }
         } else if (p.stripe_status === "pending") {
           patch.stripe_status = "not_needed";

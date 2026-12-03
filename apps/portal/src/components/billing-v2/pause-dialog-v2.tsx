@@ -188,7 +188,7 @@ function PickPause({
       <Header
         eyebrow="Pause subscription"
         title="Take a break for 1 or 2 months"
-        body="Pick the day the pause starts and the day you're back. You're not charged while paused, and everything in your account is kept."
+        body="Pick the day the pause starts and the day you're back. You're not charged for the paused days, and everything in your account is kept."
       />
 
       <div className="grid gap-6 px-8 pb-6 pt-5 md:grid-cols-[auto_minmax(0,1fr)]">
@@ -241,7 +241,7 @@ function PickPause({
             <Notice tone="ok">
               Paused for {check.months} month{check.months === 1 ? "" : "s"}.{" "}
               {bills.skipped.length > 0
-                ? `No charge on ${bills.skipped.map((b) => formatBillDate(b.toISOString())).join(" or ")}. `
+                ? `No charge on ${bills.skipped.map((b) => formatBillDate(b.toISOString())).join(" or ")}. When you're back, you pay only for the days from then until that bill's month ends. `
                 : ""}
               Your next bill is on {formatBillDate(bills.nextBill.toISOString())}, your usual billing day.
             </Notice>

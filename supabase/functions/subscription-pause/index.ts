@@ -18,7 +18,7 @@
 // pause row's dates (migration 20261009170000), not from anything here.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
-import { checkPause, errText, stripePause, stripeResume } from "../_shared/subscription-pause.ts";
+import { chargeDaysUsedAfterPause, checkPause, errText, stripePause, stripeResume } from "../_shared/subscription-pause.ts";
 
 /** Roles that may act on billing from the portal. Viewers and ops may not. */
 const BILLING_ROLES = new Set(["head_admin", "admin", "manager"]);
@@ -93,6 +93,16 @@ Deno.serve(async (req) => {
           });
           patch.stripe_status = "resumed";
           patch.stripe_error = null;
+          // Ghulam, 3 Dec: the days used after the pause are charged, not voided.
+          try {
+            const did = await chargeDaysUsedAfterPause(db, tenantId, {
+              stripe_subscription_id: open.stripe_subscription_id ?? sub?.stripe_subscription_id ?? null,
+              stripe_account: sub?.stripe_account ?? null,
+            }, open, now);
+            console.log("subscription-pause: days used", open.id, did);
+          } catch (e) {
+            patch.stripe_error = `Days used charge: ${errText(e)}`;
+          }
         } catch (e) {
           // Billing must not stay paused behind the tenant's back: refuse, and
           // leave the pause as it is so they (or we) can try again.

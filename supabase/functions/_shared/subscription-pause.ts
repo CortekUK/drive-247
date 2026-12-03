@@ -165,6 +165,116 @@ export async function stripeResume(db: Db, tenantId: string, sub: SubLite): Prom
   await stripe.subscriptions.update(sub.stripe_subscription_id, { pause_collection: "" });
 }
 
+/* ------------------------------------------------------------------------ */
+/* Days used after a pause (Ghulam, 3 Dec 2026)                              */
+/* ------------------------------------------------------------------------ */
+//
+// "A pause must not void what was used." A bill that falls inside a pause is
+// voided, but its period runs past the day the pause ends: the days from the
+// resume to the next bill are used and were never paid. When the pause ends,
+// those days are charged as one invoice: the voided bill's own total (plan,
+// add-ons and discounts, as Stripe worked it out) × days used ÷ days in that
+// period. Whole days; a part day counts as a day used. Rounded to the cent,
+// half up.
+
+/** Cents for the days used after the pause. Pure: the math lives here only. */
+export function daysUsedAfterPauseCents(args: {
+  billTotalCents: number;
+  periodStart: Date;
+  periodEnd: Date;
+  resumeAt: Date;
+}): { cents: number; daysUsed: number; periodDays: number } {
+  const periodDays = Math.round((args.periodEnd.getTime() - args.periodStart.getTime()) / DAY_MS);
+  const from = Math.max(args.resumeAt.getTime(), args.periodStart.getTime());
+  const daysUsed = Math.max(0, Math.min(periodDays, Math.ceil((args.periodEnd.getTime() - from) / DAY_MS)));
+  if (periodDays <= 0 || daysUsed <= 0 || !(args.billTotalCents > 0)) return { cents: 0, daysUsed, periodDays };
+  const cents = Math.round((args.billTotalCents * daysUsed) / periodDays);
+  return { cents, daysUsed, periodDays };
+}
+
+const fmtDay = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+/**
+ * Charge the days used after a pause, once. Finds the bill Stripe voided
+ * during the pause and bills its used part on the saved card. Safe to call
+ * twice: a second call finds the invoice it already made (metadata) and stops.
+ * Returns what it did, for the pause row's notes; never throws on "nothing to do".
+ */
+export async function chargeDaysUsedAfterPause(
+  db: Db,
+  tenantId: string,
+  sub: SubLite,
+  pause: { id: string; starts_at: string },
+  resumeAt: Date,
+): Promise<string> {
+  if (!sub.stripe_subscription_id) return "no subscription";
+  const stripe = await stripeFor(db, tenantId, sub);
+  const subscription = await stripe.subscriptions.retrieve(sub.stripe_subscription_id);
+  const customer = typeof subscription.customer === "string" ? subscription.customer : subscription.customer?.id;
+
+  const startedAt = Math.floor(new Date(pause.starts_at).getTime() / 1000) - 60;
+  // By customer: the catch-up invoice is not attached to the subscription
+  // (Stripe will not take `subscription` together with leaving other pending
+  // items out), and the webhook finds the company by its customer anyway.
+  const invoices = await stripe.invoices.list({ customer, created: { gte: startedAt }, limit: 50 });
+  if (invoices.data.some((i: any) => i.metadata?.d247_pause_catchup === pause.id)) return "already charged";
+
+  const subOf = (i: any) => i.parent?.subscription_details?.subscription ?? i.subscription ?? null;
+  // The bill voided by the pause whose period reaches past the resume.
+  const voided = invoices.data.find((i: any) => {
+    if (i.status !== "void" || i.metadata?.d247_pause_catchup) return false;
+    if (subOf(i) !== sub.stripe_subscription_id) return false;
+    const line = i.lines?.data?.find((l: any) => l.period?.end);
+    return line && line.period.end * 1000 > resumeAt.getTime();
+  });
+  if (!voided) return "no voided bill";
+  const line = voided.lines.data.find((l: any) => l.period?.end);
+  const periodStart = new Date(line.period.start * 1000);
+  const periodEnd = new Date(line.period.end * 1000);
+  const { cents, daysUsed, periodDays } = daysUsedAfterPauseCents({
+    billTotalCents: voided.total,
+    periodStart,
+    periodEnd,
+    resumeAt,
+  });
+  if (cents <= 0) return "nothing used";
+
+  const pm = typeof subscription.default_payment_method === "string"
+    ? subscription.default_payment_method
+    : subscription.default_payment_method?.id;
+  const invoice = await stripe.invoices.create(
+    {
+      customer,
+      collection_method: "charge_automatically",
+      auto_advance: true,
+      pending_invoice_items_behavior: "exclude",
+      ...(pm ? { default_payment_method: pm } : {}),
+      description: `Days used after your pause: ${fmtDay(resumeAt)} to ${fmtDay(periodEnd)}`,
+      metadata: { d247_pause_catchup: pause.id, tenant_id: tenantId, voided_invoice: voided.id },
+    },
+    { idempotencyKey: `pause-catchup-invoice-${pause.id}` },
+  );
+  await stripe.invoiceItems.create(
+    {
+      customer,
+      invoice: invoice.id,
+      amount: cents,
+      currency: voided.currency,
+      description: `${daysUsed} of ${periodDays} days used after your pause (${fmtDay(resumeAt)} to ${fmtDay(periodEnd)})`,
+      metadata: { d247_pause_catchup: pause.id },
+    },
+    { idempotencyKey: `pause-catchup-item-${pause.id}` },
+  );
+  const final = await stripe.invoices.finalizeInvoice(invoice.id);
+  try {
+    if (final.status === "open") await stripe.invoices.pay(final.id);
+  } catch (e) {
+    // A declined card leaves the invoice open; dunning picks it up like any bill.
+    return `charged ${cents} cents (${daysUsed}/${periodDays} days), payment failed: ${errText(e)}`;
+  }
+  return `charged ${cents} cents (${daysUsed}/${periodDays} days) on ${final.id}`;
+}
+
 export function errText(e: unknown): string {
   return ((e as { message?: string })?.message ?? String(e)).slice(0, 300);
 }
