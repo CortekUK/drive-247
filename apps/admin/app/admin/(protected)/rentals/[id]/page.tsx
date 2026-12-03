@@ -2777,8 +2777,8 @@ export default function TenantDetailsPage() {
                               : plan.trial_days > 0 && (trialOnReturn === 'yes'
                                 ? <Badge variant="default" className="ml-2 text-[10px]">{plan.trial_days}d trial</Badge>
                                 : trialOnReturn === 'subscribed'
-                                  ? <Badge variant="outline" className="ml-2 text-[10px]" title={`New companies get ${plan.trial_days} days free; this one is already subscribed`}>{plan.trial_days}d trial · new companies</Badge>
-                                  : <Badge variant="outline" className="ml-2 text-[10px]" title="This company left less than 3 months ago, so it pays from day one">No trial · back within 3 months</Badge>)}
+                                  ? <Badge variant="outline" className="ml-2 text-[10px] normal-case" title={`New companies get ${plan.trial_days} days free; this one is already subscribed`}>{plan.trial_days}d trial · new companies</Badge>
+                                  : <Badge variant="outline" className="ml-2 text-[10px] normal-case" title="This company left less than 3 months ago, so it pays from day one">No trial · back within 3 months</Badge>)}
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-1.5">
