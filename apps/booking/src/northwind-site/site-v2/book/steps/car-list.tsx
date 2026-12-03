@@ -108,7 +108,7 @@ export function CarList({
       {/* The list: its own scroll box, so the page itself stays still. */}
       <div className="flex min-h-0 min-w-0 flex-col">
         {showChips ? (
-          <div role="group" aria-label="Show cars by type" className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+          <div role="group" aria-label="Show cars by type" className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {[null, ...categories].map((value) => (
               <button
                 key={value ?? "all"}
@@ -131,7 +131,7 @@ export function CarList({
           role="radiogroup"
           aria-label="Cars free for your trip"
           className={cn(
-            "-mx-1 space-y-2 overflow-y-auto overscroll-contain px-1 py-1",
+            "-mx-1 space-y-2 overflow-y-auto overscroll-contain px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
             showChips ? LIST_HEIGHT_WITH_CHIPS : LIST_HEIGHT,
             "[mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem),transparent)] pb-10",
           )}
