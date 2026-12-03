@@ -2,6 +2,7 @@ import { Clock } from 'lucide-react-nw';
 import { cache } from 'react';
 
 import { supabase } from '@nw/integrations/supabase/client';
+import { Editable } from '@nw/lib/cms/editable';
 import { getTenantSlug } from '@nw/lib/cms/server';
 import { cn } from '@nw/lib/utils';
 
@@ -12,7 +13,7 @@ import { cn } from '@nw/lib/utils';
  * and drop-off times to, so the page can never promise a time the booking
  * form refuses.
  *
- * Days with the same hours run together ("Tuesday – Friday"), a closed day
+ * Days with the same hours run together ("Tuesday to Friday"), a closed day
  * says so, today's row is marked (in the operator's time zone), and the zone
  * is named once under the list. "Always open" is one line. If the schedule
  * cannot be read, the card is left out rather than guessed at.
@@ -101,7 +102,7 @@ export const loadOpeningHours = cache(async (): Promise<OpeningHours | null> => 
       if (data[`${day}_enabled`] === false) return null;
       const open = clock(data[`${day}_open`]);
       const close = clock(data[`${day}_close`]);
-      return open && close ? `${open} – ${close}` : null;
+      return open && close ? `${open} to ${close}` : null;
     };
 
     const groups: HoursGroup[] = [];
@@ -110,7 +111,7 @@ export const loadOpeningHours = cache(async (): Promise<OpeningHours | null> => 
       if (i < DAYS.length && hoursOf(DAYS[i]) === hoursOf(DAYS[start])) continue;
       const run = DAYS.slice(start, i);
       groups.push({
-        days: run.length === 1 ? LABEL[run[0]] : `${LABEL[run[0]]} – ${LABEL[run[run.length - 1]]}`,
+        days: run.length === 1 ? LABEL[run[0]] : `${LABEL[run[0]]} to ${LABEL[run[run.length - 1]]}`,
         hours: hoursOf(DAYS[start]),
         today: today !== null && run.includes(today),
       });
@@ -122,21 +123,53 @@ export const loadOpeningHours = cache(async (): Promise<OpeningHours | null> => 
   }
 });
 
-export function OpeningHoursCard({ hours, className }: { hours: OpeningHours; className?: string }) {
+/** The words on the hours card (`contact / hours`). The hours themselves come from Settings, Working hours. */
+export const HOURS_COPY = {
+  hidden: false,
+  title: 'Pickup and return hours',
+  subtitle: 'You can collect and return a car during these hours.',
+  always_open: 'Every day, any time',
+  closed: 'Closed',
+  today: 'Today',
+  zone_prefix: 'All times are',
+};
+
+export function OpeningHoursCard({
+  hours,
+  className,
+  copy = HOURS_COPY,
+  editing = false,
+}: {
+  hours: OpeningHours;
+  className?: string;
+  copy?: typeof HOURS_COPY;
+  editing?: boolean;
+}) {
   return (
     <div className={cn('rounded-2xl bg-pv-tint p-6 sm:p-7', className)}>
       <div className="flex items-center gap-3">
         <span className="grid size-10 place-items-center rounded-full bg-pv-card text-pv-primary">
           <Clock aria-hidden className="size-[18px]" strokeWidth={2} />
         </span>
-        <h2 className="text-[20px] font-extrabold tracking-[-0.03em] text-pv-fg md:text-[22px]">Pickup and return hours</h2>
+        <h2 className="text-[20px] font-extrabold tracking-[-0.03em] text-pv-fg md:text-[22px]">
+          <Editable path="contact.hours.title">{copy.title}</Editable>
+        </h2>
       </div>
-      <p className="mt-3 text-[14.5px] leading-relaxed text-pv-muted-on-tint">
-        You can collect and return a car during these hours.
-      </p>
+      {copy.subtitle.trim() || editing ? (
+        <p className="mt-3 text-[14.5px] leading-relaxed text-pv-muted-on-tint">
+          <Editable path="contact.hours.subtitle" placeholder="A short line under the title">
+            {copy.subtitle}
+          </Editable>
+        </p>
+      ) : null}
+      {editing ? (
+        <p className="mt-2 text-[12.5px] text-pv-muted-on-tint">The days and times come from Settings, Working hours.</p>
+      ) : null}
 
       {hours.alwaysOpen ? (
-        <p className="mt-5 text-[16px] font-semibold text-pv-fg">Every day, any time</p>
+        <p className="mt-5 text-[16px] font-semibold text-pv-fg">
+          <Editable path="contact.hours.always_open">{copy.always_open}</Editable>
+        </p>
       ) : (
         <dl className="mt-5 divide-y divide-pv-primary/10">
           {hours.groups.map((group) => (
@@ -145,7 +178,7 @@ export function OpeningHoursCard({ hours, className }: { hours: OpeningHours; cl
                 {group.days}
                 {group.today ? (
                   <span className="ml-2 rounded-full bg-pv-card px-2 py-0.5 text-[12px] font-semibold text-pv-primary dark:text-pv-fg">
-                    Today
+                    <Editable path="contact.hours.today">{copy.today}</Editable>
                   </span>
                 ) : null}
               </dt>
@@ -155,14 +188,18 @@ export function OpeningHoursCard({ hours, className }: { hours: OpeningHours; cl
                   group.hours ? 'font-semibold text-pv-fg' : 'text-pv-muted-on-tint',
                 )}
               >
-                {group.hours ?? 'Closed'}
+                {group.hours ?? <Editable path="contact.hours.closed">{copy.closed}</Editable>}
               </dd>
             </div>
           ))}
         </dl>
       )}
 
-      {hours.zone ? <p className="mt-4 text-[13px] text-pv-muted-on-tint">All times are {hours.zone}.</p> : null}
+      {hours.zone ? (
+        <p className="mt-4 text-[13px] text-pv-muted-on-tint">
+          <Editable path="contact.hours.zone_prefix">{copy.zone_prefix}</Editable> {hours.zone}.
+        </p>
+      ) : null}
     </div>
   );
 }

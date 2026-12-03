@@ -40,7 +40,8 @@ const text = (value: unknown): string | null => {
 export function companySiteOverrideFromContact(content: unknown): CompanySiteOverrideV2 | null {
   const contact = (content && typeof content === "object" ? content : {}) as SiteContactContent;
   const email = text(contact.email);
-  const phone = text(contact.phone_display) ?? text(contact.phone);
+  // One phone field now; `phone_display` is only read for sites saved before.
+  const phone = text(contact.phone) ?? text(contact.phone_display);
   const address =
     [contact.address_line1, contact.address_line2, contact.city, contact.state, contact.zip]
       .map(text)

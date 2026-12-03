@@ -33,7 +33,8 @@ statement("05.2", "The server credits a carried referral during a campaign (meta
   ok(campaignOn, "set up");
   const src = readFileSync(new URL("../../../../supabase/functions/signup-payment-intent-v2/index.ts", import.meta.url), "utf8");
   ok(/d247_credit_referral_code_id/.test(src), "payment intent writes the credit");
-  const eng = readFileSync(new URL("../../../../supabase/functions/referral-engine/index.ts", import.meta.url), "utf8");
+  // The credit moved into the one shared redemption function (feat-005 spec 03), used by the engine and signup alike.
+  const eng = readFileSync(new URL("../../../../supabase/functions/_shared/platform-promo.ts", import.meta.url), "utf8");
   ok(/d247_credit_referral_code_id[\s\S]{0,800}refereeDiscountApplied: false/.test(eng), "engine credits without the referee discount");
 });
 

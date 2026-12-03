@@ -174,6 +174,27 @@ export default function RequestsPage() {
   const handleUpdateStatus = async (id: string, newStatus: string) => {
     setUpdatingId(id);
     try {
+      // feat-005 F33: a cancellation request is answered for real. Approving it
+      // makes the subscription end at the end of the paid period in Stripe;
+      // the label alone used to change and the company kept being billed.
+      const req = requests.find((r) => r.id === id);
+      if (req?.integration_type === 'subscription_cancellation' && (newStatus === 'approved' || newStatus === 'rejected')) {
+        const { data, error } = await supabase.functions.invoke('approve-cancellation-request', {
+          body: { requestId: id, decision: newStatus === 'approved' ? 'approve' : 'reject' },
+        });
+        if (error) {
+          let msg = error.message;
+          try { const b = await (error as any)?.context?.json?.(); if (b?.error) msg = b.error; } catch { /* keep */ }
+          throw new Error(msg);
+        }
+        toast.success(
+          newStatus === 'approved'
+            ? `Cancellation approved. The subscription ends on ${data?.endsAt ? new Date(data.endsAt).toLocaleDateString() : 'the end of the paid period'}.`
+            : 'Cancellation request rejected. Nothing changed on the subscription.',
+        );
+        loadRequests();
+        return;
+      }
       const { error } = await supabase
         .from('go_live_requests')
         .update({
@@ -233,7 +254,7 @@ export default function RequestsPage() {
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Mode Requests</h1>
             <p className={cn('text-sm text-muted-foreground', PAGE_DESCRIPTION)}>
-              Manage tenant requests to switch integration modes ·{' '}
+              Tenant requests to switch integration modes or cancel a subscription ·{' '}
               <span className="tabular-nums">{requests.length}</span> total
               {pendingCount > 0 && (
                 <span className="text-warning"> · {pendingCount} pending</span>
@@ -494,7 +515,13 @@ export default function RequestsPage() {
               Confirm Status Change
             </DialogTitle>
             <DialogDescription>
-              {confirmDialog.newStatus === 'approved'
+              {confirmDialog.integration === 'Cancellation Request'
+                ? confirmDialog.newStatus === 'approved'
+                  ? `Cancel ${confirmDialog.tenantName}'s subscription? It ends at the end of the period they have paid for. No refund, and they keep access until then.`
+                  : confirmDialog.newStatus === 'rejected'
+                  ? `Reject ${confirmDialog.tenantName}'s cancellation request? Their subscription carries on unchanged.`
+                  : `Set ${confirmDialog.tenantName}'s cancellation request back to pending?`
+                : confirmDialog.newStatus === 'approved'
                 ? `Approve ${confirmDialog.tenantName}'s request to go live with ${confirmDialog.integration}?`
                 : confirmDialog.newStatus === 'rejected'
                 ? `Reject ${confirmDialog.tenantName}'s request for ${confirmDialog.integration}?`
@@ -521,7 +548,8 @@ export default function RequestsPage() {
                   Updating...
                 </>
               ) : (
-                `${confirmDialog.newStatus.charAt(0).toUpperCase() + confirmDialog.newStatus.slice(1)} Request`
+                // "Approve request" / "Reject request" — the status is "approved"/"rejected".
+                ({ approved: "Approve request", rejected: "Reject request", pending: "Set back to pending" } as Record<string, string>)[confirmDialog.newStatus] ?? "Confirm"
               )}
             </Button>
           </DialogFooter>

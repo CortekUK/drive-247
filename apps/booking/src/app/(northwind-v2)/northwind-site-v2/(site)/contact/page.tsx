@@ -1,5 +1,7 @@
 import { pageMetadata } from '@nw/lib/cms/metadata';
+import { isEditMode, loadSection } from '@nw/lib/cms/server';
 import { ContactForm } from '@nw/site-v2/forms/contact-form';
+import { CONTACT_FORM_COPY } from '@nw/site-v2/forms/contact-form-copy';
 import { ContactDetailsSection } from '@nw/site-v2/sections/contact-details-section';
 import { ContactHeroSection } from '@nw/site-v2/sections/contact-hero-section';
 import { ContactMapSection } from '@nw/site-v2/sections/contact-map-section';
@@ -15,14 +17,15 @@ export function generateMetadata() {
   return pageMetadata('contact', 'Contact');
 }
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const [copy, editing] = await Promise.all([loadSection('contact', 'form', CONTACT_FORM_COPY), isEditMode()]);
   return (
     <>
       <ScrollReveal />
       <ContactHeroSection />
       <ContactDetailsSection />
       <ContactMapSection>
-        <ContactForm />
+        <ContactForm copy={copy} editing={editing} />
       </ContactMapSection>
     </>
   );

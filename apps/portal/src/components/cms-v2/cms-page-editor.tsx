@@ -37,7 +37,8 @@
  * `use-cms-section-write.ts`.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCardForPublish } from "@/hooks/use-card-for-publish";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Award, Baby, Car, CarFront, Check, CheckCircle, ChevronRight, Clock, Crown,
   Droplets, Ellipsis, ExternalLink, FileCheck, Fuel, GlassWater, Headphones,
@@ -50,12 +51,13 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui-v2/button";
 import { Switch } from "@/components/ui-v2/switch";
 import { Skeleton } from "@/components/ui-v2/skeleton";
-import { useCMSPage, useCMSPages } from "@/hooks/use-cms-pages";
+import { LOCKED_PUBLISHED_SLUG, useCMSPage, useCMSPages } from "@/hooks/use-cms-pages";
 import { useCMSMedia } from "@/hooks/use-cms-media";
 import { useCmsSectionWrite } from "@/hooks/use-cms-section-write";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useTenant } from "@/contexts/TenantContext";
 import { getSiteV2BaseUrl } from "@/lib/site-v2-url";
+import { pushSiteToCompany } from "@/lib/business-contact-sync";
 import { VersionHistoryDialog } from "@/components/website-content/version-history-dialog";
 import { CmsVisualEditor, SITE_V2_PATHS } from "./cms-visual-editor";
 import {
@@ -63,6 +65,7 @@ import {
   type FieldSpec,
   type SectionSpec,
   type SubFieldSpec,
+  type GroupSpec,
 } from "./cms-spec";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -219,9 +222,10 @@ function CmsFieldEditor({
   onShowVisual?: () => void;
 }) {
   const spec = pageSpec(slug);
-  const { tenant } = useTenant();
+  const { tenant, refetchTenant } = useTenant();
   const { data: page, isLoading } = useCMSPage(slug);
   const { publishPage, unpublishPage, isPublishing, isUnpublishing } = useCMSPages();
+  const { ensureCard } = useCardForPublish();
   const { queueSection, flushNow, saveState } = useCmsSectionWrite(slug);
   const { canEdit } = useManagerPermissions();
   const readOnly = !canEdit("cms");
@@ -252,6 +256,22 @@ function CmsFieldEditor({
   /** Anything typed in the last debounce window still belongs to the operator. */
   useEffect(() => () => void flushNow(), [flushNow]);
 
+  // Business details on the website and Company details in Settings are one set: copy across once typing stops.
+  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncCompany = useCallback(
+    (contact: Record<string, unknown>) => {
+      if (!tenant?.id) return;
+      const id = tenant.id;
+      if (syncTimer.current) clearTimeout(syncTimer.current);
+      syncTimer.current = setTimeout(() => {
+        pushSiteToCompany(id, contact)
+          .then((changed) => changed && refetchTenant?.())
+          .catch(() => undefined);
+      }, 1500);
+    },
+    [tenant?.id, refetchTenant]
+  );
+
   const setField = useCallback(
     (sectionKey: string, path: string, value: any) => {
       setDraft((all) => {
@@ -274,10 +294,11 @@ function CmsFieldEditor({
         }
 
         queueSection(sectionKey, content);
+        if (slug === "site-settings" && sectionKey === "contact") syncCompany(content);
         return { ...all, [sectionKey]: content };
       });
     },
-    [queueSection]
+    [queueSection, slug, syncCompany]
   );
 
   const live = page?.status === "published";
@@ -347,6 +368,7 @@ function CmsFieldEditor({
             siteUrl={siteUrl}
             busy={isPublishing || isUnpublishing}
             onHistory={() => setHistoryOpen(true)}
+            canTakeOffline={slug !== LOCKED_PUBLISHED_SLUG}
             onTakeOffline={() => page?.id && unpublishPage(page.id)}
           />
         </div>
@@ -357,16 +379,21 @@ function CmsFieldEditor({
           </p>
         )}
 
+        {spec.groups && <GroupNav groups={spec.groups} />}
+
         <div className="mt-9">
           {spec.sections.map((section, i) => {
             const content = draft[section.key] ?? {};
             const filled = hasContent(content, section);
+            const group = spec.groups?.find((g) => g.id === section.group);
+            const newGroup = !!group && spec.sections[i - 1]?.group !== section.group;
             return (
+              <Fragment key={section.key}>
+              {newGroup && <GroupHeading group={group} first={i === 0} />}
               <SectionBlock
-                key={section.key}
                 spec={section}
                 content={content}
-                first={i === 0}
+                first={i === 0 || newGroup}
                 readOnly={readOnly}
                 open={open[section.key] ?? filled}
                 onToggle={() =>
@@ -374,6 +401,7 @@ function CmsFieldEditor({
                 }
                 onField={(path, v) => setField(section.key, path, v)}
               />
+              </Fragment>
             );
           })}
         </div>
@@ -385,7 +413,11 @@ function CmsFieldEditor({
         <OffSiteBar
           busy={isPublishing}
           disabled={readOnly}
-          onPublish={() => page?.id && publishPage(page.id)}
+          onPublish={async () => {
+            // feat-021: a site on hold needs the card first; then this click publishes.
+            if (!page?.id || !(await ensureCard())) return;
+            publishPage(page.id);
+          }}
         />
       )}
 
@@ -406,7 +438,9 @@ function PageStatus({
   busy,
   onHistory,
   onTakeOffline,
+  canTakeOffline = true,
 }: {
+  canTakeOffline?: boolean;
   live: boolean;
   saveState: "idle" | "saving" | "saved" | "error";
   readOnly: boolean;
@@ -420,15 +454,12 @@ function PageStatus({
   return (
     <div className="flex shrink-0 items-start gap-1 max-sm:-mr-2 max-sm:w-full max-sm:justify-between">
       <div className="text-right max-sm:text-left">
-        <p className="flex items-center justify-end gap-1.5 text-[13px] font-medium max-sm:justify-start">
-          <span
-            className={cn(
-              "size-1.5 rounded-full",
-              live ? "bg-success" : "border border-muted-foreground/40"
-            )}
-          />
-          {live ? "On your website" : "Not on your website"}
-        </p>
+        {live ? (
+          <p className="flex items-center justify-end gap-1.5 text-[13px] font-medium max-sm:justify-start">
+            <span className="size-1.5 rounded-full bg-success" />
+            Live
+          </p>
+        ) : null}
         {/* The honest second line. On a live page an edit really is live, and
             saying "saved as draft" — as v1 does — is both wrong and the exact
             opposite of what its write path actually did to the page. */}
@@ -487,7 +518,7 @@ function PageStatus({
                 <History className="size-3.5 text-muted-foreground" />
                 Earlier versions
               </button>
-              {live && !readOnly && (
+              {live && !readOnly && canTakeOffline && (
                 <button
                   type="button"
                   disabled={busy}
@@ -498,7 +529,7 @@ function PageStatus({
                   className="flex w-full cursor-pointer items-center gap-2 rounded-2xl px-3 py-2 text-left text-[13px] text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
                 >
                   <X className="size-3.5" />
-                  Take off the website
+                  Unpublish page
                 </button>
               )}
             </div>
@@ -528,14 +559,14 @@ function OffSiteBar({
     <div className="pointer-events-none sticky bottom-0 z-30 flex justify-center px-0 pb-6 md:px-12">
       <div className={cn(cardCls, "pointer-events-auto flex w-full max-w-3xl items-center gap-4 py-3 pl-5 pr-3 max-sm:flex-wrap max-sm:gap-3 max-sm:pr-5 max-sm:[&>button]:w-full")}>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium">This page is not on your website</p>
+          <p className="text-[13px] font-medium">Not published yet</p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            Visitors see a default page until you put it on.
+            Your changes show on the website once you publish them.
           </p>
         </div>
         <Button onClick={onPublish} disabled={busy || disabled}>
           {busy && <Loader2 className="size-3.5 animate-spin" />}
-          Put it on the website
+          Publish your version
         </Button>
       </div>
     </div>
@@ -608,6 +639,71 @@ function SectionBlock({
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
+ * Groups: a heading over several sections, and a bar of buttons that jumps
+ * to each. Site settings uses them; its own block below the sections
+ * (`website-settings.tsx`) renders `GroupHeading` for the groups it fills.
+ * ═════════════════════════════════════════════════════════════════════════ */
+
+export const groupAnchor = (id: string) => `settings-${id}`;
+
+export function GroupHeading({ group, first }: { group: GroupSpec; first?: boolean }) {
+  return (
+    <div
+      id={groupAnchor(group.id)}
+      className={cn("scroll-mt-24 pb-4", first ? "pt-0" : "mt-6 border-t border-foreground/10 pt-10")}
+    >
+      <h2 className="font-heading text-[20px] font-medium tracking-tight">{group.title}</h2>
+      <p className="mt-1 text-[13px] text-muted-foreground">{group.blurb}</p>
+    </div>
+  );
+}
+
+function GroupNav({ groups }: { groups: readonly GroupSpec[] }) {
+  const [active, setActive] = useState(groups[0]?.id);
+
+  // Lights up the group being read: the last heading that has scrolled past the top third.
+  useEffect(() => {
+    const onScroll = () => {
+      let current = groups[0]?.id;
+      for (const g of groups) {
+        const el = document.getElementById(groupAnchor(g.id));
+        if (el && el.getBoundingClientRect().top < window.innerHeight / 3) current = g.id;
+      }
+      setActive(current);
+    };
+    onScroll();
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", onScroll, { capture: true });
+  }, [groups]);
+
+  return (
+    <nav
+      aria-label="Sections of this page"
+      className="sticky top-2 z-10 mt-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-background/90 p-1 ring-1 ring-foreground/[0.06] backdrop-blur [scrollbar-width:none]"
+    >
+      {groups.map((g) => (
+        <button
+          key={g.id}
+          type="button"
+          onClick={() => {
+            setActive(g.id);
+            document.getElementById(groupAnchor(g.id))?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+          className={cn(
+            "shrink-0 rounded-full px-3.5 py-1.5 text-[13px] transition-colors",
+            active === g.id
+              ? "bg-primary/10 font-medium text-primary"
+              : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground"
+          )}
+        >
+          {g.title}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
  * Fields
  *
  * Two columns — label left, control right, control capped. v1 stacks label,
@@ -629,7 +725,7 @@ function FieldRow({
   const wide =
     spec.type === "richtext" || spec.type === "list" || spec.type === "gallery" || spec.type === "lines";
 
-  return (
+  const row = (
     <div className={cn("gap-6 py-2.5", wide ? "block" : "grid grid-cols-[152px_minmax(0,1fr)] items-start max-sm:grid-cols-1 max-sm:gap-1.5")}>
       <label className={cn("block text-[13px] leading-snug text-muted-foreground", wide ? "mb-2" : "pt-2 max-sm:pt-0")}>
         {spec.label}
@@ -639,6 +735,15 @@ function FieldRow({
         {spec.hint && <p className="mt-1.5 text-[11px] text-muted-foreground/70">{spec.hint}</p>}
       </div>
     </div>
+  );
+  if (!spec.heading) return row;
+  return (
+    <>
+      <p className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/70 first:mt-0">
+        {spec.heading}
+      </p>
+      {row}
+    </>
   );
 }
 

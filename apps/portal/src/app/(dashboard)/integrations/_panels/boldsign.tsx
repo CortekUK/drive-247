@@ -104,7 +104,7 @@ function useBoldSignHealth(tenant: PanelTenant) {
   return useQuery({
     queryKey: ["boldsign-panel", "health", tenant.id],
     // Integration billing: no credits, so no wallet, cost or alert to read.
-    enabled: !isIntegrationBillingTenant(tenant.slug),
+    enabled: !true /* feat-005 D3: credits retired for every company */,
     queryFn: async (): Promise<Health> => {
       const [walletRes, costRes, alertRes] = await Promise.all([
         (supabase as any)
@@ -177,7 +177,7 @@ export function BoldSignStatus({ tenant }: { tenant: PanelTenant }) {
 
   // Integration billing: e-signing is on the plan, so nothing here can run out
   // and the wallet is never read.
-  if (isIntegrationBillingTenant(tenant.slug)) {
+  if (true /* feat-005 D3: credits retired for every company */) {
     return mode === "test"
       ? <StatusChip state="attention" label="Sandbox — not binding" />
       : <StatusChip state="connected" />;
@@ -216,7 +216,7 @@ export default function BoldSignPanel({ tenant, onClose, onBack }: IntegrationPa
   const health = useBoldSignHealth(tenant);
   const mode = useBoldSignMode(tenant.boldsign_mode);
 
-  const creditsRetired = isIntegrationBillingTenant(tenant.slug);
+  const creditsRetired = true /* feat-005 D3: credits retired for every company */;
   const esignCost = health.data?.esignCost ?? DEFAULT_ESIGN_COST;
   const spendable = mode === "live" ? (health.data?.balance ?? 0) : (health.data?.testBalance ?? 0);
   const outOfCredits = !creditsRetired && !!health.data && spendable < esignCost;

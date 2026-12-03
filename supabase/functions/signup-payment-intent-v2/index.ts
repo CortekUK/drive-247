@@ -45,6 +45,8 @@ import {
   findCode,
   productForPrice,
   publicCodeView,
+  PROMO_CODE_COLUMNS,
+  toCodeRow,
   type PromoCodeRow,
 } from "../_shared/platform-promo.ts";
 import {
@@ -57,7 +59,7 @@ import {
   trialTermsChanged,
 } from "../_shared/signup-trial.ts";
 import { stampStripeCustomer, type SignupAttribution } from "../_shared/signup-attribution.ts";
-import { chooseSignupCode } from "../_shared/platform-promo-money.ts";
+import { chooseSignupCode, keepEarlierCode, type CodeTerms } from "../_shared/platform-promo-money.ts";
 import { signupBill } from "../_shared/platform-promo-rules.ts";
 
 const LOG = "[signup-payment-intent-v2]";
@@ -76,6 +78,47 @@ function clientSecretOf(sub: any): string | null {
 function amountDueOf(sub: any, fallback: number): number {
   const due = sub?.latest_invoice?.amount_due;
   return typeof due === "number" ? due : fallback;
+}
+
+/** A code's terms for comparing two codes (feat-019). */
+function termsOf(c: PromoCodeRow): CodeTerms {
+  return {
+    discountType: c.discount_type,
+    discountValue: Number(c.discount_value),
+    duration: c.duration,
+    durationMonths: c.duration_months ?? null,
+  };
+}
+
+/**
+ * feat-019: the campaign code on this signup's unfinished subscription, with the
+ * facts `keepEarlierCode` needs. Null when there is none or Stripe can't be read:
+ * then the signup simply gets today's code, as before.
+ */
+async function earlierCampaignCode(
+  supabase: any,
+  mode: "test" | "live",
+  subscriptionId: string,
+): Promise<{ code: PromoCodeRow; facts: { trialEndsMs: number | null; awaitingCard: boolean; usable: boolean } } | null> {
+  try {
+    const sub: any = await getSignupStripeClient(mode).subscriptions.retrieve(subscriptionId, { expand: ["pending_setup_intent"] });
+    const codeId = sub?.metadata?.d247_promo_code_id;
+    if (!codeId) return null;
+    const { data } = await supabase.from("platform_promo_codes").select(PROMO_CODE_COLUMNS).eq("id", codeId).maybeSingle();
+    if (!data) return null;
+    const code = toCodeRow(data as Record<string, unknown>);
+    return {
+      code,
+      facts: {
+        trialEndsMs: typeof sub.trial_end === "number" ? sub.trial_end * 1000 : null,
+        awaitingCard: isAwaitingCard(sub),
+        usable: code.kind === "campaign" && code.status === "active",
+      },
+    };
+  } catch (e) {
+    console.warn(`${LOG} could not read the earlier subscription ${subscriptionId} (non-fatal):`, e);
+    return null;
+  }
 }
 
 Deno.serve(async (req) => {
@@ -175,14 +218,37 @@ Deno.serve(async (req) => {
           { reason: choice.reason },
         );
       }
-      if (choice.creditReferralCode) {
-        const r = await findCode(supabase, choice.creditReferralCode);
+      // feat-019 · New Year brief: an unfinished signup keeps the campaign code
+      // already on its subscription (the Black Friday signups without a card keep
+      // BF30) until its trial ends, unless the code chosen now is worth more.
+      // Never both. The kept code is not re-checked for expiry: it was valid
+      // when it was given, and the campaign promised it until the trial ends.
+      let keptWinner: PromoCodeRow | null = null;
+      let creditFromChoice = choice.creditReferralCode;
+      if (meta.stripeSubscriptionId) {
+        const kept = await earlierCampaignCode(supabase, meta.mode ?? getSignupStripeMode(), meta.stripeSubscriptionId);
+        if (kept) {
+          const chosenRow = choice.code ? await findCode(supabase, choice.code) : null;
+          const chosenTerms = chosenRow && chosenRow.ok ? termsOf(chosenRow.code) : null;
+          if (kept.code.id !== (chosenRow && chosenRow.ok ? chosenRow.code.id : null)
+            && keepEarlierCode(plan.amountCents, { ...kept.facts, terms: termsOf(kept.code) }, chosenTerms, Date.now())) {
+            keptWinner = kept.code;
+            // A referral that loses to the kept code is still credited, like during a campaign.
+            if (chosenRow && chosenRow.ok && chosenRow.code.kind === "referral") creditFromChoice = chosenRow.code.code;
+            console.log(`${LOG} keeping ${kept.code.code} from the earlier signup over ${choice.code ?? "no code"}`);
+          }
+        }
+      }
+      if (creditFromChoice) {
+        const r = await findCode(supabase, creditFromChoice);
         if (r.ok && r.code.kind === "referral") {
           const ok = await checkCodeUsable(supabase, r.code, { channel: "self_serve", planKey: null });
           if (ok.ok) creditReferral = r.code;
         }
       }
-      if (choice.code) {
+      if (keptWinner) {
+        promo = keptWinner;
+      } else if (choice.code) {
         const found = await findCode(supabase, choice.code);
         if (!found.ok) return signupError("PROMO_INVALID", "That promo code can't be used.", 400, { reason: found.reason });
         const usable = await checkCodeUsable(supabase, found.code, { channel: "self_serve", planKey: plan.id });

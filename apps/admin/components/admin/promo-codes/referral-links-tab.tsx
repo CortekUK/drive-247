@@ -16,6 +16,7 @@ import { CopyValue } from './shared';
 import { CodeTermsDialog } from './codes-tab';
 import { OperatorReferralView } from './operator-view';
 import { AttachReferralDialog } from './referral-dialogs';
+import { referralLinkForHere } from "@/lib/referral-site-link";
 
 type Status = 'all' | 'active' | 'inactive' | 'superseded';
 
@@ -168,7 +169,7 @@ export function ReferralLinksTab({
                     {/* Capped on phones so the link truncates instead of making this column screen-wide. */}
                     <div className="space-y-1.5">
                       <span className="font-mono text-sm font-semibold">{c.code}</span>
-                      {c.link && c.status === 'active' && <CopyValue value={c.link} label="Link" className="py-1" />}
+                      {c.link && c.status === 'active' && <CopyValue value={referralLinkForHere(c.link)} label="Link" className="py-1" />}
                     </div>
                   </TableCell>
                   <TableCell className="text-sm">{c.ownerName ?? <span className="text-muted-foreground">—</span>}</TableCell>
@@ -177,8 +178,12 @@ export function ReferralLinksTab({
                   </TableCell>
                   <TableCell className="text-sm">{c.redemptions ?? 0}</TableCell>
                   <TableCell>
-                    <Badge variant={c.status === 'active' ? 'success' : c.status === 'inactive' ? 'warning' : 'outline'}>
-                      {c.status === 'active' ? 'Active' : c.status === 'inactive' ? 'Off' : 'Old version'}
+                    {/* feat-005 F14: an active code whose owner is not subscribed is refused at checkout. */}
+                    <Badge
+                      variant={c.status === 'active' && c.ownerSubscribed !== false ? 'success' : c.status === 'superseded' ? 'outline' : 'warning'}
+                      title={c.status === 'active' && c.ownerSubscribed === false ? 'This operator is not subscribed, so its code is refused at checkout. It works again by itself if they subscribe.' : undefined}
+                    >
+                      {c.status === 'active' ? (c.ownerSubscribed === false ? 'Paused · not subscribed' : 'Active') : c.status === 'inactive' ? 'Off' : 'Old version'}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">

@@ -78,6 +78,7 @@ import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { format, isBefore, isAfter } from "date-fns";
 import { useV2 } from "@/lib/v2-context";
 import { CmsPageEditor } from "@/components/cms-v2/cms-page-editor";
+import { shrinkImage } from "@/lib/shrink-image";
 
 // Promotion types
 interface Promotion {
@@ -223,6 +224,7 @@ export default function CMSPromotionsEditor() {
       return;
     }
 
+    file = await shrinkImage(file);
     if (file.size > 5 * 1024 * 1024) {
       toast.error("Image must be less than 5MB");
       return;

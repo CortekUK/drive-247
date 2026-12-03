@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
   if (!key.startsWith("sk_test_")) return json(500, { error: { message: "no Stripe test key on this project" } });
 
   const { path, method = "POST", body = "" } = await req.json().catch(() => ({}));
-  if (typeof path !== "string" || !/^[a-z_]+(\/[A-Za-z0-9_]+)*$/.test(path)) return json(400, { error: { message: "bad path" } });
+  if (typeof path !== "string" || !/^[a-z_]+(\/[A-Za-z0-9_-]+)*$/.test(path)) return json(400, { error: { message: "bad path" } });
   if (!["GET", "POST", "DELETE"].includes(method)) return json(400, { error: { message: "bad method" } });
 
   const url = `https://api.stripe.com/v1/${path}${method === "GET" && body ? `?${body}` : ""}`;

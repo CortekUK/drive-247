@@ -88,17 +88,27 @@ export function buildPriceTrail(
 
   // The state the price is worked out from, changed by each event in turn.
   let extras = 0; // premium integrations, in full
-  let joinedOff = 0; // the code they joined with, while it runs
-  let rewardOff = 0; // their referral level
-  let retentionOff = 0; // the stay offer, while it runs
+  // feat-005 F16: which discounts run, as text; the price takes them one after
+  // the other, each on what is left, in Stripe's order (joined code, stay
+  // offer, referral reward LAST). Never all off the full price.
+  let joinedText: string | null = null; // the code they joined with, while it runs
+  let rewardText: string | null = null; // their referral level
+  let retentionPct = 0; // the stay offer, while it runs
   let readable = true;
-  const priceNow = () => Math.max(0, base + joinedOff + rewardOff + retentionOff) + extras;
+  const priceNow = () => {
+    let p = base;
+    if (joinedText) p += discountCents(joinedText, p) ?? 0;
+    if (retentionPct) p -= Math.round((p * retentionPct) / 100);
+    if (rewardText) p += discountCents(rewardText, p) ?? 0;
+    return Math.max(0, p) + extras;
+  };
 
   type Ev = { at: number; apply: () => Omit<TrailStep, "price" | "change"> };
   const events: Ev[] = [];
 
   // The code they joined with: an operator's referral code, or a promo code.
-  const joined = referrals?.enabled ? referrals.joinedWith : null;
+  // feat-005 F18: shown whether or not referrals are switched on.
+  const joined = referrals?.joinedWith ?? null;
   if (joined) {
     const off = discountCents(joined.discountText, base);
     if (off === null) readable = false;
@@ -106,7 +116,7 @@ export function buildPriceTrail(
     events.push({
       at: -Infinity, // they joined with it, right after the base plan
       apply: () => {
-        joinedOff = off ?? 0;
+        joinedText = off === null ? null : joined.discountText;
         return {
           key: "joined",
           kind: viaReferral ? "referred" : "promo",
@@ -119,7 +129,7 @@ export function buildPriceTrail(
       events.push({
         at: new Date(joined.endsAt).getTime(),
         apply: () => {
-          joinedOff = 0;
+          joinedText = null;
           return {
             key: "joined-ended",
             kind: "ended",
@@ -163,7 +173,7 @@ export function buildPriceTrail(
             const reward = rewardFor(n, referrals.standing.tiers);
             const off = reward ? discountCents(reward, base) : 0;
             if (off === null) readable = false;
-            rewardOff = off ?? rewardOff;
+            if (off !== null) rewardText = reward ?? null;
             return {
               key: `ref-${r.id}`,
               kind: "reward",
@@ -180,7 +190,8 @@ export function buildPriceTrail(
             key: `ref-${r.id}`,
             kind: "reward",
             title: `Referred ${r.name}`,
-            detail: "No longer subscribed, so it doesn't count",
+            // feat-005 F17: a company still in its free trial is not "no longer subscribed".
+            detail: r.standing === "in_trial" ? "In free trial, not counted yet" : "Not subscribed, so it doesn't count",
             date: r.since,
             muted: true,
           }),
@@ -196,7 +207,7 @@ export function buildPriceTrail(
     events.push({
       at,
       apply: () => {
-        retentionOff = -Math.round((base * retention.percent) / 100);
+        retentionPct = retention.percent;
         return {
           key: "retention",
           kind: "retention",
@@ -210,7 +221,7 @@ export function buildPriceTrail(
       events.push({
         at: ends,
         apply: () => {
-          retentionOff = 0;
+          retentionPct = 0;
           return { key: "retention-ended", kind: "ended", title: "Loyalty discount ended", detail: `${retention.percent}% off ${retention.bills} bills`, date: new Date(ends).toISOString() };
         },
       });

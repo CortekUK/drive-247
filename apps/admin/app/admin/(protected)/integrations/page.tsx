@@ -120,6 +120,7 @@ interface SubscriberRow {
   first_bill_at: string | null;
   subscribed_at: string;
   error: string | null;
+  canceled_at: string | null;
   tenants: { company_name: string | null; slug: string | null } | null;
 }
 
@@ -150,7 +151,8 @@ const money = (cents: number, currency = 'usd') =>
 const day = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
 
-const isPaying = (s: SubscriberRow) => s.status === 'pending' || s.status === 'active';
+// feat-005 G6: a company that removed its add-on keeps it to the period end but is no longer billed for it.
+const isPaying = (s: SubscriberRow) => (s.status === 'pending' || s.status === 'active') && !s.canceled_at;
 
 /* ── the card's tag, as the portal's CardTag ────────────────────────────── */
 
@@ -224,7 +226,7 @@ export default function IntegrationsAdminPage() {
       supabase
         .from('tenant_integration_subscriptions_v2')
         .select(
-          'id, tenant_id, integration_key, status, monthly_price_cents, currency, first_month_free, first_bill_at, subscribed_at, error, tenants(company_name, slug)',
+          'id, tenant_id, integration_key, status, monthly_price_cents, currency, first_month_free, first_bill_at, subscribed_at, error, canceled_at, tenants(company_name, slug)',
         )
         .in('status', ['pending', 'active', 'failed'])
         .order('subscribed_at', { ascending: false })

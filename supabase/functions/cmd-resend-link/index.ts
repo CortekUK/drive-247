@@ -6,6 +6,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
+import { requireActiveSubscription } from "../_shared/subscription-gate.ts";
 
 type Channel = "email" | "sms" | "whatsapp";
 
@@ -36,6 +37,8 @@ Deno.serve(async (req: Request) => {
       .eq("provider", "cmd")
       .single();
     if (rowErr || !row) return errorResponse("Verification record not found", 404);
+    // feat-005 D14: a resend texts through Drive247's own account; refused for a company past its grace window.
+    { const gate = await requireActiveSubscription(supabase, String(row.tenant_id)); if (gate) return gate; }
     if (!row.cmd_magic_link) return errorResponse("No magic link on this record", 400);
     if (row.cmd_magic_link_expires_at && new Date(row.cmd_magic_link_expires_at) < new Date()) {
       return errorResponse("Magic link has expired — please re-run verification", 410);

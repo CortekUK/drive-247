@@ -169,7 +169,7 @@ export async function loadEffectiveTiers(supabase: any, tenantId: string): Promi
 
 export type CodeRejection =
   | "not_found" | "expired" | "maxed_out" | "inactive" | "plan_not_eligible"
-  | "programme_disabled" | "owner_disabled" | "self_referral" | "not_new_operator"
+  | "programme_disabled" | "owner_disabled" | "owner_not_subscribed" | "self_referral" | "not_new_operator"
   | "already_referred" | "campaign_applied";
 
 // ───────────────────────────────────────── feat-002 · campaigns (site offers) ──
@@ -313,6 +313,15 @@ export async function checkCodeUsable(
       .eq("id", code.owner_tenant_id)
       .maybeSingle();
     if (!ownerTenant || ownerTenant.status === "suspended") return { ok: false, reason: "owner_disabled" };
+    // feat-005 F14: a code works only while its owner is a customer (active,
+    // in trial, or payment due). Checked when used, never deleted: if the
+    // company subscribes again, the same code works again by itself.
+    const { data: ownerLive } = await supabase
+      .from("tenant_subscriptions").select("id")
+      .eq("tenant_id", code.owner_tenant_id)
+      .in("status", LIVE_SUBSCRIPTION_STATUSES as string[])
+      .limit(1);
+    if (!ownerLive || ownerLive.length === 0) return { ok: false, reason: "owner_not_subscribed" };
   }
 
   const tenantId = ctx.redeemingTenantId;
@@ -754,6 +763,12 @@ export async function attachReferral(
   },
 ): Promise<string | null> {
   if (args.referrerTenantId === args.referredTenantId) return null;
+  // feat-005 F3: never the reverse of a live referral.
+  const { data: reverse } = await supabase
+    .from("referrals").select("id")
+    .eq("referrer_tenant_id", args.referredTenantId).eq("referred_tenant_id", args.referrerTenantId)
+    .eq("status", "active").maybeSingle();
+  if (reverse) return null;
   const { data: tenants } = await supabase
     .from("tenants")
     .select("id, company_name, slug")
@@ -1083,4 +1098,85 @@ ${inner}
 </div>
 <p style="font-size:12px;color:#94a3b8;text-align:center;margin:16px 0 0">Sent by Drive247 about your referral programme.</p>
 </div></body></html>`;
+}
+
+/**
+ * Look at one live subscription we have not seen: did it redeem one of our codes?
+ * Records the redemption (and the referral it carries), and marks the subscription
+ * scanned so the engine never looks at it again. Used by the referral engine for
+ * every subscription, and by signup-provision the moment a signup creates one, so
+ * the portal shows the discount straight away (feat-002 retest, 30 Nov 2026).
+ */
+export async function discoverRedemption(
+  supabase: any,
+  t: { id: string; subscription_stripe_mode: string | null },
+  row: { tenant_id: string; stripe_subscription_id: string; stripe_account: string; created_at: string },
+): Promise<boolean> {
+  const account = row.stripe_account === "uae" ? "uae" : "uk";
+  const mode: StripeMode = t.subscription_stripe_mode === "live" ? "live" : "test";
+  const stripe = stripeFor(account, mode);
+  const sub = await stripe.subscriptions.retrieve(row.stripe_subscription_id, { expand: ["discounts"] });
+
+  let foundCodeId: string | null = null;
+  let discountEnd: number | null = null;
+  const refs = discountRefsOf(sub);
+  const couponIds = refs.map(r => r.couponId).filter((c): c is string => !!c && !isTierCouponId(c));
+  if (couponIds.length > 0) {
+    const { data: mirrors } = await supabase
+      .from("platform_promo_code_stripe")
+      .select("promo_code_id, stripe_coupon_id")
+      .in("stripe_coupon_id", couponIds);
+    const hit = ((mirrors ?? []) as Array<{ promo_code_id: string; stripe_coupon_id: string }>)[0];
+    if (hit) {
+      foundCodeId = hit.promo_code_id;
+      const expanded = ((sub as any).discounts ?? []) as Array<any>;
+      const d = expanded.find(x => typeof x === "object" && x?.coupon?.id === hit.stripe_coupon_id);
+      discountEnd = d?.end ?? null;
+    }
+  }
+
+  if (foundCodeId) {
+    const { data: codeRow } = await supabase.from("platform_promo_codes").select(PROMO_CODE_COLUMNS).eq("id", foundCodeId).maybeSingle();
+    if (codeRow) {
+      const { referralId } = await recordRedemption(supabase, {
+        code: toCodeRow(codeRow),
+        tenantId: t.id,
+        subscriptionId: row.stripe_subscription_id,
+        account,
+        mode,
+        discountEndsAt: discountEnd ? new Date(discountEnd * 1000).toISOString() : null,
+        source: sub.metadata?.subscription_link_id ? "payment_link" : "self_serve_checkout",
+        redeemedAt: row.created_at,
+      });
+      void referralId;
+    }
+  }
+
+  // feat-002 · which code wins, row 2: during a campaign the new company got
+  // the campaign's discount, but came by a referral link. The referrer still
+  // gets the referral (no referee discount: it was the campaign's).
+  const creditCodeId = (sub.metadata as Record<string, string> | undefined)?.d247_credit_referral_code_id;
+  if (creditCodeId) {
+    const { data: refCode } = await supabase.from("platform_promo_codes").select(PROMO_CODE_COLUMNS).eq("id", creditCodeId).maybeSingle();
+    const code = refCode ? toCodeRow(refCode) : null;
+    if (code && code.kind === "referral" && code.owner_tenant_id && code.owner_tenant_id !== t.id) {
+      await attachReferral(supabase, {
+        referrerTenantId: code.owner_tenant_id,
+        referredTenantId: t.id,
+        promoCodeId: code.id,
+        redemptionId: null,
+        source: "self_serve_checkout",
+        refereeDiscountApplied: false,
+        note: "Joined during a campaign: the campaign's discount, referral credited.",
+      });
+    }
+  }
+
+  await supabase.from("referral_subscription_scans").upsert({
+    stripe_subscription_id: row.stripe_subscription_id,
+    tenant_id: t.id,
+    scanned_at: new Date().toISOString(),
+    found_promo_code_id: foundCodeId,
+  }, { onConflict: "stripe_subscription_id" });
+  return !!foundCodeId;
 }

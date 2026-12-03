@@ -145,10 +145,11 @@ export async function handleIntegrationBilling(req: Request, deps: IntegrationBi
     return cancel(auth.context.appUserId, body, deps);
   }
 
-  if (action === 'subscribe' || action === 'upcoming' || action === 'invoice_lines') {
-    const auth = await authenticateOperator(req.headers, deps.db, { write: action === 'subscribe' });
+  if (action === 'subscribe' || action === 'upcoming' || action === 'invoice_lines' || action === 'remove') {
+    const auth = await authenticateOperator(req.headers, deps.db, { write: action === 'subscribe' || action === 'remove' });
     if (!auth.ok) return auth.outcome;
     if (action === 'subscribe') return subscribe(auth.context, body, deps);
+    if (action === 'remove') return removeOwn(auth.context, body, deps);
     if (action === 'upcoming') return upcoming(auth.context, deps);
     return invoiceLines(auth.context, body, deps);
   }
@@ -342,7 +343,7 @@ async function subscribe(ctx: OperatorContext, body: Any, deps: IntegrationBilli
   // 3. Not already on, and whether the free month still applies.
   const { data: prior, error: priorError } = await db
     .from('tenant_integration_subscriptions_v2')
-    .select('id, status, stripe_subscription_id, first_bill_at, canceled_at')
+    .select('id, status, stripe_subscription_id, first_bill_at, canceled_at, first_month_free')
     .eq('tenant_id', ctx.tenant.id)
     .eq('integration_key', info.key);
   if (priorError) return isMissingTable(priorError) ? NOT_SET_UP : fail(500, 'Your subscriptions could not be loaded. Try again.');
@@ -369,9 +370,12 @@ async function subscribe(ctx: OperatorContext, body: Any, deps: IntegrationBilli
   if (rows.some((r) => r.status === 'active' || r.status === 'pending')) {
     return fail(409, `You are already subscribed to ${info.name}.`, 'already_subscribed');
   }
-  // "First" means the first time it was ever on a bill.
+  // "First" means once per company and add-on, ever (feat-005 S9, found 1 Dec):
+  // a free month already given counts even if it was removed before its first
+  // bill, or a company could subscribe, remove and resubscribe for free months.
   const firstMonthFree =
-    entry.first_month_free === true && !rows.some((r) => r.status === 'canceled' && wasOnABill(r, deps.now()));
+    entry.first_month_free === true &&
+    !rows.some((r) => r.first_month_free === true || (r.status === 'canceled' && wasOnABill(r, deps.now())));
 
   let mode: StripeMode;
   try {
@@ -821,4 +825,83 @@ async function cancel(adminAppUserId: string, body: Any, deps: IntegrationBillin
       ? { warning: `${info.name} is off the bill, but its first-month-free credit could not be removed. Delete it in Stripe.` }
       : {}),
   });
+}
+
+/* ── feat-005 G6 (Ghulam D10): a company removes its own add-on ──────────────
+ * It comes off the Stripe bill now with no proration: nothing is refunded for
+ * the period already paid, and nothing more is charged. The company keeps it
+ * until that period ends: the row stays "active" with canceled_at set to the
+ * period end, and the hourly reconcile job marks it "canceled" after that. */
+async function removeOwn(ctx: Any, body: Any, deps: IntegrationBillingDeps): Promise<Outcome> {
+  const { db } = deps;
+  const tenantId = String(ctx.tenant.id);
+  const info = integrationByKey(body.integrationKey);
+  if (!info) return fail(400, 'Unknown integration.');
+
+  const { data: rows, error } = await db
+    .from('tenant_integration_subscriptions_v2')
+    .select('id, status, canceled_at, stripe_account, stripe_mode, stripe_subscription_id, stripe_subscription_item_id, stripe_credit_invoice_item_id')
+    .eq('tenant_id', tenantId)
+    .eq('integration_key', info.key)
+    .in('status', ['pending', 'active']);
+  if (error) return isMissingTable(error) ? NOT_SET_UP : fail(500, 'The subscription could not be loaded. Try again.');
+  const row = rows?.[0];
+  if (!row) return fail(404, `You are not subscribed to ${info.name}.`);
+  if (row.canceled_at) return fail(409, `${info.name} is already removed. It ends on your next billing date.`, 'already_removed');
+  if (row.status === 'pending') return fail(409, `${info.name} is still being set up. Try again in a minute.`, 'pending');
+
+  let stripe: StripeLike;
+  try {
+    stripe = deps.stripeFor(row.stripe_account === 'uae' ? 'uae' : 'uk', row.stripe_mode === 'live' ? 'live' : 'test');
+  } catch {
+    return NOT_SET_UP;
+  }
+
+  let endsAt = deps.now().toISOString();
+  try {
+    let live: Any = null;
+    try {
+      live = await stripe.subscriptions.retrieve(row.stripe_subscription_id);
+    } catch (e) {
+      if (!isMissingOnStripe(e)) throw e;
+    }
+    const ended = !live || ['canceled', 'incomplete_expired'].includes(String(live.status));
+    if (!ended) {
+      const item = integrationItemOn(live, info.key, row.id);
+      const periodEnd = Number(item?.current_period_end ?? live.current_period_end ?? 0);
+      if (periodEnd > 0) endsAt = new Date(periodEnd * 1000).toISOString();
+      const itemId: string | null = row.stripe_subscription_item_id ?? idOf(item);
+      if (itemId) {
+        try {
+          await stripe.subscriptionItems.del(itemId, { proration_behavior: 'none' });
+        } catch (e) {
+          if (!isMissingOnStripe(e)) throw e;
+        }
+      }
+    }
+  } catch (e) {
+    console.error(`[integration-billing] remove ${info.key} for tenant ${tenantId} failed:`, errorText(e));
+    return fail(502, `Stripe could not remove ${info.name}. Nothing was changed. Try again.`, 'stripe_error');
+  }
+
+  // A free-month credit not yet on a bill would only be a stray discount now.
+  if (row.stripe_credit_invoice_item_id) {
+    try {
+      const credit = await stripe.invoiceItems.retrieve(row.stripe_credit_invoice_item_id);
+      if (credit && !credit.deleted && !credit.invoice) await stripe.invoiceItems.del(row.stripe_credit_invoice_item_id);
+    } catch (e) {
+      if (!isMissingOnStripe(e)) console.error(`[integration-billing] STRAY CREDIT ${row.stripe_credit_invoice_item_id} after removing ${row.id}:`, errorText(e));
+    }
+  }
+
+  const { error: updateError } = await db
+    .from('tenant_integration_subscriptions_v2')
+    .update({ canceled_at: endsAt, canceled_by: String(ctx.caller.appUserId), updated_at: deps.now().toISOString() })
+    .eq('id', row.id)
+    .eq('tenant_id', tenantId);
+  if (updateError) {
+    console.error(`[integration-billing] ${info.key} removed on Stripe but row ${row.id} not updated:`, updateError.message);
+    return fail(500, `${info.name} was taken off your bill, but the record could not be updated. Reload and check.`);
+  }
+  return json(200, { ok: true, removed: { id: row.id, integrationKey: info.key, endsAt } });
 }

@@ -108,6 +108,8 @@ export type FieldSpec = {
   item?: SubFieldSpec[];
   /** `list` / `lines` only — what one row is called. */
   noun?: string;
+  /** A small heading shown above this field, to split a long section in two. */
+  heading?: string;
 };
 
 export type SectionSpec = {
@@ -116,7 +118,12 @@ export type SectionSpec = {
   title: string;
   blurb?: string;
   fields: FieldSpec[];
+  /** Which of the page's `groups` this section sits under. */
+  group?: string;
 };
+
+/** A heading over several sections, with a button for it in the bar at the top of the page. */
+export type GroupSpec = { id: string; title: string; blurb: string };
 
 export type PageSpec = {
   /** The real `cms_pages.slug`. */
@@ -124,6 +131,8 @@ export type PageSpec = {
   name: string;
   blurb: string;
   sections: SectionSpec[];
+  /** In page order. Groups with no sections here are filled by the page's own block below them. */
+  groups?: readonly GroupSpec[];
 };
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -640,10 +649,20 @@ export const PAGES: PageSpec[] = [
         key: "feedback_cta",
         title: "Ask for a review",
         fields: [
-          { key: "title", label: "Heading", type: "text" },
-          { key: "description", label: "Description", type: "textarea" },
-          { key: "button_text", label: "Button", type: "text" },
-          { key: "empty_state_message", label: "Before you have reviews", type: "textarea" },
+          { key: "title", label: "Heading", type: "text", fallback: "Rented with us recently?" },
+          {
+            key: "description",
+            label: "Description",
+            type: "textarea",
+            fallback: "We read every review, and they help other drivers decide. It takes a minute.",
+          },
+          { key: "button_text", label: "Button", type: "text", fallback: "Leave a review" },
+          {
+            key: "empty_state_message",
+            label: "Before you have reviews",
+            type: "textarea",
+            fallback: "We only publish reviews from real rentals, so this fills up as customers come back.",
+          },
         ],
       },
       seo("Reviews"),
@@ -657,26 +676,6 @@ export const PAGES: PageSpec[] = [
     blurb: "Offers and how to claim them. The offers themselves live under Promotions.",
     sections: [
       {
-        key: "how_it_works",
-        title: "How it works",
-        fields: [
-          { key: "title", label: "Heading", type: "text", fallback: "How it works" },
-          { key: "subtitle", label: "Subheading", type: "textarea" },
-          {
-            key: "steps",
-            label: "Steps",
-            type: "list",
-            noun: "step",
-            item: [
-              { key: "icon", label: "Icon", type: "icon", icons: ICONS_STEPS },
-              { key: "number", label: "No.", type: "text" },
-              { key: "title", label: "Title", type: "text" },
-              { key: "description", label: "Description", type: "textarea" },
-            ],
-          },
-        ],
-      },
-      {
         key: "empty_state",
         title: "When nothing is running",
         fields: [
@@ -684,14 +683,6 @@ export const PAGES: PageSpec[] = [
           { key: "title_active", label: "Heading when offers exist", type: "text" },
           { key: "description", label: "Message", type: "textarea" },
           { key: "button_text", label: "Button", type: "text" },
-        ],
-      },
-      {
-        key: "terms",
-        title: "Terms",
-        fields: [
-          { key: "title", label: "Heading", type: "text", fallback: "Terms & conditions" },
-          { key: "terms", label: "Terms", type: "lines", noun: "term" },
         ],
       },
       seo("Offers"),
@@ -826,47 +817,101 @@ export const SITE: PageSpec = {
   slug: "site-settings",
   name: "Site settings",
   blurb: "Applies to every page. Anything left empty falls back to your business record.",
+  groups: [
+    {
+      id: "business",
+      title: "Business details",
+      blurb: "How customers reach you. Shown on the Contact page and in the footer, and kept the same as Settings › Company details.",
+    },
+    {
+      id: "brand",
+      title: "Logo and footer",
+      blurb: "What sits at the top and the bottom of every page.",
+    },
+    {
+      id: "search",
+      title: "Google and sharing",
+      blurb: "How your website looks in Google and when someone shares a link to it.",
+    },
+    {
+      id: "extras",
+      title: "Optional parts",
+      blurb: "Switch these on when you need them.",
+    },
+  ],
   sections: [
     {
-      key: "logo",
-      title: "Logo",
-      blurb: "Also written to your tenant record, because the header picks the dark variant first.",
+      key: "contact",
+      group: "business",
+      title: "Phone, email and address",
+      blurb: "Change them here or in Settings › Company details, and both update.",
       fields: [
-        { key: "logo_url", label: "Logo", type: "image" },
-        { key: "logo_alt", label: "Alt text", type: "text", hint: "Read aloud by screen readers." },
+        {
+          key: "phone",
+          label: "Phone",
+          type: "text",
+          heading: "Contact",
+          hint: "The one phone number on your website, shown as you type it, e.g. (303) 555-0182. Tapping it on a phone calls it.",
+        },
+        {
+          key: "email",
+          label: "Email",
+          type: "text",
+          hint: "The one email on your website: Contact page and footer. Left empty, the email in Settings › Company details is used.",
+        },
+        { key: "address_line1", label: "Street", type: "text", heading: "Address" },
+        { key: "address_line2", label: "Second line", type: "text", hint: "Optional, e.g. Unit 4." },
+        { key: "city", label: "City", type: "text" },
+        { key: "state", label: "State or county", type: "text" },
+        { key: "zip", label: "Postcode or ZIP", type: "text" },
+        { key: "country", label: "Country", type: "text", fallback: "USA" },
+        {
+          key: "google_maps_url",
+          label: "Google Maps link",
+          type: "text",
+          hint: "Optional. Opened by the map and by Get directions. In Google Maps, find your business, press Share, then Copy link.",
+        },
       ],
     },
     {
-      key: "contact",
-      title: "Business details",
+      key: "logo",
+      group: "brand",
+      title: "Logo",
+      blurb: "Only for your booking website: shown at the top of every page and in the footer. Your portal keeps its own logo from Settings › Branding.",
       fields: [
-        { key: "phone", label: "Phone", type: "text" },
-        { key: "phone_display", label: "Phone as shown", type: "text", hint: "Formatted for display, e.g. (303) 555-0182." },
-        { key: "email", label: "Email", type: "text" },
-        { key: "address_line1", label: "Address line 1", type: "text" },
-        { key: "address_line2", label: "Address line 2", type: "text" },
-        { key: "city", label: "City", type: "text" },
-        { key: "state", label: "State", type: "text" },
-        { key: "zip", label: "ZIP", type: "text" },
-        { key: "country", label: "Country", type: "text", fallback: "USA" },
-        { key: "google_maps_url", label: "Google Maps link", type: "text" },
+        { key: "logo_url", label: "Logo", type: "image" },
+        { key: "logo_alt", label: "Logo name", type: "text", hint: "Your business name, read aloud by screen readers." },
       ],
     },
     {
       key: "footer",
-      title: "Footer",
+      group: "brand",
+      title: "Footer words",
+      blurb: "The strip at the bottom of every page. Its links and columns are edited on the page itself: open any page and click them.",
       fields: [
-        { key: "tagline", label: "Tagline", type: "textarea" },
-        { key: "copyright_text", label: "Copyright", type: "text" },
+        {
+          key: "tagline",
+          label: "Tagline",
+          type: "textarea",
+          // Same words as the site's default (DEFAULT_SITE_FOOTER in the booking app).
+          fallback: "Book your car online, day or night. We'll have it ready for you.",
+          hint: "The short line under your logo in the footer. Left blank, the grey words show.",
+        },
+        {
+          key: "copyright_text",
+          label: "Copyright",
+          type: "text",
+          fallback: `© ${new Date().getFullYear()} Your company. All rights reserved.`,
+          hint: "The last line of the page. Left blank, it shows this year and your company name, and updates itself each year.",
+        },
       ],
     },
     {
-      // Dead on the v1 booking site (loaded into settings.*_url, rendered
-      // nowhere) but LIVE on the v2 site, which reads `site-settings / social`
-      // in both hero variants. Offered because the canary is on v2.
+      // Dead on the v1 booking site but live on v2: footer icons and the About page.
       key: "social",
-      title: "Social links",
-      blurb: "Shown in the page headers on your website.",
+      group: "brand",
+      title: "Social media",
+      blurb: "Each link you add shows as an icon in the footer and on the About page. Leave one empty to hide it.",
       fields: [
         { key: "facebook", label: "Facebook", type: "text" },
         { key: "instagram", label: "Instagram", type: "text" },

@@ -3,9 +3,10 @@ import { Mail, MapPin, Phone } from 'lucide-react-nw';
 
 import { loadFleetSeed } from '@nw/components/fleet/fleet-seed';
 import { DEFAULT_SITE_SOCIAL } from '@nw/lib/cms/defaults';
-import { getTenantSlug, loadBlogEnabled, loadSection, loadSiteContact } from '@nw/lib/cms/server';
+import { Editable, cmsHide, cmsItem, cmsLink, cmsList, cmsSection } from '@nw/lib/cms/editable';
+import { getTenantSlug, isEditMode, loadBlogEnabled, loadLocalPages, loadSection, loadSiteContact } from '@nw/lib/cms/server';
+import { DEFAULT_SITE_FOOTER, NEW_COLUMN, NEW_LINK, cleanColumns, isBlogLink } from '@nw/lib/cms/site-chrome';
 import { socialLinks } from '@nw/lib/cms/social';
-import { FOOTER_LINKS } from '@nw/lib/constants';
 import { cn } from '@nw/lib/utils';
 
 import { SITE_EDGE } from './kit';
@@ -33,21 +34,24 @@ const HEADING = 'text-[14px] font-bold text-white';
 
 export async function SiteV2Footer({ tenantName }: { tenantName: string | null }) {
   const slug = await getTenantSlug();
-  const [contact, social, fleet, blogEnabled] = await Promise.all([
+  const [contact, social, fleet, blogEnabled, copy, editing, localPages] = await Promise.all([
     // Site settings > Contact, with the company's own details (Settings >
     // General) filling what it leaves blank.
     loadSiteContact(),
     loadSection('site-settings', 'social', DEFAULT_SITE_SOCIAL),
     slug ? loadFleetSeed(slug) : Promise.resolve(null),
     loadBlogEnabled(),
+    loadSection('site-settings', 'footer', DEFAULT_SITE_FOOTER),
+    isEditMode(),
+    loadLocalPages(),
   ]);
 
   const vehicles = (fleet?.vehicles ?? []).slice(0, FOOTER_VEHICLES);
 
   const email = contact.email.trim();
-  /* `phone_display` is what a visitor reads; `phone` is the dialable one. */
-  const phone = contact.phone_display.trim() || contact.phone.trim();
-  const dial = (contact.phone.trim() || contact.phone_display.trim()).replace(/[^+\d]/g, '');
+  // One phone: shown as typed, and tapping it calls those digits. `phone_display` is only for sites saved before.
+  const phone = contact.phone.trim() || contact.phone_display.trim();
+  const dial = phone.replace(/[^+\d]/g, '');
   const address = [
     contact.address_line1,
     contact.address_line2,
@@ -62,47 +66,88 @@ export async function SiteV2Footer({ tenantName }: { tenantName: string | null }
      drops them. */
   const socials = socialLinks(social).filter((link) => link.href !== '#');
 
-  /* Blog joins the Company column when the operator has it switched on. */
-  const columns: Record<string, ReadonlyArray<{ href: string; label: string }>> = {
-    ...FOOTER_LINKS,
-    Company: blogEnabled ? [...FOOTER_LINKS.Company, { href: '/blog', label: 'Blog' }] : FOOTER_LINKS.Company,
-  };
+  /* Every column and link keeps its place in the stored list, so the editor writes the right one. */
+  const columns = cleanColumns(copy.columns);
+  const COLUMNS = 'site-settings.footer.columns';
+  const F = 'site-settings.footer';
 
-  const hasContact = email !== '' || phone !== '' || address.length > 0;
+  const hasContact = (email !== '' || phone !== '' || address.length > 0) && (editing || !copy.hide_contact);
+  const showCars = vehicles.length > 0 && (editing || !copy.hide_cars);
 
   return (
-    <footer className="nw-footer relative z-[1] mt-16 md:mt-24">
+    <footer {...cmsSection('footer', 'Footer')} className="nw-footer relative z-[1] mt-16 md:mt-24">
       <Skyline />
       <div className={cn(SITE_EDGE, 'bg-[var(--nw-foot)] pb-8 pt-10 md:pt-12')}>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))_minmax(0,1.5fr)]">
+        {/* The link columns are a list on the grid itself, so each sits in the footer's own grid. */}
+        <div
+          {...(editing ? { ...cmsList(COLUMNS, 'column', columns, NEW_COLUMN, 'Remove column', 'x'), 'data-cms-corner': 'below' } : {})}
+          className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))_minmax(0,1.5fr)]">
           <div className="col-span-2 space-y-4 sm:col-span-3 lg:col-span-1 lg:pr-8">
             <p className="text-[20px] font-extrabold tracking-[-0.02em] text-white">{tenantName ?? 'Book your car'}</p>
-            <p className="max-w-[280px] text-[14px] leading-relaxed text-white/65">Book your car online, day or night. We&apos;ll have it ready for you.</p>
+            <p className="max-w-[280px] text-[14px] leading-relaxed text-white/65">
+              <Editable path={`${F}.tagline`}>{copy.tagline}</Editable>
+            </p>
             <Link
-              href="/booking"
+              href={copy.button_link || '/booking'}
+              {...(editing ? cmsLink(`${F}.button_link`, copy.button_link || '/booking') : {})}
               className="inline-flex h-11 items-center rounded-full bg-white px-5 text-[14px] font-semibold text-[var(--nw-foot)] transition-opacity duration-200 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 motion-reduce:transition-none"
             >
-              Book a car
+              <Editable path={`${F}.button_label`}>{copy.button_label}</Editable>
             </Link>
           </div>
-          {Object.entries(columns).map(([heading, links]) => (
-            <div key={heading} className="space-y-3">
-              <h3 className={HEADING}>{heading}</h3>
+          {columns.map((column, c) => (
+              <div key={`${c}-${JSON.stringify(column)}`} {...(editing ? cmsItem(c, 'tr') : {})} className={cn('space-y-3', editing && 'pt-8')}>
+                <h3 className={HEADING}>
+                  <Editable path={`${COLUMNS}.${c}.heading`}>{column.heading}</Editable>
+                </h3>
+                <ul
+                  {...(editing ? { ...cmsList(`${COLUMNS}.${c}.links`, 'link', column.links, NEW_LINK, 'Remove', 'y'), 'data-cms-corner': 'below' } : {})}
+                  className={cn(editing ? 'space-y-9 pb-8' : 'space-y-2.5')}
+                >
+                  {column.links.map((link, l) => {
+                    if (!editing && !blogEnabled && isBlogLink(link.href)) return null;
+                    const off = editing && !blogEnabled && isBlogLink(link.href);
+                    return (
+                      <li
+                        key={`${l}-${link.label}-${link.href}`}
+                        {...(editing ? { ...cmsItem(l, 'below'), ...cmsLink(`${COLUMNS}.${c}.links.${l}.href`, link.href) } : {})}
+                        className={cn(editing && 'w-fit', off && 'opacity-50')}
+                        title={off ? 'Shows once your blog is on' : undefined}
+                      >
+                        <Link href={link.href} className={LINK}>
+                          <Editable path={`${COLUMNS}.${c}.links.${l}.label`}>{link.label}</Editable>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+
+          {/* feat-013 (Bryan's item 2): the operator's local pages, so renters and Google find them. */}
+          {localPages.length > 0 ? (
+            <div className="space-y-3">
+              <h3 className={HEADING}>Areas we serve</h3>
               <ul className="space-y-2.5">
-                {links.map((link) => (
-                  <li key={link.href}>
-                    <Link href={link.href} className={LINK}>
-                      {link.label}
+                {localPages.slice(0, 8).map((p) => (
+                  <li key={p.slug} className="min-w-0">
+                    <Link href={`/car-rental/${p.slug}`} className={cn(LINK, 'truncate')}>
+                      {p.kind === 'airport' ? p.name : `Car rental in ${p.name}`}
                     </Link>
                   </li>
                 ))}
               </ul>
             </div>
-          ))}
+          ) : null}
 
-          {vehicles.length > 0 ? (
-            <div className="space-y-3">
-              <h3 className={HEADING}>Our cars</h3>
+          {showCars ? (
+            <div
+              {...(editing ? cmsHide(`${F}.hide_cars`, copy.hide_cars, 'column', 'tr') : {})}
+              className={cn('space-y-3', editing && 'pt-8', editing && copy.hide_cars && 'opacity-40')}
+            >
+              <h3 className={HEADING}>
+                <Editable path={`${F}.cars_heading`}>{copy.cars_heading}</Editable>
+              </h3>
               <ul className="space-y-2.5">
                 {vehicles.map((vehicle) => (
                   <li key={vehicle.id} className="min-w-0">
@@ -116,8 +161,13 @@ export async function SiteV2Footer({ tenantName }: { tenantName: string | null }
           ) : null}
 
           {hasContact ? (
-            <div className="col-span-2 space-y-3 sm:col-span-1">
-              <h3 className={HEADING}>Contact us</h3>
+            <div
+              {...(editing ? cmsHide(`${F}.hide_contact`, copy.hide_contact, 'column', 'tr') : {})}
+              className={cn('col-span-2 space-y-3 sm:col-span-1', editing && 'pt-8', editing && copy.hide_contact && 'opacity-40')}
+            >
+              <h3 className={HEADING}>
+                <Editable path={`${F}.contact_heading`}>{copy.contact_heading}</Editable>
+              </h3>
               <ul className="space-y-2.5">
                 {email !== '' ? (
                   <li>
@@ -157,7 +207,9 @@ export async function SiteV2Footer({ tenantName }: { tenantName: string | null }
 
         <div className="mt-12 flex flex-col items-center gap-4 border-t border-white/10 pt-6 sm:flex-row sm:justify-between">
           <p className="text-[13px] text-white/55">
-            © {new Date().getFullYear()} {tenantName ?? ''}. All rights reserved.
+            <Editable path={`${F}.copyright_text`}>
+              {copy.copyright_text.trim() || `© ${new Date().getFullYear()} ${tenantName ?? ''}. All rights reserved.`}
+            </Editable>
           </p>
           {socials.length > 0 ? (
             <ul className="flex items-center gap-1">

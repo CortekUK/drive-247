@@ -190,7 +190,7 @@ const SWATCH_BUTTON = cn(
 
 /**
  * The 40px circle. A hairline inside it keeps a very light colour visible on
- * the white card; the chosen one gets a ring clear of it and a check mark.
+ * the white card (a stronger one in dark, where Graphite would vanish); the chosen one gets a ring clear of it and a check mark.
  */
 function SwatchCircle({ fill, active, checkOn }: { fill: string; active: boolean; checkOn: string | null }) {
   return (
@@ -198,7 +198,7 @@ function SwatchCircle({ fill, active, checkOn }: { fill: string; active: boolean
       aria-hidden="true"
       data-swatch-circle=""
       className={cn(
-        'flex size-10 items-center justify-center rounded-full shadow-[inset_0_0_0_1px_hsl(var(--foreground)/0.12)] transition-transform duration-150 group-hover:scale-105 motion-reduce:transition-none',
+        'flex size-10 items-center justify-center rounded-full shadow-[inset_0_0_0_1px_hsl(var(--foreground)/0.12)] dark:shadow-[inset_0_0_0_1.5px_hsl(var(--foreground)/0.35)] transition-transform duration-150 group-hover:scale-105 motion-reduce:transition-none',
         active && 'ring-2 ring-foreground ring-offset-2 ring-offset-card'
       )}
       style={{ background: fill }}

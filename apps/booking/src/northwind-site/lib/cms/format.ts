@@ -121,6 +121,14 @@ export function formatValidUntil(endDate: string | null | undefined): string {
   return `Valid till ${ordinal(parsed.getUTCDate())} ${MONTHS[parsed.getUTCMonth()]} ${parsed.getUTCFullYear()}`;
 }
 
+/** "Starts 16th December 2026", for a code the editor shows before its first day. */
+export function formatStartsOn(startDate: string | null | undefined): string {
+  if (!startDate) return "";
+  const parsed = new Date(startDate);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return `Starts ${ordinal(parsed.getUTCDate())} ${MONTHS[parsed.getUTCMonth()]} ${parsed.getUTCFullYear()}`;
+}
+
 /**
  * Column classes for a row whose length the OPERATOR decides.
  *

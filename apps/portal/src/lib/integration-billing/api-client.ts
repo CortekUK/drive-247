@@ -83,6 +83,12 @@ export async function subscribeToIntegration(integrationKey: string): Promise<Su
   return data.subscription as SubscribeResult;
 }
 
+/** feat-005 G6: take an add-on off the bill; it stays until the paid period ends. */
+export async function removeIntegration(integrationKey: string): Promise<{ endsAt: string }> {
+  const data = await call({ action: 'remove', integrationKey });
+  return { endsAt: String(data.removed?.endsAt ?? '') };
+}
+
 /** The next invoice, or null (no plan, a plan that is ending, or nothing to bill). */
 export async function fetchUpcomingInvoice(): Promise<UpcomingInvoice | null> {
   const data = await call({ action: 'upcoming' });

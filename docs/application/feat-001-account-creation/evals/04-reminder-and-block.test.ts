@@ -1,5 +1,7 @@
 // Proves spec 04 · the 72-hour rule (Worked examples) and who sees the window.
 // The rule lives in one place: apps/portal/src/lib/signup-verify.ts.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import * as rule from "../../../../apps/portal/src/lib/signup-verify";
 
@@ -50,5 +52,26 @@ describe("04 the reminder and the 3-day block", () => {
   it("04.7 #2 a pending flag shows the window", () => {
     expect(fn("needsSignupVerify")({ app_metadata: { d247_signup_email_pending: true } })).toBe(true);
     expect(fn("needsSignupVerify")({ app_metadata: { d247_signup_password_pending: true } })).toBe(true);
+  });
+});
+
+// 04.2 · the email code can't be skipped (Haris, 2 Dec 2026). Read from the dialog's source:
+// the window may only be closed once the email is proved (the password stage) and before the deadline.
+describe("04.2 the email code can't be skipped", () => {
+  const dialog = readFileSync(
+    fileURLToPath(new URL("../../../../apps/portal/src/components/onboarding/verify-account-dialog-v2.tsx", import.meta.url)),
+    "utf8",
+  );
+  it("04.2 only the password stage, before the deadline, can be closed", () => {
+    expect(dialog).toMatch(/const mustFinish = overdue \|\| stage !== "password";/);
+  });
+  it("04.2 no close button, Esc or outside click while it must be finished", () => {
+    expect(dialog).toContain("showCloseButton={!mustFinish}");
+    expect(dialog).toMatch(/onEscapeKeyDown=\{\(e\) => mustFinish && e\.preventDefault\(\)\}/);
+    expect(dialog).toMatch(/onPointerDownOutside=\{\(e\) => mustFinish && e\.preventDefault\(\)\}/);
+    expect(dialog).toMatch(/onInteractOutside=\{\(e\) => mustFinish && e\.preventDefault\(\)\}/);
+  });
+  it("04.2 the email stage says the code is needed, not how to put it off", () => {
+    expect(dialog).toContain("Enter it to keep using your portal.");
   });
 });

@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui-v2/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui-v2/tooltip";
-import type { ReferralsData } from "@/hooks/use-referrals";
+import { referralShareText, type ReferralsData } from "@/hooks/use-referrals";
 
 /**
  * Share your referral code: the code and link, and four icon-only actions —
@@ -20,10 +20,7 @@ import type { ReferralsData } from "@/hooks/use-referrals";
  * aria-label.
  */
 
-function shareText(data: ReferralsData): string {
-  const offer = data.refereeOffer ? ` You'll get ${data.refereeOffer.discountText} ${data.refereeOffer.durationText}.` : "";
-  return `I run my rental business on Drive247 and I think you'd like it.${offer} Sign up with my link: ${data.code?.link ?? ""} (or use code ${data.code?.code ?? ""}).`;
-}
+const shareText = referralShareText; // one copy: hooks/use-referrals.ts (feat-005 F6)
 
 function IconAction({
   icon: Icon,

@@ -13,10 +13,12 @@ import {
   fetchFaqs,
   fetchPageSections,
   fetchPromotions,
+  fetchSitePromoCodes,
   fetchTestimonials,
   type BlogPostFull,
   type BlogPostSummary,
   type PromotionsResult,
+  type SitePromoCode,
 } from "./queries";
 import type { CmsPageSlug, FaqItem, PageSections, SiteContactContent, TestimonialItem } from "./types";
 
@@ -51,6 +53,9 @@ export interface CmsTenant {
   meta_title: string | null;
   meta_description: string | null;
   og_image_url: string | null;
+  /** The visitor notice from Site settings › Optional parts. */
+  maintenance_banner_enabled: boolean | null;
+  maintenance_banner_message: string | null;
   /** `tenants.logo_url`, so the header has the logo in the first HTML. */
   logo_url: string | null;
   /** The tab / Home Screen icon and the browser-bar colour, for the root layout's metadata. */
@@ -85,7 +90,7 @@ export const resolveTenant = cache(async (): Promise<CmsTenant | null> => {
     const { data, error } = await supabase
       .from("tenants")
       .select(
-        "id, currency_code, company_name, app_name, meta_title, meta_description, og_image_url, logo_url, favicon_url, primary_color, contact_email, contact_phone, phone, address",
+        "id, currency_code, company_name, app_name, meta_title, meta_description, og_image_url, maintenance_banner_enabled, maintenance_banner_message, logo_url, favicon_url, primary_color, contact_email, contact_phone, phone, address",
       )
       .eq("slug", slug)
       .in("status", ["active", "suspended"])
@@ -173,13 +178,13 @@ export const loadSiteContact = cache(async (): Promise<SiteContactContent> => {
 export const loadTestimonials = cache(async (): Promise<TestimonialItem[] | null> => {
   const tenant = await resolveTenant();
   if (!tenant) return null;
-  return fetchTestimonials(tenant.id);
+  return fetchTestimonials(tenant.id, await isEditMode());
 });
 
 export const loadFaqs = cache(async (): Promise<FaqItem[] | null> => {
   const tenant = await resolveTenant();
   if (!tenant) return null;
-  return fetchFaqs(tenant.id);
+  return fetchFaqs(tenant.id, await isEditMode());
 });
 
 /** Published posts for this tenant, newest first. */
@@ -219,8 +224,82 @@ export const loadBlogEnabled = cache(async (): Promise<boolean> => {
   }
 });
 
+export const loadSitePromoCodes = cache(async (): Promise<SitePromoCode[]> => {
+  const tenant = await resolveTenant();
+  if (!tenant) return [];
+  return fetchSitePromoCodes(tenant.id, tenant.currency_code);
+});
+
 export const loadPromotions = cache(async (): Promise<PromotionsResult | null> => {
   const tenant = await resolveTenant();
   if (!tenant) return null;
   return fetchPromotions(tenant.id, tenant.currency_code);
+});
+
+/* ── feat-013 · Booking-site SEO (Bryan's document, item 2) ─────────────── */
+
+export interface LocalPageRow {
+  slug: string;
+  name: string;
+  kind: "city" | "zip" | "airport";
+  meta_title: string | null;
+  meta_description: string | null;
+  meta_keywords: string | null;
+  body: string;
+  updated_at: string;
+}
+
+/** This company's published local pages, for the footer and the sitemap. */
+export const loadLocalPages = cache(async (): Promise<LocalPageRow[]> => {
+  const tenant = await resolveTenant();
+  if (!tenant) return [];
+  try {
+    const { data } = await (supabase as any)
+      .from("tenant_local_pages")
+      .select("slug, name, kind, meta_title, meta_description, meta_keywords, body, updated_at")
+      .eq("tenant_id", tenant.id)
+      .eq("published", true)
+      .order("sort_order")
+      .order("name");
+    return (data ?? []) as LocalPageRow[];
+  } catch (cause) {
+    console.error("[cms] local pages lookup threw", { cause });
+    return [];
+  }
+});
+
+export const loadLocalPage = cache(async (slug: string): Promise<LocalPageRow | null> => {
+  const pages = await loadLocalPages();
+  return pages.find((p) => p.slug === slug) ?? null;
+});
+
+export interface VehicleSeoRow {
+  id: string;
+  make: string | null;
+  model: string | null;
+  year: number | null;
+  daily_rent: number | null;
+  description: string | null;
+  photo_url: string | null;
+  seo_title: string | null;
+  seo_description: string | null;
+  seo_keywords: string | null;
+}
+
+/** One of this company's cars, for its page's search fields and structured data. */
+export const loadVehicleSeo = cache(async (vehicleId: string): Promise<VehicleSeoRow | null> => {
+  const tenant = await resolveTenant();
+  if (!tenant || !/^[0-9a-f-]{36}$/i.test(vehicleId)) return null;
+  try {
+    const { data } = await (supabase as any)
+      .from("vehicles")
+      .select("id, make, model, year, daily_rent, description, photo_url, seo_title, seo_description, seo_keywords")
+      .eq("id", vehicleId)
+      .eq("tenant_id", tenant.id)
+      .maybeSingle();
+    return (data ?? null) as VehicleSeoRow | null;
+  } catch (cause) {
+    console.error("[cms] vehicle seo lookup threw", { cause });
+    return null;
+  }
 });

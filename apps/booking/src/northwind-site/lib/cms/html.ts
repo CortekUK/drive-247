@@ -119,3 +119,4 @@ export function htmlToParagraphs(html: string): string[] {
     .map((line) => decode(line).replace(/\s+/g, " ").trim())
     .filter((line) => line.length > 0);
 }
+

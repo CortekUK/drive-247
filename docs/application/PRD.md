@@ -14,6 +14,21 @@ feature's folder.
 | 002 | Promo codes, referrals and campaigns | Being built | Money off a new company's subscription by a code, a referral or a campaign such as Black Friday. |
 | 003 | Driver verification, part 1 | Being built | Staff press Verify on a customer, the customer checks their licence and face on their phone, and premium record checks go on the next bill. |
 | 004 | Onboarding call with Bryan, and his Call Calendar | Being built | A new company books, moves and cancels its free call with Bryan inside the portal, and Bryan runs all his calls from super admin. |
+| 005 | Billing, subscriptions and add-ons | Being built | How a rental company pays Drive247: plan, changes, pause, cancel, failed cards, add-ons, discounts on the bill and billing emails. |
+| 006 | Website editor and website numbers | Being built | A rental company edits every page of its booking website by clicking on the page itself, publishes when ready, and sees real numbers for who visits and who books. |
+| 009 | Companies by stage: customer health in three groups | Being built | Super admin shows each company as fully operational, incomplete or on trial with a six-item checklist, an at-risk list, and an email to the team for every new signup. |
+| 010 | Trial-ending reminder | Being built | A company on its free trial is emailed 3, 2 and 1 days before its first payment, with the date, plan, price and how to change plan or cancel. |
+| 011 | Portal activity | Being built | Each company's milestones (first login, first car, site published, Stripe, Bonzah, first booking) are recorded and shown to the team. |
+| 012 | Exit offer on every signup step and the website | Being built | The one-time 20% leave offer also shows on the steps before the card and, in a softer form, on the website's pages, once per visitor, tracked by page. |
+| 013 | Booking-site SEO | Being built | Each car's page gets its own search fields (automatic or written), operators make local pages for the places they serve, and the site carries structured data and a full sitemap. |
+| 014 | Review requests after each rental | Being built | After a rental is returned, the renter is asked once, by email (and text), for a review on the company's Google Business Profile. |
+| 015 | Own web domains for every company | Being built | Every company on the new portal can put its booking site on its own domain, and onboarding points them to it. |
+| 016 | Team test mode | Being built | A signup from a team address runs on Stripe test mode, becomes a test company, and is left out of reports. |
+| 017 | Monthly "your results" email | Being built | On the 1st of each month every live company is emailed its bookings, money kept against what a marketplace would have taken, and one suggestion. |
+| 018 | Drive247 vehicle finder | Being built | Renters search cars by zip code on drive-247.com and book on the rental company's own website; we count the renters we send. |
+| 019 | New Year offer: NEWYEAR20 | Live | 20% off the first 3 monthly payments for every new signup until 31 Dec, with the same price on the ad, the banner and the card step. |
+| 020 | New accounts connect Square live | Built | A company on the new portal presses Connect Square and gets Square's real login, and its payments then go to its real Square account. |
+| 021 | "Skip for now" on the card step | Being built | A new signup can skip the card page and go straight into their portal; the portal and four emails ask for the card before the 14-day trial ends. Behind one switch, off until Neema turns it on. |
 
 ## feat-001 · Account creation and the account
 
@@ -52,7 +67,7 @@ The same work also makes sure everything a person does with their account afterw
 8. **They type the wrong code.** They are told it is wrong and how many tries are left. After 5 wrong tries the code stops working and they ask for a new one.
 9. **The code has expired or never arrived.** They tap "Send a new code". The new code replaces the old one.
 10. **They typed their email wrong at signup.** The code went nowhere. In the same window they tap "Wrong email?", correct the address, and a new code goes to the right one. The account now uses the corrected email.
-11. **They close the window without finishing.** They can use the portal. Every time they come back, a reminder asks them to finish. Three days after signing up, the portal asks for the code and password before letting them do anything else.
+11. **They try to close the window without finishing.** The email code can't be skipped: until they enter it, the window has no "Not now" and no close button (Haris, 2 December 2026). Once the email is proved they can put off choosing a password and use the portal; every time they come back, a reminder asks them to finish. Three days after signing up, the portal asks for the password before letting them do anything else.
 12. **They closed the browser before choosing a password.** They come back on another day, or on another device, and have no password. On the sign-in page they tap "Email me a sign-in code", enter the code from their email, and are in. The window from story 7 then asks them to choose a password.
 
 **Their profile**
@@ -299,6 +314,12 @@ This is part 1. It covers the portal's Customers tab, the customer's phone, the 
 
 22. **A renter books online and checks their licence on the booking site.** After paying, the renter lands on the documents page. For Northwind, step 1 is now "Check my licence": one button takes them to the same check page (company, consent, Didit) and back to the booking with "Back to your booking". The step shows as done once the check comes back Verified or Needs a look; a failed check shows "Check my licence again". Only the standard check runs here; premium checks are a staff decision. Every other company keeps today's photo step.
 
+23. **The licence details are kept on the customer.** When a check reads the licence, the customer keeps the name as printed on it, the licence number, the issue date and the expiry date, and they show under Licence & driving. A detail the check could not read is left as it was; a failed check saves nothing.
+
+24. **A customer verified once does not check again.** When staff create a rental on the portal, or the renter books on the booking site, a customer who is Verified with a licence still valid today goes straight to the next step: the portal shows "Verified. The licence is valid until …", the booking site shows step 1 as Verified. Anyone not verified checks first: the portal shows why and Verify right there, and the rental cannot be created until then (the company's manual verification and waiver still work as before).
+
+25. **An expired licence means checking again.** If the licence on file has expired, or no expiry date is on file, the customer counts as not verified for a new booking and checks again with fresh photos of their current licence. The booking site says "The licence I have on file for you has expired. Please check your current licence."
+
 ### The rules
 
 - **Statuses**, the same everywhere in the portal: Not verified, Link sent, In progress, Verified, Needs a look, Failed, Expired. A customer's status is the status of their latest check.
@@ -496,3 +517,571 @@ New York moves its clocks forward on 14 March 2027 and London on 28 March 2027. 
 - Bryan's list filtered to Done shows how many calls were held, and Missed how many were not.
 - The older tracker shows, for every new company, whether it has booked.
 - Ghulam can open the Call Calendar at any time and see the same numbers Bryan sees.
+
+## feat-005 · Billing, subscriptions and add-ons
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-005-billing-subscriptions-add-ons`
+
+### In one line
+
+Everything about how a rental company pays Drive247: its plan, changing it, pausing, cancelling, a card that fails, add-ons, the discounts on its bill, and every email and reminder around them.
+
+### Why we have it
+
+A rental company should always know what it will pay, when, and why, and the bill should match what the portal promised to the cent. Today some of this works, some of it is missing, and some of it does not match what we decided. Ghulam set out the decisions and the gaps on 30 November 2026. This feature walks every flow, fixes what is wrong, builds what is missing, and proves each money number on a real Stripe bill.
+
+It is built in slices. The first slice is **discounts on the bill**: how a referrer's reward, a promo code, a leave offer, a loyalty reward and a discount from our team sit together on one bill. The other slices are listed under "What happens" and are written out in full as each is built.
+
+### Who it is for
+
+- **A rental company**: a company that pays Drive247 every month.
+- **A referrer**: a rental company whose code brought in other companies, and who earns money off its own bill for it.
+- **Ghulam and our team**: who set prices, give discounts, approve cancellations and look after a company whose card failed.
+
+### What happens
+
+**Discounts on the bill (first slice)**
+
+1. **A referrer reaches a reward level.** Sunset Rentals is on Growth at $229 a month. One company it referred pays its first bill, so Sunset reaches the first level. Within 15 minutes its subscription carries the reward: 10% off every bill. Its next bill is $206.10.
+2. **A referrer moves up a level.** A third referred company pays its first bill. Sunset moves to 20%. The 10% reward is taken off and the 20% reward put on, in one change. The next bill is $183.20. There is never more than one referral reward on a bill.
+3. **A referrer drops a level.** One referred company cancels, and Sunset is back to 2 that count. The next bill goes back to 10%. If no company counts any more, the reward comes off and the bill is the full price again.
+4. **A referrer still has its own signup discount.** Sunset joined with BF30, 30% off its first 3 bills, and has since reached the 10% level. Both stay. The signup discount is taken first and the reward is taken from what is left: $229 less 30% is $160.30, less 10% of that is $144.27. They are never added into 40%.
+5. **Our team gives a one-off discount.** Ghulam gives Sunset $20 off its next bill from super admin. The referral reward and the signup discount stay. The reward is still taken last.
+6. **A referrer accepts the leave offer.** Sunset starts to cancel, is offered 10% off its next bill, and accepts. The offer joins the other discounts; the referral reward stays and is still taken last.
+7. **A referrer changes plan.** Sunset moves from Growth to Scale. Its referral reward follows it to the new plan and keeps its level. Its signup discount, if it still has bills left, moves for exactly those bills.
+8. **A referrer's reward never touches an add-on or a usage charge.** The reward is money off the plan. An add-on line or a charge for a premium check on the same bill is billed in full.
+9. **The referrer sees it.** Under Billing, Referrals, Sunset sees its level, the reward on every bill, and how much it has saved so far. Each bill's receipt lists every discount as its own line.
+
+**Other slices (to be written in full as built)**
+
+10. **Plans and plan changes.** An upgrade is charged straight away for the rest of the month. A downgrade starts on the next bill, with no credit.
+11. **Pausing.** A company pauses for 1 or 2 months and is not billed while paused.
+12. **Cancelling.** A company asks to cancel. A person on our team approves it within one working day, and the team is reminded if nobody has.
+13. **A card that fails.** The company keeps working for its grace window of 7 days, is told each day, and is stopped when the window ends. Paying the bill brings everything back by itself.
+14. **Add-ons.** CheckMyDriver, Inshur and Turo Sync cost $20 a month each, for every company on the new portal. A company can add or remove one itself; a removed add-on runs to the end of the month, with no refund.
+15. **Credits end.** Every service that costs credits today becomes free. Credits already held are left as they are and are never asked for again.
+16. **Billing emails.** Our own emails for a trial ending, a failed card and each reminder, access stopped, and a cancellation. The receipt stays Stripe's.
+
+**Checked on the test site so far (30 Nov – 1 Dec 2026)**
+
+17. **A company with an add-on changes plan.** Northwind has Twilio Messages at $20 a month on its bill and moves from Starter to Growth. It confirms in our own dialog, the difference ($130.00) is charged to its saved card, and only the plan line changes: the add-on and its free first month stay. If the card fails, the plan stays as it was. (Before, Stripe refused any plan change while an add-on was on the bill.)
+18. **A company adds an add-on.** Nothing is charged today. The next bill shows the $20 line and a "first month free" line taking it back off. A company that drops it before that bill and adds it again still gets one free month, never two.
+19. **A company says the price is too high.** It is offered 10% off its next bill, and the offer shows exactly what the next bill will be. Hamza Both Rounds (Starter, BF30, 30% referral reward) is offered $56.89, and Stripe bills $56.89. The offer is made once per company; the second time, the company goes straight to the cancellation request.
+20. **A card fails.** The company is marked as payment due at once. Its sidebar says "Your payment is due", Billing opens on a "Payment required" card with a button to pay the bill and one to change the card, and the failed bill has its own Pay now link. When it pays, everything comes back by itself and the Pay now link goes.
+21. **A new company is never pulled away from Billing.** The first-rental walkthrough steps aside while a payment is due and never runs on Billing or Settings. (Before, it pulled a new company back to the dashboard every time it opened Billing, so it could not pay.)
+22. **A company whose payment failed is never told it went through.** The "Your subscription is active" greeting shows only for a subscription that is really running.
+
+Not yet as decided, and to be built: a downgrade still takes effect at once with a credit (story 10 says end of the month, no credit); no email is sent when a card fails (story 16); Stripe retries a failed card every few days, not every day (story 13); add-ons are still Northwind only and credits are still charged (stories 14 and 15). Not yet checked by hand: pausing, the grace window running out, and cancelling a plan that has an add-on.
+
+### The rules
+
+- Discounts on one bill are taken one after the other, each from what is left. They are never added together.
+- The referral reward is always taken last.
+- A referrer has at most one referral reward on its subscription at a time.
+- Reward levels: 10% off every bill from 1 subscribed referral, 20% from 3, 30% from 5. The level is the one reached; levels never add up.
+- A referred company counts only once it has paid a bill after its trial, and only while it stays subscribed.
+- A change in level shows on the next bill, not on a bill already made.
+- The referral reward is money off the plan only, never off an add-on or a usage charge.
+- Each percent is worked out to the nearest cent, half up, the same way Stripe does.
+- Plans: Starter $129, Growth $229, Scale $349 a month.
+
+### What it does not do
+
+- It does not give a referrer money back for bills already paid.
+- It does not let a referral reward take a bill below $0, or carry anything over to a later bill.
+- It does not change what a renter pays a rental company.
+- It does not cover the UK Stripe account.
+
+### How we know it is working
+
+- In Stripe, every referrer's subscription carries exactly one referral reward, and it matches the level shown on its Referrals page.
+- A test company's real Stripe bill, with two or three discounts on it, matches the amount worked out by hand to the cent.
+- The "saved so far" on a referrer's page equals the sum of the reward lines on its paid bills.
+
+## feat-006 · Website editor and website numbers
+
+**Status:** Being built · **Built by:** Hamna · **Folder:** `feat-006-website-editor`
+
+### In one line
+
+A rental company edits every page of its own booking website by clicking on the page itself, chooses which pages are public, and sees real numbers for how many people visit the site and how many of them book.
+
+### Why we have it
+
+Every rental company on Drive247 gets its own booking website. Before this, only the home page could be changed, and only partly. The other pages showed our default words, a company could not add its own reviews or questions, and the website dashboard in the portal showed sample numbers, not real ones. Ghulam asked for every page to be fully editable on the page itself, for a company to decide which pages are public, and for the dashboard to show real visitors and bookings. A company that can make the site its own, and can see that it brings in bookings, is more likely to send its customers there and to stay with us.
+
+### Who it is for
+
+- **A company owner or manager**: edits the website from the portal and reads its numbers.
+- **A visitor**: someone looking at the company's website to rent a car. They see only what has been published.
+- **A signed-in customer**: a visitor who has an account with the company and is signed in.
+- **Our team (Ghulam)**: who wants every company's site to look like its own and wants proof that the site brings bookings.
+
+### What happens
+
+**Editing a page**
+
+1. **The owner opens the website editor.** In the portal they switch to Website and pick a page from the list: Home, About Us, Our Fleet, Reviews, Promotions, Contact, Blog, Privacy Policy, Terms & Conditions or Site Settings. The real page opens inside the portal, the same as a visitor would see it.
+2. **The owner changes some words.** They click any heading, sentence, button label or number on the page and type. Pictures that are drawings are part of the design and cannot be changed.
+3. **The owner changes where a button goes.** They click the button and choose "Change link". They pick one of their own pages or type a web address.
+4. **The owner hides a section.** Sections have a Hide button. A hidden section stays in the editor, faded, so it can be shown again. Visitors do not see it.
+5. **The owner picks an icon.** Where the page shows small icons, for example the booking steps, they click the icon and pick another from a list.
+6. **The owner makes a mistake.** They press Undo, or Ctrl+Z, and the last change goes back. Redo puts it back again.
+7. **The owner looks at the page on a phone.** A switch shows the page at phone width, the way most visitors see it.
+8. **The owner sets how the page shows on Google.** Each page has a Google panel: the title, the short description, search words, a picture and words for when the link is shared, and a switch to hide the page from Google. The preview in the panel shows the same title and description Google gets. Every page tells Google its one real address, and every page has a picture when shared: its own, else the site's, else the home page's, else the logo. A blog post uses its cover photo.
+
+**Publishing**
+
+9. **The owner is happy with the changes.** They press Publish. Visitors now see the new version. Until then, visitors keep seeing the old one, and the editor says "Saved, but visitors will not see it until you publish".
+10. **The owner publishes a page for the first time.** The page becomes public. Before that, visitors see our default page in its place.
+11. **The owner takes a page down.** They press Unpublish page. Visitors see our default page again. The home page cannot be taken down: the editor says "Your home page is always published".
+
+**Each page**
+
+12. **Home.** Every text can be changed, every section hidden, the cars can be put in a new order, and the reviews and questions can be added, changed and removed.
+13. **About Us.** Every text and button can be changed, and the page has its own button at the bottom with its own words and link.
+14. **Our Fleet.** The heading and the words about prices can be changed. The owner can put the cars in a new order or hide a car from the website. The line "7 cars · from $45 a day" is worked out from the cars themselves, so it is always true; the owner can only hide it. To change the price, they change the car's price in Vehicles.
+15. **Reviews.** The owner adds, changes and removes reviews, and changes the summary at the top and its links. Beside the summary, "Rented with us recently?" asks past renters for a review, with a "Leave a review" button. It shows with these words until the owner writes their own, and the owner can hide it.
+16. **Promotions.** The owner's promo codes can be shown on the website. Each code has a "Show on site" box. An "Add promo code" button in the editor makes a new code without leaving the page, and an "Edit" button on each code card opens the same form to change its name, code, discount and dates.
+17. **Contact.** Every text can be changed. The address and the hints inside the contact form are changed through a small form beside the page. The map shows the business address and moves when the address changes; an "Edit address" button beside it opens the same form. A visitor who clicks the map gets the business's own Google Maps link if the owner pasted one in that form, otherwise a Google Maps search for the address. The opening hours come from the company's working hours in Settings. The email and phone on the Contact page are the same ones as in Site Settings: changing them on either screen changes both.
+18. **Blog.** A bar at the top says whether the blog is on and has three buttons: Write a new post, All posts and drafts, and Turn blog off (or on). Each post card is one link: clicking it opens that post in the post editor, where its picture, title, category, text, date and draft or published state are changed. A live post can be changed without taking it down: "Save changes" updates it on the website straight away.
+19. **Privacy Policy and Terms & Conditions.** The whole text can be changed, with headings and lists.
+20. **The menu at the top and the footer.** The owner renames, moves, adds and removes menu links and footer links, adds and removes footer columns, and changes where each link goes. A Blog link only shows to visitors while the blog is on.
+
+**Site Settings**
+
+21. **The owner opens Site Settings.** It is split into four groups, with a bar at the top that jumps to each and shows which one they are reading: Business details, Logo and footer, Google and sharing, and Optional parts.
+22. **Business details.** One phone number and one email for the whole website, then the address and an optional Google Maps link. The same details in Settings, Company details change too, and the other way round. A field left blank uses the company's own details, and the note under it says so.
+23. **Logo and footer.** The website logo (the portal's own logo stays in Settings, Branding), the footer's short line and copyright line, and the social media links that show as icons in the footer and on the About page. A blank footer line shows our default words, which are shown greyed in the box.
+24. **Google and sharing.** The site title, description, picture for shared links and the Google tag for the whole site. A page without its own settings uses these.
+25. **Optional parts.** The blog switch, and a notice banner across the top of the website for a closure or delay.
+
+**Pictures**
+
+26. **The owner uploads a photo from a phone or camera.** The portal makes it smaller before sending it, so it uploads in seconds instead of minutes and the website loads faster. It still looks sharp on the website.
+
+**The website's numbers**
+
+27. **A visitor opens the website.** Each page they open is counted, with where they came from (Google, Google Maps, Facebook, Instagram, another search engine, another website, or typed the address), and whether they are on a phone, a tablet or a computer. Nothing that names them is kept.
+28. **The owner opens the website dashboard.** They pick 7, 30 or 90 days and see:
+    - visitors, bookings from the site, the share of visitors who book, and signed-in customers, each compared with the period before;
+    - visitors by day, with the period before as a dotted line;
+    - the path from visit to booking: visited, looked at the cars, opened a car to book, booked and paid;
+    - bookings by day or by week, with the total, the best day, the average a day and the period before;
+    - where visitors came from, the most viewed pages with the time spent on each, and phone against computer;
+    - how many people have the site open right now.
+29. **There is no earlier period to compare with.** No up or down arrow is shown, rather than a false "0%".
+30. **There are no visits yet in the chosen period.** Each box says "No visits in this period yet."
+31. **The owner edits the site in the portal.** Their own looking around in the editor is not counted as visits.
+
+### The rules
+
+- The home page is always published.
+- Page words, sections, links, the menu, the footer and Site Settings wait for Publish. Reviews, questions, blog posts and promo codes change on the website as soon as they are saved.
+- Pictures that are drawings cannot be changed. Photos the owner uploaded can.
+- The car count and the lowest price are worked out from the cars. They can be hidden, not typed.
+- A promo code shows on the website only when its "Show on site" box is ticked.
+- A ticked promo code that has not started yet shows as "Coming soon" with its start date, and its code stays hidden until that day, so nobody copies a code that checkout would refuse. After its end date it leaves the site.
+- The review request on the Reviews page shows unless the owner hides it.
+- A review the owner added but never wrote is not shown to visitors.
+- When promo codes are listed, the "check back soon" offers box is not shown to visitors.
+- The years in business on the home page follow the number the owner typed on the About page, so the two pages agree.
+- In the editor, anything visitors cannot see yet is faded, and says why.
+- A Blog link in the menu or footer shows to visitors only while the blog is on.
+- A booking counts as "from the site" when it was paid through the website. This is the same rule the main dashboard uses.
+- A visitor is one browser. A visit ends after 30 minutes without a new page.
+- Search engine robots and the owner's own editing are not counted.
+- Visits are counted from the day this goes live. Earlier bookings have no visit behind them, so the share of visitors who book never shows more than 100%.
+- "On your site now" means a page opened in the last 5 minutes.
+
+### What it does not do
+
+- It does not change the portal's own look. Colours and the portal logo stay in Settings, Branding.
+- It does not let the owner change the drawings, or move sections into a different order.
+- It does not let the owner type the car count or the "from" price.
+- It does not show how fast the site loads. We have no real measure of that yet, so the dashboard does not pretend to.
+- It does not count visits from before it went live, and it does not name visitors.
+- It does not offer a light and dark choice for the new website. The new website is light only.
+- It is for the new booking website. Companies still on the older website are not changed.
+
+### How we know it is working
+
+- Open any page in the editor, change a word and publish: the website shows the new word.
+- The website dashboard shows real visitors and bookings, and its bookings from the site match the website slice of the main dashboard's booking sources.
+- The list of pages in the editor shows which pages are published.
+- Changing the phone number in Site Settings shows the same number in Settings, Company details.
+
+## feat-009 · Companies by stage: customer health in three groups
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-009-customer-health-groups` · **From:** Bryan's document, item 1
+
+### In one line
+
+Super admin shows every rental company in one of three groups (fully operational, incomplete, on trial) with a six-item health checklist, an at-risk list, 30/60/90-day numbers, and an email to the team for every new signup.
+
+### Why we have it
+
+Active customers, half-finished setups and trials were all mixed in one list, and the health colour could say green for a company with no bookings. Bryan follows up with companies by phone: he needs to see who is fully running, who is stuck and on what, and who is on a trial, without opening Stripe.
+
+### Who it is for
+
+- **Bryan**, our onboarding specialist, who calls companies.
+- **Our team (Ghulam, Neema)**, who watch who might cancel.
+
+### What happens
+
+1. **The team opens Customer Management → Health.** At the top, three cards show bookings across paying companies in the last 30, 60 and 90 days, and how many companies had one. Under them are four tabs. The old 0–100 score stays further down the page.
+2. **Fully operational.** Paying companies with the website published, at least one car, Stripe connected and the Bonzah form sent. Each row shows its checklist ("6/6" with a tick or cross for each item), days since the last rental, the longest and average gap between rentals, days since the last login, and rentals in the last 30, 60 and 90 days.
+3. **Incomplete.** Paying companies missing any setup item. Each row says exactly what is missing in plain words, for example "Stripe not connected" or "Bonzah form not sent", so Bryan knows what to help with on the call.
+4. **Trial stage.** Everyone on a free trial, plus everyone who made an account but stopped at the card step. Each row shows name, email, phone, business, city and state, fleet size, how they heard about us, plan, whether a card was added, the trial end date, days left, whether the onboarding call is booked, and whether they saw the exit offer. Trials are kept out of the health numbers.
+5. **At risk.** Paying companies likely to cancel, each with its reason: due to pay within 7 days with no booking in 30 days, no login for 14 days, a failed payment, or a scheduled cancellation.
+6. **A new company signs up.** The team gets an email straight away with the person's name, email, phone, business, city and state, fleet size, how they heard about us, plan and portal link. It goes to the same list as Bryan's onboarding-call emails.
+
+### Health checklist
+
+Site published · at least one car · Stripe connected · Bonzah form sent · a booking in the last 30 days · a login in the last 14 days. The first four decide Fully operational or Incomplete; the last two show how active the company is.
+
+### What it does not do
+
+It does not change the 0–100 score, contact anyone by itself, or count test companies.
+
+## feat-010 · Trial-ending reminder
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-010-trial-ending-reminder` · **From:** Bryan's document, item 8
+
+### In one line
+
+A company on its free trial is emailed 3, 2 and 1 days before its first payment, with the date, the plan, the price, and how to change plan or cancel.
+
+### Why we have it
+
+The signup card step promises "We'll email you 3 days before your trial ends". Until now trials got the payment reminder ("left to pay your subscription"), which does not say the trial is ending or how to change plan or cancel, and Bryan was sending some of these by hand.
+
+### What happens
+
+1. **Three days before the trial ends** the owner gets "Your Drive247 free trial ends in 3 days" from support@drive-247.com: the end date, the plan, the price, that the card is charged automatically that day, and a link to Subscription in their portal to change plan or cancel. Replies reach Bryan.
+2. **Two days and one day before**, the same email again with the days left. A company that signs up with less than three days of trial gets only the latest one.
+3. **A paying company** keeps getting the payment reminder, never the trial email.
+4. **The team** sees the trial emails in Customer Management → Automation, and can edit their words there.
+
+### What it does not do
+
+It does not change when anyone is charged, and does not email companies on a paused or cancelled subscription.
+
+## feat-011 · Portal activity
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-011-portal-activity` · **From:** Bryan's document, item 10
+
+### In one line
+
+Each company's first login, first car, published site, connected Stripe, sent Bonzah form and first booking are recorded with their date, and the team sees them in Health.
+
+### Why we have it
+
+Once someone starts a trial, our tracking stopped. What they do in their first days is the best sign of who will pay, and the health view needs it.
+
+### What happens
+
+1. **A company reaches a milestone** (its first car, its site published, and so on). It is recorded with the date, once, however it happened.
+2. **The team opens Health.** The Incomplete and Trial stage tabs show the six milestones for each company, green when done with the date, grey when not yet.
+3. **Companies that existed before** show what they had already done, dated from our records.
+
+### What it does not do
+
+It does not track renters, send anything, or slow down the portal.
+
+## feat-012 · Exit offer on every signup step and the website
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-012-exit-offer` · **From:** Bryan's document, item 5
+
+### In one line
+
+The one-time "20% off your first 3 months" offer, until now only on the card step, also shows on the earlier signup steps and, in a softer form, on the website's pages, once per visitor, tracked by page.
+
+### What happens
+
+1. **Someone leaves the signup before the card** (closes it, presses Escape or Back). The offer shows once. If they take it, they carry on and the code is already applied at the card step.
+2. **A visitor is about to leave a website page** (on a laptop, after a few seconds). A softer box says "Start your free trial" with 20% off your first 3 months; "Start my free trial" opens the signup with the code applied.
+3. **Nobody sees it twice**, whichever page they saw it on, and it never shows to someone who already has a code, is signed in, or during a campaign such as Black Friday.
+4. **The team sees where it works**: every shown, taken and dismissed offer records the page.
+
+## feat-013 · Booking-site SEO
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-013-booking-seo` · **From:** Bryan's document, item 2 · v2 sites only
+
+### In one line
+
+Operators get found on Google: every car's page has its own title, description and keywords, they can make a page for each city, zip code or airport they serve, and every booking site carries structured data and a full sitemap.
+
+### Why we have it
+
+Operators keep asking why they get no bookings, and many do not know how to do SEO. Local pages and properly set-up car pages are what show up when renters search locally ("Toyota Corolla rental in Philadelphia", "car rental Tampa airport").
+
+### What happens
+
+1. **Every car already has good search text.** Its page is titled from its year, make, model, city and price, for example "2022 Toyota Corolla rental in Philadelphia, PA | Northwind Rentals", without the operator doing anything.
+2. **The operator can change it** in the car's Listing tab, under Search (Google), with a preview of how it shows on Google, or press "Fill in automatically" to start from the automatic text.
+3. **The operator adds a local page** in Website → Settings → Local pages: they pick City, Zip code or Airport, type the place, and press "Draft from my details". The draft is written from their own cars, prices, pickup places, delivery and age rule, so it is unique to them. They edit it and switch it live.
+4. **A page that is too alike** another of theirs (only the city swapped) is flagged, because Google ranks those pages lower.
+5. **Renters find the page** at /car-rental/tampa: the operator's text, their cars with prices, and a button to book. It is linked from the site's footer under "Areas we serve".
+6. **Google understands the site**: each car page and local page describes itself in structured data, and the sitemap lists every page, car and local page, on the operator's own domain when they have one.
+
+### What it does not do
+
+It does not buy ads, submit the site to Google for the operator, or change the original (v1) booking sites.
+
+## feat-014 · Review requests after each rental
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-014-review-requests` · **From:** Bryan's document, item 12
+
+### In one line
+
+After a rental is returned, the renter is asked once, by email and by text when the company has texts, for a review on the company's Google Business Profile.
+
+### Why we have it
+
+Real Google reviews are one of the biggest signals in local search, and they build trust on the booking site. It goes hand in hand with the SEO work (feat-013).
+
+### What happens
+
+1. **The company adds its review link** in Website → Settings → Google reviews (Google Business Profile → "Ask for reviews" → copy the link). Only a Google link is accepted.
+2. **A rental is returned.** Within 15 minutes the renter gets "How was your trip with <company>?" with a "Leave a review" button that opens the company's Google review page, and a short text when the company sends texts.
+3. **Each renter is asked once per rental.** Nothing is sent for rentals that ended before the link was added, still open, or cancelled.
+4. **Nothing is pre-written.** The renter writes their own review on Google.
+5. **The company sees** how many requests have gone out.
+
+## feat-015 · Own web domains for every company
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-015-own-domains` · **From:** Bryan's document, item 13
+
+### In one line
+
+Every company on the new portal can put its booking site on its own domain (name.com) by itself, with HTTPS done for them, and onboarding points them to it.
+
+### Why we have it
+
+Search rankings build up on whichever domain a site lives on. On a drive-247.com address the operator's SEO effort is not fully theirs; their own domain is better for them, and "the rankings you build are yours" is a strong selling point.
+
+### What happens
+
+1. **A new company sees "Use your own web domain"** in its setup checklist, with a short reason, and opens the domain screen from it.
+2. **They type their domain** and get the DNS records to set; the screen checks by itself and says when it is live. HTTPS is set up for them.
+3. **Their drive-247.com address keeps working**, so nothing breaks while the domain is being set up.
+
+## feat-016 · Team test mode
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-016-team-test-mode` · **From:** Bryan's document, item 9
+
+### In one line
+
+When someone from the team signs up on the live website to test it, the signup runs on Stripe's test mode, the company is a test company, and it stays out of the numbers.
+
+### Why we have it
+
+Team members testing the signup were creating live trials on real cards, which would be charged unless cancelled, and the real signup numbers in Stripe and PostHog were harder to read.
+
+### What happens
+
+1. **A team member signs up** with a team address (anyone @cortek.uk, @cortek.io or @drive-247.com, or an address added to the list). The card step is in test mode: a test card works and no real card is charged.
+2. **Their company is a test company**, so Health, the newsletter and other reports leave it out.
+3. **In Signups** their rows are hidden unless "Show team signups" is ticked.
+4. **The team manages the list** in Signups → Team accounts.
+
+For testing without touching the live site at all, the staging and ray sites remain the place to go.
+
+## feat-017 · Monthly "your results" email
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-017-monthly-results` · **From:** Bryan's document, item 11
+
+### In one line
+
+At the start of each month every live company gets an email with last month's bookings, the money they kept against what a marketplace would have taken, and one thing to try.
+
+### Why we have it
+
+Bryan's main point about cancellations: companies do not want to pay for a platform when they cannot see what it is earning them. Showing the value every month helps prevent that.
+
+### What happens
+
+1. **On the 1st of the month**, each live company's owner gets "Your November: 12 bookings, $4,310 kept" from support@drive-247.com.
+2. **The email shows** the bookings, the money that came in, the money they kept (the same figure as the "Money you kept" card in Insights), and what a marketplace taking 25% would have kept.
+3. **One suggestion**, the most useful for them, with a button: connect Stripe, add photos to the cars without them, publish the website, add a local page, or add the Google review link.
+4. **A company with no bookings** gets a short, kind version offering a free call with Bryan instead.
+5. **Replies go to support@**, so they reach Bryan.
+
+### What it does not do
+
+It does not email test companies, paused companies, or anyone twice for the same month.
+
+## feat-018 · Drive247 vehicle finder
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-018-vehicle-finder` · **From:** Bryan's document, item 3 · Version 1
+
+### In one line
+
+A renter types a zip code on drive-247.com and sees cars from our rental companies nearby; "Book" sends them to that car on the company's own booking website, which keeps the customer and the payment.
+
+### Why we have it
+
+It answers operators' biggest question, "how do I get bookings?", and it is a strong point in demos: "we also list your cars for you".
+
+### What happens
+
+1. **A renter opens "Find a rental car"** (in the drive-247.com footer) and types their zip code.
+2. **They see cars within 50 miles**, nearest first: a photo, the car, the company, how far away, and the price a day.
+3. **They press Book** and land on that car on the rental company's own website, where they book and pay as usual.
+4. **Only companies that are fully up and running are listed**: paying, website published, cars added, Stripe and Bonzah done.
+5. **We count every renter we send**, per company, so we can show operators the visits we sent them (Health → Fully operational).
+
+### What it does not do
+
+Version 1 has no renter accounts, payments or reviews on Drive247, and is not a marketplace: the booking and the money stay with the company.
+
+
+## feat-019 · New Year offer: NEWYEAR20
+
+**Status:** Live since 2 December 2026 · **Built by:** Haris · **Folder:** `feat-019-new-year-offer`
+
+### In one line
+
+Black Friday is over, and the New Year offer follows it: 20% off the first 3 monthly payments for every new signup, from go-live until Thursday 31 December, 11:59pm Eastern.
+
+### Why we have it
+
+The Meta ad for the New Year is ready ("My New Year deal. Twenty percent off Drive247. Three whole months!", "Ends December thirty-first."). Someone who taps the ad must see the same 20%, the same prices and the same end date on the banner and at the card step, or they stop trusting the offer. It must be live on drive-247.com by Thursday 3 December, 12pm UK, so the ad can be switched on.
+
+### Who it is for
+
+- **A new company owner** who taps the ad or visits drive-247.com in December.
+- **Someone who started during Black Friday** and has not added a card yet.
+- **Someone on a free trial with no card**, whom Bryan sends his link.
+- **Neema**, who runs the ads and needs the numbers.
+
+### What happens
+
+1. **A visitor opens drive-247.com.** A bar at the top says "New Year offer: 20% off your first 3 months. Ends 31 Dec." with a "Start free trial" button. It replaces the Black Friday bar.
+2. **They look at the prices.** Each plan shows its price for the first 3 months: Starter $103.20 (was $129), Growth $183.20 (was $229), Scale $279.20 (was $349). Under each price: "20% off for your first 3 months. New accounts only. Ends 31 Dec, 11:59pm ET." (added 2 Dec at Neema's request).
+3. **They sign up.** They don't type a code: NEWYEAR20 is applied to every new signup by itself.
+4. **They reach the card step.** It says "$0 today", then "~~$229~~ $183.20/mo for 3 months, then $229", and "No charge today. Your first payment is on [the day their trial ends]." Under it: "New Year offer: 20% off your first 3 months" and the fine print "20% off your first 3 monthly payments after the 14-day free trial. New accounts only. Ends 31 Dec 2026, 11:59pm ET."
+5. **They try to leave.** The popup says "Your New Year price is saved until Thu 31 Dec", "20% off your first 3 months, plus 14 days free", and offers "Email me a link to finish later".
+6. **They add their card.** The 14-day trial starts. Their first 3 payments are 20% off; the 4th is the full price.
+7. **Stripe shows the code.** The customer and the subscription both say `promo: NEWYEAR20`, and the customer's phone number is there.
+8. **The offer ends.** At midnight Eastern on 1 January the bar disappears and the prices and the card step go back to normal by themselves. Nobody has to switch it off. People who signed up before then keep their 20% for their 3 payments.
+9. **A Black Friday signup comes back.** The five people who stopped at the card step after Black Friday (Rene Castro, Robert Whitmore, Rodney Brown, Abdelbari Messaoui, Sandro Neris) already have 30% off on their unfinished signup. They keep the 30% if they add a card before their trial ends, even through Bryan's New Year link.
+10. **Someone with an earlier, smaller discount comes back.** They get the New Year 20% instead. Never both.
+11. **Bryan sends his link** `drive-247.com/?signup=start&promo=NEWYEAR20` to someone on a free trial with no card. They sign in and get NEWYEAR20 at the card step.
+12. **Someone who already has a card on file** does not get NEWYEAR20 by themselves. As with Black Friday, Neema decides and the team adds it by hand.
+13. **Neema reads the numbers.** PostHog's `signup_opened`, `signup_account_created` and `signup_trial_started` carry `promo_code: NEWYEAR20` (BF30 for someone keeping it).
+14. **The ad's link keeps its tracking.** `utm_campaign=newyear26` and `utm_content` (`ny_sal_offerfirst` for the Big Sal video, `ny_static_zero` for the image ad) go through the signup as they do today, and `?promo=NEWYEAR20` on the link applies the same offer.
+15. **Someone opens the ad inside the Facebook app.** At the card step they can also press "Email me a link to finish in Safari or on your computer". The email's link opens the signup on the New Year price. (Sandro and LeQuint both stopped at this step after Black Friday.)
+
+### The rules
+
+- 20% off the first 3 monthly payments after the 14-day free trial, on every plan. New accounts only.
+- Applied by our server to every new signup while the offer runs. Another code typed during the offer is refused, as during Black Friday. A referral link still credits the referrer.
+- Runs from go-live to Thursday 31 December 2026, 11:59pm Eastern (Friday 1 January, 4:59am UK). It switches off by itself.
+- Someone still at the card step keeps the better of the discount they were given earlier and the New Year one, until their trial ends. Never both.
+- People with a card already on file are not changed automatically.
+
+### What it does not do
+
+- It does not change anyone who is already paying.
+- It does not add a timer or a countdown to the site.
+- It does not change the Black Friday signups who already added a card: they keep BF30 as Stripe holds it.
+
+### How we know it is working
+
+- Super admin → Promo codes → Campaigns shows "New Year 2026" as Running and how many companies redeemed NEWYEAR20.
+- Stripe: new subscriptions carry `promo: NEWYEAR20`, with 3 discounted invoices.
+- PostHog: `signup_trial_started` with `promo_code = NEWYEAR20`, split by `utm_content`.
+- When it goes live, Neema gets a message "NEWYEAR20 live" with the time and a screenshot of the card step showing the 20% price.
+
+## feat-020 · New accounts connect Square live
+
+**Status:** Built 3 December 2026 · **Built by:** Haris · **Folder:** `feat-020-square-connect-live`
+
+### In one line
+
+A company on the new portal presses "Connect Square" and gets Square's real sign-in page, and once connected its card payments go to its real Square account.
+
+### Why we have it
+
+On 3 December Dunn Tranportaion pressed "Connect Square" and got Square's test page: "To start the OAuth flow for a sandbox account, first launch the seller test account from the Developer Console." Every new account starts in Square's test mode, and the new portal has no test/live switch, so no new company on the new portal could connect its real Square account. Proven Rentals would have hit the same.
+
+### Who it is for
+
+- **A company owner on the new portal** who takes payments with Square.
+- **Bryan**, who sets them up.
+
+### What happens
+
+1. **The owner presses "Connect Square"** under Integrations. Square's normal sign-in page opens.
+2. **They sign in and allow access.** They come back to the portal, connected.
+3. **Their account switches to live by itself** once the connection can take cards (an active card location in the account's currency). Their booking site's card payments go to their Square account.
+4. **If their Square account can't take cards yet** (no active location, or a different currency), they are told, and nothing is switched.
+
+### The rules
+
+- Only accounts on the new portal change. Accounts on the old portal keep their own Test / Go live switch.
+- An account is never switched to live without a Square connection that can take cards.
+
+### What it does not do
+
+- It does not move Rental Kingdom's existing test connection; that is settled with the owner.
+- It does not change the old portal's Payments page.
+
+### How we know it is working
+
+- Dunn's portal shows Square connected, `square_connections` has a live, active row for Dunn, and `tenants.square_mode` is `live`.
+- Dunn's first booking payment shows in their Square dashboard.
+
+## feat-021 · "Skip for now" on the card step
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-021-card-skip` · **Brief:** Neema, "Build spec: Skip for now on the card step", 2 December 2026
+
+### In one line
+
+A new signup can press "Skip for now, I'll add it later" on the card page and go straight into their portal; the portal and four emails then ask for the card, and with no card by the end of the 14-day trial the account closes, exactly as today.
+
+### Why we have it
+
+Many people make an account and stop at the card page. Letting them in first lets them set up their cars and booking site and see what they get before they are asked for a card. Everything sits behind one switch, so it can be turned off without a release.
+
+### Who it is for
+
+- **A new company owner** who is not ready to give a card on day one.
+- **Neema**, who switches it on and compares card-first trials with skippers.
+- **Bryan**, who follows up with people who have no card.
+
+### What happens
+
+1. **The card page.** The main button still says "Start my free trial" with the card form. Under it, a smaller link: "Skip for now, I'll add it later". Above the form: "No charge today. Your trial is free until [trial end date]." The New Year price shows exactly as now. Apple Pay and Google Pay show where the device supports them.
+2. **They press Skip.** Their portal is built, they are signed in and land on the portal home with the welcome state. The leave popup is not shown to someone who pressed Skip.
+3. **A banner on every portal page** while there is no card: "Your free trial ends on [date] ([n] days left). Add a card to keep your account and booking site." with an "Add card" button. It can't be dismissed. In the last 3 days it turns amber and says "Your account closes on [date]".
+4. **Add card** opens the same card form as the signup (with Apple Pay and Google Pay). The card becomes the default for their Drive247 subscription. The trial end date stays the same; the trial never restarts.
+5. **Their discount.** If they signed up while NEWYEAR20 was running, they get NEWYEAR20 when they add the card, even after 31 December. If they already have BF30, they keep BF30. Never both.
+6. **Publishing needs a card.** They can set up everything (cars, Stripe connection, branding) and preview their booking site, but publishing it to take real bookings needs a card. On "Publish" they see the card form: "Add a card to go live. No charge until [date]." After the card is added, publishing goes ahead in the same click.
+7. **Four emails** while there is still no card, each with one button "Add card" that signs them in to the portal with the card form open. Day 1 "Welcome to Drive247: 3 things to set up first", day 7 "You're halfway through your free trial", day 12 "Your free trial ends in 2 days", day 13 "Your Drive247 account closes tomorrow". They stop the moment a card is added. When NEWYEAR20 or BF30 applies, each email says so.
+8. **The trial ends with no card.** The account closes, exactly as today.
+
+### The rules
+
+- One switch, `card_skip_enabled`, in super admin. It starts **off**: off means today's signup exactly, card page included.
+- Turning it off while people are mid-trial: existing skippers keep their banner and emails; only new signups lose the Skip link.
+- Meta's StartTrial is sent only when a card is added (through the pixel and the Conversions API), never on a skip, so the ad campaigns keep optimising for real trials. A skip sends a report-only custom event, TrialNoCard.
+- A card that is declined or fails 3-D Secure shows the error on the card form and leaves them on their no-card trial. Nothing is cancelled.
+- A card added on the last day works, as long as it is before the trial end time.
+- Several accounts from one person: today's behaviour, and the reminder emails go once per email address.
+- Inside the Facebook app Apple Pay can't show; the "email me a link to finish in Safari" option stays next to the card form.
+
+### What it does not do
+
+- It does not change the trial length or charge anyone earlier.
+- It does not change people who already added a card.
+
+### How we know it is working
+
+- PostHog: `signup_card_skipped`, `card_added_later` (with where they added it: banner, an email, publish, Bryan), `card_reminder_email_sent`.
+- Stripe: the subscription carries `d247_card_skipped: true` and `d247_card_added_at`, so on Wednesday 23 December Neema can compare card-first trials with skippers.
+- Super admin → Retention → Signups shows a "No card" badge, days left, "skipped" or "left at card page", and a filter "No card, trial ends in the next 3 days".
+- By Tuesday 8 December Neema gets a screenshot of the card page, the portal banner, and the Meta test events showing no StartTrial on a skip. She switches it on on Wednesday 9 December.

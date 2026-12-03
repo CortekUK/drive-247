@@ -32,6 +32,8 @@ export interface CurrentOffer {
   /** The code the leave offer gives (super admin, or the campaign's), when usable. */
   leaveOfferCode: string | null;
   leaveOffer?: PromoOffer | null;
+  /** feat-005 F8: days a referral link is remembered (super admin setting); null = unknown. */
+  linkCookieDays?: number | null;
 }
 
 /** What the card step's code carries while a campaign is the reason for it. */
@@ -86,7 +88,7 @@ export async function fetchCurrentOffer(nowIso: string | null, extraHeaders: Rec
     });
     if (!res.ok) return NO_OFFER;
     const body = (await res.json()) as Partial<CurrentOffer>;
-    return { campaign: body.campaign ?? null, leaveOfferCode: body.leaveOfferCode ?? null, leaveOffer: body.leaveOffer ?? null };
+    return { campaign: body.campaign ?? null, leaveOfferCode: body.leaveOfferCode ?? null, leaveOffer: body.leaveOffer ?? null, linkCookieDays: body.linkCookieDays ?? null };
   } catch {
     return NO_OFFER;
   }
@@ -129,4 +131,70 @@ export function currentOfferInBrowser(maxAgeMs = 60_000): Promise<CurrentOffer> 
 /** Synchronous peek at the last answer (null before the first one arrives). */
 export function lastKnownOffer(): CurrentOffer | null {
   return cached?.value ?? null;
+}
+
+/**
+ * feat-019 · The leave popup's words for the running campaign, from what super
+ * admin saved (Black Friday's words used to be written into the popup). Pure,
+ * so Vitest runs it.
+ *
+ *   name "New Year 2026", 20% repeating 3 months, ends 2027-01-01T04:59:59Z
+ *   -> { label: "New Year", terms: "20% off your first 3 months", until: "Thu 31 Dec" }
+ */
+export function campaignPopupWords(campaign: Pick<CurrentCampaign, "name" | "endsAt" | "offer">): {
+  label: string;
+  terms: string;
+  until: string | null;
+} {
+  const label = campaign.name.replace(/\s*\b(19|20)\d{2}\b\s*$/, "").trim() || campaign.name.trim();
+  const o = campaign.offer;
+  let terms = "your offer";
+  if (o) {
+    const off = o.discountType === "percent" ? `${o.discountValue}% off` : `$${o.discountValue} off`;
+    const months = o.duration === "repeating" ? Math.max(1, o.durationMonths ?? 1) : 1;
+    terms =
+      o.duration === "forever"
+        ? `${off} every month`
+        : months === 1
+          ? `${off} your first month`
+          : `${off} your first ${months} months`;
+  }
+  // The end is exclusive (11:59:59pm ET is the last moment), so the day shown is
+  // the one a second before it, in Eastern time, where the ads say it ends.
+  const endMs = Date.parse(campaign.endsAt);
+  let until: string | null = null;
+  if (Number.isFinite(endMs)) {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York",
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    }).formatToParts(new Date(endMs - 1000));
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+    until = `${get("weekday")} ${get("day")} ${get("month")}`;
+  }
+  return { label, terms, until };
+}
+
+/**
+ * The plan cards' small print while a campaign runs (Neema, 2 Dec 2026: the
+ * cards must say "new accounts only" and the end time in ET). Pure.
+ *
+ *   ends 2027-01-01T04:59:59Z -> "New accounts only. Ends 31 Dec, 11:59pm ET."
+ */
+export function campaignCardSmallPrint(endsAt: string | null | undefined): string {
+  const endMs = Date.parse(endsAt ?? "");
+  if (!Number.isFinite(endMs)) return "New accounts only.";
+  // The last moment of the offer, in Eastern time, where the ads say it ends.
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).formatToParts(new Date(endMs - 1000));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  const time = `${get("hour")}:${get("minute")}${get("dayPeriod").toLowerCase()}`;
+  return `New accounts only. Ends ${get("day")} ${get("month")}, ${time} ET.`;
 }

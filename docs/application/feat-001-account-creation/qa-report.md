@@ -294,7 +294,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Where:** ray2
 - **Why by hand:** PRD story 7, spec 03 (keyboard, autofill)
 - **Do:** Sign in to the portal as a 3-step signup that still owes the code (item 10's account, or `owe <email>`). Close the quick tour.
-- **You should see:** "Check your email. We sent a 6-digit code to <email>. 3 days left to finish this." Six boxes, "Verify", "Send a new code", "Wrong email?", "Not now".
+- **You should see:** "Check your email. We sent a 6-digit code to <email>. Enter it to keep using your portal." Six boxes, "Verify", "Send a new code", "Wrong email?". No "Not now" and no ✕: the email code can't be skipped (spec 04.2).
 - **How to be sure:** The window waits until the tour is closed; it never covers it.
 - [ ] Checked
 
@@ -334,12 +334,12 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **How to be sure:** After finishing, you sign in with the corrected email; the old one no longer works.
 - [ ] Checked
 
-#### 33. "Not now", the reminder, and the 3-day block
+#### 33. The code can't be skipped, "Not now" on the password, and the 3-day block
 
 - **Where:** ray2
 - **Why by hand:** PRD story 11, spec 04 (the clock is moved on a test account)
-- **Do:** 1. Tap "Not now", reload: it comes back. 2. `age <email> 49` → reload. 3. `age <email> 70` → reload. 4. `age <email> 72` → reload.
-- **You should see:** 1: the window again. 2: "2 days left". 3: "2 hours left" and "Not now" still there. 4: no "Not now", no ✕, Escape does nothing.
+- **Do:** 0. While the code is still owed, press Escape and click outside the window. 1. Enter the code, then on the password part tap "Not now", reload: it comes back. 2. `age <email> 49` → reload. 3. `age <email> 70` → reload. 4. `age <email> 72` → reload.
+- **You should see:** 0: nothing happens; there is no "Not now" and no ✕ until the code is entered. 1: the window again. 2: "2 days left". 3: "2 hours left" and "Not now" still there. 4: no "Not now", no ✕, Escape does nothing.
 - **How to be sure:** In 4, Subscription and Settings pages still open, so a payment link is never blocked.
 - [ ] Checked
 

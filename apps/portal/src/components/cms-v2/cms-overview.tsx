@@ -19,6 +19,7 @@
  * page since July.
  */
 
+import { cmsEditorHref } from "@/lib/cms-editor-href";
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, ExternalLink } from "lucide-react";
@@ -112,7 +113,7 @@ export function CmsOverview() {
             } not on your website`}
             body="Customers have to be able to read these before they book — and your terms are attached to every rental agreement they sign."
             actionLabel={`Open ${required[0].name}`}
-            onAction={() => router.push(`/cms/${required[0].slug}`)}
+            onAction={() => router.push(cmsEditorHref(required[0].slug))}
           />
         )}
 
@@ -123,7 +124,7 @@ export function CmsOverview() {
             title={`${p.name} is not on your website`}
             body="Visitors see a default page instead of yours."
             actionLabel={`Open ${p.name}`}
-            onAction={() => router.push(`/cms/${p.slug}`)}
+            onAction={() => router.push(cmsEditorHref(p.slug))}
           />
         ))}
 

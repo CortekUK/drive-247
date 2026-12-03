@@ -47,6 +47,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { PAGE_DESCRIPTION } from '@/components/admin/header-buttons';
 import { cn } from '@/lib/utils';
 import { verifyText } from '@/lib/signup-verify-text';
+import { matchesTeam, TeamAccountsCard } from './team-accounts-card';
+import { cardStageLabel, hasNoCard, noCardEndingSoon, trialDaysLeftOf } from '@/lib/signup-card-text';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -82,6 +84,10 @@ interface SignupRow {
    */
   email_confirmed: boolean | null;
   password_set: boolean | null;
+  /** feat-021: a card on the subscription (null: no portal yet, or an older database). */
+  card_on_file?: boolean | null;
+  /** feat-021: the person pressed "Skip for now" on the card page. */
+  card_skipped?: boolean | null;
 }
 
 type Group = 'lead' | 'no_card' | 'signed_up' | 'failed';
@@ -153,6 +159,10 @@ function stageOf(r: SignupRow): { label: string; cls: string; group: Group } {
         group: 'lead',
       };
     case 'provisioned':
+      // feat-021: a portal on a trial with no card counts as "No card yet".
+      if (r.card_on_file === false) {
+        return { label: cardStageLabel(cardFacts(r)) ?? 'Portal live, no card', cls: 'text-amber-700 dark:text-amber-400', group: 'no_card' };
+      }
       return { label: 'Portal live', cls: 'text-green-700 dark:text-green-400', group: 'signed_up' };
     case 'paid':
     case 'provisioning':
@@ -160,10 +170,22 @@ function stageOf(r: SignupRow): { label: string; cls: string; group: Group } {
     case 'failed':
       return { label: 'Setup failed', cls: 'text-red-700 dark:text-red-400', group: 'failed' };
     case 'payment_pending':
-      return { label: 'At the card step, no card yet', cls: 'text-amber-700 dark:text-amber-400', group: 'no_card' };
+      // feat-021: left without pressing "Skip for now".
+      return { label: 'Left at the card page', cls: 'text-amber-700 dark:text-amber-400', group: 'no_card' };
     default:
       return { label: 'Account created, no card yet', cls: 'text-amber-700 dark:text-amber-400', group: 'no_card' };
   }
+}
+
+/** feat-021: the row's card facts, with older databases (no card columns) read as "unknown". */
+function cardFacts(r: SignupRow) {
+  return {
+    signup_status: r.signup_status,
+    card_on_file: r.card_on_file ?? null,
+    card_skipped: r.card_skipped ?? null,
+    subscription_status: r.subscription_status,
+    trial_end: r.trial_end,
+  };
 }
 
 /** The whole status line a row shows, e.g. "Portal live · canceled". */
@@ -290,10 +312,21 @@ export function SignupsTab() {
   /** False until migration 20261127180000 is on this database: tags and notes stay hidden. */
   const [followReady, setFollowReady] = useState(false);
   const [followFilter, setFollowFilter] = useState<FollowFilter>('all');
+  /** feat-021: "No card, trial ends in the next 3 days". */
+  const [endingSoon, setEndingSoon] = useState(false);
   /** The row whose notes dialog is open. */
   const [notesFor, setNotesFor] = useState<SignupRow | null>(null);
   const [draft, setDraft] = useState('');
   const [savingNote, setSavingNote] = useState(false);
+
+  // feat-016 (Bryan's item 9): the team's own addresses, hidden from the list unless shown.
+  const [teamPatterns, setTeamPatterns] = useState<string[]>([]);
+  const [showTeam, setShowTeam] = useState(false);
+  const loadTeam = useCallback(async () => {
+    const { data } = await db.from('team_email_rules').select('pattern').order('pattern');
+    setTeamPatterns(((data ?? []) as { pattern: string }[]).map((r) => r.pattern));
+  }, []);
+  useEffect(() => { void loadTeam(); }, [loadTeam]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -348,12 +381,14 @@ export function SignupsTab() {
   /** Rows inside the signed-up date filter; every count and list below starts from these. */
   const dated = useMemo(() => {
     const [from, to] = dateWindow(datePreset, dateFrom, dateTo);
-    if (from === null && to === null) return rows ?? [];
-    return (rows ?? []).filter((r) => {
+    const mine = (rows ?? []).filter((r) => showTeam || !matchesTeam(r.email, teamPatterns));
+    if (from === null && to === null) return mine;
+    return mine.filter((r) => {
       const t = new Date(r.signed_up_at).getTime();
       return (from === null || t >= from) && (to === null || t < to);
     });
-  }, [rows, datePreset, dateFrom, dateTo]);
+  }, [rows, datePreset, dateFrom, dateTo, showTeam, teamPatterns]);
+  const teamCount = useMemo(() => (rows ?? []).filter((r) => matchesTeam(r.email, teamPatterns)).length, [rows, teamPatterns]);
 
   /** Every status line in view, with how many rows show it (most common first). */
   const statusOptions = useMemo(() => {
@@ -368,11 +403,12 @@ export function SignupsTab() {
     return [...m.entries()].map(([label, v]) => ({ label, ...v })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   }, [dated, filter, followFilter, tagOf]);
 
-  const filtersOn = statusFilter !== 'all' || datePreset !== 'any' || followFilter !== 'all' || filter !== 'all' || query.trim() !== '';
+  const filtersOn = statusFilter !== 'all' || datePreset !== 'any' || followFilter !== 'all' || filter !== 'all' || endingSoon || query.trim() !== '';
 
   const clearFilters = () => {
     setFilter('all');
     setFollowFilter('all');
+    setEndingSoon(false);
     setStatusFilter('all');
     setDatePreset('any');
     setDateFrom('');
@@ -419,13 +455,14 @@ export function SignupsTab() {
       if (filter !== 'all' && stageOf(r).group !== filter) return false;
       if (statusFilter !== 'all' && statusLine(r) !== statusFilter) return false;
       if (followFilter !== 'all' && (tagOf(r) ?? 'none') !== followFilter) return false;
+      if (endingSoon && !noCardEndingSoon(cardFacts(r), Date.now())) return false;
       if (!q) return true;
       const k = signupKey(r);
       const noteText = k ? (notesByKey[k] ?? []).map((n) => n.body).join(' ') : '';
       const hay = [r.full_name, r.email, r.company_name, r.city_state, r.tenant_slug, noteText].filter(Boolean).join(' ').toLowerCase();
       return hay.includes(q) || (digits.length >= 3 && (r.phone ?? '').replace(/\D/g, '').includes(digits));
     });
-  }, [dated, filter, statusFilter, followFilter, query, tagOf, notesByKey]);
+  }, [dated, filter, statusFilter, followFilter, endingSoon, query, tagOf, notesByKey]);
 
   const setTag = useCallback(
     async (r: SignupRow, value: string) => {
@@ -570,6 +607,14 @@ export function SignupsTab() {
         </Button>
       </div>
 
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+        <TeamAccountsCard patterns={teamPatterns} onChange={() => void loadTeam()} />
+        <label className="flex items-center gap-2 text-sm text-muted-foreground lg:pt-3">
+          <input type="checkbox" checked={showTeam} onChange={(e) => setShowTeam(e.target.checked)} />
+          Show team signups ({teamCount})
+        </label>
+      </div>
+
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {FILTERS.map((f) => (
           <button
@@ -590,6 +635,20 @@ export function SignupsTab() {
             </Card>
           </button>
         ))}
+      </div>
+
+      {/* feat-021: Bryan's call list for the last days of a no-card trial. */}
+      <div>
+        <Button
+          variant={endingSoon ? 'default' : 'outline'}
+          size="sm"
+          aria-pressed={endingSoon}
+          onClick={() => setEndingSoon((v) => !v)}
+          data-testid="filter-no-card-ending"
+        >
+          No card, trial ends in the next 3 days
+          <span className="ml-2 tabular-nums">{dated.filter((r) => noCardEndingSoon(cardFacts(r), Date.now())).length}</span>
+        </Button>
       </div>
 
       <div className="flex flex-wrap items-end gap-3" role="group" aria-label="Filter by status and signup date">
@@ -778,6 +837,22 @@ export function SignupsTab() {
                       <p className={cn('text-xs font-medium', st.cls)}>
                         {statusLine(r)}
                       </p>
+                      {hasNoCard(cardFacts(r), Date.now()) && (() => {
+                        // feat-021: the "No card" badge and how long they have.
+                        const left = trialDaysLeftOf(cardFacts(r), Date.now());
+                        return (
+                          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]" data-testid="no-card-badge">
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
+                              No card
+                            </span>
+                            {left !== null && (
+                              <span className={cn(left <= 3 ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground')}>
+                                {left} {left === 1 ? 'day' : 'days'} left in the trial
+                              </span>
+                            )}
+                          </p>
+                        );
+                      })()}
                       {(() => {
                         const v = verifyText(r);
                         return v ? (

@@ -76,6 +76,7 @@ export default function BlogListingPage() {
   // v2 chrome (canary tenants only; fails closed to v1). On v2 there is no
   // pager: the kit's table grows as it scrolls (see the spread below).
   const v2Chrome = useV2("chrome");
+  const v2Cms = useV2("cms");
 
   const { posts, total, totalPages, isLoading, deletePost, isDeleting } =
     useBlogPosts({
@@ -153,12 +154,13 @@ export default function BlogListingPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => router.push("/cms/blog/settings")}
+            // On the new website the blog page's words are edited on the page itself.
+            onClick={() => router.push(v2Cms ? "/cms/blog-page" : "/cms/blog/settings")}
             className="flex-1 sm:flex-none"
           >
             <Settings className="h-4 w-4 mr-2" />
-            <span className="hidden sm:inline">Page Settings</span>
-            <span className="sm:hidden">Settings</span>
+            <span className="hidden sm:inline">{v2Cms ? "Edit blog page" : "Page Settings"}</span>
+            <span className="sm:hidden">{v2Cms ? "Blog page" : "Settings"}</span>
           </Button>
           <Button
             variant="outline"

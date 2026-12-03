@@ -8,7 +8,9 @@
  */
 
 import { supabase } from '@/lib/supabase';
+import { groupTenant, type GroupResult } from '@/lib/customer-health/groups';
 import {
+  currentSubscription,
   scoreTenant,
   type HealthResult,
   type InvoiceFacts,
@@ -182,4 +184,63 @@ export async function loadHealthTrend(tenantId: string, weeks = 8): Promise<{ da
     if (row) points.push({ date: at.toISOString(), score: row.health.score });
   }
   return points;
+}
+
+// ── feat-009: the three groups ─────────────────────────────────────────────
+
+
+export interface GroupedTenant extends ScoredTenant {
+  grouped: GroupResult;
+  nextPaymentAt: string | null;
+}
+
+/**
+ * Every company with its health score (unchanged) and its feat-009 group: Fully operational,
+ * Incomplete or Trial stage, the six-item checklist, rental gaps and 30/60/90-day numbers.
+ * Rentals are read for 180 days, so "days since last rental" says "over 180" past that.
+ */
+export async function loadGroupedTenants(): Promise<GroupedTenant[]> {
+  const now = new Date();
+  const db = supabase as any;
+  const since180 = new Date(now.getTime() - 180 * DAY_MS).toISOString();
+  const [facts, rentals180, cars, pages] = await Promise.all([
+    fetchFacts(undefined, new Date(now.getTime() - 90 * DAY_MS), new Date(now.getTime() - 30 * DAY_MS)),
+    fetchAll<{ tenant_id: string; created_at: string }>((a, b) =>
+      db.from('rentals').select('tenant_id, created_at').gte('created_at', since180).order('created_at').range(a, b)),
+    fetchAll<{ tenant_id: string }>((a, b) => db.from('vehicles').select('tenant_id').order('tenant_id').range(a, b)),
+    fetchAll<{ tenant_id: string }>((a, b) =>
+      db.from('cms_pages').select('tenant_id').eq('status', 'published').order('tenant_id').range(a, b)),
+  ]);
+  const scored = scoreAt(facts, now);
+  const rentalsBy = new Map<string, string[]>();
+  for (const r of rentals180) (rentalsBy.get(r.tenant_id) ?? rentalsBy.set(r.tenant_id, []).get(r.tenant_id)!).push(r.created_at);
+  const carCount = new Map<string, number>();
+  for (const c of cars) carCount.set(c.tenant_id, (carCount.get(c.tenant_id) ?? 0) + 1);
+  const published = new Set(pages.map((p) => p.tenant_id));
+  const lastLogin = new Map<string, string>();
+  for (const l of facts.logins) {
+    const prev = lastLogin.get(l.tenant_id);
+    if (!prev || l.created_at > prev) lastLogin.set(l.tenant_id, l.created_at);
+  }
+  const subsBy = groupBy(facts.subs);
+
+  return scored.map((s) => {
+    const sub = currentSubscription(subsBy.get(s.tenant.id) ?? []);
+    const nextPaymentAt = sub?.status === 'trialing' ? sub.trial_end : sub?.current_period_end ?? null;
+    return {
+      ...s,
+      nextPaymentAt,
+      grouped: groupTenant({
+        payment: s.health.payment,
+        sitePublished: published.has(s.tenant.id),
+        carCount: carCount.get(s.tenant.id) ?? 0,
+        stripeConnected: s.health.stripeConnected,
+        bonzahFormSent: s.health.bonzahFormSent,
+        rentalDates: rentalsBy.get(s.tenant.id) ?? [],
+        lastLoginAt: lastLogin.get(s.tenant.id) ?? null,
+        nextPaymentAt,
+        now,
+      }),
+    };
+  });
 }

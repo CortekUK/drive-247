@@ -33,6 +33,8 @@ import {
 } from "../_shared/subscription-stripe.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
+import { requireActiveSubscription } from "../_shared/subscription-gate.ts";
+import { sendAccessStoppedEmail, sendCancellationReminder } from "../_shared/billing-emails.ts";
 
 type Mode = "test" | "live";
 
@@ -560,6 +562,60 @@ Deno.serve(async (req) => {
   );
 
   const started = new Date().toISOString();
+
+  // feat-005 G6: an add-on a company removed stays until its paid period ends
+  // (canceled_at is that date); after it, the add-on is canceled. Not a dry-run
+  // question: Stripe already stopped billing it when it was removed.
+  if (!dryRun) {
+    const { error: addonEndError } = await supabase
+      .from("tenant_integration_subscriptions_v2")
+      .update({ status: "canceled", updated_at: started })
+      .eq("status", "active")
+      .not("canceled_at", "is", null)
+      .lte("canceled_at", started);
+    if (addonEndError) console.error("[reconcile] ending removed add-ons failed:", addonEndError.message);
+
+    // feat-005 D13: "access stopped". Grace running out is a clock event with no
+    // Stripe webhook, so this hourly job notices it: an overdue company that the
+    // server gate now refuses gets one email for this overdue episode.
+    try {
+      const { data: overdue } = await supabase
+        .from("tenant_subscriptions").select("tenant_id").eq("status", "past_due");
+      for (const o of overdue ?? []) {
+        if (onlyTenantId && o.tenant_id !== onlyTenantId) continue;
+        const blocked = await requireActiveSubscription(supabase, o.tenant_id);
+        if (!blocked) continue;
+        const { data: open } = await supabase
+          .from("tenant_subscription_invoices")
+          .select("stripe_invoice_id, amount_due, currency, stripe_hosted_invoice_url, invoice_date, period_end, created_at")
+          .eq("tenant_id", o.tenant_id).eq("status", "open")
+          .order("invoice_date", { ascending: true }).limit(1);
+        const inv = open?.[0];
+        if (!inv) continue;
+        await sendAccessStoppedEmail(supabase, o.tenant_id, {
+          id: inv.stripe_invoice_id, amount_due: inv.amount_due, currency: inv.currency || "usd",
+          hosted_invoice_url: inv.stripe_hosted_invoice_url,
+          since: inv.invoice_date || inv.period_end || inv.created_at,
+        });
+      }
+    } catch (e) {
+      console.error("[reconcile] access-stopped emails failed:", (e as Error)?.message ?? e);
+    }
+
+    // feat-005 D11: a cancellation request unanswered for 24 hours reminds the team once.
+    try {
+      const dayAgo = new Date(Date.now() - 24 * 3_600_000).toISOString();
+      const { data: waiting } = await supabase
+        .from("go_live_requests").select("id, tenant_id, created_at")
+        .eq("integration_type", "subscription_cancellation").eq("status", "pending").lte("created_at", dayAgo);
+      for (const w of waiting ?? []) {
+        if (onlyTenantId && w.tenant_id !== onlyTenantId) continue;
+        await sendCancellationReminder(supabase, w);
+      }
+    } catch (e) {
+      console.error("[reconcile] cancellation reminders failed:", (e as Error)?.message ?? e);
+    }
+  }
   /** How often the card lookup beyond default_payment_method actually helps. */
   const cardLookup = { found: 0, none: 0, recovered: 0 };
   const changes: any[] = [];

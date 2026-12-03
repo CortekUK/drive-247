@@ -37,6 +37,8 @@ export interface PromoCode extends Terms {
   ownerName: string | null;
   ownerSlug: string | null;
   redemptions?: number;
+  /** feat-005 F14: false when a referral code's owner is not subscribed (the code is refused). */
+  ownerSubscribed?: boolean | null;
 }
 
 export interface Tier {

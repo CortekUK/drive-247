@@ -13,6 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { CMS_MEDIA } from '@/constants/website-content';
 import type { CarouselMediaItem } from '@/types/cms';
+import { shrinkImage } from "@/lib/shrink-image";
 
 interface CarouselMediaEditorProps {
   media: CarouselMediaItem[];
@@ -99,10 +100,11 @@ export function CarouselMediaEditor({
     try {
       const uploadedMedia: CarouselMediaItem[] = [];
 
-      for (const file of filesToUpload) {
-        if (!allowedTypes.includes(file.type)) continue;
+      for (const picked of filesToUpload) {
+        if (!allowedTypes.includes(picked.type)) continue;
 
-        const isVideo = isVideoType(file.type);
+        const isVideo = isVideoType(picked.type);
+        const file = isVideo ? picked : await shrinkImage(picked);
         const maxSize = getMaxFileSize(isVideo);
 
         if (file.size > maxSize) continue;
@@ -202,6 +204,7 @@ export function CarouselMediaEditor({
   /** Upload the optional portrait crop served below the tablet breakpoint. */
   const uploadMobile = async (index: number, file: File | null) => {
     if (!file) return;
+    file = await shrinkImage(file);
     if (file.size > CMS_MEDIA.MAX_IMAGE_SIZE_BYTES) {
       toast.error('Mobile image must be under ' + formatFileSize(CMS_MEDIA.MAX_IMAGE_SIZE_BYTES));
       return;

@@ -1,3 +1,4 @@
+import { sendCardFailedEmail, sendDisputeAlert } from "../_shared/billing-emails.ts";
 import { jsonResponse, errorResponse } from "../_shared/cors.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -115,6 +116,9 @@ Deno.serve(async (req) => {
       case "invoice.paid":
         await handleInvoicePaid(supabase, event.data.object, stripe);
         break;
+      // feat-005 D13: Stripe warns 3 days before a trial ends.
+      // Trial-ending emails are sent by customer-management-run (Haris, feat-010:
+      // 3, 2 and 1 days before), not from this webhook, so a company gets one set.
       case "invoice.payment_failed":
         await handleInvoicePaymentFailed(supabase, event.data.object);
         break;
@@ -931,6 +935,29 @@ async function handleSubscriptionUpdated(
     ...(account === "uae" ? { stripe_account: "uae" } : {}),
   };
 
+  // feat-005 (found live 1 Dec): a plan change records the new plan in the
+  // subscription's metadata (change-subscription-plan-v2 `confirm`), and this
+  // handler never copied it, so the row kept the old plan and Billing the old
+  // price. Sync plan_id / plan_name, and the amount of the PLAN line (not an
+  // add-on, not a metered charge).
+  const metaPlanId: string | null = fullSub?.metadata?.plan_id || null;
+  if (metaPlanId) {
+    let planName: string | null = fullSub.metadata?.plan_name || null;
+    if (!planName) {
+      const { data: plan } = await supabase.from("subscription_plans").select("name").eq("id", metaPlanId).maybeSingle();
+      planName = plan?.name || null;
+    }
+    const planItem = (fullSub.items?.data ?? []).find((i: any) => {
+      const product = typeof i?.price?.product === "string" ? i.price.product : i?.price?.product?.id;
+      return !String(product ?? "").startsWith("d247_integration_") && i?.price?.recurring?.usage_type !== "metered";
+    });
+    Object.assign(patch, {
+      plan_id: metaPlanId,
+      ...(planName ? { plan_name: planName } : {}),
+      ...(planItem?.price?.unit_amount != null ? { amount: planItem.price.unit_amount } : {}),
+    });
+  }
+
   // Belt and braces on top of reading fullSub: never move a row OUT of a
   // terminal state. Nothing legitimately un-cancels a subscription — Stripe
   // issues a new subscription id for that — so any event trying to is stale.
@@ -962,6 +989,19 @@ async function handleSubscriptionUpdated(
     .select("id");
 
   if (error) { console.error("Error updating subscription:", error); throw error; }
+
+  // feat-005 D9: a booked downgrade has happened once the plan on the row is
+  // the booked plan (or its date has passed). Clear the booking.
+  if ((patch as { plan_name?: string }).plan_name) {
+    await supabase.from("tenant_subscriptions")
+      .update({ scheduled_plan_name: null, scheduled_plan_amount: null, scheduled_change_at: null })
+      .eq("stripe_subscription_id", subscription.id)
+      .eq("scheduled_plan_name", (patch as { plan_name?: string }).plan_name);
+  }
+  await supabase.from("tenant_subscriptions")
+    .update({ scheduled_plan_name: null, scheduled_plan_amount: null, scheduled_change_at: null })
+    .eq("stripe_subscription_id", subscription.id)
+    .lt("scheduled_change_at", new Date(Date.now() - 86_400_000).toISOString());
 
   if (!updated || updated.length === 0) {
     // We have never seen this subscription. Stripe is the source of truth, so
@@ -1122,6 +1162,27 @@ async function handleSubscriptionDeleted(supabase: any, subscription: any, accou
 
   if (error) console.error("Error marking subscription canceled:", error);
 
+  // feat-005 S5 (proved live 1 Dec): an add-on's line goes with the
+  // subscription in Stripe, but its row stayed "active" here, so Billing and
+  // super admin kept showing it. Close every live add-on on this subscription.
+  const endedAt = subscription.ended_at ? new Date(subscription.ended_at * 1000).toISOString() : new Date().toISOString();
+  const { error: addonError } = await supabase
+    .from("tenant_integration_subscriptions_v2")
+    .update({ status: "canceled", canceled_at: endedAt, error: "its platform subscription ended", updated_at: new Date().toISOString() })
+    .eq("stripe_subscription_id", subscription.id)
+    .in("status", ["active", "pending"]);
+  if (addonError) console.error("Error closing add-ons of the canceled subscription (non-fatal):", addonError);
+
+  // feat-005 (found 2 Dec): a pause booked on a subscription that has ended
+  // must end with it. Left "scheduled", it moved a returning company's next
+  // bill in Billing (Jan 16) while Stripe billed the new subscription on Dec 15.
+  const { error: pauseError } = await supabase
+    .from("tenant_subscription_pauses")
+    .update({ status: "ended", ended_at: endedAt, updated_at: new Date().toISOString() })
+    .eq("stripe_subscription_id", subscription.id)
+    .in("status", ["scheduled", "active"]);
+  if (pauseError) console.error("Error ending the pause of the canceled subscription (non-fatal):", pauseError);
+
   if (tenantId) {
     // Don't downgrade the tenant's plan if another subscription is still
     // active/trialing — e.g. the legacy UK subscription finally ending at
@@ -1188,6 +1249,7 @@ async function handleInvoicePaid(supabase: any, invoice: any, stripe?: Stripe) {
     }
   }
   if (!tenant) { console.log("No tenant found for customer:", customerId, "sub:", subscriptionId); return; }
+
 
   const { data: sub } = await supabase.from("tenant_subscriptions").select("id").eq("stripe_subscription_id", subscriptionId).maybeSingle();
 
@@ -1690,6 +1752,9 @@ async function handleInvoicePaymentFailed(supabase: any, invoice: any) {
   }
   if (!tenant) { console.log("No tenant found for customer:", customerId, "sub:", subscriptionId); return; }
 
+  // feat-005 D13: tell the company, on every failed attempt (never throws).
+  await sendCardFailedEmail(supabase, tenant.id, invoice);
+
   const { data: sub } = await supabase.from("tenant_subscriptions").select("id").eq("stripe_subscription_id", subscriptionId).maybeSingle();
 
   const { baseAmount, usageAmount, usageQuantity } = parseInvoiceLineItems(invoice);
@@ -1774,8 +1839,26 @@ function resolveChargeInvoiceId(charge: any): string | null {
  * Storing amount_refunded lets billing history show it and lets the admin
  * revenue roll-up subtract it.
  */
+/**
+ * feat-005 G10 (found live 1 Dec): on newer bills a charge no longer names its
+ * invoice, so a dispute (and a refund) was "not a subscription charge" and
+ * dropped. Our own invoice rows keep the charge and payment ids: use them.
+ */
+async function invoiceIdForCharge(supabase: any, charge: any): Promise<string | null> {
+  const direct = resolveChargeInvoiceId(charge);
+  if (direct) return direct;
+  const chargeId = typeof charge === "string" ? charge : charge?.id;
+  const piId = typeof charge?.payment_intent === "string" ? charge.payment_intent : charge?.payment_intent?.id;
+  for (const [col, val] of [["stripe_charge_id", chargeId], ["stripe_payment_intent_id", piId]] as const) {
+    if (!val) continue;
+    const { data } = await supabase.from("tenant_subscription_invoices").select("stripe_invoice_id").eq(col, val).maybeSingle();
+    if (data?.stripe_invoice_id) return data.stripe_invoice_id;
+  }
+  return null;
+}
+
 async function handleChargeRefunded(supabase: any, charge: any) {
-  const invoiceId = resolveChargeInvoiceId(charge);
+  const invoiceId = await invoiceIdForCharge(supabase, charge);
   if (!invoiceId) {
     console.log("Refunded charge has no invoice — not a subscription charge, ignoring");
     return;
@@ -1829,11 +1912,13 @@ async function handleChargeDispute(
   if (!targetInvoiceId && chargeId && stripe) {
     try {
       const charge: any = await stripe.charges.retrieve(chargeId);
-      targetInvoiceId = resolveChargeInvoiceId(charge);
+      targetInvoiceId = await invoiceIdForCharge(supabase, charge);
     } catch (e) {
       console.warn(`Could not retrieve charge ${chargeId} for dispute ${dispute.id}:`, (e as any)?.message ?? e);
     }
   }
+
+  if (!targetInvoiceId && chargeId) targetInvoiceId = await invoiceIdForCharge(supabase, { id: chargeId });
 
   if (!targetInvoiceId) {
     console.log(`Dispute ${dispute.id} (${eventType}) could not be tied to an invoice — likely a booking charge, ignoring`);
@@ -1841,23 +1926,33 @@ async function handleChargeDispute(
   }
 
   const closed = eventType === "charge.dispute.closed";
-  const { data, error } = await supabase
-    .from("tenant_subscription_invoices")
-    .update({
-      dispute_status: dispute.status || (closed ? "closed" : "needs_response"),
-      disputed_at: new Date().toISOString(),
-    })
-    .eq("stripe_invoice_id", targetInvoiceId)
-    .select("id, tenant_id");
-
-  if (error) { console.error("Error recording dispute:", error); throw error; }
+  // feat-005 (found 2 Dec): Stripe can send the dispute before invoice.paid has
+  // stored the bill (2s apart with a fast dispute). Wait briefly for the row,
+  // and if it is still missing, fail so Stripe redelivers instead of the
+  // dispute being dropped for good.
+  let data: any[] | null = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const res = await supabase
+      .from("tenant_subscription_invoices")
+      .update({
+        dispute_status: dispute.status || (closed ? "closed" : "needs_response"),
+        disputed_at: new Date().toISOString(),
+      })
+      .eq("stripe_invoice_id", targetInvoiceId)
+      .select("id, tenant_id");
+    if (res.error) { console.error("Error recording dispute:", res.error); throw res.error; }
+    data = res.data;
+    if (data && data.length) break;
+    await new Promise((r) => setTimeout(r, 3000));
+  }
   if (!data || data.length === 0) {
-    console.log(`Dispute for invoice ${targetInvoiceId} matched no platform invoice row`);
-    return;
+    throw new Error(`Dispute ${dispute.id}: platform invoice ${targetInvoiceId} not stored yet; Stripe will redeliver`);
   }
   console.warn(
     `DISPUTE ${dispute.status} on platform invoice ${targetInvoiceId} (tenant ${data[0].tenant_id}) — review access and collections`
   );
+  // feat-005 G10: the team hears about a new chargeback straight away.
+  if (eventType === "charge.dispute.created") await sendDisputeAlert(supabase, data[0].tenant_id, dispute, targetInvoiceId);
 }
 
 async function handleCreditPurchase(

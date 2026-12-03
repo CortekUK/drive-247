@@ -8,6 +8,7 @@
  * for 5 minutes. Falls back to deterministic order (aiScore = matchScore) on
  * failure / no API key.
  */
+import { requireActiveSubscription } from "../_shared/subscription-gate.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { chatCompletion } from "../_shared/openai.ts";
@@ -53,6 +54,9 @@ Deno.serve(async (req) => {
       .eq("id", body.leadId)
       .maybeSingle();
     if (!lead) return errorResponse("Lead not found", 404);
+    // feat-005 D14 (found live 1 Dec, G8): a paid AI or verification call is
+    // refused for a company past its grace window or without a subscription.
+    { const gate = await requireActiveSubscription(supabase, String(lead.tenant_id)); if (gate) return gate; }
 
     const payloadHash = await hashString(`${body.leadId}|${JSON.stringify(body.matchOptions)}`);
     const fiveMinAgo = new Date(Date.now() - 5 * 60_000).toISOString();

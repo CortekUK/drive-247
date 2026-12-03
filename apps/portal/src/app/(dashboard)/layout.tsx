@@ -62,6 +62,7 @@ import { FeedbackForcePrompt } from "@/components/feedback/feedback-force-prompt
 import { WelcomePackPrompt } from "@/components/welcome/welcome-pack-prompt";
 import { FirstRunWizard } from "@/components/onboarding/first-run-wizard";
 import { VerifyAccountDialogV2 } from "@/components/onboarding/verify-account-dialog-v2";
+import { AddCardHost } from "@/components/card-skip/add-card-host";
 import { GoogleLinkReturn } from "@/components/shared/layout/sign-in-methods-v2";
 import { FirstRunHandoffGate } from "@/components/onboarding/first-run-handoff-gate";
 import { LightUntilChosen } from "@/components/onboarding/light-until-chosen";
@@ -139,6 +140,7 @@ export default function DashboardLayout({
     isSubscribed,
     hasExpiredSubscription,
     isGraceExpired,
+    isPastDue,
     owesOutstandingInvoice,
     isResolved: subscriptionResolved,
   } = useTenantSubscription();
@@ -481,7 +483,10 @@ export default function DashboardLayout({
    * cancelled subscription. Scoped to the exempt routes so no other page's
    * first-run experience changes at all.
    */
-  const promptsSuppressed = gateWouldBlock || (!gateStateKnown && !!isSubscriptionPage);
+  // feat-005 (found 30 Nov): the first-rental tour pulled a company whose
+  // payment was due away from Billing, every time, so it could not pay.
+  // It steps aside while a payment is due, and never runs on Billing or Settings.
+  const promptsSuppressed = gateWouldBlock || !!isPastDue || !!isSubscriptionPage || (!gateStateKnown && !!isSubscriptionPage);
 
   // Has this session ever rendered the dashboard with a *trustworthy* gate
   // decision? Only the very first paint may be held back; after that the page
@@ -524,7 +529,11 @@ export default function DashboardLayout({
   // one on a first visit); v1 keeps its generic skeleton exactly as it was.
   const frameWash = v2Theme ? "bg-background bg-app-gradient" : "bg-background";
   const loadingView = v2Chrome ? (
-    <ShapeSkeleton className={frameWash} fallback={<GenericFrameSkeleton className={frameWash} />} />
+    <>
+      {/* The Glass look covers the first-load skeleton too, so it does not flash white or grey first. */}
+      <GlassRoot />
+      <ShapeSkeleton className={frameWash} fallback={<GenericFrameSkeleton className={frameWash} />} />
+    </>
   ) : (
     <LoadingSkeleton />
   );
@@ -1044,6 +1053,8 @@ export default function DashboardLayout({
             questions above; can be closed until 72 hours after signup.
             Renders nothing for anyone else. */}
         <VerifyAccountDialogV2 suppressed={promptsSuppressed || fakeTourQuiet} />
+        {/* feat-021: the card form for a trial with no card (banner, Publish, the emails' link). */}
+        <AddCardHost />
         {/* feat-001 spec 07: back from connecting Google. */}
         <GoogleLinkReturn />
 

@@ -61,6 +61,9 @@ export function SubscriptionActivatedDialog() {
 
   useEffect(() => {
     if (!isResolved || !isSubscribed || !subId) return;
+    // feat-021: a trial with no card ("Skip for now") is not "fully set up";
+    // the no-card banner speaks to it instead.
+    if (subscription?.status === "trialing" && !subscription?.card_last4) return;
     if (wizardPending) return;
     if (wizardTakesOver) {
       try {
@@ -70,6 +73,10 @@ export function SubscriptionActivatedDialog() {
       }
       return;
     }
+
+    // feat-005 (found 30 Nov): a past-due company was told "Your payment went
+    // through". Only a subscription that is really running is greeted.
+    if (subscription?.status !== "active" && subscription?.status !== "trialing") return;
 
     // Only greet a subscription that actually started recently.
     const startedAt = subscription?.current_period_start || subscription?.created_at;
@@ -85,7 +92,7 @@ export function SubscriptionActivatedDialog() {
       // silently swallowing the only confirmation they get.
     }
     setOpen(true);
-  }, [isResolved, isSubscribed, subId, subscription?.current_period_start, subscription?.created_at, wizardPending, wizardTakesOver]);
+  }, [isResolved, isSubscribed, subId, subscription?.current_period_start, subscription?.created_at, subscription?.status, subscription?.card_last4, wizardPending, wizardTakesOver]);
 
   const acknowledge = () => {
     try {
@@ -140,7 +147,7 @@ export function SubscriptionActivatedDialog() {
               rather than a wrong one. */}
           {!trialing && (
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Amount</span>
+              <span className="text-muted-foreground">Plan price</span>
               <span className="font-medium">
                 {amount} / {subscription.interval || "month"}
               </span>
@@ -158,7 +165,7 @@ export function SubscriptionActivatedDialog() {
           {trialing
             ? "We’ll email you before your first payment. "
             : "Your receipt has been emailed to you. "}
-          You can review invoices and payment details any time under Settings &rsaquo; Subscription.
+          You can review invoices and payment details any time on the Billing page.
         </p>
 
         <DialogFooter>

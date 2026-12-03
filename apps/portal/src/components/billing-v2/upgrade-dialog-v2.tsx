@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -15,6 +16,10 @@ import { Input } from "@/components/ui-v2/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useSubscriptionPlans } from "@/hooks/use-subscription-plans";
 import { useTenant } from "@/contexts/TenantContext";
+import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
+import { useReferrals } from "@/hooks/use-referrals";
+import { useRetentionOffer } from "@/hooks/use-retention-offer";
+import { buildPriceTrail } from "@/lib/price-trail";
 import { formatBillDate, formatMoney } from "@/lib/integration-billing/catalog";
 import { PLATFORM_INCLUDED, PLATFORM_PLANS, prorate, type PlatformPlan } from "@/lib/platform-plans";
 import { ConfettiV2 } from "@/components/billing-v2/confetti-v2";
@@ -59,6 +64,7 @@ const REJECTED: Record<string, string> = {
   plan_not_eligible: "That code can't be used with this plan.",
   programme_disabled: "Referral codes aren't available right now.",
   owner_disabled: "That referral code isn't active right now.",
+  owner_not_subscribed: "That referral code isn't active right now.",
   self_referral: "You can't use your own referral code.",
   rate_limited: "Too many tries. Please wait a few minutes.",
 };
@@ -98,9 +104,42 @@ export function UpgradeDialogV2({
   cardOnFile?: { brand: string | null; last4: string } | null;
 }) {
   const { data: tenantPlans } = useSubscriptionPlans();
+  // feat-005 F20: the plans on sale are the visible rows of signup_plans, the
+  // same list the website and signup use and the server charges from. The
+  // hardcoded list ($99/$199/$299, retired) is only a fallback if they cannot load.
+  const { data: sitePlans } = useQuery({
+    queryKey: ["site-signup-plans"],
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<PlatformPlan[]> => {
+      const { data, error } = await (supabase as any)
+        .from("signup_plans")
+        .select("plan_key, name, amount_cents, currency, interval, fleet_band, tagline, bullets, is_highlighted")
+        .eq("is_visible", true)
+        .order("sort_order", { ascending: true });
+      if (error) throw error;
+      return ((data ?? []) as any[]).map((r) => ({
+        id: r.plan_key,
+        name: r.name,
+        amountCents: Number(r.amount_cents),
+        currency: r.currency ?? "usd",
+        interval: r.interval === "year" ? "year" : "month",
+        // Staging rows hold a double-encoded dash ("1â€“5"); show a real one.
+        fleetBand: String(r.fleet_band ?? "").replace(/â€“/g, "–").replace(/â€”/g, "—"),
+        tagline: r.tagline ?? "",
+        bullets: Array.isArray(r.bullets) ? r.bullets : [],
+        highlighted: !!r.is_highlighted,
+      }));
+    },
+  });
   const plans: PlatformPlan[] = useMemo(() => {
     const own = (tenantPlans ?? []).filter((p) => p.is_active);
-    if (own.length >= 2) {
+    // feat-005 (found locally 1 Dec): a plan change saves the new site plan as
+    // a row of the operator's own, so after one change "own" held Starter and
+    // Growth and hid Scale for good. Own plans that are only copies of the
+    // site plans are not a custom price list: show the site list.
+    const siteNames = new Set((sitePlans ?? []).map((p) => p.name.toLowerCase()));
+    const onlyCopiesOfSitePlans = own.length > 0 && siteNames.size > 0 && own.every((p) => siteNames.has(String(p.name).toLowerCase()));
+    if (own.length >= 2 && !onlyCopiesOfSitePlans) {
       return own.map((p) => ({
         id: p.id,
         name: p.name,
@@ -113,8 +152,10 @@ export function UpgradeDialogV2({
         highlighted: false,
       }));
     }
-    return PLATFORM_PLANS;
-  }, [tenantPlans]);
+    return sitePlans && sitePlans.length > 0 ? sitePlans : PLATFORM_PLANS;
+  }, [tenantPlans, sitePlans]);
+  /** Site plans (not this operator's own plans): one shared "every plan includes" list, and the plan key for the server. */
+  const siteCatalog = !(tenantPlans ?? []).some((p) => p.is_active && plans.some((x) => x.id === p.id));
 
   // The plan they're on: by name ("Growth (Sample)" is Growth), else by price.
   const current = useMemo(() => {
@@ -154,7 +195,7 @@ export function UpgradeDialogV2({
               <DialogTitle className="text-3xl font-semibold tracking-tight">Choose your plan</DialogTitle>
               <DialogDescription>
                 {current
-                  ? `You're on ${current.name} at ${formatMoney(current.amountCents, current.currency).replace(/\.00$/, "")}/month. Every plan is the full platform — they differ by fleet size.`
+                  ? `You're on ${current.name} at ${formatMoney(current.amountCents, current.currency).replace(/\.00$/, "")}/month (before discounts). Every plan is the full platform — they differ by fleet size.`
                   : "Every plan is the full platform — they differ by the size of fleet they're built for."}
               </DialogDescription>
             </DialogHeader>
@@ -173,7 +214,7 @@ export function UpgradeDialogV2({
               </div>
 
               {/* What every plan has, once — not three identical bullet lists. */}
-              {plans === PLATFORM_PLANS && (
+              {siteCatalog && (
                 <div className="mt-6 rounded-2xl bg-muted/40 px-6 py-5">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Every plan includes</p>
                   <ul className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -250,7 +291,7 @@ function PlanCard({
       {/* How it compares with the plan they're on. */}
       <p className="mt-2 h-5 text-sm font-medium">
         {isCurrent ? (
-          <span className="text-indigo-700 dark:text-indigo-300">What you pay today</span>
+          <span className="text-indigo-700 dark:text-indigo-300">Your plan's price, before your discounts</span>
         ) : current && diff !== 0 ? (
           <span className={up ? "text-foreground" : "text-green-600 dark:text-green-400"}>
             {up ? `+${delta}/month` : `Save ${delta}/month`}
@@ -332,6 +373,29 @@ function Review({
   onDone: () => void;
 }) {
   const [checkout, setCheckout] = useState(false);
+  const { isTrialing: inTrial } = useTenantSubscription();
+  const referralsForTrail = useReferrals().data;
+  const retentionForTrail = useRetentionOffer(false).data ?? null;
+  // feat-005 F55: Stripe's own figures for this change (every discount on the
+  // bill included). The local estimate shows only until they arrive.
+  const { tenant: previewTenant } = useTenant();
+  const isSitePlanForPreview = !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(to.id);
+  const previewQuery = useQuery({
+    queryKey: ["plan-change-preview", previewTenant?.id, to.id],
+    enabled: !!previewTenant?.id && !sample && !readOnly,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("change-subscription-plan-v2", {
+        body: { tenantId: previewTenant!.id, action: "preview", ...(isSitePlanForPreview ? { planKey: to.id } : { planId: to.id }) },
+      });
+      if (error || typeof data?.todayCents !== "number") return null;
+      return data as { todayCents: number; nextBillCents: number; trial: boolean };
+    },
+  });
+  const stripePreview = previewQuery.data ?? null;
+  // feat-005 (found on ray2): until Stripe answers, show no figure rather than an
+  // estimate that then jumps (it took ~8s: $116.00 became $81.00).
+  const previewPending = previewQuery.isLoading && !sample && !readOnly;
   const money = (c: number) => formatMoney(c, to.currency || currency);
   const p = prorate(from.amountCents, to.amountCents, periodStart, periodEnd);
   const nextBill = formatBillDate(periodEnd);
@@ -370,8 +434,14 @@ function Review({
   };
 
   const promoToday = offer && !p.downgrade ? offCents(p.dueNowCents, offer.discountType === "percent" ? offer : null) : 0;
-  const dueToday = Math.max(0, p.dueNowCents - promoToday);
-  const monthlyOff = offCents(to.amountCents, offer);
+  // feat-005 S2: in the free trial nothing is charged for a plan change; the
+  // trial carries on and the first bill is the new plan (the server does the same).
+  const dueToday = inTrial ? 0 : stripePreview ? Math.max(0, stripePreview.todayCents - promoToday) : Math.max(0, p.dueNowCents - promoToday);
+  // feat-005 F22: the next bill on the new plan keeps the discounts already
+  // running (signup code, stay offer, referral reward), worked out the same way
+  // as Billing's price; a code typed here comes on top.
+  const runningNext = stripePreview?.nextBillCents ?? buildPriceTrail(to.amountCents, referralsForTrail, [], retentionForTrail).todayCents;
+  const monthlyOff = to.amountCents - runningNext + offCents(runningNext, offer);
   const monthly = to.amountCents - monthlyOff;
 
   // ── request ────────────────────────────────────────────────────────────
@@ -388,7 +458,8 @@ function Review({
     // switches the plan, and sends them back to Billing, which records it.
     setSending(true);
     try {
-      const isSitePlan = PLATFORM_PLANS.some((x) => x.id === to.id);
+      // An operator's own plan has a uuid id; a site plan has a key ("growth_2").
+      const isSitePlan = !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(to.id);
       const planParam = isSitePlan ? `key:${to.id}` : `id:${to.id}`;
       const { data, error } = await supabase.functions.invoke("change-subscription-plan-v2", {
         body: {
@@ -400,6 +471,24 @@ function Review({
         },
       });
       if (error) throw error;
+      // feat-005 D9: a downgrade is booked for the end of the paid period;
+      // nothing changes today and nothing is charged or credited.
+      if (data?.scheduled) {
+        const when = data.effectiveAt ? new Date(data.effectiveAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : "the end of this period";
+        toast.success(`You'll move to ${data.planName ?? to.name} on ${when}`, { description: "You keep your current plan until then. Nothing is charged or credited today." });
+        setSending(false);
+        onDone();
+        return;
+      }
+      // feat-005: with an add-on on the bill, Stripe's own page can't be used;
+      // the server changed the plan line itself. Record it, as the return does.
+      if (data?.applied) {
+        await supabase.functions.invoke("change-subscription-plan-v2", {
+          body: { tenantId: tenant?.id, action: "confirm", ...(isSitePlan ? { planKey: to.id } : { planId: to.id }) },
+        });
+        window.location.href = `${window.location.origin}/subscription?status=plan-updated&plan=${encodeURIComponent(planParam)}`;
+        return;
+      }
       if (!data?.url) throw new Error("Stripe didn't return a page to continue on.");
       window.location.href = data.url;
     } catch (e) {
@@ -449,17 +538,25 @@ function Review({
         {/* ── today ──────────────────────────────────────────────────── */}
         <section>
           <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Today</p>
-          <p className="mt-1 text-4xl font-bold tracking-tighter">{money(dueToday)}</p>
-          {p.downgrade ? (
+          <p className="mt-1 text-4xl font-bold tracking-tighter">{previewPending ? <span className="animate-pulse text-muted-foreground">…</span> : money(dueToday)}</p>
+          {inTrial ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Nothing to pay now. Your free trial carries on, and your first bill{nextBill ? ` on ${nextBill}` : ""} is {to.name}.
+            </p>
+          ) : p.downgrade ? (
             <p className="mt-1 text-sm text-muted-foreground">
               Nothing to pay now. You keep {from.name} until {nextBill}, and move to {to.name} on that bill.
             </p>
           ) : (
             <>
               <p className="mt-1 text-sm text-muted-foreground">
-                For the {p.daysLeft} day{p.daysLeft === 1 ? "" : "s"} left in this billing period (of {p.periodDays}).
+                {previewPending ? "Working out what Stripe will charge…" : stripePreview ? "For the rest of this billing period, as Stripe will charge it." : <>For the {p.daysLeft} day{p.daysLeft === 1 ? "" : "s"} left in this billing period (of {p.periodDays}).</>}
               </p>
-              <div className="mt-4 rounded-xl bg-muted/40 px-4 py-1">
+              {!previewPending && <div className="mt-4 rounded-xl bg-muted/40 px-4 py-1">
+                {stripePreview ? (
+                  <Row label={`${to.name} for the rest of this period`} sub="With the discounts on your bill, as Stripe charges it" value={money(stripePreview.todayCents)} />
+                ) : (
+                  <>
                 <Row
                   label={`${to.name} for ${p.daysLeft} days`}
                   sub={`${money(to.amountCents)} × ${p.daysLeft}/${p.periodDays}`}
@@ -471,11 +568,13 @@ function Review({
                   value={`−${money(p.creditCents)}`}
                   tone="credit"
                 />
+                  </>
+                )}
                 {promoToday > 0 && offer && (
                   <Row label={`Code ${offer.displayCode}`} sub={offer.discountText} value={`−${money(promoToday)}`} tone="credit" />
                 )}
                 <Row label="Due today" value={money(dueToday)} strong />
-              </div>
+              </div>}
             </>
           )}
         </section>
@@ -484,14 +583,16 @@ function Review({
         <section>
           <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">From your next bill{nextBill ? `, ${nextBill}` : ""}</p>
           <div className="mt-1 flex items-baseline gap-2">
-            <p className="text-4xl font-bold tracking-tighter">{money(monthly)}</p>
+            <p className="text-4xl font-bold tracking-tighter">{previewPending ? <span className="animate-pulse text-muted-foreground">…</span> : money(monthly)}</p>
             <span className="text-sm text-muted-foreground">/month</span>
             {monthlyOff > 0 && <span className="text-sm text-muted-foreground line-through">{money(to.amountCents)}</span>}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {offer && monthlyOff > 0
               ? `${offer.discountText} ${offer.durationText}, then ${money(to.amountCents)}/month.`
-              : `${to.name} at its regular price, every month.`}
+              : monthlyOff > 0
+                ? `${to.name} with the discounts you already have.`
+                : `${to.name} at its regular price, every month.`}
           </p>
 
           {/* Promo code */}
@@ -549,11 +650,13 @@ function Review({
             {sample
               ? "Sample account: nothing is charged."
               : p.downgrade
-                ? "You'll confirm the switch on Stripe's secure page."
-                : "You'll confirm and pay on Stripe's secure page."}
+                ? "Nothing changes until then. You can switch back any time."
+                : inTrial
+                  ? "Nothing is charged. Your free trial carries on."
+                  : "You'll confirm and pay on Stripe's secure page."}
           </span>
         </div>
-        <Button onClick={request} disabled={readOnly || sending} className="h-9 shrink-0 rounded-xl px-5">
+        <Button onClick={request} disabled={readOnly || sending || previewPending} className="h-9 shrink-0 rounded-xl px-5">
           {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : p.downgrade ? "Continue to switch" : "Continue to payment"}
         </Button>
       </div>
@@ -684,7 +787,7 @@ function DemoCheckout({
         <DialogTitle className="mt-8 text-sm font-medium text-muted-foreground">
           {verb} to {to.name}
         </DialogTitle>
-        <p className="mt-1 text-4xl font-bold tracking-tighter">{money(dueToday)}</p>
+        <p className="mt-1 text-4xl font-bold tracking-tighter">{previewPending ? <span className="animate-pulse text-muted-foreground">…</span> : money(dueToday)}</p>
         <DialogDescription className="mt-1">
           {proration.downgrade ? `Nothing today · ${money(monthly)}/month from ${nextBill}` : `due today · then ${money(monthly)}/month from ${nextBill}`}
         </DialogDescription>

@@ -1,8 +1,8 @@
 # Eval results · feat-002-promo-codes-referrals-campaigns
 
-**FAIL** · 51/53 statements proved · 135 checks · 2026-11-30 11:39 UTC
+**PASS** · 53/53 statements proved · 135 checks · 2026-12-02 09:33 UTC
 
-Run on staging by `npm run eval -- feat-002`, at commit `bba2bc14` on `staging` (with uncommitted changes).
+Run on staging by `npm run eval -- feat-002`, at commit `8416c976` on `hamza/feat-002/referral-retest` (with uncommitted changes).
 This file is written by the command. Do not edit it by hand.
 
 | Statement | Result | Checks | Eval |
@@ -49,9 +49,9 @@ This file is written by the command. Do not edit it by hand.
 | 04.13 | pass | 1 | `04-campaigns.mjs` |
 | 04.14 | pass | 1 | `04-campaigns.mjs` |
 | 05.1 | pass | 1 | `02-money.test.ts` |
-| 05.2 | FAIL | 2 | `05-which-code-wins.mjs`, `02-money.test.ts` |
+| 05.2 | pass | 2 | `05-which-code-wins.mjs`, `02-money.test.ts` |
 | 05.3 | pass | 3 | `05-which-code-wins.mjs`, `02-money.test.ts` |
-| 05.4 | FAIL | 1 | `05-which-code-wins.mjs` |
+| 05.4 | pass | 1 | `05-which-code-wins.mjs` |
 | 05.5 | pass | 2 | `02-money.test.ts` |
 | 05.6 | pass | 1 | `05-which-code-wins.mjs` |
 | 05.7 | pass | 1 | `02-money.test.ts` |
@@ -60,10 +60,3 @@ This file is written by the command. Do not edit it by hand.
 | 06.6 | pass | 1 | `06-leave-offer-and-admin.mjs` |
 | 06.7 | pass | 1 | `06-leave-offer-and-admin.mjs` |
 | 06.8 | pass | 1 | `06-leave-offer-and-admin.mjs` |
-
-## What failed
-
-- **05.4** During a campaign the lookup refuses another code with campaign_applied (`05-which-code-wins.mjs`): a real campaign (Black Friday 2026) is running on staging: run this eval when none is
-- **05.2** The server credits a carried referral during a campaign (metadata + engine) (`05-which-code-wins.mjs`): set up
-
-An eval did not finish or did not clean up after itself. See the run's output.

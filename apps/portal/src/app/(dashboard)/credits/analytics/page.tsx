@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useIntegrationBilling } from "@/lib/integration-billing/hooks";
+import { useIntegrationBilling, useCreditsRetired } from "@/lib/integration-billing/hooks";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -136,7 +136,7 @@ function CreditsAnalyticsBody() {
  * /credits, this lands on Billing. Every other tenant gets the page unchanged.
  */
 export default function CreditsAnalyticsPage() {
-  const creditsRetired = useIntegrationBilling();
+  const creditsRetired = useCreditsRetired();
   const router = useRouter();
   useEffect(() => {
     if (creditsRetired) router.replace("/subscription");

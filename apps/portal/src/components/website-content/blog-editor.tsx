@@ -69,6 +69,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { shrinkImage } from "@/lib/shrink-image";
 
 interface BlogEditorProps {
   content: string;
@@ -265,7 +266,10 @@ export function BlogEditor({
       toast.error("Please upload an image file (PNG, JPG, WebP)");
       return;
     }
+    setUploading(true);
+    file = await shrinkImage(file);
     if (file.size > 10 * 1024 * 1024) {
+      setUploading(false);
       toast.error("Please upload an image smaller than 10MB");
       return;
     }

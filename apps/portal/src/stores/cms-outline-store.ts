@@ -20,7 +20,7 @@ import { create } from "zustand";
  * message protocol in one file instead of spreading it across the chrome.
  */
 
-export type CmsOutlineSection = { id: string; label: string };
+export type CmsOutlineSection = { id: string; label: string; hidden?: boolean };
 
 interface CmsOutlineState {
   /** Sections of the page currently open, in document order. Empty when the visual editor is not mounted. */
@@ -54,7 +54,9 @@ export const useCmsOutline = create<CmsOutlineState>((set) => ({
   setSections: (sections) =>
     set((s) =>
       s.sections.length === sections.length &&
-      s.sections.every((x, i) => x.id === sections[i].id && x.label === sections[i].label)
+      s.sections.every(
+        (x, i) => x.id === sections[i].id && x.label === sections[i].label && !!x.hidden === !!sections[i].hidden
+      )
         ? s
         : { sections }
     ),

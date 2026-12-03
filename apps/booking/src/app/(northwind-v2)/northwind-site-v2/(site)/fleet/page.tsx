@@ -3,7 +3,9 @@ import { headers } from "next/headers";
 import { loadFleetSeed } from "@nw/components/fleet/fleet-seed";
 import { formatMoney } from "@nw/components/fleet/format";
 import { DEV_FALLBACK_TENANT_SLUG, TENANT_HEADER } from "@nw/lib/constants";
+import { Editable, cmsHide, cmsSection } from "@nw/lib/cms/editable";
 import { pageMetadata } from "@nw/lib/cms/metadata";
+import { isEditMode, loadSection } from "@nw/lib/cms/server";
 import { CenteredHeader } from "@nw/site-v2/kit";
 import { FleetCarsSection, FleetPricingSection } from "@nw/site-v2/sections/fleet-pricing-section";
 import { HomeCta } from "@nw/site-v2/sections/home-cta";
@@ -24,7 +26,15 @@ export function generateMetadata() {
 export default async function NorthwindV2FleetPage() {
   const requestHeaders = await headers();
   const tenantSlug = requestHeaders.get(TENANT_HEADER) ?? DEV_FALLBACK_TENANT_SLUG;
-  const seed = await loadFleetSeed(tenantSlug);
+  const [seed, hero, editing] = await Promise.all([
+    loadFleetSeed(tenantSlug),
+    loadSection("fleet", "hero", {
+      title: "Our cars and prices",
+      subtitle: "Every car we rent, with its price. Choose one to pick your dates and see the total for your trip.",
+      hide_facts: false,
+    }),
+    isEditMode(),
+  ]);
 
   const cars = seed?.vehicles ?? [];
   const rates = cars.map((v) => v.dailyRent).filter((r): r is number => r != null && r > 0);
@@ -37,15 +47,23 @@ export default async function NorthwindV2FleetPage() {
     <>
       <ScrollReveal />
       <CenteredHeader
-        title="Our cars and prices"
-        description="Every car we rent, with its price. Choose one to pick your dates and see the total for your trip."
-        meta={facts.length > 0 ? facts.join(" · ") : undefined}
+        cms={cmsSection("fleet.hero", "Hero")}
+        title={<Editable path="fleet.hero.title">{hero.title}</Editable>}
+        description={<Editable path="fleet.hero.subtitle">{hero.subtitle}</Editable>}
+        meta={
+          facts.length > 0 && (!hero.hide_facts || editing) ? (
+            // The car count and lowest price come from the fleet; only whether they show is the operator's.
+            <span {...(editing ? cmsHide("fleet.hero.hide_facts", !!hero.hide_facts, "line", "bottom") : {})}>
+              {facts.join(" · ")}
+            </span>
+          ) : undefined
+        }
         wave
       />
       <FleetPricingSection seed={seed} />
       <FleetCarsSection seed={seed} />
-      <TestimonialsSection />
-      <HomeCta />
+      <TestimonialsSection page="fleet" />
+      <HomeCta page="fleet" />
     </>
   );
 }

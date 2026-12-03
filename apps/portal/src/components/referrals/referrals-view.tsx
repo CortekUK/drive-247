@@ -13,7 +13,7 @@ import { AutoSkeleton } from "@/components/skeleton-v2/auto-skeleton";
 import { skeletonRows } from "@/lib/skeleton-data";
 import { useSkeletonLoading } from "@/hooks/use-skeleton-loading";
 import { Textarea } from "@/components/ui/textarea";
-import { useReferralClaim, useReferrals, type ReferralsData } from "@/hooks/use-referrals";
+import { useReferralClaim, useReferrals, type ReferralsData, referralShareText } from "@/hooks/use-referrals";
 import { ReferralCoupon3D } from "@/components/referrals/referral-coupon-3d";
 import { useIsLean } from "@/lib/lean-context";
 import { useForcedEmptyState } from "@/hooks/use-forced-empty-state";
@@ -279,10 +279,7 @@ function tierRange(min: number, nextMin: number | undefined): string {
   return `${min} referral${min === 1 ? "" : "s"}`;
 }
 
-function shareText(data: ReferralsData): string {
-  const offer = data.refereeOffer ? ` You'll get ${data.refereeOffer.discountText} ${data.refereeOffer.durationText}.` : "";
-  return `I run my rental business on Drive247 and I think you'd like it.${offer} Sign up with my link: ${data.code?.link ?? ""} (or use code ${data.code?.code ?? ""}).`;
-}
+const shareText = referralShareText; // one copy: hooks/use-referrals.ts (feat-005 F6)
 
 function JoinedWithCard({ joined }: { joined: NonNullable<ReferralsData["joinedWith"]> }) {
   const who = joined.referrerName ? `${joined.referrerName}'s code` : joined.code ? `the code ${joined.code}` : "a promo code";

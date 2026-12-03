@@ -19,7 +19,7 @@ import { Progress } from "@/components/ui/progress";
 import { AutoSkeleton } from "@/components/skeleton-v2/auto-skeleton";
 import { useSkeletonLoading } from "@/hooks/use-skeleton-loading";
 import { SKELETON_REFERRALS } from "@/components/referrals/referrals-view";
-import { useReferralClaim, useReferrals, type ReferralsData } from "@/hooks/use-referrals";
+import { useReferralClaim, useReferrals, type ReferralsData, referralShareText } from "@/hooks/use-referrals";
 import { formatBillDate } from "@/lib/integration-billing/catalog";
 
 /**
@@ -54,10 +54,7 @@ function tierRange(min: number, nextMin: number | undefined): string {
   return `${min} referral${min === 1 ? "" : "s"}`;
 }
 
-function shareText(data: ReferralsData): string {
-  const offer = data.refereeOffer ? ` You'll get ${data.refereeOffer.discountText} ${data.refereeOffer.durationText}.` : "";
-  return `I run my rental business on Drive247 and I think you'd like it.${offer} Sign up with my link: ${data.code?.link ?? ""} (or use code ${data.code?.code ?? ""}).`;
-}
+const shareText = referralShareText; // one copy: hooks/use-referrals.ts (feat-005 F6)
 
 function CopyField({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   const [copied, setCopied] = useState(false);

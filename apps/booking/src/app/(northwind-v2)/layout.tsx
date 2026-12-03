@@ -1,3 +1,4 @@
+import { NwBookingPauseGate } from "@/northwind-site/components/nw-booking-pause-gate";
 import type { Metadata, Viewport } from "next";
 import { DM_Sans } from "next/font/google";
 import { headers } from "next/headers";
@@ -76,6 +77,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: title, template: name ? `%s · ${name}` : "%s" },
     description: tenant?.meta_description || NEUTRAL_DESCRIPTION,
+    // The site-wide share picture (Site settings). A page with its own picture overrides it.
+    ...(tenant?.og_image_url
+      ? {
+          openGraph: { images: [{ url: tenant.og_image_url }], ...(name ? { siteName: name } : {}) },
+          twitter: { card: "summary_large_image" as const, images: [tenant.og_image_url] },
+        }
+      : {}),
     ...PWA_METADATA,
     icons: {
       icon: tenant?.favicon_url ?? PLATFORM_FAVICONS,
@@ -110,7 +118,7 @@ export default async function NorthwindV2RootLayout({ children }: { children: Re
         <Providers tenantSlug={tenantSlug}>
           {/* Installs the service worker that shows the offline page and receives push while the app is closed. */}
           <ServiceWorkerRegistrarV2 />
-          {children}
+          <NwBookingPauseGate>{children}</NwBookingPauseGate>
           {editMode && <CmsEditOverlay />}
         </Providers>
       </body>

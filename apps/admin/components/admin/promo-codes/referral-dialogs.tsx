@@ -3,7 +3,7 @@
 // Attaching a referral by hand, and voiding one. Both are reached from an
 // operator's referral set-up (Referral Links -> View) and from a claim.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -31,6 +31,13 @@ export function AttachReferralDialog({
   const [note, setNote] = useState('');
   const [applyDiscount, setApplyDiscount] = useState(false);
   const [saving, setSaving] = useState(false);
+  // feat-005 F10: a new claim starts clean; the last claim's choices never carry over.
+  useEffect(() => {
+    setReferrer(presetReferrer ?? null);
+    setReferred(null);
+    setNote('');
+    setApplyDiscount(false);
+  }, [claimId, presetReferrer?.id]);
 
   const save = async () => {
     if (!referrer || !referred) return;
@@ -118,7 +125,7 @@ export function VoidReferralDialog({ referral, onClose, onDone }: { referral: Re
         <DialogHeader>
           <DialogTitle>Void this referral?</DialogTitle>
           <DialogDescription>
-            {referral.referred_name_snapshot} will stop counting for {referral.referrer_name_snapshot}. Any discount the new operator already has is not taken back.
+            {referral.referred_name_snapshot} will stop counting for {referral.referrer_name_snapshot || 'this referrer'}. Any discount the new operator already has is not taken back.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">

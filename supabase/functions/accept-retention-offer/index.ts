@@ -124,8 +124,11 @@ Deno.serve(async (req) => {
         const coupon = await stripe.coupons.create(
           {
             percent_off: percent,
-            duration: "repeating",
-            duration_in_months: months,
+            // feat-005 (found 2 Dec): "repeating 1 month" ends one month after the
+            // moment of acceptance, so a company accepting earlier in the day than
+            // its billing time lost the offer hours before its next bill. A 1-month
+            // offer is "your next bill": Stripe's "once" is exactly that.
+            ...(months === 1 ? { duration: "once" as const } : { duration: "repeating" as const, duration_in_months: months }),
             max_redemptions: 1,
             name: `Loyalty ${percent}% off for ${months} month${months === 1 ? "" : "s"}`,
             metadata: { d247_kind: RETENTION_KIND, d247_tenant_id: tenantId },

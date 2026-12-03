@@ -44,6 +44,7 @@
 // explicitly below, exactly as every other signup function does.
 // =============================================================================
 
+import { isTeamEmail } from "../_shared/team-email.ts";
 import { handleCors, errorResponse, jsonResponse } from "../_shared/cors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { fetchSignupPlan } from "../_shared/signup-plans.ts";
@@ -294,7 +295,7 @@ Deno.serve(async (req) => {
       // Locked now, exactly as `signup-begin` locks it. Later steps read THIS
       // rather than the env var, so flipping SIGNUP_STRIPE_MODE mid-flight
       // cannot strand an in-progress signup on the wrong Stripe account.
-      mode: signupModeFor(rehearsal),
+      mode: signupModeFor(rehearsal, await isTeamEmail(supabase, email)),
       ...(rehearsal ? { rehearsal: { linkToNorthwind: rehearsal.linkToNorthwind } } : {}),
       createdAt: now,
       updatedAt: now,

@@ -27,6 +27,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { ArrowLeft, Loader2, RotateCcw, Save } from 'lucide-react';
 
@@ -52,7 +53,7 @@ import { BrandSwatches } from '@/components/settings/appearance/brand-swatches';
 import { BrandColorField } from '@/components/settings/appearance/brand-color-field';
 import { LogoStudio } from '@/components/settings/appearance/logo-studio';
 import { LogosV2 } from '@/components/settings/appearance/logos-v2';
-import { PortalThemeSectionV2 } from '@/components/settings-v2/portal-theme-section-v2';
+import { PortalThemeSectionV2, type PortalMode } from '@/components/settings-v2/portal-theme-section-v2';
 import { usePortalLook, type PortalLook } from '@/lib/appearance/portal-look';
 
 import { LOGO_PREVIEW_HEIGHT, PortalNamePreview, portalTabTitle } from '@/components/settings/appearance/branding-previews';
@@ -647,8 +648,15 @@ function AppearanceFormV2({
   const [pendingLook, setPendingLook] = useState<PortalLook | null>(null);
   const look = pendingLook ?? savedLook;
   const lookDirty = !readOnly && pendingLook !== null && pendingLook !== savedLook;
+  // Light or dark: the same setting as the profile menu's Dark Mode switch, picked
+  // here as part of the theme and kept by Save changes too.
+  const { theme: themeSetting, setTheme } = useTheme();
+  const savedMode: PortalMode = themeSetting === 'dark' || themeSetting === 'system' ? themeSetting : 'light';
+  const [pendingMode, setPendingMode] = useState<PortalMode | null>(null);
+  const mode = pendingMode ?? savedMode;
+  const modeDirty = !readOnly && pendingMode !== null && pendingMode !== savedMode;
   const brandingDirty = !readOnly && appearanceFormDiffers(form, savedRef.current);
-  const dirty = brandingDirty || lookDirty;
+  const dirty = brandingDirty || lookDirty || modeDirty;
   const hexInvalid = !isHexColor6(form.light_primary_color);
   /**
    * A finished colour the v2 theme cannot carry: near-black, near-white or grey
@@ -727,6 +735,7 @@ function AppearanceFormV2({
     triedPalette.current = null;
     setForm(savedRef.current);
     setPendingLook(null);
+    setPendingMode(null);
     setSaveError(null);
     setLogosVersion((v) => v + 1);
   };
@@ -734,19 +743,24 @@ function AppearanceFormV2({
   /** Keep the picked theme. Only ever called by a save. */
   const commitLook = () => {
     if (pendingLook !== null) saveLook(pendingLook);
+    if (pendingMode !== null) setTheme(pendingMode);
     setPendingLook(null);
+    setPendingMode(null);
   };
 
   const handleSave = async (): Promise<boolean> => {
     if (readOnly) return false;
     // Only the theme changed: nothing to write to the branding row.
     if (!brandingDirty) {
-      const next = pendingLook;
+      const next = look;
+      const nextMode = mode;
+      const changed = lookDirty || modeDirty;
       commitLook();
-      if (next) {
+      if (changed) {
+        const modeName = nextMode === 'dark' ? 'dark' : nextMode === 'light' ? 'light' : 'your device\'s light or dark';
         toast({
           title: 'Theme saved',
-          description: `Your dashboard now uses the ${next === 'glass' ? 'Glass' : 'Standard'} look on this device.`,
+          description: `Your portal now uses the ${next === 'glass' ? 'Glass' : 'Standard'} look in ${modeName} mode on this device.`,
         });
       }
       return true;
@@ -942,7 +956,13 @@ function AppearanceFormV2({
             {/* Standard or Glass. Saved by Save changes with the rest of the
                 page, kept in this browser. Last on the page, so the skeleton
                 above needs no extra section. */}
-            <PortalThemeSectionV2 value={look} onChange={setPendingLook} disabled={readOnly} />
+            <PortalThemeSectionV2
+              value={look}
+              onChange={setPendingLook}
+              mode={mode}
+              onModeChange={setPendingMode}
+              disabled={readOnly}
+            />
           </div>
         </SettingsReadOnlyFieldset>
       </SettingsPageSaveProvider>

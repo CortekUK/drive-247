@@ -40,7 +40,10 @@ const NO_VEHICLES: FleetVehicle[] = [];
  * repeated here so the two cannot drift into different explanations. (v1 could
  * adopt this hook unchanged.)
  */
-export function useFleetBrowser(seed: FleetSeed | null) {
+/** The operator's arrangement from the CMS: their order, and the cars kept off the page. */
+export type FleetLayout = { car_order: string[]; hidden_cars: string[] };
+
+export function useFleetBrowser(seed: FleetSeed | null, layout?: FleetLayout, editing = false) {
   const { tenant } = useTenant();
   const { vehicles, isLoading, isError, error, refetch } = useVehicles();
 
@@ -63,7 +66,13 @@ export function useFleetBrowser(seed: FleetSeed | null) {
   }, []);
 
   const live = useMemo(() => vehicles.map(toFleetVehicle), [vehicles]);
-  const source = live.length > 0 ? live : (seed?.vehicles ?? NO_VEHICLES);
+  const all = live.length > 0 ? live : (seed?.vehicles ?? NO_VEHICLES);
+  // A hidden car is left out, except in the editor, where it stays so it can be shown again.
+  const hiddenKey = (layout?.hidden_cars ?? []).join(',');
+  const source = useMemo(() => {
+    const hidden = new Set(hiddenKey ? hiddenKey.split(',') : []);
+    return editing ? all : all.filter((vehicle) => !hidden.has(vehicle.id));
+  }, [all, hiddenKey, editing]);
 
   const currencyCode = tenant?.currency_code ?? seed?.currencyCode ?? null;
   const distanceUnit = tenant?.distance_unit ?? seed?.distanceUnit ?? null;
@@ -77,8 +86,15 @@ export function useFleetBrowser(seed: FleetSeed | null) {
     [source, period],
   );
   const results = useMemo(
-    () => sortVehicles(filterVehicles(offeredForPeriod, filters), sort),
-    [offeredForPeriod, filters, sort],
+    () => {
+      const sorted = sortVehicles(filterVehicles(offeredForPeriod, filters), sort);
+      // "Recommended" is the operator's own order; cars they have not placed follow by name.
+      const order = layout?.car_order ?? [];
+      if (sort !== 'recommended' || order.length === 0) return sorted;
+      const rank = new Map(order.map((id, index) => [id, index]));
+      return [...sorted].sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
+    },
+    [offeredForPeriod, filters, sort, layout?.car_order],
   );
 
   const chips = useMemo(

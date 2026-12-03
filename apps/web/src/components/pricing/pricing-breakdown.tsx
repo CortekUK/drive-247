@@ -8,6 +8,7 @@ import { useOptionalOnboarding } from "@/components/onboarding/onboarding-provid
 import { formatPlanPriceUsd, type SignupPlan, type SignupPlanId } from "@/lib/plans";
 import type { EnterpriseCard as EnterpriseCardData } from "@/lib/enterprise-card-server";
 import { discountedPrice, type PromoOffer } from "@/lib/promo-offer";
+import { campaignCardSmallPrint } from "@/lib/campaign";
 import { DepotArt, DrivewayArt, HeadquartersArt, LotArt } from "./plan-art";
 import "./pricing-breakdown.css";
 
@@ -148,6 +149,10 @@ export function PricingBreakdown({
   }
   const press = (id: SignupPlanId) => (onSelect ? onSelect(id) : onboarding?.open(id));
   const cols = plans.length + (enterprise ? 1 : 0);
+  // "20% off for your first 3 months. New accounts only. Ends 31 Dec, 11:59pm ET." while a campaign runs.
+  const offerNote = offer
+    ? `${offer.discountText} ${offer.durationText}${offer.campaign ? `. ${campaignCardSmallPrint(offer.campaign.endsAt)}` : ""}`
+    : null;
 
   /*
    * Phones: the cards sit side by side in a swipe (pricing-breakdown.css), with a row of plan
@@ -215,9 +220,9 @@ export function PricingBreakdown({
                   <strong>{offer ? usd(discountedPrice(p.priceUsd, offer)) : formatPlanPriceUsd(p)}</strong>
                   <span>/month</span>
                 </p>
-                {offer && (
-                  <p className="pb-note">
-                    {offer.discountText} {offer.durationText}
+                {offerNote && (
+                  <p className="pb-note" data-testid="plan-offer-note">
+                    {offerNote}
                   </p>
                 )}
                 {/* Said once above the cards when every plan has the same trial. */}
@@ -247,7 +252,12 @@ export function PricingBreakdown({
               <p className="pb-price">
                 <strong>{enterprise.priceLabel}</strong>
               </p>
-              {/* Holds the trial line's room, so this button lines up with the plans' buttons. */}
+              {/* Hold the offer and trial lines' room, so this button lines up with the plans' buttons. */}
+              {offerNote && (
+                <p className="pb-note" aria-hidden style={{ visibility: "hidden" }}>
+                  {offerNote}
+                </p>
+              )}
               {showTrial && (
                 <p className="pb-note" aria-hidden style={{ visibility: "hidden" }}>
                   &nbsp;

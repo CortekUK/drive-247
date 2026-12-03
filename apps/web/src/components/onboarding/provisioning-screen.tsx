@@ -27,6 +27,7 @@ import { useOnboarding } from "./onboarding-provider";
 import { TenantIdentityFields } from "./tenant-identity-fields";
 import { BuildArt } from "./signup-art";
 import { BryanNudge, CallScreen, type BryanAnswer } from "./onboarding-call";
+import { isCardSkipRequested } from "@/lib/card-skip";
 import {
   SignupWash,
   StepLines,
@@ -56,7 +57,7 @@ const PAID_FAILURE_COPY =
  * build takes seconds, so the screen can afford to enjoy itself. First person,
  * no emojis, and every line still says what is really happening.
  */
-const STEP_LINES: Record<ProvisionMilestone, { title: string; line: string }> = {
+const CARD_STEP_LINES: Record<ProvisionMilestone, { title: string; line: string }> = {
   validated: {
     title: "Reading your details very carefully",
     line: "Twice, actually. I like to be thorough.",
@@ -90,6 +91,16 @@ const STEP_LINES: Record<ProvisionMilestone, { title: string; line: string }> = 
     line: "The whole internet. Even the quiet corners.",
   },
 };
+
+/** feat-021: someone who pressed "Skip for now" gave no card, so the first line says so. */
+const STEP_LINES = new Proxy(CARD_STEP_LINES, {
+  get(target, key: string) {
+    if (key === "payment_verified" && isCardSkipRequested()) {
+      return { title: "Starting your free trial", line: "No card needed today. Add one whenever you're ready." };
+    }
+    return target[key as ProvisionMilestone];
+  },
+}) as Record<ProvisionMilestone, { title: string; line: string }>;
 
 /**
  * How long each step stays on screen, at the least. The real build often

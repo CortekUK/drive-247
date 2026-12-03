@@ -5,8 +5,10 @@
  */
 export const INTEGRATION_BILLING_TENANTS: readonly string[] = ['northwind'];
 
-export function isIntegrationBillingTenant(slug: string | null | undefined): boolean {
-  return !!slug && INTEGRATION_BILLING_TENANTS.includes(slug);
+// feat-005 G4 (Ghulam D2, 30 Nov): every v2 company, not only Northwind. A v2
+// company is one whose row says portal_experience = 'v2' (pass it as onV2).
+export function isIntegrationBillingTenant(slug: string | null | undefined, onV2 = false): boolean {
+  return onV2 === true || (!!slug && INTEGRATION_BILLING_TENANTS.includes(slug));
 }
 
 /**
@@ -22,7 +24,8 @@ export function creditsRetiredForSend(input: {
   return (
     !!input.requestTenantId &&
     !!input.rentalTenantId &&
-    input.requestTenantId === input.rentalTenantId &&
-    isIntegrationBillingTenant(input.tenantSlug)
+    // feat-005 D3: credits are retired for EVERY company (not only northwind).
+    // The ownership check stays: a send is free only for the rental's own company.
+    input.requestTenantId === input.rentalTenantId
   );
 }

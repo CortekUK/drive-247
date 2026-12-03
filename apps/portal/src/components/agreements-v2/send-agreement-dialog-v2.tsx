@@ -55,7 +55,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 // Integration billing (northwind): e-signing is on the plan, so no credits note.
-import { useIntegrationBilling } from "@/lib/integration-billing/hooks";
+import { useIntegrationBilling, useCreditsRetired } from "@/lib/integration-billing/hooks";
 import { toast } from "@/hooks/use-toast";
 import { defaultTemplateFor, useAgreementTemplatesV2 } from "@/hooks/use-agreement-templates-v2";
 import { buildIndividualData, ensureSignatureTag, renderAgreementHtml } from "@/lib/agreements-v2/render";
@@ -196,7 +196,7 @@ export function SendAgreementDialogV2({ open, onOpenChange, onSent }: SendAgreem
   const baseId = useId();
   const fieldId = (name: string) => `${baseId}-${name}`;
   const { tenant } = useTenant();
-  const creditsRetired = useIntegrationBilling();
+  const creditsRetired = useCreditsRetired();
   const company = useCompanyDetailsV2();
   // Active templates only: a draft or archived one is never sent.
   const { usableTemplates: templates, isLoading: templatesLoading, error: templatesError, refetch: refetchTemplates } = useAgreementTemplatesV2();

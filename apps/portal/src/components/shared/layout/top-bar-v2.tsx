@@ -16,7 +16,7 @@ import { NotificationBellV2 } from "@/components/notifications-v2/notification-b
 import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useCreditWallet } from "@/hooks/use-credit-wallet";
 // Northwind has no credits (docs/integration-billing/build-spec.md, D3).
-import { useIntegrationBilling } from "@/lib/integration-billing/hooks";
+import { useIntegrationBilling, useCreditsRetired } from "@/lib/integration-billing/hooks";
 import { useTraxOptional } from "@/components/trax/trax-provider";
 import { usePageSearchSlot } from "@/components/shared/layout/page-search-slot";
 import { DevBridge } from "@/components/dev/dev-bridge";
@@ -146,7 +146,7 @@ export function TopBarV2({ showNavTrigger = true }: { showNavTrigger?: boolean }
   const { balance, isLowBalance, isLoading: creditsLoading } = useCreditWallet();
   /* Integration billing (northwind): e-signing is on the plan and there are no
      credits, so there is no balance to show. Every other tenant keeps the pill. */
-  const creditsRetired = useIntegrationBilling();
+  const creditsRetired = useCreditsRetired();
 
   /* Already running as the installed app: no install button. */
   const [installed, setInstalled] = useState(false);

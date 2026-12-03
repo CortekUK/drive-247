@@ -27,10 +27,14 @@ import {
   submitContact,
   type ContactValues,
 } from '@nw/components/forms/contact-form-logic';
+import { Editable, cmsFields, cmsSection } from '@nw/lib/cms/editable';
 import { cn } from '@nw/lib/utils';
+import { CONTACT_FORM_COPY } from '@nw/site-v2/forms/contact-form-copy';
 import { CARD, FIELD, FIELD_LABEL } from '@nw/site-v2/kit';
 
-export function ContactForm() {
+type FormCopy = typeof CONTACT_FORM_COPY;
+
+export function ContactForm({ copy = CONTACT_FORM_COPY, editing = false }: { copy?: FormCopy; editing?: boolean }) {
   const { tenant } = useTenant();
   const [submitted, setSubmitted] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -61,8 +65,8 @@ export function ContactForm() {
         <span className="grid size-12 place-items-center rounded-2xl bg-pv-success-light text-pv-success">
           <Check aria-hidden className="size-5" strokeWidth={2} />
         </span>
-        <p className="text-[15px] font-semibold text-pv-fg">Message sent</p>
-        <p className="max-w-xs text-[13px] text-pv-muted-fg">Thank you. We will be in touch shortly.</p>
+        <p className="text-[15px] font-semibold text-pv-fg">{copy.sent_title}</p>
+        <p className="max-w-xs text-[13px] text-pv-muted-fg">{copy.sent_text}</p>
         <Button
           type="button"
           variant="brand-outline"
@@ -72,53 +76,80 @@ export function ContactForm() {
             setSubmitted(false);
           }}
         >
-          Send another message
+          {copy.again}
         </Button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className={cn(CARD, 'flex h-full flex-col gap-5 p-5 sm:p-8')}>
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      noValidate
+      {...cmsSection('contact.form', 'Message form')}
+      {...(editing
+        ? cmsFields('form hints and messages', [
+            { path: 'contact.form.name_hint', label: 'Hint in the name box', value: copy.name_hint },
+            { path: 'contact.form.email_hint', label: 'Hint in the email box', value: copy.email_hint },
+            { path: 'contact.form.phone_hint', label: 'Hint in the phone box', value: copy.phone_hint },
+            { path: 'contact.form.vehicle_hint', label: 'Hint in the vehicle list', value: copy.vehicle_hint },
+            { path: 'contact.form.details_hint', label: 'Hint in the message box', value: copy.details_hint },
+            { path: 'contact.form.sending', label: 'Button while sending', value: copy.sending },
+            { path: 'contact.form.sent_title', label: 'Title after sending', value: copy.sent_title },
+            { path: 'contact.form.sent_text', label: 'Message after sending', value: copy.sent_text, long: true },
+            { path: 'contact.form.again', label: 'Button to send another', value: copy.again },
+            { path: 'contact.form.failed', label: 'Message when sending fails', value: copy.failed, long: true },
+          ])
+        : {})}
+      className={cn(CARD, 'flex h-full flex-col gap-5 p-5 sm:p-8')}
+    >
       <div>
-        <h2 className="text-[28px] font-extrabold leading-tight tracking-[-0.04em] text-pv-fg md:text-[36px]">Send us a message</h2>
-        <p className="mt-1.5 text-[14.5px] text-pv-muted-fg">Tell us what you need and we will get back to you.</p>
+        <h2 className="text-[28px] font-extrabold leading-tight tracking-[-0.04em] text-pv-fg md:text-[36px]">
+          <Editable path="contact.form.title">{copy.title}</Editable>
+        </h2>
+        {copy.subtitle.trim() || editing ? (
+          <p className="mt-1.5 text-[14.5px] text-pv-muted-fg">
+            <Editable path="contact.form.subtitle" placeholder="A short line under the title">
+              {copy.subtitle}
+            </Editable>
+          </p>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field id="cf-fullName" label="Full name" error={errors.fullName?.message}>
+        <Field id="cf-fullName" label={<Editable path="contact.form.name_label">{copy.name_label}</Editable>} error={errors.fullName?.message}>
           <input
             id="cf-fullName"
             autoComplete="name"
-            placeholder="Your name"
+            placeholder={copy.name_hint}
             aria-invalid={!!errors.fullName}
             className={FIELD}
             {...register('fullName')}
           />
         </Field>
-        <Field id="cf-email" label="Email" error={errors.email?.message}>
+        <Field id="cf-email" label={<Editable path="contact.form.email_label">{copy.email_label}</Editable>} error={errors.email?.message}>
           <input
             id="cf-email"
             type="email"
             autoComplete="email"
-            placeholder="you@example.com"
+            placeholder={copy.email_hint}
             aria-invalid={!!errors.email}
             className={FIELD}
             {...register('email')}
           />
         </Field>
-        <Field id="cf-phone" label="Phone number" error={errors.phone?.message}>
+        <Field id="cf-phone" label={<Editable path="contact.form.phone_label">{copy.phone_label}</Editable>} error={errors.phone?.message}>
           <input
             id="cf-phone"
             type="tel"
             autoComplete="tel"
-            placeholder="Your phone number"
+            placeholder={copy.phone_hint}
             aria-invalid={!!errors.phone}
             className={FIELD}
             {...register('phone')}
           />
         </Field>
-        <Field id="cf-vehicle" label="Vehicle of interest" error={errors.vehicleOfInterest?.message}>
+        <Field id="cf-vehicle" label={<Editable path="contact.form.vehicle_label">{copy.vehicle_label}</Editable>} error={errors.vehicleOfInterest?.message}>
           <div className="relative">
             <select
               id="cf-vehicle"
@@ -127,7 +158,7 @@ export function ContactForm() {
               {...register('vehicleOfInterest')}
             >
               <option value="" disabled>
-                Select an option
+                {copy.vehicle_hint}
               </option>
               {VEHICLE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -145,11 +176,11 @@ export function ContactForm() {
 
       {/* The message box takes whatever height is left, so beside a taller
           column (hours and map on /contact) the card ends level with it. */}
-      <Field id="cf-details" label="Additional details" grow>
+      <Field id="cf-details" label={<Editable path="contact.form.details_label">{copy.details_label}</Editable>} grow>
         <textarea
           id="cf-details"
           rows={4}
-          placeholder="Type your message here"
+          placeholder={copy.details_hint}
           className={cn(FIELD, 'h-auto min-h-[112px] flex-1 resize-y py-2.5 leading-relaxed')}
           {...register('details')}
         />
@@ -157,12 +188,12 @@ export function ContactForm() {
 
       {failed ? (
         <p role="alert" className="rounded-[10px] bg-pv-danger-light px-3 py-2.5 text-[13px] text-pv-danger">
-          We could not send your message. Please try again in a moment.
+          {copy.failed}
         </p>
       ) : null}
 
       <Button type="submit" variant="brand" disabled={isSubmitting} className="h-11 w-full px-6 sm:w-auto sm:self-start">
-        {isSubmitting ? 'Sending…' : 'Send message'}
+        {isSubmitting ? copy.sending : <Editable path="contact.form.button">{copy.button}</Editable>}
       </Button>
     </form>
   );
@@ -176,7 +207,7 @@ function Field({
   children,
 }: {
   id: string;
-  label: string;
+  label: React.ReactNode;
   error?: string;
   /** Fill the form's spare height (the message box). */
   grow?: boolean;

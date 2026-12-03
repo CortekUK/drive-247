@@ -91,6 +91,10 @@ export function SectionLicence({ c, set, onJump, canEdit }: SectionProps) {
           <p className="mb-2.5 text-xs font-medium">Read off the document</p>
           <div className={listCls}>
             <div className="flex items-baseline justify-between gap-4 px-5 py-3">
+              <span className="text-xs text-muted-foreground">Name on licence</span>
+              <span className="text-[13px] font-medium">{c.licence.name ?? "—"}</span>
+            </div>
+            <div className="flex items-baseline justify-between gap-4 px-5 py-3">
               <span className="text-xs text-muted-foreground">Issued</span>
               <span className="text-[13px] font-medium">{fmtDate(c.licence.issued)}</span>
             </div>

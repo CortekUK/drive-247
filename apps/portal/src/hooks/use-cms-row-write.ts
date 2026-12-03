@@ -37,13 +37,46 @@ const sb = supabase as any;
 /** table -> the columns the preview is allowed to write. */
 const WRITABLE: Record<string, readonly string[]> = {
   faqs: ["question", "answer"],
-  testimonials: ["review", "author"],
+  testimonials: ["review", "author", "company_name", "stars"],
+  // `category` is the category's name; the write finds or makes that category.
+  blog_posts: ["title", "excerpt", "content", "featured_image_url", "status", "category", "meta_title", "meta_description"],
+};
+
+/** "Post 3" -> "post-3", for a new category's address. */
+const slugify = (text: string) =>
+  text.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "category";
+
+/** Columns that hold a number, not text. */
+const NUMERIC: Record<string, (value: unknown) => number | null> = {
+  stars: (value) => {
+    const n = Math.round(Number(value));
+    return Number.isFinite(n) && n >= 1 && n <= 5 ? n : null;
+  },
+};
+
+/**
+ * A new row as the editor adds it: blank. The site leaves out a review or a
+ * question with no words, so visitors never see it half-written; the editor
+ * shows it with grey hint text to type over.
+ */
+const NEW_ROW: Record<string, () => Record<string, unknown>> = {
+  testimonials: () => ({ author: "", company_name: "", review: "", stars: 5 }),
+  faqs: () => ({ question: "", answer: "", is_active: true }),
+  // A draft: visitors see it only once it is published.
+  blog_posts: () => ({
+    title: "New post",
+    slug: `new-post-${Date.now().toString(36)}`,
+    excerpt: "",
+    content: "",
+    status: "draft",
+  }),
 };
 
 /** Which client query key to refresh once the row has changed. */
 const QUERY_KEY: Record<string, string> = {
   faqs: "faqs",
   testimonials: "testimonials",
+  blog_posts: "blog-posts",
 };
 
 export type RowPath = { table: string; id: string; column: string };
@@ -69,15 +102,48 @@ export function useCmsRowWrite() {
   const queryClient = useQueryClient();
   const { logAction } = useAuditLog();
 
+  /** The tenant's blog category with this name, made if there is none. Blank means no category. */
+  const categoryId = async (name: string): Promise<string | null> => {
+    const clean = name.trim();
+    if (!clean) return null;
+    const { data: found } = await sb
+      .from("blog_categories")
+      .select("id")
+      .eq("tenant_id", tenant!.id)
+      .ilike("name", clean)
+      .limit(1)
+      .maybeSingle();
+    if (found?.id) return found.id;
+    const { data: made, error } = await sb
+      .from("blog_categories")
+      .insert({ tenant_id: tenant!.id, name: clean, slug: `${slugify(clean)}-${Date.now().toString(36)}` })
+      .select("id")
+      .single();
+    if (error) throw error;
+    return made.id;
+  };
+
   const write = useMutation({
-    mutationFn: async ({ path, value }: { path: string; value: string }) => {
+    mutationFn: async ({ path, value }: { path: string; value: unknown }) => {
       const parsed = parseRowPath(path);
       if (!parsed) throw new Error(`Not an editable row: ${path}`);
       if (!tenant?.id) throw new Error("No tenant");
+      const toNumber = NUMERIC[parsed.column];
+      const stored = toNumber ? toNumber(value) : String(value ?? "");
+      if (stored === null) throw new Error("That value is not allowed.");
+
+      let update: Record<string, unknown> = { [parsed.column]: stored };
+      if (parsed.table === "blog_posts" && parsed.column === "status") {
+        if (stored !== "draft" && stored !== "published") throw new Error("That value is not allowed.");
+        update = { status: stored, ...(stored === "published" ? { published_at: new Date().toISOString() } : {}) };
+      }
+      if (parsed.table === "blog_posts" && parsed.column === "category") {
+        update = { category_id: await categoryId(String(stored)) };
+      }
 
       const { data, error } = await sb
         .from(parsed.table)
-        .update({ [parsed.column]: value })
+        .update(update)
         .eq("id", parsed.id)
         // The isolation boundary. Without it this updates any tenant's row.
         .eq("tenant_id", tenant.id)
@@ -106,5 +172,85 @@ export function useCmsRowWrite() {
       }),
   });
 
-  return { writeRow: write.mutateAsync, isWritingRow: write.isPending };
+  /** "Add review" / "Add question": a new blank row. It shows on the site once it has words. */
+  const add = useMutation({
+    mutationFn: async ({ table }: { table: string }) => {
+      const make = NEW_ROW[table];
+      if (!make) throw new Error(`Rows cannot be added to ${table}`);
+      if (!tenant?.id) throw new Error("No tenant");
+      const row: Record<string, unknown> = { ...make(), tenant_id: tenant.id };
+      if (table === "faqs") {
+        // At the end of the list.
+        const { data: last } = await sb
+          .from("faqs")
+          .select("display_order")
+          .eq("tenant_id", tenant.id)
+          .order("display_order", { ascending: false, nullsFirst: false })
+          .limit(1)
+          .maybeSingle();
+        row.display_order = (last?.display_order ?? 0) + 1;
+      }
+      const { data, error } = await sb.from(table).insert(row).select("id").single();
+      if (error) throw error;
+      return { table, id: data.id as string };
+    },
+    onSuccess: ({ table, id }) => {
+      const key = QUERY_KEY[table];
+      if (key) queryClient.invalidateQueries({ queryKey: [key] });
+      logAction({ action: "cms_row_created", entityType: table, entityId: id, details: { via: "visual-editor" } });
+    },
+    onError: (err: any) =>
+      toast({ title: "Not added", description: err?.message ?? "That could not be added.", variant: "destructive" }),
+  });
+
+  /** "Remove" on a review or a question. Deletes the row, scoped to this tenant. */
+  const remove = useMutation({
+    mutationFn: async ({ path }: { path: string }) => {
+      // `table:testimonials.<id>`: the same address as a field, without the column.
+      const [table, id, ...rest] = path.replace(/^table:/, "").split(".");
+      if (!table || !id || rest.length > 0 || !NEW_ROW[table]) throw new Error(`Not a removable row: ${path}`);
+      if (!tenant?.id) throw new Error("No tenant");
+      const { data, error } = await sb.from(table).delete().eq("id", id).eq("tenant_id", tenant.id).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("That item could not be found any more.");
+      return { table, id };
+    },
+    onSuccess: ({ table, id }) => {
+      const key = QUERY_KEY[table];
+      if (key) queryClient.invalidateQueries({ queryKey: [key] });
+      logAction({ action: "cms_row_deleted", entityType: table, entityId: id, details: { via: "visual-editor" } });
+    },
+    onError: (err: any) =>
+      toast({ title: "Not removed", description: err?.message ?? "That could not be removed.", variant: "destructive" }),
+  });
+
+  /** "Take off website" on a promo code: unticks "Show on my website". The code keeps working at checkout. */
+  const hidePromo = useMutation({
+    mutationFn: async (id: string) => {
+      if (!tenant?.id) throw new Error("No tenant");
+      const { data, error } = await sb
+        .from("promocodes")
+        .update({ show_on_site: false })
+        .eq("id", id)
+        .eq("tenant_id", tenant.id)
+        .select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("That promo code could not be found any more.");
+      return id;
+    },
+    onSuccess: (id) => {
+      queryClient.invalidateQueries({ queryKey: ["promocodes"] });
+      logAction({ action: "promotion_updated", entityType: "promotion", entityId: id, details: { show_on_site: false, via: "visual-editor" } });
+    },
+    onError: (err: any) =>
+      toast({ title: "Not changed", description: err?.message ?? "That could not be changed.", variant: "destructive" }),
+  });
+
+  return {
+    hidePromoCode: hidePromo.mutateAsync,
+    writeRow: write.mutateAsync,
+    isWritingRow: write.isPending,
+    addRow: add.mutateAsync,
+    removeRow: remove.mutateAsync,
+  };
 }

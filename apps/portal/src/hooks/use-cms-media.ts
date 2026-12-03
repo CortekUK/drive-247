@@ -4,6 +4,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuditLog } from "@/hooks/use-audit-log";
 import type { CMSMedia } from "@/types/cms";
+import { shrinkImage } from "@/lib/shrink-image";
 
 const BUCKET_NAME = "cms-media";
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -56,6 +57,8 @@ export const useCMSMedia = (folder?: string) => {
       if (!ALLOWED_TYPES.includes(file.type)) {
         throw new Error("Invalid file type. Only JPG, PNG, WebP, and SVG are allowed.");
       }
+      // A big photo is shrunk first, so it uploads in seconds and fits the size limit.
+      file = await shrinkImage(file);
 
       // Validate file size
       if (file.size > MAX_FILE_SIZE) {
