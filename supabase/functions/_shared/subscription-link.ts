@@ -12,6 +12,7 @@
 //   2. The credential is never stored. Only sha256(token) is persisted, so a
 //      database dump cannot be replayed as a payment.
 import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
+import { returningTrialAllowed } from "./returning-trial.ts";
 import {
   getSubscriptionStripeMode,
   getTenantSubscriptionAccount,
@@ -340,6 +341,9 @@ export async function issueSubscriptionLink(
   const tokenHash = await sha256Hex(token);
   const expiresAt = new Date(Date.now() + LINK_TTL_MS).toISOString();
 
+  // Ghulam, 3 Dec: no free trial for a company that comes back within three months.
+  const trialDaysForLink = (plan.trial_days ?? 0) > 0 && !(await returningTrialAllowed(supabase, tenantId)) ? 0 : (plan.trial_days ?? 0);
+
   const { data: row, error: insertError } = await supabase
     .from("subscription_links")
     .insert({
@@ -353,7 +357,7 @@ export async function issueSubscriptionLink(
       currency_snapshot: (plan.currency || "usd").toLowerCase(),
       interval_snapshot: plan.interval || "month",
       billing_model_snapshot: plan.billing_model || "trial",
-      trial_days_snapshot: plan.trial_days ?? 0,
+      trial_days_snapshot: trialDaysForLink,
       stripe_account_snapshot: account,
       stripe_mode_snapshot: mode,
       stripe_price_id_snapshot: priceId,
@@ -419,7 +423,7 @@ export async function issueSubscriptionLink(
     expiresAt: row.expires_at,
     kind: row.kind,
     linkMode: row.link_mode,
-    plan: { name: plan.name, amount: plan.amount, currency: plan.currency, interval: plan.interval, trialDays: plan.trial_days ?? 0 },
+    plan: { name: plan.name, amount: plan.amount, currency: plan.currency, interval: plan.interval, trialDays: trialDaysForLink },
     mode,
     account,
   };
