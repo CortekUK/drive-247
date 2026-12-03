@@ -147,7 +147,10 @@ export function ReceiptDialogV2({
                   <div className="flex items-baseline justify-between gap-4">
                     <span className="min-w-0">
                       {/* A bill raised by a plan change covers part of a month, not a month. */}
-                      {(invoice as { billing_reason?: string | null }).billing_reason === "subscription_update" ||
+                      {/* A trial ending is also billed as subscription_update, with a
+                          zero-length period: that one is a full month, not a part. */}
+                      {((invoice as { billing_reason?: string | null }).billing_reason === "subscription_update" &&
+                        invoice.period_start !== invoice.period_end) ||
                       ((d) => d > 0 && d < 25 * 86_400_000)(
                         new Date(invoice.period_end ?? 0).getTime() - new Date(invoice.period_start ?? 0).getTime(),
                       )

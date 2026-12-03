@@ -140,7 +140,11 @@ export function billPeriodOf(
   const reason = inv.billing_reason ?? "";
   // A $0 first bill only marks a free trial starting: show its date alone.
   if (reason === "subscription_create" && (inv.amount_due ?? 1) === 0) return { start: inv.period_end ?? inv.period_start, end: null };
-  if ((reason === "subscription_create" || reason === "subscription_cycle") && inv.period_end) {
+  // A trial ending is billed as subscription_update with a zero-length period;
+  // a real part-month charge always has its start before its end.
+  const zeroLength = !!inv.period_start && inv.period_start === inv.period_end;
+  const planBill = reason === "subscription_create" || reason === "subscription_cycle" || (reason === "subscription_update" && zeroLength);
+  if (planBill && inv.period_end) {
     const start = new Date(inv.period_end);
     if (!Number.isNaN(start.getTime())) {
       const months = interval === "year" ? 12 : 1;
@@ -151,5 +155,8 @@ export function billPeriodOf(
       return { start: start.toISOString(), end: end.toISOString() };
     }
   }
+  // A plan change mid-period: Stripe's dates run from the last bill to now, not
+  // what the charge covers (now to the period end). Show the date it was billed.
+  if (reason === "subscription_update" && inv.period_end) return { start: inv.period_end, end: null };
   return { start: inv.period_start, end: inv.period_end };
 }
