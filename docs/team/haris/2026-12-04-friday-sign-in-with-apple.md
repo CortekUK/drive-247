@@ -33,8 +33,18 @@ The Apple Developer account now exists, so bring back "Continue with Apple" (dro
 | Apple's sign-in page | "Use your Apple Account to sign in to Drive247", no configuration error |
 | Buttons, locally (Apple faked on) | Shown on all three; portal click goes to Apple with `?oauth=apple` |
 
+## Production (4 Dec, Ghulam: "merge in staging and then in main")
+
+| Step | Result |
+|---|---|
+| Google on the landing page | Followed only the Vercel switch `NEXT_PUBLIC_SIGNUP_GOOGLE_ENABLED`, set for production and ray2 only, so staging and ray1 showed Apple alone. Now it also follows Supabase's settings, like Apple (`78142971e`). |
+| main | Fast-forwarded to `78142971e` (only these two commits were on staging and not on main). |
+| Functions | `signup-begin-oauth`, `signup-provision`, `customer-google-link` deployed to production one by one. Each bundle has the new code; each answers its normal validation error. Production matched `main` for all three beforehand. |
+| Supabase production | Apple switched on with the same client ID and secret. `/auth/v1/settings`: apple and google true. |
+| Portal was pinned | Every production portal address (`*.portal.drive-247.com` and the customer `portal.` domains) still served `dpl_BSc1Wnt9…`, a build of `bf517cef` (28 Nov). New builds succeeded but none went live, so about 120 portal commits since 28 Nov were not on the live portal. Ghulam chose to put today's build live: `dpl_Dmk6SkwQ…` promoted. Undo: Vercel rollback to the 28 Nov build. |
+| Live check after | Google and Apple shown and opening their sign-in pages on www.drive-247.com, northwind.drive-247.com and northwind.portal.drive-247.com. Portal login loads with no page errors for northwind, obrental, zovarent, luxuriousc; no portal runtime errors. |
+
 ## Still to do
 
-- A real Apple ID sign-in on each of the three, on staging.
-- Production: switch Apple on in Supabase (same values), deploy `signup-begin-oauth`, `signup-provision`, `customer-google-link`.
+- A real Apple ID and Google sign-in on each of the three.
 - Apple → Services → Sign in with Apple for Email Communication: register `drive-247.com` and `support@drive-247.com`.
