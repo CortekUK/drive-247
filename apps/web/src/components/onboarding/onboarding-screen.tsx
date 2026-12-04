@@ -118,6 +118,7 @@ export function OnboardingScreen() {
     planSwitchBlocked,
     accountMode,
     googleEnabled,
+    appleEnabled,
     plans,
     verifySentAt,
     changePlan,
@@ -580,6 +581,7 @@ export function OnboardingScreen() {
                           busy={state.busy}
                           error={state.error}
                           googleEnabled={googleEnabled}
+                          appleEnabled={appleEnabled}
                           onSubmit={(values) => void submitAccount(values)}
                           onSubmitTenant={(values) => void submitTenantDetails(values)}
                           onSubmitAttribution={(values) => void submitAttribution(values)}

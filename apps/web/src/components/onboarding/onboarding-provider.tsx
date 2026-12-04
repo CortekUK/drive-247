@@ -23,6 +23,7 @@ import { captureSignup, captureStepCompleted, captureStepViewed, identifyAccount
 import { inAppBrowser, saveLead } from "@/lib/signup-lead";
 import { handoffLink } from "@/lib/open-in-browser";
 import { readFbclid, readMetaSignals, readUtm, trackRegistration, trackStartTrial, trackTrialNoCard } from "@/lib/meta-tracking";
+import { appleSignInEnabledInBrowser } from "@/lib/apple-sign-in";
 import { cardSkipEnabledInBrowser, isCardSkipRequested, markCardSkipRequested } from "@/lib/card-skip";
 import {
   isHeardAbout,
@@ -377,6 +378,8 @@ interface OnboardingShellValue {
    * with a Supabase 400 is worse than no button.
    */
   googleEnabled: boolean;
+  /** Whether "Continue with Apple" is offered (Apple switched on in Supabase; lib/apple-sign-in.ts). */
+  appleEnabled: boolean;
   /**
    * When the code on the code screen was sent (Date.now()), so a code screen
    * restored after a reload resumes the resend countdown instead of restarting
@@ -437,6 +440,7 @@ const OnboardingShellContext = createContext<OnboardingShellValue>({
   plans: SIGNUP_PLANS,
   accountMode: "create",
   googleEnabled: GOOGLE_ENABLED,
+  appleEnabled: false,
   verifySentAt: null,
   changePlan: () => {},
   chooseFleetSize: () => {},
@@ -775,7 +779,7 @@ async function reportAttributionAnswered(): Promise<void> {
     const user = data.session?.user;
     if (!user) return;
     const provider = user.app_metadata?.provider;
-    if (provider === "google") {
+    if (provider === "google" || provider === "apple") {
       await reportAccountCreated(user.id, "oauth");
     } else {
       // A password account already reported its creation when it was made.
@@ -1877,8 +1881,10 @@ export function OnboardingProvider({
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    // `apple` returns here exactly like `google`: Supabase hands back the same
+    // single-use code whichever provider the operator picked.
     const marker = params.get("signup");
-    if (marker !== "google") return;
+    if (marker !== "google" && marker !== "apple") return;
 
     const code = params.get("code");
     const oauthError = params.get("error_description") ?? params.get("error");
@@ -2749,7 +2755,8 @@ export function OnboardingProvider({
       const redirectTo = `${window.location.origin}${window.location.pathname}?signup=${provider}`;
       const { error: oauthError } = await getBrowserSupabase().auth.signInWithOAuth({
         provider,
-        options: { redirectTo, queryParams: { prompt: "select_account" } },
+        // The account picker is Google's; Apple always asks which Apple ID.
+        options: { redirectTo, ...(provider === "google" ? { queryParams: { prompt: "select_account" } } : {}) },
       });
       if (oauthError) {
         // The commonest cause by far is that no Google provider is configured on
@@ -3102,6 +3109,17 @@ export function OnboardingProvider({
    * the build screen shows the error and the card step is one tap away.
    */
   const [cardSkipEnabled, setCardSkipEnabled] = useState(false);
+  // "Continue with Apple" appears once Apple is switched on in Supabase.
+  const [appleEnabled, setAppleEnabled] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void appleSignInEnabledInBrowser().then((on) => {
+      if (live) setAppleEnabled(on);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const [cardSkipping, setCardSkipping] = useState(false);
   useEffect(() => {
     if (state.step !== "payment" || isMockSignup()) return;
@@ -3374,6 +3392,7 @@ export function OnboardingProvider({
       plans,
       accountMode,
       googleEnabled: GOOGLE_ENABLED && !inApp,
+      appleEnabled: appleEnabled && !inApp,
       inAppBrowser: inApp,
       makeBrowserHandoffLink,
       verifySentAt,
@@ -3393,6 +3412,7 @@ export function OnboardingProvider({
       plans,
       accountMode,
       inApp,
+      appleEnabled,
       verifySentAt,
       changePlan,
       chooseFleetSize,

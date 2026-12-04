@@ -229,6 +229,7 @@ export function AccountStep({
   busy,
   error,
   googleEnabled,
+  appleEnabled,
   onSubmit,
   onSubmitTenant,
   onSubmitAttribution,
@@ -821,6 +822,8 @@ export function AccountStep({
     onGoogle(tenantValues(), provider, attributionFromDraft(attribution));
   };
 
+  const oauthEnabled = googleEnabled || appleEnabled;
+
   const handleSignIn = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
@@ -1235,7 +1238,7 @@ export function AccountStep({
             Google first (Ghulam, 2026-11-23): one click and they are in, so
             it leads, and "or" separates it from the form below.
           */}
-          {googleEnabled && (
+          {oauthEnabled && (
             <div className={cn("signup-rise signup-rise-2 mt-12 [@media(min-height:701px)_and_(max-height:880px)]:mt-10 [@media(min-height:620px)_and_(max-height:700px)]:mt-10 [@media(max-height:619px)]:mt-5", ONE_COLUMN_WIDTH)}>
               {/*
                 Google's sign-in branding: white with a #747775 hairline and
@@ -1243,6 +1246,7 @@ export function AccountStep({
                 in dark, the full-colour "G" at 18px. The pill is one of
                 Google's own button shapes.
               */}
+              {googleEnabled && (
               <Button
                 type="button"
                 variant="outline"
@@ -1256,6 +1260,27 @@ export function AccountStep({
                 <GoogleMark />
                 Continue with Google
               </Button>
+              )}
+              {/*
+                Apple's sign-in branding: a black button with the white mark
+                (white with the black mark in dark), same shape as Google's.
+                Shown once Apple is switched on in Supabase (lib/apple-sign-in.ts).
+              */}
+              {appleEnabled && (
+                <Button
+                  type="button"
+                  disabled={busy}
+                  data-testid="signup-apple"
+                  onClick={() => handleOauth("apple")}
+                  className={cn(
+                    "h-11 [@media(max-height:700px)]:h-10 w-full gap-2.5 rounded-full bg-black px-6 text-[15px] font-medium text-white shadow-none transition-colors duration-200 ease-out hover:bg-zinc-800 motion-reduce:transition-none dark:bg-white dark:text-black dark:hover:bg-zinc-200",
+                    googleEnabled && "mt-3",
+                  )}
+                >
+                  <AppleMark />
+                  Continue with Apple
+                </Button>
+              )}
               {/* "OR", clear of the button and easy to see (Ghulam, 2026-11-23). */}
               <div role="separator" aria-label="or" className="mt-8 [@media(min-height:701px)_and_(max-height:880px)]:mt-6 [@media(min-height:620px)_and_(max-height:700px)]:mt-6 [@media(max-height:619px)]:mt-4 flex items-center gap-4 text-sm leading-none font-semibold tracking-[0.12em] text-foreground/70 uppercase dark:text-white/70">
                 <span aria-hidden className="h-px flex-1 bg-foreground/20 dark:bg-white/20" />
@@ -1266,7 +1291,7 @@ export function AccountStep({
           )}
 
           {/* One column (Ghulam, 2026-11-23), with its own Sign up under it. */}
-          <div className={cn(SIGNUP_FIELDS, ONE_COLUMN, googleEnabled ? "mt-8 [@media(min-height:701px)_and_(max-height:880px)]:mt-6 [@media(min-height:620px)_and_(max-height:700px)]:mt-6 [@media(max-height:619px)]:mt-4" : "mt-10 [@media(max-height:880px)]:mt-6")}>
+          <div className={cn(SIGNUP_FIELDS, ONE_COLUMN, oauthEnabled ? "mt-8 [@media(min-height:701px)_and_(max-height:880px)]:mt-6 [@media(min-height:620px)_and_(max-height:700px)]:mt-6 [@media(max-height:619px)]:mt-4" : "mt-10 [@media(max-height:880px)]:mt-6")}>
             <div>
               <Label htmlFor="signup-full-name" className={SIGNUP_LABEL}>
                 Your name
@@ -1516,6 +1541,15 @@ export function AccountStep({
  * form on the site — one that fails silently behind a content blocker and leaves
  * an unlabelled button.
  */
+/** Apple's logo, inline like Google's; takes the button's text colour. */
+function AppleMark() {
+  return (
+    <svg viewBox="0 0 17 20" aria-hidden="true" className="h-[18px] w-4 shrink-0 fill-current">
+      <path d="M14.06 10.62c-.02-2.25 1.84-3.33 1.92-3.38-1.05-1.53-2.68-1.74-3.26-1.76-1.39-.14-2.71.82-3.42.82-.7 0-1.79-.8-2.95-.78-1.52.02-2.92.88-3.7 2.24-1.58 2.74-.4 6.79 1.13 9.01.75 1.09 1.65 2.31 2.82 2.26 1.13-.04 1.56-.73 2.93-.73 1.37 0 1.75.73 2.95.71 1.22-.02 1.99-1.1 2.73-2.2.86-1.26 1.22-2.49 1.24-2.55-.03-.01-2.37-.91-2.39-3.64ZM11.8 3.94c.62-.76 1.05-1.81.93-2.86-.9.04-1.99.6-2.64 1.36-.58.67-1.09 1.75-.95 2.78 1 .08 2.03-.51 2.66-1.28Z" />
+    </svg>
+  );
+}
+
 function GoogleMark() {
   return (
     <svg viewBox="0 0 18 18" aria-hidden="true" className="size-[18px] shrink-0">

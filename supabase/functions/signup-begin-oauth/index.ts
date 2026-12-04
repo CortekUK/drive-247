@@ -96,7 +96,8 @@ interface BeginOauthRequest {
  * member — and stamping a signup onto it would be starting a purchase on an
  * account whose owner did not ask for one.
  */
-const ALLOWED_PROVIDERS = new Set(["google"]);
+// Sign in with Apple came back on 4 Dec 2026 with the Apple Developer account.
+const ALLOWED_PROVIDERS = new Set(["google", "apple"]);
 
 function providersOf(user: {
   app_metadata?: Record<string, unknown> | null;

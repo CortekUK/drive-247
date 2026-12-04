@@ -819,7 +819,7 @@ function LoginV2Content() {
                 {/* CONTINUE WITH GOOGLE — same placement and same gate as v1's
                     login. Below the password submit, because that is what the
                     daily user came for. See hooks/use-google-sign-in.ts. */}
-                {google.enabled && (
+                {(google.enabled || google.appleEnabled) && (
                   <>
                     <div className="relative py-1">
                       <div className="absolute inset-0 flex items-center">
@@ -830,6 +830,7 @@ function LoginV2Content() {
                       </div>
                     </div>
 
+                    {google.enabled && (
                     <Button
                       type="button"
                       variant="outline"
@@ -845,9 +846,9 @@ function LoginV2Content() {
                          this screen and the hierarchy should still say so. */
                       className="h-12 w-full gap-3 rounded-2xl border-primary/20 bg-primary/[0.06] text-base shadow-sm hover:border-primary/30 hover:bg-primary/[0.12] dark:bg-primary/10 dark:hover:bg-primary/20"
                       disabled={google.busy || isSubmitting}
-                      onClick={() => void google.start()}
+                      onClick={() => void google.start("google")}
                     >
-                      {google.busy ? (
+                      {google.busy && google.via === "google" ? (
                         <>
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                           Connecting to Google...
@@ -862,6 +863,33 @@ function LoginV2Content() {
                         </>
                       )}
                     </Button>
+                    )}
+
+                    {/* CONTINUE WITH APPLE — Apple's branding: black with the
+                        white mark. Shown once Apple is switched on in Supabase. */}
+                    {google.appleEnabled && (
+                      <Button
+                        type="button"
+                        data-testid="portal-apple-sign-in"
+                        className="h-12 w-full gap-3 rounded-2xl bg-black text-base text-white shadow-sm hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+                        disabled={google.busy || isSubmitting}
+                        onClick={() => void google.start("apple")}
+                      >
+                        {google.busy && google.via === "apple" ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Connecting to Apple...
+                          </>
+                        ) : (
+                          <>
+                            <svg viewBox="0 0 17 20" aria-hidden="true" className="h-5 w-[17px] fill-current">
+                              <path d="M14.06 10.62c-.02-2.25 1.84-3.33 1.92-3.38-1.05-1.53-2.68-1.74-3.26-1.76-1.39-.14-2.71.82-3.42.82-.7 0-1.79-.8-2.95-.78-1.52.02-2.92.88-3.7 2.24-1.58 2.74-.4 6.79 1.13 9.01.75 1.09 1.65 2.31 2.82 2.26 1.13-.04 1.56-.73 2.93-.73 1.37 0 1.75.73 2.95.71 1.22-.02 1.99-1.1 2.73-2.2.86-1.26 1.22-2.49 1.24-2.55-.03-.01-2.37-.91-2.39-3.64ZM11.8 3.94c.62-.76 1.05-1.81.93-2.86-.9.04-1.99.6-2.64 1.36-.58.67-1.09 1.75-.95 2.78 1 .08 2.03-.51 2.66-1.28Z" />
+                            </svg>
+                            Continue with Apple
+                          </>
+                        )}
+                      </Button>
+                    )}
 
                     {google.error && (
                       <p className="text-center text-sm text-destructive">{google.error}</p>
