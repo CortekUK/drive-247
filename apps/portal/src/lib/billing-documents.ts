@@ -121,3 +121,42 @@ export function billingDocumentsOf(inv: BillingDocRow): BillingDocuments {
     hasReceipt: !!receipt,
   };
 }
+
+/**
+ * The period a bill really covers, for its label ("Dec 2 – Jan 2").
+ *
+ * Stripe's invoice-level period_start/period_end are NOT the period paid for:
+ * on a first bill (subscription_create) both are the moment it was made, so
+ * the label read "Dec 2 – Dec 2"; on a renewal they are the month just gone.
+ * For a plan bill the invoice-level period_end is the bill date, and the bill
+ * pays for one interval from there. The stored columns stay as they are: the
+ * grace window and the payment-failed lock anchor on period_end on purpose.
+ * Any other bill (a part-month charge, a one-off) keeps its stored period.
+ */
+export function billPeriodOf(
+  inv: { period_start: string | null; period_end: string | null; billing_reason?: string | null; amount_due?: number | null },
+  interval: string | null | undefined = "month",
+): { start: string | null; end: string | null } {
+  const reason = inv.billing_reason ?? "";
+  // A $0 first bill only marks a free trial starting: show its date alone.
+  if (reason === "subscription_create" && (inv.amount_due ?? 1) === 0) return { start: inv.period_end ?? inv.period_start, end: null };
+  // A trial ending is billed as subscription_update with a zero-length period;
+  // a real part-month charge always has its start before its end.
+  const zeroLength = !!inv.period_start && inv.period_start === inv.period_end;
+  const planBill = reason === "subscription_create" || reason === "subscription_cycle" || (reason === "subscription_update" && zeroLength);
+  if (planBill && inv.period_end) {
+    const start = new Date(inv.period_end);
+    if (!Number.isNaN(start.getTime())) {
+      const months = interval === "year" ? 12 : 1;
+      const y = start.getUTCFullYear();
+      const m = start.getUTCMonth() + months;
+      const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      const end = new Date(Date.UTC(y, m, Math.min(start.getUTCDate(), last), start.getUTCHours(), start.getUTCMinutes()));
+      return { start: start.toISOString(), end: end.toISOString() };
+    }
+  }
+  // A plan change mid-period: Stripe's dates run from the last bill to now, not
+  // what the charge covers (now to the period end). Show the date it was billed.
+  if (reason === "subscription_update" && inv.period_end) return { start: inv.period_end, end: null };
+  return { start: inv.period_start, end: inv.period_end };
+}

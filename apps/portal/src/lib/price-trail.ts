@@ -125,17 +125,29 @@ export function buildPriceTrail(
         };
       },
     });
-    if (!joined.active && joined.endsAt) {
+    if (!joined.active) {
+      // Found in the ray2 recheck (3 Dec): a company that cancelled and came back
+      // has a new subscription, and the code it joined with stayed on the old
+      // one. Its natural end date is then still ahead, and the line read
+      // "Feb 27, 2027 · Promo discount ended". Say why it stopped, dated now.
+      const endsMs = joined.endsAt ? new Date(joined.endsAt).getTime() : NaN;
+      const endedEarly = !Number.isFinite(endsMs) || endsMs > now;
       events.push({
-        at: new Date(joined.endsAt).getTime(),
+        at: endedEarly ? now : endsMs,
         apply: () => {
           joinedText = null;
           return {
             key: "joined-ended",
             kind: "ended",
-            title: viaReferral ? "Referral discount ended" : "Promo discount ended",
+            title: endedEarly
+              ? viaReferral
+                ? "Referral discount stopped with your earlier subscription"
+                : "Promo discount stopped with your earlier subscription"
+              : viaReferral
+                ? "Referral discount ended"
+                : "Promo discount ended",
             detail: `${joined.discountText} ${joined.durationText}`.trim(),
-            date: joined.endsAt,
+            date: endedEarly ? undefined : joined.endsAt,
           };
         },
       });
@@ -212,7 +224,7 @@ export function buildPriceTrail(
           key: "retention",
           kind: "retention",
           title: "Loyalty discount",
-          detail: `${retention.percent}% off ${retention.bills} bills — just for you, when you told us the price was too high`,
+          detail: `${retention.percent}% off ${retention.bills === 1 ? "your next bill" : `${retention.bills} bills`} — just for you, when you told us the price was too high`,
           date: retention.acceptedAt,
         };
       },
@@ -222,7 +234,7 @@ export function buildPriceTrail(
         at: ends,
         apply: () => {
           retentionPct = 0;
-          return { key: "retention-ended", kind: "ended", title: "Loyalty discount ended", detail: `${retention.percent}% off ${retention.bills} bills`, date: new Date(ends).toISOString() };
+          return { key: "retention-ended", kind: "ended", title: "Loyalty discount ended", detail: `${retention.percent}% off ${retention.bills === 1 ? "one bill" : `${retention.bills} bills`}`, date: new Date(ends).toISOString() };
         },
       });
     }

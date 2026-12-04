@@ -57,6 +57,7 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsonResponse } from "./cors.ts";
+import { readTenantOnV2ById } from "./lean-tenants.ts";
 
 /**
  * The fallback grace window: the value the column was created with, and the
@@ -254,7 +255,7 @@ export async function requireActiveSubscription(
       // each) and still one small query of four columns.
       const { data: unpaidInvoices, error: invErr } = await supabase
         .from("tenant_subscription_invoices")
-        .select("created_at, invoice_date, period_end, subscription_id")
+        .select("created_at, invoice_date, period_end, subscription_id, attempt_count, next_payment_attempt")
         .eq("tenant_id", tenantId)
         .in("status", ["open", "uncollectible"])
         .order("invoice_date", { ascending: true, nullsFirst: false })
@@ -284,7 +285,12 @@ export async function requireActiveSubscription(
       if (Number.isNaN(anchorMs)) return null; // unparseable anchor → fail open
 
       const graceDays = await resolveGraceDays(supabase);
-      if (Date.now() < anchorMs + graceDays * 86_400_000) return null;
+      // Ghulam, 3 Dec: after the LAST failed retry the lock starts at once.
+      // v2 companies only (Ghulam, 4 Dec): a v1 company keeps the grace window.
+      const retriesExhausted =
+        mine.some((i: any) => Number(i.attempt_count ?? 0) >= 1 && !i.next_payment_attempt) &&
+        (await readTenantOnV2ById(supabase as any, tenantId));
+      if (!retriesExhausted && Date.now() < anchorMs + graceDays * 86_400_000) return null;
 
       if (await isSubscriptionGateDisabled(supabase, tenantId)) {
         console.log(

@@ -99,6 +99,20 @@ export function readUtm(): Record<string, string> | undefined {
   }
 }
 
+/**
+ * Go-live checks item 6: the ad click id itself, from the kept click
+ * (`fb.1.<time>.<fbclid>`), for the skip event. Undefined when there is none.
+ */
+export function readFbclid(): string | undefined {
+  try {
+    const kept = readCookie(CLICK_COOKIE);
+    const m = kept ? /^fb\.1\.\d+\.([\w.-]+)$/.exec(kept) : null;
+    return m ? m[1] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** What the signup sends to the server so its event can be tied to the ad click. */
 export interface MetaBrowserSignals {
   fbp?: string;

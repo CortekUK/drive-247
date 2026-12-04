@@ -1,4 +1,5 @@
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
+import { MAX_TRIAL_DAYS } from "../_shared/signup-trial.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import {
@@ -104,6 +105,17 @@ async function getStripeForPlan(supabase: any, tenantId: string, planStripeAccou
   return getSubscriptionStripeClientForAccount(account, mode);
 }
 
+/**
+ * Found in the admin action tests (4 Dec): a company plan took a 200-day free
+ * trial. Same limit as signup plans (MAX_TRIAL_DAYS, 90); whole days only.
+ */
+function checkTrialDays(value: unknown): string | null {
+  const n = Number(value ?? 0);
+  if (!Number.isInteger(n) || n < 0) return "The trial must be a whole number of days, 0 or more";
+  if (n > MAX_TRIAL_DAYS) return `The trial can be at most ${MAX_TRIAL_DAYS} days`;
+  return null;
+}
+
 async function handleCreate(supabase: any, body: any) {
   const { tenantId, name, description, features, amount, currency = "usd", interval = "month", trialDays = 0, billingModel = "trial" } = body;
   const safeBillingModel = billingModel === "upfront_monthly" ? "upfront_monthly" : "trial";
@@ -111,6 +123,8 @@ async function handleCreate(supabase: any, body: any) {
   if (!tenantId) return errorResponse("tenantId is required");
   if (!name) return errorResponse("name is required");
   if (!amount || amount <= 0) return errorResponse("amount must be a positive number (in cents)");
+  const trialProblem = checkTrialDays(trialDays);
+  if (trialProblem) return errorResponse(trialProblem);
 
   const { stripe, account } = await getStripe(supabase, tenantId);
   const productId = await getOrCreateProduct(stripe);
@@ -156,6 +170,10 @@ async function handleUpdate(supabase: any, body: any) {
   const { planId, name, description, features, amount, currency, interval, trialDays, billingModel } = body;
 
   if (!planId) return errorResponse("planId is required");
+  if (trialDays !== undefined) {
+    const trialProblem = checkTrialDays(trialDays);
+    if (trialProblem) return errorResponse(trialProblem);
+  }
 
   const { data: existingPlan, error: fetchError } = await supabase
     .from("subscription_plans")

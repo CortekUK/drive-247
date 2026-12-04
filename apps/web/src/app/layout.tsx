@@ -6,11 +6,14 @@ import { BookDemoDialog } from "@/components/book-demo/book-demo-dialog";
 import { AdClickCapture } from "@/components/shared/ad-click-capture";
 import { SITE_META, SITE_URL } from "@/lib/constants";
 import { META_PIXEL_ID } from "@/lib/meta-tracking";
-import { POSTHOG_SCRIPT } from "@/lib/analytics";
+import { LIVE_SITE_CHECK, POSTHOG_SCRIPT } from "@/lib/analytics";
 import "./globals.css";
 
 // Not inside a frame: the phone track embeds screens from /embed, and they must not count as page views.
-const META_PIXEL_SCRIPT = `if(window.self===window.top){!function(f,b,e,v,n,t,s)
+// Go-live checks item 4: the live site only (drive-247.com, www.drive-247.com). Meta's browser pixel has
+// no test code, so on ray1/ray2/ray3, staging and previews it is not loaded at all; those sites' server
+// events carry the Test Events code instead (supabase/functions/_shared/meta-conversions.ts).
+const META_PIXEL_SCRIPT = `if(window.self===window.top&&${LIVE_SITE_CHECK}){!function(f,b,e,v,n,t,s)
 {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
 n.callMethod.apply(n,arguments):n.queue.push(arguments)};
 if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';

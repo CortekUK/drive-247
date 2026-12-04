@@ -338,10 +338,9 @@ function AgreementCard({
             {agreement.document_status === 'credit_failed' && (
               <div className="mt-2 rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 p-2.5">
                 <p className="text-xs text-red-700 dark:text-red-400">
-                  Agreement could not be sent due to insufficient credits.{' '}
-                  <Link href="/credits" className="font-medium underline hover:no-underline">
-                    Top up from here
-                  </Link>
+                  {/* Credits are gone (Ghulam, 4 Dec); an old "credit_failed"
+                      agreement just needs sending again. */}
+                  This agreement wasn&apos;t sent. Please send it again.
                 </p>
               </div>
             )}

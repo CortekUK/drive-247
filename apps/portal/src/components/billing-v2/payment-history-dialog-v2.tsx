@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui-v2/dialog";
 import type { TenantSubscriptionInvoice } from "@/hooks/use-tenant-subscription";
-import { BILLING_STATUS_LABEL, billingDocumentsOf, billingStatusOf } from "@/lib/billing-documents";
+import { BILLING_STATUS_LABEL, billPeriodOf, billingDocumentsOf, billingStatusOf } from "@/lib/billing-documents";
 import { formatBillDate, formatMoney } from "@/lib/integration-billing/catalog";
 
 /**
@@ -26,8 +26,9 @@ import { formatBillDate, formatMoney } from "@/lib/integration-billing/catalog";
  */
 
 function period(inv: TenantSubscriptionInvoice): string {
-  const a = formatBillDate(inv.period_start);
-  const b = formatBillDate(inv.period_end);
+  const covers = billPeriodOf(inv as Parameters<typeof billPeriodOf>[0]);
+  const a = formatBillDate(covers.start);
+  const b = formatBillDate(covers.end);
   return a && b ? `${a} – ${b}` : a ?? b ?? "—";
 }
 

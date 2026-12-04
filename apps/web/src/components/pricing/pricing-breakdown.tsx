@@ -10,6 +10,7 @@ import type { EnterpriseCard as EnterpriseCardData } from "@/lib/enterprise-card
 import { discountedPrice, type PromoOffer } from "@/lib/promo-offer";
 import { campaignCardSmallPrint } from "@/lib/campaign";
 import { DepotArt, DrivewayArt, HeadquartersArt, LotArt } from "./plan-art";
+import { trialLine } from "@/lib/card-skip";
 import "./pricing-breakdown.css";
 
 /*
@@ -20,8 +21,9 @@ import "./pricing-breakdown.css";
  * The drawing, name, price and button of each card stay pinned to the top of the screen while its
  * breakdown scrolls, so the price is always in view next to the line being compared.
  *
- * Add-ons are priced by use. Their live prices are credits today and the monthly add-on
- * prices are not agreed, so no figure is quoted here.
+ * Add-ons (texts to renters, Turo Sync, CheckMyDriver, INSHUR) are a flat monthly price
+ * each, switched on and off in the portal. Credits are gone (Ghulam, 3 Dec 2026). Prices
+ * are set by a super admin, so no figure is quoted here.
  */
 
 /* What a business of each size is called, smallest first. Enterprise is always the last. */
@@ -81,7 +83,10 @@ const ROWS: { label: string; phone?: true; plan(p: SignupPlan): Val; enterprise(
   { label: "Renter portal and records", plan: () => "yes", enterprise: () => "yes" },
   { label: "Payments into your own account", phone: true, plan: () => ({ text: "0% commission" }), enterprise: () => ({ text: "0% commission" }) },
   { label: "Insights, finances and Trax", plan: () => "yes", enterprise: () => "yes" },
-  { label: "ID checks, e-sign and texts", plan: () => "addon", enterprise: () => "addon" },
+  // Ghulam, 3 Dec 2026: credits are gone. ID checks and e-sign come with every
+  // plan; texts to renters (Twilio) are a monthly add-on, switched on in the portal.
+  { label: "ID checks and e-sign", plan: () => "yes", enterprise: () => "yes" },
+  { label: "Texts to renters", plan: () => "addon", enterprise: () => "addon" },
   { label: "Staff logins and bookings", plan: () => ({ text: "Unlimited" }), enterprise: () => ({ text: "Unlimited" }) },
 ];
 
@@ -134,12 +139,15 @@ export function PricingBreakdown({
   offer = null,
   onSelect,
   showTrial = true,
+  cardSkip = false,
 }: {
   plans: readonly SignupPlan[];
   enterprise?: EnterpriseCardData | null;
   offer?: PromoOffer | null;
   onSelect?(planId: SignupPlanId): void;
   showTrial?: boolean;
+  /** "Skip for now" is on: the trial line says no card is needed. */
+  cardSkip?: boolean;
 }) {
   const [hot, setHot] = useState<number | null>(null);
   // `open()` never throws: every failure shows inside the signup dialog itself.
@@ -226,7 +234,7 @@ export function PricingBreakdown({
                   </p>
                 )}
                 {/* Said once above the cards when every plan has the same trial. */}
-                {showTrial && trialDays > 0 && <p className="pb-note">{trialDays}-day free trial, card required</p>}
+                {showTrial && trialDays > 0 && <p className="pb-note" data-testid="plan-trial-note">{trialLine(trialDays, cardSkip, "breakdown")}</p>}
                 <Button
                   size="lg"
                   onClick={() => press(p.id)}
@@ -272,7 +280,7 @@ export function PricingBreakdown({
         )}
       </div>
 
-      <p className="pb-foot">No setup fee and no contract. Add-ons are priced by use, so you pay for them only when you use them.</p>
+      <p className="pb-foot">No setup fee and no contract. Add-ons are a flat monthly price, and you pay only for the ones you switch on.</p>
     </div>
   );
 }

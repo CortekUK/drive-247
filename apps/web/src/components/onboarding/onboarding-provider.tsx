@@ -22,7 +22,7 @@ import {
 import { captureSignup, captureStepCompleted, captureStepViewed, identifyAccount } from "@/lib/analytics";
 import { inAppBrowser, saveLead } from "@/lib/signup-lead";
 import { handoffLink } from "@/lib/open-in-browser";
-import { readMetaSignals, readUtm, trackRegistration, trackStartTrial, trackTrialNoCard } from "@/lib/meta-tracking";
+import { readFbclid, readMetaSignals, readUtm, trackRegistration, trackStartTrial, trackTrialNoCard } from "@/lib/meta-tracking";
 import { cardSkipEnabledInBrowser, isCardSkipRequested, markCardSkipRequested } from "@/lib/card-skip";
 import {
   isHeardAbout,
@@ -3133,7 +3133,9 @@ export function OnboardingProvider({
         step: 5,
         step_name: "card",
         ...promoCodeProps(),
+        // Go-live checks item 6: where the visitor came from, when known.
         ...(readUtm() ?? {}),
+        ...(readFbclid() ? { fbclid: readFbclid() } : {}),
         device: phone ? "phone" : "desktop",
       });
       captureStepCompleted(5, { skipped: true });

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { LayoutGrid, List, SlidersHorizontal, RotateCcw } from "lucide-react";
+import { LayoutGrid, List, SlidersHorizontal, RotateCcw, X } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { CbpSelect } from "./field-ui";
 import { Icon } from "./icons";
@@ -251,8 +251,19 @@ export function CbpVehicleStep(p: CbpVehicleStepProps) {
       {/* Phones and tablets: the total and the way on, always in reach. */}
       <div className="cbp-bk-mobilebar">
         <div className="min-w-0">
-          <p className="truncate text-[12px] font-semibold text-[var(--meta)]">
-            {selected ? selected.name : "No vehicle chosen yet"}
+          <p className="flex items-center gap-1 text-[12px] font-semibold text-[var(--meta)]">
+            <span className="truncate">{selected ? selected.name : "No vehicle chosen yet"}</span>
+            {selected ? (
+              <button
+                type="button"
+                data-testid="remove-selected-vehicle-mobile"
+                aria-label={`Remove ${selected.name}`}
+                onClick={() => p.onSelect(selected.id, true)}
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-full hover:bg-[var(--line)] hover:text-[var(--ink)]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ) : null}
           </p>
           <p className="cbp-bk-display truncate text-[20px] leading-tight text-[var(--ink)]">
             {p.summary.total ?? "—"}
@@ -409,7 +420,25 @@ function TripPanel({ p, selected }: { p: CbpVehicleStepProps; selected: boolean 
 
       <dl className="cbp-bk-rows">
         <div><dt>Duration</dt><dd className="font-semibold text-[var(--ink)]">{p.trip.duration}</dd></div>
-        <div><dt>Vehicle</dt><dd className={s.vehicle ? "font-semibold text-[var(--ink)]" : ""}>{s.vehicle ?? "Not selected"}</dd></div>
+        <div>
+          <dt>Vehicle</dt>
+          <dd className={s.vehicle ? "flex items-center justify-end gap-1.5 font-semibold text-[var(--ink)]" : ""}>
+            {s.vehicle ?? "Not selected"}
+            {/* Wrong car? Take it off and pick another, without starting over. */}
+            {s.vehicle && selected ? (
+              <button
+                type="button"
+                data-testid="remove-selected-vehicle"
+                aria-label={`Remove ${s.vehicle}`}
+                title="Remove this car"
+                onClick={() => p.onSelect(p.selectedId, true)}
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[var(--meta)] hover:bg-[var(--line)] hover:text-[var(--ink)]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ) : null}
+          </dd>
+        </div>
         {s.lines.map(l => <div key={l.label}><dt>{l.label}</dt><dd>{l.value}</dd></div>)}
       </dl>
       {s.note && <p className="px-5 pb-3 text-[12px] text-[var(--brand)]">{s.note}</p>}

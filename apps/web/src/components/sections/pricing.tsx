@@ -6,6 +6,7 @@ import { PlanCard } from "@/components/pricing/plan-card";
 import { PricingBreakdown } from "@/components/pricing/pricing-breakdown";
 import type { EnterpriseCard as EnterpriseCardData } from "@/lib/enterprise-card-server";
 import { useFadeIn } from "@/hooks/use-fade-in";
+import { trialLine } from "@/lib/card-skip";
 import type { PromoOffer } from "@/lib/promo-offer";
 import { Accent, SectionHeading } from "./section-heading";
 import {
@@ -46,6 +47,8 @@ interface PricingSectionProps {
    * on; the signup journey, which only needs the cards, leaves it off.
    */
   detailed?: boolean;
+  /** "Skip for now" is switched on (admin_settings.card_skip_enabled): no card needed to start. */
+  cardSkip?: boolean;
 }
 
 /**
@@ -73,6 +76,7 @@ export function PricingSection({
   offer = null,
   enterprise = null,
   detailed = false,
+  cardSkip = false,
 }: PricingSectionProps) {
   // A low threshold: stacked on a phone the grid is far taller than the screen, and
   // the default 15% of it can be more than a short (landscape) viewport ever shows,
@@ -115,13 +119,13 @@ export function PricingSection({
 
         {sharedTrial && !detailed ? (
           <p className="mt-4 text-center text-sm font-semibold text-indigo-600 dark:text-indigo-400">
-            {sharedTrial}-day free trial on every plan. Card required, cancel anytime.
+            {trialLine(sharedTrial, cardSkip, "shared")}
           </p>
         ) : null}
 
         {detailed ? (
           <div ref={ref} className={`pb-body ${visible ? "fade-in-visible" : "fade-in-hidden"}`}>
-            <PricingBreakdown plans={catalogue} enterprise={enterprise} offer={offer} onSelect={onSelectPlan} showTrial />
+            <PricingBreakdown plans={catalogue} enterprise={enterprise} offer={offer} onSelect={onSelectPlan} showTrial cardSkip={cardSkip} />
           </div>
         ) : (
           <>
@@ -167,6 +171,7 @@ export function PricingSection({
                 offer={offer}
                 tone={TONES[Math.min(i, TONES.length - 1)]}
                 showTrial={sharedTrial === null}
+                cardSkip={cardSkip}
               />
             ))}
             {enterprise && <EnterpriseCard card={enterprise} />}

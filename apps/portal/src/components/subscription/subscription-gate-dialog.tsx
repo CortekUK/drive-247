@@ -7,7 +7,7 @@ import { useSubscriptionPlans } from "@/hooks/use-subscription-plans";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/stores/auth-store";
-import { useV2 } from "@/lib/v2-context";
+import { usePortalOnV2, useV2 } from "@/lib/v2-context";
 import {
   Dialog,
   DialogContent,
@@ -123,6 +123,8 @@ export function SubscriptionGateDialog({
    * the primitive's own `cn`, last writer winning, which is this string.
    */
   const v2Theme = useV2("theme");
+  // The "payment failed, on hold" wording is for v2 companies (Ghulam, 4 Dec).
+  const onV2 = usePortalOnV2();
   const v2Surface = v2Theme
     ? " rounded-4xl sm:rounded-4xl border-0 bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/5 dark:ring-foreground/10"
     : "";
@@ -167,12 +169,15 @@ export function SubscriptionGateDialog({
                 <ShieldAlert className="h-6 w-6 text-destructive" />
               </div>
               <DialogTitle className="text-xl">
-                Your subscription has expired
+                {onV2 ? "Subscription payment failed" : "Your subscription has expired"}
               </DialogTitle>
-              {/* Copy is the client's, verbatim. "here" is the link, so when we
-                  have a hosted invoice URL the word itself is the anchor. */}
+              {/* Ghulam, 3 Dec 2026: "subscription payment failed, pay here".
+                  "here" is the link, so when we have a hosted invoice URL the
+                  word itself is the anchor. */}
               <p className="text-sm text-muted-foreground">
-                Your subscription has expired, and your access has been canceled.
+                {onV2
+                  ? "Your subscription payment failed, and your access is on hold until all dues are paid."
+                  : "Your subscription has expired, and your access has been canceled."}{" "}
                 Please pay your pending invoice{" "}
                 {outstandingInvoiceUrl ? (
                   <a

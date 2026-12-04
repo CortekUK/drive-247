@@ -76,8 +76,6 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'subscription_invoice_paid', label: 'Subscription invoice paid' },
       { key: 'subscription_checkout_created', label: 'Subscription checkout started' },
       { key: 'stripe_account_created', label: 'Stripe account connected' },
-      { key: 'credit_wallet_purchased', label: 'Credits purchased' },
-      { key: 'credit_wallet_gifted', label: 'Credits gifted' },
     ],
   },
   {

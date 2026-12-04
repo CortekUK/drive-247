@@ -6,6 +6,7 @@ import { useAuth } from "@/stores/auth-store";
 import { useSubscriptionGraceDays } from "@/hooks/use-subscription-grace-days";
 import { useBillingScenarioOverride } from "@/hooks/use-billing-scenario";
 import { toast } from "sonner";
+import { usePortalOnV2 } from "@/lib/v2-context";
 
 export interface TenantSubscription {
   id: string;
@@ -63,6 +64,8 @@ export interface TenantSubscriptionInvoice {
   usage_amount: number | null;
   usage_quantity: number | null;
   attempt_count: number | null;
+  /** When Stripe tries the card again; null once the last try has failed. */
+  next_payment_attempt?: string | null;
   /**
    * Stripe's date for the invoice.
    *
@@ -92,6 +95,7 @@ export function invoiceDateOf(i: {
 
 export function useTenantSubscription() {
   const { tenant } = useTenant();
+  const onV2 = usePortalOnV2();
   const queryClient = useQueryClient();
   // See the long note in use-subscription-plans.ts. `tenant` resolves before
   // anyone is signed in (TenantProvider sits above AuthInitializer and `tenants`
@@ -426,15 +430,30 @@ export function useTenantSubscription() {
       ? Math.max(0, Math.ceil((graceEndsAt - Date.now()) / 86_400_000))
       : 0;
 
+  /**
+   * Ghulam, 3 Dec 2026: once Stripe's LAST retry has failed, the portal locks at
+   * once ("subscription payment failed, pay here") until the dues are paid; it
+   * does not wait for the grace window. Stripe marks the last try by leaving no
+   * next attempt on an invoice it has already tried.
+   */
+  const retriesExhausted =
+    onV2 && // v2 companies only (Ghulam, 4 Dec): v1 keeps the grace window
+    isPastDue &&
+    !!openInvoice &&
+    Number(openInvoice.attempt_count ?? 0) >= 1 &&
+    !openInvoice.next_payment_attempt;
+
   /** Inside the configured window — warn, do not block. */
-  const isInGracePeriod = isPastDue && graceEndsAt != null && Date.now() < graceEndsAt;
+  const isInGracePeriod =
+    isPastDue && !retriesExhausted && graceEndsAt != null && Date.now() < graceEndsAt;
 
   /**
    * Past the window — hard block. Fails SAFE: if we cannot establish an anchor
    * (graceEndsAt null, e.g. the invoice never synced) we treat the tenant as
    * still in grace rather than locking them out on missing data.
    */
-  const isGraceExpired = isPastDue && graceEndsAt != null && Date.now() >= graceEndsAt;
+  const isGraceExpired =
+    retriesExhausted || (isPastDue && graceEndsAt != null && Date.now() >= graceEndsAt);
 
   /** Escalate the warning's urgency over the window. */
   const graceSeverity: "none" | "warning" | "critical" = !isInGracePeriod
