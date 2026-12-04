@@ -77,7 +77,7 @@ import { DRIVE247_SENDER, emailLink, renderDrive247Email } from "../_shared/driv
 import { bookingLink as onboardingCallLink } from "../_shared/onboarding-call-journey.ts";
 import { buildCmsContent, seedTenantCmsContent } from "../_shared/tenant-cms-content.ts";
 import { readRehearsalFor, REHEARSAL_TENANT_SLUG } from "../_shared/signup-rehearsal.ts";
-import { isSecured, markTrialGrantUsed, savedPaymentMethodOf } from "../_shared/signup-trial.ts";
+import { isSecured, markTrialGrantUsed, restartedTrialEnd, savedPaymentMethodOf } from "../_shared/signup-trial.ts";
 import { maySkipCard } from "../_shared/card-skip.ts";
 import {
   metaTestCode,
@@ -927,6 +927,34 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Ghulam, 3 Dec: the trial starts now, at the end of account creation, not
+    // when the card step opened. Done once: a retry finds trialRestartedAt.
+    // The trial's own length, before any restart moves its end.
+    const trialLengthDays: number | null =
+      typeof subscription.trial_start === "number" && typeof subscription.trial_end === "number"
+        ? Math.round((subscription.trial_end - subscription.trial_start) / 86_400)
+        : null;
+    if (!meta.trialRestartedAt) {
+      const newEnd = restartedTrialEnd(subscription);
+      if (newEnd) {
+        try {
+          subscription = await stripe.subscriptions.update(subscription.id, {
+            trial_end: newEnd,
+            proration_behavior: "none",
+            expand: ["latest_invoice.payment_intent", "default_payment_method", "pending_setup_intent"],
+          });
+        } catch (e) {
+          // Not fatal: the trial keeps its first end, a few minutes earlier.
+          console.error(`${LOG} could not restart the trial on ${subscription.id}:`, e);
+        }
+      }
+      try {
+        await writeSignupMeta(supabase, authUserId, { trialRestartedAt: new Date().toISOString() });
+      } catch (e) {
+        console.error(`${LOG} could not record the trial restart (non-fatal):`, e);
+      }
+    }
+
     await markMilestone(supabase, authUserId, "payment_verified");
     // feat-021: remembered at once, so a retry after a crash is still a skip.
     if (cardSkipped) {
@@ -1413,7 +1441,7 @@ Deno.serve(async (req) => {
           // may have changed the plan's since), 0 when it paid up front.
           trial_days:
             typeof subscription.trial_start === "number" && typeof subscription.trial_end === "number"
-              ? Math.round((subscription.trial_end - subscription.trial_start) / 86_400)
+              ? (trialLengthDays ?? Math.round((subscription.trial_end - subscription.trial_start) / 86_400))
               : 0,
           billing_model: "trial",
           is_active: true,
@@ -1852,7 +1880,7 @@ Deno.serve(async (req) => {
       const trialEndUnix = typeof subscription?.trial_end === "number" ? subscription.trial_end : null;
       const trialDays =
         trialEndUnix && typeof subscription?.trial_start === "number"
-          ? Math.round((trialEndUnix - subscription.trial_start) / 86_400)
+          ? (trialLengthDays ?? Math.round((trialEndUnix - subscription.trial_start) / 86_400))
           : 0;
       let trialEndText = "";
       if (trialEndUnix) {

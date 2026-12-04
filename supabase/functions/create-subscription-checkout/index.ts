@@ -1,4 +1,5 @@
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
+import { returningTrialAllowed } from "../_shared/returning-trial.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
 import {
@@ -204,6 +205,8 @@ Deno.serve(async (req) => {
     // than a rounded day count so the charge lands on the correct calendar day.
     const isUpfrontMonthly = plan.billing_model === "upfront_monthly";
     let trialDays = plan.trial_days || 0;
+    // Ghulam, 3 Dec: a company that comes back within three months pays from day one.
+    if (trialDays > 0 && !isUpfrontMonthly && !(await returningTrialAllowed(supabase, tenantId))) trialDays = 0;
     let trialEndTs: number | null = null;
     if (isUpfrontMonthly) {
       const now = new Date();

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/stores/auth-store";
+import { trialAllowedOnReturn } from "@/lib/returning-trial";
 
 export interface SubscriptionPlan {
   id: string;
@@ -65,7 +66,14 @@ export const useSubscriptionPlans = () => {
         .eq("is_active", true)
         .order("sort_order", { ascending: true });
       if (error) throw error;
-      return (data || []) as SubscriptionPlan[];
+      // Ghulam, 3 Dec: a company that comes back within three months gets no
+      // free trial (the server enforces it; this keeps the cards from promising one).
+      const { data: past } = await (supabase as any)
+        .from("tenant_subscriptions")
+        .select("status, ended_at, canceled_at, cancel_at, updated_at, created_at")
+        .eq("tenant_id", tenant!.id);
+      const trialOk = trialAllowedOnReturn(past ?? []);
+      return ((data || []) as SubscriptionPlan[]).map((p) => (trialOk ? p : { ...p, trial_days: 0 }));
     },
     // !!session is load-bearing: without it a signed-out render answers a
     // paywall question. While disabled the query stays pending, so the layout's

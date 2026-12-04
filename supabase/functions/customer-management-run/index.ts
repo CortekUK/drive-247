@@ -60,6 +60,11 @@
 // nothing — it fails closed.
 
 import { renewalStepsFor } from "../_shared/renewal-steps.ts";
+import {
+  getSubscriptionStripeMode,
+  getTenantSubscriptionAccount,
+  getSubscriptionStripeClientForAccount,
+} from "../_shared/subscription-stripe.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
 import {
@@ -274,6 +279,8 @@ interface SubRow extends SubscriptionFacts {
   amount: number | null;
   currency: string | null;
   interval: string | null;
+  stripe_subscription_id?: string | null;
+  stripe_account?: string | null;
 }
 
 interface InvoiceRow {
@@ -460,7 +467,7 @@ async function handleRequest(req: Request): Promise<Response> {
 
   const { data: subRows } = await db
     .from('tenant_subscriptions')
-    .select('tenant_id, status, current_period_end, trial_end, cancel_at, created_at, plan_name, amount, currency, interval, card_last4')
+    .select('tenant_id, status, current_period_end, trial_end, cancel_at, created_at, plan_name, amount, currency, interval, card_last4, stripe_subscription_id, stripe_account')
     .in('tenant_id', tenantIds);
 
   const subsByTenant = new Map<string, SubRow[]>();
@@ -625,6 +632,13 @@ async function handleRequest(req: Request): Promise<Response> {
     }
 
     const vars = { ...baseVars(candidate.tenant, recipient), ...candidate.vars };
+    // Ghulam, 3 Dec 2026: the payment reminders say what will really be
+    // charged (discounts, add-ons and referral rewards included), not the
+    // plan's list price. Asked of Stripe only for a reminder that is going out.
+    if (!skipReason && candidate.step.automation === 'renewal') {
+      const real = await nextBillAmount(db, candidate.tenant.id, subsByTenant.get(candidate.tenant.id) || []);
+      if (real) vars.plan_amount = real;
+    }
     const subject = fill(candidate.step.subject, vars);
 
     /*
@@ -1108,6 +1122,36 @@ function baseVars(tenant: TenantRow, recipient: string | null): Record<string, s
     stripe_connect_url: `${portalUrl(tenant.slug)}/settings?tab=payments`,
     bonzah_form_url: `${portalUrl(tenant.slug)}/settings?tab=insurance`,
   };
+}
+
+/**
+ * The company's next bill as Stripe will charge it, formatted, or null when it
+ * cannot be read (then the email keeps the list price rather than failing).
+ * One Stripe call per company per run.
+ */
+const nextBillCache = new Map<string, string | null>();
+// deno-lint-ignore no-explicit-any
+async function nextBillAmount(db: any, tenantId: string, subs: SubRow[]): Promise<string | null> {
+  if (nextBillCache.has(tenantId)) return nextBillCache.get(tenantId)!;
+  let out: string | null = null;
+  try {
+    const live = subs.find((s) => ['active', 'trialing', 'past_due'].includes(String(s.status)) && s.stripe_subscription_id);
+    if (live?.stripe_subscription_id) {
+      const mode = await getSubscriptionStripeMode(db, tenantId);
+      const account = live.stripe_account === 'uae'
+        ? 'uae'
+        : live.stripe_account === 'uk'
+          ? 'uk'
+          : await getTenantSubscriptionAccount(db, tenantId);
+      const stripe = getSubscriptionStripeClientForAccount(account, mode);
+      const upcoming = await stripe.invoices.retrieveUpcoming({ subscription: live.stripe_subscription_id });
+      out = formatMoney(upcoming.amount_due, upcoming.currency || live.currency || 'usd');
+    }
+  } catch (e) {
+    console.warn('[CUSTOMER-MANAGEMENT-RUN] next bill unreadable, using the list price:', tenantId, (e as Error)?.message);
+  }
+  nextBillCache.set(tenantId, out);
+  return out;
 }
 
 function planVars(sub: SubRow | null): Record<string, string> {

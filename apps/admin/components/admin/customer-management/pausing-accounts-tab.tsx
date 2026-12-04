@@ -79,6 +79,13 @@ function stateOf(p: PauseRow, now: number): { label: string; cls: string } {
   return { label: 'Ended', cls: 'text-muted-foreground' };
 }
 
+/** Same day N months later; the 31st becomes the month's last day (as the server does). */
+function addMonthsYmd(ymd: string, months: number): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
+}
+
 const STRIPE_LABEL: Record<PauseRow['stripe_status'], string> = {
   pending: 'Waiting for start',
   applied: 'Collection paused',
@@ -117,6 +124,66 @@ export function PausingAccountsTab({ canEdit }: { canEdit: boolean }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Ghulam, 4 Dec: staff book a pause of up to 6 months at the owner's request.
+  const [bookTenant, setBookTenant] = useState('');
+  const [bookStart, setBookStart] = useState('');
+  const [bookMonths, setBookMonths] = useState(3);
+  const [booking, setBooking] = useState(false);
+  const [endingId, setEndingId] = useState<string | null>(null);
+  const bookEnd = bookStart ? addMonthsYmd(bookStart, bookMonths) : '';
+
+  const callStaffPause = async (payload: Record<string, unknown>) => {
+    const { data, error } = await supabase.functions.invoke('admin-subscription-pause', { body: payload });
+    if (error) {
+      let reason = error.message;
+      try {
+        const b = await (error as { context?: { json?: () => Promise<{ error?: string }> } }).context?.json?.();
+        if (b?.error) reason = b.error;
+      } catch { /* keep the transport message */ }
+      throw new Error(reason);
+    }
+    if (data && data.success === false) throw new Error(data.error || 'Refused');
+    return data;
+  };
+
+  const bookPause = async () => {
+    if (!bookTenant || !bookStart) return;
+    setBooking(true);
+    try {
+      await callStaffPause({ action: 'book', tenantId: bookTenant, startDate: bookStart, endDate: bookEnd });
+      toast.success(`Pause booked for ${nameOfTenant(bookTenant)}: ${fmtDay(bookStart)} → ${fmtDay(bookEnd)}`);
+      setBookTenant('');
+      setBookStart('');
+      await load();
+    } catch (e) {
+      toast.error('Could not book the pause', { description: (e as Error).message });
+    } finally {
+      setBooking(false);
+    }
+  };
+
+  const endPause = async (p: PauseRow, running: boolean) => {
+    setEndingId(p.id);
+    try {
+      await callStaffPause({ action: 'end', pauseId: p.id });
+      toast.success(running ? 'Pause ended; billing is back on' : 'Pause cancelled');
+      await load();
+    } catch (e) {
+      toast.error('Could not change the pause', { description: (e as Error).message });
+    } finally {
+      setEndingId(null);
+    }
+  };
+
+  const nameOfTenant = (id: string) => {
+    const t = tenants.get(id);
+    return t ? t.company_name || t.slug : 'Deleted tenant';
+  };
+  const v2Tenants = useMemo(
+    () => [...tenants.values()].filter((t) => t.portal_experience === 'v2').sort((a, b) => (a.company_name || a.slug).localeCompare(b.company_name || b.slug)),
+    [tenants],
+  );
 
   const v2Count = useMemo(
     () => [...tenants.values()].filter((t) => t.portal_experience === 'v2').length,
@@ -181,8 +248,8 @@ export function PausingAccountsTab({ canEdit }: { canEdit: boolean }) {
         <li>The account switches back on by itself when the pause ends, so 2 months is never outstayed.</li>
         <li>Drive247 staff can book a longer pause for an account (up to 6 months) at the owner&rsquo;s request; it shows here like any other.</li>
         <li>No pause may start in the last 10 days before a bill: &ldquo;You can not pause right now, as your subscription fee has X days left.&rdquo;</li>
-        <li>The billing date never moves. Bills inside the pause are voided in Stripe (pause_collection), and the next one is on the usual day.</li>
-        <li>While paused: no charges, nothing deleted, no new rentals, vehicles or customers, and the booking site shows &ldquo;Booking on hold for N days&rdquo;.</li>
+        <li>The billing date never moves. A bill inside the pause is not charged on its day; when the pause ends, the days left in that bill's month are charged on the saved card (Ghulam, 3 Dec). The next bill is on the usual day.</li>
+        <li>While paused: no charges for the paused days, nothing deleted, no new rentals, vehicles or customers, and the booking site shows &ldquo;Booking on hold for N days&rdquo;.</li>
         <li>Not during a free trial, with an unpaid bill, or when the subscription is already set to end. One pause at a time; the tenant can cancel or end it early.</li>
       </ul>
     </LogRailCard>
@@ -223,6 +290,17 @@ export function PausingAccountsTab({ canEdit }: { canEdit: boolean }) {
                 when={
                   <>
                     <span>Booked {fmtWhen(p.created_at)}</span>
+                    {canEdit && (state.label === 'Scheduled' || state.label === 'Paused now') && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-6 px-2 text-xs"
+                        disabled={endingId === p.id}
+                        onClick={() => void endPause(p, state.label === 'Paused now')}
+                      >
+                        {endingId === p.id ? <Loader2 className="h-3 w-3 animate-spin" /> : state.label === 'Paused now' ? 'End now' : 'Cancel'}
+                      </Button>
+                    )}
                     {p.stripe_status === 'failed' ? (
                       <Badge variant="destructive" title={p.stripe_error ?? undefined}>
                         {STRIPE_LABEL.failed}
@@ -282,6 +360,71 @@ export function PausingAccountsTab({ canEdit }: { canEdit: boolean }) {
               />
             </span>
           </label>
+        </CardContent>
+      </Card>
+
+      {/* ── staff booking (Ghulam, 4 Dec) ─────────────────────────────────── */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Book a pause for a company</CardTitle>
+          <CardDescription>
+            At the owner&rsquo;s request: 1 to 6 whole months. The company&rsquo;s own rules still apply (not during a
+            free trial, with an unpaid bill or in the last 10 days before a bill). It ends by itself, and the days used
+            after it are charged.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <label className="space-y-1 text-sm">
+              <span className="block text-xs font-medium text-muted-foreground">Company</span>
+              <select
+                id="staff-pause-tenant"
+                className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                value={bookTenant}
+                disabled={!canEdit || booking}
+                onChange={(e) => setBookTenant(e.target.value)}
+              >
+                <option value="">Pick a company…</option>
+                {v2Tenants.map((t) => (
+                  <option key={t.id} value={t.id}>{t.company_name || t.slug}</option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="block text-xs font-medium text-muted-foreground">First paused day</span>
+              <input
+                id="staff-pause-start"
+                type="date"
+                className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                value={bookStart}
+                disabled={!canEdit || booking}
+                onChange={(e) => setBookStart(e.target.value)}
+              />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="block text-xs font-medium text-muted-foreground">Length</span>
+              <select
+                id="staff-pause-months"
+                className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                value={bookMonths}
+                disabled={!canEdit || booking}
+                onChange={(e) => setBookMonths(Number(e.target.value))}
+              >
+                {[1, 2, 3, 4, 5, 6].map((m) => (
+                  <option key={m} value={m}>{m} month{m === 1 ? '' : 's'}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">
+              {bookStart ? <>Paused {fmtDay(bookStart)} → back on {fmtDay(bookEnd)}</> : 'Pick a company and a first day.'}
+            </p>
+            <Button onClick={() => void bookPause()} disabled={!canEdit || booking || !bookTenant || !bookStart}>
+              {booking && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Book pause
+            </Button>
+          </div>
         </CardContent>
       </Card>
 

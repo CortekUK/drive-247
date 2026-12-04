@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Button } from "@/components/ui-v2/button";
 import type { TenantSubscriptionInvoice } from "@/hooks/use-tenant-subscription";
 import { cardBrandLabel } from "@/components/subscription/card-brand-icon";
-import { billingDocumentsOf, billingStatusOf, BILLING_STATUS_LABEL } from "@/lib/billing-documents";
+import { billPeriodOf, billingDocumentsOf, billingStatusOf, BILLING_STATUS_LABEL } from "@/lib/billing-documents";
 import { formatBillDate, formatMoney } from "@/lib/integration-billing/catalog";
 
 /**
@@ -73,7 +73,10 @@ export function ReceiptDialogV2({
   const docs = billingDocumentsOf(invoice);
   const money = (c: number) => formatMoney(c, invoice.currency);
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : money(c));
-  const period = `${formatBillDate(invoice.period_start) ?? "—"} – ${formatBillDate(invoice.period_end) ?? "—"}`;
+  const covers = billPeriodOf(invoice as Parameters<typeof billPeriodOf>[0]);
+  const period = covers.end
+    ? `${formatBillDate(covers.start) ?? "—"} – ${formatBillDate(covers.end) ?? "—"}`
+    : formatBillDate(covers.start) ?? "—";
   // feat-005 (found live 1 Dec): $50 back on a $244.30 bill was stamped "REFUNDED".
   const refundedCents = (invoice as { amount_refunded?: number | null }).amount_refunded ?? 0;
   const partlyRefunded = status === "partly_refunded";
@@ -144,7 +147,10 @@ export function ReceiptDialogV2({
                   <div className="flex items-baseline justify-between gap-4">
                     <span className="min-w-0">
                       {/* A bill raised by a plan change covers part of a month, not a month. */}
-                      {(invoice as { billing_reason?: string | null }).billing_reason === "subscription_update" ||
+                      {/* A trial ending is also billed as subscription_update, with a
+                          zero-length period: that one is a full month, not a part. */}
+                      {((invoice as { billing_reason?: string | null }).billing_reason === "subscription_update" &&
+                        invoice.period_start !== invoice.period_end) ||
                       ((d) => d > 0 && d < 25 * 86_400_000)(
                         new Date(invoice.period_end ?? 0).getTime() - new Date(invoice.period_start ?? 0).getTime(),
                       )

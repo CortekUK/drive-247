@@ -320,6 +320,11 @@ Deno.serve(async (req) => {
         if (!code) return fail("Codes use letters, numbers and single dashes, e.g. LAUNCH50");
         const parsed = parseTerms(body.terms, { campaign: true });
         if (!parsed.ok) return fail(parsed.error);
+        // Found in the admin recheck (4 Dec): a code could be created already
+        // expired. Only on create: editing an expired code (its note, say) is fine.
+        if (parsed.terms.expires_at && Date.parse(parsed.terms.expires_at) <= Date.now()) {
+          return fail("The expiry date has already passed. Pick a later date, or leave it empty.");
+        }
         const { data, error } = await supabase
           .from("platform_promo_codes")
           .insert({ code, kind: "campaign", ...parsed.terms, created_by: actor.id })

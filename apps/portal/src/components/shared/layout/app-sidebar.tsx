@@ -385,7 +385,6 @@ export function AppSidebar() {
         ...(expensesHidden
           ? []
           : [{ name: "Expenses", href: "/expenses", icon: Wallet }]),
-        { name: "Credits", href: "/credits", icon: CircleDollarSign },
       ],
     },
     {

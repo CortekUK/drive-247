@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui-v2/button";
 import { Calendar } from "@/components/ui-v2/calendar";
 import { formatBillDate } from "@/lib/integration-billing/catalog";
+import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
 import {
   addMonths,
   billsAroundPause,
@@ -123,6 +124,12 @@ function PickPause({
   onClose: () => void;
 }) {
   const { request } = useSubscriptionPauseActions();
+  // Found in the ray2 recheck (3 Dec): a company on its free trial could fill
+  // the whole form and was only refused at the end. Say so up front; the
+  // subscription-pause function refuses it too.
+  const { subscription } = useTenantSubscription();
+  const trialEnd = subscription?.trial_end ? new Date(subscription.trial_end) : null;
+  const onTrial = subscription?.status === "trialing" || (!!trialEnd && trialEnd.getTime() > Date.now());
   const [start, setStart] = useState<string | null>(null);
   const [end, setEnd] = useState<string | null>(null);
 
@@ -188,7 +195,7 @@ function PickPause({
       <Header
         eyebrow="Pause subscription"
         title="Take a break for 1 or 2 months"
-        body="Pick the day the pause starts and the day you're back. You're not charged while paused, and everything in your account is kept."
+        body="Pick the day the pause starts and the day you're back. You're not charged for the paused days, and everything in your account is kept."
       />
 
       <div className="grid gap-6 px-8 pb-6 pt-5 md:grid-cols-[auto_minmax(0,1fr)]">
@@ -236,12 +243,20 @@ function PickPause({
           {!knownBill && (
             <Notice tone="warn">Your billing date isn't known yet, so a pause can't be booked right now.</Notice>
           )}
+          {onTrial && (
+            <Notice tone="warn">
+              You can pause once your free trial has ended{trialEnd ? `, on ${formatBillDate(trialEnd.toISOString())}` : ""}.
+            </Notice>
+          )}
           {check && !check.ok && <Notice tone="warn">{check.message}</Notice>}
-          {check?.ok && bills && (
+          {check?.ok && bills && !onTrial && (
             <Notice tone="ok">
               Paused for {check.months} month{check.months === 1 ? "" : "s"}.{" "}
               {bills.skipped.length > 0
-                ? `No charge on ${bills.skipped.map((b) => formatBillDate(b.toISOString())).join(" or ")}. `
+                ? // Ghulam, 3 Dec 2026: the days used after the pause are charged when
+                  // it ends (subscription-pause.ts chargeDaysUsedAfterPause), so say
+                  // exactly that rather than "no charge".
+                  `Nothing is charged on ${bills.skipped.map((b) => formatBillDate(b.toISOString())).join(" or ")}. When you're back on ${formatBillDate(check.endsAt.toISOString())}, you pay only for the days from then until ${formatBillDate(bills.nextBill.toISOString())}. `
                 : ""}
               Your next bill is on {formatBillDate(bills.nextBill.toISOString())}, your usual billing day.
             </Notice>
@@ -261,7 +276,7 @@ function PickPause({
         <Button variant="ghost" onClick={onClose} className="h-9 rounded-xl px-4">
           Not now
         </Button>
-        <Button onClick={confirm} disabled={!check?.ok || busy || readOnly} className="h-9 rounded-xl px-5">
+        <Button onClick={confirm} disabled={!check?.ok || busy || readOnly || onTrial} className="h-9 rounded-xl px-5">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Pause subscription"}
         </Button>
       </Footer>

@@ -9,6 +9,7 @@ import { DocumentsEmptyArt } from '@/components/admin/illustrations/scenes/docum
 import { useEffect, useState, type ReactNode } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { trialAllowedOnReturn } from '@/lib/returning-trial';
 import { loadFleetCounts, describeFleet, type FleetCounts } from '@/lib/fleet-counts';
 import { toast } from '@/components/ui/sonner';
 import { cn } from '@/lib/utils';
@@ -44,7 +45,6 @@ import {
 } from '@/components/ui/dialog';
 import { useRegisterSidebarSections } from '@/components/admin/sidebar-sections';
 import { CardBrandIcon } from '@/components/ui/card-brand-icon';
-import { TenantCreditsTab } from '@/components/admin/tenant-credits-tab';
 import { TenantTimelineTab } from '@/components/admin/tenant-timeline-tab';
 import { LinkPromoPicker } from '@/components/admin/promo-codes/link-promo-picker';
 import { InvoiceStatusBadge, SubscriptionTrail } from '@/components/admin/subscription-trail';
@@ -72,7 +72,6 @@ import {
   CircleDot,
   ShieldCheck,
   ArrowRightLeft,
-  Coins,
   LayoutTemplate,
   KeyRound,
   Copy,
@@ -466,6 +465,8 @@ export default function TenantDetailsPage() {
 
   // Plans state
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
+  /** Whether this company would get a plan's free trial: yes, already subscribed, or back within 3 months (none). */
+  const [trialOnReturn, setTrialOnReturn] = useState<'yes' | 'subscribed' | 'returning'>('yes');
   const [plansLoading, setPlansLoading] = useState(false);
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
@@ -495,7 +496,6 @@ export default function TenantDetailsPage() {
   const [showModeConfirm, setShowModeConfirm] = useState(false);
   const [pendingModeChange, setPendingModeChange] = useState<{ type: 'stripe' | 'bonzah' | 'boldsign' | 'subscription_stripe'; newMode: 'test' | 'live' } | null>(null);
   const [showSubscriptionDetail, setShowSubscriptionDetail] = useState(false);
-  const [showCreditsDetail, setShowCreditsDetail] = useState(false);
   // Which Integrations tile has its detail dialog open.
   const [openIntegration, setOpenIntegration] = useState<'booking-site' | 'stripe' | 'bonzah' | 'tesla' | 'boldsign' | null>(null);
   // One-time subscription discount (Stripe coupon, duration:once → next invoice only)
@@ -663,7 +663,9 @@ export default function TenantDetailsPage() {
         toast.info('Another admin just generated a link — showing theirs.');
       } else if (data?.url) {
         setSubLinkUrl(data.url);
-        await navigator.clipboard?.writeText(data.url).catch(() => {});
+        // Not awaited: in an unfocused window the copy can wait forever and
+        // left the button stuck on "Working…" (found in the admin action tests).
+        void navigator.clipboard?.writeText(data.url).catch(() => {});
         toast.success('Link generated and copied — paste it to the client.');
       }
       await loadSubscriptionLink(tenantId);
@@ -962,6 +964,16 @@ export default function TenantDetailsPage() {
         .eq('tenant_id', tenantId)
         .in('status', ['active', 'trialing', 'past_due']);
 
+      // Whether this company would get a plan's free trial now (Ghulam, 3 Dec:
+      // only if it never subscribed, or left at least 90 days ago). Same rule as
+      // supabase/functions/_shared/returning-trial.ts, which checkout enforces.
+      const { data: pastSubs } = await supabase
+        .from('tenant_subscriptions')
+        .select('status, ended_at, canceled_at, cancel_at, updated_at, created_at')
+        .eq('tenant_id', tenantId);
+      const liveNow = (pastSubs || []).some((s: any) => ['active', 'trialing', 'past_due', 'paused'].includes(String(s.status)));
+      setTrialOnReturn(liveNow ? 'subscribed' : trialAllowedOnReturn(pastSubs || []) ? 'yes' : 'returning');
+
       const countMap: Record<string, number> = {};
       (subCounts || []).forEach((s: any) => {
         if (s.plan_id) countMap[s.plan_id] = (countMap[s.plan_id] || 0) + 1;
@@ -1230,7 +1242,15 @@ export default function TenantDetailsPage() {
       setShowPlanModal(false);
       loadPlans(tenant.id);
     } catch (error: any) {
-      toast.error(`Something went wrong while saving the plan. Please try again.`);
+      // Show the server's own reason ("The trial can be at most 90 days", say)
+      // rather than a generic line; it sits in the response body on a non-2xx.
+      let reason = '';
+      try {
+        const body = await error?.context?.json?.();
+        if (body?.error) reason = String(body.error);
+      } catch { /* no body to read */ }
+      if (!reason && error?.message && !/non-2xx/i.test(error.message)) reason = error.message;
+      toast.error(reason || `Something went wrong while saving the plan. Please try again.`);
     } finally {
       setPlanSaving(false);
     }
@@ -1610,14 +1630,7 @@ export default function TenantDetailsPage() {
         onOpen={() => setOpenIntegration('booking-site')}
       />
     ),
-    <IntegrationTile
-      key="credits"
-      logo={<Coins size={64} className="text-amber-500" />}
-      name="Credits"
-      description="Verification credit wallet and transaction history."
-      status={<IntegrationStatus tone="neutral" label="Balance" />}
-      onOpen={() => setShowCreditsDetail(true)}
-    />,
+    // Credits tile removed (Ghulam, 4 Dec): credits are gone everywhere.
     <IntegrationTile
       key="stripe"
       logo={<IntegrationLogo src={brandLogo('stripe.com')} alt="Stripe" />}
@@ -2258,6 +2271,10 @@ export default function TenantDetailsPage() {
                       subscribed. Its state (live, expired) is in the tooltip
                       and the link panel above. */}
                   {(() => {
+                    // Ghulam, 4 Dec: hidden while the company already has a live
+                    // subscription; a link is for a company that has none (or
+                    // whose subscription has ended).
+                    if (['active', 'trialing', 'past_due', 'paused'].includes(String(subscription?.status ?? ''))) return null;
                     const label = subLinkBusy
                       ? 'Working…'
                       : subLinkLive
@@ -2751,7 +2768,11 @@ export default function TenantDetailsPage() {
                             {plan.interval}
                             {plan.billing_model === 'upfront_monthly'
                               ? <Badge variant="secondary" className="ml-2 text-[10px]">upfront · 1st charge +1mo</Badge>
-                              : plan.trial_days > 0 && <Badge variant="default" className="ml-2 text-[10px]">{plan.trial_days}d trial</Badge>}
+                              : plan.trial_days > 0 && (trialOnReturn === 'yes'
+                                ? <Badge variant="default" className="ml-2 text-[10px]">{plan.trial_days}d trial</Badge>
+                                : trialOnReturn === 'subscribed'
+                                  ? <Badge variant="outline" className="ml-2 text-[10px] normal-case" title={`New companies get ${plan.trial_days} days free; this one is already subscribed`}>{plan.trial_days}d trial · new companies</Badge>
+                                  : <Badge variant="outline" className="ml-2 text-[10px] normal-case" title="This company left less than 3 months ago, so it pays from day one">No trial · back within 3 months</Badge>)}
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-1.5">
@@ -2891,19 +2912,6 @@ export default function TenantDetailsPage() {
                 </div>
               </>
             )}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Credits Detail Dialog */}
-      <Dialog open={showCreditsDetail} onOpenChange={setShowCreditsDetail}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Credits Management</DialogTitle>
-            <DialogDescription>View balances, adjust credits, and transaction history for {tenant.company_name}</DialogDescription>
-          </DialogHeader>
-          <div className="min-w-0 pt-2">
-            <TenantCreditsTab tenantId={params.id as string} />
           </div>
         </DialogContent>
       </Dialog>
