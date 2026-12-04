@@ -12,6 +12,7 @@
 // fail the caller: every function returns, logs, and never throws.
 // =============================================================================
 import { sendResendEmail, getTenantAdminEmail } from "./resend-service.ts";
+import { readTenantOnV2ById } from "./lean-tenants.ts";
 import { renderDrive247Email, escapeHtml, DRIVE247_SENDER, SUPPORT_EMAIL } from "./drive247-email.ts";
 
 const DEFAULT_GRACE_DAYS = 7;
@@ -64,9 +65,14 @@ export async function sendCardFailedEmail(supabase: any, tenantId: string, invoi
     const stopsAt = day((Number(anchor) + grace * 86_400));
     const last = !invoice.next_payment_attempt;
     const firm = attempt >= 3;
+    // The lock at the last failed try is for v2 companies only (Ghulam, 4 Dec).
+    // A v1 company keeps the grace window, and the email it always had.
+    const onHold = last && (await readTenantOnV2ById(supabase, tenantId));
 
-    const subject = last
+    const subject = onHold
       ? `Subscription payment failed: your Drive247 portal and booking site are on hold until ${amount} is paid`
+      : last
+        ? `Action needed: your Drive247 payment of ${amount} failed — access stops ${stopsAt}`
       : firm
         ? `Reminder: your Drive247 payment of ${amount} is still unpaid`
         : `Your Drive247 payment of ${amount} didn't go through`;
@@ -75,7 +81,9 @@ export async function sendCardFailedEmail(supabase: any, tenantId: string, invoi
           `We tried your card for the last time and the payment of <strong>${escapeHtml(amount)}</strong> for ${escapeHtml(company)} still didn't go through.`,
           // Ghulam, 3 Dec 2026: after the last try, the portal and the booking
           // site are on hold at once until all dues are paid.
-          `Your Drive247 portal and your booking site are now on hold until it is paid. Pay it and both come back straight away.`,
+          onHold
+            ? `Your Drive247 portal and your booking site are now on hold until it is paid. Pay it and both come back straight away.`
+            : `Unless it is paid, access to your Drive247 portal stops on <strong>${escapeHtml(stopsAt)}</strong>. Your booking site keeps working for your renters.`,
         ]
       : firm
         ? [
@@ -88,14 +96,16 @@ export async function sendCardFailedEmail(supabase: any, tenantId: string, invoi
           ];
 
     const html = renderDrive247Email({
-      preheader: last ? `Pay ${amount} and your portal and booking site come back straight away.` : `Pay ${amount} or update your card before ${stopsAt}.`,
+      preheader: onHold
+        ? `Pay ${amount} and your portal and booking site come back straight away.`
+        : last ? `Access stops ${stopsAt} unless the payment is made.` : `Pay ${amount} or update your card before ${stopsAt}.`,
       eyebrow: last ? "Final reminder" : firm ? "Reminder" : "Payment failed",
-      title: last ? "Subscription payment failed" : "Your payment didn't go through",
+      title: onHold ? "Subscription payment failed" : last ? "Your payment is still unpaid" : "Your payment didn't go through",
       intro,
       details: { rows: [
         { label: "Amount", value: escapeHtml(amount) },
         { label: "Attempt", value: String(attempt) },
-        last ? { label: "Status", value: "On hold until paid" } : { label: "Pay before", value: escapeHtml(stopsAt) },
+        onHold ? { label: "Status", value: "On hold until paid" } : { label: "Pay before", value: escapeHtml(stopsAt) },
       ] },
       cta: { label: "Pay now", href: payLink },
       secondaryCta: { label: "Update card", href: portalUrl },

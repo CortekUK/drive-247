@@ -12,6 +12,7 @@
 // `resumes_at`. The billing anchor never moves — a tenant billed on the 20th
 // is billed on the 20th again after the pause (Rule 4).
 
+import { readTenantOnV2ById } from "./lean-tenants.ts";
 import {
   getSubscriptionStripeMode,
   getTenantSubscriptionAccount,
@@ -223,6 +224,9 @@ export async function chargeDaysUsedAfterPause(
   resumeAt: Date,
 ): Promise<string> {
   if (!sub.stripe_subscription_id) return "no subscription";
+  // v2 companies only (Ghulam, 4 Dec 2026): a v1 company's pause ends as it
+  // always did, with nothing charged for the days after it.
+  if (!(await readTenantOnV2ById(db, tenantId))) return "v1 company: not charged";
   const stripe = await stripeFor(db, tenantId, sub);
   const subscription = await stripe.subscriptions.retrieve(sub.stripe_subscription_id);
   const customer = typeof subscription.customer === "string" ? subscription.customer : subscription.customer?.id;

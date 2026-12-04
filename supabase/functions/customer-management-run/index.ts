@@ -60,6 +60,7 @@
 // nothing — it fails closed.
 
 import { renewalStepsFor } from "../_shared/renewal-steps.ts";
+import { readTenantOnV2ById } from "../_shared/lean-tenants.ts";
 import {
   getSubscriptionStripeMode,
   getTenantSubscriptionAccount,
@@ -1135,6 +1136,11 @@ async function nextBillAmount(db: any, tenantId: string, subs: SubRow[]): Promis
   if (nextBillCache.has(tenantId)) return nextBillCache.get(tenantId)!;
   let out: string | null = null;
   try {
+    // v2 companies only (Ghulam, 4 Dec): a v1 company's reminder keeps the list price.
+    if (!(await readTenantOnV2ById(db, tenantId))) {
+      nextBillCache.set(tenantId, null);
+      return null;
+    }
     const live = subs.find((s) => ['active', 'trialing', 'past_due'].includes(String(s.status)) && s.stripe_subscription_id);
     if (live?.stripe_subscription_id) {
       const mode = await getSubscriptionStripeMode(db, tenantId);

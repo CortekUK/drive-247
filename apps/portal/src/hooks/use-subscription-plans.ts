@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/stores/auth-store";
 import { trialAllowedOnReturn } from "@/lib/returning-trial";
+import { usePortalOnV2 } from "@/lib/v2-context";
 
 export interface SubscriptionPlan {
   id: string;
@@ -25,6 +26,7 @@ export interface SubscriptionPlan {
 
 export const useSubscriptionPlans = () => {
   const { tenant } = useTenant();
+  const onV2 = usePortalOnV2();
   // The session is part of this query's identity, not just its permission.
   //
   // THE BUG THIS FIXES: TenantProvider mounts above AuthInitializer and `tenants`
@@ -43,7 +45,7 @@ export const useSubscriptionPlans = () => {
     // user id in the key so a result fetched as one identity can never be served
     // to another (also covers sign-out -> sign-in as a different account).
     // Appended last, so existing prefix-based invalidations still match.
-    queryKey: ["subscription-plans", tenant?.id, user?.id ?? "anon"],
+    queryKey: ["subscription-plans", tenant?.id, user?.id ?? "anon", onV2],
     queryFn: async () => {
       // Second line of defence, because `session` in the store is a snapshot and
       // the client is the thing that actually signs the request. If GoTrue's
@@ -68,6 +70,8 @@ export const useSubscriptionPlans = () => {
       if (error) throw error;
       // Ghulam, 3 Dec: a company that comes back within three months gets no
       // free trial (the server enforces it; this keeps the cards from promising one).
+      // v2 companies only (Ghulam, 4 Dec): a v1 company keeps the plan's trial.
+      if (!onV2) return (data || []) as SubscriptionPlan[];
       const { data: past } = await (supabase as any)
         .from("tenant_subscriptions")
         .select("status, ended_at, canceled_at, cancel_at, updated_at, created_at")

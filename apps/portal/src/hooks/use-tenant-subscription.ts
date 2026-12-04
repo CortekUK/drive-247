@@ -6,6 +6,7 @@ import { useAuth } from "@/stores/auth-store";
 import { useSubscriptionGraceDays } from "@/hooks/use-subscription-grace-days";
 import { useBillingScenarioOverride } from "@/hooks/use-billing-scenario";
 import { toast } from "sonner";
+import { usePortalOnV2 } from "@/lib/v2-context";
 
 export interface TenantSubscription {
   id: string;
@@ -94,6 +95,7 @@ export function invoiceDateOf(i: {
 
 export function useTenantSubscription() {
   const { tenant } = useTenant();
+  const onV2 = usePortalOnV2();
   const queryClient = useQueryClient();
   // See the long note in use-subscription-plans.ts. `tenant` resolves before
   // anyone is signed in (TenantProvider sits above AuthInitializer and `tenants`
@@ -435,6 +437,7 @@ export function useTenantSubscription() {
    * next attempt on an invoice it has already tried.
    */
   const retriesExhausted =
+    onV2 && // v2 companies only (Ghulam, 4 Dec): v1 keeps the grace window
     isPastDue &&
     !!openInvoice &&
     Number(openInvoice.attempt_count ?? 0) >= 1 &&

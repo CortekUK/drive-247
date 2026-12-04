@@ -972,7 +972,10 @@ export default function TenantDetailsPage() {
         .select('status, ended_at, canceled_at, cancel_at, updated_at, created_at')
         .eq('tenant_id', tenantId);
       const liveNow = (pastSubs || []).some((s: any) => ['active', 'trialing', 'past_due', 'paused'].includes(String(s.status)));
-      setTrialOnReturn(liveNow ? 'subscribed' : trialAllowedOnReturn(pastSubs || []) ? 'yes' : 'returning');
+      // The 90-day rule is for v2 companies only (Ghulam, 4 Dec); a v1 company keeps the plan's trial.
+      const { data: expRow } = await supabase.from('tenants').select('portal_experience').eq('id', tenantId).maybeSingle();
+      const returningRule = (expRow as any)?.portal_experience === 'v2';
+      setTrialOnReturn(liveNow ? 'subscribed' : !returningRule || trialAllowedOnReturn(pastSubs || []) ? 'yes' : 'returning');
 
       const countMap: Record<string, number> = {};
       (subCounts || []).forEach((s: any) => {

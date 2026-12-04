@@ -9,6 +9,8 @@
 // Mirrored in apps/portal/src/lib/returning-trial.ts (the portal cannot import
 // Deno source); keep the two the same.
 
+import { readTenantOnV2ById } from "./lean-tenants.ts";
+
 export const RETURN_TRIAL_GAP_DAYS = 90;
 const DAY_MS = 86_400_000;
 
@@ -43,6 +45,9 @@ export function trialAllowedOnReturn(rows: readonly PastSubscription[], now: Dat
 /** The same answer, read from the database. A read error never grants a trial it should not. */
 // deno-lint-ignore no-explicit-any
 export async function returningTrialAllowed(supabase: any, tenantId: string, now: Date = new Date()): Promise<boolean> {
+  // v2 companies only (Ghulam, 4 Dec 2026): a v1 company keeps the plan's trial
+  // as before.
+  if (!(await readTenantOnV2ById(supabase, tenantId))) return true;
   const { data, error } = await supabase
     .from("tenant_subscriptions")
     .select("status, ended_at, canceled_at, cancel_at, updated_at, created_at")

@@ -7,6 +7,10 @@
 -- site asks only this: is the company locked for unpaid dues, yes or no. No
 -- amounts, ids or links leave the database.
 --
+-- v2 companies only (Ghulam, 4 Dec 2026): a company still on v1
+-- (tenants.portal_experience is not 'v2') is never locked by this; its booking
+-- site keeps working as before.
+--
 -- Never locked while a super admin has set the company to "Soft subscription
 -- block" (tenants.subscription_gate_disabled). Otherwise:
 -- Locked when the company has no active or trialing subscription AND it has an
@@ -38,7 +42,8 @@ as $$
   )
   -- A super admin's "Soft subscription block" (tenants.subscription_gate_disabled)
   -- keeps this company unlocked everywhere, the same as its portal and the server gate.
-  select not coalesce((select subscription_gate_disabled from tenants where id = p_tenant_id), false)
+  select coalesce((select portal_experience::text from tenants where id = p_tenant_id), 'v1') = 'v2'
+     and not coalesce((select subscription_gate_disabled from tenants where id = p_tenant_id), false)
      and exists (select 1 from latest where status = 'past_due' or status in ('canceled', 'unpaid', 'incomplete_expired'))
      and not exists (
        select 1 from tenant_subscriptions
