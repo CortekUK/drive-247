@@ -1,31 +1,38 @@
 /**
- * Sign in with Apple: is it switched on?
+ * Sign in with Apple and Google: which ones are switched on?
  *
  * Asked of Supabase itself (`/auth/v1/settings`, public with the anon key)
- * rather than read from a build-time switch: the button can only work once the
- * Apple provider is configured on the Supabase project, and this answers
- * exactly that. So the button appears by itself the moment Apple is turned on,
+ * rather than read from a build-time switch: a button can only work once its
+ * provider is configured on the Supabase project, and this answers exactly
+ * that. So a button appears by itself the moment its provider is turned on,
  * and disappears again if it is turned off. Off on any failure: no button is
  * better than one that answers with an error.
  */
 
-let inflight: Promise<boolean> | null = null;
+export type OauthProvidersOn = { google: boolean; apple: boolean };
 
-export function appleSignInEnabledInBrowser(): Promise<boolean> {
+const NONE: OauthProvidersOn = { google: false, apple: false };
+let inflight: Promise<OauthProvidersOn> | null = null;
+
+export function oauthProvidersInBrowser(): Promise<OauthProvidersOn> {
   if (!inflight) {
     inflight = (async () => {
       const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
       const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (!url || !anon) return false;
+      if (!url || !anon) return NONE;
       try {
         const res = await fetch(`${url.replace(/\/+$/, "")}/auth/v1/settings`, { headers: { apikey: anon } });
-        if (!res.ok) return false;
+        if (!res.ok) return NONE;
         const settings = (await res.json()) as { external?: Record<string, unknown> };
-        return settings.external?.apple === true;
+        return { google: settings.external?.google === true, apple: settings.external?.apple === true };
       } catch {
-        return false;
+        return NONE;
       }
     })();
   }
   return inflight;
+}
+
+export async function appleSignInEnabledInBrowser(): Promise<boolean> {
+  return (await oauthProvidersInBrowser()).apple;
 }

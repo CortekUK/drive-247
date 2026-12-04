@@ -23,7 +23,7 @@ import { captureSignup, captureStepCompleted, captureStepViewed, identifyAccount
 import { inAppBrowser, saveLead } from "@/lib/signup-lead";
 import { handoffLink } from "@/lib/open-in-browser";
 import { readFbclid, readMetaSignals, readUtm, trackRegistration, trackStartTrial, trackTrialNoCard } from "@/lib/meta-tracking";
-import { appleSignInEnabledInBrowser } from "@/lib/apple-sign-in";
+import { oauthProvidersInBrowser } from "@/lib/apple-sign-in";
 import { cardSkipEnabledInBrowser, isCardSkipRequested, markCardSkipRequested } from "@/lib/card-skip";
 import {
   isHeardAbout,
@@ -370,12 +370,10 @@ interface OnboardingShellValue {
   /**
    * Whether "Continue with Google" is offered.
    *
-   * Read from `NEXT_PUBLIC_SIGNUP_GOOGLE_ENABLED` at module scope and OFF unless
-   * it is exactly "true". Two things have to be true on the server before the
-   * button can work — a Google provider configured on the Supabase project, and
-   * `signup-begin-oauth` deployed — and neither is visible from the browser, so
-   * the switch is explicit rather than inferred. A sign-in button that answers
-   * with a Supabase 400 is worse than no button.
+   * On when `NEXT_PUBLIC_SIGNUP_GOOGLE_ENABLED` is exactly "true", or when
+   * Supabase's `/auth/v1/settings` reports the Google provider on, the same
+   * check Apple uses (lib/apple-sign-in.ts). `signup-begin-oauth` is deployed on
+   * both projects, so a configured provider is enough for the button to work.
    */
   googleEnabled: boolean;
   /** Whether "Continue with Apple" is offered (Apple switched on in Supabase; lib/apple-sign-in.ts). */
@@ -3109,12 +3107,16 @@ export function OnboardingProvider({
    * the build screen shows the error and the card step is one tap away.
    */
   const [cardSkipEnabled, setCardSkipEnabled] = useState(false);
-  // "Continue with Apple" appears once Apple is switched on in Supabase.
+  // "Continue with Apple" / "Continue with Google" appear once that provider
+  // is switched on in Supabase (Google also stays on where the Vercel switch says so).
   const [appleEnabled, setAppleEnabled] = useState(false);
+  const [googleOn, setGoogleOn] = useState(GOOGLE_ENABLED);
   useEffect(() => {
     let live = true;
-    void appleSignInEnabledInBrowser().then((on) => {
-      if (live) setAppleEnabled(on);
+    void oauthProvidersInBrowser().then((on) => {
+      if (!live) return;
+      setAppleEnabled(on.apple);
+      if (on.google) setGoogleOn(true);
     });
     return () => {
       live = false;
@@ -3391,7 +3393,7 @@ export function OnboardingProvider({
       planSwitchBlocked,
       plans,
       accountMode,
-      googleEnabled: GOOGLE_ENABLED && !inApp,
+      googleEnabled: googleOn && !inApp,
       appleEnabled: appleEnabled && !inApp,
       inAppBrowser: inApp,
       makeBrowserHandoffLink,
@@ -3413,6 +3415,7 @@ export function OnboardingProvider({
       accountMode,
       inApp,
       appleEnabled,
+      googleOn,
       verifySentAt,
       changePlan,
       chooseFleetSize,
