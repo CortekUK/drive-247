@@ -11,6 +11,7 @@ import {
 import { discountedPrice, type PromoOffer } from "@/lib/promo-offer";
 import { campaignCardSmallPrint } from "@/lib/campaign";
 import { cn } from "@/lib/utils";
+import { trialLine } from "@/lib/card-skip";
 import "./plan-cards.css";
 
 /** "$79", "$79.20". */
@@ -37,6 +38,8 @@ interface PlanCardProps {
   compact?: boolean;
   /** Off when the section states one shared trial above the cards. */
   showTrial?: boolean;
+  /** "Skip for now" is on: the trial line says no card is needed. */
+  cardSkip?: boolean;
 }
 
 /**
@@ -51,7 +54,7 @@ interface PlanCardProps {
  * Must be rendered inside <OnboardingProvider> (supplied by PricingSection)
  * UNLESS `onSelect` is given, in which case the provider is never consulted.
  */
-export function PlanCard({ plan, onSelect, offer, tone = "lilac", showTrial = true, compact = false }: PlanCardProps) {
+export function PlanCard({ plan, onSelect, offer, tone = "lilac", showTrial = true, compact = false, cardSkip = false }: PlanCardProps) {
   // `open()` never throws and never rejects — every failure mode (missing Stripe
   // config, missing Supabase env, a dead network) surfaces as a banner inside the
   // dialog itself, per the onboarding spec. The card therefore has no error
@@ -103,7 +106,7 @@ export function PlanCard({ plan, onSelect, offer, tone = "lilac", showTrial = tr
         )}
         {/* Said once above the grid when every plan has the same trial. */}
         {showTrial && trialDays > 0 && (
-          <p className="pc-note">{trialDays}-day free trial · card required, cancel anytime</p>
+          <p className="pc-note" data-testid="plan-trial-note">{trialLine(trialDays, cardSkip, "card")}</p>
         )}
       </div>
 

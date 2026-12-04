@@ -57,3 +57,16 @@ export function markCardSkipRequested(): void {
 export function isCardSkipRequested(): boolean {
   return skipRequested;
 }
+
+/**
+ * Go-live checks, 4 Dec (item 3): the pricing section's trial line follows the
+ * switch. On: "14-day free trial. No card needed to start." everywhere. Off:
+ * each spot keeps the words it had.
+ */
+export type TrialLineSpot = "card" | "breakdown" | "shared";
+export function trialLine(days: number, cardSkip: boolean, spot: TrialLineSpot): string {
+  if (cardSkip) return `${days}-day free trial. No card needed to start.`;
+  if (spot === "card") return `${days}-day free trial · card required, cancel anytime`;
+  if (spot === "breakdown") return `${days}-day free trial, card required`;
+  return `${days}-day free trial on every plan. Card required, cancel anytime.`;
+}

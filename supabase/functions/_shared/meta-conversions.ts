@@ -64,6 +64,26 @@ export function registrationEventId(userId: string): string {
   return `${userId}_signup`;
 }
 
+/** The production Supabase project. Every other project (staging, local) is a test environment. */
+const LIVE_PROJECT_REF = "hviqoaokxvlancmftwuo";
+/** The live landing site. ray1/ray2/ray3, staging and previews are test sites. */
+const LIVE_SITE_HOSTS = new Set(["drive-247.com", "www.drive-247.com"]);
+
+/**
+ * Go-live checks item 4: only the live site on the production project feeds the
+ * live dataset. A test environment's events are sent with the test code (they
+ * show under Test events and are not counted), or not at all when no code is set.
+ */
+export function isLiveMetaSource(supabaseUrl: string, sourceUrl: string | null): boolean {
+  if (!supabaseUrl.includes(LIVE_PROJECT_REF)) return false;
+  if (!sourceUrl) return true; // the production project serves the live site only
+  try {
+    return LIVE_SITE_HOSTS.has(new URL(sourceUrl).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 /** True while a test code is set: events go to Meta's "Test events" tab. */
 export function metaTestCode(): string | null {
   return Deno.env.get("META_CAPI_TEST_EVENT_CODE")?.trim() || null;
@@ -206,6 +226,13 @@ async function sendEvent(
 
     const payload: Record<string, unknown> = { data: [event] };
     const testCode = metaTestCode();
+    // The signup page the browser reported, never the referer: a card added
+    // later is sent from the portal, whose address says nothing about the site.
+    const signupPage = cleanUrl(input.signals?.sourceUrl) ?? null;
+    if (!isLiveMetaSource(Deno.env.get("SUPABASE_URL") ?? "", signupPage) && !testCode) {
+      console.log(`${LOG} ${eventName} for ${eventId} not sent: test environment (${signupPage ?? "no page"}) and META_CAPI_TEST_EVENT_CODE is not set`);
+      return false;
+    }
     if (testCode) payload.test_event_code = testCode;
 
     const controller = new AbortController();

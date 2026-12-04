@@ -10,6 +10,7 @@ import type { EnterpriseCard as EnterpriseCardData } from "@/lib/enterprise-card
 import { discountedPrice, type PromoOffer } from "@/lib/promo-offer";
 import { campaignCardSmallPrint } from "@/lib/campaign";
 import { DepotArt, DrivewayArt, HeadquartersArt, LotArt } from "./plan-art";
+import { trialLine } from "@/lib/card-skip";
 import "./pricing-breakdown.css";
 
 /*
@@ -134,12 +135,15 @@ export function PricingBreakdown({
   offer = null,
   onSelect,
   showTrial = true,
+  cardSkip = false,
 }: {
   plans: readonly SignupPlan[];
   enterprise?: EnterpriseCardData | null;
   offer?: PromoOffer | null;
   onSelect?(planId: SignupPlanId): void;
   showTrial?: boolean;
+  /** "Skip for now" is on: the trial line says no card is needed. */
+  cardSkip?: boolean;
 }) {
   const [hot, setHot] = useState<number | null>(null);
   // `open()` never throws: every failure shows inside the signup dialog itself.
@@ -226,7 +230,7 @@ export function PricingBreakdown({
                   </p>
                 )}
                 {/* Said once above the cards when every plan has the same trial. */}
-                {showTrial && trialDays > 0 && <p className="pb-note">{trialDays}-day free trial, card required</p>}
+                {showTrial && trialDays > 0 && <p className="pb-note" data-testid="plan-trial-note">{trialLine(trialDays, cardSkip, "breakdown")}</p>}
                 <Button
                   size="lg"
                   onClick={() => press(p.id)}

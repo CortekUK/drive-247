@@ -30,6 +30,7 @@ import { fetchCurrentOffer, isProductionHost, parseOfferNow } from "@/lib/campai
 import { YourSite } from "@/components/sections/your-site";
 import { DemoIntro } from "@/components/sections/demo-intro";
 import { PricingSection } from "@/components/sections/pricing";
+import { fetchCardSkipEnabled } from "@/lib/card-skip";
 import { ReferralBanner } from "@/components/sections/referral-banner";
 import { fetchSignupPlans } from "@/lib/plans-server";
 import { fetchEnterpriseCard } from "@/lib/enterprise-card-server";
@@ -111,11 +112,13 @@ export default async function Home({
       ? await lookupPromoOffer(ref)
       : null;
 
-  const [catalogue, testimonials, enterprise, operators] = await Promise.all([
+  const [catalogue, testimonials, enterprise, operators, cardSkip] = await Promise.all([
     fetchSignupPlans(),
     fetchTestimonials(),
     fetchEnterpriseCard(),
     fetchOperatorMap(),
+    // Go-live checks item 3: the pricing's trial line follows the "Skip for now" switch.
+    fetchCardSkipEnabled(),
   ]);
   // `null` = every plan is switched off, so no pricing section at all.
   const plans = catalogue.length > 0 ? catalogue : null;
@@ -255,7 +258,7 @@ export default async function Home({
         <StoriesSection />
         {/* Getting started, one part of the page: the main heading, then the Launch cards (no heading) and Pricing, left-aligned */}
         <LaunchSection />
-        {plans && <PricingSection plans={plans} offer={offer} enterprise={enterprise} detailed />}
+        {plans && <PricingSection plans={plans} offer={offer} enterprise={enterprise} detailed cardSkip={cardSkip} />}
         {/* Not sure yet? Book a demo */}
         <BookDemoSection />
         {/* The blog, for anyone who wants to read before deciding; the footer follows */}
