@@ -26,7 +26,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useSubscriptionPause } from "@/hooks/use-subscription-pause";
 import { useCancellationRequest } from "@/hooks/use-cancellation-request";
-import { billsAroundPause } from "@/lib/subscription-pause";
+import { billAtAroundPause } from "@/lib/subscription-pause";
 
 /**
  * The top of v2 Billing: ONE big number — what the operator pays each month:
@@ -230,19 +230,15 @@ export function SubscriptionSummaryV2({
   // A bill that falls inside a pause is skipped (Stripe voids it), so the next
   // real one is the first on the usual billing day after the pause.
   const billAt = invoice?.date ?? nextBillAt;
-  const billInPause =
-    !!pause && !!billAt &&
-    new Date(billAt).getTime() >= new Date(pause.starts_at).getTime() &&
-    new Date(billAt).getTime() < new Date(pause.ends_at).getTime();
-  const upcomingAt = billInPause
-    ? billsAroundPause(new Date(billAt!), interval, new Date(pause!.starts_at), new Date(pause!.ends_at)).nextBill.toISOString()
-    : billAt;
+  const upcomingAt = billAtAroundPause(billAt, interval, pause).date;
   // feat-005 D9: with a downgrade booked for the next bill, that bill is the
   // lower plan with the same discounts (worked out the same way as the price).
-  const nextTotal =
-    scheduledPlan && !invoice
-      ? buildPriceTrail(scheduledPlan.amountCents, trailReferrals, trailIntegrations, retention).todayCents
-      : total;
+  // Stripe's preview does not show a booked switch (it still priced Growth at
+  // $144.27 for Ref Test on 5 Dec, not Starter's $81.27), so a booked downgrade
+  // always wins over the preview.
+  const nextTotal = scheduledPlan
+    ? buildPriceTrail(scheduledPlan.amountCents, trailReferrals, trailIntegrations, retention).todayCents
+    : total;
   // feat-005 D9: undo a booked downgrade.
   const queryClient = useQueryClient();
   const { tenant: keepTenant } = useTenant();
