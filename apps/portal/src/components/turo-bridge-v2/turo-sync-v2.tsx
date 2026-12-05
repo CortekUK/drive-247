@@ -382,7 +382,7 @@ export function TuroSyncV2({ resolving = false }: { resolving?: boolean }) {
                             {(r as { state_reason?: string | null }).state_reason}
                           </span>
                         )}
-                        {(r as { promoted_rental_id?: string | null }).promoted_rental_id && (st.label === "Imported" || st.label === "Gone from Turo") && (
+                        {(r as { promoted_rental_id?: string | null }).promoted_rental_id && (st.label === "Imported" || st.label === "Gone from Turo" || st.label === "Needs a look") && (
                           <Link
                             href={`/rentals/${(r as { promoted_rental_id?: string | null }).promoted_rental_id}`}
                             onClick={(e) => e.stopPropagation()}
@@ -393,7 +393,9 @@ export function TuroSyncV2({ resolving = false }: { resolving?: boolean }) {
                         )}
                         {(st.label === "Ready to import" || st.label === "Needs a car" || st.label === "Needs a look" || st.label === "Finished") &&
                           (r as { sync_state?: string }).sync_state !== "promoted" &&
-                          (r as { sync_state?: string }).sync_state !== "cancellation_candidate" && (
+                          (r as { sync_state?: string }).sync_state !== "cancellation_candidate" &&
+                          // An imported trip Turo moved or re-dated onto a clash is fixed on its rental, not skipped.
+                          !(r as { promoted_rental_id?: string | null }).promoted_rental_id && (
                             <button
                               type="button"
                               disabled={setChoice.isPending}

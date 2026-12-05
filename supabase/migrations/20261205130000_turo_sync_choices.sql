@@ -67,8 +67,10 @@ BEGIN
 
   -- ---- 1. a switched-off car: set the trip aside ---------------------------
   -- Only trips still waiting (pending_match / staged / conflict). Imported and
-  -- cancellation rows are never touched here.
-  IF v_tid IS NOT NULL AND NEW.sync_state IN ('pending_match', 'staged', 'conflict') THEN
+  -- cancellation rows are never touched here, nor a trip that already has a
+  -- rental and is only flagged "Needs a look" (Turo moved it or re-dated it).
+  IF v_tid IS NOT NULL AND NEW.sync_state IN ('pending_match', 'staged', 'conflict')
+     AND NEW.promoted_rental_id IS NULL THEN
     SELECT e.excluded_by INTO v_excl_by
       FROM public.turo_sync_car_exclusions e
      WHERE e.tenant_id = NEW.tenant_id

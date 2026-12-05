@@ -1433,6 +1433,12 @@ Deno.serve(async (req) => {
      observed_complete is false and reconcile concludes nothing from a clean,
      complete read. */
   let touchedUnchanged = 0;
+  /* Unchanged ids that matched NO row. Sent back as unknown_unchanged_ids so
+     the extension forgets those digests and sends the full record next time.
+     Without it a row removed on the server was never re-sent until the
+     operator signed out of the extension (seen in ray1 testing, 5 Dec 2026). */
+  const matchedUnchanged = new Set<string>();
+  let touchFailed = false;
   if (stillPresent.length > 0) {
     for (let i = 0; i < stillPresent.length; i += 200) {
       const { data: bumped, error: touchErr } = await supabase
@@ -1442,6 +1448,7 @@ Deno.serve(async (req) => {
         .in("reservation_id", stillPresent.slice(i, i + 200))
         .select("id, reservation_id");
       if (touchErr) {
+        touchFailed = true;
         /* NOT FATAL, and deliberately not silent. A missed touch means a live
            booking looks absent to the next reconcile, which is the direction
            that HOLDS a block rather than releases one — reconcile needs a
@@ -1451,6 +1458,7 @@ Deno.serve(async (req) => {
       } else {
         touched += (bumped ?? []).length;
         touchedUnchanged += (bumped ?? []).filter((b) => !seenIds.has(b.reservation_id as string)).length;
+        for (const b of bumped ?? []) matchedUnchanged.add(b.reservation_id as string);
       }
     }
     if (touched < stillPresent.length) {
@@ -1606,6 +1614,9 @@ Deno.serve(async (req) => {
     results,
     supersessions: supersessionResults,
     rental_resync: resyncNote,
+    // Only ids we are sure about: a failed touch leaves matchedUnchanged short,
+    // so nothing is reported when any chunk errored (see touchFailed).
+    unknown_unchanged_ids: touchFailed ? [] : stillPresent.filter((id) => !matchedUnchanged.has(id) && !seenIds.has(id)),
     run: finishedJob
       ? {
           state: finishedJob.state,

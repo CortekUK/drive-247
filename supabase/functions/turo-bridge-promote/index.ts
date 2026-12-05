@@ -87,6 +87,9 @@ const MAX_ROWS = 1000;
 const MAX_RENTAL_NUMBER_RETRIES = 5;
 /** Revert: how long after a rental's own insert an updated_at still counts as the insert. */
 const EDITED_GRACE_MS = 60_000;
+/** state_reason prefixes the resync writes, so it can clear its own flags. */
+const MOVED_MARK = "Turo moved this trip to another car";
+const CLASH_MARK = "Turo changed this trip's dates";
 
 /** Tables that prove a rental has been operated on since it was imported. */
 const ACTIVITY_TABLES = [
@@ -222,6 +225,7 @@ type Staged = {
   starts_at: string | null; ends_at: string | null; total_amount: number | null;
   currency: string | null; hold_until: string | null; matched_vehicle_id: string | null;
   vehicle_map_id: string | null; promoted_rental_id: string | null;
+  state_reason?: string | null;
 };
 
 type Verdict = {
@@ -456,7 +460,7 @@ Deno.serve(async (req) => {
     .select(
       "id, reservation_id, source, status, sync_state, presence_state, guest_name, vehicle_label, " +
       "vehicle_plate, turo_vehicle_id, turo_guest_id, turo_status, starts_at, ends_at, total_amount, " +
-      "currency, hold_until, matched_vehicle_id, vehicle_map_id, promoted_rental_id",
+      "currency, hold_until, matched_vehicle_id, vehicle_map_id, promoted_rental_id, state_reason",
     )
     .eq("tenant_id", tenantId)
     .order("starts_at", { ascending: true })
@@ -557,6 +561,7 @@ Deno.serve(async (req) => {
 
   // ---- build the plan ----------------------------------------------------
   const verdicts: Verdict[] = [];
+  const clashRowIds: string[] = [];
 
   for (const row of staged) {
     const v: Verdict = {
@@ -679,6 +684,73 @@ Deno.serve(async (req) => {
     v.rental_status = rentalStatusFor(row, Date.now());
     v.will_create = ["rental", ...(row.guest_name ? ["placeholder guest"] : [])];
     verdicts.push(v);
+  }
+
+  // ---- CLASHES, FOUND BEFORE IMPORT (5 Dec 2026) -------------------------
+  // The review screen used to count a trip as ready, then Import found the
+  // clash in the database ("4 to import", 2 imported). The same rule as
+  // check_rental_overlap is applied here: another live rental on the car whose
+  // date+time window overlaps the trip's. NULL times mean the whole day, as in
+  // the trigger. The trigger still decides at insert; this only says it early.
+  {
+    const candidates = verdicts.filter((v) => !v.blocker && v.vehicle_id && v.starts_at && v.ends_at);
+    const carIds = [...new Set(candidates.map((v) => v.vehicle_id as string))];
+    if (carIds.length) {
+      const earliest = candidates.map((v) => (v.starts_at as string).slice(0, 10)).sort()[0];
+      const { data: live, error: liveErr } = await supabase
+        .from("rentals")
+        .select("id, rental_number, vehicle_id, start_date, end_date, pickup_time, return_time, turo_reservation_id, status")
+        .eq("tenant_id", tenantId)
+        .in("vehicle_id", carIds)
+        .not("status", "in", "(Cancelled,Rejected,Closed)")
+        .or(`end_date.is.null,end_date.gte.${earliest}`);
+      if (liveErr) {
+        // Not fatal: the database trigger still refuses a clash at import.
+        console.error("[TURO-PROMOTE] clash pre-check read failed:", liveErr.message);
+      } else {
+        const ts = (d: string, t: string | null, fallback: string) => `${d}T${(t ?? fallback).slice(0, 8).padEnd(8, ":00")}`;
+        for (const v of candidates) {
+          const tripStart = ts((v.starts_at as string).slice(0, 10), wallClockTime(v.starts_at), "00:00:00");
+          const tripEnd = ts((v.ends_at as string).slice(0, 10), wallClockTime(v.ends_at), "23:59:59");
+          const hit = (live ?? []).find((r) =>
+            r.vehicle_id === v.vehicle_id &&
+            r.turo_reservation_id !== v.turo_reservation_id &&
+            ts(r.start_date as string, r.pickup_time as string | null, "00:00:00") < tripEnd &&
+            (r.end_date === null || ts(r.end_date as string, r.return_time as string | null, "23:59:59") > tripStart));
+          if (hit) {
+            v.blocker = `Overlaps ${hit.rental_number ?? "another booking"} on ${v.vehicle_reg ?? "this car"} ` +
+              `(${hit.start_date} to ${hit.end_date ?? "open-ended"}). Not imported: two people may be expecting the same car.`;
+            v.will_create = [];
+            clashRowIds.push(v.row_id);
+          }
+        }
+      }
+    }
+  }
+
+  // Say it on the trip's row too, so the table shows "Needs a look" with the
+  // reason instead of "Ready to import" next to a review that refuses it. And
+  // a trip held back for a clash that has since gone (the other booking was
+  // cancelled or moved) goes back to Ready. Only overlap reasons are touched.
+  {
+    const nowIso = new Date().toISOString();
+    const isOverlapReason = (r: string | null | undefined) => /^overlaps /i.test(r ?? "");
+    const byRow = new Map(staged.map((r) => [r.id, r]));
+    for (const v of verdicts) {
+      const row = byRow.get(v.row_id);
+      if (!row || row.promoted_rental_id) continue;
+      if (clashRowIds.includes(v.row_id)) {
+        if (row.sync_state === "conflict" && row.state_reason === v.blocker) continue;
+        if (!["staged", "pending_match", "conflict"].includes(row.sync_state as string)) continue;
+        await supabase.from("turo_bridge_reservations")
+          .update({ sync_state: "conflict", state_reason: v.blocker, updated_at: nowIso })
+          .eq("id", row.id).eq("tenant_id", tenantId).eq("sync_state", row.sync_state as string);
+      } else if (!v.blocker && row.sync_state === "conflict" && isOverlapReason(row.state_reason)) {
+        await supabase.from("turo_bridge_reservations")
+          .update({ sync_state: "staged", state_reason: "clash cleared; ready to import", updated_at: nowIso })
+          .eq("id", row.id).eq("tenant_id", tenantId).eq("sync_state", "conflict");
+      }
+    }
   }
 
   // ---- ABSOLUTE COUNTERS, FROM OUR OWN TABLE ----------------------------
@@ -1902,7 +1974,7 @@ async function resync(
 
   const { data: staged, error: stagedErr } = await supabase
     .from("turo_bridge_reservations")
-    .select("id, reservation_id, source, starts_at, ends_at, hold_until, promoted_rental_id, promoted_at, presence_state")
+    .select("id, reservation_id, source, starts_at, ends_at, hold_until, promoted_rental_id, promoted_at, presence_state, turo_vehicle_id, vehicle_label, sync_state, state_reason")
     .eq("tenant_id", tenantId)
     .not("promoted_rental_id", "is", null)
     .order("reservation_id", { ascending: true })
@@ -1917,6 +1989,7 @@ async function resync(
     id: string; reservation_id: string; source: string | null;
     starts_at: string | null; ends_at: string | null; hold_until: string | null;
     promoted_rental_id: string; promoted_at: string | null; presence_state: string | null;
+    turo_vehicle_id: string | null; vehicle_label: string | null; sync_state: string | null; state_reason: string | null;
   }[];
   // MAX_ROWS + 1 above so truncation is DETECTED rather than rendered as "all
   // clear". The plan path treats a silently truncated read as a real defect
@@ -1950,6 +2023,24 @@ async function resync(
     byId.set(rr.id, rr as never);
   }
 
+  // ---- Which Drive247 car each Turo car is matched to (active mappings) ----
+  // Used to spot Turo moving a trip to a different car (5 Dec 2026). A retired
+  // mapping says nothing either way, so only ACTIVE mappings count.
+  const { data: mapRows } = await supabase
+    .from("turo_vehicle_map")
+    .select("turo_vehicle_id, vehicle_id")
+    .eq("tenant_id", tenantId)
+    .eq("is_active", true);
+  const vehicleByTid = new Map<string, string>();
+  const tidsByVehicle = new Map<string, Set<string>>();
+  for (const m of (mapRows ?? []) as { turo_vehicle_id: string | null; vehicle_id: string }[]) {
+    const tid = (m.turo_vehicle_id ?? "").trim().toLowerCase();
+    if (!tid) continue;
+    vehicleByTid.set(tid, m.vehicle_id);
+    if (!tidsByVehicle.has(m.vehicle_id)) tidsByVehicle.set(m.vehicle_id, new Set());
+    tidsByVehicle.get(m.vehicle_id)!.add(tid);
+  }
+
   // NO edited_since_import FIELD. The 2s updated_at check revertBatch used to use was
   // measured against live data and is true for 54 of 54 promoted rows, minimum
   // 2.24s: it times how long the import loop ran (promoted_at is the request's
@@ -1961,6 +2052,7 @@ async function resync(
     reservation_id: string; rental_id: string; rental_number: string | null;
     vehicle_id: string | null;
     actions: string[]; from: Record<string, unknown>; to: Record<string, unknown>;
+    row_id: string; flagged: boolean;
   }[] = [];
   const skipped: { reservation_id: string; reason: string }[] = [];
 
@@ -2006,6 +2098,35 @@ async function resync(
     const to: Record<string, unknown> = {};
     const status = (rental.status ?? "").toLowerCase();
     const finished = status === "closed" || status === "cancelled" || status === "rejected";
+    // Set by this resync earlier (Turo moved the trip, or its new dates clash).
+    const flagged = row.sync_state === "conflict" &&
+      ((row.state_reason ?? "").startsWith(MOVED_MARK) || (row.state_reason ?? "").startsWith(CLASH_MARK));
+
+    // ---- Turo moved this trip to a different car (5 Dec 2026) -------------
+    // Re-dating would keep the WRONG car blocked and leave the right one free,
+    // so nothing is changed: the trip is flagged "Needs a look" with the reason,
+    // and the operator moves or cancels the rental. Cleared on its own once the
+    // rental is on the car Turo now names.
+    if (!finished && rental.vehicle_id && row.turo_vehicle_id) {
+      const tid = row.turo_vehicle_id.trim().toLowerCase();
+      const nowCar = vehicleByTid.get(tid) ?? null;
+      const rentalTids = tidsByVehicle.get(rental.vehicle_id);
+      const movedToMatched = nowCar !== null && nowCar !== rental.vehicle_id;
+      const movedToUnmatched = nowCar === null && !!rentalTids && rentalTids.size > 0 && !rentalTids.has(tid);
+      if (movedToMatched || movedToUnmatched) {
+        const reason = MOVED_MARK + " (" + (row.vehicle_label ?? "another Turo car") + ")" +
+          (movedToUnmatched ? ", which is not matched to one of your cars yet" : "") +
+          ". The rental is still on the old car: move it to the right car, or cancel it.";
+        if (row.sync_state !== "conflict" || row.state_reason !== reason) {
+          items.push({
+            reservation_id: row.reservation_id, rental_id: rental.id, rental_number: rental.rental_number,
+            vehicle_id: rental.vehicle_id, actions: ["flag_moved"], from: {}, to: { reason },
+            row_id: row.id, flagged,
+          });
+        }
+        continue;
+      }
+    }
 
     // A finished rental is not ours to rewrite. Without this a booking staff
     // cancelled keeps its promoted_rental_id, so the next Turo date correction
@@ -2085,6 +2206,8 @@ async function resync(
       to.status = "Closed";
     }
 
+    // Back in line with Turo after being flagged: clear the flag.
+    if (!actions.length && flagged) actions.push("clear_flag");
     if (!actions.length) continue;
 
     items.push({
@@ -2093,6 +2216,7 @@ async function resync(
       rental_number: rental.rental_number,
       vehicle_id: rental.vehicle_id,
       actions, from, to,
+      row_id: row.id, flagged,
     });
   }
 
@@ -2112,6 +2236,7 @@ async function resync(
     total: items.length,
     redate: items.filter((i) => i.actions.includes("redate")).length,
     close: items.filter((i) => i.actions.includes("close")).length,
+    moved: items.filter((i) => i.actions.includes("flag_moved")).length,
     skipped: skipped.length,
     truncated,
   };
@@ -2158,7 +2283,29 @@ async function resync(
   const failed: { rental_number: string | null; code: string | null; conflict: boolean; reason: string }[] = [];
   const closedVehicleIds = new Set<string>();
 
+  /** Flag or un-flag the trip row. promoted <-> conflict are both legal guard steps. */
+  const setRowFlag = async (rowId: string, reason: string | null) => {
+    const { error: flagErr } = await supabase
+      .from("turo_bridge_reservations")
+      .update(reason
+        ? { sync_state: "conflict", state_reason: reason, updated_at: nowIso }
+        : { sync_state: "promoted", state_reason: "back in line with Turo", updated_at: nowIso })
+      .eq("id", rowId).eq("tenant_id", tenantId)
+      .in("sync_state", reason ? ["promoted", "conflict"] : ["conflict"]);
+    if (flagErr) console.error(`[TURO-RESYNC] could not ${reason ? "flag" : "clear"} row ${rowId}: ${flagErr.message}`);
+  };
+
   for (const item of items) {
+    if (item.actions.includes("flag_moved")) {
+      await setRowFlag(item.row_id, String(item.to.reason));
+      applied.push({ rental_number: item.rental_number, rental_id: item.rental_id, actions: item.actions, to: item.to });
+      continue;
+    }
+    if (item.actions.length === 1 && item.actions[0] === "clear_flag") {
+      await setRowFlag(item.row_id, null);
+      applied.push({ rental_number: item.rental_number, rental_id: item.rental_id, actions: item.actions });
+      continue;
+    }
     const patch: Record<string, unknown> = {};
     if (item.actions.includes("redate")) {
       patch.start_date = item.to.start_date;
@@ -2186,6 +2333,13 @@ async function resync(
       console.error(
         `[TURO-RESYNC] ${item.rental_number ?? item.rental_id} refused (${code ?? "no code"}): ${error.message}`,
       );
+      // Turo's new dates clash here: say so on the trip, not only in this
+      // response, so the operator sees "Needs a look" (5 Dec 2026).
+      if (conflict && item.actions.includes("redate")) {
+        await setRowFlag(item.row_id,
+          CLASH_MARK + " to " + String(item.to.start_date) + " - " + String(item.to.end_date) +
+          ", but those dates clash with another booking on this car. The rental still has the old dates.");
+      }
       failed.push({
         rental_number: item.rental_number,
         code,
@@ -2200,6 +2354,7 @@ async function resync(
       });
       continue;
     }
+    if (item.flagged) await setRowFlag(item.row_id, null);
     applied.push({
       rental_number: item.rental_number, rental_id: item.rental_id,
       actions: item.actions, from: item.from, to: item.to,

@@ -64,6 +64,31 @@ Found and fixed:
 | 14 | After an undo, importing the same trips again failed: "Could not start the import". The undone batch kept the same plan fingerprint and the database allowed one per company for ever. | `supabase/migrations/20261205140000_turo_import_again_after_undo.sql`: the one-per-plan rule only counts batches not undone; promote looks up only live batches. Undo then re-import tested on staging. |
 | 15 | The Import review and "Possibly cancelled" screens shifted trip times into the viewer's time zone. | Trip times there are shown in the trip's own local time too (`fmtTripDateTime`). |
 
+## Every remaining edge case (5 Dec, night)
+
+Ghulam: fix every edge case today. What changed, and what was proved on staging:
+
+| # | Edge case | Fix | Proved on staging |
+|---|---|---|---|
+| 16 | Turo moves an imported trip to a different car: the rental stayed on the old car, which stayed blocked. | Resync flags the trip **Needs a look** "Turo moved this trip to another car (…). The rental is still on the old car: move it to the right car, or cancel it." Nothing on the rental changes. The flag clears by itself once the rental is on the car Turo names. | Moved LaTrena's trip to the ARIYA: flagged, rental untouched. Moved back: flag cleared. |
+| 17 | Turo changes an imported trip's dates onto a clash: the refusal lived only in a log line. | The trip is flagged **Needs a look** "Turo changed this trip's dates to … but those dates clash with another booking on this car. The rental still has the old dates." Clears when the dates fit again. | LaTrena moved onto Imani's dates: flagged, rental kept its dates. Put back: cleared. |
+| 18 | The Import review counted clashing trips as ready, then imported fewer. | The planner applies the overlap rule (date + time, same as `check_rental_overlap`) before Import and names the booking: "Overlaps R-NW28 on NWD-5190 (2026-12-16 to 2026-12-23)". The trip row shows Needs a look with that reason, and goes back to Ready by itself if the other booking goes away. | Plan shows 0 ready, jaecob and ARIYA named with their clashing bookings. |
+| 19 | A trip removed on the server was never re-sent by the extension until sign-out. | Ingest answers with `unknown_unchanged_ids`; extension 0.4.1 forgets those and sends them in full on the next sync. | Extension tests (155 pass). End-to-end test with the staging extension below. |
+| 20 | The extension's "unchanged" memory was shared across companies (super admin syncing two companies from one browser could skip the second one's trips). | Extension 0.4.1 keeps it per company. Old memory is dropped once (every trip re-sent once). | Extension tests. |
+| 21 | An imported Turo rental showed a red "… is not verified" box with Verify. | Hidden on rentals with `source = turo_import`. Turo checks its own guests; the placeholder guest has no email or phone. | Portal change. |
+| 22 | Two bookings for the same car saved at the same instant could both pass the overlap check (platform-wide). | `supabase/migrations/20261205150000_rental_overlap_lock.sql`: `check_rental_overlap` takes a per-car transaction lock before its checks. Rest of the function unchanged (prod md5 2ac4e934… before). | Two overlapping 2030 bookings sent at once: the second waited for the first, then was refused naming R-b29296. Test rental deleted. |
+| 23 | Skip this trip, or switching its car off, could set aside a trip that already has a rental once it is flagged. | `turo-sync-choices` and the trigger leave any trip with a rental alone; the screen hides Skip and shows Open rental on a flagged imported trip. | Skip on the flagged LaTrena trip: 409 "already imported". |
+
+Corrected: after a sync that is not complete (St Rent, Jangram), imported rentals still follow Turo (dates, times, closing). Only "Gone from Turo" needs a complete read, which is right.
+
+Not fixable from our side tonight:
+
+- **Hosts with about 25+ upcoming trips never get a complete read** (St Rent: 50 raw items in 1 page; Jangram: 76). The reader treats a first page of 50+ items with no paging marker as possibly cut short (`SUSPECT_FIRST_PAGE` in `turo-read-contract.js`). Nothing in Turo's response proves the end of the list, so raising the limit would be guessing. Effect: Gone from Turo never shows for them; everything else works. Fix needs one real response from a big host, to learn Turo's paging fields.
+- **Trip prices**: Turo's upcoming-trips feed has no amount for the host (checked on a real trip: `totalAmount` absent). Needs a different Turo page per trip; not tonight on a customer's account.
+- **Times stored as local time marked UTC**: kept on purpose. Every reader (import, resync, screens) now treats it as the trip's local wall time; changing the stored format means changing the extension and all readers together.
+
+Extension 0.4.1 (`turo-bridge-poc/extension`, manifest 0.4.0 → 0.4.1) has to be uploaded to the Chrome Web Store; Google reviews it in 1–3 days. The server works with 0.4.0 and 0.4.1.
+
 ## Test plan (Hamza)
 
 Use the northwind portal on staging and the extension signed in with a staging login.
@@ -85,13 +110,18 @@ Use the northwind portal on staging and the extension signed in with a staging l
 15. **Viewer.** A viewer login sees the choices but saving is refused with a clear message.
 16. **Car off, then Import.** Switch a car off, then press Import: its trip is not imported and stays Car not synced.
 17. **Dates.** An evening Turo trip shows the same day and time in Turo Sync, on the rental, and on Turo.
+18. **Clash before Import.** A Ready trip that overlaps a booking shows Needs a look with the booking number before anyone presses Import; Import's count matches.
+19. **Moved car / clashing dates.** An imported trip Turo moves to another car, or re-dates onto a clash, shows Needs a look with the reason and Open rental; no Skip button.
+20. **Removed trip comes back.** With extension 0.4.1: sync, remove one trip row on staging, sync twice: it is back.
+21. **Turo rental page.** An imported Turo rental has no "not verified" box.
 
 ## Not in tonight's release (needs a Chrome Web Store update)
 
 - Trip times are stored as local time marked UTC; the reader should store the true time plus the local date.
-- Hosts with 50 or more trips are never treated as a complete read.
-- The "unchanged" cache is not kept per company.
+- Hosts with about 25+ upcoming trips (50+ feed items) are never treated as a complete read; see "Not fixable from our side tonight".
+- ~~The "unchanged" cache is not kept per company.~~ Fixed in extension 0.4.1 (#20).
 - The Turo account fingerprint is sent in the wrong length.
 - Stop and account switch in the extension do not close their job (now cleaned up by the 5-minute job).
+- The extension remembers every trip it sent (`syncDigests`) until sign-out, and after that only says "still there". If a trip row is removed on the server, the extension never sends it again until someone signs out of it (seen in ray1 testing: 7 seen, 0 sent in full, the deleted trip did not return). Fix: ingest returns the "unchanged" ids it has no row for, and the extension forgets those digests. Fixed: ingest + extension 0.4.1 (#19). Until 0.4.1 is installed: remove and re-add the extension.
 
-Also open: the booking-overlap check has no lock for two bookings saved in the same instant (platform-wide).
+~~Also open: the booking-overlap check has no lock for two bookings saved in the same instant.~~ Fixed (#22).

@@ -144,7 +144,7 @@ Deno.serve(async (req) => {
       }
       const { data: carRows, error: rowsErr } = await supabase
         .from("turo_bridge_reservations")
-        .select("id, sync_state, state_reason, turo_vehicle_id")
+        .select("id, sync_state, state_reason, turo_vehicle_id, promoted_rental_id")
         .eq("tenant_id", tenantId)
         .ilike("turo_vehicle_id", turoVehicleId);
       if (rowsErr) return errorResponse(rowsErr.message, 400);
@@ -155,12 +155,17 @@ Deno.serve(async (req) => {
           { onConflict: "tenant_id,turo_vehicle_id" },
         );
         if (error) return errorResponse(error.message, 400);
-        const waiting = (carRows ?? []).filter((r) => WAITING.includes(r.sync_state as string)).map((r) => r.id as string);
+        // A trip that already has a rental is never set aside, even when it is
+        // flagged "Needs a look" (Turo moved it, or its new dates clash).
+        const waiting = (carRows ?? [])
+          .filter((r) => WAITING.includes(r.sync_state as string) && !r.promoted_rental_id)
+          .map((r) => r.id as string);
         if (waiting.length) {
           const { error: setAsideErr } = await supabase
             .from("turo_bridge_reservations")
             .update({ sync_state: "ignored", ignored_by: actor.appUserId, ignored_at: nowIso, state_reason: CAR_OFF_REASON, updated_at: nowIso })
             .eq("tenant_id", tenantId)
+            .is("promoted_rental_id", null)
             .in("id", waiting);
           if (setAsideErr) return errorResponse(setAsideErr.message, 400);
         }
@@ -190,7 +195,7 @@ Deno.serve(async (req) => {
       if (!rowId || typeof body.skip !== "boolean") return errorResponse("Send reservation_row_id and skip: true or false.", 400);
       const { data: row, error: rowErr } = await supabase
         .from("turo_bridge_reservations")
-        .select("id, sync_state, state_reason, reservation_id, turo_vehicle_id")
+        .select("id, sync_state, state_reason, reservation_id, turo_vehicle_id, promoted_rental_id")
         .eq("tenant_id", tenantId)
         .eq("id", rowId)
         .maybeSingle();
@@ -198,7 +203,7 @@ Deno.serve(async (req) => {
       if (!row) return errorResponse("That trip is not on this account.", 404);
 
       if (body.skip) {
-        if (row.sync_state === "promoted") {
+        if (row.sync_state === "promoted" || row.promoted_rental_id) {
           return errorResponse("This trip is already imported. To undo it, cancel its rental.", 409);
         }
         if (!WAITING.includes(row.sync_state as string)) {
