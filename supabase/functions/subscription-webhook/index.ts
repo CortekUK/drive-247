@@ -1306,6 +1306,10 @@ async function handleInvoicePaid(supabase: any, invoice: any, stripe?: Stripe) {
       due_date: invoice.due_date ? new Date(invoice.due_date * 1000).toISOString() : null,
       paid_at: new Date().toISOString(),
       invoice_number: invoice.number || null,
+      // Why the bill was raised. Without it the Billing list can't tell a
+      // month's bill from a plan change and showed "Dec 5 – Dec 5" (5 Dec).
+      // Only written when Stripe sends it, so it never wipes a stored value.
+      ...(invoice.billing_reason ? { billing_reason: invoice.billing_reason } : {}),
       // Stripe's own date for the invoice. created_at is our INSERT time, which
       // the reconciler stamps whenever it backfills — so ordering billing
       // history by it produced fabricated dates in the wrong order and could

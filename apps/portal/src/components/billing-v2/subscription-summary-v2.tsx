@@ -233,10 +233,12 @@ export function SubscriptionSummaryV2({
   const upcomingAt = billAtAroundPause(billAt, interval, pause).date;
   // feat-005 D9: with a downgrade booked for the next bill, that bill is the
   // lower plan with the same discounts (worked out the same way as the price).
-  const nextTotal =
-    scheduledPlan && !invoice
-      ? buildPriceTrail(scheduledPlan.amountCents, trailReferrals, trailIntegrations, retention).todayCents
-      : total;
+  // Stripe's preview does not show a booked switch (it still priced Growth at
+  // $144.27 for Ref Test on 5 Dec, not Starter's $81.27), so a booked downgrade
+  // always wins over the preview.
+  const nextTotal = scheduledPlan
+    ? buildPriceTrail(scheduledPlan.amountCents, trailReferrals, trailIntegrations, retention).todayCents
+    : total;
   // feat-005 D9: undo a booked downgrade.
   const queryClient = useQueryClient();
   const { tenant: keepTenant } = useTenant();

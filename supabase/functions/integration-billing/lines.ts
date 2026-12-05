@@ -83,6 +83,16 @@ export function labelInvoiceLine(line: Any): InvoiceLineV2 | null {
 
   const isSubscriptionLine = line?.type === 'subscription' || !!line?.subscription_item;
   if (isSubscriptionLine && !line?.proration) return { kind: 'platform', label: 'Platform subscription', amount };
+  // A plan change mid-period: Stripe writes "Unused time on Drive247 Platform
+  // Subscription (with 30.0% off) after 01 Dec 2026" and "Remaining time on …".
+  // Say it in our words (found 5 Dec on Hamza Ref Test's $68.26 receipt).
+  const proration =
+    line?.proration === true ||
+    line?.parent?.subscription_item_details?.proration === true ||
+    /^(Unused|Remaining) time on /i.test(String(line?.description ?? ''));
+  if (proration) {
+    return { kind: 'platform', label: amount < 0 ? 'Unused time on your old plan' : 'Your new plan, rest of the period', amount };
+  }
 
   const description = typeof line?.description === 'string' && line.description.trim() ? line.description.trim() : 'Other charge';
   return { kind: 'other', label: description, amount };

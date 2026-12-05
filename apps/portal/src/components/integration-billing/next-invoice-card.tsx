@@ -84,7 +84,10 @@ export function InvoiceLinesTable({
   );
 }
 
-export function NextInvoiceCard({ interval = "month" }: { interval?: string } = {}) {
+export function NextInvoiceCard({
+  interval = "month",
+  scheduledPlanName = null,
+}: { interval?: string; scheduledPlanName?: string | null } = {}) {
   const { data, isLoading, error, refetch, isFetching } = useUpcomingInvoice({ enabled: true });
   // Stripe's preview still shows a bill that falls inside a booked or running
   // pause, but that bill is voided. Show the real next bill instead, the same
@@ -138,6 +141,12 @@ export function NextInvoiceCard({ interval = "month" }: { interval?: string } = 
             <span>Billed on your next billing date</span>
           )}
         </div>
+        {scheduledPlanName && (
+          <p className="text-xs text-muted-foreground">
+            You move to {scheduledPlanName} on this bill, so it will be lower than the lines below,
+            which are your plan as it stands today. The amount next to &ldquo;Next bill&rdquo; above is the {scheduledPlanName} price.
+          </p>
+        )}
         {skipped.length > 0 && (
           <p className="text-xs text-muted-foreground">
             No bill on {skipped.join(" or ")}: {skipped.length === 1 ? "it falls" : "they fall"} inside your pause.
