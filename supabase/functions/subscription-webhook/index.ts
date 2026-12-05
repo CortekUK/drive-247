@@ -1306,6 +1306,10 @@ async function handleInvoicePaid(supabase: any, invoice: any, stripe?: Stripe) {
       due_date: invoice.due_date ? new Date(invoice.due_date * 1000).toISOString() : null,
       paid_at: new Date().toISOString(),
       invoice_number: invoice.number || null,
+      // Why the bill was raised. Without it the Billing list can't tell a
+      // month's bill from a plan change and showed "Dec 5 – Dec 5" (5 Dec).
+      // Only written when Stripe sends it, so it never wipes a stored value.
+      ...(invoice.billing_reason ? { billing_reason: invoice.billing_reason } : {}),
       // Stripe's own date for the invoice. created_at is our INSERT time, which
       // the reconciler stamps whenever it backfills — so ordering billing
       // history by it produced fabricated dates in the wrong order and could
@@ -1704,7 +1708,10 @@ async function handleInvoiceClosed(supabase: any, invoice: any, eventType: strin
 
   const { error } = await supabase
     .from("tenant_subscription_invoices")
-    .update({ status, updated_at: new Date().toISOString() })
+    // A closed bill is never retried again, so its next retry date goes too.
+    // Kept, it told the gate "Stripe will try again on Dec 7" and the company
+    // was never locked after Stripe gave up (found 5 Dec on staging).
+    .update({ status, next_payment_attempt: null, updated_at: new Date().toISOString() })
     .eq("id", existing.id);
 
   if (error) {

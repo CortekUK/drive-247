@@ -133,6 +133,31 @@ export function ymdToLocal(ymd: string): Date {
 }
 
 /** The bills that fall inside a pause (voided, not charged), and the first one after it. */
+/**
+ * The next bill a tenant will really get, with a pause taken into account.
+ * Stripe's preview (and the stored period end) still show a bill that falls
+ * inside a booked or running pause, but that bill is voided: the real next one
+ * is the first on the usual billing day from the pause's end. A bill before the
+ * pause starts, or on the very moment it ends, is a real bill and is kept.
+ * The Billing summary and the Next invoice card both use this, so they agree.
+ */
+export function billAtAroundPause(
+  billAt: string | null | undefined,
+  interval: string,
+  pause: { starts_at: string; ends_at: string } | null | undefined,
+): { date: string | null; skipped: Date[] } {
+  if (!billAt) return { date: billAt ?? null, skipped: [] };
+  const bill = new Date(billAt);
+  if (!pause || Number.isNaN(bill.getTime())) return { date: billAt, skipped: [] };
+  const startsAt = new Date(pause.starts_at);
+  const endsAt = new Date(pause.ends_at);
+  if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime())) return { date: billAt, skipped: [] };
+  const inPause = bill.getTime() >= startsAt.getTime() && bill.getTime() < endsAt.getTime();
+  if (!inPause) return { date: billAt, skipped: [] };
+  const around = billsAroundPause(bill, interval, startsAt, endsAt);
+  return { date: around.nextBill.toISOString(), skipped: around.skipped };
+}
+
 export function billsAroundPause(knownBill: Date, interval: string, startsAt: Date, endsAt: Date) {
   const skipped: Date[] = [];
   let bill = nextBillOnOrAfter(knownBill, interval, startsAt);

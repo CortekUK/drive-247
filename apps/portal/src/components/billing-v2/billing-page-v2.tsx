@@ -585,7 +585,7 @@ export function BillingPageV2() {
       </AutoSkeleton>
 
       <div className="space-y-8 [&:not(:empty)]:mt-8">
-        {lineByLine && <NextInvoiceCard />}
+        {lineByLine && <NextInvoiceCard interval={shownSubscription?.interval || "month"} scheduledPlanName={(shownSubscription as { scheduled_plan_name?: string | null } | null)?.scheduled_plan_name ?? null} />}
 
         {/* feat-003: this month's verification checks (spec 10.15). */}
         {verificationV2 && <VerificationUsageCard />}

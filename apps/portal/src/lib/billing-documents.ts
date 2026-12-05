@@ -143,7 +143,11 @@ export function billPeriodOf(
   // A trial ending is billed as subscription_update with a zero-length period;
   // a real part-month charge always has its start before its end.
   const zeroLength = !!inv.period_start && inv.period_start === inv.period_end;
-  const planBill = reason === "subscription_create" || reason === "subscription_cycle" || (reason === "subscription_update" && zeroLength);
+  // A bill saved without its reason (a resubscribe written by checkout, found
+  // 5 Dec on Hamza Ray Two: "Dec 5 – Dec 5") with a zero-length period and a
+  // real amount is a plan bill too: it pays for the period that starts then.
+  const unknownPlanBill = !reason && zeroLength && (inv.amount_due ?? 0) > 0;
+  const planBill = reason === "subscription_create" || reason === "subscription_cycle" || (reason === "subscription_update" && zeroLength) || unknownPlanBill;
   if (planBill && inv.period_end) {
     const start = new Date(inv.period_end);
     if (!Number.isNaN(start.getTime())) {
