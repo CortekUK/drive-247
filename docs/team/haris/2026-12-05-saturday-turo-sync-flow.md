@@ -51,7 +51,7 @@ Staging, 5 Dec: migration applied; car off / back on / skip tested in a rolled-b
 
 ## Ray1 test with a real Turo account (5 Dec, evening)
 
-Haris synced a real host's Turo account (NealCo's, read only) into staging northwind on ray1 with a staging copy of the extension. 7 trips came in; cars matched; Camaro skipped; Armada switched off; Import took 4 and held back 2 clashes ("overlaps an existing Drive247 booking"). Rentals carry Turo's local dates and times (e.g. Escalade Dec 28 9:00 PM to Jan 2 4:00 PM, New York). No ledger, payment or invoice rows. Nothing written to production.
+Haris synced a real host's Turo account (NealCo's, read only) into staging northwind on ray1 with a staging copy of the extension. 7 trips came in; cars matched; Camaro skipped; Armada switched off; Import took 4 and held back 2 clashes ("overlaps an existing Drive247 booking"). Second sync with Import automatically on: no duplicates, nothing re-imported, clashes stay held back. Booking site refuses the Kia Telluride over an imported trip ("This vehicle is already booked for part of those dates"). Rentals carry Turo's local dates and times (e.g. Escalade Dec 28 9:00 PM to Jan 2 4:00 PM, New York). No ledger, payment or invoice rows. Nothing written to production.
 
 Found and fixed:
 
@@ -60,6 +60,7 @@ Found and fixed:
 | 10 | A trip set aside by switching its car off was still imported (rental created, then left unlinked). Import planned every row except imported ones. | The planner leaves set-aside trips out of every plan (portal and automatic import), and stops before the rental if a trip turns set-aside while being staged. Stray staging rental removed. |
 | 11 | Trip dates in the Turo Sync table shifted into the viewer's time zone, so evening trips showed a day late. | Dates and times are shown in the trip's own local time, the same values the rental gets. Times added under the dates. |
 | 12 | Before the first sync the card said "All caught up". | It says "Not synced yet". |
+| 13 | After a sync with nothing new, the page still said "Synced 35 minutes ago" (it read when a trip last changed). | It shows when the last sync finished (`turo_sync_jobs.finished_at`). |
 
 ## Test plan (Hamza)
 

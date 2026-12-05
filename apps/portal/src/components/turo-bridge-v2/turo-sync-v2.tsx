@@ -42,7 +42,7 @@ import { PromotionReviewScreen } from "@/components/turo-bridge/promotion-review
 import { CancellationScreen } from "@/components/turo-bridge/cancellation-candidates";
 import { SyncHistoryScreen } from "@/components/turo-bridge/sync-history";
 import { SyncChoicesV2 } from "@/components/turo-bridge-v2/sync-choices-v2";
-import { useSetTuroChoice, useTuroSyncSettings } from "@/hooks/use-turo-sync-choices";
+import { useSetTuroChoice, useTuroLastFinishedSync, useTuroSyncSettings } from "@/hooks/use-turo-sync-choices";
 import { toast } from "@/hooks/use-toast";
 
 type Panel = "match" | "import" | "cancel" | "history" | "choices" | null;
@@ -187,8 +187,12 @@ export function TuroSyncV2({ resolving = false }: { resolving?: boolean }) {
   }, [rows, now, currency]);
 
   const isLoading = useSkeletonLoading(resolving || reservations.isLoading);
-  const lastSync = freshness.lastSyncedAt
-    ? `Synced ${formatDistanceToNow(new Date(freshness.lastSyncedAt), { addSuffix: true })}`
+  const lastFinished = useTuroLastFinishedSync().data ?? null;
+  const lastSyncAt = [freshness.lastSyncedAt, lastFinished]
+    .filter(Boolean)
+    .sort((a, b) => new Date(b as string).getTime() - new Date(a as string).getTime())[0] as string | undefined;
+  const lastSync = lastSyncAt
+    ? `Synced ${formatDistanceToNow(new Date(lastSyncAt), { addSuffix: true })}`
     : "Not synced yet";
 
   // The one card beside the chart: the most urgent thing first. A trip gone

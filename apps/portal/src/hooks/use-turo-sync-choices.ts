@@ -73,3 +73,32 @@ export function useSetTuroChoice() {
     },
   });
 }
+
+/** When a sync last FINISHED (turo_sync_jobs.finished_at), whether or not it
+ *  changed any trip. The trip rows' synced_at only moves when a trip changes,
+ *  so a sync with nothing new left the page saying "Synced 35 minutes ago"
+ *  (ray1 testing, 5 Dec 2026). */
+export function useTuroLastFinishedSync() {
+  const { tenant } = useTenant();
+  const tenantId = tenant?.id;
+  return useQuery({
+    queryKey: ["turo-last-finished-sync", tenantId],
+    enabled: !!tenantId,
+    staleTime: 5_000,
+    refetchInterval: 10_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    queryFn: async (): Promise<string | null> => {
+      const { data, error } = await (supabase as any)
+        .from("turo_sync_jobs")
+        .select("finished_at")
+        .eq("tenant_id", tenantId!)
+        .eq("state", "succeeded")
+        .not("finished_at", "is", null)
+        .order("finished_at", { ascending: false })
+        .limit(1);
+      if (error) return null; // the rows' own time still shows
+      return ((data ?? [])[0] as { finished_at?: string } | undefined)?.finished_at ?? null;
+    },
+  });
+}
