@@ -406,6 +406,36 @@ Deno.serve(async (req) => {
   }
 
   // =========================================================================
+  // "IMPORT AUTOMATICALLY" OFF (tenants.turo_auto_import, 5 Dec 2026)
+  // =========================================================================
+  // The extension imports every Ready trip after each sync. When the company
+  // has switched that off, its plan/apply calls get an empty plan, so trips
+  // wait in Turo Sync until a person imports them from the portal. Only the
+  // extension is held back (its requests carry a chrome-extension:// Origin);
+  // a person pressing Import in the portal is never refused here.
+  if (action === "plan" || action === "apply") {
+    const origin = req.headers.get("Origin") ?? "";
+    if (origin.startsWith("chrome-extension://")) {
+      const { data: choice } = await supabase
+        .from("tenants")
+        .select("turo_auto_import")
+        .eq("id", tenantId)
+        .maybeSingle();
+      if (choice && (choice as { turo_auto_import?: boolean }).turo_auto_import === false) {
+        return jsonResponse({
+          ok: true,
+          auto_import: false,
+          counts: { ready: 0 },
+          rows: [],
+          acknowledgements_required: [],
+          plan_hash: null,
+          message: "Import automatically is off for this company. Trips wait in Turo Sync until someone imports them.",
+        });
+      }
+    }
+  }
+
+  // =========================================================================
   // PLAN  (and APPLY, which re-runs the plan first)
   // =========================================================================
   const vehicleChoices: Record<string, string> = {};

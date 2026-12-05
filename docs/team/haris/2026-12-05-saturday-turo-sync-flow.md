@@ -29,6 +29,20 @@ Branch: `haris/fix/turo-sync-flow` (from `staging` 145f3cb18).
 
 Code: `supabase/migrations/20261205120000_turo_sync_flow_fixes.sql`, `supabase/functions/turo-bridge-ingest`, `-promote` (+ `index_test.ts`), `-reconcile`, `apps/portal/src/components/turo-bridge-v2/turo-sync-v2.tsx`, `integrations/_panels/_intros.ts`, `_panels/turo-sync.tsx`, `integrations-board.tsx`, `turo-bridge/page.tsx`, `lib/v2.ts`.
 
+## The operator chooses what comes in (added 5 Dec)
+
+Ghulam: "if he wants to sync 9 out of 10 things and not 1, that's up to him". On the Turo Sync page, the **What to sync** button (sliders icon) has two choices, and each trip row has the third:
+
+| Choice | Where | What it does |
+|---|---|---|
+| Import new trips automatically | What to sync | On (default, as today): after each sync the extension imports every Ready trip. Off: trips wait until someone presses Import. Only the extension is held back; Import in the portal always works. |
+| A Turo car on or off | What to sync | Off: that car's waiting trips, and every new one, are set aside as **Car not synced** and never imported. Rentals already imported stay. On again: they come back (Ready if the car is matched). |
+| Skip this trip | The trip's row | Set aside as **Skipped**, and stays skipped on every later sync. **Put back** returns it. An imported trip can't be skipped; cancel its rental instead. |
+
+Code: `supabase/migrations/20261205130000_turo_sync_choices.sql` (`tenants.turo_auto_import`, `turo_sync_car_exclusions`, the trigger now checks switched-off cars first), new edge function `turo-sync-choices`, the auto-import check in `turo-bridge-promote`, `apps/portal/src/hooks/use-turo-sync-choices.ts`, `components/turo-bridge-v2/sync-choices-v2.tsx`, `turo-sync-v2.tsx`.
+
+Staging, 5 Dec: migration applied; car off / back on / skip tested in a rolled-back transaction; `turo-sync-choices` and `turo-bridge-promote` deployed; signed in as the staging northwind login: the switch saves both ways, the extension's plan gets nothing while it is off, the portal's plan still works, and a trip from another account is refused.
+
 ## Staging, 5 Dec
 
 - Migration applied to staging. Trigger and the 5-minute job are there.
@@ -50,6 +64,10 @@ Use the northwind portal on staging and the extension signed in with a staging l
 9. **Undo.** Import a trip, then undo the batch straight away: the rental is removed and any replaced block comes back.
 10. **Wording.** Intro slides, setup step 3 and the switched-off screen say what the system does.
 11. **Access.** Each of the five added companies can open Turo Sync (check one in production after the relay).
+12. **Import automatically off.** Switch it off in What to sync, sync from the extension: no trip is imported, they wait as Ready. Import from the portal works.
+13. **Car off.** Switch a car off: its waiting trips show **Car not synced** and are not imported; a new trip on it arrives as Car not synced. Switch it on: they come back as Ready.
+14. **Skip a trip.** Skip one Ready trip, sync again: it stays Skipped and is not imported. Put back: it is Ready again.
+15. **Viewer.** A viewer login sees the choices but saving is refused with a clear message.
 
 ## Not in tonight's release (needs a Chrome Web Store update)
 
