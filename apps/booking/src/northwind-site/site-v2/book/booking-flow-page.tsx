@@ -1,415 +1,254 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Globe, Loader2, Lock } from "lucide-react-nw";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
-import { Dialog, DialogDescription, DialogTitle } from "@nw/components/ui/dialog";
 import { Skeleton } from "@nw/components/ui/skeleton";
+import { useRentalExtras } from "@nw/hooks/use-rental-extras";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
+import { useBookingStore, useHydrateBookingStore } from "@nw/lib/stores/booking-store";
 import { cn } from "@nw/lib/utils";
-import { PvDialogContent } from "@nw/portal-v2/dialog";
-import { BookingPageSkeleton } from "@nw/site-v2/booking/vehicle-booking-page";
-import { SITE_CONTAINER } from "@nw/site-v2/kit";
 
-import { CarStep } from "./car-step";
-import { TimeCard } from "./time-picker";
-import { TripCalendar, prettyDate, type TripEnd } from "./trip-calendar";
-import { StartOver, TripOverview } from "./trip-overview";
-import { useBookingFlow, type BookingFlow, type FlowStep } from "./use-booking-flow";
-
-/**
- * /booking — the booking flow on a page of its own (v2). Booking is long and
- * it is where most visitors end up, so it is not a dialog: the steps and the
- * step's title centred across the top, the step itself on the left and the
- * overview of the booking on the right, with the way on at its foot. On a
- * phone the overview folds into a bar along the bottom.
- *
- *   1  Trip details   dates and times
- *   2  Your car       the free cars, priced for the trip
- *   3  Checkout       the car's own page: where, extras, details, payment
- *
- * State and rules: `use-booking-flow.ts`.
- */
-
-const STEPS: { key: FlowStep | "checkout"; label: string }[] = [
-  { key: "trip", label: "Trip details" },
-  { key: "car", label: "Your car" },
-  { key: "checkout", label: "Checkout" },
-];
-
-export function BookingFlowPage() {
-  const flow = useBookingFlow();
-  const primary = usePrimaryAction(flow);
-  // Which time card is open; a quick length opens the return's.
-  const [active, setActive] = useState<TripEnd>("pickup");
-
-  // On to checkout: its page's own skeleton, straight away.
-  if (flow.pending === "checkout") return <BookingPageSkeleton />;
-
-  return (
-    <div className={cn(SITE_CONTAINER, "pt-6 sm:pt-10")}>
-      <Stepper flow={flow} />
-
-      {!flow.restored || (flow.pending && flow.pending !== flow.step) ? (
-        <StepSkeleton step={flow.pending === "car" ? "car" : "trip"} />
-      ) : (
-        <div key={flow.step} className="qb-screen">
-          {flow.step === "trip" ? <TripHeading flow={flow} onLength={() => setActive("return")} /> : <CarHeading flow={flow} />}
-
-          <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] xl:gap-10">
-            <div className="min-w-0">{flow.step === "trip" ? <TripStep flow={flow} active={active} setActive={setActive} /> : <CarStep flow={flow} />}</div>
-
-            {/* The overview and, under it, the way on. Sticks below the site's bar. */}
-            <aside className="sticky top-[88px] hidden lg:block">
-              <TripOverview
-                flow={flow}
-                footer={
-                  <>
-                    <PrimaryButton primary={primary} className="w-full" />
-                    <p className="mt-2 text-center text-[12px] text-pv-muted-fg">
-                      {flow.step === "trip" ? "Step 1 of 3 · nothing is charged yet" : "Step 2 of 3 · nothing is charged yet"}
-                    </p>
-                  </>
-                }
-              />
-            </aside>
-          </div>
-        </div>
-      )}
-
-      <PhoneBar flow={flow} primary={primary} />
-      <div aria-hidden className="h-10 lg:h-16" />
-    </div>
-  );
-}
-
-/* ── loading ───────────────────────────────────────────────────────────── */
-
-/** A step while it loads, laid out like the step so nothing jumps when it lands. */
-function StepSkeleton({ step }: { step: FlowStep }) {
-  const bar = "bg-pv-muted";
-  return (
-    <div aria-busy aria-label="Loading">
-      <div className="mx-auto mt-8 flex max-w-2xl flex-col items-center sm:mt-10">
-        <Skeleton className={cn("h-10 w-3/4 max-w-[420px] rounded-xl", bar)} />
-        <Skeleton className={cn("mt-3.5 h-4 w-full max-w-[460px]", bar)} />
-        <div className="mt-5 flex gap-2">
-          {[0, 1, 2, 3].map((n) => (
-            <Skeleton key={n} className={cn("h-9 w-20 rounded-full", bar)} />
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] xl:gap-10">
-        {step === "trip" ? (
-          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-            <Skeleton className={cn("h-[420px] w-full rounded-[28px]", bar)} />
-            <div className="space-y-3">
-              <Skeleton className={cn("h-[400px] w-full rounded-[24px]", bar)} />
-              <Skeleton className={cn("h-[78px] w-full rounded-[24px]", bar)} />
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <Skeleton className={cn("h-10 w-full rounded-full", bar)} />
-            <div className="grid gap-4 sm:grid-cols-2">
-              {[0, 1, 2, 3].map((n) => (
-                <Skeleton key={n} className={cn("h-[300px] w-full rounded-2xl", bar)} />
-              ))}
-            </div>
-          </div>
-        )}
-        <Skeleton className={cn("hidden h-[460px] w-full rounded-[28px] lg:block", bar)} />
-      </div>
-    </div>
-  );
-}
-
-/** The whole /booking page while its route loads (`loading.tsx`). */
-export function BookingFlowSkeleton() {
-  const bar = "bg-pv-muted";
-  return (
-    <div className={cn(SITE_CONTAINER, "pt-6 sm:pt-10")}>
-      <div className="flex justify-center gap-6">
-        {[0, 1, 2].map((n) => (
-          <Skeleton key={n} className={cn("h-9 w-28 rounded-full", bar)} />
-        ))}
-      </div>
-      <StepSkeleton step="trip" />
-      <div aria-hidden className="h-10 lg:h-16" />
-    </div>
-  );
-}
-
-/* ── the steps along the top ───────────────────────────────────────────── */
-
-function Stepper({ flow }: { flow: BookingFlow }) {
-  const index = flow.step === "trip" ? 0 : 1;
-  return (
-    <nav aria-label="Booking steps" className="flex justify-center">
-      <ol className="flex items-center gap-1.5 sm:gap-2">
-        {STEPS.map((step, i) => {
-          const done = i < index;
-          const current = i === index;
-          // Back to any finished step; on to the car once the trip is valid.
-          const reachable = step.key === "trip" || (step.key === "car" && flow.tripValid);
-          return (
-            <li key={step.key} className="flex items-center gap-1.5 sm:gap-2">
-              {i > 0 ? <span aria-hidden className={cn("h-0.5 w-4 rounded-full sm:w-8", done || current ? "bg-pv-primary" : "bg-pv-border")} /> : null}
-              <button
-                type="button"
-                disabled={!reachable || current}
-                aria-current={current ? "step" : undefined}
-                onClick={() => step.key !== "checkout" && flow.goTo(step.key)}
-                className={cn(
-                  "inline-flex h-9 items-center gap-2 rounded-full pl-1 pr-3 text-[13px] font-semibold transition-colors duration-200 disabled:cursor-default",
-                  current ? "bg-pv-tint text-pv-primary" : reachable ? "cursor-pointer text-pv-fg hover:bg-pv-muted" : "text-pv-muted-fg",
-                )}
-              >
-                <span
-                  className={cn(
-                    "grid size-7 place-items-center rounded-full text-[12px] font-bold tabular-nums",
-                    current || done ? "bg-pv-primary text-pv-primary-fg" : "bg-pv-muted text-pv-muted-fg",
-                  )}
-                >
-                  {done ? <Check aria-hidden className="size-3.5" strokeWidth={3} /> : i + 1}
-                </span>
-                <span className={cn(!current && "max-sm:sr-only")}>{step.label}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
-}
-
-/** A step's title and one line under it, centred over the page; then its controls. */
-function StepHeading({ title, description, children }: { title: string; description: React.ReactNode; children?: React.ReactNode }) {
-  return (
-    <header className="mx-auto mt-8 max-w-2xl text-center sm:mt-10">
-      <h1 className="text-[28px] font-extrabold leading-[1.08] tracking-[-0.04em] text-pv-fg sm:text-[40px]">{title}</h1>
-      <p className="mt-2.5 text-[15px] leading-relaxed text-pv-muted-fg">{description}</p>
-      {children ? <div className="mt-5 flex flex-wrap items-center justify-center gap-2">{children}</div> : null}
-    </header>
-  );
-}
-
-/* ── 1. trip details ───────────────────────────────────────────────────── */
-
-const LENGTHS = [
-  { days: 1, label: "1 day" },
-  { days: 3, label: "3 days" },
-  { days: 7, label: "1 week" },
-  { days: 14, label: "2 weeks" },
-  { days: 30, label: "1 month" },
-];
-
-function TripHeading({ flow, onLength }: { flow: BookingFlow; onLength: () => void }) {
-  const minDays = Math.max(1, Math.ceil(flow.rules.minRentalHours / 24));
-  const lengths = LENGTHS.filter((l) => l.days >= minDays && l.days <= flow.rules.maxRentalDays);
-
-  return (
-    <StepHeading title="When do you need it?" description="Pick your pickup and return days, then the times. Or start from a length:">
-      {lengths.map((l) => (
-        <button
-          key={l.days}
-          type="button"
-          aria-pressed={flow.days === l.days}
-          onClick={() => {
-            flow.setLength(l.days);
-            onLength();
-          }}
-          className={cn(
-            "h-9 cursor-pointer rounded-full px-4 text-[13px] font-semibold transition-all duration-200 active:scale-95",
-            flow.days === l.days ? "bg-pv-fg text-pv-card" : "bg-pv-muted text-pv-fg hover:bg-pv-tint",
-          )}
-        >
-          {l.label}
-        </button>
-      ))}
-      <StartOver onConfirm={flow.startOver} disabled={!flow.tripTouched && !flow.chosen} className="lg:hidden" />
-    </StepHeading>
-  );
-}
-
-function TripStep({ flow, active, setActive }: { flow: BookingFlow; active: TripEnd; setActive: (end: TripEnd) => void }) {
-  return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <TripCalendar
-        flow={flow}
-        onPicked={setActive}
-        notice={
-          flow.tripNote ??
-          (flow.tripValid && !flow.carsLoading && !flow.carsError && flow.cars.length === 0
-            ? "Every car is booked on those days. Try moving them."
-            : null)
-        }
-      />
-
-      <div className="space-y-3">
-        <TimeCard
-          end="pickup"
-          active={active === "pickup"}
-          onActivate={() => setActive("pickup")}
-          date={flow.trip.pickupDate}
-          value={flow.trip.pickupTime}
-          slots={flow.rules.timeSlots}
-          isOpen={(slot) => flow.isPickupSlotOpen(flow.trip.pickupDate, slot)}
-          onChange={(pickupTime) => flow.updateTrip({ pickupTime })}
-          operatorZone={flow.rules.operatorTimezone}
-          viewerZone={flow.viewerZone}
-          viewerDiffers={flow.viewerDiffers}
-        />
-        <TimeCard
-          end="return"
-          active={active === "return"}
-          onActivate={() => setActive("return")}
-          date={flow.trip.dropoffDate}
-          value={flow.trip.dropoffTime}
-          slots={flow.rules.timeSlots}
-          isOpen={(slot) => flow.isReturnSlotOpen(flow.trip.dropoffDate, slot)}
-          onChange={(dropoffTime) => flow.updateTrip({ dropoffTime })}
-          operatorZone={flow.rules.operatorTimezone}
-          viewerZone={flow.viewerZone}
-          viewerDiffers={flow.viewerDiffers}
-        />
-        <p className="flex items-start gap-2 px-1 text-[12px] leading-snug text-pv-muted-fg">
-          <Globe aria-hidden className="mt-px size-3.5 shrink-0 text-pv-primary" />
-          <span>
-            Times are <strong className="font-semibold text-pv-fg">{flow.operatorZone.city} time</strong>
-            {flow.operatorZone.name ? ` (${flow.operatorZone.name})` : ""}.
-            {flow.viewerDiffers ? ` Your device is on ${flow.viewerZone.replace(/_/g, " ")}, so your time shows too.` : null}
-          </span>
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/* ── 2. the car ────────────────────────────────────────────────────────── */
-
-function CarHeading({ flow }: { flow: BookingFlow }) {
-  return (
-    <StepHeading
-      title="Choose your car"
-      description={
-        <>
-          Free from <span className="font-semibold text-pv-fg">{prettyDate(flow.trip.pickupDate)}</span> to{" "}
-          <span className="font-semibold text-pv-fg">{prettyDate(flow.trip.dropoffDate)}</span>, priced for the whole trip.
-        </>
-      }
-    >
-      <button
-        type="button"
-        onClick={() => flow.goTo("trip")}
-        className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-pv-muted px-4 text-[13px] font-semibold text-pv-fg transition-colors duration-200 hover:bg-pv-tint"
-      >
-        <ArrowLeft aria-hidden className="size-3.5" />
-        Back to trip details
-      </button>
-      <StartOver onConfirm={flow.startOver} disabled={!flow.tripTouched && !flow.chosen} className="lg:hidden" />
-    </StepHeading>
-  );
-}
-
-/* ── the way on: in the overview on a desktop, in a bottom bar on a phone ── */
-
-type PrimaryAction = {
-  label: string;
-  disabled: boolean;
-  loading: boolean;
-  onClick: () => void;
-  icon: typeof ArrowRight;
-};
-
-function usePrimaryAction(flow: BookingFlow): PrimaryAction {
-  const count = flow.cars.length;
-  if (flow.step === "trip") {
-    return {
-      label: !flow.tripValid
-        ? "Choose your dates"
-        : flow.carsLoading
-          ? "Finding cars…"
-          : count === 0
-            ? "No cars free then"
-            : `See ${count === 1 ? "1 car" : `${count} cars`}`,
-      disabled: !flow.tripValid || flow.carsLoading || count === 0,
-      loading: flow.carsLoading,
-      onClick: () => flow.goTo("car"),
-      icon: ArrowRight,
-    };
-  }
-  return {
-    label: flow.chosen ? "Continue to checkout" : "Choose a car",
-    disabled: !flow.chosen,
-    loading: false,
-    onClick: flow.continueToCheckout,
-    icon: Lock,
-  };
-}
-
-function PrimaryButton({ primary, className }: { primary: PrimaryAction; className?: string }) {
-  const Icon = primary.icon;
-  return (
-    <button
-      type="button"
-      disabled={primary.disabled}
-      onClick={primary.onClick}
-      className={cn(
-        "qb-press inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-pv-primary px-6 text-[15px] font-semibold text-pv-primary-fg transition-transform duration-200 ease-out hover:scale-[1.015] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100 motion-reduce:transition-none",
-        className,
-      )}
-    >
-      {primary.loading ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}
-      {primary.label}
-      {!primary.loading && !primary.disabled ? <Icon aria-hidden className="size-4" strokeWidth={2.25} /> : null}
-    </button>
-  );
-}
+import { CarList, carsForPlace } from "./steps/car-list";
+import { CheckoutSteps } from "./steps/checkout-steps";
+import { FLOW_COLUMN, FlowFrame, QUIET_LINK, STEP_ORDER, StepActions, StepHeading, StepNotice, type Step } from "./steps/step-shell";
+import { WhenStep } from "./steps/when-step";
+import { WhereStep, currentMode, deliveryLegsFor, describeWhere, useWhereSetup, whereComplete } from "./steps/where-step";
+import { prettyDate } from "./trip-calendar";
+import { useBookingFlow, type DeliveryLegs } from "./use-booking-flow";
 
 /**
- * Below the desktop width: a solid bar pinned to the bottom of the flow (sticky,
- * so it parks above the site footer instead of covering it), with the trip at
- * a glance — tap it for the full overview — and the way on.
+ * /booking (v2): one question per screen.
+ *
+ *   1  when     pickup and return, a date and a time each
+ *   2  where    collect from us, a pickup point, or delivery
+ *   3  car      the cars free for that trip, with the trip's total
+ *   4  extras   anything to add to the car
+ *   5  pay      who is driving, the bill, and the card
+ *   →  after payment the customer sends their insurance document and
+ *      verifies their ID, on the documents page, as before
+ *
+ * The screen lives in the URL (?step=) so the browser's back button moves
+ * between them. The trip and the car come from `useBookingFlow`; where, extras
+ * and pay go through the booking store and `useVehicleBooking`, the same code
+ * the car page used, so the price and the payment are unchanged.
+ *
+ * `presetVehicleId` is set on /booking/<id> (a car chosen on the fleet page):
+ * the same screens, with that car already picked.
  */
-function PhoneBar({ flow, primary }: { flow: BookingFlow; primary: PrimaryAction }) {
+
+function isStep(value: string | null): value is Step {
+  return value !== null && (STEP_ORDER as readonly string[]).includes(value);
+}
+
+export function BookingFlowPage({ presetVehicleId }: { presetVehicleId?: string } = {}) {
+  const hydrated = useHydrateBookingStore();
+  const store = useBookingStore();
+  const where = useWhereSetup();
+  // Each car is priced with how it is collected, so its total is the bill's.
+  const { deliveryOption, pickupLocationId, returnLocationId, pickupAddress, returnAddress, sameAsPickup } = store;
+  const deliveryFor = useCallback<DeliveryLegs>(
+    (vehicle) =>
+      deliveryLegsFor(
+        vehicle,
+        { ...useBookingStore.getState(), deliveryOption, pickupLocationId, returnLocationId, pickupAddress, returnAddress, sameAsPickup },
+        where,
+      ),
+    [deliveryOption, pickupLocationId, returnLocationId, pickupAddress, returnAddress, sameAsPickup, where],
+  );
+  const flow = useBookingFlow({ deliveryFor });
   const { formatCurrency } = useTenantBranding();
-  const [summaryOpen, setSummaryOpen] = useState(false);
-  const total = flow.chosen?.quote.grandTotal ?? null;
+  const searchParams = useSearchParams();
+
+  // Back from the card's bank check, or a "finish your booking" email: open on pay.
+  const [entry] = useState<Step | null>(() =>
+    searchParams?.has("payment_intent") || searchParams?.has("redirect_status") || searchParams?.has("resume") ? "pay" : null,
+  );
+  const requested = searchParams?.get("step") ?? null;
+  const step: Step = isStep(requested) ? requested : (entry ?? "when");
+
+  // The step lives in the URL, changed in the browser only: no server trip, so
+  // the next screen (or its skeleton) shows at once.
+  const go = useCallback(
+    (next: Step, options: { replace?: boolean } = {}) => {
+      const params = new URLSearchParams(window.location.search);
+      if (next === "when") params.delete("step");
+      else params.set("step", next);
+      const query = params.toString();
+      const url = query === "" ? window.location.pathname : `${window.location.pathname}?${query}`;
+      if (options.replace) window.history.replaceState(null, "", url);
+      else window.history.pushState(null, "", url);
+      if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    },
+    [],
+  );
+
+  // A car chosen on the fleet page starts the booking already picked.
+  const presetDone = useRef(false);
+  useEffect(() => {
+    if (!presetVehicleId || !hydrated || !flow.restored || presetDone.current) return;
+    presetDone.current = true;
+    flow.chooseCar(presetVehicleId);
+    if (entry === null) useBookingStore.getState().startVehicle(presetVehicleId);
+  }, [presetVehicleId, hydrated, flow, entry]);
+
+  /** The trip on screen, written where the checkout reads it. */
+  const saveTrip = useCallback(() => {
+    const s = useBookingStore.getState();
+    s.patch({
+      pickupDate: flow.trip.pickupDate,
+      pickupTime: flow.trip.pickupTime,
+      dropoffDate: flow.trip.dropoffDate,
+      dropoffTime: flow.trip.dropoffTime,
+    });
+  }, [flow.trip]);
+
+  const mode = currentMode(store.deliveryOption, where.modes);
+  const cars = useMemo(
+    () => carsForPlace(flow.results, mode, store.pickupLocationId, where.pickupLocations),
+    [flow.results, mode, store.pickupLocationId, where.pickupLocations],
+  );
+  const chosen = flow.chosen && cars.some((c) => c.vehicle.id === flow.chosen?.vehicle.id) ? flow.chosen : null;
+  // The showroom always has a car on show: the cheapest, until another is tapped.
+  useEffect(() => {
+    if (step === "car" && !flow.carsLoading && cars.length > 0 && !chosen) flow.chooseCar(cars[0].vehicle.id);
+  }, [step, flow, cars, chosen]);
+  // The chosen car's extras, loaded here so Continue goes straight to the right
+  // screen: extras when there is something to add, else your details.
+  const chosenId = chosen?.vehicle.id ?? null;
+  const chosenExtras = useRentalExtras({
+    vehicleId: chosenId,
+    startDate: flow.tripValid ? flow.trip.pickupDate : null,
+    endDate: flow.tripValid ? flow.trip.dropoffDate : null,
+  });
+  const extrasPending = chosenId !== null && chosenExtras.isLoading;
+  const [waitingForExtras, setWaitingForExtras] = useState(false);
+  const afterCar = (car: NonNullable<typeof chosen>): Step =>
+    chosenExtras.extras.length > 0 || car.quote.unlimitedMileage.available ? "extras" : "pay";
+  // Continue was tapped before the extras arrived: move on once they do.
+  useEffect(() => {
+    if (!waitingForExtras || extrasPending || !chosen) return;
+    setWaitingForExtras(false);
+    go(afterCar(chosen));
+  }, [waitingForExtras, extrasPending, chosen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const whereLine = hydrated ? describeWhere(where, store) : null;
+  const tripLine = `${prettyDate(flow.trip.pickupDate)} to ${prettyDate(flow.trip.dropoffDate)} · ${flow.days} ${flow.days === 1 ? "day" : "days"}`;
+
+  if (!flow.restored || !hydrated) return <BookingFlowSkeleton />;
+
+  if (step === "extras" || step === "pay") {
+    return (
+      <FlowFrame step={step}>
+        {store.vehicleId ? (
+          <CheckoutSteps vehicleId={store.vehicleId} step={step} go={go} where={whereLine} />
+        ) : (
+          <StepNotice title="Choose a car first" body="Pick your car, then add extras and pay." action={{ label: "Choose a car", onClick: () => go("car") }} />
+        )}
+      </FlowFrame>
+    );
+  }
 
   return (
-    <>
-      <div className="sticky bottom-0 z-20 -mx-4 mt-8 border-t border-pv-border bg-pv-bg px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6 lg:hidden">
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setSummaryOpen(true)} className="min-w-0 flex-1 cursor-pointer rounded-2xl px-1 py-1 text-left">
-            <span className="block text-[12px] leading-snug text-pv-muted-fg">
-              <span className="whitespace-nowrap">{prettyDate(flow.trip.pickupDate)} –</span>{" "}
-              <span className="whitespace-nowrap">{prettyDate(flow.trip.dropoffDate)} · {flow.days}d</span>
-            </span>
-            <span className="block truncate text-[14px] font-semibold text-pv-fg underline decoration-pv-border underline-offset-4">
-              {total !== null ? formatCurrency(total) : "Trip summary"}
-            </span>
-          </button>
-          <PrimaryButton primary={primary} />
-        </div>
+    <FlowFrame step={step}>
+      <div key={step} className="qb-screen">
+        {step === "when" ? (
+          <>
+            <StepHeading title="When do you need it?" lead="Pick the day and time you collect the car, and when you bring it back." />
+            <WhenStep flow={flow} />
+            <StepActions
+              summary={flow.tripValid ? tripLine : null}
+              action={{
+                label: "Continue",
+                disabled: !flow.tripValid,
+                onClick: () => {
+                  saveTrip();
+                  go("where");
+                },
+              }}
+            />
+          </>
+        ) : step === "where" ? (
+          <>
+            <StepHeading title="Where do you want it?" lead="Tell us where you will collect the car." />
+            {where.loading ? (
+              <div className={cn(FLOW_COLUMN, "mt-10 space-y-3")}>
+                <Skeleton className="h-16 w-full rounded-2xl bg-pv-fg/[0.06]" />
+                <Skeleton className="h-16 w-full rounded-2xl bg-pv-fg/[0.06]" />
+              </div>
+            ) : (
+              <WhereStep setup={where} />
+            )}
+            <StepActions
+              onBack={() => go("when")}
+              summary={tripLine}
+              action={{ label: "Continue", disabled: where.loading || !whereComplete(where, store), onClick: () => go("car") }}
+            />
+          </>
+        ) : (
+          <>
+            <StepHeading title="Choose your car" lead={`Free from ${prettyDate(flow.trip.pickupDate)} to ${prettyDate(flow.trip.dropoffDate)}, priced for the whole trip.`} />
+            {flow.tripValid && presetVehicleId && !flow.carsLoading && !cars.some((c) => c.vehicle.id === presetVehicleId) ? (
+              <p role="status" className="mx-auto mt-6 max-w-xl text-center text-[13px] leading-relaxed text-pv-primary">
+                {flow.bookedCars.find((v) => v.id === presetVehicleId)?.name ?? "The car you chose"} isn&apos;t free on these dates. Change
+                the dates, or pick another car below.
+              </p>
+            ) : null}
+            {flow.tripValid ? (
+              <CarList
+                cars={cars}
+                loading={flow.carsLoading}
+                error={flow.carsError}
+                chosen={chosen}
+                onChoose={(id) => flow.chooseCar(id)}
+                continuing={waitingForExtras}
+                onContinue={() => {
+                  if (!chosen) return;
+                  saveTrip();
+                  useBookingStore.getState().startVehicle(chosen.vehicle.id);
+                  if (extrasPending) setWaitingForExtras(true);
+                  else go(afterCar(chosen));
+                }}
+                onBack={() => go("where")}
+                onChangeDates={() => go("when")}
+                onChangePlace={() => go("where")}
+                hiddenAt={
+                  cars.length === 0 && flow.results.length > 0
+                    ? (where.pickupLocations.find((l) => l.id === store.pickupLocationId)?.name ?? "this pickup point")
+                    : null
+                }
+                pickupLocations={where.pickupLocations}
+              />
+            ) : (
+              <div className="mt-9">
+                <StepNotice title="Choose your dates first" body="Pick when you need the car, then choose it." action={{ label: "Choose dates", onClick: () => go("when") }} />
+              </div>
+            )}
+            {flow.tripValid && !flow.carsLoading && cars.length === 0 ? (
+              <div className="mt-4 flex justify-center">
+                <button type="button" onClick={() => go("where")} className={cn(QUIET_LINK, "px-2 py-1")}>
+                  Back
+                </button>
+              </div>
+            ) : null}
+          </>
+        )}
       </div>
+    </FlowFrame>
+  );
+}
 
-      <Dialog open={summaryOpen} onOpenChange={setSummaryOpen}>
-        {/* No corner ×: it would sit on "Start over". Done, Escape or the scrim close it. */}
-        <PvDialogContent variant="site" showCloseButton={false} className="max-h-[calc(100dvh-2rem)] gap-2 overflow-y-auto p-2 sm:max-w-md sm:p-2">
-          <DialogTitle className="sr-only">Your trip</DialogTitle>
-          <DialogDescription className="sr-only">The booking so far.</DialogDescription>
-          <TripOverview flow={flow} onNavigate={() => setSummaryOpen(false)} />
-          <button
-            type="button"
-            onClick={() => setSummaryOpen(false)}
-            className="h-12 w-full shrink-0 cursor-pointer rounded-full bg-pv-muted text-[15px] font-semibold text-pv-fg hover:bg-pv-tint"
-          >
-            Done
-          </button>
-        </PvDialogContent>
-      </Dialog>
-    </>
+/** The page while it loads, shaped like the first screen so nothing jumps. */
+export function BookingFlowSkeleton() {
+  const bar = "bg-pv-fg/[0.06]";
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center px-5" aria-busy aria-label="Loading">
+      <Skeleton className={cn("h-11 w-3/4 max-w-[460px] rounded-xl", bar)} />
+      <Skeleton className={cn("mt-4 h-4 w-full max-w-[380px]", bar)} />
+      <div className="mt-10 w-full max-w-[32rem] space-y-7">
+        <Skeleton className={cn("h-12 w-full rounded-lg", bar)} />
+        <Skeleton className={cn("h-12 w-full rounded-lg", bar)} />
+      </div>
+      <Skeleton className={cn("mt-9 h-12 w-full max-w-[28rem] rounded-full", bar)} />
+    </div>
   );
 }
