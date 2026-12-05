@@ -793,13 +793,19 @@ Deno.serve(async (req) => {
      the database outranks a hash comparison in an edge function.
 
      The batch is REUSED rather than re-created because
-     turo_promotion_batches_plan_uniq is UNIQUE (tenant_id, plan_hash) -- a
-     second row for the same plan cannot exist, so a resumed attempt must write
-     into the first one. */
+     turo_promotion_batches_plan_uniq is UNIQUE (tenant_id, plan_hash) among
+     batches NOT undone -- a second live row for the same plan cannot exist, so
+     a resumed attempt must write into the first one. An undone batch keeps its
+     record and no longer blocks the same plan being imported again (5 Dec
+     2026: undo, then Import, failed with "Could not start the import"). */
   const { data: existingBatch } = await supabase
     .from("turo_promotion_batches")
     .select("id, created_at, counts, reverted_at, revert_report")
-    .eq("tenant_id", tenantId).eq("plan_hash", planHash).maybeSingle();
+    .eq("tenant_id", tenantId).eq("plan_hash", planHash)
+    .is("reverted_at", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
   const resumedBatchId = existingBatch && !existingBatch.reverted_at ? (existingBatch.id as string) : null;
   if (resumedBatchId) {

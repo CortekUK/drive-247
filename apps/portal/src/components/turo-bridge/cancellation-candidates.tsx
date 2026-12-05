@@ -59,7 +59,7 @@ import {
   SourceBadge,
   TripWindow,
   Unknown,
-  fmtDateTime,
+  fmtDateTime, fmtTripDateTime,
 } from "./shared";
 
 interface Gate {
@@ -478,8 +478,8 @@ function DecisionDialog({
           <DialogTitle>Is Turo trip {row.reservation_id} really cancelled?</DialogTitle>
           <DialogDescription>
             {row.vehicle_label ?? "This vehicle"} is blocked from{" "}
-            {row.starts_at ? fmtDateTime(row.starts_at) : "—"} to{" "}
-            {row.ends_at ? fmtDateTime(row.ends_at) : "—"}. Releasing puts it back on sale for
+            {row.starts_at ? fmtTripDateTime(row.starts_at) : "—"} to{" "}
+            {row.ends_at ? fmtTripDateTime(row.ends_at) : "—"}. Releasing puts it back on sale for
             those dates.
           </DialogDescription>
         </DialogHeader>

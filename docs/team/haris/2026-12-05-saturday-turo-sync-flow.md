@@ -61,6 +61,8 @@ Found and fixed:
 | 11 | Trip dates in the Turo Sync table shifted into the viewer's time zone, so evening trips showed a day late. | Dates and times are shown in the trip's own local time, the same values the rental gets. Times added under the dates. |
 | 12 | Before the first sync the card said "All caught up". | It says "Not synced yet". |
 | 13 | After a sync with nothing new, the page still said "Synced 35 minutes ago" (it read when a trip last changed). | It shows when the last sync finished (`turo_sync_jobs.finished_at`). |
+| 14 | After an undo, importing the same trips again failed: "Could not start the import". The undone batch kept the same plan fingerprint and the database allowed one per company for ever. | `supabase/migrations/20261205140000_turo_import_again_after_undo.sql`: the one-per-plan rule only counts batches not undone; promote looks up only live batches. Undo then re-import tested on staging. |
+| 15 | The Import review and "Possibly cancelled" screens shifted trip times into the viewer's time zone. | Trip times there are shown in the trip's own local time too (`fmtTripDateTime`). |
 
 ## Test plan (Hamza)
 
