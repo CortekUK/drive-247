@@ -865,7 +865,7 @@ Deno.serve(async (req) => {
        so rather than sending somebody back to a login screen. */
     console.warn(`[TURO-BRIDGE] refused: Turo Sync is disabled for tenant ${resolvedTenantId}`);
     return errorResponse(
-      "Turo Sync is switched off for this Drive247 account. Turn it on in Settings, then sync again.",
+      "Turo Sync is switched off for this company. Ask Drive247 support to turn it on.",
       403,
     );
   }
@@ -1037,11 +1037,21 @@ Deno.serve(async (req) => {
     jobRow = existingJob as Record<string, unknown>;
   } else {
     // Cumulative counters start at this page's numbers.
-    const { data: created, error: createError } = await supabase
-      .from("turo_sync_jobs")
-      .insert({ ...jobObservations, state: "running", started_at: nowIso, records_ingested: 0, parsed_count: 0 })
-      .select("id, tenant_id, state, records_seen, records_ingested, parsed_count, pages_fetched, observed_turo_vehicle_ids")
-      .single();
+    const openRun = () =>
+      supabase
+        .from("turo_sync_jobs")
+        .insert({ ...jobObservations, state: "running", started_at: nowIso, records_ingested: 0, parsed_count: 0 })
+        .select("id, tenant_id, state, records_seen, records_ingested, parsed_count, pages_fetched, observed_turo_vehicle_ids")
+        .single();
+    let { data: created, error: createError } = await openRun();
+
+    // A run whose browser went away stays 'running' until something retires
+    // it, and until then this tenant cannot sync at all. If the run in the way
+    // has lost its heartbeat (the reaper's own rule), retire it here the way
+    // turo_reap_stale_sync_jobs() would, then try once more.
+    if (createError?.code === "23505" && await abandonStaleRun(supabase, resolvedTenantId, jobKind)) {
+      ({ data: created, error: createError } = await openRun());
+    }
 
     if (createError) {
       // The partial unique index turo_sync_jobs_one_running_per_kind means a
@@ -1417,6 +1427,12 @@ Deno.serve(async (req) => {
   // guessed another tenant's reservation_id still touches nothing: the filter is
   // (tenant_id, reservation_id) and tenant_id came from the credential.
   let touched = 0;
+  /* Unchanged ids that matched a row we hold and were not also sent in full
+     this call. They count toward parsed_count below: a re-sync where nothing
+     changed sends ONLY ids, and without this its parsed_count stays 0, so
+     observed_complete is false and reconcile concludes nothing from a clean,
+     complete read. */
+  let touchedUnchanged = 0;
   if (stillPresent.length > 0) {
     for (let i = 0; i < stillPresent.length; i += 200) {
       const { data: bumped, error: touchErr } = await supabase
@@ -1424,7 +1440,7 @@ Deno.serve(async (req) => {
         .update({ last_seen_at: nowIso, last_seen_job_id: jobId })
         .eq("tenant_id", resolvedTenantId)
         .in("reservation_id", stillPresent.slice(i, i + 200))
-        .select("id");
+        .select("id, reservation_id");
       if (touchErr) {
         /* NOT FATAL, and deliberately not silent. A missed touch means a live
            booking looks absent to the next reconcile, which is the direction
@@ -1434,6 +1450,7 @@ Deno.serve(async (req) => {
         console.error("[TURO-BRIDGE] presence touch failed:", touchErr.message);
       } else {
         touched += (bumped ?? []).length;
+        touchedUnchanged += (bumped ?? []).filter((b) => !seenIds.has(b.reservation_id as string)).length;
       }
     }
     if (touched < stillPresent.length) {
@@ -1476,7 +1493,7 @@ Deno.serve(async (req) => {
     cumulativeIngested,
     stillPresent.length,
   );
-  const cumulativeParsed = (asInt(jobRow?.parsed_count) ?? 0) + rows.length;
+  const cumulativeParsed = (asInt(jobRow?.parsed_count) ?? 0) + rows.length + touchedUnchanged;
   const priorVehicles = asStringArray(jobRow?.observed_turo_vehicle_ids);
   const observedVehicles = [...new Set([
     ...priorVehicles,
@@ -1489,7 +1506,10 @@ Deno.serve(async (req) => {
 
   const jobUpdate: Record<string, unknown> = {
     ...jobObservations,
-    records_seen: Math.max(cumulativeSeen, cumulativeIngested, asInt(job.records_seen) ?? 0, incoming.length),
+    // cumulativeParsed included so turo_sync_jobs_parsed_le_seen holds once
+    // unchanged ids count as parsed. Neither is_authoritative nor
+    // observed_complete reads records_seen.
+    records_seen: Math.max(cumulativeSeen, cumulativeIngested, asInt(job.records_seen) ?? 0, incoming.length, cumulativeParsed),
     records_ingested: cumulativeIngested,
     parsed_count: cumulativeParsed,
     pages_fetched: Math.max(asInt(jobRow?.pages_fetched) ?? 0, asInt(job.pages_fetched) ?? 0, pages.length),
@@ -1518,6 +1538,30 @@ Deno.serve(async (req) => {
     // that cannot be advanced simply never becomes authoritative, which is the
     // safe failure: nothing can be released on its evidence.
     console.error("[TURO-BRIDGE] could not advance the run:", jobUpdateError.message);
+  }
+
+  // ---- 8b. Bring imported rentals back in line with Turo -----------------
+  // turo-bridge-promote's resync / resync_apply re-dates imported rentals and
+  // closes the ones whose trip has ended, but nothing called it, so imported
+  // rentals never followed Turo. Run it here once a full trips sync finishes
+  // cleanly. Best effort, after the response where the runtime allows: it can
+  // never fail or slow this import.
+  //
+  // promote only accepts a signed-in Drive247 user (it records an actor on
+  // every change), so it runs with the caller's own sign-in. A pairing-token
+  // only sync has no person to act as and is skipped.
+  let resyncNote: string | null = null;
+  if (finalize && !jobUpdateError && finishedJob?.state === "succeeded" && jobKind === "trips" && resolvedSource === "turo") {
+    if (credentialKind === "pairing_token" || !authHeader) {
+      resyncNote = "skipped: no Drive247 sign-in on this sync";
+      console.log(`[TURO-BRIDGE] run ${jobId}: rental resync skipped (pairing token only, no signed-in user)`);
+    } else {
+      resyncNote = "started";
+      const work = resyncImportedRentals(supabaseUrl, authHeader, resolvedTenantId, jobId as string);
+      const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+      if (rt?.waitUntil) rt.waitUntil(work);
+      else await work;
+    }
   }
 
   // Best effort — a failed touch must never fail an import that already landed.
@@ -1561,6 +1605,7 @@ Deno.serve(async (req) => {
     counts: { received: incoming.length, created, updated, rejected },
     results,
     supersessions: supersessionResults,
+    rental_resync: resyncNote,
     run: finishedJob
       ? {
           state: finishedJob.state,
@@ -1602,6 +1647,112 @@ Deno.serve(async (req) => {
 
   return jsonResponse(payload);
 });
+
+/** turo_reap_stale_sync_jobs()'s default: 5 minutes without a heartbeat. */
+const STALE_RUN_MS = 5 * 60 * 1000;
+
+/**
+ * Retires this tenant's running job of this kind if its heartbeat is stale,
+ * exactly as turo_reap_stale_sync_jobs() does (state 'abandoned', finished_at,
+ * degraded_reason kept or 'heartbeat_lost', a line in notes). The heartbeat
+ * test is repeated in the UPDATE so a run that just woke up is left alone.
+ * Returns true when a run was retired.
+ */
+async function abandonStaleRun(supabase: SupabaseClient, tenantId: string, jobKind: string): Promise<boolean> {
+  const cutoffIso = new Date(Date.now() - STALE_RUN_MS).toISOString();
+  const { data: stale, error } = await supabase
+    .from("turo_sync_jobs")
+    .select("id, degraded_reason, notes")
+    .eq("tenant_id", tenantId)
+    .eq("job_kind", jobKind)
+    .eq("state", "running")
+    .lt("heartbeat_at", cutoffIso)
+    .maybeSingle();
+  if (error) {
+    console.error("[TURO-BRIDGE] stale run lookup failed:", error.message);
+    return false;
+  }
+  if (!stale) return false;
+
+  const nowIso = new Date().toISOString();
+  const { data: retired, error: retireError } = await supabase
+    .from("turo_sync_jobs")
+    .update({
+      state: "abandoned",
+      finished_at: nowIso,
+      degraded_reason: (stale.degraded_reason as string | null) ?? "heartbeat_lost",
+      notes: (stale.notes ? `${stale.notes}\n` : "") +
+        `Reaped at ${nowIso} after 00:05:00 without a heartbeat (a new sync was waiting).`,
+      updated_at: nowIso,
+    })
+    .eq("id", stale.id)
+    .eq("tenant_id", tenantId)
+    .eq("state", "running")
+    .lt("heartbeat_at", cutoffIso)
+    .select("id");
+  if (retireError) {
+    console.error("[TURO-BRIDGE] could not retire stale run:", retireError.message);
+    return false;
+  }
+  const done = (retired ?? []).length > 0;
+  if (done) console.warn(`[TURO-BRIDGE] tenant ${tenantId}: retired stale ${jobKind} run ${stale.id} to let a new sync start`);
+  return done;
+}
+
+/**
+ * Calls turo-bridge-promote `resync` (the plan) and then `resync_apply` with
+ * that plan's hash, as the signed-in caller. tenant_id is sent only for a
+ * super admin's benefit: promote reads it solely when the account has no
+ * tenant of its own, and ignores it otherwise. Never throws.
+ */
+async function resyncImportedRentals(
+  supabaseUrl: string,
+  authHeader: string,
+  tenantId: string,
+  jobId: string,
+): Promise<void> {
+  const url = `${supabaseUrl}/functions/v1/turo-bridge-promote`;
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+  const call = async (body: Record<string, unknown>) => {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: authHeader,
+        "Content-Type": "application/json",
+        ...(anonKey ? { apikey: anonKey } : {}),
+      },
+      body: JSON.stringify({ ...body, tenant_id: tenantId }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    let json: Record<string, unknown> | null = null;
+    try { json = await res.json(); } catch { /* not JSON */ }
+    return { status: res.status, json };
+  };
+
+  try {
+    const plan = await call({ action: "resync" });
+    const planHash = asText(plan.json?.plan_hash, 128);
+    if (plan.status !== 200 || !planHash) {
+      console.error(
+        `[TURO-BRIDGE] run ${jobId}: rental resync plan refused (${plan.status}): ` +
+          (asText(plan.json?.error, 300) ?? asText(plan.json?.message, 300) ?? "no detail"),
+      );
+      return;
+    }
+    const total = asInt(asJsonObject(plan.json?.counts).total) ?? 0;
+    if (total === 0) {
+      console.log(`[TURO-BRIDGE] run ${jobId}: rental resync found nothing to change`);
+      return;
+    }
+    const applied = await call({ action: "resync_apply", plan_hash: planHash });
+    console.log(
+      `[TURO-BRIDGE] run ${jobId}: rental resync apply (${applied.status}): ` +
+        (asText(applied.json?.message, 300) ?? asText(applied.json?.error, 300) ?? "no detail"),
+    );
+  } catch (e) {
+    console.error(`[TURO-BRIDGE] run ${jobId}: rental resync failed:`, e instanceof Error ? e.message : String(e));
+  }
+}
 
 /** A failed run must name a reason (turo_sync_jobs_failure_needs_reason). */
 function mapOutcomeToReason(outcome: string | null): string {

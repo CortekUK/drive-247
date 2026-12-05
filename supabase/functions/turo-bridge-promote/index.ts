@@ -20,12 +20,15 @@
  *    operator's row or poison a platform-wide namespace. If the car is not in
  *    Drive247, the operator adds it through the normal Vehicles flow first.
  *
- * 2. IT NEVER WRITES blocked_dates. The rental IS the block —
+ * 2. IT NEVER CREATES A NEW AVAILABILITY BLOCK. The rental IS the block —
  *    check_rental_overlap already refuses any overlapping booking. Writing a
  *    block as well would double-block, fire trg_fh_blocks, and re-open the
- *    vehicle_id-NULL = TENANT-WIDE-BLOCK hazard (4 such rows exist live). By
- *    never writing that table, the highest-blast-radius mistake in this
- *    integration is designed out rather than guarded against.
+ *    vehicle_id-NULL = TENANT-WIDE-BLOCK hazard (4 such rows exist live).
+ *    It DOES write blocked_dates in one narrow case: when an operator's own
+ *    MANUAL block covers a trip, that block is archived onto the batch, deleted,
+ *    and the parts outside the trip are re-inserted (supersedeManualTuroBlocks
+ *    below; revert puts the originals back). Always for one named vehicle,
+ *    never a vehicle_id-NULL row, and never a maintenance hold.
  *
  * 3. IT NEVER PROCEEDS WITH A SIDE EFFECT IT CANNOT SUPPRESS. Before writing
  *    anything it calls public.turo_promotion_guards(). If a MANDATORY guard is
@@ -82,6 +85,8 @@ import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 
 const MAX_ROWS = 1000;
 const MAX_RENTAL_NUMBER_RETRIES = 5;
+/** Revert: how long after a rental's own insert an updated_at still counts as the insert. */
+const EDITED_GRACE_MS = 60_000;
 
 /** Tables that prove a rental has been operated on since it was imported. */
 const ACTIVITY_TABLES = [
@@ -117,7 +122,43 @@ function normPlate(v: unknown): string | null {
   const s = asText(v, 40);
   if (!s) return null;
   const n = s.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return n.length >= 2 ? n : null;
+  if (n.length < 2) return null;
+  // A placeholder is "no plate", never a match key: "TEMPTAG" sits on cars in
+  // more than one account, and matching on it either picks a random car or
+  // trips the "registered to another operator" hard stop for nothing.
+  return isPlaceholderPlate(n) ? null : n;
+}
+
+/** Plate strings that mean "no real plate yet", compared after normPlate's
+ *  UPPER + strip. THE ONE LIST — add to it here, nowhere else. */
+const PLACEHOLDER_PLATES = new Set([
+  "TEMPTAG", "TEMPTAGS", "TEMP", "TEMPPLATE", "TEMPORARY", "MYTAGGSS", "NOPLATE", "NOPLATES",
+  "NOTAG", "NOTAGS", "PAPERTAG", "NONE", "NA", "TBD", "TBA", "PENDING", "UNKNOWN", "NULL",
+]);
+
+/** True for a plate that cannot identify a car: empty, very short, a known
+ *  placeholder word, or one character repeated ("XXXXXXX", "0000000"). */
+export function isPlaceholderPlate(v: unknown): boolean {
+  if (typeof v !== "string") return true;
+  const n = v.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (n.length < 3) return true;
+  if (PLACEHOLDER_PLATES.has(n)) return true;
+  return /^(.)\1+$/.test(n);
+}
+
+/**
+ * The trip's local wall-clock time as "HH:MM", the format the portal and the
+ * booking site write to rentals.pickup_time / return_time. starts_at/ends_at
+ * hold Turo's LOCAL time behind a fake UTC marker (14:00 local is stored as
+ * 14:00+00), the same reason start_date is taken with slice(0, 10) — so the
+ * characters are read as-is and never converted.
+ */
+export function wallClockTime(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const m = v.match(/^\d{4}-\d{2}-\d{2}[T ](\d{2}):(\d{2})/);
+  if (!m) return null;
+  if (Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return `${m[1]}:${m[2]}`;
 }
 
 /**
@@ -190,8 +231,9 @@ type Verdict = {
   turo_vehicle_string: string | null;
   starts_at: string | null;
   ends_at: string | null;
-  /** 'plate' auto-matches. Everything else needs a per-row human click. */
-  vehicle_match: "plate" | "vin" | "label" | "manual" | "none";
+  /** 'plate' and 'confirmed' (an operator already confirmed this Turo car in
+   *  turo_vehicle_map) auto-match. Everything else needs a per-row human click. */
+  vehicle_match: "plate" | "confirmed" | "vin" | "label" | "manual" | "none";
   vehicle_id: string | null;
   vehicle_reg: string | null;
   needs_confirmation: boolean;
@@ -433,6 +475,52 @@ Deno.serve(async (req) => {
     if (p) foreignPlates.add(p);
   }
 
+  // … and the car matches an operator has ALREADY confirmed. A confirmed
+  // mapping (turo-bridge-confirm-vehicle-map, or an earlier approved import)
+  // has a person's name on it, so it outranks anything a string can suggest.
+  // Active rows only: a retired mapping is no longer applied to new imports.
+  // The composite FK keeps map.vehicle_id inside this tenant; it is checked
+  // against `fleet` below anyway.
+  const { data: mapsRaw, error: mapsError } = await supabase
+    .from("turo_vehicle_map")
+    .select("id, vehicle_id, turo_vehicle_id")
+    .eq("tenant_id", tenantId).eq("is_active", true)
+    .limit(5000);
+  if (mapsError) console.error("[TURO-PROMOTE] vehicle map read failed:", mapsError.message);
+  const maps = (mapsRaw ?? []) as { id: string; vehicle_id: string; turo_vehicle_id: string | null }[];
+  const mapById = new Map(maps.map((m) => [m.id, m]));
+  const mapByTuroId = new Map<string, { id: string; vehicle_id: string }>();
+  for (const m of maps) {
+    const k = (m.turo_vehicle_id ?? "").trim().toLowerCase();
+    if (k) mapByTuroId.set(k, m);
+  }
+  /** row id -> the confirmed turo_vehicle_map id the verdict used, so apply
+   *  links the trip to THAT mapping instead of looking one up again. */
+  const confirmedMapIds = new Map<string, string>();
+
+  /** The confirmed car for this trip, if there is one this tenant still owns. */
+  const confirmedVehicle = (row: Staged): { mapId: string | null; hit: { id: string; reg: string } } | null => {
+    const tid = (row.turo_vehicle_id ?? "").trim().toLowerCase();
+    const linked = row.vehicle_map_id ? mapById.get(row.vehicle_map_id) : undefined;
+    // A linked mapping for a DIFFERENT Turo vehicle is stale (Turo moved the
+    // trip to another car); the mapping for the car it is on now is used instead.
+    const linkedFits = linked &&
+      (!tid || !linked.turo_vehicle_id || linked.turo_vehicle_id.trim().toLowerCase() === tid);
+    const map = linkedFits ? linked : (tid ? mapByTuroId.get(tid) : undefined);
+    if (map) {
+      const hit = fleet.find((f) => f.id === map.vehicle_id);
+      if (hit) return { mapId: map.id, hit };
+    }
+    // matched_vehicle_id with no mapping row at all (legacy rows). Never when
+    // the trip IS linked to a mapping that has since been retired: retiring
+    // withdraws the match for anything not yet imported.
+    if (!row.vehicle_map_id && row.matched_vehicle_id) {
+      const hit = fleet.find((f) => f.id === row.matched_vehicle_id);
+      if (hit) return { mapId: null, hit };
+    }
+    return null;
+  };
+
   // ---- build the plan ----------------------------------------------------
   const verdicts: Verdict[] = [];
 
@@ -475,6 +563,7 @@ Deno.serve(async (req) => {
 
     // --- THE VEHICLE LADDER ----------------------------------------------
     const chosen = vehicleChoices[row.id];
+    const confirmed = chosen ? null : confirmedVehicle(row);
     if (chosen) {
       const hit = fleet.find((f) => f.id === chosen);
       if (!hit) {
@@ -485,6 +574,15 @@ Deno.serve(async (req) => {
       }
       v.vehicle_match = "manual"; v.vehicle_id = hit.id; v.vehicle_reg = hit.reg;
       v.needs_confirmation = false;   // the operator IS the confirmation
+    } else if (confirmed) {
+      // T0 — a car match a person already confirmed. Checked BEFORE the plate
+      //      so a confirmed car wins over a plate that points elsewhere, and
+      //      before T2 so a plate shared with another operator's car cannot
+      //      stop a trip whose car the operator has already named.
+      const { mapId, hit } = confirmed;
+      v.vehicle_match = "confirmed"; v.vehicle_id = hit.id; v.vehicle_reg = hit.reg;
+      v.needs_confirmation = false;
+      if (mapId) confirmedMapIds.set(row.id, mapId);
     } else {
       const plates = [normPlate(row.vehicle_plate), ...platesFromLabel(row.vehicle_label)].filter(Boolean) as string[];
 
@@ -656,7 +754,7 @@ Deno.serve(async (req) => {
      into the first one. */
   const { data: existingBatch } = await supabase
     .from("turo_promotion_batches")
-    .select("id, created_at, counts, reverted_at")
+    .select("id, created_at, counts, reverted_at, revert_report")
     .eq("tenant_id", tenantId).eq("plan_hash", planHash).maybeSingle();
 
   const resumedBatchId = existingBatch && !existingBatch.reverted_at ? (existingBatch.id as string) : null;
@@ -694,6 +792,22 @@ Deno.serve(async (req) => {
      not a thing to do without an undo. */
   const supersededBlocks: Record<string, unknown>[] = [];
   let unlabelledSuperseded = 0;
+  /* A resumed batch may already hold blocks an earlier attempt stood down.
+     They are kept: overwriting the archive would lose the only record revert
+     has of them. */
+  const priorReport = (resumedBatchId ? existingBatch!.revert_report : null) as Record<string, unknown> | null;
+  const priorSuperseded = (Array.isArray(priorReport?.superseded_blocks)
+    ? priorReport!.superseded_blocks : []) as Record<string, unknown>[];
+  /* Written to the batch BEFORE each block is deleted, not once after the
+     loop: a timeout or crash mid-import must still leave revert a record of
+     every block that is already gone. */
+  const saveSuperseded = async (): Promise<string | null> => {
+    const all = [...priorSuperseded, ...supersededBlocks];
+    const { error } = await supabase.from("turo_promotion_batches")
+      .update({ revert_report: all.length > 0 ? { ...(priorReport ?? {}), superseded_blocks: all } : priorReport })
+      .eq("id", batchId).eq("tenant_id", tenantId);
+    return error ? error.message : null;
+  };
 
   for (const v of ready) {
     const row = staged.find((s) => s.id === v.row_id)!;
@@ -716,9 +830,10 @@ Deno.serve(async (req) => {
     // ---- 2. the confirmed vehicle mapping -------------------------------
     // confirmed_by is NOT NULL by design: there is no code path to an
     // auto-created mapping. The operator approving this plan IS the human.
-    let mapId: string | null = null;
+    // A trip matched through an existing confirmed mapping keeps THAT mapping.
+    let mapId: string | null = confirmedMapIds.get(row.id) ?? null;
     try {
-      mapId = await ensureVehicleMap(supabase, tenantId, row, v, actorId, nowIso);
+      if (!mapId) mapId = await ensureVehicleMap(supabase, tenantId, row, v, actorId, nowIso);
     } catch (e) {
       console.error(`[TURO-PROMOTE] not imported (vehicle mapping) reservation ${row.reservation_id}: ${(e as Error).message}`);
       results.push({ reservation_id: row.reservation_id, imported: false, because: `vehicle mapping: ${(e as Error).message}` });
@@ -726,20 +841,25 @@ Deno.serve(async (req) => {
     }
 
     // ---- 3. stage the row (pending_match -> staged) ----------------------
+    // A confirmed match keeps the basis/method its confirmation recorded; only
+    // the link and the state are (re)written.
+    const stagePatch: Record<string, unknown> = {
+      sync_state: "staged",
+      matched_vehicle_id: v.vehicle_id,
+      vehicle_map_id: mapId,
+      turo_bridge_customer_id: null,
+      updated_at: nowIso,
+    };
+    if (!confirmedMapIds.has(row.id)) {
+      stagePatch.match_basis = v.vehicle_match === "plate" ? "label_exact" : "human";
+      stagePatch.vehicle_match_method = v.vehicle_match === "plate" ? "plate_exact"
+        : v.vehicle_match === "vin" ? "vin_suggested"
+        : v.vehicle_match === "label" ? "label_parsed" : "operator";
+      stagePatch.vehicle_match_confidence = ["plate", "manual", "confirmed"].includes(v.vehicle_match) ? 1.0 : 0.6;
+    }
     const { error: stageError } = await supabase
       .from("turo_bridge_reservations")
-      .update({
-        sync_state: "staged",
-        matched_vehicle_id: v.vehicle_id,
-        vehicle_map_id: mapId,
-        match_basis: v.vehicle_match === "plate" ? "label_exact" : "human",
-        vehicle_match_method: v.vehicle_match === "plate" ? "plate_exact"
-          : v.vehicle_match === "vin" ? "vin_suggested"
-          : v.vehicle_match === "label" ? "label_parsed" : "operator",
-        vehicle_match_confidence: v.vehicle_match === "plate" ? 1.0 : v.vehicle_match === "manual" ? 1.0 : 0.6,
-        turo_bridge_customer_id: null,
-        updated_at: nowIso,
-      })
+      .update(stagePatch)
       .eq("id", row.id).eq("tenant_id", tenantId);
     if (stageError) {
       console.error(`[TURO-PROMOTE] not imported (staging) reservation ${row.reservation_id}: ${stageError.message}`);
@@ -766,11 +886,28 @@ Deno.serve(async (req) => {
     if (!outcome.ok && outcome.code === "23P05" && v.vehicle_id) {
       const startDate = (row.starts_at ?? "").slice(0, 10);
       const endDate = (row.ends_at ?? "").slice(0, 10);
+      const recordedBefore = supersededBlocks.length;
       const stand = await supersedeManualTuroBlocks(supabase, {
         tenantId, vehicleId: v.vehicle_id, startDate, endDate,
+        beforeDelete: async (entry) => {
+          supersededBlocks.push({ ...entry, turo_reservation_id: row.reservation_id });
+          return await saveSuperseded();
+        },
       });
+      /* Un-records what was put back, so revert never re-inserts a block that
+         is already in place (and that the operator may later delete). */
+      const forgetRestored = async () => {
+        supersededBlocks.splice(recordedBefore);
+        const saveError = await saveSuperseded();
+        if (saveError) console.error("[TURO-PROMOTE] could not update the block archive:", saveError);
+      };
       if (!stand.ok) {
-        // Left alone, and the operator is told which block and why.
+        // Left alone, and the operator is told which block and why. Anything
+        // this call already stood down before it stopped goes straight back.
+        if (stand.archived.length > 0) {
+          await restoreBlocks(supabase, tenantId, stand.archived);
+          await forgetRestored();
+        }
         outcome = { ok: false, reason: stand.reason, conflict: true, code: "23P05" };
       } else {
         const retry = await insertRental(supabase, {
@@ -778,7 +915,6 @@ Deno.serve(async (req) => {
         });
         if (retry.ok) {
           for (const a of stand.archived) {
-            supersededBlocks.push({ ...a, turo_reservation_id: row.reservation_id });
             if (!a.named_turo) unlabelledSuperseded++;
           }
         } else if (stand.archived.length > 0) {
@@ -787,6 +923,7 @@ Deno.serve(async (req) => {
              it. Leaving it down would free a car's dates for nobody, which is
              the one outcome worse than refusing the import. */
           await restoreBlocks(supabase, tenantId, stand.archived);
+          await forgetRestored();
           console.error(
             `[TURO-PROMOTE] stood a block down for ${row.reservation_id} and the booking still failed; ` +
             `restored ${stand.archived.length} block(s): ${retry.reason}`,
@@ -843,15 +980,17 @@ Deno.serve(async (req) => {
         promoted_rental_id: outcome.rentalId,
         promoted_at: nowIso,
         promoted_by: actorId,
-        promotion_batch_id: batchId,
+        // An adopted rental stays with the batch that created it, so undoing
+        // that batch resets this trip along with deleting its rental.
+        promotion_batch_id: outcome.adopted ? (outcome.adoptedBatchId ?? batchId) : batchId,
         updated_at: nowIso,
       })
       .eq("id", row.id).eq("tenant_id", tenantId);
 
     if (promoteError) {
-      // The rental exists but we could not record that it does. Say so plainly
-      // rather than silently leaving a row that a second apply would duplicate
-      // — though rentals_turo_reservation_uniq would catch that too.
+      // The rental exists but we could not record that it does. Say so plainly.
+      // The next apply finds it by (tenant_id, turo_reservation_id) and links
+      // it (insertRental's adoption step) rather than inserting a duplicate.
       console.error("[TURO-PROMOTE] rental created but not linked:", promoteError.message);
       results.push({
         reservation_id: row.reservation_id, imported: true, rental_id: outcome.rentalId,
@@ -892,6 +1031,7 @@ Deno.serve(async (req) => {
       reservation_id: row.reservation_id, imported: true,
       rental_id: outcome.rentalId, rental_number: outcome.rentalNumber,
       vehicle_reg: v.vehicle_reg, status: v.rental_status,
+      ...(outcome.adopted ? { linked_existing: true } : {}),
     });
   }
 
@@ -930,7 +1070,10 @@ Deno.serve(async (req) => {
       },
       // Written at APPLY time, not at revert time: the undo needs the rows as
       // they were, and by the time somebody asks to revert they are gone.
-      revert_report: supersededBlocks.length > 0 ? { superseded_blocks: supersededBlocks } : null,
+      // (Already saved block by block above; this is the final full copy.)
+      revert_report: priorSuperseded.length + supersededBlocks.length > 0
+        ? { ...(priorReport ?? {}), superseded_blocks: [...priorSuperseded, ...supersededBlocks] }
+        : priorReport,
     })
     .eq("id", batchId).eq("tenant_id", tenantId);
 
@@ -1219,15 +1362,19 @@ function blockNamesTuro(b: Record<string, unknown>): boolean {
 
 async function supersedeManualTuroBlocks(
   supabase: SupabaseClient,
-  args: { tenantId: string; vehicleId: string; startDate: string; endDate: string },
-): Promise<{ ok: true; archived: ArchivedBlock[] } | { ok: false; reason: string }> {
-  const { tenantId, vehicleId, startDate, endDate } = args;
+  args: {
+    tenantId: string; vehicleId: string; startDate: string; endDate: string;
+    /** Persists the archive entry; returns an error message to stop before the delete. */
+    beforeDelete: (entry: ArchivedBlock) => Promise<string | null>;
+  },
+): Promise<{ ok: true; archived: ArchivedBlock[] } | { ok: false; reason: string; archived: ArchivedBlock[] }> {
+  const { tenantId, vehicleId, startDate, endDate, beforeDelete } = args;
 
   const { data: rows, error } = await supabase
     .from("blocked_dates").select(BLOCK_COLUMNS)
     .eq("tenant_id", tenantId).eq("vehicle_id", vehicleId)
     .lte("start_date", endDate).gte("end_date", startDate);
-  if (error) return { ok: false, reason: `could not read the blocks on this car: ${error.message}` };
+  if (error) return { ok: false, reason: `could not read the blocks on this car: ${error.message}`, archived: [] };
 
   const blocks = (rows ?? []) as Record<string, unknown>[];
   if (blocks.length === 0) return { ok: true, archived: [] };
@@ -1241,6 +1388,7 @@ async function supersedeManualTuroBlocks(
         `This car is off the road from ${String(first.start_date)} to ${String(first.end_date)} ` +
         `(a ${String(first.source_type)} hold), so the block was left alone and the trip was not imported. ` +
         "A car that is off the road cannot be let to anybody, whoever booked it.",
+      archived: [],
     };
   }
 
@@ -1266,17 +1414,28 @@ async function supersedeManualTuroBlocks(
       const { data: made, error: pieceError } = await supabase
         .from("blocked_dates").insert(insert).select("id").single();
       if (pieceError || !made) {
-        return { ok: false, reason: `could not preserve the rest of a block: ${pieceError?.message ?? "unknown"}` };
+        // Pieces already made for THIS block are duplicates of the original's
+        // days (safe); they ride along so the caller's restore drops them.
+        if (created.length > 0) archived.push({ original: b, created_ids: created, named_turo: blockNamesTuro(b) });
+        return { ok: false, reason: `could not preserve the rest of a block: ${pieceError?.message ?? "unknown"}`, archived };
       }
       created.push(String(made.id));
+    }
+
+    // RECORDED BEFORE IT IS DELETED. If the record cannot be written the block
+    // stays where it is: a block gone with no archive is one undo cannot return.
+    const entry: ArchivedBlock = { original: b, created_ids: created, named_turo: blockNamesTuro(b) };
+    const saveError = await beforeDelete(entry);
+    archived.push(entry);
+    if (saveError) {
+      return { ok: false, reason: `could not record the block before replacing it: ${saveError}`, archived };
     }
 
     const { error: deleteError } = await supabase
       .from("blocked_dates").delete().eq("id", id).eq("tenant_id", tenantId);
     if (deleteError) {
-      return { ok: false, reason: `could not stand down the block: ${deleteError.message}` };
+      return { ok: false, reason: `could not stand down the block: ${deleteError.message}`, archived };
     }
-    archived.push({ original: b, created_ids: created, named_turo: blockNamesTuro(b) });
   }
   return { ok: true, archived };
 }
@@ -1312,7 +1471,7 @@ async function insertRental(
   supabase: SupabaseClient,
   args: { tenantId: string; row: Staged; verdict: Verdict; customerId: string | null; batchId: string; nowIso: string },
 ): Promise<
-  { ok: true; rentalId: string; rentalNumber: string | null }
+  { ok: true; rentalId: string; rentalNumber: string | null; adopted?: boolean; adoptedBatchId?: string | null }
   | { ok: false; reason: string; conflict: boolean; code: string | null }
 > {
   const { tenantId, row, verdict, customerId, batchId, nowIso } = args;
@@ -1320,6 +1479,28 @@ async function insertRental(
   const startDate = (row.starts_at ?? "").slice(0, 10);
   const endDate = (row.ends_at ?? "").slice(0, 10);
   if (!startDate || !endDate) return { ok: false, reason: "no usable dates", conflict: false, code: null };
+
+  /* ALREADY CREATED, NEVER LINKED. An earlier apply can insert the rental and
+     then fail to write promoted_rental_id back. The trip then reaches `ready`
+     again, and a fresh insert either collides with its own rental in
+     check_rental_overlap (23P01) or with rentals_turo_reservation_uniq
+     (23505) -- staged forever. The rental that exists IS this trip's booking,
+     so it is adopted and the caller links it. */
+  const findExisting = async () => {
+    const { data } = await supabase
+      .from("rentals").select("id, rental_number, turo_promotion_batch_id")
+      .eq("tenant_id", tenantId).eq("turo_reservation_id", row.reservation_id)
+      .maybeSingle();
+    return data
+      ? {
+          ok: true as const, rentalId: data.id as string,
+          rentalNumber: (data.rental_number as string) ?? null,
+          adopted: true, adoptedBatchId: (data.turo_promotion_batch_id as string | null) ?? null,
+        }
+      : null;
+  };
+  const existing = await findExisting();
+  if (existing) return existing;
 
   for (let attempt = 0; attempt < MAX_RENTAL_NUMBER_RETRIES; attempt++) {
     const id = crypto.randomUUID();
@@ -1332,6 +1513,10 @@ async function insertRental(
         customer_id: customerId,
         start_date: startDate,
         end_date: endDate,
+        // Turo's local clock time, so the overlap check holds the trip's real
+        // hours instead of whole days (NULL = the whole day, as before).
+        pickup_time: wallClockTime(row.starts_at),
+        return_time: wallClockTime(row.ends_at),
         // ⚠ NOT a claim. Turo gives a trip TOTAL, not a monthly rate, and there
         //   is no honest derivation. It is written so the figure is not lost,
         //   the charge trigger is suppressed so it is never billed, and
@@ -1399,6 +1584,9 @@ async function insertRental(
     // Only a rental_number collision is worth another spin of the wheel.
     if (error.code === "23505" && /rental_number/.test(error.message)) continue;
     if (error.code === "23505" && /turo_reservation/.test(error.message)) {
+      // A concurrent apply won the race: link to its rental rather than fail.
+      const raced = await findExisting();
+      if (raced) return raced;
       return { ok: false, reason: "already imported", conflict: false, code: error.code ?? null };
     }
     return { ok: false, reason: error.message, conflict: false, code: error.code ?? null };
@@ -1432,22 +1620,27 @@ async function revertBatch(
 
   const { data: rentals } = await supabase
     .from("rentals")
-    .select("id, rental_number, updated_at, turo_promoted_at, turo_reservation_id, customer_id")
+    .select("id, rental_number, created_at, updated_at, turo_promoted_at, turo_reservation_id, customer_id")
     .eq("tenant_id", tenantId).eq("turo_promotion_batch_id", batchId);
 
   const rentalRows = (rentals ?? []) as {
-    id: string; rental_number: string | null; updated_at: string; turo_promoted_at: string | null;
-    turo_reservation_id: string | null; customer_id: string | null;
+    id: string; rental_number: string | null; created_at: string | null; updated_at: string;
+    turo_promoted_at: string | null; turo_reservation_id: string | null; customer_id: string | null;
   }[];
 
   // ---- has anybody started working these? -------------------------------
   const blocked: Record<string, unknown>[] = [];
   for (const r of rentalRows) {
     const reasons: string[] = [];
-    const promoted = ms(r.turo_promoted_at);
+    /* Against the rental's OWN created_at, not turo_promoted_at. promoted_at
+       is the request's timestamp, so the old 2s grace measured how long the
+       import loop had run before this row was inserted, and refused 59 of 59
+       live rentals. created_at and the insert's updated_at are the same now();
+       measured live, the median gap on untouched imports is 0s. A minute of
+       grace covers any trigger that stamps the row just after insert. */
+    const created = ms(r.created_at);
     const touched = ms(r.updated_at);
-    // A 2s grace: the promote statement's own triggers stamp updated_at.
-    if (promoted !== null && touched !== null && touched > promoted + 2000) {
+    if (created !== null && touched !== null && touched > created + EDITED_GRACE_MS) {
       reasons.push("it has been edited since it was imported");
     }
     for (const table of ACTIVITY_TABLES) {
@@ -1630,13 +1823,11 @@ async function revertBatch(
  *
  * ═══ ON `edited_since_import` ═══════════════════════════════════════════════
  *
- * revertBatch refuses a rental whose updated_at moved more than 2s past
- * turo_promoted_at, on the grounds that staff may have edited it. That check
- * cannot be reused here: measured against live data it is true for ALL 51 of
- * Jangram's promoted rows, in-sync ones included, because the row's own
- * triggers stamp updated_at afterwards. Reusing it would refuse everything and
- * look like a feature that does nothing. It is reported per row as information
- * for the operator instead of being treated as a veto.
+ * revertBatch refuses a rental whose updated_at moved more than a minute past
+ * its own created_at, on the grounds that staff may have edited it. (It used
+ * to compare against turo_promoted_at with a 2s grace, which was true for
+ * every promoted row.) It is not used here as a veto: resync exists to change
+ * these rows, and the pre-state in the plan hash is the real protection.
  */
 async function resync(
   supabase: SupabaseClient,
@@ -1680,7 +1871,7 @@ async function resync(
   const { data: rentalsData, error: rentalsErr } = rentalIds.length
     ? await supabase
         .from("rentals")
-        .select("id, rental_number, status, start_date, end_date, source, tenant_id, updated_at, vehicle_id")
+        .select("id, rental_number, status, start_date, end_date, pickup_time, return_time, source, tenant_id, updated_at, vehicle_id")
         .eq("tenant_id", tenantId)
         .in("id", rentalIds)
     : { data: [], error: null };
@@ -1693,6 +1884,7 @@ async function resync(
   const byId = new Map<string, {
     id: string; rental_number: string | null; status: string | null;
     start_date: string | null; end_date: string | null; source: string | null;
+    pickup_time: string | null; return_time: string | null;
     tenant_id: string; updated_at: string | null; vehicle_id: string | null;
   }>();
   for (const r of (rentalsData ?? []) as never[]) {
@@ -1700,7 +1892,7 @@ async function resync(
     byId.set(rr.id, rr as never);
   }
 
-  // NO edited_since_import FIELD. The 2s updated_at check revertBatch uses was
+  // NO edited_since_import FIELD. The 2s updated_at check revertBatch used to use was
   // measured against live data and is true for 54 of 54 promoted rows, minimum
   // 2.24s: it times how long the import loop ran (promoted_at is the request's
   // timestamp, the rental's updated_at is now() at its own insert), not staff
@@ -1760,10 +1952,20 @@ async function resync(
     // A finished rental is not ours to rewrite. Without this a booking staff
     // cancelled keeps its promoted_rental_id, so the next Turo date correction
     // re-dates a cancelled rental — and re-proposes it on every run, forever.
-    if (!finished && (rental.start_date !== feedStart || rental.end_date !== feedEnd)) {
+    // Times ride with the dates. rentals.pickup_time/return_time are `time`
+    // columns and read back as "HH:MM:SS", so only HH:MM is compared. A feed
+    // time we cannot read is never written over what the rental has.
+    const feedPickup = wallClockTime(row.starts_at);
+    const feedReturn = wallClockTime(row.ends_at);
+    const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null);
+    const pickupMoved = feedPickup !== null && hhmm(rental.pickup_time) !== feedPickup;
+    const returnMoved = feedReturn !== null && hhmm(rental.return_time) !== feedReturn;
+    if (!finished && (rental.start_date !== feedStart || rental.end_date !== feedEnd || pickupMoved || returnMoved)) {
       actions.push("redate");
       from.start_date = rental.start_date; from.end_date = rental.end_date;
       to.start_date = feedStart; to.end_date = feedEnd;
+      if (pickupMoved) { from.pickup_time = hhmm(rental.pickup_time); to.pickup_time = feedPickup; }
+      if (returnMoved) { from.return_time = hhmm(rental.return_time); to.return_time = feedReturn; }
     }
 
     // Closing keys off the feed's end date, not the rental's — if both moved,
@@ -1903,6 +2105,8 @@ async function resync(
     if (item.actions.includes("redate")) {
       patch.start_date = item.to.start_date;
       patch.end_date = item.to.end_date;
+      if ("pickup_time" in item.to) patch.pickup_time = item.to.pickup_time;
+      if ("return_time" in item.to) patch.return_time = item.to.return_time;
     }
     if (item.actions.includes("close")) patch.status = "Closed";
 

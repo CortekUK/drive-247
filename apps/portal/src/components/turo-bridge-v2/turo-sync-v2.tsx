@@ -16,11 +16,11 @@
  * shared query, RLS-scoped and tenant-filtered) and writes nothing itself:
  * every write still happens inside the reused screens, confirmed there.
  *
- * `/turo-bridge` is canary-only (V2_AREAS.turo), so this screen reaches
- * northwind and nobody else.
+ * `/turo-bridge` is gated by V2_AREAS.turo: the companies that sync Turo.
  */
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { ArrowRight, DownloadCloud, History, RefreshCw } from "lucide-react";
 import { CoupeIcon } from "@/components/icons/coupe-icon";
@@ -43,7 +43,10 @@ import { CancellationScreen } from "@/components/turo-bridge/cancellation-candid
 import { SyncHistoryScreen } from "@/components/turo-bridge/sync-history";
 
 type Panel = "match" | "import" | "cancel" | "history" | null;
-type Filter = "all" | "ready" | "car" | "past";
+type Filter = "all" | "ready" | "car" | "look" | "gone" | "past";
+
+/** The extension on the Chrome Web Store. */
+const EXTENSION_URL = "https://chromewebstore.google.com/detail/drive247-turo-bridge-poc/fookpplgkejjomgledninkhedjpajkci";
 
 /** `5 Oct`, or `5 Oct 2027` outside this year — the rentals list's own format. */
 function fmtDay(iso: string | null | undefined): string {
@@ -67,7 +70,7 @@ function fmtMoney(n: number | null | undefined, currency: string): string {
 function rowStatus(r: TuroBridgeRow, now: number): { label: string; tone: string } {
   const state = (r as { sync_state?: string }).sync_state;
   const presence = (r as { presence_state?: string }).presence_state;
-  if (presence === "MISSING" || state === "cancellation_candidate") return { label: "Missing on Turo", tone: "text-destructive" };
+  if (presence === "MISSING" || state === "cancellation_candidate") return { label: "Gone from Turo", tone: "text-destructive" };
   if (state === "promoted") return { label: "Imported", tone: "text-success" };
   if (state === "ignored") return { label: "Ignored", tone: "text-muted-foreground" };
   if (state === "conflict") return { label: "Needs a look", tone: "text-warning" };
@@ -93,9 +96,20 @@ export function TuroSyncV2({ resolving = false }: { resolving?: boolean }) {
   const upcoming = useMemo(() => rows.filter((r) => r.starts_at && new Date(r.starts_at).getTime() > now).length, [rows, now]);
   // Ready = staged AND still to come: a finished Turo trip is history, not a booking to import.
   const readyCount = useMemo(() => rows.filter((r) => rowStatus(r, now).label === "Ready to import").length, [rows, now]);
+  // What Import will actually take: the server's plan covers every staged trip,
+  // finished ones included (they come in as closed rentals, for the record).
+  const importable = counts.byState.staged ?? 0;
   const needCar = counts.byState.pending_match ?? 0;
-  const missing = counts.byState.cancellation_candidate ?? 0;
-  const carsToMatch = mapQueue.counts.awaiting;
+  const lookCount = counts.byState.conflict ?? 0;
+  // "Gone from Turo": a trip Turo stopped showing, whether or not the
+  // three-read evidence has made it a cancellation candidate yet. An imported
+  // one still holds its car's dates here until the operator cancels the rental.
+  const goneRows = useMemo(() => rows.filter((r) => rowStatus(r, now).label === "Gone from Turo"), [rows, now]);
+  const gone = goneRows.length;
+  const goneImported = goneRows.filter((r) => !!(r as { promoted_rental_id?: string | null }).promoted_rental_id).length;
+  const candidates = counts.byState.cancellation_candidate ?? 0;
+  // Turo listings with no id can't be matched from the dialog, so they are not "cars to match".
+  const carsToMatch = mapQueue.entries.filter((e) => !e.unmappable).length;
 
   const visible = useMemo(() => {
     // Still to come first (soonest first), then finished trips (latest first).
@@ -110,6 +124,8 @@ export function TuroSyncV2({ resolving = false }: { resolving?: boolean }) {
       const st = rowStatus(r, now).label;
       if (filter === "ready") return st === "Ready to import";
       if (filter === "car") return st === "Needs a car";
+      if (filter === "look") return st === "Needs a look";
+      if (filter === "gone") return st === "Gone from Turo";
       if (filter === "past") return st === "Finished";
       return true;
     });
@@ -145,10 +161,51 @@ export function TuroSyncV2({ resolving = false }: { resolving?: boolean }) {
     ? `Synced ${formatDistanceToNow(new Date(freshness.lastSyncedAt), { addSuffix: true })}`
     : "Not synced yet";
 
+  // The one card beside the chart: the most urgent thing first. A trip gone
+  // from Turo can still be holding a car's dates, so it outranks matching.
+  const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+  const hero: { title: string; body: string; action?: { label: string; onClick: () => void } } = gone
+    ? {
+        title: `${gone} trip${plural(gone, "", "s")} gone from Turo`,
+        body: goneImported
+          ? `${goneImported} of them ${plural(goneImported, "is an imported rental that still holds", "are imported rentals that still hold")} the car's dates. If Turo cancelled ${plural(goneImported, "it", "them")}, cancel the rental here too.`
+          : "Turo stopped showing them. Check on Turo whether they were cancelled.",
+        action: candidates ? { label: "Review", onClick: () => setPanel("cancel") } : { label: "Show them", onClick: () => setFilter("gone") },
+      }
+    : carsToMatch
+      ? {
+          title: `${carsToMatch} Turo car${plural(carsToMatch, "", "s")} to match`,
+          body: `${needCar} trip${plural(needCar, " is", "s are")} waiting until you say which of your cars ${plural(carsToMatch, "it is", "they are")}.`,
+          action: { label: "Match cars", onClick: () => setPanel("match") },
+        }
+      : lookCount
+        ? {
+            title: `${lookCount} trip${plural(lookCount, "", "s")} need${plural(lookCount, "s", "")} a look`,
+            body: "They clash with something already booked on that car, so they were not imported. The reason is on each row.",
+            action: { label: "Show them", onClick: () => setFilter("look") },
+          }
+        : importable
+          ? {
+              title: `${importable} trip${plural(importable, "", "s")} ready`,
+              body: "Import them and they become ordinary Drive247 rentals that block the car's dates.",
+              action: { label: "Import", onClick: () => setPanel("import") },
+            }
+          : needCar
+            ? {
+                title: `${needCar} trip${plural(needCar, "", "s")} without a car`,
+                body: "Turo did not say which car these are on, so they can't be matched. Check them on Turo.",
+              }
+            : {
+                title: "All caught up",
+                body: `${upcoming} upcoming Turo trip${plural(upcoming, "", "s")}, all imported or handled.`,
+              };
+
   const FILTERS: [Filter, string, number][] = [
     ["all", "All", rows.length],
     ["ready", "Ready", readyCount],
     ["car", "Needs a car", needCar],
+    ["look", "Needs a look", lookCount],
+    ["gone", "Gone from Turo", gone],
     ["past", "Finished", rows.filter((r) => rowStatus(r, now).label === "Finished").length],
   ];
 
@@ -170,11 +227,11 @@ export function TuroSyncV2({ resolving = false }: { resolving?: boolean }) {
           </HeaderIconButton>
           <Button
             onClick={() => setPanel("import")}
-            disabled={readyCount === 0}
+            disabled={importable === 0}
             className={cn("bg-gradient-primary text-white shadow-md transition-all duration-200 hover:opacity-90 hover:shadow-lg", HEADER_PRIMARY_V2)}
           >
             <DownloadCloud className="h-4 w-4" />
-            {readyCount ? `Import ${readyCount} trip${readyCount === 1 ? "" : "s"}` : "Nothing to import"}
+            {importable ? `Import ${importable} trip${importable === 1 ? "" : "s"}` : "Nothing to import"}
           </Button>
         </div>
       </div>
@@ -188,32 +245,13 @@ export function TuroSyncV2({ resolving = false }: { resolving?: boolean }) {
             <div className="flex min-h-[180px] flex-col justify-between rounded-2xl border border-primary/15 bg-gradient-to-b from-primary/[0.07] to-primary/[0.02] p-5 dark:border-[hsl(var(--v2-link,var(--primary))_/_0.2)]">
               <div className="space-y-1.5">
                 <p className="text-lg font-medium leading-snug text-foreground">
-                  {carsToMatch
-                    ? `${carsToMatch} Turo car${carsToMatch === 1 ? "" : "s"} to match`
-                    : missing
-                      ? `${missing} trip${missing === 1 ? "" : "s"} gone from Turo`
-                      : readyCount
-                        ? `${readyCount} trip${readyCount === 1 ? "" : "s"} ready`
-                        : "All caught up"}
+                  {hero.title}
                 </p>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {carsToMatch
-                    ? `${needCar} trip${needCar === 1 ? " is" : "s are"} waiting until you say which of your cars ${carsToMatch === 1 ? "it is" : "they are"}.`
-                    : missing
-                      ? "Check whether they were cancelled before their dates are released."
-                      : readyCount
-                        ? "Import them and they become ordinary Drive247 rentals."
-                        : `${upcoming} upcoming Turo trip${upcoming === 1 ? "" : "s"}, all in hand.`}
-                </p>
+                <p className="text-xs leading-relaxed text-muted-foreground">{hero.body}</p>
               </div>
-              {(carsToMatch > 0 || missing > 0 || readyCount > 0) && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-4 w-fit rounded-full"
-                  onClick={() => setPanel(carsToMatch ? "match" : missing ? "cancel" : "import")}
-                >
-                  {carsToMatch ? "Match cars" : missing ? "Review" : "Import"}
+              {hero.action && (
+                <Button variant="outline" size="sm" className="mt-4 w-fit rounded-full" onClick={hero.action.onClick}>
+                  {hero.action.label}
                   <ArrowRight className="size-3.5" />
                 </Button>
               )}
@@ -223,7 +261,7 @@ export function TuroSyncV2({ resolving = false }: { resolving?: boolean }) {
 
         {/* Filters — small chips, counts beside them. */}
         <div className="flex flex-wrap items-center gap-1.5">
-          {FILTERS.map(([key, label, n]) => (
+          {FILTERS.filter(([key, , n]) => n > 0 || key === "all" || key === filter).map(([key, label, n]) => (
             <button
               key={key}
               type="button"
@@ -285,14 +323,40 @@ export function TuroSyncV2({ resolving = false }: { resolving?: boolean }) {
                         {nights && <span className="block text-[11px] text-muted-foreground">{nights} day{nights === 1 ? "" : "s"}</span>}
                       </TableCell>
                       <TableCell className="py-3 text-right tabular-nums text-foreground">{fmtMoney(r.total_amount == null ? null : Number(r.total_amount), r.currency || currency)}</TableCell>
-                      <TableCell className={cn("py-3 text-sm font-medium", st.tone)}>{st.label}</TableCell>
+                      <TableCell className={cn("py-3 text-sm font-medium", st.tone)}>
+                        {st.label}
+                        {st.label === "Needs a look" && (r as { state_reason?: string | null }).state_reason && (
+                          <span className="block truncate text-[11px] font-normal text-muted-foreground" title={(r as { state_reason?: string | null }).state_reason ?? undefined}>
+                            {(r as { state_reason?: string | null }).state_reason}
+                          </span>
+                        )}
+                        {(r as { promoted_rental_id?: string | null }).promoted_rental_id && (st.label === "Imported" || st.label === "Gone from Turo") && (
+                          <Link
+                            href={`/rentals/${(r as { promoted_rental_id?: string | null }).promoted_rental_id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="block text-[11px] font-normal text-primary underline-offset-2 hover:underline dark:text-[hsl(var(--v2-link,var(--primary)))]"
+                          >
+                            {st.label === "Gone from Turo" ? "Open rental to cancel" : "Open rental"}
+                          </Link>
+                        )}
+                      </TableCell>
                     </TableRow>
                   );
                 })}
                 {visible.length === 0 && (
                   <TableRow className="hover:bg-transparent">
                     <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
-                      {rows.length === 0 ? "No Turo trips yet — run a sync from the extension." : "Nothing here."}
+                      {rows.length === 0 ? (
+                        <>
+                          No Turo trips yet. Add the{" "}
+                          <a href={EXTENSION_URL} target="_blank" rel="noreferrer" className="text-primary underline-offset-2 hover:underline">
+                            Drive247 Turo Bridge extension
+                          </a>{" "}
+                          to Chrome, sign in to it with your Drive247 login, and press Sync.
+                        </>
+                      ) : (
+                        "Nothing here."
+                      )}
                     </TableCell>
                   </TableRow>
                 )}
@@ -301,7 +365,7 @@ export function TuroSyncV2({ resolving = false }: { resolving?: boolean }) {
           </CardContent>
         </Card>
         <p className="px-1 text-sm text-muted-foreground">
-          A Turo trip is only knowledge until you import it — then it becomes an ordinary Drive247 rental.
+          Syncing only shows your Turo trips here. A trip blocks its car's dates in Drive247 once you import it.
         </p>
       </AutoSkeleton>
 
@@ -324,7 +388,7 @@ export function TuroSyncV2({ resolving = false }: { resolving?: boolean }) {
           </DialogHeader>
           {panel === "match" && <MatchCarsV2 />}
           {panel === "import" && (
-            <PromotionReviewScreen stagedCount={readyCount} needsVehicleCount={carsToMatch} onGoToMapping={() => setPanel("match")} />
+            <PromotionReviewScreen stagedCount={importable} needsVehicleCount={carsToMatch} onGoToMapping={() => setPanel("match")} />
           )}
           {panel === "cancel" && <CancellationScreen />}
           {panel === "history" && <SyncHistoryScreen />}
