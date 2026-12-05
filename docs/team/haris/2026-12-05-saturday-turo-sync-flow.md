@@ -49,6 +49,18 @@ Staging, 5 Dec: migration applied; car off / back on / skip tested in a rolled-b
 - Trigger tested in a rolled-back transaction: a new trip on a matched car went straight to Ready with the right car.
 - The three functions deployed to staging one by one; each bundle carries the new code.
 
+## Ray1 test with a real Turo account (5 Dec, evening)
+
+Haris synced a real host's Turo account (NealCo's, read only) into staging northwind on ray1 with a staging copy of the extension. 7 trips came in; cars matched; Camaro skipped; Armada switched off; Import took 4 and held back 2 clashes ("overlaps an existing Drive247 booking"). Rentals carry Turo's local dates and times (e.g. Escalade Dec 28 9:00 PM to Jan 2 4:00 PM, New York). No ledger, payment or invoice rows. Nothing written to production.
+
+Found and fixed:
+
+| # | Problem | Fix |
+|---|---|---|
+| 10 | A trip set aside by switching its car off was still imported (rental created, then left unlinked). Import planned every row except imported ones. | The planner leaves set-aside trips out of every plan (portal and automatic import), and stops before the rental if a trip turns set-aside while being staged. Stray staging rental removed. |
+| 11 | Trip dates in the Turo Sync table shifted into the viewer's time zone, so evening trips showed a day late. | Dates and times are shown in the trip's own local time, the same values the rental gets. Times added under the dates. |
+| 12 | Before the first sync the card said "All caught up". | It says "Not synced yet". |
+
 ## Test plan (Hamza)
 
 Use the northwind portal on staging and the extension signed in with a staging login.
@@ -68,6 +80,8 @@ Use the northwind portal on staging and the extension signed in with a staging l
 13. **Car off.** Switch a car off: its waiting trips show **Car not synced** and are not imported; a new trip on it arrives as Car not synced. Switch it on: they come back as Ready.
 14. **Skip a trip.** Skip one Ready trip, sync again: it stays Skipped and is not imported. Put back: it is Ready again.
 15. **Viewer.** A viewer login sees the choices but saving is refused with a clear message.
+16. **Car off, then Import.** Switch a car off, then press Import: its trip is not imported and stays Car not synced.
+17. **Dates.** An evening Turo trip shows the same day and time in Turo Sync, on the rental, and on Turo.
 
 ## Not in tonight's release (needs a Chrome Web Store update)
 

@@ -51,13 +51,25 @@ type Filter = "all" | "ready" | "car" | "look" | "gone" | "skipped" | "past";
 /** The extension on the Chrome Web Store. */
 const EXTENSION_URL = "https://chromewebstore.google.com/detail/drive247-turo-bridge-poc/fookpplgkejjomgledninkhedjpajkci";
 
-/** `5 Oct`, or `5 Oct 2027` outside this year — the rentals list's own format. */
+/** `5 Oct`, or `5 Oct 2027` outside this year — the rentals list's own format.
+ *  starts_at/ends_at hold the trip's LOCAL wall time (the host's Turo time
+ *  zone) stored as if it were UTC, which is also what Import writes onto the
+ *  rental. So they are shown in UTC: shifting them into the viewer's zone moved
+ *  evening trips to the next day (seen in ray1 testing, 5 Dec 2026). */
 function fmtDay(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
+  const sameYear = d.getUTCFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
+}
+
+/** `9:00 PM`, in the trip's own local time (see fmtDay). */
+function fmtTime(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleTimeString("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" });
 }
 
 function fmtMoney(n: number | null | undefined, currency: string): string {
@@ -213,10 +225,15 @@ export function TuroSyncV2({ resolving = false }: { resolving?: boolean }) {
                 title: `${needCar} trip${plural(needCar, "", "s")} without a car`,
                 body: "Turo did not say which car these are on, so they can't be matched. Check them on Turo.",
               }
-            : {
-                title: "All caught up",
-                body: `${upcoming} upcoming Turo trip${plural(upcoming, "", "s")}, all imported or handled.`,
-              };
+            : rows.length === 0
+              ? {
+                  title: "Not synced yet",
+                  body: "Open the Turo Bridge extension and press Sync. Your Turo trips will show here.",
+                }
+              : {
+                  title: "All caught up",
+                  body: `${upcoming} upcoming Turo trip${plural(upcoming, "", "s")}, all imported or handled.`,
+                };
 
   const FILTERS: [Filter, string, number][] = [
     ["all", "All", rows.length],
@@ -342,7 +359,16 @@ export function TuroSyncV2({ resolving = false }: { resolving?: boolean }) {
                         <span className="text-foreground">
                           {fmtDay(r.starts_at)} → {fmtDay(r.ends_at)}
                         </span>
-                        {nights && <span className="block text-[11px] text-muted-foreground">{nights} day{nights === 1 ? "" : "s"}</span>}
+                        {(nights || fmtTime(r.starts_at)) && (
+                          <span className="block text-[11px] text-muted-foreground">
+                            {[
+                              fmtTime(r.starts_at) && fmtTime(r.ends_at) ? `${fmtTime(r.starts_at)} → ${fmtTime(r.ends_at)}` : null,
+                              nights ? `${nights} day${nights === 1 ? "" : "s"}` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="py-3 text-right tabular-nums text-foreground">{fmtMoney(r.total_amount == null ? null : Number(r.total_amount), r.currency || currency)}</TableCell>
                       <TableCell className={cn("py-3 text-sm font-medium", st.tone)}>

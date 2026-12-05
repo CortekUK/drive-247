@@ -470,6 +470,10 @@ Deno.serve(async (req) => {
   const stagedTruncated = stagedAll.length > MAX_ROWS;
   let staged = stagedTruncated ? stagedAll.slice(0, MAX_ROWS) : stagedAll;
   if (only) staged = staged.filter((s) => only.has(s.id));
+  // Trips the operator set aside (skipped, or car switched off in "What to
+  // sync") are not part of any import plan: they are neither ready nor a
+  // problem to report. They show under the Skipped chip in Turo Sync instead.
+  staged = staged.filter((s) => s.sync_state !== "ignored");
 
   // ---- vehicles ----------------------------------------------------------
   // This tenant's fleet in full (for tiers 1, 3 and 4) …
@@ -580,6 +584,16 @@ Deno.serve(async (req) => {
     }
     if (row.promoted_rental_id) {
       v.blocker = "Already imported.";
+      verdicts.push(v); continue;
+    }
+    // Set aside by the operator (5 Dec 2026): a skipped trip, or a trip on a
+    // Turo car switched off in "What to sync". Never imported, by the portal
+    // or by the extension's automatic import. Found in ray1 testing: without
+    // this, a car-off trip became a rental (the stage step was turned back
+    // into 'ignored' by the trigger, the rental was inserted, then the
+    // promoted update was refused, leaving the rental unlinked).
+    if (row.sync_state === "ignored") {
+      v.blocker = "Set aside in Turo Sync (skipped, or its car is switched off). Put it back to import it.";
       verdicts.push(v); continue;
     }
     if (!row.starts_at || !row.ends_at) {
@@ -887,13 +901,21 @@ Deno.serve(async (req) => {
         : v.vehicle_match === "label" ? "label_parsed" : "operator";
       stagePatch.vehicle_match_confidence = ["plate", "manual", "confirmed"].includes(v.vehicle_match) ? 1.0 : 0.6;
     }
-    const { error: stageError } = await supabase
+    const { data: stagedNow, error: stageError } = await supabase
       .from("turo_bridge_reservations")
       .update(stagePatch)
-      .eq("id", row.id).eq("tenant_id", tenantId);
+      .eq("id", row.id).eq("tenant_id", tenantId)
+      .select("sync_state");
     if (stageError) {
       console.error(`[TURO-PROMOTE] not imported (staging) reservation ${row.reservation_id}: ${stageError.message}`);
       results.push({ reservation_id: row.reservation_id, imported: false, because: `staging: ${stageError.message}` });
+      continue;
+    }
+    // The auto-stage trigger sets a trip aside if its Turo car was switched
+    // off in "What to sync" since the plan was read. No rental for it.
+    const stateNow = (stagedNow as { sync_state?: string }[] | null)?.[0]?.sync_state;
+    if (stateNow && stateNow !== "staged") {
+      results.push({ reservation_id: row.reservation_id, imported: false, because: "Set aside in Turo Sync (its car is switched off)." });
       continue;
     }
 
