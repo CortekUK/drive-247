@@ -23,6 +23,8 @@ import { SettingsLoadError } from "@/components/settings-v2/section-states";
 import { formatBillDate, formatMoney, formatSignedMoney } from "@/lib/integration-billing/catalog";
 import { useUpcomingInvoice } from "@/lib/integration-billing/hooks";
 import { IntegrationBillingError, type InvoiceLine } from "@/lib/integration-billing/api-client";
+import { useSubscriptionPause } from "@/hooks/use-subscription-pause";
+import { billAtAroundPause } from "@/lib/subscription-pause";
 
 /** The rows of an invoice, then its total. Shared with the receipt viewer. */
 export function InvoiceLinesTable({
@@ -82,8 +84,12 @@ export function InvoiceLinesTable({
   );
 }
 
-export function NextInvoiceCard() {
+export function NextInvoiceCard({ interval = "month" }: { interval?: string } = {}) {
   const { data, isLoading, error, refetch, isFetching } = useUpcomingInvoice({ enabled: true });
+  // Stripe's preview still shows a bill that falls inside a booked or running
+  // pause, but that bill is voided. Show the real next bill instead, the same
+  // date the summary above shows (found on staging and ray2, 5 Dec).
+  const pause = useSubscriptionPause().data?.pause ?? null;
 
   let body: ReactNode;
   if (isLoading) {
@@ -117,7 +123,9 @@ export function NextInvoiceCard() {
       </p>
     );
   } else {
-    const date = formatBillDate(data.date);
+    const around = billAtAroundPause(data.date, interval, pause);
+    const date = formatBillDate(around.date);
+    const skipped = around.skipped.map((d) => formatBillDate(d.toISOString())).filter(Boolean) as string[];
     body = (
       <div className="space-y-3">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -130,6 +138,12 @@ export function NextInvoiceCard() {
             <span>Billed on your next billing date</span>
           )}
         </div>
+        {skipped.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            No bill on {skipped.join(" or ")}: {skipped.length === 1 ? "it falls" : "they fall"} inside your pause.
+            The lines below are your plan as it stands today.
+          </p>
+        )}
         <InvoiceLinesTable
           lines={data.lines}
           total={data.total}

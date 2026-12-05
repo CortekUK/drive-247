@@ -852,7 +852,7 @@ function SubscriptionPageV1() {
               the Credits section — "ek alag vertical" — gives way to the next
               invoice, line by line. Everyone else keeps Credits here. */}
           {lineByLine ? (
-            <NextInvoiceCard />
+            <NextInvoiceCard interval={shownSubscription?.interval || "month"} />
           ) : creditsRetired ? null : (
           <section>
             <h2 className="mb-4 text-lg font-semibold tracking-tight">Credits</h2>
