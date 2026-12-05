@@ -524,6 +524,18 @@ export function OnboardingScreen() {
             <X className="h-[18px] w-[18px]" />
           </button>
 
+          {/* Card step redesign (Haris brief, 4 Dec): the progress sits top left,
+              fixed in place, opposite the close button, never over the form. */}
+          {dialogStep === "payment" && !exitOffer ? (
+            <div className="absolute top-6 left-6 z-10 max-sm:top-[18px] max-sm:left-5 sm:left-10">
+              <StepLines
+                total={PROGRESS_LABELS.length}
+                current={progressIndex}
+                label={`Step ${progressIndex + 1} of ${PROGRESS_LABELS.length}: ${PROGRESS_LABELS[progressIndex]}`}
+              />
+            </div>
+          ) : null}
+
           {/* ── the screen ────────────────────────────────────────────────── */}
           {/* The questions' frame: the same width, gutters and top air, the
               content ranged left, and the footer row at the bottom. */}
@@ -696,7 +708,7 @@ export function OnboardingScreen() {
               <div aria-hidden className="max-sm:hidden" />
               {/* Phones: a row of its own, centred, at the very bottom, as on a
                   laptop (iPhone review, 29 Nov); any footer action sits above it. */}
-              <div className="flex flex-col gap-2 items-center max-sm:order-last max-sm:basis-full">
+              <div className={cn("flex flex-col gap-2 items-center max-sm:order-last max-sm:basis-full", dialogStep === "payment" && !exitOffer && "invisible")}>
                 <StepLines
                   total={PROGRESS_LABELS.length}
                   current={progressIndex}
