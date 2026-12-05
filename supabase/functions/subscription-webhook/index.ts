@@ -1708,7 +1708,10 @@ async function handleInvoiceClosed(supabase: any, invoice: any, eventType: strin
 
   const { error } = await supabase
     .from("tenant_subscription_invoices")
-    .update({ status, updated_at: new Date().toISOString() })
+    // A closed bill is never retried again, so its next retry date goes too.
+    // Kept, it told the gate "Stripe will try again on Dec 7" and the company
+    // was never locked after Stripe gave up (found 5 Dec on staging).
+    .update({ status, next_payment_attempt: null, updated_at: new Date().toISOString() })
     .eq("id", existing.id);
 
   if (error) {
