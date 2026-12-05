@@ -144,7 +144,9 @@ const V2_AREAS: Record<V2Area, readonly string[]> = {
    * gates only Turo Sync surfaces (sidebar entry, /turo-bridge, the Settings
    * switch); nothing else about that tenant's portal changes.
    */
-  turo: [NORTHWIND, 'car-rental-deal-hq'],
+  // 2026-12-05: every company that already syncs Turo (Ghulam/Haris): without
+  // the screen their trips sat unmatched and unimported.
+  turo: [NORTHWIND, 'car-rental-deal-hq', 'rentalkingdom', 'st-rent', 'chloesenterprise', 'jangramrentals', 'nealcorentals'],
   /**
    * `/agreements` — Agreements v2: templates on the Agreements tab, the
    * half-and-half template editor, individual agreements sent from the tab

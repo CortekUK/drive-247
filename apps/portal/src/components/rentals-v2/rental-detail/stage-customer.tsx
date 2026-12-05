@@ -726,8 +726,10 @@ export function StageCustomer({ detail, refetch }: StageProps) {
             )}
           </div>
 
-          {/* feat-003: the customer's check against this rental's return date (spec 11.1 to 11.4). */}
-          {verificationV2 && (
+          {/* feat-003: the customer's check against this rental's return date (spec 11.1 to 11.4).
+              Not on a Turo-imported rental (5 Dec 2026): Turo checks its own guests, and the
+              placeholder guest has no email or phone, so "not verified" + Verify was only noise. */}
+          {verificationV2 && (detail.rental as { source?: string | null }).source !== "turo_import" && (
             <span onClick={(e) => e.stopPropagation()} className="mt-3 block">
               <RentalVerificationNotice customerId={customer?.id} returnDate={detail.rental.end_date} />
             </span>

@@ -253,8 +253,8 @@ export default function TuroSyncPanel({ tenant, onClose, onBack }: IntegrationPa
     },
     {
       art: UsersEmptyArt,
-      title: "Pair it with your account.",
-      body: "Open the extension and paste the pairing code your Drive247 admin creates for you. That's all it needs — no Turo password, and no account details typed anywhere.",
+      title: "Sign the extension in to Drive247.",
+      body: "Open the extension and sign in with your Drive247 login, the same email and password you use here. It never asks for your Turo password.",
     },
     {
       art: PendingBookingsEmptyArt,

@@ -135,7 +135,10 @@ function boot(store, posts, postBehaviour, finals, reconciles) {
           ok: true, success: true, job_id: jobId, write_safe: verdict.writeSafe !== false,
           wrote_nothing_because: verdict.writeSafe === false ? "test says so" : undefined,
           action: "created", id: "row-" + posts.length,
-          results: records.map((r) => ({ reservation_id: r.reservation_id, action: "created", row_id: "row-" + posts.length }))
+          results: records.map((r) => ({ reservation_id: r.reservation_id, action: "created", row_id: "row-" + posts.length })),
+          /* The reported-unchanged ids that matched no row. Left out entirely
+             unless a test asks for it, which is how an older server behaves. */
+          unknown_unchanged_ids: verdict.unknownUnchangedIds
         };
       }
     };
@@ -146,6 +149,19 @@ function boot(store, posts, postBehaviour, finals, reconciles) {
   // against a WAF, and it is pure latency in a test.
   globalThis.__d247TuroRead.pacingDelayMs = () => 1;
   return globalThis.chrome.runtime.onMessage._fn;
+}
+
+/* The digest bag is compartmented by Drive247 tenant:
+     { v: 2, byTenant: { <scope>: { <reservation_id>: <digest> } } }
+   These read it the way the worker does. */
+function digestCompartments(store) {
+  const b = store.syncDigests;
+  return (b && b.v === 2 && b.byTenant) || {};
+}
+/** The one compartment a single-account test wrote to (empty if not exactly one). */
+function onlyCompartment(store) {
+  const keys = Object.keys(digestCompartments(store));
+  return keys.length === 1 ? digestCompartments(store)[keys[0]] : {};
 }
 
 function send(listener, msg) {
@@ -740,8 +756,8 @@ async function main() {
     const firstPosts = posts.length;
     ok("the first run sent the records", firstPosts > 0);
     const firstIds = (store.syncSummary.ids || []).slice().sort();
-    ok("...and it recorded a digest for each", Object.keys(store.syncDigests || {}).length === firstPosts,
-       JSON.stringify(Object.keys(store.syncDigests || {}).length));
+    ok("...and it recorded a digest for each", Object.keys(onlyCompartment(store)).length === firstPosts,
+       JSON.stringify(Object.keys(onlyCompartment(store)).length));
 
     // Second sync, same calendar, same everything.
     listen = boot(store, posts, null, finals, reconciles);
@@ -778,8 +794,8 @@ async function main() {
     /* Corrupt one stored digest, which is exactly what a real content change
        looks like from the flush's point of view: the record no longer hashes to
        what Drive247 was last known to hold. */
-    const anyId = Object.keys(store.syncDigests)[0];
-    store.syncDigests[anyId] = "0000000000000000";
+    const anyId = Object.keys(onlyCompartment(store))[0];
+    onlyCompartment(store)[anyId] = "0000000000000000";
 
     listen = boot(store, posts, null, finals);
     await send(listen, { type: "SYNC_ALL", mode: "fixture" });
@@ -808,7 +824,146 @@ async function main() {
     await settle(store);
 
     ok("some records landed", posts.length > 0);
-    ok("a digest exists for the accepted ones", Object.keys(store.syncDigests || {}).length > 0);
+    ok("a digest exists for the accepted ones", Object.keys(onlyCompartment(store)).length > 0);
+  }
+
+  // ---------------------------------------------------------------------
+  console.log("\nAn id Drive247 has no row for is sent in full on the NEXT sync");
+  {
+    const store = { pairingToken: "d247_turo_" + "d".repeat(40) };
+    const posts = [], finals = [];
+
+    // Run 1: everything is sent, everything earns a receipt.
+    let listen = boot(store, posts, null, finals);
+    await send(listen, { type: "SYNC_ALL", mode: "fixture" });
+    await settle(store);
+    const firstPosts = posts.length;
+    const receipts = Object.keys(onlyCompartment(store));
+    eq("the first run left a receipt per record", receipts.length, firstPosts);
+
+    /* Run 2: nothing changed, so nothing is sent -- but the row for one id has
+       been DELETED on the server, and the finalisation answer says so. */
+    const deleted = receipts[0];
+    const behaviour = (body) => (Array.isArray(body.reservations) && body.reservations.length === 0 &&
+                                 Array.isArray(body.seen_reservation_ids))
+      ? { ok: true, unknownUnchangedIds: [deleted, "never-heard-of-it"] }
+      : { ok: true };
+    listen = boot(store, posts, behaviour, finals);
+    await send(listen, { type: "SYNC_ALL", mode: "fixture" });
+    await settle(store);
+    eq("run 2 sent no payloads", posts.length, firstPosts);
+    ok("...reported the deleted id as seen", (finals[finals.length - 1].seen_reservation_ids || []).includes(deleted));
+    ok("...and then dropped exactly that receipt", !(deleted in onlyCompartment(store)));
+    eq("every other receipt survived", Object.keys(onlyCompartment(store)).length, firstPosts - 1);
+
+    // Run 3, against an ordinary server again: the deleted one goes in full.
+    listen = boot(store, posts, null, finals);
+    await send(listen, { type: "SYNC_ALL", mode: "fixture" });
+    await settle(store);
+    eq("run 3 re-sent exactly one record", posts.length, firstPosts + 1);
+    eq("...the one Drive247 did not have", posts[posts.length - 1].id, deleted);
+    ok("...and no longer calls it unchanged", !(finals[finals.length - 1].seen_reservation_ids || []).includes(deleted));
+    ok("it earned its receipt back", deleted in onlyCompartment(store));
+  }
+
+  // ---------------------------------------------------------------------
+  console.log("\nAn older server with no unknown_unchanged_ids changes nothing");
+  {
+    const store = { pairingToken: "d247_turo_" + "o".repeat(40) };
+    const posts = [];
+    let listen = boot(store, posts);
+    await send(listen, { type: "SYNC_ALL", mode: "fixture" });
+    await settle(store);
+    const before = JSON.stringify(onlyCompartment(store));
+    listen = boot(store, posts);
+    await send(listen, { type: "SYNC_ALL", mode: "fixture" });
+    await settle(store);
+    eq("every receipt is still there", JSON.stringify(onlyCompartment(store)), before);
+  }
+
+  // ---------------------------------------------------------------------
+  console.log("\nReceipts are kept per Drive247 account, not per browser");
+  {
+    /* A super admin adopting company A's portal tab, then company B's, with no
+       sign-out in between. Modelled on the session path, whose credential
+       identity is "tenant:<id>". */
+    const signInAs = (store, tenantId) => {
+      store.d247Session = { access_token: "access-" + tenantId, refresh_token: "refresh-" + tenantId,
+                            expires_at_ms: Date.now() + 3600 * 1000, user_id: "user-1" };
+      store.d247Identity = { userId: "user-1", tenantId: tenantId, tenantName: tenantId };
+    };
+    const store = {};
+    const posts = [], finals = [];
+
+    signInAs(store, "tenant-A");
+    let listen = boot(store, posts, null, finals);
+    await send(listen, { type: "SYNC_ALL", mode: "fixture" });
+    await settle(store);
+    const perRun = posts.length;
+    ok("company A's run sent its records", perRun > 0);
+    ok("...and its receipts sit under A's tenant id",
+      Object.keys(digestCompartments(store)).join(",") === "tenant-A",
+      JSON.stringify(Object.keys(digestCompartments(store))));
+
+    signInAs(store, "tenant-B");
+    listen = boot(store, posts, null, finals);
+    await send(listen, { type: "SYNC_ALL", mode: "fixture" });
+    await settle(store);
+    eq("company B's run sent every record again, A's receipts notwithstanding", posts.length, perRun * 2);
+    eq("...and called none of them unchanged", (finals[finals.length - 1].seen_reservation_ids || []).length, 0);
+    eq("each company now has its own compartment", Object.keys(digestCompartments(store)).sort().join(","), "tenant-A,tenant-B");
+
+    signInAs(store, "tenant-A");
+    listen = boot(store, posts, null, finals);
+    await send(listen, { type: "SYNC_ALL", mode: "fixture" });
+    await settle(store);
+    eq("back on company A, its own receipts still skip", posts.length, perRun * 2);
+    eq("...and every id is still reported", (finals[finals.length - 1].seen_reservation_ids || []).length, perRun);
+
+    /* A deleted-row answer for B must not touch A. */
+    const idInBoth = Object.keys(digestCompartments(store)["tenant-A"])[0];
+    signInAs(store, "tenant-B");
+    const forgetForB = (body) => (Array.isArray(body.reservations) && body.reservations.length === 0 &&
+                                  Array.isArray(body.seen_reservation_ids))
+      ? { ok: true, unknownUnchangedIds: [idInBoth] } : { ok: true };
+    listen = boot(store, posts, forgetForB, finals);
+    await send(listen, { type: "SYNC_ALL", mode: "fixture" });
+    await settle(store);
+    ok("B's unknown id is dropped from B", !(idInBoth in digestCompartments(store)["tenant-B"]));
+    ok("...and left alone in A", idInBoth in digestCompartments(store)["tenant-A"]);
+  }
+
+  // ---------------------------------------------------------------------
+  console.log("\nOld flat-format receipts are ignored, then replaced");
+  {
+    const store = { pairingToken: "d247_turo_" + "f".repeat(40) };
+    const posts = [];
+    // What 0.4.0 left behind: one flat map, no tenant, claiming every record.
+    let listen = boot(store, posts);
+    await send(listen, { type: "SYNC_ALL", mode: "fixture" });
+    await settle(store);
+    const perRun = posts.length;
+    store.syncDigests = Object.assign({}, onlyCompartment(store));
+
+    listen = boot(store, posts);
+    await send(listen, { type: "SYNC_ALL", mode: "fixture" });
+    await settle(store);
+    eq("nothing was skipped on the strength of the flat map", posts.length, perRun * 2);
+    eq("the bag is in the new shape now", store.syncDigests && store.syncDigests.v, 2);
+    eq("...with only this account's compartment", Object.keys(digestCompartments(store)).length, 1);
+  }
+
+  // ---------------------------------------------------------------------
+  console.log("\nSigning out still clears every compartment");
+  {
+    const store = { pairingToken: "d247_turo_" + "s".repeat(40) };
+    const posts = [];
+    const listen = boot(store, posts);
+    await send(listen, { type: "SYNC_ALL", mode: "fixture" });
+    await settle(store);
+    ok("there were receipts", Object.keys(onlyCompartment(store)).length > 0);
+    await send(listen, { type: "AUTH_SIGN_OUT" });
+    ok("and now there are none", !("syncDigests" in store));
   }
 
   console.log("\n" + passed + " passed, " + failed + " failed\n");

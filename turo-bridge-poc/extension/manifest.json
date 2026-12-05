@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Drive247 Turo Bridge (PoC)",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Reads your own Turo host calendar into Drive247, using the Drive247 portal sign-in this browser already has. Never asks for your Turo password, and never changes anything on Turo.",
   "minimum_chrome_version": "116",
   "action": {

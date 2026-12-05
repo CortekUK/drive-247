@@ -240,9 +240,8 @@ function TuroSyncOff() {
               already imported are untouched — both come back the moment this is switched on.
             </p>
             <p className="mt-3 text-xs">
-              This switch only hides the page. If the Drive247 Turo Bridge extension is still
-              installed and paired in someone&apos;s Chrome, it carries on reading your Turo trips
-              in the background. To stop that, remove the extension from Chrome.
+              While it is off, the Drive247 Turo Bridge extension can still open in Chrome, but
+              Drive247 refuses its syncs, so no new Turo trips arrive until it is switched back on.
             </p>
           </>
         }

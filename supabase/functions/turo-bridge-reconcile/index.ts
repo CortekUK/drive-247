@@ -89,6 +89,8 @@ const WRITE_CONCURRENCY = 8;
  */
 const E3_MIN_RUNS = 3;
 const E3_MIN_ELAPSED_MS = 24 * 60 * 60 * 1000;
+/** Absence pass: a trip that ended more than this before the run started finished; it is not missing. */
+const ENDED_MARGIN_MS = 24 * 60 * 60 * 1000;
 
 /**
  * ⚠ THE CANCELLATION VOCABULARY IS A GUESS, AND IT IS THE DANGEROUS DIRECTION.
@@ -312,6 +314,24 @@ Deno.serve(async (req) => {
       "Provide a pairing token in the body, or call this as a signed-in portal user.",
       401,
     );
+  }
+
+  // ---- the feature switch, as turo-bridge-ingest enforces it -------------
+  // Read for the tenant the credential resolved to. Fails closed, except on a
+  // database that predates the column (42703), exactly as ingest does.
+  const { data: tenantFlag, error: tenantFlagError } = await supabase
+    .from("tenants")
+    .select("turo_bridge_enabled")
+    .eq("id", tenantId)
+    .maybeSingle();
+  if (tenantFlagError) {
+    if (tenantFlagError.code !== "42703") {
+      console.error("[TURO-RECONCILE] could not read the tenant flag:", tenantFlagError.message);
+      return errorResponse("Could not verify whether Turo Sync is enabled for this account.", 500);
+    }
+  } else if (tenantFlag?.turo_bridge_enabled !== true) {
+    console.warn(`[TURO-RECONCILE] refused: Turo Sync is disabled for tenant ${tenantId}`);
+    return errorResponse("Turo Sync is switched off for this company. Ask Drive247 support to turn it on.", 403);
   }
 
   const action = asText(body.action, 40) ?? "reconcile";
@@ -632,6 +652,8 @@ Deno.serve(async (req) => {
 
   const observedFromMs = ms(job.observed_from);
   const observedToMs = ms(job.observed_to);
+  // Cast: the concatenated select string above types `job` as an error shape.
+  const runStartMs = ms((job as unknown as { started_at: string | null }).started_at) ?? nowMs;
   if (observedFromMs === null || observedToMs === null) {
     // Belt and braces: observed_complete implies both are set, but a schema
     // that has drifted must not become a licence to conclude.
@@ -807,6 +829,11 @@ Deno.serve(async (req) => {
       // A trip with no window cannot be tested for containment, so its absence
       // carries no information. Leave it exactly where it is.
       if (s === null || e === null) continue;
+      // A trip that had already ended before this run started is not missing,
+      // it finished; Turo's list simply stops showing it. starts_at / ends_at
+      // hold Turo's LOCAL wall time labelled UTC, so a day of margin keeps a
+      // trip that is still running somewhere west of UTC in the test.
+      if (e + ENDED_MARGIN_MS < runStartMs) continue;
       // ⚠ WINDOW CONTAINMENT. A trip months outside what this run read is not
       //   missing — it was never in scope. Without this test every long-range
       //   booking would go MISSING on every sync.
