@@ -63,6 +63,167 @@
       "reason": "Supabase platform layer: the staging project was created on a newer platform image than prod. Count differs by the Realtime admin search_path setting accepted under the database_settings check.",
       "added": "2026-11-23",
       "by": "Approved by Ghulam, 2026-11-24"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "abandoned-recovery-run",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "accounting-sync-v2",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "accrue-payg-charges",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "automation-poll-pending-every-minute",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "custom-domain-run",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "customer-management-run",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "dispatch-strategy-call-emails",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "lead-stale-poll-hourly",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "lifecycle-checkins-run",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "marketing-emails-run",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "milestones-run",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "monthly-results-run",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "process-installment-payments",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "reconcile-subscriptions",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "recover-pending-stripe-payments",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "referral-engine",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "review-requests-run",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "send-payg-reminders",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "subscription-pause-run",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "sunday-newsletter-run",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "sync-connect-status-daily",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "sync-tesla-charges-hourly",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "cron_jobs",
+      "key": "tenure-rewards-run",
+      "reason": "Same schedule and same command on both sides. Only the key the job sends differs: staging was moved to its new secret key in December 2026, production still sends its service key. Checked on 2026-12-07: with the key masked the two definitions are identical. If production is moved to a secret key too, remove this entry.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
     }
   ]
 }

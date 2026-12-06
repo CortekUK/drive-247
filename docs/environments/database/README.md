@@ -63,6 +63,13 @@ either side. Each is one exact entry in `accepted-differences.json`. Status:
 | 8 | `kind_counts_match` | role memberships | Count is off by three | Follows from 5, 6, 7 |
 | 9 | `kind_counts_match` | database and role settings | Count is off by one | Follows from 1 |
 
+**23 more, added on 7 Dec 2026 (approved by Ghulam): the cron jobs that send a key.**
+Staging's jobs were moved to its new secret key in December 2026; production's still
+send its service key. Schedule and command are the same on both sides: with the key
+masked, all 23 definitions are identical. One entry per job in
+`accepted-differences.json`. While an entry stands, any other change to that job's
+definition is not flagged either, so remove them if production moves to a secret key.
+
 Two earlier entries (Realtime's own publication) were removed on 2026-11-24: Realtime
 created the publication on staging too, the difference disappeared, and the eval
 flagged both entries as stale.
