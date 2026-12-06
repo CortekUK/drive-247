@@ -52,10 +52,38 @@
     },
     {
       "check": "no_prod_pointers",
-      "key": "platform-card: prod address x2",
-      "reason": "The prod ref is a constant in _shared/posthog-server.ts, used only to decide that analytics events are sent on production and not on staging. Nothing calls that address.",
-      "added": "2026-12-03",
-      "by": "Approved by Ghulam, 2026-12-03"
+      "key": "platform-card: prod address x4",
+      "reason": "The prod ref is a constant in _shared/posthog-server.ts and in _shared/meta-conversions.ts, each used only to decide that analytics and Meta conversion events count as live on production and not on staging. Nothing calls that address.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "no_prod_pointers",
+      "key": "signup-begin: prod address x2",
+      "reason": "The prod ref is a constant in _shared/meta-conversions.ts, used only to decide that Meta conversion events count as live on production and as test events everywhere else. Nothing calls that address.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "no_prod_pointers",
+      "key": "signup-begin-oauth: prod address x2",
+      "reason": "The prod ref is a constant in _shared/meta-conversions.ts, used only to decide that Meta conversion events count as live on production and as test events everywhere else. Nothing calls that address.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "no_prod_pointers",
+      "key": "signup-provision: prod address x2",
+      "reason": "The prod ref is a constant in _shared/meta-conversions.ts, used only to decide that Meta conversion events count as live on production and as test events everywhere else. Nothing calls that address.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
+    },
+    {
+      "check": "no_prod_pointers",
+      "key": "signup-verify-otp: prod address x2",
+      "reason": "The prod ref is a constant in _shared/meta-conversions.ts, used only to decide that Meta conversion events count as live on production and as test events everywhere else. Nothing calls that address.",
+      "added": "2026-12-07",
+      "by": "Approved by Ghulam, 2026-12-07"
     }
   ]
 }
