@@ -25,7 +25,7 @@ export function createSupportReads(db: SupportDatabase): SupportReads {
       return data.user ? { id: data.user.id } : null;
     },
     staff: (id) => checked<Staff | null>(db.from('app_users').select('id,auth_user_id,tenant_id,role,is_active,is_super_admin').eq('auth_user_id', id).maybeSingle()),
-    tenant: (id) => checked<Tenant | null>(db.from('tenants').select('id,slug,status,enquiries_enabled,lead_management_enabled,automations_enabled,vehicle_owners_enabled').eq('id', id).maybeSingle()),
+    tenant: (id) => checked<Tenant | null>(db.from('tenants').select('id,slug,status,enquiries_enabled,lead_management_enabled,automations_enabled,vehicle_owners_enabled,portal_experience').eq('id', id).maybeSingle()),
     permissions: (id) => checked<Permission[]>(db.from('manager_permissions').select('tab_key,access_level').eq('app_user_id', id).limit(101)),
     entity: (kind, id, tenantId) => checked<{ id: string; tenant_id: string } | null>(db.from({ rental: 'rentals', vehicle: 'vehicles', customer: 'customers' }[kind]).select('id,tenant_id').eq('tenant_id', tenantId).eq('id', id).maybeSingle()),
   };
