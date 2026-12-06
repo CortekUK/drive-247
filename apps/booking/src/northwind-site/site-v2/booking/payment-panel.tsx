@@ -183,6 +183,47 @@ export function buildSiteV2Appearance(): Appearance {
   };
 }
 
+/**
+ * The card fields as bare underlines, like the booking screens and the
+ * Drive247 signup's card step: no box, a rule that turns the accent colour on
+ * focus, a small muted label, and soft rounded tabs.
+ */
+export function buildFlowAppearance(): Appearance {
+  const base = buildSiteV2Appearance();
+  const c = resolvePvColours(PV_COLOURS);
+  if (c === null) return base;
+  const primary = c["--pv-primary"];
+  const rule = c["--pv-fg"].replace(/^rgb\((.*)\)$/, "rgba($1, 0.15)");
+  return {
+    ...base,
+    variables: { ...base.variables, borderRadius: "0px", colorBackground: c["--pv-bg"], fontSizeBase: "15px", focusBoxShadow: "none" },
+    rules: {
+      ...base.rules,
+      ".Label": { fontSize: "13px", fontWeight: "500", color: c["--pv-muted-fg"], marginBottom: "4px" },
+      ".Input": {
+        border: "none",
+        borderBottom: `1px solid ${rule}`,
+        borderRadius: "0px",
+        backgroundColor: "transparent",
+        boxShadow: "none",
+        padding: "12px 0px",
+        fontSize: "17px",
+      },
+      ".Input:focus": { border: "none", borderBottom: `1px solid ${primary}`, boxShadow: `inset 0 -1px 0 0 ${primary}`, outline: "none" },
+      ".Input--invalid": { border: "none", borderBottom: `1px solid ${c["--pv-danger"]}`, boxShadow: "none" },
+      ".Tab": {
+        border: `1px solid ${rule}`,
+        borderRadius: "12px",
+        backgroundColor: "transparent",
+        boxShadow: "none",
+        color: c["--pv-muted-fg"],
+        padding: "10px 12px",
+      },
+      ".Tab--selected": { border: `1px solid ${primary}`, borderRadius: "12px", backgroundColor: "transparent", boxShadow: "none", color: primary },
+    },
+  };
+}
+
 /* ──────────────────────────────── the panel ──────────────────────────────── */
 
 export interface PaymentPanelProps {
@@ -205,6 +246,8 @@ export interface PaymentPanelProps {
   /** Rendered inside the success view, above the close button. */
   outcomeFooter?: React.ReactNode;
   onSucceeded?: (outcome: PaymentOutcome) => void;
+  /** Drawn in the page instead of a dialog, with underline card fields (the booking screens). */
+  inline?: boolean;
 }
 
 export function PaymentPanel({
@@ -219,6 +262,7 @@ export function PaymentPanel({
   copy,
   outcomeFooter,
   onSucceeded,
+  inline = false,
 }: PaymentPanelProps) {
   const {
     state,
@@ -241,26 +285,12 @@ export function PaymentPanel({
     resume,
     copy,
     onSucceeded,
-    buildAppearance: buildSiteV2Appearance,
+    buildAppearance: inline ? buildFlowAppearance : buildSiteV2Appearance,
     elementsFonts: V2_ELEMENTS_FONTS,
   });
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      {/*
-        The body is the only thing that scrolls; the header stays put. 16px of
-        side padding on a phone keeps the Payment Element above the width where
-        Stripe's own layout starts stacking. Outside clicks are ignored — a
-        half-typed card must not vanish on a stray tap.
-      */}
-      <PvDialogContent variant="site"
-        showCloseButton={false}
-        className="max-h-[calc(100svh-1.5rem)] w-[calc(100%-1.5rem)] max-w-[460px] gap-0 overflow-hidden p-0 sm:max-h-[calc(100svh-4rem)] sm:max-w-[460px] sm:p-0"
-        onInteractOutside={(event) => event.preventDefault()}
-      >
-        <PanelHeader vehicleLabel={vehicleLabel} title={text.title} />
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-6 sm:pb-6">
+  const body = (
+    <>
           {outcome !== null ? (
             <OutcomeView
               outcome={outcome}
@@ -303,11 +333,37 @@ export function PaymentPanel({
                 onOutcome={handleOutcome}
                 onLoadError={setLoadError}
                 onCancel={() => onOpenChange(false)}
+                flat={inline}
               />
             </Elements>
           ) : (
             <BusyView label="Preparing a secure form…" />
           )}
+    </>
+  );
+
+  if (inline) {
+    if (!open) return null;
+    return <div className="w-full">{body}</div>;
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {/*
+        The body is the only thing that scrolls; the header stays put. 16px of
+        side padding on a phone keeps the Payment Element above the width where
+        Stripe's own layout starts stacking. Outside clicks are ignored — a
+        half-typed card must not vanish on a stray tap.
+      */}
+      <PvDialogContent variant="site"
+        showCloseButton={false}
+        className="max-h-[calc(100svh-1.5rem)] w-[calc(100%-1.5rem)] max-w-[460px] gap-0 overflow-hidden p-0 sm:max-h-[calc(100svh-4rem)] sm:max-w-[460px] sm:p-0"
+        onInteractOutside={(event) => event.preventDefault()}
+      >
+        <PanelHeader vehicleLabel={vehicleLabel} title={text.title} />
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-6 sm:pb-6">
+          {body}
         </div>
       </PvDialogContent>
     </Dialog>
@@ -350,6 +406,7 @@ function CardForm({
   onOutcome,
   onLoadError,
   onCancel,
+  flat = false,
 }: {
   intent: BookingPaymentIntentResponse;
   rentalId: string | null;
@@ -359,6 +416,8 @@ function CardForm({
   onOutcome: (outcome: PaymentOutcome) => void;
   onLoadError: (detail: string) => void;
   onCancel: () => void;
+  /** The booking screens: no boxes, a pill pay button, Back as a quiet link. */
+  flat?: boolean;
 }) {
   const { tenant } = useTenant();
   const {
@@ -383,9 +442,14 @@ function CardForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className={flat ? "space-y-5" : "space-y-4"}>
       {/* The amount, stated once before the card fields. */}
-      <div className="flex items-baseline justify-between gap-3 rounded-xl bg-pv-muted px-4 py-3">
+      <div
+        className={cn(
+          "flex items-baseline justify-between gap-3",
+          flat ? "border-b border-pv-fg/15 pb-3" : "rounded-xl bg-pv-muted px-4 py-3",
+        )}
+      >
         <span className="text-[13px] font-medium text-pv-muted-fg">To pay now</span>
         <span className="text-lg font-bold tracking-[-0.02em] tabular-nums text-pv-fg">
           {payLabel}
@@ -409,7 +473,7 @@ function CardForm({
         OFF-SESSION MANDATE — required at the point the card is entered (see v1).
         The words are the shared `text.mandate`.
       */}
-      <p className="rounded-xl border border-pv-border px-3.5 py-3 text-xs leading-relaxed text-pv-muted-fg">
+      <p className={cn("text-xs leading-relaxed text-pv-muted-fg", !flat && "rounded-xl border border-pv-border px-3.5 py-3")}>
         By paying you authorise{" "}
         <strong className="font-semibold text-pv-fg">
           {tenant?.app_name || tenant?.company_name || "the rental company"}
@@ -436,7 +500,7 @@ function CardForm({
           type="submit"
           variant="brand"
           size="lg"
-          className="h-12 w-full text-[15px]"
+          className={cn("h-12 w-full text-[15px]", flat && "rounded-full font-semibold")}
           disabled={!ready || !cardComplete || processing}
         >
           {processing ? (
@@ -452,16 +516,29 @@ function CardForm({
           )}
         </Button>
 
-        <Button
-          type="button"
-          variant="brand-ghost"
-          size="lg"
-          className="h-11 w-full"
-          disabled={processing}
-          onClick={onCancel}
-        >
-          {text.cancelLabel}
-        </Button>
+        {flat ? (
+          <div className="flex justify-center pt-1">
+            <button
+              type="button"
+              disabled={processing}
+              onClick={onCancel}
+              className="cursor-pointer rounded-full px-2 py-1 text-[14px] text-pv-muted-fg transition-colors duration-200 hover:text-pv-fg disabled:opacity-40"
+            >
+              Back
+            </button>
+          </div>
+        ) : (
+          <Button
+            type="button"
+            variant="brand-ghost"
+            size="lg"
+            className="h-11 w-full"
+            disabled={processing}
+            onClick={onCancel}
+          >
+            {text.cancelLabel}
+          </Button>
+        )}
       </div>
 
       {/* Stripe attribution, required when the card fields are embedded. */}

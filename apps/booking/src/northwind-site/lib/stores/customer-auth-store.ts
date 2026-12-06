@@ -462,7 +462,7 @@ interface CustomerAuthState {
    * "Continue with Google", step 1: leave for Google. It comes back to the
    * page it left from, with `?oauth=google` (GOOGLE_RETURN_PARAM) added.
    */
-  startGoogleSignIn: () => Promise<AuthResult>;
+  startGoogleSignIn: (provider?: OauthProvider) => Promise<AuthResult>;
   /**
    * Step 2, on the page Google returned to: make the Google account a customer
    * of THIS site (the `customer-google-link` function: an existing customer
@@ -474,6 +474,13 @@ interface CustomerAuthState {
 
 /** Marks the page Google returned to, so it knows to finish the sign-in. */
 export const GOOGLE_RETURN_PARAM = "oauth";
+
+/**
+ * The sign-in providers a customer can use. Apple (4 Dec 2026) takes exactly
+ * Google's path: the same return marker (`?oauth=apple`), the same
+ * `customer-google-link` join, the same checks.
+ */
+export type OauthProvider = "google" | "apple";
 
 export interface SignUpInput {
   email: string;
@@ -821,26 +828,28 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
       return { ok: true };
     },
 
-    startGoogleSignIn: async () => {
+    startGoogleSignIn: async (provider: OauthProvider = "google") => {
       const tenant = await waitForTenant();
       if (!tenant) return fail("no-tenant", NO_TENANT_MESSAGE);
 
       // Back to this very page (its `?next=` included), marked as the return.
       const back = new URL(window.location.href);
-      back.searchParams.set(GOOGLE_RETURN_PARAM, "google");
+      back.searchParams.set(GOOGLE_RETURN_PARAM, provider);
       back.hash = "";
 
       const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
+        provider,
         options: {
           redirectTo: back.toString(),
           // A shared machine must not silently sign the last person back in.
-          queryParams: { prompt: "select_account" },
+          // (Google's account picker; Apple always asks which Apple ID.)
+          ...(provider === "google" ? { queryParams: { prompt: "select_account" } } : {}),
         },
       });
       if (error) {
-        console.error("[customer-auth] Google sign-in could not start", error.message);
-        return fail("network", "We could not reach Google. Please try again in a moment.");
+        const name = provider === "apple" ? "Apple" : "Google";
+        console.error(`[customer-auth] ${name} sign-in could not start`, error.message);
+        return fail("network", `We could not reach ${name}. Please try again in a moment.`);
       }
       // The browser is leaving for Google.
       return { ok: true };
@@ -859,7 +868,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
         data: { session },
       } = await supabase.auth.getSession();
       if (!session?.user) {
-        return fail("unexpected", "Google sign-in was cancelled or did not finish. Please try again.");
+        return fail("unexpected", "Sign-in was cancelled or did not finish. Please try again.");
       }
 
       const { data, error } = await supabase.functions.invoke("customer-google-link", {

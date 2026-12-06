@@ -1,19 +1,21 @@
 import { KNOWLEDGE } from './knowledge.generated.ts';
 import { canView, canEdit, canReadGuidance, routeAllowed } from './auth.ts';
 import { isAreaHidden, isSettingsTabHidden } from './portal-lean.generated.js';
-import { isV2 } from './portal-v2.generated.js';
+import { isV2, isV2Experience } from './portal-v2.generated.js';
 import { stageHref } from './rental-navigation.generated.js';
 import { object, onlyKeys, SupportError, UUID, type NavigationAction, type PageContext, type SupportContext, type SupportReads } from './types.ts';
 
 export type Guide = typeof KNOWLEDGE.guides[number];
 type Navigation = { id:string; label:string; href:string; permission:string; entity?:'rental'|'vehicle'|'customer'; editPermission?:string; v2Stage?:string; hiddenArea?:string; v2Area?:string };
 export interface ToolContext { auth:SupportContext; reads:SupportReads }
+/** On V2 by the company's own setting, as the portal decides it. */
+const onV2 = (auth:SupportContext):boolean => isV2Experience(auth.tenant.portal_experience);
 export function targetAvailable(auth:SupportContext, target:Navigation):boolean {
   if (!canView(auth,target.permission) || (target.editPermission && !canEdit(auth,target.editPermission))) return false;
-  if (target.v2Area && !isV2(target.v2Area,auth.tenant.slug)) return false;
-  if (target.hiddenArea && isAreaHidden(target.hiddenArea,auth.tenant.slug)) return false;
+  if (target.v2Area && !isV2(target.v2Area,auth.tenant.slug,onV2(auth))) return false;
+  if (target.hiddenArea && isAreaHidden(target.hiddenArea,auth.tenant.slug,onV2(auth))) return false;
   const tab = new URL(target.href.replace('{id}','record'), 'https://portal.invalid').searchParams.get('tab');
-  if (tab && isSettingsTabHidden(tab,auth.tenant.slug)) return false;
+  if (tab && isSettingsTabHidden(tab,auth.tenant.slug,onV2(auth))) return false;
   return routeAllowed(auth,target.href.replace('{id}','record'));
 }
 export async function validateEntity(env:ToolContext, page:PageContext):Promise<void> {
@@ -80,7 +82,7 @@ async function resolveNavigation(input:unknown,env:ToolContext):Promise<{href:st
     if (typeof args.entityId!=='string') throw new SupportError('invalid_input','Select a record first.');
     await validateEntity(env,{kind:target.entity,id:args.entityId});
     href=href.replace('{id}',args.entityId);
-    if (target.v2Stage && isV2('rentals',env.auth.tenant.slug)) href=stageHref(args.entityId,target.v2Stage);
+    if (target.v2Stage && isV2('rentals',env.auth.tenant.slug,onV2(env.auth))) href=stageHref(args.entityId,target.v2Stage);
   }
   if (!routeAllowed(env.auth,href)) throw new SupportError('navigation_unavailable','This destination is not available.',403);
   return {href,action:{target:target.id,label:target.label,...(target.entity?{entityId:String(args.entityId)}:{})}};

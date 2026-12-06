@@ -54,7 +54,7 @@ export interface CustomerAuthContextValue {
   /** Re-read the customer row — after a profile edit, say. */
   refresh: () => Promise<void>;
   /** "Continue with Google": leave for Google (comes back with `?oauth=google`). */
-  startGoogleSignIn: () => Promise<AuthResult>;
+  startGoogleSignIn: (provider?: "google" | "apple") => Promise<AuthResult>;
   /** On the page Google returned to: join this site as a customer and sign in. */
   completeGoogleSignIn: () => Promise<AuthResult>;
 }

@@ -21,10 +21,12 @@
  */
 
 import * as React from "react";
-import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
+import { Elements, ExpressCheckoutElement, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
-import { Check, ChevronRight, CreditCard, Loader2, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CreditCard, Loader2, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Dialog as DialogPrimitive } from "radix-ui";
+import { captureSignup } from "@/lib/analytics";
 import { useTheme } from "next-themes";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -313,7 +315,10 @@ export function PaymentStep({
   topSlot = null,
   onSkip,
   skipping = false,
+  planPickerOpen,
+  onPlanPickerOpenChange,
 }: PaymentStepProps) {
+  const [localPickerOpen, setLocalPickerOpen] = React.useState(false);
   // Plans you can switch to: the live catalogue, with the current plan in it.
   const switchable = plans.length > 1 && onChangePlan ? plans : [];
   const wide = useWideFlag(onWideChange);
@@ -569,304 +574,242 @@ export function PaymentStep({
     (!clientSecret || !publishableKey) &&
     !error;
 
+  // Card step redesign (Haris brief, 4 Dec 2026): one centred column, about a
+  // third of the old length. The chosen plan on one line, Apple Pay / Google
+  // Pay first, the card fields, the button and its reassurance, and the
+  // schedule folded away at the bottom.
+  const firstChargeCents = isTrial
+    ? (trialDiscountCents ?? plan.amountCents)
+    : (typeof amountDueCents === "number" ? amountDueCents : plan.amountCents);
+  const firstPaymentShort = trialEndDate
+    ? trialEndDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+    : null;
+  const planOpen = planPickerOpen ?? localPickerOpen;
+  const setPlanOpen = (open: boolean) => {
+    if (onPlanPickerOpenChange) onPlanPickerOpenChange(open);
+    else setLocalPickerOpen(open);
+  };
+
   return (
-    // Centred (Ghulam, 2026-11-23): the heading across the top, then two
-    // columns on a laptop, what they are buying on the left and the card on
-    // the right. One centred column on a phone.
-    <div>
-      <ScreenHead
-        title={ownerName.trim() ? `Last step, ${ownerName.trim().split(/\s+/)[0]}` : "Last step"}
-      />
-
-      {/* "Pay with Apple Pay in Safari" inside the Facebook / Instagram app. */}
-      {topSlot ? <div className="mx-auto mt-6 w-full max-w-[34rem] lg:max-w-[66rem]">{topSlot}</div> : null}
-
-      <div className="mx-auto mt-10 w-full max-w-[66rem] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:items-start lg:gap-16">
-      <div className="min-w-0">
-      <div className="signup-rise signup-rise-3 mx-auto max-w-[34rem] lg:mx-0">
-      {/*
-        Every plan, always on show (Ghulam, 2026-11-23: "you should be able to
-        see the plans in that same UI"). The plans differ only in fleet size,
-        so that is all each row says, beside its price. A tap switches the
-        plan, as "Change plan" used to (a new intent for the new price).
-      */}
-      {switchable.length > 0 && (
-        <>
-          {/* A label like Stripe's "Card number" on the right (same size,
-              weight and grey), so the two columns start on one line. */}
-          <p id="signup-plan-label" className={cn(SIGNUP_LABEL, "mb-1")}>
-            Plan
-          </p>
-          {/* The pills reach 16px past the column on each side, so the words
-              inside them line up with everything under them (Ghulam,
-              2026-11-23: "the alignment"). */}
-          <div className="-mx-4">
-            <PlanPicker
-              plans={switchable}
-              currentId={plan.id}
-              busy={busy}
-              campaignOffer={blackFriday ? promo : null}
-              onPick={(id) => {
-                if (id !== plan.id) onChangePlan?.(id);
-              }}
-            />
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Every plan has everything. Pick the one that fits your fleet.
-          </p>
-        </>
-      )}
-
-      {/* Order summary — the last place the price is shown before it is taken.
-          Flat, between two hairlines, like everything else on the page. With
-          the plans listed it is kept only for a free trial ("$0 today, then
-          $129/month"); otherwise the timeline below already says what is paid
-          today, and the row would say it twice. */}
-      {(switchable.length === 0 || isTrial) && (clientSecret || error) && (
-      <div className={cn("flex items-center justify-between gap-4 border-y border-foreground/10 py-4 dark:border-white/10", switchable.length > 0 && "mt-4")}>
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-[17px] font-medium">
-            {/* With the plans listed above, the name and fleet size would only
-                repeat the ticked row: this line is about the money. */}
-            {switchable.length > 0 ? "Due today" : plan.name}
+    <div className="mx-auto w-full max-w-[440px]">
+      {/* Stripe adds a floating "stripe ›" developer badge (its "easel" frame) with test keys;
+          it covered the form (Haris brief, 4 Dec). Hidden; the card fields are other frames. */}
+      <style>{`iframe[src*="elements-inner-easel"]{visibility:hidden!important;pointer-events:none!important}`}</style>
+      <div className="signup-rise signup-rise-3">
+        <ScreenHead
+          title={ownerName.trim() ? `Last step, ${ownerName.trim().split(/\s+/)[0]}` : "Last step"}
+        />
+        {isTrial && (
+          <p className="mt-2 flex flex-wrap items-center justify-center gap-2 text-[15px] font-medium text-indigo-600 dark:text-indigo-400" data-testid="trial-subline">
+            {trialDays}{" "}days free. $0 today.
             {mode === "test" && (
-              <Badge variant="outline" className="text-[10px] tracking-wide">
+              <Badge variant="outline" className="text-[10px] tracking-wide text-muted-foreground">
                 TEST MODE
               </Badge>
             )}
           </p>
-          {switchable.length > 0 ? null : (
-            <p className="mt-0.5 text-xs text-muted-foreground max-sm:whitespace-nowrap">
-              {plan.fleetBand}
-            </p>
-          )}
-        </div>
-        {isTrial ? (
-          // Free trial: nothing today. The price and the day it starts are said
-          // here, before the card is saved, so day 6 is never a surprise.
-          <div className="shrink-0 text-right max-[359.98px]:shrink">
-            <p className="text-2xl font-bold tracking-tighter">$0</p>
-            {/* feat-019 (New Year brief): the offer price itself, "$229 $183.20/mo
-                for 3 months, then $229", so it matches the ad and the banner. */}
-            {promo && trialDiscountCents !== null ? (
-              <p className="text-xs text-muted-foreground" data-testid="trial-offer-price">
-                then <span className="line-through"><span className="sr-only">was </span>{formatCents(plan.amountCents)}</span>{" "}
-                <span className="font-medium text-foreground">{formatCents(trialDiscountCents)}/mo</span>
-                {offerMonthsText(promo, plan.amountCents)}
-              </p>
-            ) : (
-              <p className="text-xs text-muted-foreground">today · then ${plan.priceUsd}/month</p>
-            )}
-          </div>
-        ) : promo && typeof amountDueCents === "number" ? (
-          // A promo / referral code: the figure is Stripe's own first invoice,
-          // so what is shown here is exactly what the card is charged.
-          <div className="shrink-0 text-right">
-            <p className="text-xs text-muted-foreground line-through">
-              <span className="sr-only">Was </span>${plan.priceUsd}/month
-            </p>
-            <p className="text-2xl font-bold tracking-tighter">{formatCents(amountDueCents)}</p>
-            <p className="text-xs text-muted-foreground">due today</p>
-          </div>
-        ) : (
-          <div className="shrink-0 text-right">
-            <p className="text-2xl font-bold tracking-tighter">
-              ${plan.priceUsd}
-            </p>
-            <p className="text-xs text-muted-foreground">/month</p>
-          </div>
+        )}
+        {!isTrial && mode === "test" && (
+          <Badge variant="outline" className="mt-2 text-[10px] tracking-wide">TEST MODE</Badge>
         )}
       </div>
-      )}
 
-      {isTrial && (
-        // Said right under the price, where people decide whether to give a
-        // card: the trial really is free and they can leave without paying.
-        // The reminder line is the owner's call (2026-11-19); the email itself
-        // ships separately and must go out 3 days before `trial_end`.
-        <div className="mt-2 space-y-0.5 text-xs leading-relaxed text-muted-foreground">
-          <p>
-            <span className="font-medium text-foreground">No charge today.</span>{" "}
-            {firstPayment
-              ? `Your first payment is on ${firstPayment}. Cancel before then and you won't be charged.`
-              : "Cancel before your trial ends and you won't be charged."}
-          </p>
-          <p>We&apos;ll email you 3 days before your trial ends.</p>
-        </div>
-      )}
+      {/* "Pay with Apple Pay in Safari" inside the Facebook / Instagram app. */}
+      {topSlot ? <div className="mt-5">{topSlot}</div> : null}
 
-      {blackFriday && (
-        // Black Friday (lib/black-friday.ts). Shown only once the server has
-        // put BF30 on the subscription, so it never promises what Stripe won't
-        // charge. "No charge for 14 days" stays above it.
-        <div className="mt-3 rounded-2xl bg-indigo-600/[0.06] px-4 py-3 dark:bg-indigo-400/[0.10]" data-testid="bf-offer">
-          <p className="text-sm font-semibold text-foreground">{campaign!.headline}</p>
-          {/* Review 1 (V13): the campaign's prices are in the timeline below,
-              date by date; this box keeps only the offer's name and terms
-              (feat-002: the campaign's own words, from super admin). */}
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{campaign!.finePrint}</p>
-        </div>
-      )}
-
-      {/* No "applied" note: the code stays in its box with Remove beside it,
-          and the timeline below shows what it takes off. */}
-      {!promo && promoNotice && (
-        <p className="mt-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400" role="status">
-          {promoNotice}
-        </p>
-      )}
-
-      {/* Offered even once a code is on: the fields are how you SWAP one, and
-          hiding them left "use a different code" with nowhere to go. */}
-      {onApplyPromo && (
-        <DiscountCodeFields busy={busy} applied={promo ?? null} onApply={onApplyPromo} />
-      )}
-
-      {/* Review 1 (V13): "No real payment will be taken" removed; the TEST MODE
-          badge beside "Due today" already says it on test sites. */}
-
-      {/* Until the server's answer arrives (the intent, with the trial and the
-          code on it), the timeline would guess "Today $129, your first month"
-          and then switch to $0 / $90.30: placeholder lines instead. */}
-      {!clientSecret && !error ? (
-        <div className="mt-4 space-y-3.5" aria-hidden="true">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center justify-between gap-4 pl-6">
-              <div className="space-y-1.5">
-                <div className="h-3 w-24 animate-pulse rounded bg-muted" />
-                <div className="h-3 w-36 animate-pulse rounded bg-muted" />
-              </div>
-              <div className="h-4 w-14 animate-pulse rounded bg-muted" />
-            </div>
-          ))}
-        </div>
-      ) : (
-      // Review 1 (V12): the timeline shows for a trial too.
-      // What they pay and when, as a short timeline: today, the next charge,
-      // and where the price settles once a code runs out.
-      <div className="mt-4">
-        <ol>
-          {timeline.map((stop, i) => {
-            const last = i === timeline.length - 1;
-            return (
-              <li key={stop.when + stop.what} className={cn("relative pl-6", !last && "pb-3.5")}>
-                {!last && (
-                  <span aria-hidden className="absolute top-3.5 bottom-0 left-[4.5px] w-px bg-zinc-200 dark:bg-white/10" />
-                )}
-                <span
-                  aria-hidden
-                  className={cn(
-                    "absolute top-[5px] left-0 size-2.5 rounded-full",
-                    i === 0
-                      ? "bg-indigo-600 dark:bg-indigo-400"
-                      : "border-2 border-zinc-300 bg-white dark:border-white/25 dark:bg-transparent",
-                  )}
-                />
-                <div className="flex items-baseline justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-foreground">{stop.when}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{stop.what}</p>
-                  </div>
-                  <p className="shrink-0 text-right text-sm font-semibold tabular-nums">
-                    {stop.wasCents !== undefined && stop.wasCents !== stop.cents && (
-                      <span className="mr-1.5 text-xs font-normal text-muted-foreground line-through">
-                        <span className="sr-only">Was </span>
-                        {formatCents(stop.wasCents)}
-                      </span>
-                    )}
-                    {formatCents(stop.cents)}
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
-      )}
-
-      </div>
-      </div>
-
-      <div className="signup-rise signup-rise-4 mx-auto mt-10 w-full min-w-0 max-w-[34rem] lg:mx-0 lg:mt-0 lg:max-w-none">
-      {/* feat-021: with "Skip for now" on, the form says first that the trial is free. */}
-      {canSkip && trialEndDate && (
-        <p className="mb-4 text-sm text-muted-foreground" data-testid="skip-trial-free-until">
-          <span className="font-medium text-foreground">No charge today.</span>{" "}
-          Your trial is free until {formatFirstPayment(trialEndDate)}.
-        </p>
-      )}
-      {isConfigError || isUnexplainedGap ? (
-        <ConfigurationErrorPanel />
-      ) : stripeJs === "failed" ? (
-        <StripeJsFailurePanel
-          busy={busy}
-          onRetryIntent={onRetryIntent}
-          onRetryStripeJs={retryStripeJs}
-        />
-      ) : !clientSecret || !publishableKey || stripeJs !== "ready" ? (
-        <PaymentSkeleton hasError={Boolean(error)} onRetryIntent={onRetryIntent} busy={busy} />
-      ) : (
-        // Keyed on the client secret: it is immutable once Elements is mounted,
-        // so a brand-new PaymentIntent (after an expiry, or a plan change) must
-        // get a brand-new Elements tree. The theme deliberately does NOT key
-        // this — appearance updates in place so a theme toggle never wipes the
-        // card the user is halfway through typing.
-        <Elements
-          key={clientSecret}
-          stripe={stripePromise}
-          options={elementsOptions ?? { clientSecret }}
-        >
-          <PaymentForm
-            busy={busy}
-            onPaid={onPaid}
-            onError={onError}
-            intentType={intentType}
-            clientSecret={clientSecret}
-            onFormHeight={wide.measure}
-            applePayTerms={applePayTerms}
-          />
-        </Elements>
-      )}
-
-      {/*
-        The money button, under the card and lined up with it (Ghulam,
-        2026-11-23), no longer in the footer's corner. It keeps its words
-        because it starts a trial on their card, or takes money. Outside
-        <Elements>, so it submits the card form by its id; every branch above
-        renders `signup-payment-form`. Nothing to press until there is an intent
-        to confirm, and none at all when the step cannot take payment.
-      */}
-      {!(isConfigError || isUnexplainedGap) && (
-        <div className="mt-6">
-          <ColumnButton form="signup-payment-form" busy={busy} disabled={!clientSecret}>
-            {busy ? (
-              // Review 1 (V9): before a card is entered the step is only
-              // getting ready; it is not processing anything yet.
-              !clientSecret ? "Getting ready…" : isTrial ? "Saving your card…" : "Processing payment…"
-            ) : (
-              <>
-                {isTrial ? `Start my ${trialDays}-day free trial` : `Pay $${plan.priceUsd} and build my portal`}
-                <ChevronRight className="size-4" />
-              </>
+      <div className="signup-rise signup-rise-4 mt-6">
+        {/* One plan line in place of the three plans (brief item 2). */}
+        <div className="flex items-start justify-between gap-4 rounded-2xl border border-foreground/10 bg-white/70 px-4 py-3.5 dark:border-white/10 dark:bg-white/[0.03]" data-testid="plan-line">
+          <div className="min-w-0">
+            <p className="text-[17px] font-semibold">{plan.name}</p>
+            <p className="text-xs text-muted-foreground">{plan.fleetBand}</p>
+            {promo && trialDiscountCents !== null && (
+              <span className="mt-1.5 inline-block rounded-full bg-indigo-600/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300" data-testid="promo-tag">
+                {promo.displayCode.toUpperCase()} APPLIED
+              </span>
             )}
-          </ColumnButton>
-          {/* feat-021: the smaller way in without a card (Neema's spec, item 1). */}
-          {canSkip && (
-            <button
-              type="button"
-              onClick={onSkip}
-              disabled={busy || skipping}
-              className="mx-auto mt-3 block text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60"
-              data-testid="skip-card"
-            >
-              {skipping ? "Opening your portal…" : "Skip for now, I'll add it later"}
-            </button>
+          </div>
+          <div className="shrink-0 text-right">
+            <p className="text-[17px] font-semibold tabular-nums">
+              {promo && trialDiscountCents !== null && (
+                <span className="mr-1.5 text-sm font-normal text-muted-foreground line-through">
+                  <span className="sr-only">Was </span>{formatCents(plan.amountCents)}
+                </span>
+              )}
+              {formatCents(promo && trialDiscountCents !== null ? trialDiscountCents : plan.amountCents)}
+              <span className="text-sm font-normal text-muted-foreground">/mo</span>
+            </p>
+            {promo && trialDiscountCents !== null && (
+              <p className="text-xs text-muted-foreground">{offerMonthsText(promo, plan.amountCents).replace(/^\s*for\s*/, "for ").replace(/,.*$/, "")}</p>
+            )}
+            {switchable.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPlanOpen(true)}
+                disabled={busy}
+                className="mt-0.5 text-sm font-medium text-indigo-600 hover:underline disabled:opacity-50 dark:text-indigo-400"
+                data-testid="change-plan"
+              >
+                Change
+              </button>
+            )}
+          </div>
+        </div>
+
+        {!promo && promoNotice && (
+          <p className="mt-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400" role="status">
+            {promoNotice}
+          </p>
+        )}
+
+        <div className="mt-5">
+          {isConfigError || isUnexplainedGap ? (
+            <ConfigurationErrorPanel />
+          ) : stripeJs === "failed" ? (
+            <StripeJsFailurePanel busy={busy} onRetryIntent={onRetryIntent} onRetryStripeJs={retryStripeJs} />
+          ) : !clientSecret || !publishableKey || stripeJs !== "ready" ? (
+            <PaymentSkeleton hasError={Boolean(error)} onRetryIntent={onRetryIntent} busy={busy} />
+          ) : (
+            // Keyed on the client secret: a new intent (plan change, expiry)
+            // gets a brand-new Elements tree.
+            <Elements key={clientSecret} stripe={stripePromise} options={elementsOptions ?? { clientSecret }}>
+              <PaymentForm
+                busy={busy}
+                onPaid={onPaid}
+                onError={onError}
+                intentType={intentType}
+                clientSecret={clientSecret}
+                onFormHeight={wide.measure}
+                applePayTerms={applePayTerms}
+              />
+            </Elements>
           )}
         </div>
-      )}
 
+        {!(isConfigError || isUnexplainedGap) && (
+          <div className="mt-6">
+            <ColumnButton form="signup-payment-form" busy={busy} disabled={!clientSecret}>
+              {busy ? (
+                !clientSecret ? "Getting ready…" : isTrial ? "Saving your card…" : "Processing payment…"
+              ) : (
+                <>
+                  {isTrial ? `Start my ${trialDays}-day free trial` : `Pay $${plan.priceUsd} and build my portal`}
+                  <ChevronRight className="size-4" />
+                </>
+              )}
+            </ColumnButton>
+
+            {isTrial && (
+              <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground" data-testid="trial-reassurance">
+                <span className="font-semibold text-foreground">No charge today.</span>{" "}
+                {firstPaymentShort
+                  ? `First payment on ${firstPaymentShort}: ${formatCents(firstChargeCents)}. `
+                  : ""}
+                Cancel any time before then. We&apos;ll remind you 3 days before.
+              </p>
+            )}
+
+            {canSkip && (
+              <button
+                type="button"
+                onClick={onSkip}
+                disabled={busy || skipping}
+                className="mx-auto mt-3 block text-sm font-medium text-indigo-600 underline-offset-4 hover:underline disabled:opacity-60 dark:text-indigo-400"
+                data-testid="skip-card"
+              >
+                {skipping ? "Opening your portal…" : "Skip for now, add a card later"}
+              </button>
+            )}
+
+            <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+              <Lock className="size-3" aria-hidden /> Payments secured by Stripe
+            </p>
+          </div>
+        )}
+
+        {onApplyPromo && (
+          <div className="mt-6">
+            <DiscountCodeFields busy={busy} applied={promo ?? null} onApply={onApplyPromo} />
+          </div>
+        )}
+
+        {/* The schedule and the fine print, folded away (brief item 6). */}
+        {(clientSecret || error) && (
+          <details
+            className="group mt-6 border-t border-foreground/10 pt-4 dark:border-white/10"
+            onToggle={(e) => {
+              if ((e.currentTarget as HTMLDetailsElement).open) captureSignup("signup_schedule_opened", { plan: plan.id });
+            }}
+            data-testid="payment-schedule"
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium [&::-webkit-details-marker]:hidden">
+              See payment schedule
+              <ChevronDown className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+            </summary>
+            <ol className="mt-4">
+              {timeline.map((stop, i) => {
+                const last = i === timeline.length - 1;
+                return (
+                  <li key={stop.when + stop.what} className={cn("relative pl-6", !last && "pb-3.5")}>
+                    {!last && <span aria-hidden className="absolute top-3.5 bottom-0 left-[4.5px] w-px bg-zinc-200 dark:bg-white/10" />}
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "absolute top-[5px] left-0 size-2.5 rounded-full",
+                        i === 0 ? "bg-indigo-600 dark:bg-indigo-400" : "border-2 border-zinc-300 bg-white dark:border-white/25 dark:bg-transparent",
+                      )}
+                    />
+                    <div className="flex items-baseline justify-between gap-4">
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-foreground">{stop.when}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{stop.what}</p>
+                      </div>
+                      <p className="shrink-0 text-right text-sm font-semibold tabular-nums">
+                        {stop.wasCents !== undefined && stop.wasCents !== stop.cents && (
+                          <span className="mr-1.5 text-xs font-normal text-muted-foreground line-through">
+                            <span className="sr-only">Was </span>{formatCents(stop.wasCents)}
+                          </span>
+                        )}
+                        {formatCents(stop.cents)}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </details>
+        )}
+        {promo && campaign?.finePrint && (
+          <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground" data-testid="promo-fine-print">
+            {promo.displayCode.toUpperCase()}: {campaign.finePrint}
+          </p>
+        )}
       </div>
-      </div>
+
+      {/* Change plan: the three plans as they look today, in a bottom sheet. */}
+      <DialogPrimitive.Root open={planOpen} onOpenChange={setPlanOpen}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-black/40" />
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 z-[301] mx-auto w-full max-w-[480px] rounded-t-3xl bg-white p-5 pb-[max(20px,env(safe-area-inset-bottom))] shadow-xl outline-none dark:bg-[#15151f]">
+            <DialogPrimitive.Title className="text-lg font-semibold">Choose your plan</DialogPrimitive.Title>
+            <DialogPrimitive.Description className="mt-1 text-xs text-muted-foreground">
+              Every plan has everything. Pick the one that fits your fleet.
+            </DialogPrimitive.Description>
+            <div className="-mx-4 mt-3">
+              <PlanPicker
+                plans={switchable}
+                currentId={plan.id}
+                busy={busy}
+                campaignOffer={blackFriday ? promo : null}
+                onPick={(id) => {
+                  if (id !== plan.id) onChangePlan?.(id);
+                  setPlanOpen(false);
+                }}
+              />
+            </div>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
     </div>
   );
 }
@@ -924,15 +867,26 @@ function PaymentForm({
        * card-only (`payment_method_types: ["card"]`), and Link reached the form
        * as card autofill, which this option controls.
        */
-      wallets: { link: "never" as const, applePay: "auto" as const, googlePay: "auto" as const },
-      // Review 1 (Ghulam): always this order. Stripe shows Apple Pay only on
-      // Apple devices with a card in Wallet (Safari, and Chrome on iPhone), and
-      // Google Pay only in a browser with a card in Google Pay; Card is always there.
-      paymentMethodOrder: ["card", "apple_pay", "google_pay"],
+      // Card step redesign (Haris brief, 4 Dec): the wallets moved out of this
+      // element into the Express Checkout button above it, so this is the card
+      // fields alone (no Card / Apple Pay tabs).
+      wallets: { link: "never" as const, applePay: "never" as const, googlePay: "never" as const },
+      paymentMethodOrder: ["card"],
+    }),
+    [],
+  );
+  // Apple Pay on Safari, Google Pay on Chrome and Android, drawn by Stripe.
+  const expressOptions = React.useMemo(
+    () => ({
+      buttonHeight: 50,
+      buttonType: { applePay: "plain" as const, googlePay: "plain" as const },
+      paymentMethods: { applePay: "auto" as const, googlePay: "auto" as const, link: "never" as const, paypal: "never" as const, amazonPay: "never" as const, klarna: "never" as const },
+      layout: { maxColumns: 1, maxRows: 1, overflow: "never" as const },
       ...(applePayTerms ? { applePay: applePayTerms } : {}),
     }),
     [applePayTerms],
   );
+  const [walletShown, setWalletShown] = React.useState<boolean | null>(null);
 
   // Stripe gives no event for "Pay without Link"; the iframe just grows. Its
   // height is the honest signal for which view is showing.
@@ -989,6 +943,13 @@ function PaymentForm({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    await confirmNow();
+  };
+
+  // One confirm for the typed card and for Apple Pay / Google Pay: the wallet
+  // fills the same Elements, so it saves to the trial exactly like a card and
+  // StartTrial fires once, from the same onPaid.
+  const confirmNow = async () => {
     // Three independent guards, because this is the one submit in the flow
     // that moves money: local in-flight flag, the shell's busy flag, and
     // Stripe.js actually being ready.
@@ -1133,6 +1094,29 @@ function PaymentForm({
         is keyboard-accessible inside its iframe — we must not wrap it in our
         own <Label>, which would point at nothing.
       */}
+      {/* Apple Pay / Google Pay first. Hidden, with its divider, when the
+          device has no wallet (Stripe reports none on ready). */}
+      <div hidden={walletShown === false} data-testid="express-checkout">
+        <ExpressCheckoutElement
+          options={expressOptions}
+          onReady={({ availablePaymentMethods }) => {
+            const any = !!availablePaymentMethods && Object.values(availablePaymentMethods).some(Boolean);
+            setWalletShown(any);
+          }}
+          onClick={(event) => {
+            captureSignup("signup_wallet_clicked", { wallet: event.expressPaymentType });
+            event.resolve();
+          }}
+          onConfirm={() => void confirmNow()}
+        />
+        {walletShown && (
+          <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground" aria-hidden>
+            <span className="h-px flex-1 bg-foreground/10 dark:bg-white/10" />
+            or pay by card
+            <span className="h-px flex-1 bg-foreground/10 dark:bg-white/10" />
+          </div>
+        )}
+      </div>
       <div ref={elementBoxRef}>
       <PaymentElement
         options={paymentElementOptions}

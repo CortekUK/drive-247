@@ -40,13 +40,13 @@ export const INTEGRATION_INTROS: Record<string, IntroSpec> = {
     slides: [
       {
         art: BlockedDatesEmptyArt,
-        title: "Your Turo trips, in one calendar.",
-        body: "Turo Sync brings the trips you take on Turo into Drive247, so one calendar shows every booking you have — wherever it came from.",
+        title: "Your Turo trips, in Drive247.",
+        body: "Turo Sync reads the trips booked on your Turo cars and lists them in Drive247, next to everything else you rent out.",
       },
       {
         art: PendingBookingsEmptyArt,
-        title: "No more double-booking.",
-        body: "A Turo trip holds its car's dates here too, so the same car can't be sold on two platforms at once. Any trip can become an ordinary Drive247 rental.",
+        title: "Import a trip to block its dates.",
+        body: "Match each Turo car to one of yours once, then import its trips. An imported trip becomes an ordinary Drive247 rental, so the same car can't be sold twice for those dates.",
       },
       {
         art: SupportEmptyArt,

@@ -29,6 +29,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { callAccountFn, type AccountAnswer } from "@/lib/account-functions";
 import { useAuth } from "@/stores/auth-store";
 import { useFirstRunWizard } from "@/hooks/use-first-run-wizard";
+import { useFirstRentalTourEligible } from "@/hooks/use-first-rental-tour";
+import { readTourProgress } from "@/lib/first-rental-tour";
 import { Button } from "@/components/ui-v2/button";
 import { CodeInput } from "@/components/ui-v2/code-input";
 import { Input } from "@/components/ui-v2/input";
@@ -52,26 +54,82 @@ import {
  */
 const TOUR_SELECTOR = "[data-first-rental-tour],[data-tour-prompt],[data-tour-transit]";
 
-function useTourOnScreen(): boolean {
-  const [onScreen, setOnScreen] = useState(false);
+/**
+ * How long the screen must stay free of the tour before this window opens.
+ * The tour's first card comes AUTOSTART_DELAY_MS (0.7 s) after the dashboard,
+ * plus the welcome confetti (ARRIVAL_CONFETTI_MS, 2.6 s) for someone straight
+ * out of the first-run questions. Opening at the first quiet moment put the
+ * code box up before the tour's first card and again in the gap after every
+ * "Next" (Haris, 6 Dec 2026: "when I click next it also appears and tour also").
+ */
+const TOUR_QUIET_MS = 4_000;
+/** Between two steps the tour can wait this long for the next page's anchor. */
+const TOUR_STEP_GAP_MS = 10_000;
+
+/**
+ * Is the tour running, or about to? True while a card, the resume prompt or the
+ * page-to-page transit is on screen, AND in the gap between two steps: the tour
+ * saves `status: 'active'` before it moves to the next page, so a run that was
+ * on screen a moment ago and is still saved as active counts as running. A
+ * stale "active" record (the tab closed mid-run) stops counting after
+ * TOUR_STEP_GAP_MS without a card, so it can never hold the window back for good.
+ */
+function useTourBusy(appUserId: string | null): boolean {
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (typeof document === "undefined") return;
-    const check = () => setOnScreen(!!document.querySelector(TOUR_SELECTOR));
+    let lastOnScreen = 0;
+    const check = () => {
+      const now = Date.now();
+      const onScreen = !!document.querySelector(TOUR_SELECTOR);
+      if (onScreen) lastOnScreen = now;
+      const midRun = readTourProgress(appUserId)?.status === "active" && now - lastOnScreen < TOUR_STEP_GAP_MS;
+      setBusy(onScreen || midRun);
+    };
     check();
     const observer = new MutationObserver(check);
     observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, []);
-  return onScreen;
+    // The step-gap clock runs out with nothing changing on screen.
+    const timer = setInterval(check, 1_000);
+    return () => {
+      observer.disconnect();
+      clearInterval(timer);
+    };
+  }, [appUserId]);
+  return busy;
+}
+
+/** True once `blocked` has stayed false for `ms` without a break. */
+function useQuietFor(blocked: boolean, ms: number): boolean {
+  const [quiet, setQuiet] = useState(false);
+  useEffect(() => {
+    if (blocked) {
+      setQuiet(false);
+      return;
+    }
+    if (ms <= 0) {
+      setQuiet(true);
+      return;
+    }
+    const t = setTimeout(() => setQuiet(true), ms);
+    return () => clearTimeout(t);
+  }, [blocked, ms]);
+  return quiet;
 }
 
 type Answer = AccountAnswer;
 const callSignupFn = (name: "signup-verify-email" | "signup-set-password", body: Record<string, unknown>) => callAccountFn(name, body);
 
 export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boolean }) {
-  const { user } = useAuth();
+  const { user, appUser } = useAuth();
   const { shouldShow: firstRunShowing, isLoading: firstRunLoading } = useFirstRunWizard();
-  const tourOnScreen = useTourOnScreen();
+  // A company the tour never runs for waits for nothing.
+  const tourEligible = useFirstRentalTourEligible();
+  const tourBusy = useTourBusy(appUser?.id ?? null);
+  const tourSettled = useQuietFor(
+    suppressed || firstRunShowing || firstRunLoading || (tourEligible && tourBusy),
+    tourEligible ? TOUR_QUIET_MS : 0,
+  );
 
   const pending = needsSignupVerify(user);
   const overdue = !!user?.created_at && isSignupVerifyOverdue(user.created_at);
@@ -108,7 +166,10 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
   // longer waits for a tour either: the portal waits for it (04.5).
   // The email part can never be closed; the password part only once overdue.
   const mustFinish = overdue || stage !== "password";
-  const open = pending && !suppressed && !firstRunShowing && !firstRunLoading && (!tourOnScreen || overdue) && (!dismissed || mustFinish);
+  // `tourSettled` already waits for the paywall and the first-run questions;
+  // once overdue only those two still hold it back, never the tour.
+  const ahead = suppressed || firstRunShowing || firstRunLoading;
+  const open = pending && !ahead && (tourSettled || overdue) && (!dismissed || mustFinish);
 
   /** The token's copy of app_metadata is stale after a change: fetch a fresh one. */
   const refresh = useCallback(async () => {

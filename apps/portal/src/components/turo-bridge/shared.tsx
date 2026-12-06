@@ -560,6 +560,23 @@ export function fmtDate(iso: string | null | undefined): string {
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** A Turo trip's start or end. starts_at/ends_at hold the trip's LOCAL wall
+ *  time (the host's Turo time zone) stored as UTC, and that is what Import puts
+ *  on the rental, so they are shown in UTC. Shifting them into the viewer's
+ *  zone moved times by hours and evening trips to the next day (5 Dec 2026). */
+export function fmtTripDateTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("en-US", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export function fmtDateTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -598,9 +615,9 @@ export function TripWindow({
   return (
     <div className="text-sm">
       <div className="whitespace-nowrap">
-        {fmtDateTime(startsAt)}
+        {fmtTripDateTime(startsAt)}
         <span className="text-muted-foreground"> → </span>
-        {fmtDateTime(endsAt)}
+        {fmtTripDateTime(endsAt)}
       </div>
       {days > 0 && (
         <div className="text-xs text-muted-foreground">

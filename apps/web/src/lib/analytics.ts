@@ -48,6 +48,9 @@ export type SignupEvent =
   | "signup_account_submitted"
   | "signup_account_created"
   | "signup_plan_changed"
+  // Card step redesign (Haris brief, 4 Dec): the wallet button and the folded schedule.
+  | "signup_wallet_clicked"
+  | "signup_schedule_opened"
   | "signup_trial_started"
   // feat-021: "Skip for now, I'll add it later" on the card step.
   | "signup_card_skipped"

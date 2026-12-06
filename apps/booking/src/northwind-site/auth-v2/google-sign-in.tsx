@@ -34,7 +34,8 @@ import { supabase } from '@nw/integrations/supabase/client';
 
 import { useCustomerAuth } from '@nw/contexts/CustomerAuthContext';
 import { useTenant } from '@nw/contexts/TenantContext';
-import { GOOGLE_RETURN_PARAM, type AuthFailure } from '@nw/lib/stores/customer-auth-store';
+import { GOOGLE_RETURN_PARAM, type AuthFailure, type OauthProvider } from '@nw/lib/stores/customer-auth-store';
+import { appleSignInEnabled } from '@nw/lib/apple-sign-in';
 
 /**
  * Google's four-colour mark, inline and unaltered, as Google's brand rules ask
@@ -50,6 +51,30 @@ export function GoogleMark({ className }: { className?: string }) {
       <path fill="#EA4335" d="M9 3.58c1.32 0 2.51.45 3.44 1.35l2.58-2.59C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.96l2.99 2.33C4.66 5.16 6.65 3.58 9 3.58Z" />
     </svg>
   );
+}
+
+/** Apple's logo, inline like Google's; takes the button's text colour. */
+export function AppleMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 17 20" aria-hidden="true" className={className} fill="currentColor">
+      <path d="M14.06 10.62c-.02-2.25 1.84-3.33 1.92-3.38-1.05-1.53-2.68-1.74-3.26-1.76-1.39-.14-2.71.82-3.42.82-.7 0-1.79-.8-2.95-.78-1.52.02-2.92.88-3.7 2.24-1.58 2.74-.4 6.79 1.13 9.01.75 1.09 1.65 2.31 2.82 2.26 1.13-.04 1.56-.73 2.93-.73 1.37 0 1.75.73 2.95.71 1.22-.02 1.99-1.1 2.73-2.2.86-1.26 1.22-2.49 1.24-2.55-.03-.01-2.37-.91-2.39-3.64ZM11.8 3.94c.62-.76 1.05-1.81.93-2.86-.9.04-1.99.6-2.64 1.36-.58.67-1.09 1.75-.95 2.78 1 .08 2.03-.51 2.66-1.28Z" />
+    </svg>
+  );
+}
+
+/** "Continue with Apple" is drawn once Apple is switched on in Supabase (lib/apple-sign-in.ts). */
+function useAppleEnabled(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void appleSignInEnabled(supabase).then((value) => {
+      if (live) setOn(value);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return on;
 }
 
 /** Is this site's tenant on V2? Null while the answer is not in. */
@@ -89,7 +114,10 @@ export function ContinueWithGoogle({
   const { startGoogleSignIn, completeGoogleSignIn } = useCustomerAuth();
   const { isLoading: tenantLoading } = useTenant();
   const onV2 = useTenantOnV2();
+  const appleOn = useAppleEnabled();
   const [busy, setBusy] = useState(false);
+  // Which button is connecting, for its "Connecting to …" label.
+  const [via, setVia] = useState<OauthProvider>('google');
   const [failure, setFailure] = useState<AuthFailure | null>(null);
   const finishing = useRef(false);
 
@@ -99,15 +127,18 @@ export function ContinueWithGoogle({
   useEffect(() => {
     if (tenantLoading || finishing.current) return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get(GOOGLE_RETURN_PARAM) !== 'google') return;
+    const returned = params.get(GOOGLE_RETURN_PARAM);
+    if (returned !== 'google' && returned !== 'apple') return;
     finishing.current = true;
+    setVia(returned);
+    const name = returned === 'apple' ? 'Apple' : 'Google';
 
     // Google (or Supabase) says why it stopped, e.g. the person pressed Cancel.
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const denied = params.get('error_description') ?? hash.get('error_description');
     if (denied) {
       cleanAddress();
-      setFailure({ kind: 'unexpected', message: 'Google sign-in was cancelled. Please try again.' });
+      setFailure({ kind: 'unexpected', message: `${name} sign-in was cancelled. Please try again.` });
       return;
     }
 
@@ -126,10 +157,11 @@ export function ContinueWithGoogle({
   // A v1 tenant (or one not known yet) gets no Google option at all.
   if (onV2 !== true) return null;
 
-  const start = async () => {
+  const start = async (provider: OauthProvider) => {
     setFailure(null);
+    setVia(provider);
     setBusy(true);
-    const result = await startGoogleSignIn();
+    const result = await startGoogleSignIn(provider);
     if (!result.ok) {
       setBusy(false);
       setFailure(result.failure);
@@ -150,11 +182,11 @@ export function ContinueWithGoogle({
 
       <button
         type="button"
-        onClick={() => void start()}
+        onClick={() => void start('google')}
         disabled={busy || disabled || tenantLoading}
         className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-2xl border border-pv-primary/20 bg-pv-primary/[0.06] text-base font-medium text-pv-fg shadow-sm transition-colors hover:border-pv-primary/30 hover:bg-pv-primary/[0.12] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/30 active:translate-y-px disabled:pointer-events-none disabled:opacity-50"
       >
-        {busy ? (
+        {busy && via === 'google' ? (
           <>
             <Loader2 aria-hidden className="size-4 animate-spin" />
             Connecting to Google…
@@ -166,6 +198,29 @@ export function ContinueWithGoogle({
           </>
         )}
       </button>
+
+      {/* Apple's branding: a black button with the white mark. */}
+      {appleOn ? (
+        <button
+          type="button"
+          data-testid="customer-apple-sign-in"
+          onClick={() => void start('apple')}
+          disabled={busy || disabled || tenantLoading}
+          className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-2xl bg-black text-base font-medium text-white shadow-sm transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/30 active:translate-y-px disabled:pointer-events-none disabled:opacity-50"
+        >
+          {busy && via === 'apple' ? (
+            <>
+              <Loader2 aria-hidden className="size-4 animate-spin" />
+              Connecting to Apple…
+            </>
+          ) : (
+            <>
+              <AppleMark className="h-5 w-[17px]" />
+              Continue with Apple
+            </>
+          )}
+        </button>
+      ) : null}
 
       {failure ? (
         <div

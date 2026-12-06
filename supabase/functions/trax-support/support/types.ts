@@ -9,6 +9,8 @@ export interface Tenant {
   id: string; slug: string; status: string;
   enquiries_enabled?: boolean; lead_management_enabled?: boolean;
   automations_enabled?: boolean; vehicle_owners_enabled?: boolean;
+  /** 'v2' puts the company on the V2 portal, as the portal itself reads it. */
+  portal_experience?: string | null;
 }
 export interface Permission { tab_key: string; access_level: 'viewer' | 'editor' }
 /** Only these bounded reads are reachable from support. No client is a tool. */

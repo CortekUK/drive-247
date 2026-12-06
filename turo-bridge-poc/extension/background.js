@@ -188,7 +188,7 @@ const K = {
   summary: "syncSummary",    // light per-record rows + diagnostics for the UI
   manifest: "syncManifest",  // the LAST run's ids, for the absence ledger
   lastSync: "lastSyncAt",    // the one date the tenant is shown, see below
-  digests: "syncDigests",    // reservation_id -> digest of what we last sent
+  digests: "syncDigests",    // per tenant: reservation_id -> digest of what we last sent (readDigestBag)
   turo: "turoStatus"         // the Turo half of the two-connection display
 };
 
@@ -618,7 +618,9 @@ async function clearSession() {
     K.cursor, K.state, K.pending, K.summary, K.manifest, K.lastRun, K.lastSync,
     /* The digests belong to the account too. Keeping them across a sign-out
        would let a new tenant's identical reservation id be skipped as
-       "unchanged" against a row it has never had. */
+       "unchanged" against a row it has never had. The bag is compartmented by
+       tenant now (see readDigestBag), but a sign-out still drops every
+       compartment: the next person on this machine starts with no receipts. */
     K.digests,
   ]);
   await clearAlarm().catch(() => {});
@@ -2051,8 +2053,17 @@ async function stepFlush(cursor) {
     /* UNCHANGED? Then report the id at finalisation and send nothing else.
        The digest map is only ever written from an ACKNOWLEDGED write, so
        "unchanged" always means "identical to something Drive247 confirmed it
-       holds" — never "identical to something we tried to send". */
-    const digests = (await get(K.digests)) || {};
+       holds" — never "identical to something we tried to send".
+
+       AND ONLY AGAINST THIS ACCOUNT'S RECEIPTS. The bag is compartmented by
+       the Drive247 tenant the run is syncing into (see digestScopeOf), because
+       a super admin can adopt one company's portal tab after another without
+       ever signing out. A receipt from company A says nothing about what
+       company B holds, and skipping B's trip on the strength of A's receipt
+       left B without the row forever. The tenant guard in stepOnce has already
+       proved, this step, that `cred` is still the run's own tenant. */
+    const scope = await digestScopeOf(cred);
+    const digests = await digestsFor(scope);
     const digest = await recordDigest(record);
     const carried = (cursor.unchangedIds || []).length;
     if (digest && digests[record.reservation_id] === digest && carried < MAX_UNCHANGED_IDS) {
@@ -2162,9 +2173,8 @@ async function stepFlush(cursor) {
        whole point, since a rejection is precisely the case where Drive247 does
        NOT hold what we think it does. */
     if (digest && !res.rejected) {
-      const bag = (await get(K.digests)) || {};
-      bag[record.reservation_id] = digest;
-      await set(K.digests, bag);
+      // Into THIS tenant's compartment; a null scope writes nothing at all.
+      await rememberDigest(scope, record.reservation_id, digest);
     }
 
     const summary = await get(K.summary);
@@ -2749,6 +2759,115 @@ async function recordDigest(record) {
   return await R.fingerprint(stable);
 }
 
+/* ── THE DIGEST BAG, ONE COMPARTMENT PER DRIVE247 ACCOUNT ─────────────────────
+   K.digests used to be ONE flat map, reservation_id -> digest, shared by every
+   account this browser ever synced for. That was fine while one browser meant
+   one tenant. It stopped being fine when a super admin could adopt sessions
+   from several companies' portal tabs ({slug}.portal.drive-247.com) without
+   signing out in between: a trip read for company A earned a receipt, and when
+   the same Turo host was then synced into company B the trip was skipped as
+   "unchanged" -- against a row B had never been sent. Nothing ever re-sent it,
+   because only a sign-out cleared the bag.
+
+   So the bag is now compartmented by tenant:
+
+       { v: 2, byTenant: { <tenant id>: { <reservation_id>: <digest> } } }
+
+   and every read and write goes through the four helpers below, so no caller
+   can reach a neighbour's compartment by accident.
+
+   OLD FLAT DATA IS DISCARDED, NOT MIGRATED. Its receipts were never tied to a
+   tenant, so there is nothing to migrate them TO -- guessing would recreate the
+   very bug this fixes. Treating it as empty costs one full re-send of each
+   record on the first sync after the upgrade, which the ingest upserts on
+   (tenant_id, reservation_id) into the rows that are already there. The first
+   write replaces the old blob with the new shape. clearSession() still removes
+   the whole key on sign-out, compartments and all. */
+const DIGEST_BAG_VERSION = 2;
+
+/**
+ * Which compartment a credential's receipts live in.
+ *
+ * For a session or an adopted portal session, `cred.identity` is
+ * "tenant:<tenant id>" -- the same value the run's tenant guard fingerprints --
+ * and the compartment is that tenant id. A legacy pairing token carries no
+ * tenant id we can read (the server resolves it), so its compartment is a
+ * HASH of the token: one token is one tenant, and the token itself must never
+ * be copied into a storage key. Anything we cannot place returns null, and a
+ * null scope means "no receipts": nothing is skipped and nothing is recorded,
+ * which only ever costs a re-send.
+ */
+async function digestScopeOf(cred) {
+  if (!cred || !cred.ok || !cred.identity) return null;
+  const identity = String(cred.identity);
+  if (identity.indexOf("tenant:") === 0) {
+    const tenantId = identity.slice("tenant:".length);
+    return tenantId || null;
+  }
+  const R = reader();
+  if (!R) return null;
+  const fp = await R.fingerprint(identity);
+  return fp ? "pairing:" + fp : null;
+}
+
+/** The whole bag in its current shape. Anything else -- the old flat map, a
+    half-written value -- reads as empty. */
+async function readDigestBag() {
+  const raw = await get(K.digests);
+  if (raw && raw.v === DIGEST_BAG_VERSION && raw.byTenant && typeof raw.byTenant === "object") return raw;
+  return { v: DIGEST_BAG_VERSION, byTenant: {} };
+}
+
+/** One tenant's receipts, reservation_id -> digest. Empty for a null scope. */
+async function digestsFor(scope) {
+  if (!scope) return {};
+  const bag = await readDigestBag();
+  return bag.byTenant[scope] || {};
+}
+
+/** Record one acknowledged write in its tenant's compartment. */
+async function rememberDigest(scope, reservationId, digest) {
+  if (!scope || !reservationId || !digest) return;
+  const bag = await readDigestBag();
+  const mine = bag.byTenant[scope] || (bag.byTenant[scope] = {});
+  mine[reservationId] = digest;
+  await set(K.digests, bag);
+}
+
+/**
+ * Drop receipts, so the NEXT sync sends those records in full.
+ *
+ * Forgetting is always safe: the worst it can do is one redundant POST that
+ * the ingest upserts. Remembering wrongly is the expensive direction.
+ *
+ * @returns {Promise<number>} how many receipts were actually removed
+ */
+async function forgetDigests(scope, reservationIds) {
+  if (!scope || !Array.isArray(reservationIds) || reservationIds.length === 0) return 0;
+  const bag = await readDigestBag();
+  const mine = bag.byTenant[scope];
+  if (!mine) return 0;
+  let removed = 0;
+  for (const id of reservationIds) {
+    const key = String(id);
+    if (Object.prototype.hasOwnProperty.call(mine, key)) { delete mine[key]; removed++; }
+  }
+  if (removed) await set(K.digests, bag);
+  return removed;
+}
+
+/**
+ * `unknown_unchanged_ids` from an ingest response, cleaned. A server that
+ * predates the field simply does not send it, and that reads as nothing to do.
+ */
+function unknownUnchangedIdsOf(body) {
+  const raw = body && body.unknown_unchanged_ids;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((id) => (typeof id === "string" && id !== "") || typeof id === "number")
+    .map((id) => String(id));
+}
+
 // ================================================================= the POST ==
 
 /**
@@ -2832,6 +2951,34 @@ async function postReservation(cred, reservation, meta) {
     let body = {};
     try { body = await res.json(); } catch (_) {}
 
+    /* ── IDS WE CALLED UNCHANGED THAT DRIVE247 DOES NOT HAVE ────────────────
+       A digest is a receipt for a row the server once confirmed. If that row
+       has since been DELETED, the receipt is a lie: every later sync still
+       found the record "unchanged", reported only its id in
+       `seen_reservation_ids`, and never sent it again -- until a sign-out
+       happened to clear the bag. So the ingest now answers any call that
+       carried seen_reservation_ids with `unknown_unchanged_ids`: the reported
+       ids that matched no row. We drop exactly those receipts, in the
+       compartment of the credential that made THIS request (the tenant the
+       server answered for), and the next sync sends them in full.
+
+       Handled HERE, where the body is parsed, so no caller can drop it -- the
+       finalisation call (finaliseIngestRun), which is the call that carries
+       the seen ids, goes through this function like every other POST. Read on
+       any status, because forgetting a receipt can never do harm. A missing
+       field (an older server) is nothing to do. And a failure here must never
+       turn an accepted write into a failed one, so it is contained. */
+    const unknownUnchanged = unknownUnchangedIdsOf(body);
+    if (unknownUnchanged.length) {
+      try {
+        const forgotten = await forgetDigests(await digestScopeOf(cred), unknownUnchanged);
+        console.info("[TuroBridge] Drive247 holds no row for " + unknownUnchanged.length +
+          " id(s) reported unchanged; dropped " + forgotten + " receipt(s) so the next sync sends them in full.");
+      } catch (e) {
+        console.warn("[TuroBridge] could not drop receipts for unknown unchanged ids:", String((e && e.message) || e));
+      }
+    }
+
     if (!res.ok) {
       let detail = body && body.error
         ? body.error
@@ -2884,6 +3031,8 @@ async function postReservation(cred, reservation, meta) {
       jobId: body.job_id || null,
       writeSafe: body.write_safe !== false,
       wroteNothingBecause: body.wrote_nothing_because || null,
+      /* Already acted on above; carried so callers and tests can see it. */
+      unknownUnchangedIds: unknownUnchanged,
       /* What the SERVER concluded — completeness, is_authoritative and
          observed_complete are GENERATED columns, so this is the only honest
          source for them. We never recompute them here. */
@@ -3043,7 +3192,13 @@ async function finaliseIngestRun(cursor, summary, outcome, coverage, mayWrite) {
        call, which is the last thing to happen before reconcile is asked to
        conclude anything — so either the whole run lands, ids included, or the
        run never finalises and reconcile is never called at all. An interrupted
-       sync therefore cannot leave a live booking looking absent. */
+       sync therefore cannot leave a live booking looking absent.
+
+       The answer may name some of them back in `unknown_unchanged_ids` -- ids
+       Drive247 has no row for, usually because the row was deleted. Their
+       receipts are dropped inside postReservation(), as the body is parsed,
+       so the next sync sends those records in full rather than calling them
+       unchanged forever. */
     seenReservationIds: cursor.unchangedIds || [],
     job: buildJobEnvelope(cursor, summary, {
       finalize: true, outcome: outcome, coverage: coverage, mayWrite: mayWrite

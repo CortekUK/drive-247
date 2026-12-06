@@ -78,10 +78,13 @@ Deno.serve(async (req: Request) => {
   const user = userData?.user;
   if (userError || !user?.id) return respond({ ok: false, error: 'Your session has expired. Sign in again.' }, 401);
 
+  // Google or Apple (Sign in with Apple, 4 Dec 2026): the same join, the same checks.
+  const providerName = user.app_metadata?.provider === 'apple' ? 'Apple' : 'Google';
+
   // 2. A confirmed email, the thing an existing customer record is matched on.
   const email = (user.email ?? '').trim().toLowerCase();
   if (!email || !user.email_confirmed_at) {
-    return respond({ ok: false, code: 'unverified', error: 'Your Google account has no confirmed email address.' }, 403);
+    return respond({ ok: false, code: 'unverified', error: `Your ${providerName} account has no confirmed email address.` }, 403);
   }
 
   try {
@@ -90,7 +93,7 @@ Deno.serve(async (req: Request) => {
     if (tenantError) throw tenantError;
     if (!tenant) return respond({ ok: false, error: 'The request could not be read.' }, 400);
     if (!isLeanTenant(tenant.slug, await readTenantOnV2ById(admin, tenant.id))) {
-      return respond({ ok: false, code: 'not_v2', error: 'Google sign-in is not available on this site. Sign in with your email and password.' }, 403);
+      return respond({ ok: false, code: 'not_v2', error: `${providerName} sign-in is not available on this site. Sign in with your email and password.` }, 403);
     }
 
     // 4. Blocked addresses, before anything is written.

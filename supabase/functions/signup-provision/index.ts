@@ -1894,7 +1894,8 @@ Deno.serve(async (req) => {
           trialEndText = new Date(trialEndUnix * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric" });
         }
       }
-      const viaGoogle = user?.app_metadata?.provider === "google";
+      const oauthProvider = user?.app_metadata?.provider;
+      const viaOauth = oauthProvider === "google" ? " using Google" : oauthProvider === "apple" ? " using Apple" : null;
       const emailHtml = renderDrive247Email({
         preheader: trialEndText
           ? `Your free trial is on. Nothing is charged until ${trialEndText}.`
@@ -1929,7 +1930,7 @@ Deno.serve(async (req) => {
           text: "Bryan will set up the essentials with you, from your cars to payments, so you can take bookings sooner. It&rsquo;s free and optional.",
           link: { label: "Book your free call", href: escapeHtml(onboardingCallLink(meta.email)) },
         },
-        note: `You sign in with <strong>${escapeHtml(meta.email)}</strong>${viaGoogle ? " using Google" : " and the password you chose"}. Keep this email so you always have your links.`,
+        note: `You sign in with <strong>${escapeHtml(meta.email)}</strong>${viaOauth ?? " and the password you chose"}. Keep this email so you always have your links.`,
       });
       const sent = await sendResendEmail({
         to: meta.email,

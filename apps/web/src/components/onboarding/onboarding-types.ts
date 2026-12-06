@@ -480,7 +480,7 @@ export interface SignupBillView {
 export type AccountStepMode = "create" | "tenant" | "attribution" | "password";
 
 /** The identity providers a signup can start with. */
-export type OauthProvider = "google";
+export type OauthProvider = "google" | "apple";
 
 export interface AccountStepProps {
   plan: SignupPlan;
@@ -509,6 +509,11 @@ export interface AccountStepProps {
    * fails is worse than no button at all.
    */
   googleEnabled: boolean;
+  /**
+   * Whether "Continue with Apple" is offered: on once the Apple provider is
+   * switched on in Supabase (lib/apple-sign-in.ts), never inside an in-app browser.
+   */
+  appleEnabled: boolean;
   onSubmit(values: AccountFormValues): void;
   /** `tenant` mode's submit: the account already exists and is paid for. */
   onSubmitTenant(values: TenantFormValues): void;

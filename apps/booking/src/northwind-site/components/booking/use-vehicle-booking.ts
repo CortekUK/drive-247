@@ -478,7 +478,7 @@ export function useVehicleBooking(vehicleId: string) {
 
   /* ── extras ───────────────────────────────────────────────────────────── */
 
-  const { extras } = useRentalExtras({
+  const { extras, isLoading: extrasLoading } = useRentalExtras({
     vehicleId: lookupId,
     startDate: quoteStart,
     endDate: quoteEnd,
@@ -1251,6 +1251,7 @@ export function useVehicleBooking(vehicleId: string) {
   return {
     /* load states */
     hydrated,
+    extrasLoading,
     tenant,
     tenantLoading,
     tenantError,

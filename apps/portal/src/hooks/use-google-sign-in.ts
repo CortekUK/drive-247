@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuthStore } from "@/stores/auth-store";
+import { appleSignInEnabled } from "@/lib/apple-sign-in";
 
 /**
  * "Continue with Google" for the OPERATOR portal login.
@@ -37,17 +38,31 @@ import { useAuthStore } from "@/stores/auth-store";
  */
 const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_PORTAL_GOOGLE_ENABLED === "true";
 
-/** Marks the return leg so the effect below knows to check membership. */
+/**
+ * Marks the return leg so the effect below knows to check membership. Its
+ * value names the provider ("google" or "apple"); "1" is an older Google return.
+ *
+ * Sign in with Apple (4 Dec 2026) takes exactly this path and these checks. Its
+ * button shows once Apple is switched on in Supabase (lib/apple-sign-in.ts). A
+ * person who hides their email from Apple gets a relay address that matches no
+ * staff login, so they are told there is no Drive247 login for it.
+ */
 export const OAUTH_RETURN_PARAM = "oauth";
 
+export type OauthProvider = "google" | "apple";
+
 export interface GoogleSignIn {
-  /** Render the button at all. */
+  /** Render the Google button at all. */
   enabled: boolean;
+  /** Render the Apple button (Apple is switched on in Supabase). */
+  appleEnabled: boolean;
+  /** Which provider is connecting, for its "Connecting to …" label. */
+  via: OauthProvider;
   /** Redirecting to Google, or checking membership on the way back. */
   busy: boolean;
   /** Set when the Google account is not a user of THIS portal. */
   error: string | null;
-  start: () => Promise<void>;
+  start: (provider?: OauthProvider) => Promise<void>;
   clearError: () => void;
 }
 
@@ -55,20 +70,34 @@ export function useGoogleSignIn(): GoogleSignIn {
   const { tenant } = useTenant();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [via, setVia] = useState<OauthProvider>("google");
+  const [appleOn, setAppleOn] = useState(false);
 
-  const start = useCallback(async () => {
+  useEffect(() => {
+    let live = true;
+    void appleSignInEnabled(supabase).then((on) => {
+      if (live) setAppleOn(on);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const start = useCallback(async (provider: OauthProvider = "google") => {
     setError(null);
+    setVia(provider);
     setBusy(true);
     try {
       const url = new URL(window.location.href);
-      url.searchParams.set(OAUTH_RETURN_PARAM, "1");
+      url.searchParams.set(OAUTH_RETURN_PARAM, provider);
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: "google",
+        provider,
         options: {
           redirectTo: url.toString(),
           // `select_account` so a shared machine does not silently sign the
           // last person back in — on a staff portal that is a real hazard.
-          queryParams: { prompt: "select_account" },
+          // (Google's account picker; Apple always asks which Apple ID.)
+          ...(provider === "google" ? { queryParams: { prompt: "select_account" } } : {}),
         },
       });
       if (oauthError) throw oauthError;
@@ -76,7 +105,7 @@ export function useGoogleSignIn(): GoogleSignIn {
     } catch (e) {
       setBusy(false);
       setError(
-        e instanceof Error ? e.message : "Could not start Google sign-in.",
+        e instanceof Error ? e.message : `Could not start ${provider === "apple" ? "Apple" : "Google"} sign-in.`,
       );
     }
   }, []);
@@ -87,9 +116,12 @@ export function useGoogleSignIn(): GoogleSignIn {
    * point: the session is valid, it just does not belong on this subdomain.
    */
   useEffect(() => {
-    if (!GOOGLE_ENABLED || typeof window === "undefined") return;
+    if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get(OAUTH_RETURN_PARAM) !== "1") return;
+    const marker = params.get(OAUTH_RETURN_PARAM);
+    if (marker !== "1" && marker !== "google" && marker !== "apple") return;
+    const name = marker === "apple" ? "Apple" : "Google";
+    setVia(marker === "apple" ? "apple" : "google");
 
     let cancelled = false;
     setBusy(true);
@@ -118,7 +150,7 @@ export function useGoogleSignIn(): GoogleSignIn {
         stripParam();
         setBusy(false);
         setError(
-          "That Google account has no Drive247 login. Ask your administrator to add you, then try again.",
+          `That ${name} account has no Drive247 login. Ask your administrator to add you, then try again.`,
         );
         return;
       }
@@ -129,7 +161,7 @@ export function useGoogleSignIn(): GoogleSignIn {
         stripParam();
         setBusy(false);
         setError(
-          "That Google account belongs to a different company's portal. Check the web address and try again.",
+          `That ${name} account belongs to a different company's portal. Check the web address and try again.`,
         );
         return;
       }
@@ -149,6 +181,8 @@ export function useGoogleSignIn(): GoogleSignIn {
 
   return {
     enabled: GOOGLE_ENABLED,
+    appleEnabled: appleOn,
+    via,
     busy,
     error,
     start,

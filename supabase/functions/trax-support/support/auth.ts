@@ -1,6 +1,6 @@
 import { SupportError, UUID, type SupportContext, type SupportReads, type StaffRole } from './types.ts';
 import { getTabKeyForRoute, SETTINGS_VALUE_TO_KEY } from './portal-permissions.generated.js';
-import { isV2 } from './portal-v2.generated.js';
+import { isV2, isV2Experience } from './portal-v2.generated.js';
 
 export async function digest(value: string): Promise<string> {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -28,8 +28,11 @@ export async function authorize(reads: SupportReads, bearer: string, tenantHint:
   }
   // Scope comes from the authenticated membership and server-loaded tenant.
   // A client slug, V2 flag or super-admin role cannot enroll a V1 tenant.
-  // Use the same rollout policy as the portal, including future V2 tenants.
-  if (!isV2('chrome',tenant.slug)) {
+  // Use the same rollout policy as the portal, including future V2 tenants:
+  // a company is on V2 when its own portal_experience says so, not only when
+  // its slug is on the fixed list (which held only Northwind, so every other
+  // V2 company was refused, Rentalkingdom 6 Dec 2026).
+  if (!isV2('chrome',tenant.slug,isV2Experience(tenant.portal_experience))) {
     throw new SupportError('feature_unavailable','This TRAX experience is available only for tenants enabled for V2.',403);
   }
   const role = (staff.is_super_admin ? 'head_admin' : staff.role) as StaffRole;

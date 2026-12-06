@@ -100,7 +100,7 @@ type Integration = {
 // `integration-pins.ts`); a shortlist someone built by hand beats a default we
 // chose for them, and that is the correct precedence.
 const integrations: Integration[] = [
-  { name: "Turo Sync", category: "Fleet", description: "Pull your Turo trips in and stop double-booking.", domain: "turo.com", wordmark: "Turo" },
+  { name: "Turo Sync", category: "Fleet", description: "Bring your Turo trips in and import them to block their dates.", domain: "turo.com", wordmark: "Turo" },
   { name: "Stripe Connect", category: "Payments", description: "Accept booking payments, deposits & payouts.", domain: "stripe.com" },
   { name: "Square", category: "Payments", description: "Take booking payments through your Square account.", domain: "squareup.com" },
   { name: "Bonzah", category: "Insurance", description: "Per-rental insurance coverage at checkout.", localLogo: true },
