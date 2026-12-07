@@ -26,6 +26,7 @@ import { sendResendEmail } from "../_shared/resend-service.ts";
 import { DRIVE247_SENDER, escapeHtml, renderDrive247Email } from "../_shared/drive247-email.ts";
 import { captureServer } from "../_shared/posthog-server.ts";
 import { dueReminder, reminderWords, type ReminderDay } from "../_shared/card-skip.ts";
+import { sendPrepaidCardEmail, usDay } from "../_shared/prepaid-card-email.ts";
 
 const LOG = "[card-reminder-run]";
 const STAGING_REF = "csjouxrkblpsoihyejel";
@@ -75,7 +76,15 @@ Deno.serve(async (req) => {
         results.push({ tenant: t?.slug, error: String((e as Error)?.message ?? e) });
       }
     }
-    return jsonResponse({ ok: true, dryRun, now: new Date(nowMs).toISOString(), checked: rows?.length ?? 0, results });
+    // Neema, 7 Dec: a prepaid card still on file in the trial's last 3 days.
+    let prepaid: Array<Record<string, unknown>> = [];
+    try {
+      prepaid = await prepaidTrialEnding(supabase, nowMs, dryRun, onlyTenant);
+    } catch (e) {
+      console.error(`${LOG} prepaid pass:`, e);
+      prepaid = [{ error: String((e as Error)?.message ?? e) }];
+    }
+    return jsonResponse({ ok: true, dryRun, now: new Date(nowMs).toISOString(), checked: rows?.length ?? 0, results, prepaid });
   } catch (e) {
     console.error(`${LOG} failed:`, e);
     return errorResponse("card-reminder-run failed", 500);
@@ -172,6 +181,96 @@ async function handleOne(supabase: any, supabaseUrl: string, row: any, t: any, n
   }
   console.log(`${LOG} day ${day} to ${t.slug}: ${ok ? "sent" : "FAILED"}`);
   return { tenant: t.slug, day, sent: ok, portal: portalUrl };
+}
+
+/**
+ * Neema, 7 Dec: "Your trial ends on December 9: your card on file is prepaid",
+ * once per company and card (prepaid_card_emails), in the trial's last 3 days
+ * while the prepaid card recorded at signup is still the one on file. Change
+ * card is a one-time sign-in link to Billing (_shared/prepaid-card-email.ts).
+ */
+const PREPAID_WINDOW_MS = 3 * 86_400_000;
+
+async function prepaidTrialEnding(supabase: any, nowMs: number, dryRun: boolean, onlyTenant: string | null) {
+  let q = supabase
+    .from("tenant_subscriptions")
+    .select("tenant_id, trial_end, card_last4, card_funding, card_funding_last4, tenants!inner(id, slug, company_name)")
+    .eq("status", "trialing")
+    .eq("card_funding", "prepaid")
+    .gt("trial_end", new Date(nowMs).toISOString())
+    .lte("trial_end", new Date(nowMs + PREPAID_WINDOW_MS).toISOString());
+  if (onlyTenant) q = q.eq("tenant_id", onlyTenant);
+  const { data: rows, error } = await q;
+  if (error) throw new Error(`prepaid candidates: ${error.message}`);
+
+  const out: Array<Record<string, unknown>> = [];
+  for (const row of (rows ?? []) as any[]) {
+    const t = row.tenants;
+    try {
+      // Changed since: the card on file is not the prepaid one any more.
+      if (!row.card_last4 || row.card_funding_last4 !== row.card_last4) {
+        out.push({ tenant: t.slug, skip: "card_changed" });
+        continue;
+      }
+      const { data: already } = await supabase
+        .from("prepaid_card_emails")
+        .select("id")
+        .eq("tenant_id", t.id)
+        .eq("kind", "trial_ending")
+        .eq("card_last4", row.card_last4)
+        .maybeSingle();
+      if (already) {
+        out.push({ tenant: t.slug, skip: "already_sent" });
+        continue;
+      }
+      // The company's owner: its first head admin.
+      const { data: admin } = await supabase
+        .from("app_users")
+        .select("auth_user_id, email, name")
+        .eq("tenant_id", t.id)
+        .eq("role", "head_admin")
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      const ownerId = admin?.auth_user_id ?? null;
+      let meta: any = null;
+      if (ownerId) {
+        const { data: owner } = await supabase.auth.admin.getUserById(ownerId);
+        meta = readSignupMeta(owner?.user);
+      }
+      const email = String(meta?.email ?? admin?.email ?? "").trim();
+      if (!email) {
+        out.push({ tenant: t.slug, skip: "no_email" });
+        continue;
+      }
+      const endMs = Date.parse(row.trial_end);
+      const endText = usDay(endMs);
+      if (dryRun) {
+        out.push({ tenant: t.slug, email, trialEnds: endText, wouldSend: true });
+        continue;
+      }
+      const sent = await sendPrepaidCardEmail({
+        supabase,
+        kind: "trial_ending",
+        to: email,
+        firstName: String(meta?.fullName ?? admin?.name ?? "").trim().split(/\s+/)[0] || null,
+        company: t.company_name ?? null,
+        portalUrl: meta?.portalUrl ?? `https://${t.slug}.portal.drive-247.com`,
+        trialEndText: endText,
+        trialEndMs: endMs,
+        tenantId: t.id,
+        ownerId,
+        last4: row.card_last4,
+        source: "card-reminder-run",
+      });
+      console.log(`${LOG} prepaid trial-ending to ${t.slug}: ${sent ? "sent" : "not sent"}`);
+      out.push({ tenant: t.slug, sent });
+    } catch (e) {
+      console.error(`${LOG} prepaid ${t?.slug}:`, e);
+      out.push({ tenant: t?.slug, error: String((e as Error)?.message ?? e) });
+    }
+  }
+  return out;
 }
 
 /** A hashed one-off token; the button signs them in and opens the card form. */

@@ -183,6 +183,8 @@ export interface ProvisionResponse {
   startTrialEventId?: string | null;
   /** feat-021: the portal was built with no card (the person pressed Skip). */
   cardSkipped?: boolean;
+  /** The saved card's Stripe `card.funding`; null when skipped, absent from older servers. */
+  cardFunding?: "prepaid" | "debit" | "credit" | "unknown" | null;
 }
 
 /** The envelope every signup function returns on failure. */
@@ -901,6 +903,8 @@ export interface ClientSignupMeta {
   contentSeeded?: boolean;
   milestones?: ProvisionMilestone[];
   lastError?: { code?: string; message?: string; at?: string };
+  /** Written by signup-provision once the card is verified (Neema, 6 Dec). */
+  cardFunding?: "prepaid" | "debit" | "credit" | "unknown";
 }
 
 const SIGNUP_STATUSES: ReadonlySet<string> = new Set<ClientSignupStatus>([

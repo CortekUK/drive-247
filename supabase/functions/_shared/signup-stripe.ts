@@ -263,7 +263,22 @@ export type ResolvedCard = {
   last4?: string;
   exp_month?: number;
   exp_year?: number;
+  /** Stripe's `card.funding`: credit, debit, prepaid or unknown. */
+  funding?: string;
 };
+
+/** What the signup records about a card's type (Neema, 6 Dec: prepaid cards often fail monthly). */
+export type CardFunding = "prepaid" | "debit" | "credit" | "unknown";
+
+/**
+ * Stripe's `card.funding`, narrowed to the four values the signup records.
+ * Anything else, or no card at all, is "unknown". Apple Pay and Google Pay
+ * return the underlying card's funding too, so the same check covers them.
+ */
+export function cardFundingOf(card: ResolvedCard | null | undefined): CardFunding {
+  const f = card?.funding;
+  return f === "prepaid" || f === "debit" || f === "credit" ? f : "unknown";
+}
 
 /**
  * Best-effort card details for the portal's billing screen.
@@ -285,6 +300,7 @@ export async function resolveCard(stripe: Stripe, sub: any): Promise<ResolvedCar
         last4: pm.card.last4,
         exp_month: pm.card.exp_month,
         exp_year: pm.card.exp_year,
+        funding: pm.card.funding,
       }
       : null;
 

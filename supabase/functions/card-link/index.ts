@@ -12,6 +12,10 @@
  * portal's sign-in page instead: never an error page, never a way in for
  * anyone else.
  *
+ * Neema, 7 Dec: the prepaid-card emails' "Change card" uses the same links
+ * (source prepaid_email / prepaid_trial_ending) and lands on Billing
+ * (/subscription), where the card is changed.
+ *
  * verify_jwt = false (it is opened from an email).
  */
 
@@ -44,7 +48,9 @@ Deno.serve(async (req) => {
 
     if (Date.parse(link.expires_at) < Date.now() || !owner?.user?.email) return redirect(signIn);
 
-    const next = `/?addCard=1&src=${encodeURIComponent(link.source)}`;
+    const next = String(link.source).startsWith("prepaid_")
+      ? "/subscription"
+      : `/?addCard=1&src=${encodeURIComponent(link.source)}`;
     const { data: gen, error } = await supabase.auth.admin.generateLink({
       type: "magiclink",
       email: owner.user.email,

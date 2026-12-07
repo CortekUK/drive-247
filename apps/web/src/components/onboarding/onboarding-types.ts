@@ -317,6 +317,20 @@ export interface SlugCheckResult {
 }
 
 // ---------------------------------------------------------------------------
+// Card type (Neema, 6 Dec 2026)
+// ---------------------------------------------------------------------------
+/** Stripe's `card.funding` for the card saved at the card step, as the server reports it. */
+export type CardFunding = "prepaid" | "debit" | "credit" | "unknown";
+
+// Neema, 7 Dec: nothing about prepaid cards during signup ("it's negative").
+// The card's type is still recorded; the portal shows a bar with Change card
+// while the card on file is prepaid (apps/portal prepaid-card-banner).
+
+export function isCardFunding(v: unknown): v is CardFunding {
+  return v === "prepaid" || v === "debit" || v === "credit" || v === "unknown";
+}
+
+// ---------------------------------------------------------------------------
 // Provisioning + result
 // ---------------------------------------------------------------------------
 export interface ProvisionResult {
@@ -378,6 +392,8 @@ export interface OnboardingState {
     trialEndsAt?: string | null;
     /** The server's money figures for this subscription (feat-001 spec 08.12). */
     bill?: SignupBillView | null;
+    /** The saved card's type, once signup-provision has looked (null = not known yet). */
+    cardFunding?: CardFunding | null;
   };
   business: BusinessDraft;
   provisioning: ProvisioningState;

@@ -39,6 +39,7 @@ import {
   getSignupStripeClient,
   getSignupStripeMode,
   periodPatch,
+  cardFundingOf,
   resolveCard,
   resolveSubscriptionPeriod,
   SIGNUP_STRIPE_ACCOUNT,
@@ -73,6 +74,7 @@ import {
   type HourCols,
 } from "../_shared/tenant-provisioning.ts";
 import { sendResendEmail } from "../_shared/resend-service.ts";
+import { sendPrepaidCardEmail, usDay } from "../_shared/prepaid-card-email.ts";
 import { DRIVE247_SENDER, emailLink, renderDrive247Email } from "../_shared/drive247-email.ts";
 import { bookingLink as onboardingCallLink } from "../_shared/onboarding-call-journey.ts";
 import { buildCmsContent, seedTenantCmsContent } from "../_shared/tenant-cms-content.ts";
@@ -956,6 +958,19 @@ Deno.serve(async (req) => {
     }
 
     await markMilestone(supabase, authUserId, "payment_verified");
+    // Neema, 6 Dec: what kind of card it is. Prepaid cards often fail on the
+    // monthly charge, so the build screen warns (it never blocks) and the
+    // subscription is tagged below. Written now so the build screen's poll
+    // shows the note while the portal is still being built.
+    const card = cardSkipped ? null : await resolveCard(stripe, subscription);
+    const cardFunding = cardSkipped ? null : cardFundingOf(card);
+    if (cardFunding && meta.cardFunding !== cardFunding) {
+      try {
+        await writeSignupMeta(supabase, authUserId, { cardFunding });
+      } catch (e) {
+        console.error(`${LOG} could not record the card type (non-fatal):`, e);
+      }
+    }
     // feat-021: remembered at once, so a retry after a crash is still a skip.
     if (cardSkipped) {
       await writeSignupMeta(supabase, authUserId, {
@@ -1490,7 +1505,6 @@ Deno.serve(async (req) => {
       if (retireError) console.error(`${LOG} rehearsal: could not retire old canary subscriptions:`, retireError);
     }
 
-    const card = await resolveCard(stripe, subscription);
     const { data: subRow, error: subError } = await supabase
       .from("tenant_subscriptions")
       .upsert(
@@ -1514,6 +1528,10 @@ Deno.serve(async (req) => {
               card_exp_month: card.exp_month ?? null,
               card_exp_year: card.exp_year ?? null,
             }
+            : {}),
+          // Neema, 7 Dec: the portal's prepaid-card bar reads these.
+          ...(card && cardFunding
+            ? { card_funding: cardFunding, card_funding_last4: card.last4 ?? null }
             : {}),
           trial_end: subscription.trial_end
             ? new Date(subscription.trial_end * 1000).toISOString()
@@ -1635,6 +1653,8 @@ Deno.serve(async (req) => {
           plan_name: plan.name,
           // feat-021: so card-first trials and skippers can be compared later.
           ...(cardSkipped ? { d247_card_skipped: "true" } : {}),
+          // Neema, 6 Dec: Bryan's daily PDF flags d247_card_funding = prepaid.
+          ...(cardFunding ? { d247_card_funding: cardFunding } : {}),
         },
       });
       await stripe.customers.update(subscription.customer as string, {
@@ -1955,6 +1975,27 @@ Deno.serve(async (req) => {
       console.error(`${LOG} welcome email threw for ${meta.email} (non-fatal):`, e);
     }
 
+    // Neema, 7 Dec: a prepaid card gets its own short email after the welcome
+    // (the portal shows the same as a bar). Once: this path runs only on the
+    // signup's first provision. Never fatal.
+    if (cardFunding === "prepaid" && tenantId) {
+      const endUnix = typeof subscription?.trial_end === "number" ? subscription.trial_end : null;
+      await sendPrepaidCardEmail({
+        supabase,
+        kind: "saved",
+        to: meta.email,
+        firstName,
+        company: companyName,
+        portalUrl,
+        trialEndText: endUnix ? usDay(endUnix * 1000, derivedTimezone) : null,
+        trialEndMs: endUnix ? endUnix * 1000 : null,
+        tenantId,
+        ownerId: authUserId,
+        last4: card?.last4 ?? null,
+        source: "signup-provision",
+      });
+    }
+
     // feat-009 (Bryan's document, item 1): an instant notice to the team for every new signup, sent to
     // the same list as Bryan's onboarding-call notices (ONBOARDING_CALL_NOTIFY_EMAILS). Never fatal.
     try {
@@ -2001,6 +2042,7 @@ Deno.serve(async (req) => {
       milestones: PROVISION_MILESTONES,
       startTrialEventId: trackStartTrial ? startTrialEventId(authUserId) : null,
       cardSkipped,
+      cardFunding,
     });
   } catch (error) {
     // Last resort. The lock is released on a best-effort basis so a crash does

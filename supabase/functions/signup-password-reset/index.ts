@@ -181,7 +181,7 @@ async function findAuthUser(_admin: any, email: string): Promise<any | null> {
 
 type Eligibility =
   | { kind: "eligible"; user: any }
-  | { kind: "refer_portal"; user: any; portalUrl: string | null }
+  | { kind: "refer_portal"; user: any; portalUrl: string | null; ownSignup: boolean }
   /**
    * `reason` never reaches the caller — the HTTP response is identical for all
    * of these. It only decides which email (if any) is dispatched:
@@ -250,7 +250,8 @@ async function classify(admin: any, user: any): Promise<Eligibility> {
     if (!portalUrl && meta.slug) {
       portalUrl = `https://${meta.slug}.portal.drive-247.com/login`;
     }
-    return { kind: "refer_portal", user, portalUrl };
+    // ownSignup: the company this signup created (not staff of someone else's).
+    return { kind: "refer_portal", user, portalUrl, ownSignup: Boolean(meta.tenantId) };
   }
 
   return { kind: "eligible", user };
@@ -269,6 +270,25 @@ function codeEmailHtml(code: string): string {
   <p style="font-size:13px;line-height:1.6;color:#64748b;margin:24px 0 0">
     If you didn't ask for this, you can ignore this email — your password will not change.
     Never share this code with anyone, including someone claiming to be from Drive247.
+  </p>
+</div>`;
+}
+
+/** A finished signup's way back in: one button, signed in, on the dashboard. */
+function dashboardEmailHtml(signInLink: string): string {
+  return `
+<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;color:#0f172a">
+  <h1 style="font-size:20px;font-weight:600;margin:0 0 8px">Welcome back</h1>
+  <p style="font-size:14px;line-height:1.6;color:#475569">
+    Your Drive247 account is already set up. Press the button to open your dashboard.
+    It signs you in, so you don't need a password.
+  </p>
+  <p style="margin:20px 0">
+    <a href="${signInLink}" style="display:inline-block;padding:12px 22px;background:#4f46e5;color:#ffffff;font-weight:600;font-size:15px;text-decoration:none;border-radius:10px">Open my dashboard</a>
+  </p>
+  <p style="font-size:13px;line-height:1.6;color:#64748b">
+    The button works once and stops working within an hour. If this wasn't you,
+    ignore this email: nothing has changed.
   </p>
 </div>`;
 }
@@ -480,7 +500,29 @@ Deno.serve(async (req) => {
             ...prior,
             lastRequestAt: new Date().toISOString(),
           });
-          dispatchEmail(email, "About your Drive247 account", referEmailHtml(verdict.portalUrl));
+          // Neema, 7 Dec: a finished signup goes straight to its dashboard. Their
+          // own company's owner gets a one-time sign-in button (to this inbox
+          // only, like any emailed sign-in link) instead of a plain address.
+          let signInLink: string | null = null;
+          if (verdict.ownSignup && verdict.portalUrl) {
+            try {
+              const base = verdict.portalUrl.replace(/\/login\/?$/, "").replace(/\/+$/, "");
+              const { data: link, error: linkErr } = await admin.auth.admin.generateLink({
+                type: "magiclink",
+                email,
+                options: { redirectTo: `${base}/login` },
+              });
+              if (linkErr) throw linkErr;
+              signInLink = (link as any)?.properties?.action_link ?? null;
+            } catch (e) {
+              console.warn(`${LOG} dashboard sign-in link failed (plain portal link instead):`, e);
+            }
+          }
+          if (signInLink) {
+            dispatchEmail(email, "Open your Drive247 dashboard", dashboardEmailHtml(signInLink));
+          } else {
+            dispatchEmail(email, "About your Drive247 account", referEmailHtml(verdict.portalUrl));
+          }
         }
       } else if (user && verdict.reason === "ineligible") {
         // A REAL account we are not allowed to reset from here — tenant staff, a

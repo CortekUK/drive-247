@@ -35,6 +35,7 @@ import { readSignupMeta, writeSignupMeta } from "../_shared/signup-state.ts";
 import { metaTestCode, sendStartTrialLater } from "../_shared/meta-conversions.ts";
 import { captureServer } from "../_shared/posthog-server.ts";
 import { cardSourceOf } from "../_shared/card-skip.ts";
+import { sendPrepaidCardEmail, usDay } from "../_shared/prepaid-card-email.ts";
 
 const LOG = "[platform-card]";
 const EXPAND = ["pending_setup_intent", "default_payment_method"];
@@ -204,7 +205,15 @@ Deno.serve(async (req) => {
         .from("tenant_subscriptions")
         .update({
           ...(card
-            ? { card_brand: card.brand, card_last4: card.last4, card_exp_month: card.exp_month, card_exp_year: card.exp_year }
+            ? {
+              card_brand: card.brand,
+              card_last4: card.last4,
+              card_exp_month: card.exp_month,
+              card_exp_year: card.exp_year,
+              // Neema, 7 Dec: the portal's prepaid-card bar reads these.
+              card_funding: ["prepaid", "debit", "credit"].includes(card.funding) ? card.funding : "unknown",
+              card_funding_last4: card.last4,
+            }
             : {}),
           updated_at: now.toISOString(),
         })
@@ -250,6 +259,41 @@ Deno.serve(async (req) => {
           }
         } catch (e) {
           console.error(`${LOG} tracking after the card (non-fatal):`, e);
+        }
+      }
+
+      // Neema, 7 Dec: a prepaid card gets an email (the portal shows a bar too).
+      if (card?.funding === "prepaid") {
+        let to: string | null = user.email ?? null;
+        let firstName: string | null = null;
+        let portalUrl = `https://${tenant.slug}.portal.drive-247.com`;
+        if (ownerId) {
+          try {
+            const { data: owner } = await supabase.auth.admin.getUserById(ownerId);
+            const m = readSignupMeta(owner?.user);
+            if (m?.email) to = m.email;
+            if (m?.fullName) firstName = m.fullName.split(/\s+/)[0] || null;
+            if (m?.portalUrl) portalUrl = m.portalUrl;
+          } catch (e) {
+            console.error(`${LOG} prepaid email: owner lookup (non-fatal):`, e);
+          }
+        }
+        const endIso = sub.status === "trialing" ? trialEndIso(sub) : null;
+        const endMs = endIso ? Date.parse(endIso) : NaN;
+        if (to) {
+          await sendPrepaidCardEmail({
+            supabase,
+            kind: "saved",
+            to,
+            firstName,
+            portalUrl,
+            trialEndText: Number.isFinite(endMs) ? usDay(endMs) : null,
+            trialEndMs: Number.isFinite(endMs) ? endMs : null,
+            tenantId,
+            ownerId: ownerId ?? user.id,
+            last4: card.last4 ?? null,
+            source: "platform-card",
+          });
         }
       }
 

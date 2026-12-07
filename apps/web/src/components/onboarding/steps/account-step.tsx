@@ -59,6 +59,12 @@ import {
 import { readLead, saveLead } from "@/lib/signup-lead";
 import { isMockSignup } from "@/components/onboarding/mock-signup";
 import {
+  forgetSignupEmail,
+  markWelcomeBackShown,
+  rememberedSignupEmail,
+  welcomeBackShown,
+} from "@/lib/signup-device";
+import {
   attributionFromDraft,
   EMPTY_ATTRIBUTION,
   validateAttribution,
@@ -281,6 +287,16 @@ export function AccountStep({
   const [resetOpen, setResetOpen] = React.useState(false);
   const [resetBusy, setResetBusy] = React.useState(false);
   /**
+   * Neema, 7 Dec: an email that already has a signup gets its 6-digit code
+   * straight away, worded "Welcome back", without pressing "Forgot password?".
+   * A device that signed up before opens on "Welcome back" too, with one
+   * button that sends the code: nothing is emailed until it is pressed.
+   */
+  const [autoSend, setAutoSend] = React.useState(false);
+  const [welcomeCode, setWelcomeCode] = React.useState(false);
+  const autoCodeForRef = React.useRef<string | null>(null);
+  const rememberedRef = React.useRef<string | null>(null);
+  /**
    * The panel's view and resend deadline live HERE, one level above the panel,
    * because the panel unmounts on every "Back to sign in". Held inside it, both
    * reset on the way back: the user could re-request immediately, the server's
@@ -336,8 +352,65 @@ export function AccountStep({
   const leaveReset = () => {
     setResetOpen(false);
     setResetBusy(false);
+    setAutoSend(false);
+    setWelcomeCode(false);
     setSignInError(null);
     onClearError?.();
+  };
+
+  // An existing email was entered (or remembered): open the code, once per
+  // address, so "Sign in with my password" is not reopened behind them.
+  React.useEffect(() => {
+    if (!signInPrompt) return;
+    if (signInPrompt.reason !== "EMAIL_IN_SIGNUP" && signInPrompt.reason !== "EMAIL_EXISTS_SIGN_IN") return;
+    const promptEmail = normalizeEmail(signInPrompt.email);
+    if (!promptEmail || autoCodeForRef.current === promptEmail) return;
+    autoCodeForRef.current = promptEmail;
+    onClearError?.();
+    setSignInError(null);
+    setResetDoneFor(null);
+    setResetView("request");
+    setAutoSend(rememberedRef.current !== promptEmail);
+    setWelcomeCode(true);
+    setResetOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signInPrompt]);
+
+  // A device that signed up before: "Welcome back" for that email, once per tab.
+  React.useEffect(() => {
+    if (mode !== "create" || signInPrompt || page !== 0 || isMockSignup() || welcomeBackShown()) return;
+    const remembered = rememberedSignupEmail();
+    const typed = normalizeEmail(email);
+    if (!remembered || (typed && typed !== remembered)) return;
+    markWelcomeBackShown();
+    rememberedRef.current = remembered;
+    onSignInInstead(remembered);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** "Use a different email": a remembered address is forgotten too. */
+  const useDifferentEmail = () => {
+    if (rememberedRef.current) {
+      forgetSignupEmail();
+      rememberedRef.current = null;
+    }
+    onUseDifferentEmail();
+  };
+
+  /** "Already started? Sign in": the email typed below, or a nudge to type it. */
+  const signInFromForm = () => {
+    const typed = normalizeEmail(email);
+    if (!typed) {
+      // Nothing to sign in AS. Point at the field rather than opening a panel
+      // with an empty, read-only address.
+      setErrors((prev) => ({
+        ...prev,
+        email: "Enter your email address, then press Sign in.",
+      }));
+      emailRef.current?.focus();
+      return;
+    }
+    onSignInInstead(typed);
   };
 
   const honeypotRef = React.useRef<HTMLInputElement>(null);
@@ -858,7 +931,7 @@ export function AccountStep({
           lead="That email already runs a Drive247 portal. Sign in there, or give me a different email and I'll start a new one."
         />
         <ColumnActions>
-          <ColumnButton type="button" onClick={onUseDifferentEmail}>
+          <ColumnButton type="button" onClick={useDifferentEmail}>
             Use a different email
           </ColumnButton>
           <ColumnLinks>
@@ -890,8 +963,17 @@ export function AccountStep({
           onCooldownUntilChange={setResetCooldownUntil}
           onBusyChange={setResetBusy}
           onCancel={leaveReset}
-          onDone={() => {
+          autoSend={autoSend}
+          welcome={welcomeCode}
+          onDone={(newPassword) => {
+            const signInNow = welcomeCode && Boolean(newPassword);
             leaveReset();
+            // "Welcome back": straight in with the password just chosen, on to
+            // the card step (or the dashboard when the signup is finished).
+            if (signInNow) {
+              onSignIn({ email: promptEmail, password: newPassword });
+              return;
+            }
             // Keyed to the address it applies to, so switching accounts cannot
             // inherit someone else's success note.
             setResetDoneFor(promptEmail);
@@ -975,7 +1057,7 @@ export function AccountStep({
             <button type="button" disabled={busy} onClick={openReset} className={cn(SIGNUP_QUIET, SIGNUP_HIT, "max-sm:whitespace-nowrap")}>
               Forgot password?
             </button>
-            <button type="button" disabled={busy} onClick={onUseDifferentEmail} className={cn(SIGNUP_QUIET, SIGNUP_HIT, "max-sm:whitespace-nowrap")}>
+            <button type="button" disabled={busy} onClick={useDifferentEmail} className={cn(SIGNUP_QUIET, SIGNUP_HIT, "max-sm:whitespace-nowrap")}>
               Use a different email
             </button>
           </ColumnLinks>
@@ -1233,6 +1315,21 @@ export function AccountStep({
       {page === 0 && (
         <div key="page-0">
           <ScreenHead title="Let's get you on the road" />
+          {/*
+            Neema, 7 Dec: the way back in sits at the top, where a returning
+            operator on a phone sees it before scrolling (it was under Sign up).
+          */}
+          <p className="signup-rise signup-rise-1 mt-3 text-center text-sm text-muted-foreground [@media(max-height:619px)]:mt-1">
+            Already started?{" "}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={signInFromForm}
+              className="font-semibold text-indigo-600 underline-offset-4 hover:underline disabled:opacity-50 dark:text-indigo-400"
+            >
+              Sign in
+            </button>
+          </p>
 
           {/*
             Google first (Ghulam, 2026-11-23): one click and they are in, so
@@ -1394,40 +1491,6 @@ export function AccountStep({
           <ColumnActions>
             <ColumnButton busy={false} disabled={busy}>Sign up</ColumnButton>
 
-            {/*
-              A deliberate way back in for someone who has already started.
-
-              Without this the sign-in panel was reachable only by ACCIDENT: fill in
-              the whole form, submit, and have the server answer "that email already
-              exists". A returning operator whose session had expired had no way to
-              say "that's me, I have a password" — so the honest-looking action was
-              the wrong one, and taking it burned a throttle slot to be told something
-              they already knew.
-            */}
-            <p className="mt-2 text-center text-[13px] text-muted-foreground [@media(max-height:880px)]:mt-0.5">
-              Already started?{" "}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  const typed = normalizeEmail(email);
-                  if (!typed) {
-                    // Nothing to sign in AS. Point at the field rather than opening
-                    // a panel with an empty, read-only address.
-                    setErrors((prev) => ({
-                      ...prev,
-                      email: "Enter your email address to sign in.",
-                    }));
-                    emailRef.current?.focus();
-                    return;
-                  }
-                  onSignInInstead(typed);
-                }}
-                className="font-semibold text-indigo-600 underline-offset-4 hover:underline disabled:opacity-50 dark:text-indigo-400"
-              >
-                Sign in
-              </button>
-            </p>
           </ColumnActions>
         </div>
       )}
