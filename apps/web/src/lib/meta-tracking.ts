@@ -85,6 +85,26 @@ function captureUtm(): void {
   }
 }
 
+/**
+ * Keep utm_* values brought back by a resumed signup (Neema, 6 Dec): the ad
+ * visit happened in the Facebook app's browser, the account is made in Safari.
+ */
+export function rememberUtm(raw: unknown): void {
+  try {
+    if (!raw || typeof raw !== "object") return;
+    const utm: Record<string, string> = {};
+    for (const k of UTM_KEYS) {
+      const v = (raw as Record<string, unknown>)[k];
+      if (typeof v === "string" && v && v.length <= 200) utm[k] = v;
+    }
+    if (!Object.keys(utm).length || readUtm()) return;
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${UTM_COOKIE}=${encodeURIComponent(JSON.stringify(utm))}; Max-Age=${CLICK_COOKIE_DAYS * 24 * 60 * 60}; Path=/; SameSite=Lax${secure}`;
+  } catch {
+    /* cookies blocked */
+  }
+}
+
 /** The kept utm_* values, if any. */
 export function readUtm(): Record<string, string> | undefined {
   try {

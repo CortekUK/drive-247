@@ -46,6 +46,7 @@ import {
   SIGNUP_ERROR_COPY,
   SLOW_MILESTONE,
   SLOW_MILESTONE_HINT_MS,
+  PREPAID_CARD_NOTE,
 } from "./onboarding-types";
 
 /** §5 row 16 — the only honest thing to say when the money moved and the build did not. */
@@ -165,6 +166,8 @@ export function ProvisioningScreen() {
   const [fixing, setFixing] = useState(false);
 
   const serverSucceeded = phase === "succeeded" || (state.step === "done" && result !== null);
+  /** Neema, 6 Dec: warn (never block) when the saved card is prepaid. */
+  const prepaid = payment.cardFunding === "prepaid";
   const failed = phase === "failed" && !serverSucceeded;
 
   // Steps actually shown, walking towards what the server has done at no more
@@ -367,6 +370,7 @@ export function ProvisioningScreen() {
             <div className="relative flex min-h-full w-full flex-col px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(max-height:760px)]:pt-10">
               <DialogPrimitive.Title className="sr-only">Book your onboarding call</DialogPrimitive.Title>
               <div className="flex flex-1 flex-col justify-center pb-6">
+                {prepaid && <PrepaidCardNote className="mb-8" />}
                 <CallScreen
                   fullName={account?.fullName ?? ""}
                   email={email}
@@ -439,6 +443,7 @@ export function ProvisioningScreen() {
                             ? STEP_LINES[activeMilestone].line
                             : "Nearly there. Keep this tab open and I'll take you straight in."}
                     </p>
+                    {prepaid && <PrepaidCardNote className="mt-6" />}
                   </>
                 ) : (
                   <DialogPrimitive.Title asChild>
@@ -667,5 +672,21 @@ function RehearsalControls({
         <X className="h-4 w-4" />
       </button>
     </div>
+  );
+}
+
+/** Neema, 6 Dec: amber, never blocking. The trial has already started as normal. */
+function PrepaidCardNote({ className }: { className?: string }) {
+  return (
+    <p
+      role="note"
+      data-testid="prepaid-card-note"
+      className={cn(
+        "mx-auto w-full max-w-[34rem] rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-left text-sm leading-relaxed text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200",
+        className,
+      )}
+    >
+      {PREPAID_CARD_NOTE}
+    </p>
   );
 }

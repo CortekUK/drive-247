@@ -71,6 +71,8 @@ function provisionedResult(meta: SignupMetadata, origin: string | null) {
     portalSignInUrl: signInUrlFor(meta.portalSignInUrl, meta.portalUrl, portalUrl),
     contentSeeded: meta.contentSeeded !== false,
     milestones: meta.milestones ?? [],
+    // Neema, 6 Dec: so a refresh on the build screen keeps the prepaid note.
+    cardFunding: meta.cardFunding ?? null,
   };
 }
 

@@ -12,6 +12,19 @@
 //   { action: "read", token }                  → the details back, so a visitor
 //        whose in-app browser (Instagram, Facebook) reloaded the page picks up
 //        where they left off. Only the token's holder can read it.
+//   { action: "resume", token }                → Neema, 6 Dec 2026: the token
+//        rides in the address bar (`/?r=<token>`), so "Open in Safari" from
+//        inside the Facebook or Instagram app carries the signup over. Good
+//        for 7 days from the lead's first save, for one unfinished signup:
+//          no account yet   → { step: "business", lead } to refill the form
+//          account, open    → { step: "card", tokenHash, … }, a one-time
+//                             sign-in (magic-link hash, spent with verifyOtp)
+//                             for the account linked below, never by email
+//          finished/expired → { resume: null, reason }, start as normal
+//
+// `save` with the user's own session as the bearer (not the anon key) also
+// links the lead to that account (`auth_user_id`), which is what lets `resume`
+// sign them in. The account is read from the verified session only.
 //
 // Stored: SHA-256 of the token, never the token. No session needed (the lead
 // is not an account yet), so verify_jwt is off like every signup function, and
@@ -20,7 +33,8 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
-import { checkThrottle, clientIp, recordAttempt, signupError } from "../_shared/signup-state.ts";
+import { checkThrottle, clientIp, readSignupMeta, recordAttempt, signupError } from "../_shared/signup-state.ts";
+import { finishLaterSignupState } from "../_shared/signup-finish-later.ts";
 import { clean, EMAIL_RE, MAX } from "../_shared/tenant-provisioning.ts";
 import { normalizeSignupPhone } from "../_shared/signup-attribution.ts";
 
@@ -47,6 +61,42 @@ const STEP_ORDER: Record<string, number> = {
 const OLD_STEPS: Record<string, string> = { email_code: "business", password: "business" };
 
 const FLEET = new Set(["1-5", "6-20", "21+"]);
+/** A resume token works for 7 days from the lead's first save (Neema, 6 Dec). */
+const RESUME_TTL_MS = 7 * 24 * HOUR_MS;
+/** Resumes per IP per hour. Generous: a shared office is one IP. */
+const RESUMES_PER_IP_PER_HOUR = 30;
+const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"];
+
+/** Only the five UTM tags, each a short plain string. Anything else is dropped. */
+function cleanUtm(raw: unknown): Record<string, string> | null {
+  if (!raw || typeof raw !== "object") return null;
+  const out: Record<string, string> = {};
+  for (const k of UTM_KEYS) {
+    const v = clean((raw as Record<string, unknown>)[k], 200);
+    if (v) out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** A coupon as the signup carries it: letters, digits, - and _, up to 40. */
+function cleanCode(raw: unknown): string | null {
+  const v = clean(raw, 40).toUpperCase();
+  return /^[A-Z0-9_-]{2,40}$/.test(v) ? v : null;
+}
+
+function leadView(data: Record<string, any>) {
+  return {
+    email: data.email ?? "",
+    fullName: data.full_name ?? "",
+    phone: data.phone ?? "",
+    fleetSize: data.fleet_size ?? null,
+    heardAbout: data.heard_about ?? "",
+    heardAboutOther: data.heard_about_other ?? "",
+    cityState: data.city_state ?? "",
+    planId: data.plan_id ?? null,
+    lastStep: data.last_step,
+  };
+}
 const IN_APP = new Set(["instagram", "facebook", "messenger", "tiktok", "other"]);
 
 async function sha256Hex(text: string): Promise<string> {
@@ -60,6 +110,8 @@ interface LeadBody {
   step?: string;
   inAppBrowser?: string;
   companyWebsite?: string;
+  promoCode?: string;
+  utm?: Record<string, unknown>;
   details?: {
     fullName?: string;
     email?: string;
@@ -108,22 +160,16 @@ Deno.serve(async (req) => {
       console.error(`${LOG} read failed:`, error.message);
       return signupError("LEAD_UNAVAILABLE", "Could not read the saved answers.", 500);
     }
-    return jsonResponse({
-      success: true,
-      lead: data
-        ? {
-          email: data.email ?? "",
-          fullName: data.full_name ?? "",
-          phone: data.phone ?? "",
-          fleetSize: data.fleet_size ?? null,
-          heardAbout: data.heard_about ?? "",
-          heardAboutOther: data.heard_about_other ?? "",
-          cityState: data.city_state ?? "",
-          planId: data.plan_id ?? null,
-          lastStep: data.last_step,
-        }
-        : null,
-    });
+    return jsonResponse({ success: true, lead: data ? leadView(data) : null });
+  }
+
+  if (body.action === "resume") {
+    try {
+      return await resume(supabase, ip, tokenHash);
+    } catch (e) {
+      console.error(`${LOG} resume failed:`, e);
+      return signupError("LEAD_UNAVAILABLE", "Could not pick up the signup.", 500);
+    }
   }
 
   // ── save ────────────────────────────────────────────────────────────────
@@ -165,6 +211,18 @@ Deno.serve(async (req) => {
   if (ip) patch.ip_address = ip;
   const ua = clean(req.headers.get("user-agent"), 300);
   if (ua) patch.user_agent = ua;
+  const promoCode = cleanCode(body.promoCode);
+  if (promoCode) patch.promo_code = promoCode;
+  const utm = cleanUtm(body.utm);
+  if (utm) patch.utm = utm;
+
+  // The account, from the caller's own verified session only. The anon key
+  // (every save before the account exists) is not a user and links nothing.
+  const bearer = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  if (bearer && bearer !== Deno.env.get("SUPABASE_ANON_KEY")) {
+    const { data: { user } } = await supabase.auth.getUser(bearer).catch(() => ({ data: { user: null } }));
+    if (user?.id) patch.auth_user_id = user.id;
+  }
 
   const { data: existing, error: readError } = await supabase
     .from("signup_leads")
@@ -191,3 +249,102 @@ Deno.serve(async (req) => {
   }
   return jsonResponse({ success: true, leadId: saved.id });
 });
+
+/**
+ * `/?r=<token>` was opened (Neema, 6 Dec 2026). Never an error for a token
+ * that is simply no good: the page starts the signup as normal on
+ * `resume: null`, with no message.
+ */
+async function resume(supabase: any, ip: string | null, tokenHash: string): Promise<Response> {
+  const none = (reason: "unknown" | "expired" | "finished") => {
+    console.log(`${LOG} resume refused: ${reason}`);
+    return jsonResponse({ success: true, resume: null, reason });
+  };
+
+  if (ip) {
+    const rule = { scope: "signup_lead_resume_ip", key: ip, limit: RESUMES_PER_IP_PER_HOUR, windowMs: HOUR_MS };
+    const allowed = await checkThrottle(supabase, [rule]);
+    await recordAttempt(supabase, {
+      scope: "lead_resume",
+      ip_address: ip,
+      outcome: allowed ? "allowed" : "blocked",
+      throttleScope: rule.scope,
+      throttleKey: rule.key,
+    });
+    if (!allowed) return signupError("RATE_LIMITED", "Too many attempts. Please try again later.", 429);
+  }
+
+  const { data: lead, error } = await supabase
+    .from("signup_leads")
+    .select("id, email, full_name, phone, fleet_size, heard_about, heard_about_other, city_state, plan_id, last_step, auth_user_id, created_at, promo_code, utm, resume_count")
+    .eq("token_hash", tokenHash)
+    .maybeSingle();
+  if (error) throw error;
+  if (!lead) return none("unknown");
+  if (Date.now() - new Date(lead.created_at).getTime() > RESUME_TTL_MS) return none("expired");
+  if (lead.last_step === "done") return none("finished");
+
+  const extras = {
+    lead: leadView(lead),
+    code: lead.promo_code ?? null,
+    utm: lead.utm ?? null,
+  };
+  const counted = async () => {
+    const { error: countError } = await supabase
+      .from("signup_leads")
+      .update({ resumed_at: new Date().toISOString(), resume_count: (lead.resume_count ?? 0) + 1 })
+      .eq("id", lead.id);
+    if (countError) console.warn(`${LOG} could not count a resume of lead ${lead.id} (non-fatal):`, countError);
+  };
+
+  // No account linked yet: refill the form from the answers.
+  if (!lead.auth_user_id) {
+    await counted();
+    return jsonResponse({ success: true, resume: { step: "business", ...extras } });
+  }
+
+  // The account comes from the stored link, never from the request or the email.
+  const { data: found, error: userError } = await supabase.auth.admin.getUserById(lead.auth_user_id);
+  const user = found?.user;
+  if (userError || !user?.email) return none("unknown");
+  const meta = readSignupMeta(user);
+  // A portal owner (card added or skipped) is never signed in by this token.
+  // Checked on the metadata AND on app_users, as the emailed link does.
+  const { data: staff } = await supabase
+    .from("app_users")
+    .select("id")
+    .eq("auth_user_id", user.id)
+    .limit(1)
+    .maybeSingle();
+  const state = staff ? "provisioned" : finishLaterSignupState(meta);
+  if (state === "provisioned") return none("finished");
+  if (state === "missing") return none("unknown");
+
+  const { data: link, error: linkError } = await supabase.auth.admin.generateLink({
+    type: "magiclink",
+    email: user.email,
+  });
+  const hashed = link?.properties?.hashed_token;
+  if (linkError || !hashed) {
+    console.error(`${LOG} could not mint a sign-in for ${user.id}:`, linkError);
+    return signupError("LEAD_UNAVAILABLE", "Could not pick up the signup.", 500);
+  }
+  await counted();
+  await recordAttempt(supabase, {
+    scope: "lead_resume",
+    ip_address: ip,
+    email: user.email,
+    auth_user_id: user.id,
+    plan_id: meta?.planId ?? null,
+    outcome: "ok",
+  });
+  return jsonResponse({
+    success: true,
+    resume: {
+      step: "card",
+      tokenHash: hashed,
+      planId: meta?.planId ?? lead.plan_id ?? null,
+      ...extras,
+    },
+  });
+}

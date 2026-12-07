@@ -38,7 +38,7 @@ import type {
   OnboardingError,
   PaymentStepProps,
 } from "@/components/onboarding/onboarding-types";
-import { SIGNUP_ERROR_COPY } from "@/components/onboarding/onboarding-types";
+import { CARD_TYPE_HINT, SIGNUP_ERROR_COPY } from "@/components/onboarding/onboarding-types";
 import { isMockSignup, mockCardOutcome, mockMarkPaid } from "@/components/onboarding/mock-signup";
 import {
   buildApplePayTerms,
@@ -49,6 +49,7 @@ import {
 import { formatPlanPriceUsd, type SignupPlan, type SignupPlanId } from "@/lib/plans";
 import { discountedCents, formatUsdCents, type PromoOffer } from "@/lib/promo-offer";
 import { readReferralCodeFromDocument } from "@/lib/referral-cookie";
+import { inMetaAppBrowser } from "@/lib/signup-lead";
 import { ColumnButton, ScreenHead, SIGNUP_LABEL } from "@/components/onboarding/signup-ui";
 
 /** "13 Oct 2026" — the day a trial ends and the card is first charged. */
@@ -887,6 +888,13 @@ function PaymentForm({
     [applePayTerms],
   );
   const [walletShown, setWalletShown] = React.useState<boolean | null>(null);
+  // Read after mount: the server render has no user agent.
+  const [metaApp, setMetaApp] = React.useState<"facebook" | "instagram" | null>(null);
+  const [isAndroid, setIsAndroid] = React.useState(false);
+  React.useEffect(() => {
+    setMetaApp(inMetaAppBrowser());
+    setIsAndroid(/Android/i.test(navigator.userAgent));
+  }, []);
 
   // Stripe gives no event for "Pay without Link"; the iframe just grows. Its
   // height is the honest signal for which view is showing.
@@ -1117,6 +1125,14 @@ function PaymentForm({
           </div>
         )}
       </div>
+      {metaApp && (
+        // Neema, 6 Dec: only inside the Facebook / Instagram app. A note, never
+        // a block: the card fields below work in the app as they are.
+        <p className="mb-3 text-xs leading-relaxed text-muted-foreground" data-testid="in-app-card-note">
+          Apple Pay and saved cards may not show inside the {metaApp === "instagram" ? "Instagram" : "Facebook"} app.
+          To use them, tap {isAndroid ? "⋮" : "•••"} and open in your browser. Your details are saved.
+        </p>
+      )}
       <div ref={elementBoxRef}>
       <PaymentElement
         options={paymentElementOptions}
@@ -1143,6 +1159,10 @@ function PaymentForm({
         }}
       />
       </div>
+      {/* Neema, 6 Dec: always shown. Prepaid cards often fail the monthly charge. */}
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="card-type-hint">
+        {CARD_TYPE_HINT}
+      </p>
 
       {/*
         A card form that never becomes ready must not read as "still loading"

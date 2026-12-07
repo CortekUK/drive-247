@@ -171,6 +171,12 @@ export interface SignupMetadata {
   cardSkipped?: boolean;
   cardSkippedAt?: string;
   cardAddedAt?: string;
+  /**
+   * Neema, 6 Dec: the saved card's type (Stripe `card.funding`). "prepaid"
+   * puts an amber note on the build screen and `d247_card_funding` on the
+   * subscription, so Bryan's daily PDF can flag it. Never blocks a signup.
+   */
+  cardFunding?: "prepaid" | "debit" | "credit" | "unknown";
   /** Ghulam, 3 Dec: the trial clock was restarted at the end of signup (done once). */
   trialRestartedAt?: string;
   tracking?: { fbp?: string; fbc?: string; sourceUrl?: string; utm?: Record<string, string> } | null;

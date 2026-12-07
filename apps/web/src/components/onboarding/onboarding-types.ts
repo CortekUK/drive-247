@@ -317,6 +317,23 @@ export interface SlugCheckResult {
 }
 
 // ---------------------------------------------------------------------------
+// Card type (Neema, 6 Dec 2026)
+// ---------------------------------------------------------------------------
+/** Stripe's `card.funding` for the card saved at the card step, as the server reports it. */
+export type CardFunding = "prepaid" | "debit" | "credit" | "unknown";
+
+/** Always under the card fields, in the reassurance line's muted style. */
+export const CARD_TYPE_HINT = "Use a debit or credit card. Prepaid cards often fail on monthly payments.";
+
+/** Shown on the build screen when the saved card is prepaid. A warning only: the trial starts as normal. */
+export const PREPAID_CARD_NOTE =
+  "Heads up: that looks like a prepaid card. These often fail on monthly payments. You can change to a debit or credit card any time from your account.";
+
+export function isCardFunding(v: unknown): v is CardFunding {
+  return v === "prepaid" || v === "debit" || v === "credit" || v === "unknown";
+}
+
+// ---------------------------------------------------------------------------
 // Provisioning + result
 // ---------------------------------------------------------------------------
 export interface ProvisionResult {
@@ -378,6 +395,8 @@ export interface OnboardingState {
     trialEndsAt?: string | null;
     /** The server's money figures for this subscription (feat-001 spec 08.12). */
     bill?: SignupBillView | null;
+    /** The saved card's type, once signup-provision has looked (null = not known yet). */
+    cardFunding?: CardFunding | null;
   };
   business: BusinessDraft;
   provisioning: ProvisioningState;

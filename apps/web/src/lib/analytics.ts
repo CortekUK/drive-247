@@ -65,6 +65,9 @@ export type SignupEvent =
   // signup arriving in that browser (Neema, 2026-11-26).
   | "browser_handoff_tapped"
   | "browser_handoff_opened"
+  // A `/?r=<token>` address picked a signup up again, usually after "Open in
+  // Safari" from inside Facebook or Instagram (Neema, 6 Dec 2026).
+  | "signup_resumed"
   // The end of every step, and every error a visitor is shown (Neema,
   // 2026-11-22: step 3 broke on a Saturday and the funnel could not show where).
   | "signup_step_completed"

@@ -129,6 +129,8 @@ export function OnboardingScreen() {
     cardSkipEnabled,
     skipCard,
     cardSkipping,
+    accountResumePage,
+    takeAccountResumePage,
   } = useOnboardingShell();
 
   const contentRef = useRef<HTMLDivElement>(null);
@@ -176,6 +178,13 @@ export function OnboardingScreen() {
   useEffect(() => {
     if (state.step === "verify") setAccountPage(0);
   }, [state.step]);
+  // A `/?r=` resume (Neema, 6 Dec): the details were saved, so the form opens
+  // on the business page. After the resets above, so it is not undone.
+  useEffect(() => {
+    if (!open || accountResumePage === null) return;
+    setAccountPage(accountResumePage);
+    takeAccountResumePage();
+  }, [open, accountResumePage, takeAccountResumePage]);
 
   // -------------------------------------------------------------------------
   // "Not ready just yet?" — the card step's one-time offer (exit-offer.ts)
