@@ -191,3 +191,17 @@ removed when those are done. The $80 service logged today was removed again.
   that only refused paused cars. It now uses the same `isVehicleBookable` rule. A car set to
   "In Service" disappears from the fleet page. Not yet seen in a browser: the final "Book" press on a
   car that went out of service mid-booking (needs a renter with a verified ID). Check on ray2.
+
+## Fifth pass: on ray2 (7 Dec, night, commit 468a95cb)
+
+On hamza-qa-three-cars.portal.ray2.drive-247.com and hamza-qa-three-cars.ray2.drive-247.com:
+
+- Extra price refuses "5abc" and "-5" ("Numbers only, up to 2 decimal places, so this wasn't saved."); day price refuses 59.999.
+- Retire QAV 303 at $18,000: Disposal +$18,000, Behind by $7,000, Retired card −$7,000. Undo puts it back to Listed with one −$25,000 line.
+- A car added with plate " nwd-7408 " is stored as NWD-7408; changing it to "qav 303" is refused with
+  "You already have a car with plate QAV 303. It's back to NWD-7408."
+- A car set to "In Service" does not show on the booking site's fleet page.
+- Not done on ray2: the viewer screen (needs Hamza to sign in as a test viewer; done locally),
+  the add-car wizard's duplicate message (done locally), the final Book press on a car that went out
+  of service mid-booking (needs a verified renter), and phone width.
+- Test data removed. QAV 303 is back to Available.
