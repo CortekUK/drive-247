@@ -205,3 +205,18 @@ On hamza-qa-three-cars.portal.ray2.drive-247.com and hamza-qa-three-cars.ray2.dr
   the add-car wizard's duplicate message (done locally), the final Book press on a car that went out
   of service mid-booking (needs a verified renter), and phone width.
 - Test data removed. QAV 303 is back to Available.
+
+### Edge cases, ray2 (7 Dec, late)
+
+- Checkout rule against staging, read the way a visitor's browser reads it: Available, Rented and
+  lowercase "available" are bookable; In Service, Repair, blank status, paused, retired and a deleted
+  car are refused (9/9). Fixed while testing: the rule was case-sensitive, so a lowercase status the
+  fleet list shows would have been refused at checkout. Not covered: the Book button itself (needs a
+  verified renter).
+- Add-car form on ray2: blank and spaces-only plates refused ("Registration number is required");
+  " qav 303 " refused with the duplicate message; "nwd-7408" saved as NWD-7408; a daily rate of -5
+  refused. Small finding: a monthly rate of 1000.555 is not refused there, it is stored as 1000.56
+  (the car's edit page refuses three decimals).
+- Viewer on ray2 (real sign-in): no Add Vehicle button; no editable field on any of the nine car
+  sections; Money has no Retire section; typing a new daily rate and clicking "Weekly hire" changed
+  nothing in the database. The test viewer is blocked from signing in; test car removed.

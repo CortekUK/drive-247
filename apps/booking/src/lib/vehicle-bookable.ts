@@ -14,5 +14,7 @@ export function isVehicleBookable(
 ): boolean {
   if (!row) return false;
   if (row.is_paused || row.is_disposed) return false;
-  return row.status === "Available" || row.status === "Rented";
+  // Case-insensitive, like the fleet list's `ilike`, so a car the list shows is never refused here.
+  const status = (row.status ?? "").trim().toLowerCase();
+  return status === "available" || status === "rented";
 }
