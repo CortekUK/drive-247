@@ -20,21 +20,10 @@ import {
   type SignupPlanId,
 } from "@/lib/plans";
 import { captureSignup, captureStepCompleted, captureStepViewed, identifyAccount } from "@/lib/analytics";
-import {
-  adoptLeadToken,
-  forgetLead,
-  hideResumeToken,
-  inAppBrowser,
-  isLeadTokenShape,
-  leadToken,
-  RESUME_PARAM,
-  resumeLead,
-  saveLead,
-  type LeadResume,
-} from "@/lib/signup-lead";
+import { inAppBrowser, saveLead } from "@/lib/signup-lead";
 import { handoffLink } from "@/lib/open-in-browser";
-import { readFbclid, readMetaSignals, readUtm, rememberUtm, trackRegistration, trackStartTrial, trackTrialNoCard } from "@/lib/meta-tracking";
-import { rememberSignupEmail } from "@/lib/signup-device";
+import { readFbclid, readMetaSignals, readUtm, trackRegistration, trackStartTrial, trackTrialNoCard } from "@/lib/meta-tracking";
+import { trackTikTokRegistration, trackTikTokStartTrial } from "@/lib/tiktok-tracking";
 import { oauthProvidersInBrowser } from "@/lib/apple-sign-in";
 import { cardSkipEnabledInBrowser, isCardSkipRequested, markCardSkipRequested } from "@/lib/card-skip";
 import {
@@ -133,7 +122,6 @@ import {
   EMPTY_BUSINESS_DRAFT,
   PROVISION_MILESTONES,
   SIGNUP_ERROR_COPY,
-  isCardFunding,
   type AccountFormValues,
   type AccountStepMode,
   type BusinessDraft,
@@ -437,12 +425,6 @@ interface OnboardingShellValue {
   skipCard(): Promise<void>;
   /** feat-021: true from the press of Skip (the leave popup stays away). */
   cardSkipping: boolean;
-  /**
-   * A `/?r=<token>` resume asked the account form to open on this page (1 =
-   * the business page, the details being saved). Read once, then cleared.
-   */
-  accountResumePage: number | null;
-  takeAccountResumePage(): void;
 }
 
 /**
@@ -470,8 +452,6 @@ const OnboardingShellContext = createContext<OnboardingShellValue>({
   cardSkipEnabled: false,
   skipCard: async () => {},
   cardSkipping: false,
-  accountResumePage: null,
-  takeAccountResumePage: () => {},
 });
 
 export function useOnboarding(): OnboardingContextValue {
@@ -720,13 +700,12 @@ async function reportStartTrial(res: ProvisionResponse): Promise<void> {
       userId: user.id,
       email: user.email ?? "",
     });
-    captureSignup("signup_trial_started", {
-      tenant_slug: res.slug,
-      // Neema, 6 Dec: the mix of prepaid / debit / credit cards at signup.
-      card_funding: res.cardFunding ?? "unknown",
-      ...promoCodeProps(),
-      ...(await heardAboutProps()),
+    trackTikTokStartTrial({
+      eventId: res.startTrialEventId ?? `${user.id}_trial`,
+      userId: user.id,
+      email: user.email ?? "",
     });
+    captureSignup("signup_trial_started", { tenant_slug: res.slug, ...promoCodeProps(), ...(await heardAboutProps()) });
   } catch {
     /* tracking never gets in the way of the success screen */
   }
@@ -790,6 +769,7 @@ async function reportRegistration(
     const user = data.session?.user;
     if (!user) return;
     trackRegistration({ userId: user.id, email: user.email ?? "" });
+    trackTikTokRegistration({ userId: user.id, email: user.email ?? "" });
     if (!holdPostHog) await reportAccountCreated(user.id, method);
   } catch {
     /* tracking never gets in the way of the signup */
@@ -855,22 +835,6 @@ export function OnboardingProvider({
     else if (state.step === "payment") captureStepViewed(5);
   }, [state.step]);
   const [isOpen, setIsOpen] = useState(false);
-  /** See OnboardingShellValue.accountResumePage. */
-  const [accountResumePage, setAccountResumePage] = useState<number | null>(null);
-  const takeAccountResumePage = useCallback(() => setAccountResumePage(null), []);
-  /**
-   * The `?r=<token>` this page was opened with (Neema, 6 Dec 2026), read once
-   * before anything rewrites the address. A token that another return (Google,
-   * Stripe, an emailed link, `?fresh=1`) owns is ignored.
-   */
-  const resumeTokenRef = useRef<string | null | undefined>(undefined);
-  if (resumeTokenRef.current === undefined && typeof window !== "undefined") {
-    const params = new URLSearchParams(window.location.search);
-    const marker = params.get("signup");
-    const t = params.get(RESUME_PARAM);
-    resumeTokenRef.current =
-      isLeadTokenShape(t) && (!marker || marker === "start") && params.get(FRESH_START_PARAM) !== "1" ? t : null;
-  }
   const [hasResumableSignup, setHasResumableSignup] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [planSwitchBlocked, setPlanSwitchBlocked] = useState<SignupPlanId | null>(null);
@@ -950,13 +914,6 @@ export function OnboardingProvider({
   /** The business values typed before the code; saved once a session exists. */
   const pendingTenantRef = useRef<TenantFormValues | null>(null);
   const resumeHintRef = useRef<ClientSignupMeta | null>(null);
-  /**
-   * Neema, 7 Dec: someone who signs in to a signup that is already finished
-   * goes straight to their portal's dashboard, not the success screen. Set by
-   * the sign-ins (password, "Welcome back" code, Google), read once by the
-   * resume's "done" branch.
-   */
-  const openPortalOnDoneRef = useRef(false);
 
   /** Where the flow carries on once "How did you hear about us?" is answered. */
   const afterAttributionRef = useRef<(() => void | Promise<void>) | null>(null);
@@ -1028,10 +985,6 @@ export function OnboardingProvider({
       // A promo / referral code has done its job once the operator exists: the
       // landing page must not keep offering it to them on this browser.
       clearReferralCodeInDocument();
-      // The resume token is spent (the server refuses it from now on): off the
-      // address, and the next signup on this browser gets a new one.
-      hideResumeToken();
-      forgetLead();
       dispatch({ type: "result", result });
       dispatch({
         type: "provisioning",
@@ -1061,11 +1014,6 @@ export function OnboardingProvider({
           lastMilestoneCountRef.current = completed.length;
           lastMilestoneAtRef.current = Date.now();
           dispatch({ type: "milestones", completed });
-        }
-        // The card's type lands early in the build, so a prepaid note can show
-        // while the portal is still being built.
-        if (isCardFunding(meta.cardFunding) && stateRef.current.payment.cardFunding !== meta.cardFunding) {
-          dispatch({ type: "payment", patch: { cardFunding: meta.cardFunding } });
         }
 
         // The poller is authoritative for SUCCESS only. It deliberately does not
@@ -1372,9 +1320,6 @@ export function OnboardingProvider({
 
       try {
         const res = await signupProvision(body);
-        if (isCardFunding(res.cardFunding)) {
-          dispatch({ type: "payment", patch: { cardFunding: res.cardFunding } });
-        }
         void reportStartTrial(res);
         settleSuccess({
           tenantId: res.tenantId,
@@ -1483,9 +1428,6 @@ export function OnboardingProvider({
       if (milestones.length) {
         dispatch({ type: "milestones", completed: milestones });
       }
-      if (isCardFunding(dto.result?.cardFunding)) {
-        dispatch({ type: "payment", patch: { cardFunding: dto.result.cardFunding } });
-      }
       if (dto.result) {
         dispatch({
           type: "result",
@@ -1530,24 +1472,10 @@ export function OnboardingProvider({
           dispatch({ type: "resumeTo", step: "provisioning" });
           void runProvision(null);
           break;
-        case "done": {
+        case "done":
           dispatch({ type: "resumeTo", step: "done" });
           dispatch({ type: "provisioning", patch: { phase: "succeeded" } });
-          const openPortal = openPortalOnDoneRef.current;
-          openPortalOnDoneRef.current = false;
-          const portalUrl = dto.result?.portalUrl ? stripTrailingSlash(dto.result.portalUrl) : null;
-          if (openPortal && portalUrl && /^https:\/\//.test(portalUrl)) {
-            // A fresh one-time sign-in from signup-resume, else the portal's
-            // own sign-in with the email filled in.
-            const signIn = dto.result?.portalSignInUrl;
-            window.location.assign(
-              signIn && /^https:\/\//.test(signIn)
-                ? signIn
-                : `${portalUrl}/login?email=${encodeURIComponent(dto.email ?? "")}`,
-            );
-          }
           break;
-        }
         case "account":
         default:
           dispatch({ type: "resumeTo", step: "account" });
@@ -1678,9 +1606,7 @@ export function OnboardingProvider({
       if (stateRef.current.step === "plan") setPlanPicked(picked);
       setPlanSwitchBlocked(null);
       setIsOpen(true);
-      if (!isMockSignup()) {
-        captureSignup("signup_opened", { plan: planId, in_app_browser: Boolean(inAppBrowser()), ...promoCodeProps() });
-      }
+      if (!isMockSignup()) captureSignup("signup_opened", { plan: planId, ...promoCodeProps() });
 
       const current = stateRef.current;
 
@@ -1919,7 +1845,6 @@ export function OnboardingProvider({
           // Asking for a business name here threw the answer away (found on
           // ray2, 28 Nov), as one account has one business.
           if (meta?.status === "provisioned" && meta.tenantId) {
-            openPortalOnDoneRef.current = true;
             await resolveResume(stateRef.current.planId ?? pending.planId);
             return;
           }
@@ -2085,135 +2010,6 @@ export function OnboardingProvider({
   }, []);
 
   /**
-   * `/?r=<token>`: the signup picked up again in another browser (Neema, 6 Dec
-   * 2026). Nearly half the people who open the signup do it inside the
-   * Facebook or Instagram app, and "Open in Safari" from there brings only the
-   * address. `signup-lead` answers with where they belong:
-   *
-   *   card      their account exists and the signup is open: a one-time
-   *             sign-in for that account, spent here, then the card step as
-   *             signup-resume decides it (plan, code and draft kept)
-   *   business  no account yet: the business page, with the details page
-   *             filled from the saved answers
-   *   nothing   unknown, older than 7 days, or already finished: the signup
-   *             starts at step 1 as normal, with no message
-   */
-  const completeResume = useCallback(
-    async (token: string) => {
-      const startFresh = () => {
-        hideResumeToken();
-        setResolving(false);
-        openSignup(entryPlanId(plans), false);
-      };
-      let resume: LeadResume | null = null;
-      try {
-        const res = await resumeLead(token);
-        resume = res.resume;
-        // A spent or stale token held by this browser is dropped, so the fresh
-        // signup gets a new one.
-        if (!resume && (res.reason === "expired" || res.reason === "finished") && leadToken(false) === token) {
-          forgetLead();
-        }
-      } catch {
-        resume = null;
-      }
-      if (!resume) {
-        startFresh();
-        return;
-      }
-
-      // Later saves go to the same lead; the ad's tags and the coupon come back.
-      adoptLeadToken(token);
-      rememberUtm(resume.utm);
-      const code = normalizeReferralCode(resume.code);
-      if (code && !readReferralCodeFromDocument()) {
-        writeReferralCodeInDocument(code);
-        promoDroppedRef.current = false;
-      }
-      const track = (stepName: string, plan: string | null) => {
-        if (isMockSignup()) return;
-        captureSignup("signup_resumed", {
-          step_name: stepName,
-          in_app_browser: Boolean(inAppBrowser()),
-          ...(plan ? { plan } : {}),
-        });
-      };
-
-      if (resume.step === "business") {
-        const planId = isSignupPlanId(resume.lead.planId) ? resume.lead.planId : entryPlanId(plans);
-        if (resume.lead.cityState) {
-          dispatch({ type: "business", patch: { cityState: resume.lead.cityState } });
-        }
-        // The account form fills the details page from the lead itself
-        // (account-step.tsx, readLead) and opens on the business page.
-        setAccountResumePage(1);
-        track("business", planId);
-        openSignup(planId, true);
-        return;
-      }
-
-      setIsOpen(true);
-      setResolving(true);
-      dispatch({ type: "goto", step: "account" });
-      try {
-        const { error: otpError } = await getBrowserSupabase().auth.verifyOtp({
-          token_hash: resume.tokenHash,
-          type: "magiclink",
-        });
-        if (otpError) throw otpError;
-        const meta = await fetchSignupMeta();
-        resumeHintRef.current = meta;
-        setHasResumableSignup(true);
-        const planId = isSignupPlanId(meta?.planId)
-          ? meta.planId
-          : isSignupPlanId(resume.planId)
-            ? resume.planId
-            : entryPlanId(plans);
-        track("card", planId);
-        setPlanPicked(true);
-        dispatch({ type: "setPlan", planId });
-        await resolveResume(planId);
-      } catch (e) {
-        console.warn("[onboarding] resume token could not sign in", toOnboardingError(e));
-        // Back to a clean form, then open it once that has rendered.
-        dispatch({ type: "goto", step: "plan" });
-        setResolving(false);
-        window.setTimeout(startFresh, 0);
-      }
-    },
-    [openSignup, plans, resolveResume, setPlanPicked],
-  );
-
-  useEffect(() => {
-    const token = resumeTokenRef.current;
-    if (!token) return;
-    void completeResume(token);
-    // Mount only: the address is read once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  /*
-   * The card step is where people leave the Facebook app, so from the moment it
-   * opens the address carries the token and the lead is linked to the account
-   * (the user's own session; signup-lead never links by email). Once per page.
-   */
-  const leadLinkedRef = useRef(false);
-  useEffect(() => {
-    if (!isOpen || state.step !== "payment" || state.payment.paid || isMockSignup()) return;
-    if (leadLinkedRef.current) return;
-    leadLinkedRef.current = true;
-    void saveLead("business", undefined, { linkAccount: true, create: true });
-  }, [isOpen, state.step, state.payment.paid]);
-
-  // Off the address once the signup is closed or past the card step.
-  const wasOpenRef = useRef(false);
-  useEffect(() => {
-    if (isOpen && (state.step === "provisioning" || state.step === "done")) hideResumeToken();
-    else if (!isOpen && wasOpenRef.current) hideResumeToken();
-    wasOpenRef.current = isOpen;
-  }, [isOpen, state.step]);
-
-  /**
    * A refresh puts them back where they were.
    *
    * While the signup screen is open, this tab remembers the plan it is open
@@ -2242,8 +2038,6 @@ export function OnboardingProvider({
     // when there is a code screen to restore.
     const signupMarker = new URLSearchParams(window.location.search).get("signup");
     if (signupMarker && signupMarker !== "start") return;
-    // A `?r=` resume token owns this load (completeResume below).
-    if (resumeTokenRef.current) return;
 
     /*
      * Back on the code screen for the same address, if a code was sent from
@@ -2333,8 +2127,7 @@ export function OnboardingProvider({
       // A code screen this browser was on (pending-verify.ts) is reopened by the
       // restore effect above; opening a fresh form here would race it and win,
       // putting them back at the top. `?fresh=1` has already cleared it.
-      // A `?r=` resume token opens the signup itself (completeResume below).
-      if (!readPendingVerify() && !resumeTokenRef.current) window.setTimeout(() => openSignup(defaultPlan(), false), 0);
+      if (!readPendingVerify()) window.setTimeout(() => openSignup(defaultPlan(), false), 0);
     }
 
     return () => window.removeEventListener(OPEN_SIGNUP_EVENT, onRequest);
@@ -2456,8 +2249,6 @@ export function OnboardingProvider({
           // has it even if the card is never filled in.
           ...(cityState ? { cityState } : {}),
         });
-        // Neema, 7 Dec: this device opens on "Welcome back" for it next time.
-        rememberSignupEmail(values.email);
 
         /*
          * NOTHING IS SIGNED IN YET WHEN A CODE IS COMING.
@@ -3027,9 +2818,6 @@ export function OnboardingProvider({
         }
         // We now hold a session; the server decides where they belong.
         resumeHintRef.current = await fetchSignupMeta();
-        rememberSignupEmail(values.email);
-        // A finished signup opens its dashboard (Neema, 7 Dec).
-        openPortalOnDoneRef.current = true;
         dispatch({ type: "signInPrompt", prompt: null });
         const planId = s.planId;
         if (!planId) {
@@ -3626,8 +3414,6 @@ export function OnboardingProvider({
       cardSkipEnabled,
       skipCard,
       cardSkipping,
-      accountResumePage,
-      takeAccountResumePage,
     }),
     [
       resolving,
@@ -3648,8 +3434,6 @@ export function OnboardingProvider({
       cardSkipEnabled,
       skipCard,
       cardSkipping,
-      accountResumePage,
-      takeAccountResumePage,
     ],
   );
 
