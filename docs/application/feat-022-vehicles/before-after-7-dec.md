@@ -260,3 +260,9 @@ On hamza-qa-three-cars.portal.ray2.drive-247.com and hamza-qa-three-cars.ray2.dr
   sideways scroll.
 - Still open: renters can read a car's cost columns (needs a staging migration; the group must be
   told first).
+- Add-car form on ray2, typed by hand: purchase price 15000.555, monthly rate 1000.555 and
+  pre-authorization 250.125 each show "Use at most 2 decimal places" and the form will not move on;
+  15000.55 is accepted. Nothing was saved.
+- Cost columns, checked on staging: a visitor with no login is refused the cost columns. A signed-in
+  renter can read the purchase price of every car at their own company (9 of 9 in the test), none at
+  other companies. Still to fix; needs a staging migration and the group's OK.
