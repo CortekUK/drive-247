@@ -38,7 +38,7 @@ import type {
   OnboardingError,
   PaymentStepProps,
 } from "@/components/onboarding/onboarding-types";
-import { CARD_TYPE_HINT, SIGNUP_ERROR_COPY } from "@/components/onboarding/onboarding-types";
+import { SIGNUP_ERROR_COPY } from "@/components/onboarding/onboarding-types";
 import { isMockSignup, mockCardOutcome, mockMarkPaid } from "@/components/onboarding/mock-signup";
 import {
   buildApplePayTerms,
@@ -1159,10 +1159,6 @@ function PaymentForm({
         }}
       />
       </div>
-      {/* Neema, 6 Dec: always shown. Prepaid cards often fail the monthly charge. */}
-      <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="card-type-hint">
-        {CARD_TYPE_HINT}
-      </p>
 
       {/*
         A card form that never becomes ready must not read as "still loading"
