@@ -1528,6 +1528,10 @@ Deno.serve(async (req) => {
               card_exp_year: card.exp_year ?? null,
             }
             : {}),
+          // Neema, 7 Dec: the portal's prepaid-card bar reads these.
+          ...(card && cardFunding
+            ? { card_funding: cardFunding, card_funding_last4: card.last4 ?? null }
+            : {}),
           trial_end: subscription.trial_end
             ? new Date(subscription.trial_end * 1000).toISOString()
             : null,

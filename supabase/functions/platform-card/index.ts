@@ -204,7 +204,15 @@ Deno.serve(async (req) => {
         .from("tenant_subscriptions")
         .update({
           ...(card
-            ? { card_brand: card.brand, card_last4: card.last4, card_exp_month: card.exp_month, card_exp_year: card.exp_year }
+            ? {
+              card_brand: card.brand,
+              card_last4: card.last4,
+              card_exp_month: card.exp_month,
+              card_exp_year: card.exp_year,
+              // Neema, 7 Dec: the portal's prepaid-card bar reads these.
+              card_funding: ["prepaid", "debit", "credit"].includes(card.funding) ? card.funding : "unknown",
+              card_funding_last4: card.last4,
+            }
             : {}),
           updated_at: now.toISOString(),
         })

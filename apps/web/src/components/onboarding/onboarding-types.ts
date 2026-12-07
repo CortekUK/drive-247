@@ -322,13 +322,9 @@ export interface SlugCheckResult {
 /** Stripe's `card.funding` for the card saved at the card step, as the server reports it. */
 export type CardFunding = "prepaid" | "debit" | "credit" | "unknown";
 
-/**
- * Shown on the build screen only when the saved card is prepaid. A warning only:
- * the trial starts as normal. Neema, 7 Dec: no line on the card step for
- * everyone, "it's negative"; the card step stays clean until a prepaid is used.
- */
-export const PREPAID_CARD_NOTE =
-  "Heads up: that looks like a prepaid card. These often fail on monthly payments. You can change to a debit or credit card any time from your account.";
+// Neema, 7 Dec: nothing about prepaid cards during signup ("it's negative").
+// The card's type is still recorded; the portal shows a bar with Change card
+// while the card on file is prepaid (apps/portal prepaid-card-banner).
 
 export function isCardFunding(v: unknown): v is CardFunding {
   return v === "prepaid" || v === "debit" || v === "credit" || v === "unknown";
