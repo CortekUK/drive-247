@@ -266,3 +266,8 @@ On hamza-qa-three-cars.portal.ray2.drive-247.com and hamza-qa-three-cars.ray2.dr
 - Cost columns, checked on staging: a visitor with no login is refused the cost columns. A signed-in
   renter can read the purchase price of every car at their own company (9 of 9 in the test), none at
   other companies. Still to fix; needs a staging migration and the group's OK.
+- Fixed and checked on ray2 (76edfdcc): checkout now checks the car before saving the customer. The
+  out-of-service booking above, run again as a guest, shows the same refusal and leaves no customer
+  and no rental.
+- For Ghulam, at the pull request: the renter cost-column gap is left open on purpose. The fix
+  changes the shared staging database and about 31 portal and admin files that read cost columns.
