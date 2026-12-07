@@ -6,7 +6,7 @@
  *      it is on the first page only, and signup happens pages later (after a
  *      Google sign-in or a Stripe redirect, both of which drop the query string).
  *   2. Send `CompleteRegistration` once an account exists, and `StartTrial`
- *      once its trial has started.
+ *      once its trial has started (with a card or with "Skip for now").
  *
  * The server sends the same two events through the Conversions API
  * (supabase/functions/_shared/meta-conversions.ts) under the same id, so Meta
@@ -206,8 +206,9 @@ export function trackRegistration(input: { userId: string; email: string }): voi
 
 /**
  * feat-021: `TrialNoCard`, a custom event when someone skips the card. Report
- * only (campaigns never optimise for it). Never StartTrial: that is sent when
- * the card is added. Same id as the server's copy, so Meta counts the pair once.
+ * only (campaigns never optimise for it). Since Neema's 6 Dec change a skip
+ * also sends StartTrial (see reportStartTrial in onboarding-provider.tsx).
+ * Same id as the server's copy, so Meta counts the pair once.
  */
 export function trackTrialNoCard(input: { userId: string; email: string }): void {
   sendOnce("TrialNoCard", { ...input, eventId: `${input.userId}_trialnocard` }, {}, true);

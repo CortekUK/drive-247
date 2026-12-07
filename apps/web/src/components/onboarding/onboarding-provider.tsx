@@ -699,13 +699,21 @@ function buildProvisionRequest(v: TenantFormValues): ProvisionRequest {
  */
 async function reportStartTrial(res: ProvisionResponse): Promise<void> {
   if (isMockSignup()) return;
-  // feat-021: a skip is never a StartTrial (sent when the card is added); the
-  // pixel reports it as TrialNoCard, under the id the server used for its copy.
+  // Neema, 6 Dec (replaces the 2 Dec rule): a skip IS a StartTrial, under the
+  // id the server used for its copy, plus TrialNoCard (report only). Adding the
+  // card later sends AddPaymentInfo from the server, never a second StartTrial.
   if (res.cardSkipped) {
     try {
       const { data } = await getBrowserSupabase().auth.getSession();
       const user = data.session?.user;
-      if (user) trackTrialNoCard({ userId: user.id, email: user.email ?? "" });
+      if (user) {
+        trackTrialNoCard({ userId: user.id, email: user.email ?? "" });
+        // `null`: the server did not count it (a repeat, a rehearsal, or a
+        // server from before this change), so the pixel does not either.
+        if (res.startTrialEventId) {
+          trackStartTrial({ eventId: res.startTrialEventId, userId: user.id, email: user.email ?? "" });
+        }
+      }
     } catch {
       /* tracking never gets in the way */
     }

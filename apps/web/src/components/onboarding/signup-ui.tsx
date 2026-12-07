@@ -16,6 +16,7 @@
 
 import { createContext, forwardRef, useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -176,11 +177,39 @@ export const ColumnButton = forwardRef<
  * `art` is accepted and ignored: the questions have no pictures, so neither
  * does the signup.
  */
+const audienceFont = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["800"], display: "swap" });
+
+/**
+ * Neema, 6 Dec: who Drive247 is for, above the first heading of every signup
+ * screen. Ad links open the form straight away, so people looking to RENT a
+ * car never saw the homepage line that says what Drive247 is. Text exactly as
+ * written, in capitals; one line on phones (10px below 360px wide, where 11px
+ * no longer fits). No question, field or step is added.
+ */
+export const AUDIENCE_LABEL = "For car rental businesses & Turo hosts";
+
+export function AudienceLabel({ className }: { className?: string }) {
+  return (
+    <p
+      data-testid="signup-audience-label"
+      className={cn(
+        audienceFont.className,
+        "inline-block whitespace-nowrap rounded-full bg-[#F4F2FE] px-3 py-1 font-extrabold uppercase leading-none text-[#5B3DF5]",
+        "text-[10px] tracking-[0.06em] min-[360px]:text-[11px]",
+        className,
+      )}
+    >
+      {AUDIENCE_LABEL}
+    </p>
+  );
+}
+
 export function ScreenHead({
   title,
   lead,
   titleId,
   leadClassName,
+  audience = true,
 }: {
   art?: ReactNode;
   title: ReactNode;
@@ -188,9 +217,12 @@ export function ScreenHead({
   titleId?: string;
   /** For example, hiding the line in a very short window so the screen fits. */
   leadClassName?: string;
+  /** The "for car rental businesses" label (Neema, 6 Dec). Off only for screens after signup. */
+  audience?: boolean;
 }) {
   return (
     <div className="flex flex-col items-center gap-4 text-center">
+      {audience ? <AudienceLabel className={cn(SIGNUP_RISE, "-mb-1")} /> : null}
       <h2 id={titleId} className={cn(SIGNUP_TITLE, SIGNUP_RISE, "max-w-[22ch]")}>
         {title}
       </h2>

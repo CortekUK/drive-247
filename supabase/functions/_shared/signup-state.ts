@@ -172,6 +172,12 @@ export interface SignupMetadata {
   cardSkippedAt?: string;
   cardAddedAt?: string;
   /**
+   * Neema, 6 Dec: Meta's StartTrial went at signup, even for a skip. When a
+   * skipper adds a card later, this decides AddPaymentInfo only (set) or a
+   * first StartTrial too (absent: they skipped under the old rule).
+   */
+  startTrialSentAt?: string;
+  /**
    * Neema, 6 Dec: the saved card's type (Stripe `card.funding`). "prepaid"
    * puts an amber note on the build screen and `d247_card_funding` on the
    * subscription, so Bryan's daily PDF can flag it. Never blocks a signup.

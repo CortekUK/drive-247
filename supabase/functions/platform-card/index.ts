@@ -15,8 +15,10 @@
  *             end date is never touched (the trial never restarts); the
  *             discount already on the subscription (NEWYEAR20, or a kept BF30)
  *             stays as it is, so nobody gets two. Then: the booking site
- *             comes off hold, StartTrial goes to Meta under the account's one
- *             trial id, PostHog gets `card_added_later`, and Stripe gets
+ *             comes off hold, Meta gets AddPaymentInfo (report only; the
+ *             StartTrial went at signup, Neema 6 Dec; someone who skipped
+ *             before that change gets their first StartTrial now, under the
+ *             account's one trial id), PostHog gets `card_added_later`, and Stripe gets
  *             `d247_card_added_at` for the card-first vs skipper comparison.
  *   preview → the owner's private preview link while the site is on hold.
  *
@@ -32,7 +34,7 @@ import { getSubscriptionStripeClientForAccount } from "../_shared/subscription-s
 import { getSignupPublishableKey } from "../_shared/signup-stripe.ts";
 import { isSecured, setupClientSecretOf, trialEndIso } from "../_shared/signup-trial.ts";
 import { readSignupMeta, writeSignupMeta } from "../_shared/signup-state.ts";
-import { metaTestCode, sendStartTrialLater } from "../_shared/meta-conversions.ts";
+import { metaTestCode, sendAddPaymentInfo, sendStartTrialLater } from "../_shared/meta-conversions.ts";
 import { captureServer } from "../_shared/posthog-server.ts";
 import { cardSourceOf } from "../_shared/card-skip.ts";
 import { sendPrepaidCardEmail, usDay } from "../_shared/prepaid-card-email.ts";
@@ -237,14 +239,18 @@ Deno.serve(async (req) => {
             const firstCard = meta.cardSkipped === true && !meta.cardAddedAt;
             const trackable = (meta.mode === "live" && !meta.rehearsal) || !!metaTestCode();
             if (firstCard && trackable) {
-              await sendStartTrialLater({
+              const event = {
                 userId: ownerId,
                 email: meta.email,
                 fullName: meta.fullName,
                 phone: meta.phone ?? null,
                 signals: meta.tracking ?? null,
                 req,
-              });
+              };
+              // Neema, 6 Dec: the trial was counted at signup; this is report only.
+              await sendAddPaymentInfo(event);
+              // Skipped before that change: no StartTrial was ever sent, so this is their first.
+              if (!meta.startTrialSentAt) await sendStartTrialLater(event);
             }
             if (firstCard) {
               await writeSignupMeta(supabase, ownerId, { cardAddedAt: now.toISOString() });
