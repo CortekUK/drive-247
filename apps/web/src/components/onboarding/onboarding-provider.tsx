@@ -34,6 +34,7 @@ import {
 } from "@/lib/signup-lead";
 import { handoffLink } from "@/lib/open-in-browser";
 import { readFbclid, readMetaSignals, readUtm, rememberUtm, trackRegistration, trackStartTrial, trackTrialNoCard } from "@/lib/meta-tracking";
+import { rememberSignupEmail } from "@/lib/signup-device";
 import { oauthProvidersInBrowser } from "@/lib/apple-sign-in";
 import { cardSkipEnabledInBrowser, isCardSkipRequested, markCardSkipRequested } from "@/lib/card-skip";
 import {
@@ -949,6 +950,13 @@ export function OnboardingProvider({
   /** The business values typed before the code; saved once a session exists. */
   const pendingTenantRef = useRef<TenantFormValues | null>(null);
   const resumeHintRef = useRef<ClientSignupMeta | null>(null);
+  /**
+   * Neema, 7 Dec: someone who signs in to a signup that is already finished
+   * goes straight to their portal's dashboard, not the success screen. Set by
+   * the sign-ins (password, "Welcome back" code, Google), read once by the
+   * resume's "done" branch.
+   */
+  const openPortalOnDoneRef = useRef(false);
 
   /** Where the flow carries on once "How did you hear about us?" is answered. */
   const afterAttributionRef = useRef<(() => void | Promise<void>) | null>(null);
@@ -1522,10 +1530,24 @@ export function OnboardingProvider({
           dispatch({ type: "resumeTo", step: "provisioning" });
           void runProvision(null);
           break;
-        case "done":
+        case "done": {
           dispatch({ type: "resumeTo", step: "done" });
           dispatch({ type: "provisioning", patch: { phase: "succeeded" } });
+          const openPortal = openPortalOnDoneRef.current;
+          openPortalOnDoneRef.current = false;
+          const portalUrl = dto.result?.portalUrl ? stripTrailingSlash(dto.result.portalUrl) : null;
+          if (openPortal && portalUrl && /^https:\/\//.test(portalUrl)) {
+            // A fresh one-time sign-in from signup-resume, else the portal's
+            // own sign-in with the email filled in.
+            const signIn = dto.result?.portalSignInUrl;
+            window.location.assign(
+              signIn && /^https:\/\//.test(signIn)
+                ? signIn
+                : `${portalUrl}/login?email=${encodeURIComponent(dto.email ?? "")}`,
+            );
+          }
           break;
+        }
         case "account":
         default:
           dispatch({ type: "resumeTo", step: "account" });
@@ -1897,6 +1919,7 @@ export function OnboardingProvider({
           // Asking for a business name here threw the answer away (found on
           // ray2, 28 Nov), as one account has one business.
           if (meta?.status === "provisioned" && meta.tenantId) {
+            openPortalOnDoneRef.current = true;
             await resolveResume(stateRef.current.planId ?? pending.planId);
             return;
           }
@@ -2433,6 +2456,8 @@ export function OnboardingProvider({
           // has it even if the card is never filled in.
           ...(cityState ? { cityState } : {}),
         });
+        // Neema, 7 Dec: this device opens on "Welcome back" for it next time.
+        rememberSignupEmail(values.email);
 
         /*
          * NOTHING IS SIGNED IN YET WHEN A CODE IS COMING.
@@ -3002,6 +3027,9 @@ export function OnboardingProvider({
         }
         // We now hold a session; the server decides where they belong.
         resumeHintRef.current = await fetchSignupMeta();
+        rememberSignupEmail(values.email);
+        // A finished signup opens its dashboard (Neema, 7 Dec).
+        openPortalOnDoneRef.current = true;
         dispatch({ type: "signInPrompt", prompt: null });
         const planId = s.planId;
         if (!planId) {

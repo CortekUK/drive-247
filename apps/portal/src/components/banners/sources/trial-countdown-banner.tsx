@@ -43,7 +43,7 @@ function day(iso: string | null | undefined): string | null {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? null
-    : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 export function useTrialCountdownBanner(): AppBanner[] {

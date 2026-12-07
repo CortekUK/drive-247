@@ -21,9 +21,9 @@ export function trialDaysLeft(trialEndMs: number, nowMs: number): number {
   return Math.max(0, Math.ceil((trialEndMs - nowMs) / DAY_MS));
 }
 
-/** "17 December", the trial end as the banner says it. */
+/** "December 17", the trial end as the banners say it (Neema, 7 Dec: US format). */
 export function bannerDate(ms: number, timeZone?: string): string {
-  return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "long", ...(timeZone ? { timeZone } : {}) });
+  return new Date(ms).toLocaleDateString("en-US", { month: "long", day: "numeric", ...(timeZone ? { timeZone } : {}) });
 }
 
 /**

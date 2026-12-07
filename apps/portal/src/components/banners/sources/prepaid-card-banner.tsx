@@ -10,7 +10,7 @@
  *
  *   1. "Your card on file is prepaid. These often fail on monthly payments."
  *      [Change card]. One line. Closing it hides it for a week.
- *   2. In the trial's last 3 days, instead: "Your trial ends on 17 December
+ *   2. In the trial's last 3 days, instead: "Your trial ends on December 17
  *      (2 days left). Your prepaid card may fail on the first payment."
  *      [Change card]. Its own id, so it shows even if bar 1 was closed; closing
  *      it hides it until the next day.

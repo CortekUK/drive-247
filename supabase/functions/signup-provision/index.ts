@@ -74,7 +74,7 @@ import {
   type HourCols,
 } from "../_shared/tenant-provisioning.ts";
 import { sendResendEmail } from "../_shared/resend-service.ts";
-import { sendPrepaidCardEmail } from "../_shared/prepaid-card-email.ts";
+import { sendPrepaidCardEmail, usDay } from "../_shared/prepaid-card-email.ts";
 import { DRIVE247_SENDER, emailLink, renderDrive247Email } from "../_shared/drive247-email.ts";
 import { bookingLink as onboardingCallLink } from "../_shared/onboarding-call-journey.ts";
 import { buildCmsContent, seedTenantCmsContent } from "../_shared/tenant-cms-content.ts";
@@ -1980,21 +1980,17 @@ Deno.serve(async (req) => {
     // signup's first provision. Never fatal.
     if (cardFunding === "prepaid" && tenantId) {
       const endUnix = typeof subscription?.trial_end === "number" ? subscription.trial_end : null;
-      let endText: string | null = null;
-      if (endUnix) {
-        try {
-          endText = new Date(endUnix * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: derivedTimezone || "UTC" });
-        } catch {
-          endText = new Date(endUnix * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric" });
-        }
-      }
       await sendPrepaidCardEmail({
+        supabase,
+        kind: "saved",
         to: meta.email,
         firstName,
         company: companyName,
         portalUrl,
-        trialEndText: endText,
+        trialEndText: endUnix ? usDay(endUnix * 1000, derivedTimezone) : null,
+        trialEndMs: endUnix ? endUnix * 1000 : null,
         tenantId,
+        ownerId: authUserId,
         last4: card?.last4 ?? null,
         source: "signup-provision",
       });

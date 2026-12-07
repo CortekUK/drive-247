@@ -125,8 +125,17 @@ interface PasswordResetPanelProps {
    * Password successfully changed. The parent puts the user back on the sign-in
    * form with a success note; we deliberately do NOT auto-sign-in, because the
    * server has just revoked sessions and a silent re-auth would race that.
+   * The new password is handed over so a `welcome` panel can sign in with it
+   * once the reset has finished (sequential, so nothing races).
    */
-  onDone: () => void;
+  onDone: (newPassword: string) => void;
+  /**
+   * Neema, 7 Dec: send the code as the panel opens, without a press (an email
+   * that already has a signup was just entered).
+   */
+  autoSend?: boolean;
+  /** Worded as "Welcome back" (a returning signup), not as a password reset. */
+  welcome?: boolean;
 }
 
 export function PasswordResetPanel({
@@ -138,6 +147,8 @@ export function PasswordResetPanel({
   onBusyChange,
   onCancel,
   onDone,
+  autoSend = false,
+  welcome = false,
 }: PasswordResetPanelProps) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -284,6 +295,20 @@ export function PasswordResetPanel({
     [busy, cooling, email, gone, onCooldownUntilChange, onViewChange],
   );
 
+  // Neema, 7 Dec: the code goes out as the panel opens. Once per panel; inside
+  // the resend window the code already sent is the one to type.
+  const autoSentRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!autoSend || autoSentRef.current || view !== "request") return;
+    autoSentRef.current = true;
+    if (cooldownUntil > Date.now()) {
+      onViewChange("verify");
+      return;
+    }
+    void requestCode(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSend]);
+
   const rules = passwordRuleState(password);
   const strength = passwordStrength(password);
   const tooLong = password.length > PASSWORD_MAX_LENGTH;
@@ -306,7 +331,7 @@ export function PasswordResetPanel({
       try {
         await signupResetComplete({ email, code, newPassword: password });
         if (gone()) return;
-        onDone();
+        onDone(password);
       } catch (err) {
         if (gone()) return;
         const { code: failure, message } = toResetError(err);
@@ -369,12 +394,13 @@ export function PasswordResetPanel({
             // a keyboard user with no idea where they are.
             className={cn(SIGNUP_TITLE, "rounded-sm text-center focus-visible:ring-[3px] focus-visible:ring-ring/50")}
           >
-            Reset your password
+            {welcome ? "Welcome back" : "Reset your password"}
           </h3>
           <p className={cn(SIGNUP_LEAD, "mx-auto mt-4 text-center")}>
             We&apos;ll email a 6-digit code to{" "}
             {/* break-all: a long address must not push the dialog sideways at 375px. */}
-            <span className="font-medium break-all text-foreground max-sm:[word-break:normal] max-sm:[overflow-wrap:break-word]">{email}</span>.
+            <span className="font-medium break-all text-foreground max-sm:[word-break:normal] max-sm:[overflow-wrap:break-word]">{email}</span>
+            {welcome ? " so you can pick up where you left off. " : ". "}
             It expires in 15 minutes.
           </p>
 
@@ -383,7 +409,7 @@ export function PasswordResetPanel({
           {/* One column like every signup screen (Ghulam, 2026-11-23). */}
           <ColumnActions>
             <ColumnButton type="button" busy={busy} onClick={() => void requestCode(false)}>
-              {busy ? "Sending…" : "Send reset code"}
+              {busy ? "Sending…" : welcome ? "Email me a code" : "Send reset code"}
             </ColumnButton>
             <ColumnLinks>
             {/*
@@ -403,7 +429,7 @@ export function PasswordResetPanel({
               I already have a code
             </button>
             <button type="button" disabled={busy} onClick={onCancel} className={cn(SIGNUP_QUIET, SIGNUP_HIT)}>
-              Back to sign in
+              {welcome ? "Sign in with my password" : "Back to sign in"}
             </button>
             </ColumnLinks>
           </ColumnActions>
@@ -424,7 +450,7 @@ export function PasswordResetPanel({
           className="animate-in fade-in-0 slide-in-from-bottom-3 duration-200 ease-out motion-reduce:animate-none"
         >
           <h3 className={cn(SIGNUP_TITLE, "text-center")}>
-            Check your email
+            {welcome ? "Welcome back" : "Check your email"}
           </h3>
           {/*
             Carefully worded. The server responds identically for an unknown or
@@ -434,8 +460,9 @@ export function PasswordResetPanel({
           <p className={cn(SIGNUP_LEAD, "mx-auto mt-4 text-center [@media(max-height:619px)]:hidden")}>
             If{" "}
             <span className="font-medium break-all text-foreground max-sm:[word-break:normal] max-sm:[overflow-wrap:break-word]">{email}</span>{" "}
-            can be reset from here, a 6-digit code is on its way. Enter it below
-            with your new password.
+            {welcome
+              ? "has a signup, a 6-digit code is on its way. Enter it and choose a password to carry on."
+              : "can be reset from here, a 6-digit code is on its way. Enter it below with your new password."}
           </p>
 
           {resent && !error && (
@@ -678,7 +705,7 @@ export function PasswordResetPanel({
               Resend code
             </button>
             <button type="button" disabled={busy} onClick={onCancel} className={cn(SIGNUP_QUIET, SIGNUP_HIT)}>
-              Back to sign in
+              {welcome ? "Sign in with my password" : "Back to sign in"}
             </button>
             </ColumnLinks>
           </ColumnActions>

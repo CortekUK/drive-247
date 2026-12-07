@@ -35,7 +35,7 @@ import { readSignupMeta, writeSignupMeta } from "../_shared/signup-state.ts";
 import { metaTestCode, sendStartTrialLater } from "../_shared/meta-conversions.ts";
 import { captureServer } from "../_shared/posthog-server.ts";
 import { cardSourceOf } from "../_shared/card-skip.ts";
-import { sendPrepaidCardEmail } from "../_shared/prepaid-card-email.ts";
+import { sendPrepaidCardEmail, usDay } from "../_shared/prepaid-card-email.ts";
 
 const LOG = "[platform-card]";
 const EXPAND = ["pending_setup_intent", "default_payment_method"];
@@ -279,14 +279,18 @@ Deno.serve(async (req) => {
           }
         }
         const endIso = sub.status === "trialing" ? trialEndIso(sub) : null;
-        const endText = endIso ? new Date(endIso).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : null;
+        const endMs = endIso ? Date.parse(endIso) : NaN;
         if (to) {
           await sendPrepaidCardEmail({
+            supabase,
+            kind: "saved",
             to,
             firstName,
             portalUrl,
-            trialEndText: endText,
+            trialEndText: Number.isFinite(endMs) ? usDay(endMs) : null,
+            trialEndMs: Number.isFinite(endMs) ? endMs : null,
             tenantId,
+            ownerId: ownerId ?? user.id,
             last4: card.last4 ?? null,
             source: "platform-card",
           });

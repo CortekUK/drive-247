@@ -114,6 +114,26 @@ Deno.serve(async (req) => {
 
     // Terminal. Never re-hit Stripe for a finished signup.
     if (meta.status === "provisioned") {
+      // Neema, 7 Dec: a returning operator goes straight to the dashboard. The
+      // sign-in link saved at signup expires within a day, so a fresh one is
+      // made here, for the person already signed in (getUser above) only.
+      const result = provisionedResult(meta, req.headers.get("origin"));
+      if (result) {
+        try {
+          const { data: link, error: linkError } = await supabase.auth.admin.generateLink({
+            type: "magiclink",
+            email: user.email ?? meta.email,
+            options: { redirectTo: `${result.portalUrl}/login` },
+          });
+          if (linkError) throw linkError;
+          const fresh = (link as any)?.properties?.action_link;
+          if (typeof fresh === "string" && fresh) result.portalSignInUrl = fresh;
+        } catch (e) {
+          // The portal's own sign-in with the email filled in is the fallback.
+          console.warn(`${LOG} fresh portal sign-in link failed (non-fatal):`, e);
+          result.portalSignInUrl = null;
+        }
+      }
       return jsonResponse({
         success: true,
         signup: {
@@ -127,7 +147,7 @@ Deno.serve(async (req) => {
           resumeStep: "done",
           business: businessDto(meta),
           milestones: meta.milestones ?? [],
-          result: provisionedResult(meta, req.headers.get("origin")),
+          result,
           lastError: null,
         },
       });
