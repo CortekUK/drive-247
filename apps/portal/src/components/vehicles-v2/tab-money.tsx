@@ -109,14 +109,25 @@ export function MoneyTab({
       (now.getDate() < start.getDate() ? 1 : 0);
     return Math.max(0, term ? Math.min(months, term) : months);
   })();
-  const financePaid = initial + monthsElapsed * monthly;
+  // A contract that has not started has had nothing paid on it, not even the deposit.
+  const financeStarted =
+    !vehicle.finance_start_date || String(vehicle.finance_start_date).slice(0, 10) <= todayISO();
+  const financePaid = financeStarted ? initial + monthsElapsed * monthly : 0;
+  const [financeDateIssue, setFinanceDateIssue] = useState<string | null>(null);
+  /** A year ahead is the furthest a finance start is believable; past that it is a typo. */
+  const latestFinanceStart = (() => {
+    const d = new Date(`${todayISO()}T00:00:00`);
+    d.setFullYear(d.getFullYear() + 1);
+    // Local date, as todayISO is: toISOString() is UTC and slipped a day in US evenings.
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
 
   return (
     <Panel title="Money" description="What this car has brought in, what it cost, and whether it is ahead.">
       <Surface className="flex gap-8 max-lg:flex-col max-lg:gap-4">
         <Stat
           label="Brought in"
-          value={fmt.money(pl.revenue)}
+          value={fmt.money(pl.earned)}
           hint={`${utilisation}% used · ${daysOnHire} of the last ${utilisationWindow} days`}
         />
         <StatDivider />
@@ -164,7 +175,8 @@ export function MoneyTab({
       <Section
         title="What it cost"
         hint={
-          contractTotal > 0
+          // Only a Finance or Lease car has a contract; the ledger ignores these fields otherwise.
+          contractTotal > 0 && (vehicle.acquisition_type === "Finance" || vehicle.acquisition_type === "Lease")
             ? `${fmt.money(contractTotal)} over the contract · ${fmt.money(financePaid)} paid so far${
                 term ? ` (${monthsElapsed} of ${term} months)` : ""
               }`
@@ -246,9 +258,25 @@ export function MoneyTab({
             <TextInput
               type="date"
               value={vehicle.finance_start_date}
-              onChange={(v) => patch({ finance_start_date: v || null })}
+              onChange={(v) => {
+                if (v && v > latestFinanceStart) {
+                  setFinanceDateIssue("More than a year ahead, so this wasn't saved. Check the year.");
+                  return;
+                }
+                if (v && Number(v.slice(0, 4)) < 1990) {
+                  setFinanceDateIssue("Enter the full date, with a four-digit year.");
+                  return;
+                }
+                setFinanceDateIssue(null);
+                patch({ finance_start_date: v || null });
+              }}
               disabled={readOnly}
             />
+            {financeDateIssue && (
+              <span role="alert" className="mt-1.5 block text-xs text-destructive">
+                {financeDateIssue}
+              </span>
+            )}
           </Field>
         </div>
       </Section>
@@ -280,7 +308,7 @@ export function MoneyTab({
 
       <RetirementSection
         vehicle={vehicle}
-        totalRevenue={pl.revenue}
+        totalRevenue={pl.earned}
         hasOpenRental={hasOpenRental}
         onHireNow={onHireNow}
         onDispose={onDispose}
@@ -358,8 +386,27 @@ function RetirementSection({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ date: todayISO(), buyer: "", proceeds: 0, notes: "" });
 
-  const purchase = Number(vehicle.purchase_price) || 0;
+  // What the car cost, the same way the ledger books it: a finance or lease
+  // contract costs its whole contract, anything else its purchase price.
+  const contract =
+    (Number(vehicle.initial_payment) || 0) +
+    (Number(vehicle.monthly_payment) || 0) * (Number(vehicle.term_months) || 0) +
+    (Number(vehicle.balloon) || 0);
+  const purchase =
+    vehicle.acquisition_type === "Finance" || vehicle.acquisition_type === "Lease"
+      ? contract
+      : Number(vehicle.purchase_price) || 0;
   const lifetime = (proceeds: number) => totalRevenue + proceeds - purchase;
+
+  /** A car can't be sold before it was acquired, or on a day that hasn't come yet. */
+  const acquiredOn = (vehicle.acquisition_date ?? vehicle.finance_start_date ?? "").slice(0, 10);
+  const dateIssue = !draft.date
+    ? null
+    : draft.date > todayISO()
+      ? "That day hasn't come yet. Record the sale on or after the day it happens."
+      : acquiredOn && draft.date < acquiredOn
+        ? `That's before the car was acquired (${fmtDate(acquiredOn)}).`
+        : null;
 
   if (vehicle.is_disposed) {
     const proceeds = Number(vehicle.sale_proceeds) || 0;
@@ -437,6 +484,11 @@ function RetirementSection({
             value={draft.date}
             onChange={(v) => setDraft((d) => ({ ...d, date: v }))}
           />
+          {dateIssue && (
+            <span role="alert" className="mt-1.5 block text-xs text-destructive">
+              {dateIssue}
+            </span>
+          )}
         </Field>
         <Field
           label="Sale proceeds"
@@ -473,7 +525,7 @@ function RetirementSection({
       <div className="mt-5 flex gap-2">
         <ActionButton
           variant="outline"
-          disabled={hasOpenRental || isDisposing || !draft.date}
+          disabled={hasOpenRental || isDisposing || !draft.date || !!dateIssue}
           onClick={() =>
             onDispose({
               disposal_date: draft.date,

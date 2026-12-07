@@ -39,7 +39,13 @@ import type { VehiclePhoto, VehicleRecord } from "./use-vehicle-record";
  * Offering a value outside either list makes the write fail on the constraint,
  * which with a debounced save surfaces as a toast some seconds after the click.
  */
-const FUEL_TYPES = ["Petrol", "Diesel", "Hybrid", "Electric"];
+/** Stored as Petrol (the column's check), shown as Gas, the same as the Add Vehicle form. */
+const FUEL_TYPES = [
+  { value: "Petrol", label: "Gas" },
+  { value: "Diesel", label: "Diesel" },
+  { value: "Hybrid", label: "Hybrid" },
+  { value: "Electric", label: "Electric" },
+];
 
 const CATEGORIES = [
   { value: "economy", label: "Economy" },
@@ -208,7 +214,7 @@ export function VehicleTab({
               disabled={readOnly}
             />
           </Field>
-          <Field label="Colour">
+          <Field label="Color" error={fieldErrors.colour}>
             <TextInput
               value={vehicle.colour}
               onChange={(v) => patch({ colour: v })}
@@ -247,7 +253,7 @@ export function VehicleTab({
             </Field>
           </div>
           <div className="max-sm:col-span-2">
-            <Field label="VIN" hint="Never shown to a customer.">
+            <Field label="VIN" hint="Not shown on the booking site." error={fieldErrors.vin}>
               <TextInput
                 value={vehicle.vin}
                 onChange={(v) => patch({ vin: v })}

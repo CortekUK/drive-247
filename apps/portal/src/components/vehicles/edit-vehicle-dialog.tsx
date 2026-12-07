@@ -166,7 +166,7 @@ export const EditVehicleDialog = ({ vehicle, open, onOpenChange }: EditVehicleDi
     } catch (error: any) {
       let errorMessage = "Failed to update vehicle. Please try again.";
 
-      if (error?.code === '23505' && error?.details?.includes('vehicles_reg_key')) {
+      if (error?.code === '23505' && `${error?.message ?? ''} ${error?.details ?? ''}`.includes('vehicles_reg_key')) {
         errorMessage = `A vehicle with registration '${data.reg}' already exists. Please use a different registration number.`;
       } else if (error?.message) {
         errorMessage = error.message;

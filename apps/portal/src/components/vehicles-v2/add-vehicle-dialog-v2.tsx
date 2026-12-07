@@ -75,6 +75,7 @@ import {
   AddVehicleUpkeepArt,
 } from "@/components/illustrations-v2/scenes/add-vehicle";
 import { VehiclePhotosPickerV2 } from "@/components/vehicles-v2/vehicle-photos-picker-v2";
+import { looksLikeImage } from "@/components/vehicles-v2/kit";
 import { BonzahDateField } from "@/app/(dashboard)/integrations/_panels/bonzah-date-field";
 import { DevAutofillButton } from "@/components/dev/dev-autofill-button";
 import { randomVehicle, sampleCarPhotos, samplePhoto } from "@/lib/dev-autofill";
@@ -377,6 +378,18 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
     if (!ok) return;
     // trigger() can't see this rule yet: the rates are still empty on this
     // screen, and zod skips the cross-field checks until they are filled.
+    // Same for the hire lengths: refuse leaving this screen with all three off.
+    if (STEPS[step].fields.includes("available_daily")) {
+      const v = form.getValues();
+      if (v.available_daily === false && v.available_weekly === false && v.available_monthly === false) {
+        form.setError("available_daily", {
+          type: "custom",
+          message: "Switch on at least one of day, week or month, or the car can't be booked",
+        });
+        return;
+      }
+      form.clearErrors("available_daily");
+    }
     if (STEPS[step].fields.includes("purchase_price")) {
       const issue = acquisitionCostIssue(form.getValues());
       if (issue) {
@@ -387,11 +400,13 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
   };
 
-  const addPhotos = (files: FileList | null) => {
+  const addPhotos = async (files: FileList | null) => {
     if (!files) return;
     const picked: { file: File; url: string }[] = [];
     for (const f of Array.from(files)) {
-      if (!f.type.startsWith("image/")) {
+      // The browser's type comes from the file NAME, so a text file renamed
+      // .jpg passed and was stored as a broken photo. Read the first bytes.
+      if (!f.type.startsWith("image/") || !(await looksLikeImage(f))) {
         setPhotoError(`${f.name} isn't an image.`);
         continue;
       }
@@ -418,7 +433,7 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
         const reg = data.reg.toUpperCase().trim();
         const vehicleData: Record<string, unknown> = {
           reg,
-          vin: data.vin || null,
+          vin: data.vin ? data.vin.toUpperCase() : null,
           make: data.make,
           model: data.model,
           year: data.year,
@@ -546,7 +561,7 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
         const dup = `${error?.message ?? ""} ${error?.details ?? ""}`;
         const message =
           error?.code === "23505" && dup.includes("vehicles_reg_key")
-            ? `A vehicle with plate '${data.reg}' already exists. If you're re-adding it, the original may still be in your fleet — check your vehicles list, or delete the old one first.`
+            ? `You already have a vehicle with plate '${data.reg}'. It's in your vehicles list.`
             : error?.code === "23505"
               ? "This plate is already in use. Check it and try again."
               : error?.message || "Couldn't add the vehicle. Please try again.";
@@ -764,7 +779,7 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
 
               {step === 5 && (
                 <>
-                  <Cell label="Book by the day">
+                  <Cell label="Book by the day" error={err("available_daily")}>
                     <ToggleTile label="Book by the day" checked={v.available_daily !== false} onChange={(x) => set("available_daily", x)} />
                   </Cell>
                   <Cell label="Book by the week">

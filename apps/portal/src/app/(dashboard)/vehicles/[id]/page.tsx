@@ -2250,8 +2250,10 @@ function VehicleDetail() {
                   // NOT cascaded — the vehicle genuinely cannot be deleted.
                   const raw = String(error?.message ?? '');
                   const isPayoutBlock = raw.includes('owner_payout_lines');
+                  // The database refuses a car with bookings, in its own plain words.
+                  const hasBookings = raw.includes("can't be deleted");
                   toast({
-                    title: isPayoutBlock ? "This vehicle can't be deleted" : "Error",
+                    title: isPayoutBlock || hasBookings ? "This vehicle can't be deleted" : "Error",
                     description: isPayoutBlock
                       ? "It appears on one or more owner payouts, and deleting it would erase that payout history. Use Dispose instead to retire it from your fleet — it will stay off your booking site while the records remain intact."
                       : raw || "Something went wrong deleting this vehicle.",

@@ -55,6 +55,7 @@ import { overlapsLikeTrigger } from '@nw/lib/vehicles/availability-time';
 import type { PostgrestError } from "@supabase/supabase-js";
 
 import { supabase } from "@nw/integrations/supabase/client";
+import { VEHICLE_BOOKABLE_COLUMNS, isVehicleBookable } from "@/lib/vehicle-bookable";
 import { todayDateString } from "@nw/lib/domain";
 import type { PricingTier } from "@nw/lib/domain";
 
@@ -342,14 +343,18 @@ export async function createBooking(
   //
   // NEVER `select('*')` on vehicles — that ships lockbox_code, purchase_price
   // and security_notes to anyone holding the anon key.
+  // Same rule as the fleet list (@/lib/vehicle-bookable): not paused, not
+  // retired, and Available or Rented. No row means retired or gone.
   const pausedRow = await supabase
     .from("vehicles")
-    .select("id, is_paused")
+    .select(`id, ${VEHICLE_BOOKABLE_COLUMNS}`)
     .eq("id", vehicleId)
     .maybeSingle();
 
   if (pausedRow.error) return writeFailed("vehicle check", describe(pausedRow.error));
-  if (pausedRow.data?.is_paused === true) return paused("vehicles.is_paused is true");
+  if (!isVehicleBookable(pausedRow.data)) {
+    return paused(`vehicle not bookable: ${pausedRow.data ? `paused=${pausedRow.data.is_paused} disposed=${pausedRow.data.is_disposed} status=${pausedRow.data.status}` : "no row"}`);
+  }
 
   /* ── 3. The rental row we WOULD write ──────────────────────────────────── */
 

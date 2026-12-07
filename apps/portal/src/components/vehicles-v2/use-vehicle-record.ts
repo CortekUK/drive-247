@@ -33,6 +33,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useToast } from "@/hooks/use-toast";
+import { looksLikeImage } from "./kit";
 
 /** How long to wait after the last keystroke before writing. */
 const WRITE_DEBOUNCE_MS = 700;
@@ -177,6 +178,13 @@ export function vehicleFieldError(field: string, value: unknown): string | null 
         ? null
         : `Year must be between 1900 and ${max}, so this wasn't saved.`;
     }
+    case "vin":
+      // Blank is fine (it can wait); otherwise a modern VIN is 17 letters and digits, never I, O or Q.
+      return !text || /^[A-HJ-NPR-Z0-9]{17}$/i.test(String(text))
+        ? null
+        : "A VIN is 17 letters and digits (no I, O or Q), so this wasn't saved.";
+    case "colour":
+      return text ? null : "Color is required, so this wasn't saved.";
     default:
       return null;
   }
@@ -186,7 +194,8 @@ export function vehicleFieldError(field: string, value: unknown): string | null 
 export function cleanForSave(field: string, value: unknown): unknown {
   if (typeof value !== "string") return value;
   if (field === "reg") return value.trim().toUpperCase();
-  if (field === "make" || field === "model" || field === "colour") return value.trim();
+  if (field === "make" || field === "model" || field === "colour" || field === "garaging_state") return value.trim();
+  if (field === "vin") return value.trim().toUpperCase() || null;
   return value;
 }
 
@@ -291,7 +300,7 @@ export function useVehicleRecord(id: string) {
       toast({
         title: "That change didn't save",
         description: takenPlate
-          ? `The plate ${String(fields.reg)} is already used by another car. It's back to ${oldPlate}.`
+          ? `You already have a car with plate ${String(fields.reg)}. It's back to ${oldPlate}.`
           : error.message,
         variant: "destructive",
       });
@@ -323,6 +332,10 @@ export function useVehicleRecord(id: string) {
     queryClient.invalidateQueries({ queryKey: ["vehicles"] });
     queryClient.invalidateQueries({ queryKey: ["vehicles-list"] });
     queryClient.invalidateQueries({ queryKey: ["vehicle", id] });
+    // A change to the price, the finance or the acquisition type rewrites the
+    // car's ledger in the same transaction (vehicle_acquisition_trigger), and
+    // the Money totals and the side card read that ledger under this key.
+    queryClient.invalidateQueries({ queryKey: ["vehicle-v2-pl", tenant.id, id] });
   }, [tenant?.id, id, toast, queryClient, backToSaved]);
 
   /** Write everything queued, after any write already running. */
@@ -484,11 +497,13 @@ export function useVehiclePhotos(vehicleId: string) {
       const start = photos.length;
 
       for (const [i, file] of files.entries()) {
-        if (!accepted.includes(file.type)) {
+        // The type is guessed from the name, so a renamed text file passed; read its first bytes too.
+        if (!accepted.includes(file.type) || !(await looksLikeImage(file))) {
           throw new Error(`${file.name} is not a JPG, PNG or WebP.`);
         }
-        if (file.size > 10 * 1024 * 1024) {
-          throw new Error(`${file.name} is over 10MB.`);
+        // The same limit as the Add Vehicle form.
+        if (file.size > 5 * 1024 * 1024) {
+          throw new Error(`${file.name} is over 5MB.`);
         }
         // Flat object names at the bucket root, exactly as v1's gallery writes
         // them. The delete path below (and v1's) recovers the object name from
@@ -630,6 +645,8 @@ export function useVehicleRentals(vehicleId: string) {
 
 export interface VehiclePL {
   revenue: number;
+  /** Revenue without the sale of the car: what it earned while on the fleet. */
+  earned: number;
   costs: number;
   net: number;
   byCategory: { side: string; category: string; amount: number }[];
@@ -649,7 +666,7 @@ export function useVehiclePL(vehicleId: string) {
   const { data, isLoading } = useQuery({
     queryKey: ["vehicle-v2-pl", tenant?.id, vehicleId],
     queryFn: async (): Promise<VehiclePL> => {
-      const empty: VehiclePL = { revenue: 0, costs: 0, net: 0, byCategory: [] };
+      const empty: VehiclePL = { revenue: 0, earned: 0, costs: 0, net: 0, byCategory: [] };
       if (!tenant?.id) return empty;
       const { data, error } = await supabase
         .from("pnl_entries")
@@ -661,10 +678,14 @@ export function useVehiclePL(vehicleId: string) {
       const rows = (data as unknown as { side: string; category: string; amount: number }[]) ?? [];
       const bucket = new Map<string, { side: string; category: string; amount: number }>();
       let revenue = 0;
+      let earned = 0;
       let costs = 0;
       for (const r of rows) {
         const amount = Number(r.amount) || 0;
-        if (r.side === "Revenue") revenue += amount;
+        if (r.side === "Revenue") {
+          revenue += amount;
+          if (r.category !== "Disposal") earned += amount;
+        }
         else costs += amount;
         const k = `${r.side}:${r.category}`;
         const existing = bucket.get(k);
@@ -673,6 +694,7 @@ export function useVehiclePL(vehicleId: string) {
       }
       return {
         revenue,
+        earned,
         costs,
         net: revenue - costs,
         byCategory: [...bucket.values()].sort((a, b) => b.amount - a.amount),
@@ -681,7 +703,7 @@ export function useVehiclePL(vehicleId: string) {
     enabled: !!tenant?.id && !!vehicleId,
   });
 
-  return { pl: data ?? { revenue: 0, costs: 0, net: 0, byCategory: [] }, isLoading };
+  return { pl: data ?? { revenue: 0, earned: 0, costs: 0, net: 0, byCategory: [] }, isLoading };
 }
 
 /* ══════════════════════════════════════════════════════════════════════════

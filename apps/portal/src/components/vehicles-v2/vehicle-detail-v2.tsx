@@ -784,7 +784,7 @@ export function VehicleDetailV2({ vehicleId }: { vehicleId: string }) {
       },
       {
         label: "Brought in",
-        value: cur(pl.revenue),
+        value: cur(pl.earned),
         hint: `${rentals.length} rental${rentals.length === 1 ? "" : "s"}`,
       },
       {
@@ -1064,14 +1064,14 @@ export function VehicleDetailV2({ vehicleId }: { vehicleId: string }) {
                 // refresh them so retiring (or undoing it) shows at once.
                 disposeVehicle(input)
                   .then(() => {
-                    for (const key of ["dashboard-kpis", "busy-days"]) void queryClient.invalidateQueries({ queryKey: [key] });
+                    for (const key of ["dashboard-kpis", "busy-days", "vehicle-v2", "vehicle-v2-pl"]) void queryClient.invalidateQueries({ queryKey: [key] });
                   })
                   .catch(() => {});
               }}
               onUndoDispose={() => {
                 undoDisposal()
                   .then(() => {
-                    for (const key of ["dashboard-kpis", "busy-days"]) void queryClient.invalidateQueries({ queryKey: [key] });
+                    for (const key of ["dashboard-kpis", "busy-days", "vehicle-v2", "vehicle-v2-pl"]) void queryClient.invalidateQueries({ queryKey: [key] });
                   })
                   .catch(() => {});
               }}
