@@ -35,6 +35,7 @@ import { readSignupMeta, writeSignupMeta } from "../_shared/signup-state.ts";
 import { metaTestCode, sendStartTrialLater } from "../_shared/meta-conversions.ts";
 import { captureServer } from "../_shared/posthog-server.ts";
 import { cardSourceOf } from "../_shared/card-skip.ts";
+import { sendPrepaidCardEmail } from "../_shared/prepaid-card-email.ts";
 
 const LOG = "[platform-card]";
 const EXPAND = ["pending_setup_intent", "default_payment_method"];
@@ -258,6 +259,37 @@ Deno.serve(async (req) => {
           }
         } catch (e) {
           console.error(`${LOG} tracking after the card (non-fatal):`, e);
+        }
+      }
+
+      // Neema, 7 Dec: a prepaid card gets an email (the portal shows a bar too).
+      if (card?.funding === "prepaid") {
+        let to: string | null = user.email ?? null;
+        let firstName: string | null = null;
+        let portalUrl = `https://${tenant.slug}.portal.drive-247.com`;
+        if (ownerId) {
+          try {
+            const { data: owner } = await supabase.auth.admin.getUserById(ownerId);
+            const m = readSignupMeta(owner?.user);
+            if (m?.email) to = m.email;
+            if (m?.fullName) firstName = m.fullName.split(/\s+/)[0] || null;
+            if (m?.portalUrl) portalUrl = m.portalUrl;
+          } catch (e) {
+            console.error(`${LOG} prepaid email: owner lookup (non-fatal):`, e);
+          }
+        }
+        const endIso = sub.status === "trialing" ? trialEndIso(sub) : null;
+        const endText = endIso ? new Date(endIso).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : null;
+        if (to) {
+          await sendPrepaidCardEmail({
+            to,
+            firstName,
+            portalUrl,
+            trialEndText: endText,
+            tenantId,
+            last4: card.last4 ?? null,
+            source: "platform-card",
+          });
         }
       }
 
