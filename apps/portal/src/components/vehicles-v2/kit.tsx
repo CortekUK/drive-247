@@ -545,6 +545,7 @@ export function NumberInput({
   min = 0,
   max = 9_999_999,
   integer = false,
+  onProblem,
 }: {
   value: number | null | undefined;
   onChange: (n: number) => void;
@@ -558,9 +559,15 @@ export function NumberInput({
   integer?: boolean;
   /** The highest value accepted. Above it the database overflows, or it is a typo. */
   max?: number;
+  /** Told whenever a refusal shows or clears, so a form can hold its submit button while one is on screen. */
+  onProblem?: (problem: string | null) => void;
 }) {
   const [raw, setRaw] = useState(value == null ? "" : String(value));
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblemState] = useState<string | null>(null);
+  const setProblem = (p: string | null) => {
+    setProblemState(p);
+    onProblem?.(p);
+  };
   const focused = useRef(false);
   /** The saved value when typing began: a refused keystroke puts it back. */
   const atFocus = useRef<number | null | undefined>(value);

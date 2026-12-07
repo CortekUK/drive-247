@@ -220,3 +220,28 @@ On hamza-qa-three-cars.portal.ray2.drive-247.com and hamza-qa-three-cars.ray2.dr
 - Viewer on ray2 (real sign-in): no Add Vehicle button; no editable field on any of the nine car
   sections; Money has no Retire section; typing a new daily rate and clicking "Weekly hire" changed
   nothing in the database. The test viewer is blocked from signing in; test car removed.
+
+### Sixth pass, ray2 (7 Dec, night)
+
+- Add-car form: money now refuses more than 2 decimals ("Use at most 2 decimal places") on the
+  rates, purchase price, contract total, pre-authorization and excess mileage rate. 1000.555 and
+  10.001 refused; 1000.56, 19.99, 1234.5 accepted. Fixes the 1000.555 finding above.
+- Lease/Finance on QAV 303: Purchase shows the $25,000 cost. Lease with no contract figures shows $0
+  (by design: a lease costs its contract). $2,000 upfront + $500 x 24 months shows $14,000 and the
+  hint "$14,000 over the contract · $2,000 paid so far (0 of 24 months)". Back to Purchase: $25,000,
+  hint gone.
+- Retire form: a future date is refused ("That day hasn't come yet..."); an upcoming booking and a
+  car out on hire each block Retire with their own message. Found and fixed: typing -500 in Sale
+  proceeds showed the refusal but kept $0, and Retire went ahead with a $0 sale. The Retire button
+  now stays off while that refusal shows (to recheck on ray2 after this push).
+- Deleting a car that has a booking, as the head admin: refused with "This car has 1 booking(s), so
+  it can't be deleted. Retire it instead: its bookings keep their car." (No Delete button on the new
+  car page.)
+- Real sign-ins on ray2: manager with Vehicles = editor sees Add Vehicle, edits, and a daily-rate
+  change saved; manager with Vehicles = viewer sees no Add Vehicle, no editable field, no Retire, and
+  the database refuses a real change ("You can view this car but not change it..."); ops sees Add
+  Vehicle, every field editable, and Retire. Test logins removed afterwards.
+- Seen while testing: the first-rental tour forces new staff back to the dashboard and re-syncs
+  itself as "required" after being dismissed in the browser.
+- Still open: renters can read a car's cost columns (needs a staging migration; not applied); the
+  Book press on a car that went out of service mid-booking; phone width.

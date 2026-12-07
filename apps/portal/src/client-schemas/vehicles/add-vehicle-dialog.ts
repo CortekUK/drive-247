@@ -26,6 +26,10 @@ export function acquisitionCostIssue(data: {
   return null;
 }
 
+// Money is whole cents: a figure like 1000.555 is refused, not quietly rounded.
+const cents = (v: number) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6;
+const CENTS_MSG = "Use at most 2 decimal places";
+
 export const addVehicleDialogSchema = z.object({
   // Trimmed first: a plate or name of only spaces is empty, not filled in.
   reg: z.string().trim().min(1, "Registration number is required"),
@@ -40,16 +44,16 @@ export const addVehicleDialogSchema = z.object({
   year: z.number({ required_error: "Year is required", invalid_type_error: "Year must be a number" }).min(1900, "Year must be after 1900").max(new Date().getFullYear() + 1, "Year cannot be in the future"),
   colour: z.string().trim().min(1, "Color is required"),
   fuel_type: z.enum(['Petrol', 'Diesel', 'Hybrid', 'Electric']),
-  purchase_price: z.union([z.number().min(0, "Price can't be negative").max(10_000_000, "Price is over $10,000,000. Check the figure."), z.undefined(), z.null()]).optional(),
-  contract_total: z.union([z.number().min(0, "Contract total must be positive"), z.undefined(), z.null()]).optional(),
-  daily_rent: z.number({ required_error: "Daily rent is required", invalid_type_error: "Daily rent must be a number" }).min(0, "Daily rent can't be negative").max(100_000, "Daily rent is over $100,000. Check the figure."),
-  weekly_rent: z.number({ required_error: "Weekly rent is required", invalid_type_error: "Weekly rent must be a number" }).min(0, "Weekly rent can't be negative").max(100_000, "Weekly rent is over $100,000. Check the figure."),
-  monthly_rent: z.number({ required_error: "Monthly rent is required", invalid_type_error: "Monthly rent must be a number" }).min(0, "Monthly rent can't be negative").max(1_000_000, "Monthly rent is over $1,000,000. Check the figure."),
-  security_deposit: z.union([z.number().min(0, "Pre-authorization amount must be positive"), z.undefined(), z.null()]).optional(),
+  purchase_price: z.union([z.number().min(0, "Price can't be negative").max(10_000_000, "Price is over $10,000,000. Check the figure.").refine(cents, CENTS_MSG), z.undefined(), z.null()]).optional(),
+  contract_total: z.union([z.number().min(0, "Contract total must be positive").refine(cents, CENTS_MSG), z.undefined(), z.null()]).optional(),
+  daily_rent: z.number({ required_error: "Daily rent is required", invalid_type_error: "Daily rent must be a number" }).min(0, "Daily rent can't be negative").max(100_000, "Daily rent is over $100,000. Check the figure.").refine(cents, CENTS_MSG),
+  weekly_rent: z.number({ required_error: "Weekly rent is required", invalid_type_error: "Weekly rent must be a number" }).min(0, "Weekly rent can't be negative").max(100_000, "Weekly rent is over $100,000. Check the figure.").refine(cents, CENTS_MSG),
+  monthly_rent: z.number({ required_error: "Monthly rent is required", invalid_type_error: "Monthly rent must be a number" }).min(0, "Monthly rent can't be negative").max(1_000_000, "Monthly rent is over $1,000,000. Check the figure.").refine(cents, CENTS_MSG),
+  security_deposit: z.union([z.number().min(0, "Pre-authorization amount must be positive").refine(cents, CENTS_MSG), z.undefined(), z.null()]).optional(),
   daily_mileage: z.union([z.number().int().min(1, "Mileage must be at least 1"), z.undefined(), z.null()]).optional(),
   weekly_mileage: z.union([z.number().int().min(1, "Mileage must be at least 1"), z.undefined(), z.null()]).optional(),
   monthly_mileage: z.union([z.number().int().min(1, "Mileage must be at least 1"), z.undefined(), z.null()]).optional(),
-  excess_mileage_rate: z.union([z.number().min(0.01, "Rate must be at least 0.01"), z.undefined(), z.null()]).optional(),
+  excess_mileage_rate: z.union([z.number().min(0.01, "Rate must be at least 0.01").refine(cents, CENTS_MSG), z.undefined(), z.null()]).optional(),
   // Acquisition date: cannot be in the future (you can't acquire a vehicle you don't have yet)
   acquisition_date: z.date().refine(
     (date) => startOfDay(date) <= getToday(),

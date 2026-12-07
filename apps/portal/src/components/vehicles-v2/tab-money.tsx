@@ -385,6 +385,8 @@ function RetirementSection({
    *  should not sit open on a car that is still earning. */
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ date: todayISO(), buyer: "", proceeds: 0, notes: "" });
+  /** A refused sale price ("-500") left the old $0 in place and Retire went ahead at $0. */
+  const [proceedsIssue, setProceedsIssue] = useState<string | null>(null);
 
   // What the car cost, the same way the ledger books it: a finance or lease
   // contract costs its whole contract, anything else its purchase price.
@@ -503,6 +505,7 @@ function RetirementSection({
             onChange={(n) => setDraft((d) => ({ ...d, proceeds: n }))}
             prefix={fmt.currencySymbol}
             placeholder="0"
+            onProblem={setProceedsIssue}
           />
         </Field>
         <Field label="Buyer">
@@ -525,7 +528,7 @@ function RetirementSection({
       <div className="mt-5 flex gap-2">
         <ActionButton
           variant="outline"
-          disabled={hasOpenRental || isDisposing || !draft.date || !!dateIssue}
+          disabled={hasOpenRental || isDisposing || !draft.date || !!dateIssue || !!proceedsIssue}
           onClick={() =>
             onDispose({
               disposal_date: draft.date,
