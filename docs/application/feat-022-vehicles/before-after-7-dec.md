@@ -245,3 +245,18 @@ On hamza-qa-three-cars.portal.ray2.drive-247.com and hamza-qa-three-cars.ray2.dr
   itself as "required" after being dismissed in the browser.
 - Still open: renters can read a car's cost columns (needs a staging migration; not applied); the
   Book press on a car that went out of service mid-booking; phone width.
+
+### Last checks, ray2 (7 Dec, night), after dfa3d728 deployed
+
+- Book press on a car that went out of service mid-booking: as a guest renter on the ray2 booking
+  site, filled every step for QAV 303, then set the car to In Service and pressed "Continue to
+  payment, $60.00". The page showed "This vehicle is not bookable right now. Please choose another
+  from the fleet." No rental was saved. Small note: the renter's customer record is saved before this
+  check runs, so a refused booking still leaves a customer row (test row removed).
+- Retire fix live: typing -500 in Sale proceeds shows "Can't be less than 0, so this wasn't saved."
+  and the Retire button is off; typing 18000 turns it back on.
+- Phone width (375 px, built-in browser): booking site fleet page, car card and all four booking
+  steps; portal vehicles list, car Money page and the Retire form. Nothing wider than the screen, no
+  sideways scroll.
+- Still open: renters can read a car's cost columns (needs a staging migration; the group must be
+  told first).
