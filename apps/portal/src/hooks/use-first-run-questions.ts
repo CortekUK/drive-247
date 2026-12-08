@@ -99,6 +99,29 @@ function toQuestion(row: QuestionRow): FirstRunQuestion | null {
   return { ...base, kind, options };
 }
 
+/** The signup's own answers, as my_signup_answers() returns them. */
+interface SignupAnswers {
+  heard_about?: string | null;
+  city_state?: string | null;
+}
+
+/**
+ * Drops a question the signup already asked, so a new operator is not asked
+ * twice (QA, 8 Dec 2026). Keyed on the question ids in lib/first-run-questions.ts.
+ */
+export function withoutAnsweredAtSignup(
+  questions: readonly FirstRunQuestion[],
+  known: SignupAnswers,
+): readonly FirstRunQuestion[] {
+  const skip = new Set<string>();
+  if (isNonEmptyString(known.heard_about)) skip.add('referral_source');
+  if (isNonEmptyString(known.city_state)) skip.add('primary_location');
+  if (skip.size === 0) return questions;
+  const left = questions.filter((q) => !skip.has(q.id));
+  // Never leave the wizard with nothing to show.
+  return left.length > 0 ? left : questions;
+}
+
 export interface FirstRunQuestionsState {
   questions: readonly FirstRunQuestion[];
   /** True while the first read is in flight. The wizard waits rather than
@@ -171,8 +194,24 @@ export function useFirstRunQuestions(): FirstRunQuestionsState {
     retry: false,
   });
 
+  // What the signup already asked. Read through my_signup_answers() (the table
+  // itself is closed to the portal). Any failure, including the function not
+  // existing yet, means "nothing known": every question is asked, as before.
+  const { data: known } = useQuery({
+    queryKey: ['my-signup-answers', tenant?.id],
+    enabled: !!tenant,
+    queryFn: async (): Promise<SignupAnswers> => {
+      const { data: rows, error } = await (supabase as any).rpc('my_signup_answers');
+      if (error || !Array.isArray(rows) || rows.length === 0) return {};
+      return rows[0] as SignupAnswers;
+    },
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  const all = data ?? FIRST_RUN_QUESTIONS;
   return {
-    questions: data ?? FIRST_RUN_QUESTIONS,
+    questions: withoutAnsweredAtSignup(all, known ?? {}),
     /**
      * `&& isCanary` is belt and braces, and it is here because the honest
      * answer depends on a library version.
