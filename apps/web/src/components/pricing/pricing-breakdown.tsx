@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useOptionalOnboarding } from "@/components/onboarding/onboarding-provider";
+import { useOptionalOnboarding } from "@/components/onboarding/onboarding-context";
 import { formatPlanPriceUsd, type SignupPlan, type SignupPlanId } from "@/lib/plans";
 import type { EnterpriseCard as EnterpriseCardData } from "@/lib/enterprise-card-server";
 import { discountedPrice, type PromoOffer } from "@/lib/promo-offer";

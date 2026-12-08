@@ -35,6 +35,8 @@ import {
 import { handoffLink } from "@/lib/open-in-browser";
 import { readFbclid, readMetaSignals, readUtm, rememberUtm, trackRegistration, trackStartTrial, trackTrialNoCard } from "@/lib/meta-tracking";
 import { trackTikTokRegistration, trackTikTokStartTrial } from "@/lib/tiktok-tracking";
+import { trackGoogleTrialStarted } from "@/lib/google-ads";
+import { readSignupSource } from "@/lib/signup-source";
 import { rememberSignupEmail } from "@/lib/signup-device";
 import { oauthProvidersInBrowser } from "@/lib/apple-sign-in";
 import { cardSkipEnabledInBrowser, isCardSkipRequested, markCardSkipRequested } from "@/lib/card-skip";
@@ -114,6 +116,7 @@ import {
   readPendingVerify,
   writePendingVerify,
 } from "./pending-verify";
+import { OnboardingContext, useOptionalOnboarding } from "./onboarding-context";
 import { OnboardingScreen } from "./onboarding-screen";
 import { consumeFreshStart, FRESH_START_PARAM } from "./fresh-start";
 
@@ -346,8 +349,9 @@ function reducer(state: OnboardingState, action: Action): OnboardingState {
 // Contexts
 // ---------------------------------------------------------------------------
 
-/** Exported only for the dev build-screen replay (dev/build-screen-replay.tsx). */
-export const OnboardingContext = createContext<OnboardingContextValue | null>(null);
+// The context itself lives in onboarding-context.ts, so the plan cards can read it without
+// importing this whole file (and, through the payment step, Stripe.js). Re-exported here unchanged.
+export { OnboardingContext, useOptionalOnboarding };
 /** Exported only for the dev build-screen replay. */
 export const INITIAL_ONBOARDING_STATE = (): OnboardingState => INITIAL_STATE;
 
@@ -483,22 +487,7 @@ export function useOnboarding(): OnboardingContextValue {
   return ctx;
 }
 
-/**
- * The same context, but `null` outside a provider instead of a throw.
- *
- * For the one legitimate caller of a signup component that is NOT driving the
- * live signup: `<PlanCard>` rendered with its own `onSelect`, where mounting the
- * provider would be wrong — it owns the dialog, the provisioning overlay and a
- * passive session probe, none of which belong on a surface that deliberately
- * creates nothing.
- *
- * `useOnboarding` stays the default and stays loud, so a card that genuinely
- * meant to open the dialog still fails at the first render rather than turning
- * into a button that silently does nothing.
- */
-export function useOptionalOnboarding(): OnboardingContextValue | null {
-  return useContext(OnboardingContext);
-}
+// `useOptionalOnboarding` (null outside a provider) is in onboarding-context.ts, re-exported above.
 
 export function useOnboardingShell(): OnboardingShellValue {
   return useContext(OnboardingShellContext);
@@ -712,6 +701,8 @@ async function reportStartTrial(res: ProvisionResponse): Promise<void> {
         // server from before this change), so the pixel does not either.
         if (res.startTrialEventId) {
           trackStartTrial({ eventId: res.startTrialEventId, userId: user.id, email: user.email ?? "" });
+          // Google Ads "Trial started" (Turo alternative brief): the same moment and id as Meta's.
+          trackGoogleTrialStarted({ eventId: res.startTrialEventId });
         }
       }
     } catch {
@@ -734,6 +725,7 @@ async function reportStartTrial(res: ProvisionResponse): Promise<void> {
       userId: user.id,
       email: user.email ?? "",
     });
+    trackGoogleTrialStarted({ eventId: res.startTrialEventId ?? `${user.id}_trial` });
     captureSignup("signup_trial_started", {
       tenant_slug: res.slug,
       // Neema, 6 Dec: the mix of prepaid / debit / credit cards at signup.
@@ -3390,6 +3382,8 @@ export function OnboardingProvider({
         // Go-live checks item 6: where the visitor came from, when known.
         ...(readUtm() ?? {}),
         ...(readFbclid() ? { fbclid: readFbclid() } : {}),
+        // The page tag (src=turo-alt) and the Google click id, when known.
+        ...readSignupSource(),
         device: phone ? "phone" : "desktop",
       });
       captureStepCompleted(5, { skipped: true });

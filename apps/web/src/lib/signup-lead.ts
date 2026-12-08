@@ -15,6 +15,7 @@
 
 import type { FleetSize } from "@/lib/fleet-size";
 import { readUtm } from "@/lib/meta-tracking";
+import { readSignupSource } from "@/lib/signup-source";
 import { readReferralCodeFromDocument } from "@/lib/referral-cookie";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 
@@ -176,7 +177,10 @@ export async function saveLead(
     }
   }
   const promoCode = readReferralCodeFromDocument();
-  const utm = readUtm();
+  // The page tag (src=turo-alt) and the Google click id ride with the utm_* tags; the server keeps them
+  // on the lead next to the utm values (signup-lead cleanUtm).
+  const tags = { ...(readUtm() ?? {}), ...readSignupSource() };
+  const utm = Object.keys(tags).length > 0 ? tags : undefined;
   const res = await call(
     {
       action: "save",

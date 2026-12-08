@@ -2,7 +2,7 @@
 
 
 import { Button } from "@/components/ui/button";
-import { useOptionalOnboarding } from "@/components/onboarding/onboarding-provider";
+import { useOptionalOnboarding } from "@/components/onboarding/onboarding-context";
 import {
   formatPlanPriceUsd,
   type SignupPlan,

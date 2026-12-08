@@ -43,7 +43,11 @@ const LEGAL = [
   { label: "Security", href: "/security" },
 ];
 
-export function Footer() {
+/**
+ * `note` is one extra line in the bottom row, for a page that needs a statement in its footer
+ * (the Turo alternative page: "Drive247 is not affiliated with Turo.").
+ */
+export function Footer({ note }: { note?: string } = {}) {
   return (
     <footer className="ft overflow-hidden">
       <FooterWater />
@@ -84,7 +88,10 @@ export function Footer() {
         </div>
 
         <div className="ft-muted mt-16 flex flex-wrap items-center justify-between gap-4 text-sm sm:mt-24">
-          <p>&copy; {new Date().getFullYear()} Drive247. All rights reserved.</p>
+          <p>
+            &copy; {new Date().getFullYear()} Drive247. All rights reserved.
+            {note && <span className="block sm:ml-2 sm:inline">{note}</span>}
+          </p>
           <p className="ft-legal">
             {LEGAL.map((link, i) => (
               <span key={link.href}>
