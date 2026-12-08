@@ -136,7 +136,7 @@ function FirstRentalTourLayer({ suppressed }: { suppressed: boolean }) {
         {blocker}
         <TransitPill
           label={tour.steps[tour.index]?.label}
-          onSkip={tour.required ? undefined : tour.end}
+          onSkip={tour.end}
           yieldsToSystem={tour.yieldsToSystem}
         />
       </>,
@@ -602,7 +602,7 @@ function TourLayer({
 }: {
   /** A tab tour topic: its name above the title, and "2 of 6" in the footer. */
   topic?: { tourLabel: string; topicTitle: string } | null;
-  /** A required run: no close button, and Esc does nothing. */
+  /** A required run: the page behind takes no clicks. It can still be closed (X or Esc). */
   required?: boolean;
   /** Tells the veil what to leave clear (null: nothing, the card is centred). */
   onSpot?: (spot: Rect[] | null) => void;
@@ -755,7 +755,9 @@ function TourLayer({
         // A step that closes a dialog sends its own Escape; that one is not the operator's.
         if ((e as KeyboardEvent & { __tour?: boolean }).__tour) return;
         e.preventDefault();
-        if (!required) onEnd();
+        // Every run, the required one too: on a phone the card covers the whole
+        // screen, so a run with no way out traps the operator (QA, 8 Dec 2026).
+        onEnd();
       } else if (e.key === 'ArrowRight') {
         onNext();
       } else if (e.key === 'ArrowLeft') {
@@ -907,7 +909,7 @@ function TourLayer({
                   {step.title}
                 </h2>
               </div>
-              {!required && (
+              {(
                 <button
                   type="button"
                   onClick={onEnd}
