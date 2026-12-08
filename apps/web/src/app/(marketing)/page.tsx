@@ -25,7 +25,8 @@ import { connection } from "next/server";
 import { headers } from "next/headers";
 import { BlackFridayBanner } from "@/components/sections/black-friday-banner";
 import { RememberReferralCode } from "@/components/sections/remember-referral-code";
-import { fetchCurrentOffer, isProductionHost, parseOfferNow } from "@/lib/campaign";
+import { isProductionHost, parseOfferNow } from "@/lib/campaign";
+import { fetchCampaignOffer } from "@/lib/campaign-offer-server";
 
 import { YourSite } from "@/components/sections/your-site";
 import { DemoIntro } from "@/components/sections/demo-intro";
@@ -92,25 +93,10 @@ export default async function Home({
   // (or the old `?bf_now=`) fakes the clock on staging and locally only.
   const host = (await headers()).get("host");
   const testNow = isProductionHost(host) ? null : parseOfferNow(params.offer_now ?? params.bf_now);
-  const current = await fetchCurrentOffer(testNow);
-  const campaign = current.campaign;
+  // The campaign and its offer (lib/campaign-offer-server.ts, shared with /turo-alternative).
+  const { campaign, offer: campaignOffer } = await fetchCampaignOffer(testNow);
   const blackFriday = !!campaign;
-  const campaignOffer = campaign ? campaign.offer ?? (await lookupPromoOffer(campaign.code)) : null;
-  // The cards' small print ("New accounts only. Ends 31 Dec, 11:59pm ET.") needs the campaign's end.
-  const offer = campaign
-    ? campaignOffer && {
-        ...campaignOffer,
-        campaign: {
-          name: campaign.name,
-          headline: campaign.headline,
-          finePrint: campaign.finePrint,
-          bannerText: campaign.bannerText,
-          endsAt: campaign.endsAt,
-        },
-      }
-    : ref
-      ? await lookupPromoOffer(ref)
-      : null;
+  const offer = campaign ? campaignOffer : ref ? await lookupPromoOffer(ref) : null;
 
   const [catalogue, testimonials, enterprise, operators, cardSkip] = await Promise.all([
     fetchSignupPlans(),

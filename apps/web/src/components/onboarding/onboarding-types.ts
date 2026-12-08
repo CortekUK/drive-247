@@ -130,7 +130,9 @@ export const SIGNUP_ERROR_COPY: Record<SignupErrorCode, string> = {
   EMAIL_IN_SIGNUP:
     // feat-001: since the 3-step signup, most people here never chose a
     // password (that happens in the portal), so say how to get in without one.
-    "You already started signing up with this email. Enter your password, or if you haven't chosen one yet, tap \"Forgot password?\" and we'll email you a code.",
+    // Also shown from "Sign in with my password" to a finished account, so it
+    // must not say the signup is unfinished (Haris's QA, 8 Dec).
+    "Enter your password to sign in. If you haven't chosen one yet, tap \"Forgot password?\" and we'll email you a code.",
   EMAIL_EXISTS_SIGN_IN:
     "An account already exists for this email. Enter your password to continue, or use a different email address.",
   ALREADY_PROVISIONED: "Your portal is already set up.",

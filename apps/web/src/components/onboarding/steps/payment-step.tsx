@@ -692,6 +692,11 @@ export function PaymentStep({
             <ColumnButton form="signup-payment-form" busy={busy} disabled={!clientSecret}>
               {busy ? (
                 !clientSecret ? "Getting ready…" : isTrial ? "Saving your card…" : "Processing payment…"
+              ) : !clientSecret ? (
+                // The intent says whether this is a trial; until it arrives the
+                // type defaults to "payment", which flashed "Pay $129" on a
+                // free-trial signup (Haris's QA, 8 Dec).
+                "Getting ready…"
               ) : (
                 <>
                   {isTrial ? `Start my ${trialDays}-day free trial` : `Pay $${plan.priceUsd} and build my portal`}

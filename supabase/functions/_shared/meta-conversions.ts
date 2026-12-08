@@ -2,7 +2,10 @@
 // meta-conversions — tells Meta (Facebook ads) about a signup, from the server,
 // through the Conversions API. Two events:
 //   CompleteRegistration  the account exists with a confirmed email
-//   StartTrial            the card is added and the trial has started
+//   StartTrial            a trial started: with a card, or with "Skip for now"
+//                         (Neema, 6 Dec: both campaigns optimise for it)
+//   TrialNoCard           report only: the trial started with no card
+//   AddPaymentInfo        report only: a skipper added a card later
 //
 // The browser pixel sends the same events (apps/web/src/lib/meta-tracking.ts),
 // but iPhone privacy settings and ad blockers drop a lot of browser events, so
@@ -134,14 +137,18 @@ function clientIp(req: Request): string | undefined {
  * idempotent repeat. Safe to await: it gives up after five seconds.
  */
 export function sendStartTrial(input: MetaSignupInput): Promise<boolean> {
-  return sendEvent("StartTrial", startTrialEventId(input.userId), input, { currency: "USD", value: 0 });
+  return sendEvent("StartTrial", startTrialEventId(input.userId), input, {
+    currency: "USD",
+    value: 0,
+    ...utmData(input.signals?.utm),
+  });
 }
 
 /**
  * feat-021: `StartTrial` for a signup that skipped the card and has now added
- * one, days later. Same event id as a card-first trial (`<user>_trial`), so
- * the account is counted once whichever way it came; the click id and UTMs
- * saved at signup tie it back to the ad.
+ * one, days later. Since Neema's 6 Dec change a skip gets its StartTrial at
+ * signup, so this is only for someone who skipped BEFORE that (they never had
+ * one). Same event id (`<user>_trial`), so an account is never counted twice.
  */
 export function sendStartTrialLater(input: MetaSignupInput): Promise<boolean> {
   return sendEvent("StartTrial", startTrialEventId(input.userId), input, {
@@ -157,6 +164,25 @@ export function sendStartTrialLater(input: MetaSignupInput): Promise<boolean> {
  */
 export function sendTrialNoCard(input: MetaSignupInput): Promise<boolean> {
   return sendEvent("TrialNoCard", trialNoCardEventId(input.userId), input, utmData(input.signals?.utm));
+}
+
+/** Neema, 6 Dec: report only, for a skipper who adds a card later. One per account. */
+export function addPaymentInfoEventId(userId: string): string {
+  return `${userId}_addpaymentinfo`;
+}
+
+/**
+ * Neema, 6 Dec: the standard `AddPaymentInfo` event when someone who pressed
+ * "Skip for now" adds a card later. Report only (no campaign optimises for it),
+ * so the trial is never counted a second time. The click id (fbc/fbp) and UTMs
+ * saved at signup tie it back to the ad.
+ */
+export function sendAddPaymentInfo(input: MetaSignupInput): Promise<boolean> {
+  return sendEvent("AddPaymentInfo", addPaymentInfoEventId(input.userId), input, {
+    currency: "USD",
+    value: 0,
+    ...utmData(input.signals?.utm),
+  });
 }
 
 /** utm_* values, cleaned (short strings only), for an event's custom data. */

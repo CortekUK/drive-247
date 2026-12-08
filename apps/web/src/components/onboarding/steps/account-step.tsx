@@ -1156,10 +1156,16 @@ export function AccountStep({
         <ScreenHead
           title={first ? `Pick a password, ${first}` : "Choose a password"}
           lead={
-            <>
-              You&apos;ll use it with{" "}
-              <span className="font-medium text-foreground">{login}</span> to sign in to your portal.
-            </>
+            // A resumed signup can reach here before its email is loaded; never
+            // leave a gap ("You'll use it with  to sign in").
+            login ? (
+              <>
+                You&apos;ll use it with{" "}
+                <span className="font-medium text-foreground">{login}</span> to sign in to your portal.
+              </>
+            ) : (
+              "You'll use it to sign in to your portal."
+            )
           }
         />
 

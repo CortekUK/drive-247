@@ -67,7 +67,11 @@ const RESUME_TTL_MS = 7 * 24 * HOUR_MS;
 const RESUMES_PER_IP_PER_HOUR = 30;
 const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"];
 
-/** Only the five UTM tags, each a short plain string. Anything else is dropped. */
+/**
+ * Only the five UTM tags, each a short plain string, plus two kept beside them (Turo alternative
+ * page brief, Neema, 7 Dec 2026): `src`, our own page tag ("turo-alt"), and `gclid`, the Google
+ * Ads click id. Anything else is dropped.
+ */
 function cleanUtm(raw: unknown): Record<string, string> | null {
   if (!raw || typeof raw !== "object") return null;
   const out: Record<string, string> = {};
@@ -75,6 +79,10 @@ function cleanUtm(raw: unknown): Record<string, string> | null {
     const v = clean((raw as Record<string, unknown>)[k], 200);
     if (v) out[k] = v;
   }
+  const src = clean((raw as Record<string, unknown>).src, 40).toLowerCase();
+  if (/^[a-z0-9-]{1,40}$/.test(src)) out.src = src;
+  const gclid = clean((raw as Record<string, unknown>).gclid, 200);
+  if (/^[\w-]{10,200}$/.test(gclid)) out.gclid = gclid;
   return Object.keys(out).length ? out : null;
 }
 
