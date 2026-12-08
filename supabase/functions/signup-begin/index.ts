@@ -46,6 +46,9 @@ import {
   phoneForMeta,
   readSignupAttribution,
   saveSignupAttribution,
+  readSignupAdSource,
+  saveSignupAdSource,
+  signupSourceFields,
 } from "../_shared/signup-attribution.ts";
 
 const LOG = "[signup-begin]";
@@ -333,6 +336,7 @@ Deno.serve(async (req) => {
     // -----------------------------------------------------------------------
     const now = new Date().toISOString();
     const attribution = readSignupAttribution(body);
+    const adSource = readSignupAdSource(body);
     const meta: SignupMetadata = {
       v: SIGNUP_META_VERSION,
       status: "account_created",
@@ -340,6 +344,8 @@ Deno.serve(async (req) => {
       fullName,
       email,
       ...attribution,
+      // Where they came from, for the Stripe customer (Bryan's daily PDF).
+      ...signupSourceFields(adSource),
       // Locked now. Later steps read THIS, not the env var, so flipping
       // SIGNUP_STRIPE_MODE mid-flight cannot strand an in-progress signup on
       // the wrong Stripe account.
@@ -408,6 +414,8 @@ Deno.serve(async (req) => {
     });
 
     await saveSignupAttribution(supabase, { authUserId: created.user.id, email, attribution });
+    // Google Ads and SEO list, items 4/5/7: the ad click ids, UTMs, page tag and channel.
+    await saveSignupAdSource(supabase, { authUserId: created.user.id, email, source: adSource });
 
     /*
      * THE CODE. Sent from here rather than by GoTrue, so `custom-auth-email`

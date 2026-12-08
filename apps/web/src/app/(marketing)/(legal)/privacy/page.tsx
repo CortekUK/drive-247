@@ -35,6 +35,7 @@ import { fetchLegalDocument } from "@/lib/legal/legal-documents-server";
  */
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/privacy" },
   title: "Privacy Policy — Drive247",
   description: "How Drive247 and Cortek handle your data.",
 };

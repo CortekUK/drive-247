@@ -139,7 +139,9 @@ export function lastKnownOffer(): CurrentOffer | null {
  * so Vitest runs it.
  *
  *   name "New Year 2026", 20% repeating 3 months, ends 2027-01-01T04:59:59Z
- *   -> { label: "New Year", terms: "20% off your first 3 months", until: "Thu 31 Dec" }
+ *   -> { label: "New Year", terms: "20% off your first 3 months", until: "Thu, Dec 31" }
+ *
+ * US dates ("Dec 31", Google Ads and SEO list item 6), like the rest of the site.
  */
 export function campaignPopupWords(campaign: Pick<CurrentCampaign, "name" | "endsAt" | "offer">): {
   label: string;
@@ -171,7 +173,7 @@ export function campaignPopupWords(campaign: Pick<CurrentCampaign, "name" | "end
       month: "short",
     }).formatToParts(new Date(endMs - 1000));
     const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-    until = `${get("weekday")} ${get("day")} ${get("month")}`;
+    until = `${get("weekday")}, ${get("month")} ${get("day")}`;
   }
   return { label, terms, until };
 }
@@ -180,7 +182,7 @@ export function campaignPopupWords(campaign: Pick<CurrentCampaign, "name" | "end
  * The plan cards' small print while a campaign runs (Neema, 2 Dec 2026: the
  * cards must say "new accounts only" and the end time in ET). Pure.
  *
- *   ends 2027-01-01T04:59:59Z -> "New accounts only. Ends 31 Dec, 11:59pm ET."
+ *   ends 2027-01-01T04:59:59Z -> "New accounts only. Ends Dec 31, 11:59pm ET."
  */
 export function campaignCardSmallPrint(endsAt: string | null | undefined): string {
   const endMs = Date.parse(endsAt ?? "");
@@ -196,5 +198,5 @@ export function campaignCardSmallPrint(endsAt: string | null | undefined): strin
   }).formatToParts(new Date(endMs - 1000));
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
   const time = `${get("hour")}:${get("minute")}${get("dayPeriod").toLowerCase()}`;
-  return `New accounts only. Ends ${get("day")} ${get("month")}, ${time} ET.`;
+  return `New accounts only. Ends ${get("month")} ${get("day")}, ${time} ET.`;
 }

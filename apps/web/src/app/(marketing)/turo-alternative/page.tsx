@@ -9,6 +9,7 @@ import { JsonLd } from "@/components/shared/json-ld";
 import { LandingTheme } from "@/components/shared/landing-theme";
 import { CarryAdParams } from "@/components/turo-alternative/carry-ad-params";
 import { TrialButton } from "@/components/turo-alternative/trial-button";
+import { TURO_ALT_SIGNUP_HREF } from "@/components/turo-alternative/signup-href";
 import { TuroPricing } from "@/components/turo-alternative/turo-pricing";
 import { fleetMath, usd } from "@/components/turo-alternative/fleet-math";
 import { KeptColumns } from "@/components/turo-alternative/kept-columns";
@@ -498,7 +499,7 @@ export default async function TuroAlternativePage({
         </section>
       </main>
 
-      <Footer note="Drive247 is not affiliated with Turo." />
+      <Footer note="Drive247 is not affiliated with Turo." trialHref={TURO_ALT_SIGNUP_HREF} />
       <CarryAdParams />
     </LandingTheme>
   );

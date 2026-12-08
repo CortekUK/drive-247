@@ -7,11 +7,19 @@
  * page an ad lands on, the tag keeps the ad's click id (gclid) in its own first-party cookie, which
  * is what credits a conversion sent pages later to the right ad.
  *
- * The ids come from the Google Ads account (Goals → Conversions → "Trial started" → Tag setup):
- *   NEXT_PUBLIC_GOOGLE_ADS_ID           the account's tag id, "AW-" and digits
- *   NEXT_PUBLIC_GOOGLE_ADS_TRIAL_LABEL  the "Trial started" conversion's label
- * With no id the tag is not loaded at all; with no label the tag loads and no conversion is sent.
- * Both are read at build time, so a change needs a redeploy.
+ * The ids come from the Google Ads account (Goals → Conversions → <action> → Tag setup):
+ *   NEXT_PUBLIC_GOOGLE_ADS_ID            the account's tag id, "AW-" and digits
+ *   NEXT_PUBLIC_GOOGLE_ADS_TRIAL_LABEL   "Trial started": PRIMARY, the one bidding optimizes for
+ *   NEXT_PUBLIC_GOOGLE_ADS_SIGNUP_LABEL  "Signup started": SECONDARY, for diagnosis only (set it
+ *                                        as a secondary action in Google Ads so it never bids)
+ * With no id the tag is not loaded at all; with no label the tag loads and that conversion is not
+ * sent. All read at build time, so a change needs a redeploy.
+ *
+ * Enhanced conversions (Google Ads and SEO list, item 4, Dec 8 2026): each conversion first hands
+ * the tag the signup's email, SHA-256 hashed here, so nothing readable leaves the page. Turn on
+ * "Enhanced conversions for web" (Google tag, gtag.js) on both actions in Google Ads to use it.
+ * "Became paying" is uploaded from the server when Stripe moves the trial to paid
+ * (supabase/functions/_shared/google-ads-conversions.ts).
  *
  * Every function here is browser-only and never throws: tracking must not be able to break the
  * page or the signup.
@@ -29,6 +37,7 @@ function cleanLabel(value: string | undefined): string {
 
 export const GOOGLE_ADS_ID = cleanId(process.env.NEXT_PUBLIC_GOOGLE_ADS_ID);
 export const GOOGLE_ADS_TRIAL_LABEL = cleanLabel(process.env.NEXT_PUBLIC_GOOGLE_ADS_TRIAL_LABEL);
+export const GOOGLE_ADS_SIGNUP_LABEL = cleanLabel(process.env.NEXT_PUBLIC_GOOGLE_ADS_SIGNUP_LABEL);
 
 const SENT_KEY_PREFIX = "d247_gads_sent:";
 
@@ -46,33 +55,62 @@ function gtag(): Gtag | null {
  */
 export function googleTagScript(liveSiteCheck: string): string {
   if (!GOOGLE_ADS_ID) return "";
-  return `if(window.self===window.top&&${liveSiteCheck}){var s=document.createElement("script");s.async=true;s.src="https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ADS_ID}";document.head.appendChild(s);window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments);};gtag("js",new Date());gtag("config","${GOOGLE_ADS_ID}");}`;
+  return `if(window.self===window.top&&${liveSiteCheck}){var s=document.createElement("script");s.async=true;s.src="https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ADS_ID}";document.head.appendChild(s);window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments);};gtag("js",new Date());gtag("config","${GOOGLE_ADS_ID}",{allow_enhanced_conversions:true});}`;
+}
+
+async function sha256(value: string): Promise<string | null> {
+  try {
+    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+    return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Send the "Trial started" conversion, once per trial on this browser. `eventId` is the id the
- * Meta StartTrial used (onboarding-provider.tsx, reportStartTrial), sent as the transaction id so
- * Google also counts a repeat as one conversion.
+ * One conversion, once per id on this browser, with the hashed email set first for enhanced
+ * conversions. `transaction_id` also makes Google count a repeat as one.
  */
-export function trackGoogleTrialStarted(input: { eventId: string }): void {
+function sendConversion(label: string, eventId: string, email: string | undefined): void {
   try {
-    if (!GOOGLE_ADS_ID || !GOOGLE_ADS_TRIAL_LABEL) return;
+    if (!GOOGLE_ADS_ID || !label) return;
     const send = gtag();
     if (!send) return;
-    const sentKey = `${SENT_KEY_PREFIX}${input.eventId}`;
+    const sentKey = `${SENT_KEY_PREFIX}${eventId}`;
     try {
       if (window.localStorage.getItem(sentKey)) return;
       window.localStorage.setItem(sentKey, "1");
     } catch {
       /* storage blocked: the transaction id still stops a double count */
     }
-    send("event", "conversion", {
-      send_to: `${GOOGLE_ADS_ID}/${GOOGLE_ADS_TRIAL_LABEL}`,
-      value: 0,
-      currency: "USD",
-      transaction_id: input.eventId,
-    });
+    const normalized = email?.trim().toLowerCase() ?? "";
+    void (normalized ? sha256(normalized) : Promise.resolve(null))
+      .then((hash) => {
+        if (hash) send("set", "user_data", { sha256_email_address: hash });
+        send("event", "conversion", {
+          send_to: `${GOOGLE_ADS_ID}/${label}`,
+          value: 0,
+          currency: "USD",
+          transaction_id: eventId,
+        });
+      })
+      .catch(() => {
+        /* never let tracking break the signup */
+      });
   } catch {
     /* never let tracking break the signup */
   }
+}
+
+/**
+ * "Trial started" (PRIMARY), card or "Skip for now". `eventId` is the id the Meta StartTrial used
+ * (onboarding-provider.tsx, reportStartTrial).
+ */
+export function trackGoogleTrialStarted(input: { eventId: string; email?: string }): void {
+  sendConversion(GOOGLE_ADS_TRIAL_LABEL, input.eventId, input.email);
+}
+
+/** "Signup started" (SECONDARY, diagnosis only): the account exists, before the business details. */
+export function trackGoogleSignupStarted(input: { userId: string; email?: string }): void {
+  sendConversion(GOOGLE_ADS_SIGNUP_LABEL, `${input.userId}_signup_started`, input.email);
 }

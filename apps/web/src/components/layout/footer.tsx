@@ -3,6 +3,7 @@ import Image from "next/image";
 import { STORIES } from "@/content/stories";
 import { StartTrialLink } from "@/components/shared/start-trial-link";
 import { SIGNUP_START_HREF } from "@/lib/open-signup";
+import { SEO_LINKS } from "@/content/seo-pages";
 import { FooterWater } from "./footer-water";
 import "./footer.css";
 
@@ -33,6 +34,8 @@ const COLUMNS = [
       { label: "Blog", href: "/#bl-title" },
       // Only while a story exists: the samples never reach the live site.
       ...(STORIES.length > 0 ? [{ label: "Customer stories", href: "/#st-title" }] : []),
+      // Google Ads and SEO list, item 22: every search page is linked from the footer once published.
+      ...SEO_LINKS,
     ],
   },
 ];
@@ -46,8 +49,11 @@ const LEGAL = [
 /**
  * `note` is one extra line in the bottom row, for a page that needs a statement in its footer
  * (the Turo alternative page: "Drive247 is not affiliated with Turo.").
+ *
+ * `trialHref` replaces "Start free trial" with that page's own tagged signup link (item 6: the
+ * Turo page's footer link carries `src=turo-alt` like its buttons, and gets the ad's tags too).
  */
-export function Footer({ note }: { note?: string } = {}) {
+export function Footer({ note, trialHref }: { note?: string; trialHref?: string } = {}) {
   return (
     <footer className="ft overflow-hidden">
       <FooterWater />
@@ -70,7 +76,11 @@ export function Footer({ note }: { note?: string } = {}) {
                 <ul className="ft-list mt-4 space-y-3">
                   {column.links.map((link) => (
                     <li key={link.label}>
-                      {link.href === SIGNUP_START_HREF ? (
+                      {link.href === SIGNUP_START_HREF && trialHref ? (
+                        <a href={trialHref} data-ta-cta="" className="ft-link ft-muted text-[15px] transition-colors duration-200 ease-out">
+                          {link.label}
+                        </a>
+                      ) : link.href === SIGNUP_START_HREF ? (
                         <StartTrialLink className="ft-link ft-muted text-[15px] transition-colors duration-200 ease-out">
                           {link.label}
                         </StartTrialLink>

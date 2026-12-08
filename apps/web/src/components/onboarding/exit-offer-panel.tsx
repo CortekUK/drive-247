@@ -23,7 +23,7 @@ export interface CampaignPopupWords {
   label: string;
   /** "20% off your first 3 months". */
   terms: string;
-  /** The last day in Eastern time, "Thu 31 Dec"; null when unknown. */
+  /** The last day in Eastern time, "Thu, Dec 31"; null when unknown. */
   until: string | null;
 }
 
@@ -44,7 +44,7 @@ export const ExitOfferPanel = forwardRef<
     applying: boolean;
     /** Campaign copy: no code to apply, the link is the main button. */
     blackFriday?: boolean;
-    /** feat-019: the running campaign's words, e.g. { label: "New Year", terms: "20% off your first 3 months", until: "Thu 31 Dec" }. */
+    /** feat-019: the running campaign's words, e.g. { label: "New Year", terms: "20% off your first 3 months", until: "Thu, Dec 31" }. */
     campaignWords?: CampaignPopupWords | null;
     /** feat-002: what the leave offer's code gives, e.g. "20% off for your first 3 months". */
     offerTerms?: string;

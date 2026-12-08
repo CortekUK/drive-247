@@ -1,4 +1,5 @@
 import { readMinutes, type Block, type Cover } from "./types";
+import { GUIDE_DRAFTS } from "./guide-drafts";
 
 /**
  * The Drive247 blog. Newest first.
@@ -405,11 +406,25 @@ export interface PostWithMeta extends Post {
   readMinutes: number;
 }
 
+/** The published blog: the home page's list, the sitemap and "Keep reading". */
 export const ALL_POSTS: readonly PostWithMeta[] = POSTS.map((post) => ({
   ...post,
   readMinutes: readMinutes(post.body),
 }));
 
+/**
+ * Guides waiting for Neema's review (Google Ads and SEO list, items 24 and 27): they open by their
+ * address for review, but are noindex and stay off every list and the sitemap. To publish one,
+ * move it from guide-drafts.ts into POSTS above (newest first).
+ */
+export const DRAFT_POSTS: readonly PostWithMeta[] = GUIDE_DRAFTS.filter(
+  (draft) => !POSTS.some((post) => post.slug === draft.slug),
+).map((post) => ({ ...post, readMinutes: readMinutes(post.body) }));
+
+export function isDraftPost(slug: string): boolean {
+  return DRAFT_POSTS.some((post) => post.slug === slug);
+}
+
 export function getPost(slug: string): PostWithMeta | undefined {
-  return ALL_POSTS.find((post) => post.slug === slug);
+  return ALL_POSTS.find((post) => post.slug === slug) ?? DRAFT_POSTS.find((post) => post.slug === slug);
 }

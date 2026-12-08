@@ -8,8 +8,11 @@ import { TURO_ALT_SRC } from "@/lib/signup-source";
  */
 export const TURO_ALT_SIGNUP_HREF = `${SIGNUP_START_HREF}&src=${TURO_ALT_SRC}`;
 
-/** The ad's parameters a button passes on to the signup: Google's click id and the utm_* tags. */
-const CARRIED = ["gclid", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"] as const;
+/**
+ * The ad's parameters a button passes on to the signup: Google's click ids (gclid, and gbraid /
+ * wbraid from iPhone app and web-to-app clicks) and the utm_* tags.
+ */
+const CARRIED = ["gclid", "gbraid", "wbraid", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"] as const;
 
 /** `href` with the ad parameters from `search` (this page's query string) added, when it has them. */
 export function withAdParams(href: string, search: string): string {

@@ -38,6 +38,7 @@ import { PLATFORM_TOS_IS_DRAFT } from "@/lib/legal/platform-tos";
  */
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/terms" },
   title: "Terms of Service — Drive247",
   description: "Terms governing use of the Drive247 platform.",
 };

@@ -157,7 +157,7 @@ export function PricingBreakdown({
   }
   const press = (id: SignupPlanId) => (onSelect ? onSelect(id) : onboarding?.open(id));
   const cols = plans.length + (enterprise ? 1 : 0);
-  // "20% off for your first 3 months. New accounts only. Ends 31 Dec, 11:59pm ET." while a campaign runs.
+  // "20% off for your first 3 months. New accounts only. Ends Dec 31, 11:59pm ET." while a campaign runs.
   const offerNote = offer
     ? `${offer.discountText} ${offer.durationText}${offer.campaign ? `. ${campaignCardSmallPrint(offer.campaign.endsAt)}` : ""}`
     : null;

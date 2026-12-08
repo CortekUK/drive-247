@@ -321,6 +321,10 @@ export function TuroStory() {
             {/* The story's one call to action, after the fix (Ghulam, 2026-11-13). Early access, never "included". */}
             <div className={`tso-later${by(4, 1)}`} style={{ "--i": 6 } as CSSProperties}>
               <SectionCta tone="dark" primary="Get early access" className="tso-cta" />
+              {/* Google Ads and SEO list, item 22: the home page links to the Turo alternative page. */}
+              <a href="/turo-alternative" className="tso-compare">
+                See how Drive247 compares with Turo
+              </a>
             </div>
           </Slide>
 

@@ -7,9 +7,15 @@ function configuredHttpsUrl(value: string | undefined, fallback: string): string
   }
 }
 
+/**
+ * The one address of the site (Google Ads and SEO list, item 3, Dec 8 2026). Vercel serves the
+ * site on www and redirects drive-247.com to it, so www is the version every canonical, the
+ * sitemap, robots.txt and the share cards point to. Before this they named drive-247.com, a
+ * page that only redirects, so Google was told to index an address it could never load.
+ */
 export const SITE_URL = configuredHttpsUrl(
   process.env.NEXT_PUBLIC_SITE_URL,
-  "https://drive-247.com",
+  "https://www.drive-247.com",
 );
 
 export const GHL_BOOKING_URL = configuredHttpsUrl(
