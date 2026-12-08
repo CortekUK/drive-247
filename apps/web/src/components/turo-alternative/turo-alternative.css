@@ -1,0 +1,577 @@
+/*
+ * /turo-alternative (Neema's brief, 7 Dec 2026). The landing page's look (LandingTheme's tokens and
+ * typeface, SectionHeading, the solid trial pill), calm and plain: flat cards with 1px borders, no
+ * shadows, no badges, no motion. Everything is scoped under .ta.
+ */
+
+.ta-wrap {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+@media (min-width: 640px) {
+  .ta-wrap { padding-inline: 32px; }
+}
+
+.ta-sec { padding-block: clamp(8px, 2vw, 24px) clamp(56px, 8vw, 112px); }
+
+/* ---- 1. Hero: heading, description and the button from the top, then the table ---- */
+.ta-wrap-wide { max-width: 1240px; }
+.ta-hero { padding-block: clamp(40px, 6vw, 80px) clamp(64px, 9vw, 120px); }
+.ta-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.ta-h1 {
+  max-width: 1000px;
+  font-size: clamp(2.25rem, 4.7vw, 4rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: var(--foreground);
+  text-wrap: balance;
+}
+.ta-sub {
+  max-width: 44rem;
+  margin-top: clamp(14px, 1.6vw, 20px);
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  line-height: 1.55;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+.ta-hero .ta-vs { margin-top: clamp(32px, 4vw, 52px); }
+.ta-hero .scta { margin-top: clamp(22px, 2.6vw, 30px); }
+.ta-note {
+  margin-top: 14px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+
+/* ---- 2. The fee maths: big sums, then the year as two lines ----
+ * One month on each side as a sum with a big result (the Drive247 card solid indigo), then money
+ * kept over a year as a line chart: indigo for Drive247 (the point), grey for the marketplace
+ * (context), the gap between them shaded and labelled. Colours checked with the dataviz validator. */
+/* One screen: a smaller one-line heading, then one card (the difference and the monthly math on the
+   left, the columns on the right). Sized to fit a 1280x660 view with the section's padding. */
+.ta-fees { padding-block: clamp(16px, 2vw, 24px) clamp(32px, 3.5vw, 44px); }
+.ta-fees .sh { margin-top: 0; margin-bottom: clamp(20px, 2.4vw, 28px); }
+.ta-fees-title { font-size: clamp(1.9rem, 3.1vw, 2.75rem); line-height: 1.15; }
+.ta-fees-sub { margin-top: 10px; font-size: clamp(1rem, 1.2vw, 1.125rem); }
+
+.ta-profit {
+  display: grid;
+  gap: 24px;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding: clamp(18px, 2.2vw, 28px);
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  background: var(--card);
+}
+@media (min-width: 900px) {
+  .ta-profit { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: center; gap: 40px; }
+}
+.ta-profit-title { font-size: 17px; font-weight: 600; color: var(--foreground); }
+.ta-profit-num {
+  margin-top: 6px;
+  font-size: clamp(2.75rem, 5vw, 4rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: hsl(var(--v2-primary));
+}
+.ta-profit-cap { margin-top: 8px; font-size: 15px; color: var(--foreground); }
+
+.ta-month { display: grid; gap: 8px; margin-top: 18px; }
+.ta-month > div {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.ta-month > div.is-us { border-color: transparent; background: hsl(var(--v2-primary)); color: #fff; }
+.ta-month dt { font-size: 13px; font-weight: 600; color: var(--muted-foreground); }
+.ta-month .is-us dt { color: rgb(255 255 255 / 0.8); }
+.ta-month dd { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 2px; }
+.ta-month dd span { font-size: 14px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.ta-month .is-us dd span { color: rgb(255 255 255 / 0.8); }
+.ta-month dd b { font-size: clamp(22px, 2.4vw, 28px); font-weight: 700; letter-spacing: -0.02em; color: var(--foreground); }
+.ta-month .is-us dd b { color: #fff; }
+
+/* The columns: money kept in a year, one shared scale (the year's bookings = full height). */
+.ta-cols { margin-top: 0; }
+.ta-cols-plot {
+  height: clamp(220px, 21vw, 270px);
+  padding-top: 40px;
+  border-bottom: 2px solid var(--foreground);
+}
+.ta-cols-area {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 170px));
+  justify-content: center;
+  align-items: end;
+  gap: clamp(24px, 6vw, 72px);
+  height: 100%;
+}
+.ta-col { position: relative; display: flex; align-items: flex-end; height: 100%; }
+.ta-col-bar {
+  position: relative;
+  width: 100%;
+  border-radius: 14px 14px 0 0;
+}
+.ta-col.is-mk .ta-col-bar { background: #85858f; }
+.ta-col.is-us .ta-col-bar { background: hsl(var(--v2-primary)); }
+.ta-col-value {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(1.375rem, 2.4vw, 2rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  color: var(--foreground);
+}
+.ta-col.is-us .ta-col-value { color: hsl(var(--v2-primary)); }
+/* The difference: the part of the Drive247 column above the marketplace column's height. */
+.ta-col-extra {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px 14px 0 0;
+  background: rgb(255 255 255 / 0.16);
+}
+.ta-col-extra b {
+  font-size: clamp(0.9375rem, 1.6vw, 1.25rem);
+  font-weight: 700;
+  white-space: nowrap;
+  color: #fff;
+}
+.ta-cols-level {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 2px dashed var(--foreground);
+  opacity: 0.45;
+  pointer-events: none;
+}
+.ta-cols-x {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 170px));
+  justify-content: center;
+  gap: clamp(24px, 6vw, 72px);
+  margin-top: 10px;
+  text-align: center;
+}
+.ta-cols-x b { display: block; font-size: clamp(14px, 1.4vw, 16px); font-weight: 600; color: var(--foreground); }
+.ta-cols-x span { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--muted-foreground); }
+
+.ta-fine {
+  max-width: 44rem;
+  margin: 12px auto 0;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+
+/* ---- 3. Keep Turo running: a staircase, one step at a time ----
+ * Four steps rising left to right, each a little more indigo: the share of business on the host's
+ * own site grows. On phones the same staircase turns on its side: the steps grow to the right.
+ */
+.ta-stairs {
+  display: grid;
+  max-width: 920px;
+  margin: 8px auto 0;
+  padding: 0;
+  list-style: none;
+}
+.ta-stair-text h3,
+.ta-stair-text p { text-wrap: pretty; }
+.ta-stair-text h3 {
+  font-size: clamp(15px, 1.4vw, 17px);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--foreground);
+}
+.ta-stair-text p { margin-top: 4px; font-size: 14px; line-height: 1.45; color: var(--muted-foreground); }
+.ta-stair-block {
+  display: flex;
+  font-size: clamp(22px, 2.2vw, 28px);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ta-stair:nth-child(1) .ta-stair-block { background: color-mix(in oklab, hsl(var(--v2-primary)) 14%, var(--card)); color: hsl(var(--v2-primary)); }
+.ta-stair:nth-child(2) .ta-stair-block { background: color-mix(in oklab, hsl(var(--v2-primary)) 34%, var(--card)); color: hsl(var(--v2-primary)); }
+.ta-stair:nth-child(3) .ta-stair-block { background: color-mix(in oklab, hsl(var(--v2-primary)) 68%, var(--card)); color: #fff; }
+.ta-stair:nth-child(4) .ta-stair-block { background: hsl(var(--v2-primary)); color: #fff; }
+
+/* Wide screens: columns sit on one floor; each block is one step taller than the last. */
+@media (min-width: 720px) {
+  .ta-stairs { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; }
+  .ta-stair-text { padding: 0 16px 14px 2px; }
+  .ta-stair-block {
+    align-items: flex-start;
+    padding: 14px 16px;
+    border-top-left-radius: 14px;
+  }
+  .ta-stair:nth-child(1) .ta-stair-block { height: 52px; }
+  .ta-stair:nth-child(2) .ta-stair-block { height: 88px; }
+  .ta-stair:nth-child(3) .ta-stair-block { height: 124px; }
+  .ta-stair:nth-child(4) .ta-stair-block { height: 160px; border-top-right-radius: 14px; }
+}
+
+/* Phones: the staircase on its side. Rows touch, each block one step wider than the last. */
+@media (max-width: 719.98px) {
+  .ta-stair {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: center;
+  }
+  .ta-stair-block {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: stretch;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 76px;
+    padding-inline: 12px;
+    border-top-right-radius: 12px;
+  }
+  .ta-stair-text { grid-column: 2; grid-row: 1; padding: 10px 0 10px 16px; }
+  .ta-stair:nth-child(1) .ta-stair-block { width: 40px; }
+  .ta-stair:nth-child(2) .ta-stair-block { width: 64px; }
+  .ta-stair:nth-child(3) .ta-stair-block { width: 88px; }
+  .ta-stair:nth-child(4) .ta-stair-block { width: 112px; border-bottom-right-radius: 12px; }
+}
+
+/* ---- 6. How switching works: three numbered cards, each with a drawing on a solid indigo panel ---- */
+.ta-how-sec .sh { margin-bottom: clamp(24px, 3vw, 40px); }
+.ta-how-sec .scta { margin-top: clamp(24px, 3vw, 32px); }
+.ta-how {
+  display: grid;
+  gap: 16px;
+  max-width: 1056px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 900px) {
+  .ta-how { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+}
+.ta-how-card {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--card);
+}
+.ta-how-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(156px, 13vw, 168px);
+  border-radius: 15px;
+  background: hsl(var(--v2-primary));
+}
+.ta-how-art svg { width: auto; height: 86%; max-width: 92%; }
+.ta-how-num {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: #fff;
+  color: hsl(var(--v2-primary));
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ta-how-body { display: flex; flex: 1; flex-direction: column; align-items: flex-start; padding: 18px 14px 14px; }
+.ta-how-body h3 {
+  font-size: clamp(17px, 1.6vw, 19px);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+.ta-how-body p {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+/* The extension's link: the Chrome logo, the store, and an arrow for a new tab. */
+.ta-chrome {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 7px 12px 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+  transition: border-color 200ms ease-in;
+}
+.ta-chrome:hover { border-color: hsl(var(--v2-primary)); transition-timing-function: ease-out; }
+.ta-chrome-logo { width: 20px; height: 20px; flex: none; }
+.ta-chrome-go { width: 15px; height: 15px; color: var(--muted-foreground); }
+
+/* ---- Turo and Drive247, side by side (in the hero) ----
+ * From 860px: one full-width table, three columns (what, On Turo, On Drive247). The Drive247 column
+ * is solid indigo with white text, top to bottom. Each row is its own three-column grid, so the
+ * cells of a row always share a height.
+ * Below 860px: one card per row, the topic on top, Turo's line (white), then Drive247's (indigo). */
+.ta-vs { display: grid; gap: 12px; }
+.ta-vs-head { display: none; }
+.ta-vs-row {
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--card);
+}
+.ta-vs-topic {
+  padding: 16px 20px 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: hsl(var(--v2-primary));
+}
+.ta-vs-cell { display: flex; align-items: flex-start; gap: 14px; padding: 14px 20px 18px; }
+.ta-vs-cell.is-us { padding-top: 18px; background: hsl(var(--v2-primary)); color: #fff; }
+.ta-vs-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-top: 1px;
+  border-radius: 999px;
+}
+.ta-vs-mark svg { width: 14px; height: 14px; }
+.is-turo .ta-vs-mark { background: hsl(var(--v2-muted)); color: var(--muted-foreground); }
+.is-us .ta-vs-mark { background: #fff; color: hsl(var(--v2-primary)); }
+.ta-vs-label {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted-foreground);
+}
+.is-us .ta-vs-label { color: rgb(255 255 255 / 0.75); }
+.ta-vs-title { font-size: 17px; font-weight: 600; line-height: 1.35; color: var(--muted-foreground); }
+.is-us .ta-vs-title { color: #fff; }
+.ta-vs-body { margin-top: 4px; font-size: 15px; line-height: 1.5; color: var(--muted-foreground); }
+.is-us .ta-vs-body { color: rgb(255 255 255 / 0.82); }
+.ta-vs-body a {
+  color: hsl(var(--v2-primary));
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 200ms ease-in;
+}
+.ta-vs-body a:hover { text-decoration-color: currentColor; transition-timing-function: ease-out; }
+.ta-vs-fine { margin-top: 8px; font-size: 12px; color: var(--muted-foreground); }
+
+@media (min-width: 860px) {
+  .ta-vs {
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    overflow: hidden;
+    background: var(--card);
+  }
+  .ta-vs-head,
+  .ta-vs-row { display: grid; grid-template-columns: minmax(150px, 0.55fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .ta-vs-head span { padding: 22px 28px 18px; font-size: 16px; font-weight: 600; }
+  .ta-vs-head .is-turo { color: var(--muted-foreground); }
+  .ta-vs-head .is-us { background: hsl(var(--v2-primary)); color: #fff; font-size: 18px; }
+  .ta-vs-row { border: 0; border-radius: 0; overflow: visible; background: none; }
+  .ta-vs-topic,
+  .ta-vs-cell { padding: 24px 28px; border-top: 1px solid var(--border); }
+  .ta-vs-topic {
+    display: flex;
+    align-items: flex-start;
+    padding-top: 27px;
+    font-size: 15px;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--foreground);
+  }
+  .ta-vs-cell.is-us { padding-top: 24px; border-top-color: rgb(255 255 255 / 0.16); }
+  .ta-vs-title { font-size: 18px; }
+  .ta-vs-body { font-size: 15.5px; }
+  /* The column headings name the sides, so each cell's own label is not shown. */
+  .ta-vs-label { display: none; }
+}
+
+/* ---- 5. What you get: a drawing and one line each, five to a row on wide screens ---- */
+.ta-get-sec .sh { margin-bottom: clamp(28px, 3.4vw, 44px); }
+.ta-gets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 12px;
+  max-width: 1056px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 640px) {
+  .ta-gets { gap: 28px 16px; }
+}
+@media (min-width: 900px) {
+  .ta-gets { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px 16px; }
+}
+.ta-get-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 8 / 5;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: color-mix(in oklab, hsl(var(--v2-primary)) 5%, var(--card));
+}
+.ta-get-art svg { width: 86%; height: auto; }
+.ta-get p {
+  margin-top: 12px;
+  font-size: clamp(14px, 1.3vw, 15px);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--foreground);
+}
+
+/* The drawings' shared inks (feature-art.tsx) */
+.ta-art { --a: hsl(var(--v2-primary)); }
+.ta-art .w { fill: var(--card); stroke: color-mix(in oklab, var(--foreground) 16%, transparent); stroke-width: 1.25; }
+.ta-art .wf { fill: #fff; }
+.ta-art .wl { fill: #fff; opacity: 0.85; }
+.ta-art .p { fill: var(--a); }
+.ta-art .p2 { fill: color-mix(in oklab, var(--a) 40%, var(--card)); }
+.ta-art .p1 { fill: color-mix(in oklab, var(--a) 14%, var(--card)); }
+.ta-art .ln { fill: color-mix(in oklab, var(--foreground) 12%, transparent); }
+.ta-art .so { fill: var(--card); stroke: var(--foreground); stroke-width: 1.25; }
+.ta-art .sp,
+.ta-art .sw,
+.ta-art .sk { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ta-art .sp { stroke: var(--a); stroke-width: 2; }
+.ta-art .sp-thin { stroke-width: 1.6; }
+.ta-art .sw { stroke: #fff; stroke-width: 2.2; }
+.ta-art .sw-lg { stroke-width: 3.4; }
+.ta-art .sk { stroke: var(--a); stroke-width: 4.5; }
+.ta-art .po,
+.ta-art .pd { fill: none; stroke: var(--a); stroke-width: 1.4; }
+.ta-art .pd { stroke-dasharray: 3 3; }
+/* On the solid indigo panel: white outlines and words */
+.ta-art .wo { fill: none; stroke: #fff; stroke-width: 1.5; }
+.ta-art .wt { fill: #fff; font-size: 8.5px; font-weight: 600; }
+
+/* ---- 8. FAQ and the final block ---- */
+/* One question to a line; the answer opens under it. Native <details>, so it works without script. */
+.ta-faq-sec { padding-top: clamp(32px, 4vw, 48px); }
+.ta-faq-sec .sh { margin-top: 0; margin-bottom: clamp(20px, 2.6vw, 32px); }
+.ta-faq {
+  max-width: 880px;
+  margin-inline: auto;
+  border-top: 1px solid var(--border);
+}
+.ta-faq-item { border-bottom: 1px solid var(--border); }
+.ta-faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 4px;
+  font-size: clamp(16px, 1.5vw, 18px);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--foreground);
+  list-style: none;
+  cursor: pointer;
+}
+.ta-faq-item summary::-webkit-details-marker { display: none; }
+.ta-faq-item summary:focus-visible { outline: 2px solid hsl(var(--v2-primary)); outline-offset: 2px; border-radius: 8px; }
+.ta-faq-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: hsl(var(--v2-accent));
+  color: hsl(var(--v2-primary));
+  transition: transform 200ms ease-in, background-color 200ms ease-in, color 200ms ease-in;
+}
+.ta-faq-icon svg { width: 16px; height: 16px; }
+.ta-faq-item[open] .ta-faq-icon {
+  transform: rotate(45deg);
+  background: hsl(var(--v2-primary));
+  color: #fff;
+  transition-timing-function: ease-out;
+}
+.ta-faq-item p {
+  max-width: 720px;
+  padding: 0 48px 18px 4px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+
+.ta-faq-sec { padding-bottom: clamp(48px, 6vw, 80px); }
+
+/* ---- 9. The closing strip: solid indigo, edge to edge. Copy on the left, the button on the right;
+ * stacked on phones. The fee figure carries its fine print on the same strip. ---- */
+.ta-strip { background: hsl(var(--v2-primary)); color: #fff; }
+.ta-strip-in {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-block: clamp(40px, 5vw, 64px);
+}
+@media (min-width: 900px) {
+  .ta-strip-in { flex-direction: row; align-items: center; justify-content: space-between; gap: 48px; }
+}
+.ta-strip-copy h2 {
+  max-width: 760px;
+  font-size: clamp(1.75rem, 3.4vw, 2.75rem);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.ta-strip-copy h2 span { color: color-mix(in oklab, hsl(var(--v2-primary)) 22%, #fff); }
+.ta-strip-copy p { margin-top: 12px; font-size: clamp(16px, 1.4vw, 18px); color: hsl(0 0% 100% / 0.82); }
+.ta-strip-copy .ta-strip-fine { margin-top: 8px; font-size: 13px; color: hsl(0 0% 100% / 0.66); }
+.ta-strip-cta { display: flex; flex: none; flex-direction: column; align-items: flex-start; }
+@media (min-width: 900px) {
+  .ta-strip-cta { align-items: center; }
+}
+.ta-strip .scta { margin-top: 0; }
+.ta-strip .scta-solid { background: #fff; color: hsl(var(--v2-primary)); }
+.ta-strip .scta-solid:hover { background: hsl(0 0% 100% / 0.9); }
+.ta-strip .ta-note { margin-top: 12px; color: hsl(0 0% 100% / 0.72); }
+
+/* The plan cards' band, joined to the heading above it (the same tint, edge to edge). */
+.ta-pricing-head { padding-top: 1px; }
+.ta-pricing-head .sh { margin-bottom: clamp(24px, 3vw, 40px); }

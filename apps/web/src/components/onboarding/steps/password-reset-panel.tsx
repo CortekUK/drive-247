@@ -44,6 +44,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import {
+  AudienceLabel,
   ColumnActions,
   ColumnButton,
   ColumnLinks,
@@ -386,6 +387,9 @@ export function PasswordResetPanel({
           key="request"
           className="animate-in fade-in-0 slide-in-from-bottom-3 duration-200 ease-out motion-reduce:animate-none"
         >
+          <div className="mb-4 text-center">
+            <AudienceLabel />
+          </div>
           <h3
             ref={headingRef}
             tabIndex={-1}
@@ -449,6 +453,9 @@ export function PasswordResetPanel({
           noValidate
           className="animate-in fade-in-0 slide-in-from-bottom-3 duration-200 ease-out motion-reduce:animate-none"
         >
+          <div className="mb-4 text-center">
+            <AudienceLabel />
+          </div>
           <h3 className={cn(SIGNUP_TITLE, "text-center")}>
             {welcome ? "Welcome back" : "Check your email"}
           </h3>

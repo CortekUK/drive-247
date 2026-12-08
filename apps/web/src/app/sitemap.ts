@@ -10,6 +10,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/terms`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.3 },
     { url: `${SITE_URL}/security`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.3 },
     { url: `${SITE_URL}/find-a-car`, lastModified: new Date(), changeFrequency: "daily", priority: 0.8 },
+    // The Google Search ad group's landing page, and the organic page for "Turo alternative" searches.
+    { url: `${SITE_URL}/turo-alternative`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.8 },
     ...ALL_POSTS.map((post) => ({
       url: `${SITE_URL}/blog/${post.slug}`,
       lastModified: new Date(`${post.date}T00:00:00Z`),

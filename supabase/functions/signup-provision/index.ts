@@ -1850,9 +1850,12 @@ Deno.serve(async (req) => {
      * the same id and Meta counts the pair once. Never fails the signup.
      */
     const trackMeta = (mode === "live" && !adoptCanary) || !!metaTestCode();
-    // feat-021: a skip is never a StartTrial (the campaigns optimise for it);
-    // it is reported as TrialNoCard, and StartTrial goes when the card is added.
-    const trackStartTrial = trackMeta && !cardSkipped;
+    // Neema, 6 Dec (replaces the 2 Dec rule): EVERY new trial is a StartTrial,
+    // "Skip for now" included, because both campaigns optimise for it and it had
+    // almost stopped happening once most people skipped. A skip also gets
+    // TrialNoCard (report only), and adding the card later sends AddPaymentInfo
+    // (platform-card), never a second StartTrial.
+    const trackStartTrial = trackMeta;
     if (trackMeta && cardSkipped) {
       await sendTrialNoCard({
         userId: authUserId,
@@ -1872,6 +1875,14 @@ Deno.serve(async (req) => {
         signals: body.tracking ?? null,
         req,
       });
+      // So a card added later sends AddPaymentInfo, not a second StartTrial.
+      if (cardSkipped) {
+        try {
+          await writeSignupMeta(supabase, authUserId, { startTrialSentAt: new Date().toISOString() });
+        } catch (e) {
+          console.error(`${LOG} could not record the StartTrial (non-fatal):`, e);
+        }
+      }
     }
 
     /**

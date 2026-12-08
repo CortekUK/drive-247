@@ -228,6 +228,7 @@ export function CallScreen({
   return (
     <div>
       <ScreenHead
+        audience={false}
         title={booked ? "You're booked" : "Book your onboarding call"}
         lead={
           booked

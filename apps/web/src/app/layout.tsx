@@ -8,7 +8,12 @@ import { SITE_META, SITE_URL } from "@/lib/constants";
 import { META_PIXEL_ID } from "@/lib/meta-tracking";
 import { TIKTOK_PIXEL_ID } from "@/lib/tiktok-tracking";
 import { LIVE_SITE_CHECK, POSTHOG_SCRIPT } from "@/lib/analytics";
+import { googleTagScript } from "@/lib/google-ads";
 import "./globals.css";
+
+// The Google tag (Turo alternative page brief, Neema, 7 Dec 2026): the whole site, under the same two
+// rules as the pixels (not inside a frame, the live site only). Empty until the Google Ads id is set.
+const GOOGLE_TAG_SCRIPT = googleTagScript(LIVE_SITE_CHECK);
 
 // Not inside a frame: the phone track embeds screens from /embed, and they must not count as page views.
 // Go-live checks item 4: the live site only (drive-247.com, www.drive-247.com). Meta's browser pixel has
@@ -124,6 +129,7 @@ export default function RootLayout({
         <JsonLd data={softwareLd} />
         <script dangerouslySetInnerHTML={{ __html: META_PIXEL_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: TIKTOK_PIXEL_SCRIPT }} />
+        {GOOGLE_TAG_SCRIPT && <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_SCRIPT }} />}
         {/* Not inside a frame, like the pixel: the phone track's /embed screens are not page views. */}
         {POSTHOG_SCRIPT && <script dangerouslySetInnerHTML={{ __html: `if(window.self===window.top){${POSTHOG_SCRIPT}}` }} />}
       </head>
