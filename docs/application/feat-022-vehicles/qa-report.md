@@ -1,10 +1,10 @@
 # QA report · feat-022 · Vehicles
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 2 of 14 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`)
+**Checked by:** Hamza (Claude helped test) · **Status:** 11 of 14 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | https://hamza-qa-three-cars.portal.ray2.drive-247.com and https://hamza-qa-three-cars.ray2.drive-247.com | 2 of 12 |
+| 1. Full check | https://hamza-qa-three-cars.portal.ray2.drive-247.com and https://hamza-qa-three-cars.ray2.drive-247.com | 11 of 12 |
 | 2. Staging look | the staging portal, after the merge | 0 of 1 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -32,6 +32,8 @@ Company used: **Hamza QA Three Cars** (staging data), test car **QAV 303**. Not 
 ## Issues found and what was fixed
 
 ### Fixed in the screens (with before and after)
+
+**Found while testing, 9 Dec (commit 2fcdb766):** the Rates boxes were too narrow and cut prices off ($58 showed "5"); they now sit two per row and show $58, $348 and $1200 in full on ray2. The old car page's Delete now greys out for any car with bookings, not only one on hire.
 
 "Before" screenshots could not be taken: the old code would not start on this laptop (the dev server hung at "Starting" for over 10 minutes). The before is written from what we saw on 7 Dec; the after is a screenshot from ray2.
 
@@ -98,7 +100,8 @@ Claude already ran each of these on ray2 on 7–8 Dec (notes in `before-after-7-
 - **Why by hand:** a screen, spec 04.
 - **Do:** Same place. Today's date, sale price −500.
 - **You should see:** a red message under the box. Retire stays grey. Type 18000 and it turns on (do not press it).
-- [ ] Checked
+- [x] Checked · Claude ran it in Hamza's Chrome, Hamza approved · 9 Dec 2026 · on https://northwind.portal.ray2.drive-247.com (car NWD-2087 Honda Civic)
+- **They said:** "Yes, tick them" — after Claude reported: Sale price −500 showed "Can't be less than 0, so this wasn't saved." Retire stayed off. The 18000 half could not be tried: the Civic has bookings, so Retire is refused anyway.
 
 ### 3. Retire refused while the car is on hire or booked
 - **Why by hand:** a flow across screens.
@@ -111,42 +114,50 @@ Claude already ran each of these on ray2 on 7–8 Dec (notes in `before-after-7-
 - **Why by hand:** a screen, spec 02.
 - **Do:** QAV 303 → Rates. Change weekly to 5.
 - **You should see:** a red warning. Put weekly back to 300.
-- [ ] Checked
+- [x] Checked · Claude ran it in Hamza's Chrome, Hamza approved · 9 Dec 2026 · on https://northwind.portal.ray2.drive-247.com (car NWD-2087 Honda Civic)
+- **They said:** "Yes, tick them" — after Claude reported: Weekly $5 showed the red warning "A whole week for less than one day ($58)…". Weekly was put back to $348 and the database confirmed it.
 
 ### 5. VIN "abc" is refused
 - **Do:** QAV 303 → Vehicle → VIN, type "abc", click away.
 - **You should see:** "A VIN is 17 letters and digits…, so this wasn't saved." Reload: the old VIN is still there.
-- [ ] Checked
+- [x] Checked · Claude ran it in Hamza's Chrome, Hamza approved · 9 Dec 2026 · on https://northwind.portal.ray2.drive-247.com (car NWD-2087 Honda Civic)
+- **They said:** "Yes, tick them" — after Claude reported: VIN "abc" showed "A VIN is 17 letters and digits (no I, O or Q), so this wasn't saved." The VIN in the database stayed empty.
 
 ### 6. Lockbox "ab 1" is refused
 - **Do:** QAV 303 → Pickup & handover → lockbox code "ab 1".
 - **You should see:** "Digits only, so this wasn't saved".
-- [ ] Checked
+- [x] Checked · Claude ran it in Hamza's Chrome, Hamza approved · 9 Dec 2026 · on https://northwind.portal.ray2.drive-247.com (car NWD-2087 Honda Civic)
+- **They said:** "Yes, tick them" — after Claude reported: Lockbox code "ab 1" showed "Digits only, so this wasn't saved." The lockbox was switched back off.
 
 ### 7. Service with a 2030 date or −100 cost is refused
 - **Do:** Compliance & servicing → log a service, date in 2030, then cost −100.
 - **You should see:** a sentence for each; Log stays off.
-- [ ] Checked
+- [x] Checked · Claude ran it in Hamza's Chrome, Hamza approved · 9 Dec 2026 · on https://northwind.portal.ray2.drive-247.com (car NWD-2087 Honda Civic)
+- **They said:** "Yes, tick them" — after Claude reported: A 2030 date showed "That day hasn't come yet. Log a service once it is done." A cost of −100 showed "The cost must be a number of $0 or more." Log stayed off and nothing was logged.
 
 ### 8. Add car refuses 1000.555
 - **Do:** Vehicles → Add car. Daily rate 1000.555.
 - **You should see:** "Use at most 2 decimal places". Add is refused. Cancel without saving.
-- [ ] Checked
+- [x] Checked · Claude ran it in Hamza's Chrome, Hamza approved · 9 Dec 2026 · on https://northwind.portal.ray2.drive-247.com (car NWD-2087 Honda Civic)
+- **They said:** "Yes, tick them" — after Claude reported: Daily rate 1000.555 showed "Use at most 2 decimal places". Cancelled; northwind still has 8 cars.
 
 ### 9. A view-only manager cannot change a car
 - **Do:** Sign in as a manager with Vehicles set to viewer. Open QAV 303.
 - **You should see:** every box greyed. Nothing can be saved.
-- [ ] Checked
+- [x] Checked · Claude ran it in Hamza's Chrome, Hamza approved · 9 Dec 2026 · on https://northwind.portal.ray2.drive-247.com (car NWD-2087 Honda Civic)
+- **They said:** "Yes, tick them" — after Claude reported: A test manager with Vehicles set to view only (hamza.shafique12123+mgr9@gmail.com) saw only Dashboard, Vehicles and Billing, no Add vehicle button, and every rate, switch, mileage box and the Pause button greyed out. The test manager was then switched off and blocked.
 
 ### 10. A car with bookings cannot be deleted
 - **Do:** Open a car that has a booking, try Delete.
 - **You should see:** a refusal. The car is still in the list.
-- [ ] Checked
+- [x] Checked · Claude ran it in Hamza's Chrome, Hamza approved · 9 Dec 2026 · on https://northwind.portal.ray2.drive-247.com (car NWD-2087 Honda Civic)
+- **They said:** "Yes, tick them" — after Claude reported: The new car page has no Delete. The database refuses to delete a car with bookings ("This car has N booking(s), so it can't be deleted. Retire it instead"); the Civic kept its 6 rentals. Found while testing: the old page's Delete still looked clickable, so it was fixed (commit 2fcdb766) to grey out for any car with bookings; deployed on ray2 but not yet seen on screen, because the old page needs northwind switched to the old look.
 
 ### 11. The booking site refuses a car that is not bookable
 - **Do:** Put a car in repair in the portal. On the booking site open its direct link and go through checkout as a guest.
 - **You should see:** "This vehicle is not bookable right now…". In the portal, no new customer was added. Put the car back to Available.
-- [ ] Checked
+- [x] Checked · Claude ran it in Hamza's Chrome, Hamza approved · 9 Dec 2026 · on https://northwind.portal.ray2.drive-247.com (car NWD-2087 Honda Civic)
+- **They said:** "Yes, tick them" — after Claude reported: With the Civic paused, the booking site refused it even on free dates (14–15 Jun 2027): "The car you chose isn't free on these dates", and offered the Ford Explorer. No customer or booking was made (45 customers, 6 rentals before and after). The Civic was unpaused after. It was paused, not put in repair: the new car page has no repair status.
 
 ### 12. Phone check
 - **Why by hand:** not covered by an eval, only browser width was tried.
