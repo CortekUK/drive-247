@@ -146,6 +146,8 @@
 .tso-reveal-name { font-size: clamp(3rem, min(8vw, 14svh), 8rem); font-weight: 400; line-height: 1; letter-spacing: -0.045em; }
 .tso-reveal-what { max-width: 34rem; margin-top: clamp(6px, 1.5svh, 14px); font-size: clamp(1.05rem, min(1.5vw, 2.8svh), 1.3rem); line-height: 1.5; color: rgb(255 255 255 / 0.62); text-wrap: balance; }
 .tso-reveal-soon { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; color: rgb(255 255 255 / 0.4); }
+.tso-compare { display: inline-block; margin-top: 14px; font-size: 14px; color: rgb(255 255 255 / 0.7); text-decoration: underline; text-underline-offset: 3px; }
+.tso-compare:hover { color: #fff; }
 .tso-reveal-soon svg { width: 16px; height: 16px; opacity: 0.7; }
 
 /* ── Where you are ── */

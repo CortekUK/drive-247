@@ -11,6 +11,7 @@ import { VehicleFinder } from "./finder";
  */
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/find-a-car" },
   title: "Find a rental car near you | Drive247",
   description: "Search by zip code and book straight with local car rental companies.",
 };

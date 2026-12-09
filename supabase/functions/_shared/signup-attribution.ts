@@ -73,6 +73,15 @@ export interface SignupAttribution {
   phone?: string;
   /** "City and state", free text. See `normalizeCityState`. */
   cityState?: string;
+  /**
+   * Where the signup came from, for Bryan's daily PDF (Ghulam, 8 Dec): google_ads, meta_ads,
+   * tiktok_ads, organic_search, referral or direct. Set at signup from `signupSourceFields`.
+   */
+  source?: StripeSource;
+  /** The ad campaign (utm_campaign), when there was one. */
+  sourceCampaign?: string;
+  /** The page they signed up on, a path like /turo-alternative. */
+  sourceLanding?: string;
 }
 
 export function isHeardAbout(value: unknown): value is HeardAbout {
@@ -146,6 +155,10 @@ export function stripeAttributionMetadata(a: SignupAttribution): Record<string, 
     // The team calls new signups from Stripe (Neema, 2026-11-24: Carlos Torres
     // had no phone there). Normalised the same way as on signup.
     ...(normalizeSignupPhone(a.phone) ? { phone: normalizeSignupPhone(a.phone)! } : {}),
+    // Bryan's daily PDF reads these three for its Source column (Ghulam, 8 Dec).
+    ...(a.source && (STRIPE_SOURCES as readonly string[]).includes(a.source) ? { d247_source: a.source } : {}),
+    ...(a.sourceCampaign ? { d247_campaign: a.sourceCampaign.slice(0, 500) } : {}),
+    ...(a.sourceLanding ? { d247_landing: a.sourceLanding.slice(0, 500) } : {}),
   };
 }
 
@@ -196,6 +209,152 @@ export async function saveSignupAttribution(
     if (error) throw error;
   } catch (e) {
     console.error(`[signup-attribution] could not save the answer for ${row.authUserId} (non-fatal):`, e);
+  }
+}
+
+// ── Where the signup came from (Google Ads and SEO list, items 4, 5, 7) ──────
+
+export const ACQUISITION_CHANNELS = ["google", "meta", "tiktok", "organic", "referral", "direct"] as const;
+export type AcquisitionChannel = (typeof ACQUISITION_CHANNELS)[number];
+
+export interface SignupAdSource {
+  gclid?: string;
+  gbraid?: string;
+  wbraid?: string;
+  utm?: Record<string, string>;
+  src?: string;
+  channel?: AcquisitionChannel;
+  /** The page the signup started on, without its query string. */
+  landingPage?: string;
+}
+
+const CLICK_ID = /^[\w-]{10,200}$/;
+const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"] as const;
+
+/**
+ * The ad source from a signup request: `adSource` (the browser's lib/signup-source.ts cookie) and
+ * the utm_* tags and page from `tracking` (lib/meta-tracking.ts). Never throws; anything unusable
+ * is left out.
+ */
+export function readSignupAdSource(body: unknown): SignupAdSource {
+  const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const ad = (b.adSource && typeof b.adSource === "object" ? b.adSource : {}) as Record<string, unknown>;
+  const tracking = (b.tracking && typeof b.tracking === "object" ? b.tracking : {}) as Record<string, unknown>;
+  const out: SignupAdSource = {};
+  for (const key of ["gclid", "gbraid", "wbraid"] as const) {
+    const v = typeof ad[key] === "string" ? (ad[key] as string).trim() : "";
+    if (CLICK_ID.test(v)) out[key] = v;
+  }
+  const src = typeof ad.src === "string" ? ad.src.trim().toLowerCase() : "";
+  if (/^[a-z0-9-]{1,40}$/.test(src)) out.src = src;
+  if (typeof ad.channel === "string" && (ACQUISITION_CHANNELS as readonly string[]).includes(ad.channel)) {
+    out.channel = ad.channel as AcquisitionChannel;
+  }
+  const rawUtm = (tracking.utm && typeof tracking.utm === "object" ? tracking.utm : {}) as Record<string, unknown>;
+  const utm: Record<string, string> = {};
+  for (const key of UTM_KEYS) {
+    const v = typeof rawUtm[key] === "string" ? (rawUtm[key] as string).trim().slice(0, 200) : "";
+    if (v) utm[key] = v;
+  }
+  if (Object.keys(utm).length) out.utm = utm;
+  if (typeof tracking.sourceUrl === "string") {
+    try {
+      const url = new URL(tracking.sourceUrl);
+      if (url.protocol === "https:" || url.protocol === "http:") out.landingPage = `${url.origin}${url.pathname}`.slice(0, 500);
+    } catch { /* not a URL */ }
+  }
+  // An ad's click id with no kept channel still says where it came from.
+  if (!out.channel && (out.gclid || out.gbraid || out.wbraid)) out.channel = "google";
+  return out;
+}
+
+/** The values of the Stripe key `d247_source`, as Ghulam named them for Bryan's PDF. */
+export const STRIPE_SOURCES = ["google_ads", "meta_ads", "tiktok_ads", "organic_search", "referral", "direct"] as const;
+export type StripeSource = (typeof STRIPE_SOURCES)[number];
+
+const STRIPE_SOURCE_OF: Record<AcquisitionChannel, StripeSource> = {
+  google: "google_ads",
+  meta: "meta_ads",
+  tiktok: "tiktok_ads",
+  organic: "organic_search",
+  referral: "referral",
+  direct: "direct",
+};
+
+/**
+ * The source fields kept on the signup (`app_metadata.d247_signup`), which every later step
+ * that writes the Stripe customer reads through `stripeAttributionMetadata`. Pure.
+ */
+export function signupSourceFields(s: SignupAdSource): Pick<SignupAttribution, "source" | "sourceCampaign" | "sourceLanding"> {
+  let landing: string | undefined;
+  if (s.landingPage) {
+    try {
+      landing = new URL(s.landingPage).pathname.slice(0, 500) || "/";
+    } catch { /* not a URL */ }
+  }
+  const campaign = s.utm?.utm_campaign?.trim();
+  return {
+    ...(s.channel ? { source: STRIPE_SOURCE_OF[s.channel] } : {}),
+    ...(campaign ? { sourceCampaign: campaign.slice(0, 500) } : {}),
+    ...(landing ? { sourceLanding: landing } : {}),
+  };
+}
+
+/** One line for a report: "Google ads (turo-alt)", "Organic search", "Direct". */
+export function describeAdSource(row: {
+  acquisition_channel?: string | null;
+  signup_src?: string | null;
+  utm?: Record<string, string> | null;
+  gclid?: string | null;
+}): string {
+  const names: Record<string, string> = {
+    google: "Google ads",
+    meta: "Meta ads",
+    tiktok: "TikTok ads",
+    organic: "Organic search",
+    referral: "Referral",
+    direct: "Direct",
+  };
+  const channel = row.acquisition_channel ?? (row.gclid ? "google" : null);
+  const base = channel ? names[channel] ?? channel : "Unknown";
+  const detail = [row.signup_src, row.utm?.utm_campaign].filter(Boolean).join(", ");
+  return detail ? `${base} (${detail})` : base;
+}
+
+/**
+ * Write the ad source to `signup_attribution`, in its own write so the heard-about answers never
+ * depend on it. Only fills columns that have a value (a later step never wipes the first click).
+ * Logs and carries on if it cannot, including before migration 20261208170000 is applied.
+ */
+export async function saveSignupAdSource(
+  supabase: any,
+  row: { authUserId: string; email: string; source: SignupAdSource },
+): Promise<void> {
+  const s = row.source;
+  const cols: Record<string, unknown> = {
+    ...(s.gclid ? { gclid: s.gclid } : {}),
+    ...(s.gbraid ? { gbraid: s.gbraid } : {}),
+    ...(s.wbraid ? { wbraid: s.wbraid } : {}),
+    ...(s.utm ? { utm: s.utm } : {}),
+    ...(s.src ? { signup_src: s.src } : {}),
+    ...(s.channel ? { acquisition_channel: s.channel } : {}),
+    ...(s.landingPage ? { landing_page: s.landingPage } : {}),
+  };
+  if (Object.keys(cols).length === 0) return;
+  try {
+    const { error } = await supabase.from("signup_attribution").upsert(
+      { auth_user_id: row.authUserId, email: row.email, ...cols, updated_at: new Date().toISOString() },
+      { onConflict: "auth_user_id" },
+    );
+    if (error) {
+      if (isMissingColumn(error)) {
+        console.warn("[signup-attribution] ad-source columns missing (migration 20261208170000 not applied); not saved");
+        return;
+      }
+      throw error;
+    }
+  } catch (e) {
+    console.error(`[signup-attribution] could not save the ad source for ${row.authUserId} (non-fatal):`, e);
   }
 }
 

@@ -1,0 +1,125 @@
+/* Search pages (components/seo-page/seo-page.tsx). Built on the /turo-alternative styles
+   (turo-alternative.css: ta-hero, ta-vs, ta-sec, ta-faq, ta-strip); only what they lack is here. */
+
+.sp-eyebrow {
+  display: inline-block;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  background: #f4f2fe;
+  padding: 6px 12px;
+  color: #5b3df5;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sp-copy {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.sp-copy p {
+  margin: 0 0 14px;
+  color: var(--lv-ink-2, #4b5563);
+  font-size: 17px;
+  line-height: 1.65;
+  text-align: center;
+}
+
+.sp-points {
+  display: grid;
+  gap: 16px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 720px) {
+  .sp-points {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .sp-points.is-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.sp-point {
+  border: 1px solid var(--lv-line, #e5e7eb);
+  border-radius: 18px;
+  background: var(--lv-card, #fff);
+  padding: 22px;
+}
+
+.sp-point h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--lv-ink, #111827);
+}
+
+.sp-point p {
+  margin: 0;
+  color: var(--lv-ink-2, #4b5563);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.sp-sources {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 20px 48px;
+  color: var(--lv-ink-2, #6b7280);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.sp-sources h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sp-sources ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.sp-sources a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.sp-updated {
+  margin-top: 10px;
+}
+
+.sp-draft {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: #fef3c7;
+  padding: 8px 16px;
+  color: #92400e;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* "As of" dates on another company's facts (Ghulam, 8 Dec). */
+.sp-asof {
+  white-space: nowrap;
+}
+.sp-table-note {
+  max-width: 46rem;
+  margin: 1.25rem auto 0;
+  text-align: center;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: hsl(var(--muted-foreground));
+}

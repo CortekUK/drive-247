@@ -9,6 +9,8 @@ import {
   getSubscriptionWebhookSecretCandidates,
   type SubscriptionAccount,
 } from "../_shared/subscription-stripe.ts";
+import { uploadPaidConversion } from "../_shared/google-ads-conversions.ts";
+import { captureServer } from "../_shared/posthog-server.ts";
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
@@ -115,6 +117,8 @@ Deno.serve(async (req) => {
         break;
       case "invoice.paid":
         await handleInvoicePaid(supabase, event.data.object, stripe);
+        // In the background: Stripe gets its answer without waiting on Google.
+        inBackground(reportFirstPayment(supabase, event.data.object, stripe, event.livemode));
         break;
       // feat-005 D13: Stripe warns 3 days before a trial ends.
       // Trial-ending emails are sent by customer-management-run (Haris, feat-010:
@@ -1220,6 +1224,85 @@ function parseInvoiceLineItems(invoice: any): { baseAmount: number; usageAmount:
   }
 
   return { baseAmount, usageAmount, usageQuantity };
+}
+
+/**
+ * Google Ads and SEO list (Dec 8 2026), items 4 and 5: a subscription's FIRST
+ * paid (non-zero) invoice is the moment a trial became a paying customer.
+ *   - Google Ads: "Became paying" uploaded with the amount, tied to the ad
+ *     click kept at signup (_shared/google-ads-conversions.ts).
+ *   - PostHog: `subscription_first_payment` on the owner, the funnel's last
+ *     step, carrying the acquisition channel (a new event; nothing renamed).
+ * Only self-serve signups carry an owner (subscription metadata
+ * d247_signup_auth_user), so only they are reported. Live mode only. Never
+ * throws: billing must not depend on ad tracking.
+ */
+/** Keep a job running after the response (Supabase Edge Runtime), or just let it run. */
+function inBackground(job: Promise<unknown>): void {
+  const runtime = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;
+  if (runtime?.waitUntil) runtime.waitUntil(job);
+}
+
+async function reportFirstPayment(supabase: any, invoice: any, stripe: Stripe | undefined, livemode: boolean) {
+  try {
+    if (!livemode || !stripe || !invoice?.id || !(Number(invoice.amount_paid) > 0)) return;
+    const subscriptionId = resolveInvoiceSubscriptionId(invoice);
+    if (!subscriptionId) return;
+
+    // The first non-zero paid invoice of this customer: nothing paid before it.
+    const earlier = await stripe.invoices.list({ customer: invoice.customer, status: "paid", limit: 100 });
+    const paidBefore = earlier.data.some(
+      (i: any) => i.id !== invoice.id && Number(i.amount_paid) > 0 && i.created <= invoice.created,
+    );
+    if (paidBefore) return;
+
+    const sub = await stripe.subscriptions.retrieve(subscriptionId);
+    const ownerId = typeof sub.metadata?.d247_signup_auth_user === "string" ? sub.metadata.d247_signup_auth_user : null;
+    if (!ownerId) return;
+
+    const { data: attr } = await supabase
+      .from("signup_attribution")
+      .select("email, gclid, gbraid, wbraid, acquisition_channel, signup_src, utm, google_paid_conversion_at")
+      .eq("auth_user_id", ownerId)
+      .maybeSingle();
+
+    const paidAt = Number(invoice.status_transitions?.paid_at) || Math.floor(Date.now() / 1000);
+    const amount = Number(invoice.amount_paid);
+
+    await captureServer("subscription_first_payment", ownerId, {
+      invoice_id: invoice.id,
+      value: amount / 100,
+      currency: String(invoice.currency ?? "usd").toUpperCase(),
+      acquisition_channel: attr?.acquisition_channel ?? null,
+      signup_src: attr?.signup_src ?? null,
+      utm_source: attr?.utm?.utm_source ?? null,
+      utm_campaign: attr?.utm?.utm_campaign ?? null,
+    });
+
+    if (attr?.google_paid_conversion_at) return; // already sent (a retried webhook)
+    let email: string | null = attr?.email ?? null;
+    if (!email) {
+      const { data: owner } = await supabase.auth.admin.getUserById(ownerId);
+      email = owner?.user?.email ?? null;
+    }
+    const sent = await uploadPaidConversion({
+      invoiceId: invoice.id,
+      amountCents: amount,
+      currency: String(invoice.currency ?? "usd"),
+      paidAt,
+      gclid: attr?.gclid ?? null,
+      gbraid: attr?.gbraid ?? null,
+      wbraid: attr?.wbraid ?? null,
+      email,
+    });
+    if (sent && attr) {
+      await supabase.from("signup_attribution")
+        .update({ google_paid_conversion_at: new Date().toISOString() })
+        .eq("auth_user_id", ownerId);
+    }
+  } catch (e) {
+    console.error("First-payment reporting (non-fatal):", e);
+  }
 }
 
 async function handleInvoicePaid(supabase: any, invoice: any, stripe?: Stripe) {

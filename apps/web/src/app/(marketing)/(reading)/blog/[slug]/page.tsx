@@ -8,8 +8,11 @@ import { ContentCta } from "@/components/content/content-cta";
 import { PostArticle, rich } from "@/components/content/post-article";
 import { PostCard } from "@/components/content/post-card";
 import { PostPoster, posterFor } from "@/components/content/post-poster";
-import { ALL_POSTS, getPost } from "@/content/posts";
+import { ALL_POSTS, DRAFT_POSTS, getPost, isDraftPost } from "@/content/posts";
+import { SEO_LINKS } from "@/content/seo-pages";
 import { formatDate } from "@/content/types";
+import { JsonLd } from "@/components/shared/json-ld";
+import { SITE_URL } from "@/lib/constants";
 import "@/components/content/content.css";
 import "@/components/content/post-article.css";
 
@@ -19,7 +22,7 @@ type Props = { params: Promise<{ slug: string }> };
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return ALL_POSTS.map((post) => ({ slug: post.slug }));
+  return [...ALL_POSTS, ...DRAFT_POSTS].map((post) => ({ slug: post.slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -29,6 +32,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${post.title} — Drive247`,
     description: post.excerpt,
     alternates: { canonical: `/blog/${post.slug}` },
+    // A guide waiting for review opens by its address but stays out of Google.
+    ...(isDraftPost(post.slug) ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       type: "article",
       title: post.title,
@@ -48,8 +53,35 @@ export default async function PostPage({ params }: Props) {
   const withPhotos = others.filter((other) => posterFor(other.slug));
   const more = (withPhotos.length > 0 ? withPhotos : others).slice(0, 3);
 
+  // The page standard (Google Ads and SEO list, item 23): structured data on every article.
+  const url = `${SITE_URL}/blog/${post.slug}`;
+  const articleLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        headline: post.title,
+        description: post.excerpt,
+        datePublished: post.date,
+        dateModified: post.date,
+        mainEntityOfPage: url,
+        image: `${SITE_URL}${photo?.src ?? post.cover.src}`,
+        author: { "@type": "Organization", name: "Drive247", url: SITE_URL },
+        publisher: { "@type": "Organization", name: "Drive247", logo: { "@type": "ImageObject", url: `${SITE_URL}/logo-light.png` } },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Drive247", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: post.title, item: url },
+        ],
+      },
+    ],
+  };
+
   return (
     <article className="ar">
+      <JsonLd data={articleLd} />
       <div className="ar-top">
         <Link href="/" aria-label="Drive247 home">
           <Image src="/logo-light.png" alt="Drive247" width={855} height={195} className="dark:hidden" priority />
@@ -93,6 +125,14 @@ export default async function PostPage({ params }: Props) {
           )}
         </div>
         <ContentCta />
+        {/* Google Ads and SEO list, item 22: every article links to the search pages. */}
+        <nav className="ar-related" aria-label="More from Drive247">
+          {SEO_LINKS.map((link) => (
+            <Link key={link.href} href={link.href}>
+              {link.label}
+            </Link>
+          ))}
+        </nav>
       </section>
     </article>
   );

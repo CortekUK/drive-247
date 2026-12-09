@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { routeBookingRequest, tenantGetsV2Site, usesNewDesign, type SiteVersion } from '@/lib/booking-design';
 import { customSitePathFor, isCustomSiteOn } from '@/lib/custom-site-routing';
+import { GOOGLE_VERIFICATION_FILE, tenantOwnsGoogleVerificationFile } from '@/config/tenant-config';
 
 /** Set for the new design's visual-editor mode (read by src/app/(northwind)/layout.tsx). */
 const CMS_EDIT_HEADER = 'x-cms-edit';
@@ -69,6 +70,18 @@ export async function middleware(request: NextRequest) {
     if (data) {
       tenantSlug = data.slug;
     }
+  }
+
+  // Google Search Console's HTML-file check (tenant-config.ts): only on the site
+  // of the tenant that owns the file. Any other site gets a plain 404.
+  const verificationFile = pathname.match(GOOGLE_VERIFICATION_FILE)?.[1];
+  if (verificationFile) {
+    if (tenantOwnsGoogleVerificationFile(tenantSlug, verificationFile)) {
+      return new NextResponse(`google-site-verification: ${verificationFile}`, {
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+      });
+    }
+    return new NextResponse('Not found', { status: 404 });
   }
 
   // Add tenant context to headers so it's available in server components
@@ -377,5 +390,8 @@ export const config = {
     // favicon there (the pattern above excludes them). These are OR'd with it.
     '/favicon.ico',
     '/favicon.png',
+    // Google Search Console verification files (the pattern above skips them
+    // for the dot); served per tenant in the middleware.
+    '/:file(google[0-9a-f]{16}\\.html)',
   ],
 };

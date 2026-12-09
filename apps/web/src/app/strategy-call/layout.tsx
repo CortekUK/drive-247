@@ -5,6 +5,7 @@ import { SITE_URL } from "@/lib/constants";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/strategy-call" },
   title: "Book a Strategy Call — Drive247",
   description:
     "Get a free 20-minute strategy call with our founding team. We'll audit your setup, mock up your direct booking site, and give you a 7-day launch plan.",

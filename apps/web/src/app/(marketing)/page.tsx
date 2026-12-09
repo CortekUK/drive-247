@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Hero } from "@/components/sections/hero";
 import { OperationsDashboard } from "@/components/sections/operations-dashboard";
 import { RentalCards } from "@/components/sections/rental-cards";
@@ -44,6 +45,9 @@ import { Footer } from "@/components/layout/footer";
 import { LandingV2 } from "@/components/landing-v2/landing-v2";
 import { LandingTheme } from "@/components/shared/landing-theme";
 import { SectionCta } from "@/components/sections/section-cta";
+
+// The home page's own address (Google Ads and SEO list, item 3): www, like every other page.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function Home({
   searchParams,

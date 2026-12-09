@@ -222,3 +222,8 @@
   .ar-after { margin-top: 56px; }
   .ar-after-grid { gap: 16px; margin-top: 20px; }
 }
+
+/* Links to the search pages under every article (Google Ads and SEO list, item 22). */
+.ar-related { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; margin-top: 28px; font-size: 14px; }
+.ar-related a { color: var(--lv-ink-2, #4b5563); text-decoration: underline; text-underline-offset: 3px; }
+.ar-related a:hover { color: var(--lv-accent-ink, #5b3df5); }

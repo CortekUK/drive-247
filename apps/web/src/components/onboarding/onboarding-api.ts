@@ -2,6 +2,7 @@
 
 import type { SignupPlanId } from "@/lib/plans";
 import type { MetaBrowserSignals } from "@/lib/meta-tracking";
+import type { SignupSource } from "@/lib/signup-source";
 import type { PromoOffer } from "@/lib/promo-offer";
 import type { SignupAttribution } from "@/lib/signup-attribution";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
@@ -29,6 +30,8 @@ export interface SignupBeginRequest extends SignupAttribution {
   cityState?: string;
   /** Meta's browser cookies, so the server's CompleteRegistration is tied to the ad click. */
   tracking?: MetaBrowserSignals;
+  /** Google's click ids, our page tag and the channel (lib/signup-source.ts), saved on the account. */
+  adSource?: SignupSource;
 }
 export interface SlugCheckRequest {
   slug: string;
@@ -106,6 +109,8 @@ export interface SignupBeginOauthRequest extends Partial<SignupAttribution> {
   cityState?: string;
   /** Meta's browser cookies, so the server's CompleteRegistration is tied to the ad click. */
   tracking?: MetaBrowserSignals;
+  /** Google's click ids, our page tag and the channel (lib/signup-source.ts), saved on the account. */
+  adSource?: SignupSource;
 }
 export interface SignupBeginOauthResponse {
   success: true;

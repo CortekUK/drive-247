@@ -92,3 +92,23 @@ export const getTenantGoogleSiteVerification = (slug: string | undefined | null)
   if (!slug) return null;
   return TENANT_GOOGLE_SITE_VERIFICATION[slug] ?? null;
 };
+
+/**
+ * Google Search Console's other method: an HTML file at the site's root,
+ * e.g. /googlec6d2b0184ed80720.html, whose body is
+ * "google-site-verification: googlec6d2b0184ed80720.html". Served by
+ * middleware.ts for the listed tenant ONLY. It must never go in public/:
+ * that folder is shared by every tenant's site, so the file would let the
+ * operator's Google account verify every other company's booking site too.
+ */
+const TENANT_GOOGLE_VERIFICATION_FILES: Record<string, readonly string[]> = {
+  // Best Ways Cars, requested 2026-12-09.
+  'best-ways-cars': ['googlec6d2b0184ed80720.html'],
+};
+
+/** The Search Console file name format, e.g. googlec6d2b0184ed80720.html. */
+export const GOOGLE_VERIFICATION_FILE = /^\/(google[0-9a-f]{16}\.html)$/;
+
+/** True when this tenant owns this verification file name. */
+export const tenantOwnsGoogleVerificationFile = (slug: string | undefined | null, file: string): boolean =>
+  !!slug && (TENANT_GOOGLE_VERIFICATION_FILES[slug] ?? []).includes(file);

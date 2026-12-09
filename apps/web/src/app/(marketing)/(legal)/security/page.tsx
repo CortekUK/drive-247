@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/security" },
   title: "Security & Compliance — Drive247",
   description: "How Drive247 keeps your data safe.",
 };

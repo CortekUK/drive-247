@@ -35,7 +35,7 @@ import {
 import { handoffLink } from "@/lib/open-in-browser";
 import { readFbclid, readMetaSignals, readUtm, rememberUtm, trackRegistration, trackStartTrial, trackTrialNoCard } from "@/lib/meta-tracking";
 import { trackTikTokRegistration, trackTikTokStartTrial } from "@/lib/tiktok-tracking";
-import { trackGoogleTrialStarted } from "@/lib/google-ads";
+import { trackGoogleSignupStarted, trackGoogleTrialStarted } from "@/lib/google-ads";
 import { readSignupSource } from "@/lib/signup-source";
 import { rememberSignupEmail } from "@/lib/signup-device";
 import { oauthProvidersInBrowser } from "@/lib/apple-sign-in";
@@ -702,7 +702,7 @@ async function reportStartTrial(res: ProvisionResponse): Promise<void> {
         if (res.startTrialEventId) {
           trackStartTrial({ eventId: res.startTrialEventId, userId: user.id, email: user.email ?? "" });
           // Google Ads "Trial started" (Turo alternative brief): the same moment and id as Meta's.
-          trackGoogleTrialStarted({ eventId: res.startTrialEventId });
+          trackGoogleTrialStarted({ eventId: res.startTrialEventId, email: user.email ?? "" });
         }
       }
     } catch {
@@ -725,7 +725,7 @@ async function reportStartTrial(res: ProvisionResponse): Promise<void> {
       userId: user.id,
       email: user.email ?? "",
     });
-    trackGoogleTrialStarted({ eventId: res.startTrialEventId ?? `${user.id}_trial` });
+    trackGoogleTrialStarted({ eventId: res.startTrialEventId ?? `${user.id}_trial`, email: user.email ?? "" });
     captureSignup("signup_trial_started", {
       tenant_slug: res.slug,
       // Neema, 6 Dec: the mix of prepaid / debit / credit cards at signup.
@@ -797,6 +797,8 @@ async function reportRegistration(
     if (!user) return;
     trackRegistration({ userId: user.id, email: user.email ?? "" });
     trackTikTokRegistration({ userId: user.id, email: user.email ?? "" });
+    // Google Ads "Signup started" (secondary, item 4): the account exists.
+    trackGoogleSignupStarted({ userId: user.id, email: user.email ?? "" });
     if (!holdPostHog) await reportAccountCreated(user.id, method);
   } catch {
     /* tracking never gets in the way of the signup */
@@ -1876,6 +1878,7 @@ export function OnboardingProvider({
         await signupBeginOauth({
           planId: pending.planId,
           tracking: readMetaSignals(),
+          adSource: readSignupSource(),
           ...(pending.attribution ?? {}),
           ...(typedCityState ? { cityState: typedCityState } : {}),
         });
@@ -2458,6 +2461,7 @@ export function OnboardingProvider({
           companyWebsite: values.companyWebsite,
           formStartedAt: values.formStartedAt,
           tracking: readMetaSignals(),
+          adSource: readSignupSource(),
           ...values.attribution,
           // Saved with the answers (signup_attribution.city_state), so the team
           // has it even if the card is never filled in.
