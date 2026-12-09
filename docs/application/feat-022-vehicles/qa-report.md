@@ -1,10 +1,10 @@
 # QA report · feat-022 · Vehicles
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 11 of 14 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`)
+**Checked by:** Hamza (Claude helped test) · **Status:** 12 of 14 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | https://hamza-qa-three-cars.portal.ray2.drive-247.com and https://hamza-qa-three-cars.ray2.drive-247.com | 11 of 12 |
+| 1. Full check | https://hamza-qa-three-cars.portal.ray2.drive-247.com and https://hamza-qa-three-cars.ray2.drive-247.com | 12 of 12 |
 | 2. Staging look | the staging portal, after the merge | 0 of 1 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -82,7 +82,6 @@ Company used: **Hamza QA Three Cars** (staging data), test car **QAV 303**. Not 
 ### Left open
 
 - **Signed-in renter can read their company's car costs** (purchase price on 9 of 9 cars). A visitor cannot. The fix needs a shared staging migration and touches about 31 files. Left for Ghulam, to be raised with the PR.
-- Not tested on a real phone, only at phone width in a browser.
 
 ## Part 1 · Full check
 
@@ -163,7 +162,8 @@ Claude already ran each of these on ray2 on 7–8 Dec (notes in `before-after-7-
 - **Why by hand:** not covered by an eval, only browser width was tried.
 - **Do:** Open the car page and the booking site on a real phone.
 - **You should see:** nothing cut off, all buttons reachable.
-- [ ] Checked
+- [x] Checked · Hamza · 10 Dec 2026 · on a real phone, ray2 sites
+- **They said:** "the app is working on phone as well"
 
 ## Part 2 · Staging look
 
