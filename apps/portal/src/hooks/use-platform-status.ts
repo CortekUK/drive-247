@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useIsAreaHidden } from "@/lib/lean-context";
+import { usePortalOnV2 } from "@/lib/v2-context";
+import { useCommsProvider } from "@/lib/comms-provider";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
 import { useSetupStatus } from "@/hooks/use-setup-status";
 import { useBonzahBalance, getBonzahPortalUrl } from "@/hooks/use-bonzah-balance";
@@ -53,6 +55,10 @@ export interface PlatformStatus {
 }
 
 export function usePlatformStatus(): PlatformStatus {
+  // feat-023: companies text through Telnyx; one still on its old Twilio
+  // connection says Twilio until it switches. The link follows the portal.
+  const onV2 = usePortalOnV2();
+  const provider = useCommsProvider();
   const { tenant, tenantSlug } = useTenant();
   // The two CMD rows below are "coming soon" teasers for CheckMyDriver, which
   // the lean product does not carry. Dropped from the canary's checklist only;
@@ -385,7 +391,7 @@ export function usePlatformStatus(): PlatformStatus {
     },
     {
       id: "sms-notifications",
-      label: "Twilio SMS",
+      label: provider === "twilio" ? "Twilio SMS" : "Telnyx SMS",
       // This row was hardcoded to comingSoon/isComplete:false, so a tenant with a
       // connected number, an approved A2P campaign and SMS actually sending still
       // read "COMING SOON" on their own dashboard. `hasNotifications` was already
@@ -398,7 +404,7 @@ export function usePlatformStatus(): PlatformStatus {
       // Same destination either way: /settings?tab=messaging renders
       // CommunicationSettings, which owns the Twilio SMS and voice panels, and
       // maps to the same `settings.integrations` permission key as /integrations.
-      actionPath: "/settings?tab=messaging",
+      actionPath: onV2 ? "/integrations?open=Telnyx%20Messages" : "/settings?tab=messaging",
       priority: 20,
       comingSoon: !twilioConnected,
       icon: "twilio",

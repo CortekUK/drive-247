@@ -1,16 +1,21 @@
 "use client";
 
-// ── Twilio: the account + number flow both Twilio cards share ─────────────────
+// ── Telnyx: the account + number flow both Telnyx cards share ─────────────────
 //
-// Ghulam, Oct 2 2026: from Twilio Messages AND Twilio Calling an operator can
-// connect their Twilio account, then either BUY a number right here or use
+// feat-023 (10 Dec 2026): on v2 texts and calls run on the company's OWN Telnyx
+// account (Telnyx bills them); Twilio is not used on v2 at all — v1 keeps it.
+// File and export names are kept from the Twilio version to keep the diff
+// small; everything they call is Telnyx (`manage-telnyx-connection`).
+//
+// Ghulam, Oct 2 2026: from Telnyx Messages AND Telnyx Calling an operator can
+// connect their Telnyx account, then either BUY a number right here or use
 // one they already own — and it is checked and pointed at Drive247 in the
 // same step. One account and one number serve both cards (texts and calls
 // share `tenants.twilio_*`), so this file is the one place that writes them
 // from v2; each panel only decides what happens once the number is in.
 //
-//   1. Your Twilio account   Account SID + Auth Token, checked with Twilio
-//                            (`twilio-numbers-v2` verify — saves nothing).
+//   1. Your Telnyx account   One API key, checked with Telnyx
+//                            (`manage-telnyx-connection` verify — saves nothing).
 //   2. Which number?         Get a new one, or use one on the account.
 //   3a. Pick a new number    Search by country + area code, pick, confirm the
 //                            monthly charge, buy (`buy` — stores it).
@@ -22,12 +27,12 @@
 // credentials — the token is never sent back to the browser to be re-used.
 //
 // FIRST-RUN DEMO — northwind only, on screen only, like Stripe / Square /
-// Xero / Zoho. northwind has no Twilio account, so on the canary every step
+// Xero / Zoho. northwind has no Telnyx account, so on the canary every step
 // is played in the browser: the account check, the search, the purchase and
 // the connection resolve to stand-ins after a short pause, and NOTHING is
-// called or written. The demo state is shared by both Twilio cards (one
+// called or written. The demo state is shared by both Telnyx cards (one
 // account behind both) and lasts until the page reloads; Disconnect puts it
-// back to the start. To remove: delete `twilioDemo`, `useTwilioDemo` and every
+// back to the start. To remove: delete `twilioDemo`, `useTelnyxDemo` and every
 // `demo` branch in the two panels and here.
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -54,15 +59,15 @@ import { ScreenNav, useNarrowDialog } from "./_screens";
 /* ─────────────────────────────── the demo ───────────────────────────────── */
 
 /**
- * Tenants whose Twilio setup is simulated in the browser. EMPTY since
- * 2026-10-20: northwind connects a real Twilio account (owner decision for Multi
+ * Tenants whose Telnyx setup is simulated in the browser. EMPTY since
+ * 2026-10-20: northwind connects a real Telnyx account (owner decision for Multi
  * Chat), so every tenant now goes through the real verify / search / buy /
  * connect calls. The demo code paths stay for a future sales sandbox, reachable
  * only by adding a slug here deliberately.
  */
 export const TWILIO_DEMO_SLUGS: readonly string[] = [];
 
-export type TwilioDemoState = {
+export type TelnyxDemoState = {
   live: boolean;
   number: string | null;
   smsOn: boolean;
@@ -75,7 +80,7 @@ export type TwilioDemoState = {
   recording: boolean;
 };
 
-const DEMO_START: TwilioDemoState = {
+const DEMO_START: TelnyxDemoState = {
   live: false,
   number: null,
   smsOn: true,
@@ -94,7 +99,7 @@ export const twilioDemo = (() => {
   const emit = () => listeners.forEach((l) => l());
   return {
     get: () => state,
-    patch: (p: Partial<TwilioDemoState>) => {
+    patch: (p: Partial<TelnyxDemoState>) => {
       state = { ...state, ...p };
       emit();
     },
@@ -109,7 +114,7 @@ export const twilioDemo = (() => {
   };
 })();
 
-export function useTwilioDemo(tenant: PanelTenant) {
+export function useTelnyxDemo(tenant: PanelTenant) {
   const demo = TWILIO_DEMO_SLUGS.includes(tenant.slug);
   const state = useSyncExternalStore(twilioDemo.subscribe, twilioDemo.get, twilioDemo.get);
   return { demo, state };
@@ -131,12 +136,12 @@ export const maskSid = (sid: string) => (sid.length > 12 ? `${sid.slice(0, 6)}�
 /* ──────────────────────────── edge function ─────────────────────────────── */
 
 /**
- * `functions.invoke` folds every non-2xx into one opaque message; Twilio's own
+ * `functions.invoke` folds every non-2xx into one opaque message; Telnyx's own
  * refusal ("Authenticate", "number not available") is in the body and is the
  * whole value of each step, so it is read back out — all of it, via Response.
  */
 async function numbers<T>(action: string, tenantId: string, params: Record<string, unknown> = {}): Promise<T> {
-  const { data, error } = await supabase.functions.invoke("twilio-numbers-v2", {
+  const { data, error } = await supabase.functions.invoke("manage-telnyx-connection", {
     // `tenantId` is honoured only for a super admin (tenant_id NULL); everyone
     // else is held to their own tenant by the function.
     body: { action, tenantId, ...params },
@@ -203,7 +208,7 @@ const COUNTRIES = [
 
 type Step = "account" | "choose" | "buy" | "own";
 
-export function TwilioNumberFlow({
+export function TelnyxNumberFlow({
   tenant,
   need,
   useStored,
@@ -221,18 +226,18 @@ export function TwilioNumberFlow({
   onConnected: (phoneNumber: string) => void;
 }) {
   useNarrowDialog();
-  const { demo } = useTwilioDemo(tenant);
+  const { demo } = useTelnyxDemo(tenant);
   const qc = useQueryClient();
 
   const [step, setStep] = useState<Step>(useStored ? "choose" : "account");
   // The demo starts with plausible-looking values so it can be clicked through.
-  const [sid, setSid] = useState(demo ? "AC3f9bxxxxxxxxxxxxxxxxxxxxxxxx5a6b" : "");
-  const [token, setToken] = useState(demo ? "demo-token-not-real" : "");
+  const [token, setToken] = useState(demo ? "KEYdemo-not-a-real-telnyx-api-key" : "");
   const [account, setAccount] = useState<{ friendlyName: string; numbers: OwnedNumber[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const creds = useStored ? {} : { accountSid: sid.trim(), authToken: token.trim() };
+  // The key typed in step 1. Empty once connected: the server uses the stored one.
+  const creds = useStored ? {} : { apiKey: token.trim() };
 
   const finish = async (phoneNumber: string) => {
     // Typed credentials leave component state the moment they are stored.
@@ -245,6 +250,7 @@ export function TwilioNumberFlow({
         qc.invalidateQueries({ queryKey: ["twilio-messages"] }),
         qc.invalidateQueries({ queryKey: ["twilio-calling", tenant.id] }),
         qc.invalidateQueries({ queryKey: ["twilio-voice-status"] }),
+        qc.invalidateQueries({ queryKey: ["comms-provider"] }),
       ]);
     }
     onConnected(phoneNumber);
@@ -256,7 +262,7 @@ export function TwilioNumberFlow({
     try {
       return await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Twilio didn't answer. Try again in a moment.");
+      setError(e instanceof Error ? e.message : "Telnyx didn't answer. Try again in a moment.");
       return null;
     } finally {
       setBusy(null);
@@ -284,9 +290,7 @@ export function TwilioNumberFlow({
   const body =
     step === "account" ? (
       <AccountStep
-        sid={sid}
         token={token}
-        setSid={setSid}
         setToken={setToken}
         busy={busy === "verify"}
         error={error}
@@ -404,24 +408,20 @@ function ErrorLine({ error }: { error: string | null }) {
 /* ── 1. the account ───────────────────────────────────────────────────────── */
 
 function AccountStep({
-  sid,
   token,
-  setSid,
   setToken,
   busy,
   error,
   onContinue,
 }: {
-  sid: string;
   token: string;
-  setSid: (v: string) => void;
   setToken: (v: string) => void;
   busy: boolean;
   error: string | null;
   onContinue: () => void;
 }) {
-  const sidWrong = sid.length > 0 && !sid.trim().startsWith("AC");
-  const ready = sid.trim().length > 10 && token.trim().length > 0 && !sidWrong;
+  const keyWrong = token.trim().length > 0 && !token.trim().startsWith("KEY");
+  const ready = token.trim().length > 20;
   return (
     <form
       className="mx-auto flex w-full max-w-xl flex-col gap-3 py-1"
@@ -430,29 +430,28 @@ function AccountStep({
         if (ready && !busy) onContinue();
       }}
     >
-      <StepHead n={1} title="Your Twilio account.">
-        Texts and calls go through your own Twilio account — the number is yours, and Twilio bills you directly.
+      <StepHead n={1} title="Your Telnyx account.">
+        Texts and calls go through your own Telnyx account — the number is yours, and Telnyx bills you directly.
       </StepHead>
-      {/* Where the two values live in Twilio's console, step by step. */}
+      {/* Where the key lives in Telnyx, step by step. */}
       <ol className="grid grid-cols-3 gap-2.5">
         {[
           <>
             Sign in at{" "}
             <a
-              href="https://console.twilio.com"
+              href="https://portal.telnyx.com"
               target="_blank"
               rel="noopener noreferrer"
               className="font-medium text-primary underline-offset-4 hover:underline dark:text-[hsl(var(--v2-link,var(--primary)))]"
             >
-              console.twilio.com
+              portal.telnyx.com
             </a>
           </>,
           <>
-            Find <span className="font-medium text-foreground">Account Info</span> on the home page
+            Open <span className="font-medium text-foreground">Keys &amp; Credentials</span> → API Keys
           </>,
           <>
-            Copy the <span className="font-medium text-foreground">Account SID</span> and{" "}
-            <span className="font-medium text-foreground">Auth Token</span> (press Show)
+            Press <span className="font-medium text-foreground">Create API Key</span> and copy it
           </>,
         ].map((text, i) => (
           <li key={i} className="flex gap-2 rounded-2xl border bg-background/70 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
@@ -465,34 +464,27 @@ function AccountStep({
       </ol>
       <Field
         icon={KeyRound}
-        label={sidWrong ? "Starts with AC" : "Account SID"}
-        value={sid}
-        onChange={(e) => setSid(e.target.value)}
-        placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-        aria-invalid={sidWrong || undefined}
-      />
-      <Field
-        icon={KeyRound}
-        label="Auth Token"
+        label={keyWrong ? "Starts with KEY" : "API key"}
         type="password"
         value={token}
         onChange={(e) => setToken(e.target.value)}
-        placeholder="Press Show in Twilio, then paste it"
+        placeholder="KEY0123…"
+        aria-invalid={keyWrong || undefined}
       />
       {error && <ErrorLine error={error} />}
       <div className="flex flex-col items-center gap-1.5">
         <Button type="submit" className="h-10 rounded-2xl px-6" disabled={!ready || busy}>
           {busy ? <Loader2 className="animate-spin" /> : null}
-          {busy ? "Checking with Twilio…" : "Check my account"}
+          {busy ? "Checking with Telnyx…" : "Check my account"}
           {!busy && <ArrowRight />}
         </Button>
         <a
-          href="https://www.twilio.com/try-twilio"
+          href="https://telnyx.com/sign-up"
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
-          No Twilio account yet? Create one free
+          No Telnyx account yet? Create one
         </a>
       </div>
     </form>
@@ -527,7 +519,7 @@ function ChooseStep({
             or use one you already have there.
           </>
         ) : loading ? (
-          "Reading the numbers on your Twilio account…"
+          "Reading the numbers on your Telnyx account…"
         ) : (
           "Get a new number, or use one you already have."
         )}
@@ -536,7 +528,7 @@ function ChooseStep({
         <Choice
           icon={ShoppingCart}
           title="Get a new number"
-          detail="I'll find one in your area. Twilio bills it monthly, usually about $1.15."
+          detail="I'll find one in your area. Telnyx bills it monthly, usually about $1."
           onClick={onBuy}
           disabled={loading || !account}
         />
@@ -545,7 +537,7 @@ function ChooseStep({
           title="Use a number I have"
           detail={
             !account
-              ? "Numbers already on your Twilio account."
+              ? "Numbers already on your Telnyx account."
               : owned === 0
                 ? "There are no numbers on this account yet."
                 : `${owned} on this account, ${usable} ready for ${need === "voice" ? "texts and calls" : "texts"}.`
@@ -628,7 +620,7 @@ function BuyStep({
     setPicked(null);
     const res = await run("search", () =>
       demo
-        ? demoPause({ numbers: demoForSale(areaCode), monthlyPrice: "1.15 USD" }, 900)
+        ? demoPause({ numbers: demoForSale(areaCode), monthlyPrice: "1.00 USD" }, 900)
         : numbers<{ numbers: ForSale[]; monthlyPrice: string | null }>("search", tenantId, {
             ...creds,
             country,
@@ -750,7 +742,7 @@ function BuyStep({
 
       {results && results.length === 0 && !searching ? (
         <p className="text-center text-xs text-muted-foreground">
-          Twilio has no numbers there right now — try a nearby area code.
+          Telnyx has no numbers there right now — try a nearby area code.
         </p>
       ) : (
         <ErrorLine error={error} />
@@ -768,8 +760,8 @@ function BuyStep({
           <AlertDialogHeader>
             <AlertDialogTitle>Get {prettyNumber(picked)}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Twilio adds it to your account and bills you {price ? `${price} a month` : "monthly"} for it. It&rsquo;s
-              yours: it stays on your Twilio account even if you disconnect it here. I&rsquo;ll point it at Drive247
+              Telnyx adds it to your account and bills you {price ? `${price} a month` : "monthly"} for it. It&rsquo;s
+              yours: it stays on your Telnyx account even if you disconnect it here. I&rsquo;ll point it at Drive247
               as soon as it&rsquo;s bought.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -865,7 +857,7 @@ function OwnStep({
       </div>
       {owned.length > shown.length && (
         <p className="text-center text-xs text-muted-foreground">
-          Showing 6 of {owned.length}. Release the ones you don&rsquo;t use in Twilio to see the rest.
+          Showing 6 of {owned.length}. Release the ones you don&rsquo;t use in Telnyx to see the rest.
         </p>
       )}
       <ErrorLine error={error} />

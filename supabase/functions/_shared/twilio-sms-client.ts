@@ -1,9 +1,18 @@
 // Twilio SMS Client — BYO (Bring Your Own) model
 // Tenants connect their own Twilio account. We store their Account SID + Auth Token
 // and call Twilio's API on their behalf. Twilio bills them directly.
+//
+// feat-023 (10 Dec 2026): a tenant on the v2 portal (`portal_experience = 'v2'`)
+// texts through its OWN Telnyx account instead; v1 keeps Twilio. The two entry
+// points every sender uses — getTenantTwilioCredentials() and sendTenantSMS() —
+// keep their names, signatures and return shapes and pick the provider here, so
+// none of the ~20 notify-* / chat / verification senders had to change.
 
 import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { getTwilioSecrets } from './twilio-secrets.ts';
+import { getTelnyxSecrets } from './telnyx-secrets.ts';
+import { commsProvider } from './telnyx-pure.ts';
+import { sendTelnyxSms } from './telnyx-client.ts';
 
 const TWILIO_API_BASE = 'https://api.twilio.com/2010-04-01';
 
@@ -13,6 +22,12 @@ export interface TenantTwilioCredentials {
   phoneNumber: string;
   phoneNumberSid: string | null;
   isConfigured: boolean;
+  /** feat-023: which provider carries this tenant's texts. Absent = 'twilio'. */
+  provider?: 'twilio' | 'telnyx';
+  /** feat-023: the company's Telnyx API key (v2 only; never sent to a client). */
+  telnyxApiKey?: string;
+  /** feat-023: the Telnyx messaging profile the number is on. */
+  telnyxMessagingProfileId?: string | null;
 }
 
 /**
@@ -67,12 +82,29 @@ export async function getTenantTwilioCredentials(
 ): Promise<TenantTwilioCredentials> {
   const { data, error } = await supabaseClient
     .from('tenants')
-    .select('twilio_account_sid, twilio_phone_number, twilio_phone_number_sid, integration_twilio_sms')
+    .select('twilio_account_sid, twilio_phone_number, twilio_phone_number_sid, integration_twilio_sms, telnyx_account_label, telnyx_phone_number_id, telnyx_messaging_profile_id')
     .eq('id', tenantId)
     .single();
 
   if (error) {
     throw new Error(`Failed to fetch tenant Twilio credentials: ${error.message}`);
+  }
+
+  // feat-023: every company texts through Telnyx once it has connected Telnyx.
+  // A company still on its old Twilio connection keeps Twilio until it switches.
+  if (commsProvider(data as any) === 'telnyx') {
+    const { apiKey } = await getTelnyxSecrets(supabaseClient, tenantId);
+    const phoneNumber = (data as any)?.twilio_phone_number || '';
+    return {
+      sid: '',
+      authToken: '',
+      phoneNumber,
+      phoneNumberSid: (data as any)?.telnyx_phone_number_id || null,
+      isConfigured: !!(data as any)?.integration_twilio_sms && !!apiKey && !!phoneNumber,
+      provider: 'telnyx',
+      telnyxApiKey: apiKey,
+      telnyxMessagingProfileId: (data as any)?.telnyx_messaging_profile_id || null,
+    };
   }
 
   // The token lives in Vault (see twilio-secrets.ts), not on the tenants row.
@@ -209,6 +241,23 @@ export async function sendTenantSMS(
   to: string,
   body: string
 ): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  // feat-023: v2 tenants text through their own Telnyx account. Delivery status
+  // arrives on the messaging profile's webhook (telnyx-messaging-webhook).
+  if (credentials.provider === 'telnyx') {
+    if (!credentials.isConfigured || !credentials.telnyxApiKey || !credentials.phoneNumber) {
+      return { success: false, error: 'Telnyx SMS not configured for this tenant' };
+    }
+    try {
+      const sent = await sendTelnyxSms(credentials.telnyxApiKey, credentials.phoneNumber, to, body, {
+        messagingProfileId: credentials.telnyxMessagingProfileId ?? null,
+      });
+      return { success: true, messageId: sent.id };
+    } catch (err: any) {
+      console.error('[Telnyx] SMS send error:', err.message);
+      return { success: false, error: err.message };
+    }
+  }
+
   if (!credentials.isConfigured || !credentials.sid || !credentials.authToken || !credentials.phoneNumber) {
     return { success: false, error: 'Twilio SMS not configured for this tenant' };
   }

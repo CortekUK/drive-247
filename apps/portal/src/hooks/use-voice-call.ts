@@ -2,6 +2,8 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useTwilioVoice } from '@/hooks/use-twilio-voice';
+import { useTelnyxVoiceCall } from '@/hooks/use-telnyx-voice-call';
+import { useCommsProvider } from '@/lib/comms-provider';
 
 export type CallStatus = 'idle' | 'connecting' | 'ringing' | 'connected' | 'ended';
 
@@ -20,7 +22,23 @@ export interface VoiceCallState {
   callerNumber: string | null;
 }
 
+/**
+ * The browser phone. feat-023: a company calls through Telnyx; one still on its
+ * old Twilio connection through Twilio, until it connects Telnyx. Both return
+ * the same shape.
+ *
+ * The provider comes from a query, so it is unknown on the first render and can
+ * change when the company switches. Both hooks therefore always run (the rules
+ * of hooks), and only the active one ever logs a browser phone in.
+ */
 export function useVoiceCall() {
+  const provider = useCommsProvider();
+  const telnyx = useTelnyxVoiceCall(provider === 'telnyx');
+  const twilio = useTwilioVoiceCall(provider === 'twilio');
+  return provider === 'twilio' ? twilio : telnyx;
+}
+
+function useTwilioVoiceCall(active = true) {
   const { getToken, status: voiceStatus } = useTwilioVoice();
   const deviceRef = useRef<any>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -323,7 +341,7 @@ export function useVoiceCall() {
   const deviceInitializedRef = useRef(false);
 
   useEffect(() => {
-    if (voiceStatus?.isEnabled && !deviceRef.current && !deviceInitializedRef.current) {
+    if (active && voiceStatus?.isEnabled && !deviceRef.current && !deviceInitializedRef.current) {
       deviceInitializedRef.current = true;
       console.log('[VoiceCall] Auto-initializing device for inbound calls');
       initializeDevice().then((device) => {
@@ -335,7 +353,7 @@ export function useVoiceCall() {
         }
       });
     }
-  }, [voiceStatus?.isEnabled, initializeDevice]);
+  }, [active, voiceStatus?.isEnabled, initializeDevice]);
 
   // Cleanup on unmount
   useEffect(() => {

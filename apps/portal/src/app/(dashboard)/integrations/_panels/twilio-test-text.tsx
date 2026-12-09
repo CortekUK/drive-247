@@ -2,15 +2,15 @@
 
 // ── The test text: an SMS arriving on the app's phone ─────────────────────────
 //
-// Ghulam, Oct 2 2026: Twilio Messages gets the same "real kind of test" as
+// Ghulam, Oct 2 2026: Telnyx Messages gets the same "real kind of test" as
 // Calling's ringing phone. This is the same iPhone (`PhoneCallPreview`'s
 // frame — titanium rim, Dynamic Island, the same screen gradient), showing
 // what a customer sees: the lock screen, then the text sliding in from
 // Drive247 with the iOS tri-tone; tap it and the conversation opens.
 //
-// It only ever shows a text Twilio has actually accepted (Send a test), or —
+// It only ever shows a text Telnyx has actually accepted (Send a test), or —
 // on the northwind demo, where nothing is sent — the stand-in. It never claims
-// delivery: Twilio accepting a text is what this proves; the handset is the
+// delivery: Telnyx accepting a text is what this proves; the handset is the
 // picture of where it goes.
 
 import { useCallback, useEffect, useRef, useState } from "react";
