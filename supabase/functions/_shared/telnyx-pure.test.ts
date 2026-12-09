@@ -1,7 +1,7 @@
 // feat-023: unit tests for the Telnyx helpers. Run:
 //   deno test --no-lock --config /dev/null supabase/functions/_shared/telnyx-pure.test.ts
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { formatDuration, isTerminalStatus, mapTelnyxStatus, numberFromSipUri, sameLine, sipUser } from './telnyx-pure.ts';
+import { alphaSender, formatDuration, isTerminalStatus, mapTelnyxStatus, needsAlphaSender, numberFromSipUri, sameLine, sipUser } from './telnyx-pure.ts';
 import { parseParams, safeEqual, verifyTelnyxSignature } from './telnyx-webhook-auth.ts';
 import { escapeXml, isAllowedRecordingUrl, normalizeE164, telnyxFnUrl } from './telnyx-client.ts';
 
@@ -72,4 +72,15 @@ Deno.test('Ed25519 signature check (Telnyx scheme: timestamp|body)', async () =>
   assert(!(await verifyTelnyxSignature(pubB64, sigB64, ts, body + ' ', now)), 'changed body');
   assert(!(await verifyTelnyxSignature(pubB64, sigB64, ts, body, now + 301)), 'too old');
   assert(!(await verifyTelnyxSignature(pubB64, 'not-base64!!', ts, body, now)), 'garbage signature');
+});
+
+Deno.test('UK sender name', () => {
+  assertEquals(alphaSender('Northwind Rentals'), 'Northwind');
+  assertEquals(alphaSender('Moore Luxe Cars'), 'Moore Luxe');
+  assertEquals(alphaSender('Supercalifragilistic Rentals'), 'Supercalifr');
+  assertEquals(alphaSender("Bob's Car Hire"), 'Bobs Car'); // 'Bobs Car Hire' is 13
+  assertEquals(alphaSender('2468'), 'Drive247');
+  assertEquals(alphaSender(null), 'Drive247');
+  assert(needsAlphaSender('+447376700583'));
+  assert(!needsAlphaSender('+15125439684'));
 });

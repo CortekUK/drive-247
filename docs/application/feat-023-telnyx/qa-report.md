@@ -1,11 +1,11 @@
 # QA report · feat-023 · Texts and calls through Telnyx
 
-**Checked by:** Haris · **Status:** 0 of 15 checked · **Evals:** see `evals/RESULTS.md`
+**Checked by:** Haris · **Status:** 3 of 15 checked; Ghulam approved the relay on 10 Dec before the rest · **Evals:** see `evals/RESULTS.md`
 
 | Part | Where | Checked |
 |---|---|---|
-| 0. Telnyx test account | portal.telnyx.com | 0 of 1 |
-| 1. Full check | https://northwind.portal.ray1.drive-247.com (staging database) | 0 of 13 |
+| 0. Telnyx test account | portal.telnyx.com | 1 of 1 |
+| 1. Full check | https://northwind.portal.ray1.drive-247.com (staging database) | 2 of 13 |
 | 3. Production check | northwind, live | 0 of 1 |
 
 Before Part 1, on staging only, and after saying so in the group:
@@ -26,7 +26,7 @@ Before Part 1, on staging only, and after saying so in the group:
   4. For US texting: Messaging → 10DLC. Register the brand and a campaign, then add the number to the campaign once Drive247 has bought or connected it. Until then US carriers block texts (error 40010). Toll-free numbers need toll-free verification instead (40329).
   5. Nothing else. Drive247 creates the messaging profile, the call app, the browser-phone connection and the outbound voice profile itself.
 - **You should see:** The account active, with a balance, and an API key starting `KEY`.
-- [ ] Checked
+- [x] Checked, 10 Dec: account Verified with a $15 balance; a new key made under API Keys (the list shows only the key's name, the key itself once).
 
 ## Part 1 · Full check (ray1, staging database)
 
@@ -35,7 +35,7 @@ Before Part 1, on staging only, and after saying so in the group:
 - **Why by hand:** spec 02.2–02.4, Telnyx's real answers.
 - **Do:** On northwind (v2), open Integrations → Telnyx Messages → Connect. Paste the key, press Check my account, choose Get a new number, search area code 415, pick one, confirm.
 - **You should see:** The account label, the number connected, texts on. In Telnyx: a messaging profile "Drive247 – Northwind…" holding the number, its webhook URL ending `telnyx-messaging-webhook?tid=…&t=…`.
-- [ ] Checked
+- [x] Checked, 10 Dec: "Telnyx account (USD)", Get a new number, 512 (415 had none), +1 512 543 9684 connected. Profile "Drive247 – Northwind Rentals" with the webhook URL.
 
 ### 2. A wrong key is refused
 
@@ -48,7 +48,8 @@ Before Part 1, on staging only, and after saying so in the group:
 - **Why by hand:** spec 01.2, 01.5. A real handset.
 - **Do:** Telnyx Messages → Send a test to your own mobile.
 - **You should see:** The text arrives from the business number. On a customer thread in Messages, a sent text moves to delivered.
-- [ ] Checked
+- **Note:** a UK mobile gets the text from the company's name ("Northwind"), not the number: Telnyx refuses UK texts from a US number (40306). A UK customer can't reply to a name. Other countries are refused with "Texts can go to US, Canada and UK mobile numbers only".
+- [x] Checked, 10 Dec: "This is a test text from your Drive247 portal. Your Telnyx connection is working!" arrived on a UK iPhone from "Northwind" (Telnyx: delivered, EE). A UAE number got the country message.
 
 ### 4. A reply lands in the thread
 

@@ -45,9 +45,11 @@ import {
 } from '../_shared/telnyx-client.ts';
 import { ensureWebhookToken, getTelnyxSecrets, storeTelnyxApiKey, storeTelnyxWebhookToken } from '../_shared/telnyx-secrets.ts';
 import { storeTwilioApiKeySecret, storeTwilioAuthToken } from '../_shared/twilio-secrets.ts';
-import { commsProvider } from '../_shared/telnyx-pure.ts';
+import { alphaSender, commsProvider } from '../_shared/telnyx-pure.ts';
 
 const SUPPORTED_COUNTRIES = ['US', 'CA', 'GB'];
+const TEXT_COUNTRIES_ONLY =
+  'Texts can go to US, Canada and UK mobile numbers only (starting +1 or +44). Try a mobile from one of those countries.';
 
 Deno.serve(async (req) => {
   const cors = handleCors(req);
@@ -200,6 +202,7 @@ Deno.serve(async (req) => {
         tenant.telnyx_messaging_profile_id ?? null,
         webhookUrl,
         `Drive247 – ${tenant.company_name ?? 'texts'}`.slice(0, 60),
+        alphaSender(tenant.company_name),
       );
       await assignNumberToMessagingProfile(apiKey, number.id, profileId);
 
@@ -314,6 +317,9 @@ Deno.serve(async (req) => {
       case 'test': {
         const to = normalizeE164(String(params.to || ''));
         if (!/^\+[1-9]\d{7,14}$/.test(to)) return errorResponse('Enter the mobile number to text, with its country code.');
+        // The messaging profile only allows US, Canada and UK (see ensureMessagingProfile).
+        // Anywhere else Telnyx answers with a confusing "alphanumeric sender ID" error.
+        if (!/^\+(1|44)\d/.test(to)) return errorResponse(TEXT_COUNTRIES_ONLY);
         if (onTwilio || !tenant.twilio_phone_number || !tenant.integration_twilio_sms) {
           return errorResponse('Telnyx is not connected. Pick a number first.');
         }
@@ -321,10 +327,12 @@ Deno.serve(async (req) => {
         try {
           const sent = await sendTelnyxSms(apiKey, tenant.twilio_phone_number, to, body, {
             messagingProfileId: tenant.telnyx_messaging_profile_id ?? null,
+            alphaSender: alphaSender(tenant.company_name),
           });
           return jsonResponse({ success: true, messageId: sent.id });
         } catch (e) {
-          return jsonResponse({ success: false, error: e instanceof Error ? e.message : 'Telnyx did not accept the message.' });
+          const msg = e instanceof Error ? e.message : 'Telnyx did not accept the message.';
+          return jsonResponse({ success: false, error: /alphanumeric sender/i.test(msg) ? TEXT_COUNTRIES_ONLY : msg });
         }
       }
 
