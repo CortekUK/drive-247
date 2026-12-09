@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { validateTelnyxKey } from "../../../../supabase/functions/_shared/telnyx-client";
 
-const source = (p: string) => readFileSync(fileURLToPath(new URL(`../../../../${p}`, import.meta.url)), "utf8");
+const source = (p: string) => readFileSync(fileURLToPath(new URL(`../../../../${p}`, import.meta.url)), "utf8").replace(/\r\n/g, "\n");
 const FN = source("supabase/functions/manage-telnyx-connection/index.ts");
 const SQL = source("supabase/migrations/20261210120000_telnyx_v2.sql");
 const action = (name: string) => {

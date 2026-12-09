@@ -9,7 +9,7 @@ import { commsProvider as portalProvider } from "../../../../apps/portal/src/lib
 import { sendTelnyxSms } from "../../../../supabase/functions/_shared/telnyx-client";
 import { authenticateTelnyxWebhook } from "../../../../supabase/functions/_shared/telnyx-webhook-auth";
 
-const source = (p: string) => readFileSync(fileURLToPath(new URL(`../../../../${p}`, import.meta.url)), "utf8");
+const source = (p: string) => readFileSync(fileURLToPath(new URL(`../../../../${p}`, import.meta.url)), "utf8").replace(/\r\n/g, "\n");
 const CLIENT = source("supabase/functions/_shared/twilio-sms-client.ts");
 const HOOK = source("supabase/functions/telnyx-messaging-webhook/index.ts");
 

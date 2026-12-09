@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
-const source = (p: string) => readFileSync(`${ROOT}${p}`, "utf8");
+const source = (p: string) => readFileSync(`${ROOT}${p}`, "utf8").replace(/\r\n/g, "\n");
 const P = "apps/portal/src/app/(dashboard)/integrations/_panels/";
 const PANELS = ["twilio-setup.tsx", "twilio-messages.tsx", "twilio-messages-data.ts", "twilio-calling.tsx", "twilio-test-ring.tsx", "twilio-test-text.tsx", "registry.ts", "_intros.ts"];
 
@@ -68,7 +68,9 @@ describe("04 the portal", () => {
     const tel = source("apps/portal/src/components/settings/telnyx-communication-settings.tsx");
     expect(tel).toContain("<TelnyxMessagesPanel tenant={panelTenant}");
     expect(tel).toContain("<TelnyxCallingPanel tenant={panelTenant}");
-    const changed = execSync("git diff --name-only HEAD -- supabase/functions", { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
+    // Everything this branch changed since it left staging (committed or not).
+    const base = execSync("git merge-base HEAD origin/staging", { cwd: ROOT, encoding: "utf8" }).trim();
+    const changed = execSync(`git diff --name-only ${base} -- supabase/functions`, { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
     const twilio = changed.filter((f) => /supabase\/functions\/(twilio-[^/]+|manage-twilio-[^/]+|process-call-recording)\//.test(f));
     expect(twilio).toEqual(["supabase/functions/manage-twilio-connection/index.ts"]);
   });

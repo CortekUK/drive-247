@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { formatDuration, numberFromSipUri, sameLine, sipUser } from "../../../../supabase/functions/_shared/telnyx-pure";
 import { isAllowedRecordingUrl } from "../../../../supabase/functions/_shared/telnyx-client";
 
-const source = (p: string) => readFileSync(fileURLToPath(new URL(`../../../../${p}`, import.meta.url)), "utf8");
+const source = (p: string) => readFileSync(fileURLToPath(new URL(`../../../../${p}`, import.meta.url)), "utf8").replace(/\r\n/g, "\n");
 const VOICE = source("supabase/functions/telnyx-voice/index.ts");
 const MANAGE = source("supabase/functions/manage-telnyx-voice/index.ts");
 const between = (s: string, a: string, b: string) => s.slice(s.indexOf(a), s.indexOf(b, s.indexOf(a)));
