@@ -1,10 +1,10 @@
 # QA report · feat-022 · Vehicles
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 14 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`)
+**Checked by:** Hamza (Claude helped test) · **Status:** 2 of 14 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | https://hamza-qa-three-cars.portal.ray2.drive-247.com and https://hamza-qa-three-cars.ray2.drive-247.com | 0 of 12 |
+| 1. Full check | https://hamza-qa-three-cars.portal.ray2.drive-247.com and https://hamza-qa-three-cars.ray2.drive-247.com | 2 of 12 |
 | 2. Staging look | the staging portal, after the merge | 0 of 1 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -91,7 +91,8 @@ Claude already ran each of these on ray2 on 7–8 Dec (notes in `before-after-7-
 - **Do:** Portal on ray2 → Vehicles → QAV 303 → Money → Retire. Pick a date in 2030.
 - **You should see:** "That day hasn't come yet". Retire stays grey.
 - **How to be sure:** Leave the page, come back. The car still says Listed.
-- [ ] Checked
+- [x] Checked · Claude ran it in Hamza's Chrome, Hamza approved · 9 Dec 2026 · on https://northwind.portal.ray2.drive-247.com (car NWD-2087 Honda Civic)
+- **They said:** "Yes, tick both" — after Claude reported: Sold on 12/09/2030 showed "That day hasn't come yet. Record the sale on or after the day it happens." Retire stayed grey. After Cancel and a reload the Civic still shows Available.
 
 ### 2. Retire refuses a minus sale price
 - **Why by hand:** a screen, spec 04.
@@ -103,7 +104,8 @@ Claude already ran each of these on ray2 on 7–8 Dec (notes in `before-after-7-
 - **Why by hand:** a flow across screens.
 - **Do:** Open a car with an upcoming or active booking → Money.
 - **You should see:** Retire is off, with a line saying the car has an open rental.
-- [ ] Checked
+- [x] Checked · Claude ran it in Hamza's Chrome, Hamza approved · 9 Dec 2026 · on https://northwind.portal.ray2.drive-247.com (car NWD-2087 Honda Civic)
+- **They said:** "Yes, tick both" — after Claude reported: the Civic has an upcoming booking; the Retire form showed "A customer has an upcoming booking on this car — cancel it or move it to another car first." and Retire was off.
 
 ### 4. A week cheaper than a day shows a warning
 - **Why by hand:** a screen, spec 02.
