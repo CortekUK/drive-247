@@ -2,7 +2,7 @@
 // Needs 20261210120000_telnyx_v2.sql applied to staging and the four functions deployed there.
 import { statement, run, sql, rest, fn, equal, ok, STAGING_URL } from "../../eval-kit.mjs";
 
-statement("02.8", "Visitors and signed-in users cannot run the Telnyx secret functions or read browser phones", async () => {
+statement("02.8", "Visitors and signed-in users cannot run the Telnyx secret functions or read browser phones; the migration's columns exist", async () => {
   const [g] = await sql(`select
       has_function_privilege('anon', 'public.telnyx_get_secrets(uuid)', 'execute') as anon_get,
       has_function_privilege('authenticated', 'public.telnyx_get_secrets(uuid)', 'execute') as auth_get,
@@ -13,9 +13,8 @@ statement("02.8", "Visitors and signed-in users cannot run the Telnyx secret fun
   equal(g, { anon_get: false, auth_get: false, auth_set: false, svc_get: true, auth_creds: false, anon_creds: false }, "privileges");
   const r = await rest("rpc/telnyx_get_secrets", { method: "POST", body: { p_tenant_id: "00000000-0000-0000-0000-000000000000" } });
   ok(r.status === 401 || r.status === 403 || r.status === 404, `anon RPC refused (got ${r.status})`);
-});
 
-statement("02.8", "The migration's columns exist with the right defaults", async () => {
+  // And the migration's columns exist with the right defaults.
   const cols = await sql(`select table_name, column_name, column_default from information_schema.columns
     where table_schema='public' and ((table_name='tenants' and column_name like 'telnyx_%')
       or (table_name in ('sms_message_log','call_logs') and column_name='provider')) order by 1,2`);

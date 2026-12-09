@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
 
     const { data: appUser } = await supabase
       .from('app_users')
-      .select('id, tenant_id, role, is_super_admin, full_name, is_active')
+      .select('id, tenant_id, role, is_super_admin, name, is_active')
       .eq('auth_user_id', user.id)
       .maybeSingle();
     if (!appUser || appUser.is_active === false) return errorResponse('User not found', 403);
@@ -205,7 +205,7 @@ Deno.serve(async (req) => {
       case 'get-status': {
         const { data: users } = await supabase
           .from('app_users')
-          .select('id, full_name, role, forwarding_number')
+          .select('id, name, role, forwarding_number')
           .eq('tenant_id', tenantId)
           .in('role', CALL_ROLES)
           .eq('is_active', true);
@@ -242,9 +242,9 @@ Deno.serve(async (req) => {
           forwardingNumber: tenant.forwarding_number || null,
           callRecordingEnabled: tenant.call_recording_enabled || false,
           forwardingCallerIdMode: tenant.forwarding_caller_id_mode || 'caller',
-          forwardingUsers: (users || []).map((u: { id: string; full_name: string; role: string; forwarding_number: string | null }) => ({
+          forwardingUsers: (users || []).map((u: { id: string; name: string | null; role: string; forwarding_number: string | null }) => ({
             id: u.id,
-            name: u.full_name,
+            name: u.name,
             role: u.role,
             forwardingNumber: u.forwarding_number || null,
           })),

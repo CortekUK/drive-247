@@ -1,8 +1,9 @@
--- feat-023: Texts and calls through Telnyx on the v2 portal.
+-- feat-023: Texts and calls through Telnyx.
 --
--- Decided 10 Dec 2026: a tenant on portal_experience = 'v2' sends texts and takes
--- calls through its OWN Telnyx account (bring-your-own, exactly like Twilio:
--- Telnyx bills the company). v1 tenants keep Twilio, untouched.
+-- Decided 10 Dec 2026: every company sends texts and takes calls through its OWN
+-- Telnyx account (bring-your-own, exactly like Twilio: Telnyx bills the company).
+-- A company still on its old Twilio connection keeps Twilio until it connects
+-- Telnyx (Ghulam: "aap ye change sab kay liye kro").
 --
 -- The provider-neutral switches keep their old names and mean the same thing on
 -- both providers, so the booking site, SMS consent, legal pages, lockbox and
@@ -32,7 +33,7 @@ ALTER TABLE public.tenants
   ADD COLUMN IF NOT EXISTS telnyx_sip_subdomain text;
 
 COMMENT ON COLUMN public.tenants.telnyx_api_key_vault_id IS
-  'feat-023: vault.secrets id of the company''s own Telnyx API key (v2 only). Read via telnyx_get_secrets() (service_role only).';
+  'feat-023: vault.secrets id of the company''s own Telnyx API key. Read via telnyx_get_secrets() (service_role only).';
 COMMENT ON COLUMN public.tenants.telnyx_webhook_token_vault_id IS
   'feat-023: vault.secrets id of the random token carried in every Telnyx webhook URL for this company.';
 COMMENT ON COLUMN public.tenants.telnyx_public_key IS
