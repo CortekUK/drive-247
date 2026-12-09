@@ -13,6 +13,7 @@
  *   TwiML                          → TeXML (same verbs; <Client> becomes <Sip>)
  *   Calls.json                     → POST /v2/texml/calls/{application id}
  */
+import { needsAlphaSender } from './telnyx-pure.ts';
 
 export const TELNYX_API = 'https://api.telnyx.com/v2';
 
@@ -223,10 +224,13 @@ export async function ensureMessagingProfile(
   existingId: string | null,
   webhookUrl: string,
   name: string,
+  alphaSender?: string | null,
 ): Promise<string> {
   const body = {
     name,
     enabled: true,
+    // UK texts go out under this name; Telnyx refuses them from a US number.
+    ...(alphaSender ? { alpha_sender: alphaSender } : {}),
     webhook_url: webhookUrl,
     webhook_failover_url: '',
     webhook_api_version: '2',
@@ -264,10 +268,10 @@ export async function sendTelnyxSms(
   from: string,
   to: string,
   text: string,
-  opts: { messagingProfileId?: string | null; webhookUrl?: string | null } = {},
+  opts: { messagingProfileId?: string | null; webhookUrl?: string | null; alphaSender?: string | null } = {},
 ): Promise<{ id: string }> {
   const data = await telnyx(apiKey, '/messages', 'POST', {
-    from,
+    from: opts.alphaSender && needsAlphaSender(to) ? opts.alphaSender : from,
     to,
     text,
     ...(opts.messagingProfileId ? { messaging_profile_id: opts.messagingProfileId } : {}),

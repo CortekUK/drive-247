@@ -65,3 +65,27 @@ export function commsProvider(row: { telnyx_account_label?: string | null; twili
   if (row?.twilio_account_sid) return 'twilio';
   return 'telnyx';
 }
+
+/**
+ * The sender name UK texts go out under. Telnyx will not send a UK text from a
+ * US number ("Alpha sender not configured", 40306): it needs a name of up to 11
+ * letters, digits and spaces with at least one letter. Whole words of the company
+ * name while they fit, else its first 11 characters, else "Drive247".
+ * A text from a name can't be replied to.
+ */
+export function alphaSender(companyName: string | null | undefined): string {
+  const words = String(companyName ?? '').replace(/['’]/g, '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  let out = '';
+  for (const w of words) {
+    const next = out ? `${out} ${w}` : w;
+    if (next.length > 11) break;
+    out = next;
+  }
+  if (!out && words[0]) out = words[0].slice(0, 11);
+  return /[A-Za-z]/.test(out) ? out : 'Drive247';
+}
+
+/** US and Canada (+1) take a text from the company's number; elsewhere needs the sender name. */
+export function needsAlphaSender(to: string): boolean {
+  return !/^\+1\d/.test(to);
+}

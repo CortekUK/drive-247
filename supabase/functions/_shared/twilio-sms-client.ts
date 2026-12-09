@@ -11,7 +11,7 @@
 import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { getTwilioSecrets } from './twilio-secrets.ts';
 import { getTelnyxSecrets } from './telnyx-secrets.ts';
-import { commsProvider } from './telnyx-pure.ts';
+import { alphaSender, commsProvider } from './telnyx-pure.ts';
 import { sendTelnyxSms } from './telnyx-client.ts';
 
 const TWILIO_API_BASE = 'https://api.twilio.com/2010-04-01';
@@ -28,6 +28,8 @@ export interface TenantTwilioCredentials {
   telnyxApiKey?: string;
   /** feat-023: the Telnyx messaging profile the number is on. */
   telnyxMessagingProfileId?: string | null;
+  /** feat-023: the name UK texts go out under (see alphaSender). */
+  telnyxAlphaSender?: string | null;
 }
 
 /**
@@ -82,7 +84,7 @@ export async function getTenantTwilioCredentials(
 ): Promise<TenantTwilioCredentials> {
   const { data, error } = await supabaseClient
     .from('tenants')
-    .select('twilio_account_sid, twilio_phone_number, twilio_phone_number_sid, integration_twilio_sms, telnyx_account_label, telnyx_phone_number_id, telnyx_messaging_profile_id')
+    .select('twilio_account_sid, twilio_phone_number, twilio_phone_number_sid, integration_twilio_sms, telnyx_account_label, telnyx_phone_number_id, telnyx_messaging_profile_id, company_name')
     .eq('id', tenantId)
     .single();
 
@@ -104,6 +106,7 @@ export async function getTenantTwilioCredentials(
       provider: 'telnyx',
       telnyxApiKey: apiKey,
       telnyxMessagingProfileId: (data as any)?.telnyx_messaging_profile_id || null,
+      telnyxAlphaSender: alphaSender((data as any)?.company_name),
     };
   }
 
@@ -250,6 +253,7 @@ export async function sendTenantSMS(
     try {
       const sent = await sendTelnyxSms(credentials.telnyxApiKey, credentials.phoneNumber, to, body, {
         messagingProfileId: credentials.telnyxMessagingProfileId ?? null,
+        alphaSender: credentials.telnyxAlphaSender ?? null,
       });
       return { success: true, messageId: sent.id };
     } catch (err: any) {
