@@ -69,6 +69,14 @@ verify_jwt = false
 [functions.twilio-sms-status]
 verify_jwt = false
 
+# feat-023: Telnyx webhooks (v2). Telnyx cannot send a Supabase JWT; each URL carries
+# the company's secret token instead (see _shared/telnyx-webhook-auth.ts).
+[functions.telnyx-messaging-webhook]
+verify_jwt = false
+
+[functions.telnyx-voice]
+verify_jwt = false
+
 [functions.twilio-inbound-whatsapp]
 verify_jwt = false
 

@@ -158,7 +158,7 @@ export function LockboxTemplatesSectionV2({
   defaults,
   variables,
   registerSave,
-  integrationsHref = "/integrations?open=Twilio%20Messages",
+  integrationsHref = "/integrations?open=Telnyx%20Messages",
   readOnlyNotice = true,
   channels = ["email", "sms"],
   keyHandoverHref,
@@ -613,7 +613,7 @@ export function LockboxTemplatesSectionV2({
               <p className="text-xs panel-ink-warn">
                 Text messages aren&apos;t set up, so this message isn&apos;t sent yet.{" "}
                 <Link href={integrationsHref} className="pointer-events-auto font-medium underline underline-offset-4">
-                  Connect Twilio
+                  Connect Telnyx
                 </Link>
               </p>
             )}

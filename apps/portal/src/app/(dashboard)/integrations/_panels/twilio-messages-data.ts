@@ -1,6 +1,6 @@
 "use client";
 
-// ── Twilio Messages — reads, writes and probes ────────────────────────────────
+// ── Telnyx Messages — reads, writes and probes ────────────────────────────────
 //
 // The data half of `twilio-messages.tsx`. Split out so the panel file stays
 // readable, and named with the panel's own prefix because seven panels are
@@ -12,15 +12,12 @@
 // filters on `tenant_id` / `id` directly, or filters on a set of primary keys
 // that a tenant-filtered query produced. Do not "simplify" either away.
 //
-// WHAT SENDS SMS TODAY, since everything here is shaped by it:
-//   `_shared/twilio-sms-client.ts` → `sendTenantSMS()` reads
-//   `tenants.twilio_account_sid` + `twilio_auth_token`, authenticates to Twilio
-//   with HTTP Basic, and posts to `/Messages.json` with `From` = the tenant's
-//   own number. The API key pair (`twilio_api_key_sid` / `_secret`) is used
-//   ONLY by `manage-twilio-voice` for Voice access tokens, and
-//   `twilio_messaging_service_sid` is dead weight — it is null for all 57
-//   tenants and no code path reads it. So this panel collects an Account SID
-//   and an Auth Token, and nothing else.
+// WHAT SENDS SMS ON v2 (feat-023, 10 Dec 2026), since everything here is
+// shaped by it: `_shared/twilio-sms-client.ts` → `sendTenantSMS()` sees a v2
+// company, reads its Telnyx API key from Vault and posts to Telnyx
+// `/v2/messages` with `from` = the company's own number. Replies and delivery
+// results come back through `telnyx-messaging-webhook`. This panel collects
+// one Telnyx API key, and nothing else. Twilio is not used on v2.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase, supabaseUntyped } from "@/integrations/supabase/client";
@@ -35,43 +32,43 @@ export const deliveryKey = (tenantId: string) =>
 
 /* ────────────────────────── stored connection ───────────────────────────── */
 
-export type TwilioSnapshot = {
-  /** Present ⇒ credentials are stored. The auth token itself is never read. */
+export type TelnyxSnapshot = {
+  /** `telnyx_account_label`. Present ⇒ an API key is stored; the key itself is never read. */
   accountSid: string | null;
   phoneNumber: string | null;
   phoneNumberSid: string | null;
-  /** Always null in production. Kept visible so a stray value cannot hide. */
+  /** The Telnyx messaging profile Drive247 made for the company. */
   messagingServiceSid: string | null;
   /** `integration_twilio_sms` — the master switch every sender checks. */
   enabled: boolean;
-  /** Stamped by `manage-twilio-connection` at connect time, and only then. */
+  /** Stamped by `manage-telnyx-connection` at connect time, and only then. */
   verifiedAt: string | null;
+  /** The account's public key is saved, so webhook signatures are checked too. */
+  signatureCheck: boolean;
 };
 
 /**
  * The stored connection, straight from `tenants`.
  *
  * A direct PostgREST read rather than the `get-status` action of
- * `manage-twilio-connection`, because that action makes a live Twilio API call
+ * `manage-telnyx-connection`, because that action makes a live Telnyx API call
  * on every invocation and the board renders a status chip for every card on
  * first paint. The live call is still available — as an explicit probe the
- * operator asks for (`useTwilioProbe`), which is where a network round trip
+ * operator asks for (`useTelnyxProbe`), which is where a network round trip
  * belongs.
  *
- * `twilio_auth_token` is deliberately absent from the select. `authenticated`
- * still holds a table-level SELECT on `tenants` (only `anon` was cut back in
- * 20260723090000), so asking for it would succeed — and put a live Twilio
- * password in a browser cache. The panel shows that a credential is set, never
- * what it is.
+ * The Telnyx API key lives in Vault (`telnyx_get_secrets`, service_role
+ * only) and cannot be selected from here. The panel shows that a key is set,
+ * never what it is.
  */
-export function useTwilioSnapshot(tenantId: string) {
+export function useTelnyxSnapshot(tenantId: string) {
   return useQuery({
     queryKey: snapshotKey(tenantId),
-    queryFn: async (): Promise<TwilioSnapshot> => {
+    queryFn: async (): Promise<TelnyxSnapshot> => {
       const { data, error } = await supabase
         .from("tenants")
         .select(
-          "integration_twilio_sms, twilio_account_sid, twilio_phone_number, twilio_phone_number_sid, twilio_messaging_service_sid, twilio_connection_verified_at",
+          "integration_twilio_sms, telnyx_account_label, twilio_phone_number, telnyx_phone_number_id, telnyx_messaging_profile_id, twilio_connection_verified_at, telnyx_public_key",
         )
         .eq("id", tenantId) // ← isolation
         .maybeSingle();
@@ -84,12 +81,13 @@ export function useTwilioSnapshot(tenantId: string) {
 
       const t = data as Record<string, any>;
       return {
-        accountSid: t.twilio_account_sid ?? null,
+        accountSid: t.telnyx_account_label ?? null,
         phoneNumber: t.twilio_phone_number ?? null,
-        phoneNumberSid: t.twilio_phone_number_sid ?? null,
-        messagingServiceSid: t.twilio_messaging_service_sid ?? null,
+        phoneNumberSid: t.telnyx_phone_number_id ?? null,
+        messagingServiceSid: t.telnyx_messaging_profile_id ?? null,
         enabled: !!t.integration_twilio_sms,
         verifiedAt: t.twilio_connection_verified_at ?? null,
+        signatureCheck: !!t.telnyx_public_key,
       };
     },
     enabled: !!tenantId,
@@ -100,7 +98,7 @@ export function useTwilioSnapshot(tenantId: string) {
 /* ───────────────────────── delivery / registration ──────────────────────── */
 
 /**
- * Twilio delivery error codes we can explain, and whether the explanation is a
+ * Telnyx delivery error codes we can explain, and whether the explanation is a
  * carrier *registration* problem.
  *
  * Registration codes are the ones that matter most here: every credential can
@@ -109,36 +107,44 @@ export function useTwilioSnapshot(tenantId: string) {
  * production, so this is not a hypothetical.
  */
 const ERROR_CODES: Record<string, { registration: boolean; text: string }> = {
-  "30034": {
+  // Telnyx messaging error codes (developers.telnyx.com/docs/messaging/messages/error-codes).
+  "40010": {
     registration: true,
-    text: "This number is not registered for A2P 10DLC, so US carriers are rejecting messages sent from it.",
+    text: "This number is not registered for 10DLC, so US carriers are rejecting messages sent from it.",
   },
-  "30032": {
+  "40329": {
     registration: true,
-    text: "This toll-free number is not verified, so US carriers are rejecting messages sent from it.",
+    text: "This toll-free number is not verified yet, so US carriers are rejecting messages sent from it.",
   },
-  "30007": {
+  "40002": {
     registration: true,
-    text: "The carrier filtered these messages as spam — usually missing or incomplete campaign registration.",
+    text: "The carrier filtered these messages as spam — usually missing or incomplete 10DLC registration.",
   },
-  "21408": {
+  "40003": {
+    registration: true,
+    text: "The carrier blocked these messages as spam. Check your 10DLC campaign in Telnyx.",
+  },
+  "40300": {
     registration: false,
-    text: "Your Twilio account is not permitted to send to this destination country.",
+    text: "The recipient replied STOP. Telnyx blocks further messages to them until they reply START.",
   },
-  "21610": {
+  "40309": {
     registration: false,
-    text: "The recipient replied STOP. Twilio blocks further messages to them until they reply START.",
+    text: "Your Telnyx messaging profile does not allow sending to this country.",
   },
-  "21211": { registration: false, text: "The destination number was not a valid phone number." },
-  "30003": { registration: false, text: "The handset was unreachable — switched off, out of coverage, or blocking." },
-  "30005": { registration: false, text: "The destination number is unknown or no longer in service." },
-  "30006": { registration: false, text: "The destination is a landline or a carrier that cannot receive SMS." },
+  "40012": { registration: false, text: "The destination number was not a valid phone number." },
+  "40001": { registration: false, text: "The destination is a landline or a number that cannot receive texts." },
+  "40004": { registration: false, text: "The recipient's carrier rejected the message." },
+  "40006": { registration: false, text: "The recipient's carrier was unavailable. Telnyx could not deliver it." },
+  "40008": { registration: false, text: "The recipient's carrier could not deliver the message." },
+  "40011": { registration: false, text: "Too many messages were sent too quickly." },
+  "40013": { registration: false, text: "The sending number cannot send texts. Check it in your Telnyx account." },
 };
 
 export function explainErrorCode(code: string) {
   return ERROR_CODES[code] ?? {
     registration: false,
-    text: "Twilio rejected these messages. Look the code up in your Twilio console for the full reason.",
+    text: "Telnyx rejected these messages. Look the code up in your Telnyx account for the full reason.",
   };
 }
 
@@ -152,7 +158,7 @@ export type SmsDelivery = {
   newestAt: string | null;
   newestFailureAt: string | null;
   /**
-   * The most recent message Twilio has settled was a failure — i.e. the
+   * The most recent message Telnyx has settled was a failure — i.e. the
    * integration is broken NOW, not was broken once.
    *
    * Deliberately the newest settled outcome rather than "any failure in the
@@ -168,10 +174,10 @@ export type SmsDelivery = {
    * delivery receipt is not evidence of anything yet.
    */
   failingNow: boolean;
-  /** Distinct Twilio error codes behind the failures, newest first. */
+  /** Distinct Telnyx error codes behind the failures, newest first. */
   reasons: { code: string; count: number }[];
   /**
-   * True when messages failed but Twilio's reason codes could not be read.
+   * True when messages failed but Telnyx's reason codes could not be read.
    * `sms_message_log` has RLS ON with a policy keyed on the caller's
    * `app_users.tenant_id`, and super admins carry `tenant_id = NULL` — so for a
    * super admin the reasons come back empty for every tenant. Empty must
@@ -185,7 +191,7 @@ const SAMPLE_SIZE = 50;
 
 const isFailed = (s: string | null) => s === "failed" || s === "undelivered";
 const isDelivered = (s: string | null) => s === "delivered" || s === "sent";
-/** Twilio has reached a verdict. `queued` and a missing status have not. */
+/** Telnyx has reached a verdict. `queued` and a missing status have not. */
 const isSettled = (s: string | null) => isFailed(s) || isDelivered(s);
 
 /**
@@ -193,10 +199,10 @@ const isSettled = (s: string | null) => isFailed(s) || isDelivered(s);
  *
  * This is the only registration signal we have. The `twilio_brand_*` and
  * `twilio_campaign_*` columns that once cached A2P state were dropped in
- * 20260410120001 when the product moved to bring-your-own Twilio — tenants now
+ * 20260410120001 when the product moved to bring-your-own Telnyx — tenants now
  * register in their own console and we never learn the outcome. What we do
- * hold is Twilio's own verdict on each message, written by the
- * `twilio-sms-status` webhook, and a run of 30034s is exactly what an
+ * hold is Telnyx's own verdict on each message, written by the
+ * `telnyx-messaging-webhook` (v2), and a run of 40010s is exactly what an
  * unregistered campaign looks like from here.
  *
  * SCOPE, and it is a real limit worth stating on screen: only two-way chat SMS
@@ -268,7 +274,7 @@ export function useSmsDelivery(tenantId: string, enabled: boolean) {
         newestAt: rows.length ? rows[0].created_at : null,
         newestFailureAt: failedRows.length ? failedRows[0].created_at : null,
         // `rows` is newest-first, so the first settled entry is the last thing
-        // Twilio actually told us about this tenant's sending.
+        // Telnyx actually told us about this tenant's sending.
         failingNow: isFailed(
           rows.find((r) => isSettled(r.external_status))?.external_status ?? null,
         ),
@@ -301,13 +307,13 @@ export function hasRegistrationProblem(d: SmsDelivery | undefined): boolean {
 
 /**
  * `supabase.functions.invoke` collapses every non-2xx into the same opaque
- * "Edge Function returned a non-2xx status code", discarding the body. Twilio's
- * own refusals ("Phone number ... was not found on this Twilio account",
- * "Invalid Twilio credentials: Authenticate") arrive in that body and are the
+ * "Edge Function returned a non-2xx status code", discarding the body. Telnyx's
+ * own refusals ("Phone number ... was not found on this Telnyx account",
+ * "Invalid Telnyx credentials: Authenticate") arrive in that body and are the
  * entire value of the Connect step, so they are dug back out here.
  */
-async function invokeTwilio(action: string, params: Record<string, unknown> = {}) {
-  const { data, error } = await supabase.functions.invoke("manage-twilio-connection", {
+async function invokeTelnyx(action: string, params: Record<string, unknown> = {}) {
+  const { data, error } = await supabase.functions.invoke("manage-telnyx-connection", {
     body: { action, ...params },
   });
 
@@ -334,7 +340,7 @@ async function invokeTwilio(action: string, params: Record<string, unknown> = {}
 }
 
 /**
- * A super admin's `app_users.tenant_id` is NULL, so `manage-twilio-connection`
+ * A super admin's `app_users.tenant_id` is NULL, so `manage-telnyx-connection`
  * cannot infer which tenant they mean and refuses without an explicit id. Every
  * call therefore carries one. For a normal operator the server ignores it and
  * uses their own `app_users.tenant_id`, so this cannot be used to reach across
@@ -345,23 +351,23 @@ const withTenant = (tenantId: string, params: Record<string, unknown> = {}) => (
   ...params,
 });
 
-export type TwilioProbe = {
-  /** Twilio answered and confirmed the stored number on the stored account. */
+export type TelnyxProbe = {
+  /** Telnyx answered and confirmed the stored number on the stored account. */
   confirmed: boolean;
   phoneNumber: string | null;
   capabilities: { sms: boolean; voice: boolean; mms: boolean } | null;
-  /** Replies are pointed at Drive247 right now. null = Twilio could not be read. */
+  /** Replies are pointed at Drive247 right now. null = Telnyx could not be read. */
   smsWebhookMatches: boolean | null;
   checkedAt: number;
 };
 
 /**
- * Ask Twilio, right now, whether the stored credentials still work.
+ * Ask Telnyx, right now, whether the stored credentials still work.
  *
  * `get-status` looks like a plain database read and is not: when credentials
- * are present it calls Twilio's `/IncomingPhoneNumbers` endpoint and returns
+ * are present it calls Telnyx's `/IncomingPhoneNumbers` endpoint and returns
  * the number's capabilities. So `capabilities === null` on a connected tenant
- * means Twilio would not confirm the number — a revoked auth token, a released
+ * means Telnyx would not confirm the number — a revoked auth token, a released
  * number, or a suspended account. That is the closest thing to a health check
  * the platform has.
  *
@@ -369,12 +375,12 @@ export type TwilioProbe = {
  * that column. The panel keeps the two facts visually separate rather than
  * passing this off as a re-verification.
  */
-export function useTwilioProbe(tenantId: string) {
+export function useTelnyxProbe(tenantId: string) {
   return useMutation({
-    mutationFn: async (): Promise<TwilioProbe> => {
-      const data = (await invokeTwilio("get-status", withTenant(tenantId))) as {
+    mutationFn: async (): Promise<TelnyxProbe> => {
+      const data = (await invokeTelnyx("get-status", withTenant(tenantId))) as {
         phoneNumber: string | null;
-        capabilities: TwilioProbe["capabilities"];
+        capabilities: TelnyxProbe["capabilities"];
         smsWebhookMatches?: boolean | null;
       };
       return {
@@ -389,26 +395,25 @@ export function useTwilioProbe(tenantId: string) {
 }
 
 export type ConnectInput = {
-  accountSid: string;
-  authToken: string;
+  apiKey: string;
   phoneNumber: string;
 };
 
 /**
- * Save and verify the tenant's Twilio credentials.
+ * Save and verify the tenant's Telnyx credentials.
  *
  * The edge function does four things in order and stops at the first failure:
- * validates the credentials against Twilio, confirms the number exists on that
+ * validates the credentials against Telnyx, confirms the number exists on that
  * account and supports SMS, points the inbound and delivery-status webhooks at
  * our functions, then writes the row and stamps
- * `twilio_connection_verified_at`. Nothing is stored until Twilio has agreed,
+ * `twilio_connection_verified_at`. Nothing is stored until Telnyx has agreed,
  * so a failed attempt leaves an existing connection untouched.
  */
-export function useTwilioConnect(tenantId: string) {
+export function useTelnyxConnect(tenantId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: ConnectInput) =>
-      (await invokeTwilio("connect", withTenant(tenantId, input))) as {
+      (await invokeTelnyx("connect", withTenant(tenantId, input))) as {
         friendlyName?: string;
         phoneNumber?: string;
       },
@@ -419,35 +424,49 @@ export function useTwilioConnect(tenantId: string) {
   });
 }
 
-/** A real SMS, from the tenant's number, billed to the tenant's Twilio account. */
-export function useTwilioTest(tenantId: string) {
+/** A real SMS, from the tenant's number, billed to the tenant's Telnyx account. */
+export function useTelnyxTest(tenantId: string) {
   return useMutation({
     mutationFn: async (input: { to: string; message?: string }) => {
-      // A send that Twilio refuses comes back 200 with `{ success: false }`,
+      // A send that Telnyx refuses comes back 200 with `{ success: false }`,
       // because the edge function returns the client's result verbatim. Without
       // this the UI would report every rejected message as sent.
-      const data = (await invokeTwilio("test", withTenant(tenantId, input))) as {
+      const data = (await invokeTelnyx("test", withTenant(tenantId, input))) as {
         success?: boolean;
         messageId?: string;
         error?: string;
       };
-      if (!data?.success) throw new Error(data?.error || "Twilio did not accept the message.");
+      if (!data?.success) throw new Error(data?.error || "Telnyx did not accept the message.");
       return data;
     },
   });
 }
 
 /**
- * Forget the credentials. The tenant's Twilio account, number and message
- * history are untouched — we only stop holding the keys to them.
+ * Save (or clear, with "") the account's public key, from Telnyx's Keys &
+ * Credentials → Public Key. With it saved, every webhook must also carry a valid
+ * Ed25519 signature. It is public by nature, so nothing secret moves here.
  */
-export function useTwilioDisconnect(tenantId: string) {
+export function useTelnyxSetPublicKey(tenantId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async () => invokeTwilio("disconnect", withTenant(tenantId)),
+    mutationFn: async (publicKey: string) => invokeTelnyx("set-public-key", withTenant(tenantId, { publicKey })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: snapshotKey(tenantId) }),
+  });
+}
+
+/**
+ * Forget the credentials. The tenant's Telnyx account, number and message
+ * history are untouched — we only stop holding the keys to them.
+ */
+export function useTelnyxDisconnect(tenantId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => invokeTelnyx("disconnect", withTenant(tenantId)),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: snapshotKey(tenantId) });
       qc.invalidateQueries({ queryKey: deliveryKey(tenantId) });
+      qc.invalidateQueries({ queryKey: ["comms-provider"] });
     },
   });
 }
@@ -462,7 +481,7 @@ export function useTwilioDisconnect(tenantId: string) {
  * limits an operator to their own row — but the `.eq('id')` below is what this
  * code relies on, not that policy.
  */
-export function useTwilioSetEnabled(tenantId: string) {
+export function useTelnyxSetEnabled(tenantId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (next: boolean) => {

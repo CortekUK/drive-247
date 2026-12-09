@@ -825,12 +825,12 @@ export function ReturnReminderPanelV2({
                   </p>
                   <p className="text-muted-foreground">
                     {smsReady ? (
-                      "Also sent as a text message, because Twilio is connected."
+                      "Also sent as a text message, because Telnyx is connected."
                     ) : (
                       <>
                         Email only for now.{" "}
                         <Link href={integrationsHref} className={inlineLink}>
-                          Connect Twilio
+                          Connect Telnyx
                         </Link>{" "}
                         to text it too.
                       </>

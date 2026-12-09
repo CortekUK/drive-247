@@ -76,6 +76,17 @@ Deno.serve(async (req) => {
           return errorResponse('accountSid, authToken, and phoneNumber are all required');
         }
 
+        // feat-023: new connections are Telnyx only. A company already on Twilio may
+        // still re-enter its details (a changed token) until it moves to Telnyx.
+        const { data: current } = await supabase
+          .from('tenants')
+          .select('twilio_account_sid')
+          .eq('id', tenantId)
+          .single();
+        if (!(current as any)?.twilio_account_sid) {
+          return errorResponse('New connections use Telnyx. Connect Telnyx under Settings → Messaging.', 409);
+        }
+
         // Step 1: Validate the creds work
         const validation = await validateTenantConnection(accountSid, authToken);
         if (!validation.valid) {

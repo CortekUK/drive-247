@@ -1,9 +1,9 @@
 "use client";
 
-// ── Twilio Messages (SMS) ─────────────────────────────────────────────────────
+// ── Telnyx Messages (SMS) ─────────────────────────────────────────────────────
 //
 // Everything the operator needs to run outbound and two-way SMS: connect their
-// own Twilio account, buy a number or use one they have, see whether it is
+// own Telnyx account, buy a number or use one they have, see whether it is
 // actually working and why not, send a real test, pause sending, disconnect.
 //
 // THE SCREEN STANDARD (Ghulam, Oct 2 2026 — see `_screens.tsx`). Not connected:
@@ -12,14 +12,14 @@
 // button — and the details behind quiet links (Account details with the
 // connection test, Send a test, Sending, Delivery, Disconnecting).
 //
-// SCOPE — SMS only. Twilio Calling is a separate card (`twilio-calling.tsx`)
+// SCOPE — SMS only. Telnyx Calling is a separate card (`twilio-calling.tsx`)
 // that owns the voice app, forwarding, voicemail and recording. The two share
-// ONE Twilio account and number, so the number flow is shared too.
+// ONE Telnyx account and number, so the number flow is shared too.
 //
-// There are no test/live modes in this integration — one set of Twilio
+// There are no test/live modes in this integration — one set of Telnyx
 // credentials, no sandbox — so `isTestModeUiHidden` has nothing to hide. The
-// only mode-shaped fact is the operator's own Twilio trial plan, which only
-// ever surfaces as Twilio's verbatim reason a test send was refused.
+// only mode-shaped fact is the operator's own Telnyx trial plan, which only
+// ever surfaces as Telnyx's verbatim reason a test send was refused.
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -30,6 +30,7 @@ import { useAuth } from "@/stores/auth-store";
 import { toast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui-v2/button";
 import { Switch } from "@/components/ui-v2/switch";
+import { Input } from "@/components/ui-v2/input";
 
 import type { IntegrationPanelProps, IntegrationState, PanelTenant } from "./_kit";
 import { CopyValue, PanelCard, PanelError, PanelLink, PanelLoading, PanelNote, PanelRow, StatusChip } from "./_kit";
@@ -37,24 +38,25 @@ import {
   explainErrorCode,
   hasRegistrationProblem,
   useSmsDelivery,
-  useTwilioDisconnect,
-  useTwilioProbe,
-  useTwilioSetEnabled,
-  useTwilioSnapshot,
-  useTwilioTest,
+  useTelnyxDisconnect,
+  useTelnyxProbe,
+  useTelnyxSetEnabled,
+  useTelnyxSetPublicKey,
+  useTelnyxSnapshot,
+  useTelnyxTest,
   type SmsDelivery,
-  type TwilioSnapshot,
+  type TelnyxSnapshot,
 } from "./twilio-messages-data";
 import { ConnectionTest, DisconnectScreen, Hero, QuietNav, ScreenNav, SubScreen } from "./_screens";
 import { useTestText } from "./twilio-test-text";
-import { TwilioNumberFlow, demoPause, maskSid, prettyNumber, twilioDemo, useTwilioDemo, type TwilioDemoState } from "./twilio-setup";
+import { TelnyxNumberFlow, demoPause, maskSid, prettyNumber, twilioDemo, useTelnyxDemo, type TelnyxDemoState } from "./twilio-setup";
 import { MessagesEmptyArt } from "@/components/illustrations-v2/scenes/messages";
 import { SupportEmptyArt } from "@/components/illustrations-v2/scenes/support";
 
-const TWILIO_COMPLIANCE = "https://console.twilio.com/us1/service/sms/compliance";
+const TWILIO_COMPLIANCE = "https://portal.telnyx.com/us1/service/sms/compliance";
 
 /** `manage-twilio-connection` `test`'s own default body — what a test text says. */
-const TEST_TEXT = "This is a test SMS from your Drive247 portal. Your Twilio connection is working!";
+const TEST_TEXT = "This is a test SMS from your Drive247 portal. Your Telnyx connection is working!";
 
 /* ──────────────────────────────── helpers ───────────────────────────────── */
 
@@ -66,14 +68,15 @@ function formatDate(iso: string | null | undefined): string {
 }
 
 /** The demo's stand-in for the stored row. Never sent anywhere. */
-function demoSnapshot(s: TwilioDemoState): TwilioSnapshot {
+function demoSnapshot(s: TelnyxDemoState): TelnyxSnapshot {
   return {
-    accountSid: s.live ? "AC3f9bxxxxxxxxxxxxxxxxxxxxxxxx5a6b" : null,
+    accountSid: s.live ? "Telnyx account (USD)" : null,
     phoneNumber: s.live ? s.number : null,
     phoneNumberSid: s.live ? "PNdemo" : null,
     messagingServiceSid: null,
     enabled: s.smsOn,
     verifiedAt: s.live ? new Date().toISOString() : null,
+    signatureCheck: false,
   };
 }
 
@@ -88,7 +91,7 @@ function demoSnapshot(s: TwilioDemoState): TwilioSnapshot {
  * customer who never got their booking confirmation.
  */
 function deriveState(
-  snapshot: TwilioSnapshot | undefined,
+  snapshot: TelnyxSnapshot | undefined,
   delivery: SmsDelivery | undefined,
   isLoading: boolean,
   isError: boolean,
@@ -107,8 +110,8 @@ function deriveState(
 
 /** The real row, or the demo's stand-in for it on the canary. */
 function useSnapshot(tenant: PanelTenant) {
-  const real = useTwilioSnapshot(tenant.id);
-  const { demo, state } = useTwilioDemo(tenant);
+  const real = useTelnyxSnapshot(tenant.id);
+  const { demo, state } = useTelnyxDemo(tenant);
   return {
     demo,
     data: demo ? (real.data ? demoSnapshot(state) : undefined) : real.data,
@@ -119,9 +122,50 @@ function useSnapshot(tenant: PanelTenant) {
   };
 }
 
+/**
+ * Optional: the account's public key, so Drive247 also checks Telnyx's
+ * signature on every webhook (on top of the secret in each webhook address).
+ */
+function PublicKeyForm({ tenantId, saved }: { tenantId: string; saved: boolean }) {
+  const setKey = useTelnyxSetPublicKey(tenantId);
+  const [value, setValue] = useState("");
+  const save = (key: string) =>
+    setKey.mutate(key, {
+      onSuccess: () => {
+        setValue("");
+        toast({ title: key ? "Signature check on" : "Signature check off" });
+      },
+      onError: (e) => toast({ title: "Not saved", description: (e as Error).message, variant: "destructive" }),
+    });
+  return (
+    <PanelCard className="space-y-2 py-3">
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Optional. In Telnyx open Keys &amp; Credentials → Public Key, copy it and paste it here. Drive247 then also checks
+        Telnyx's signature on every reply and call update.
+      </p>
+      <div className="flex gap-2">
+        <Input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder={saved ? "Paste a new public key" : "Public key"}
+          aria-label="Telnyx public key"
+        />
+        <Button size="sm" disabled={!value.trim() || setKey.isPending} onClick={() => save(value.trim())}>
+          {setKey.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+        </Button>
+        {saved && (
+          <Button size="sm" variant="ghost" disabled={setKey.isPending} onClick={() => save("")}>
+            Turn off
+          </Button>
+        )}
+      </div>
+    </PanelCard>
+  );
+}
+
 /* ─────────────────────────────── status chip ────────────────────────────── */
 
-export function TwilioMessagesStatus({ tenant }: { tenant: PanelTenant }) {
+export function TelnyxMessagesStatus({ tenant }: { tenant: PanelTenant }) {
   const snapshot = useSnapshot(tenant);
   const connected = !snapshot.demo && !!snapshot.data?.accountSid && !!snapshot.data?.enabled;
   // Only a real connected tenant has a delivery history worth two reads.
@@ -134,7 +178,7 @@ export function TwilioMessagesStatus({ tenant }: { tenant: PanelTenant }) {
 
 type Screen = "home" | "change" | "account" | "test" | "sending" | "delivery" | "disconnect";
 
-export default function TwilioMessagesPanel({ tenant, onClose, onBack }: IntegrationPanelProps) {
+export default function TelnyxMessagesPanel({ tenant, onClose, onBack }: IntegrationPanelProps) {
   const router = useRouter();
   // The rest of the portal reads `integration_twilio_sms` off TenantContext —
   // the booking-site SMS consent checkbox and the Messages page both branch on
@@ -149,10 +193,10 @@ export default function TwilioMessagesPanel({ tenant, onClose, onBack }: Integra
   const connected = !!snap?.accountSid;
   const delivery = useSmsDelivery(tenant.id, !demo && connected && !!snap?.enabled);
 
-  const probe = useTwilioProbe(tenant.id);
+  const probe = useTelnyxProbe(tenant.id);
   const testText = useTestText();
-  const setEnabled = useTwilioSetEnabled(tenant.id);
-  const disconnect = useTwilioDisconnect(tenant.id);
+  const setEnabled = useTelnyxSetEnabled(tenant.id);
+  const disconnect = useTelnyxDisconnect(tenant.id);
 
   const [screen, setScreen] = useState<Screen>("home");
   const home = () => setScreen("home");
@@ -174,7 +218,7 @@ export default function TwilioMessagesPanel({ tenant, onClose, onBack }: Integra
 
   const afterConnect = async (phoneNumber: string) => {
     if (!demo) await refetchTenant();
-    toast({ title: "Twilio connected", description: `Texts now go out from ${prettyNumber(phoneNumber)}.` });
+    toast({ title: "Telnyx connected", description: `Texts now go out from ${prettyNumber(phoneNumber)}.` });
     home();
   };
 
@@ -184,29 +228,27 @@ export default function TwilioMessagesPanel({ tenant, onClose, onBack }: Integra
     if (!canManage) {
       return (
         <>
-          <Hero art={MessagesEmptyArt} title="Twilio isn't connected yet.">
-            Only an admin or head admin can connect a Twilio account — ask one of them to open this card.
+          <Hero art={MessagesEmptyArt} title="Telnyx isn't connected yet.">
+            Only an admin or head admin can connect a Telnyx account — ask one of them to open this card.
           </Hero>
           <ScreenNav className="mt-8" onBack={onBack} />
         </>
       );
     }
-    return <TwilioNumberFlow tenant={tenant} need="sms" onBack={onBack} onConnected={afterConnect} />;
+    return <TelnyxNumberFlow tenant={tenant} need="sms" onBack={onBack} onConnected={afterConnect} />;
   }
 
   /* ── screens behind quiet links ────────────────────────────────────────── */
 
   if (screen === "change") {
-    return <TwilioNumberFlow tenant={tenant} need="sms" useStored onBack={() => setScreen("account")} onConnected={afterConnect} />;
+    return <TelnyxNumberFlow tenant={tenant} need="sms" useStored onBack={() => setScreen("account")} onConnected={afterConnect} />;
   }
 
   if (screen === "account") {
     return (
-      <SubScreen title="Account details" description="The Twilio account and number your texts go out from." onBack={home}>
+      <SubScreen title="Account details" description="The Telnyx account and number your texts go out from." onBack={home}>
         <PanelCard className="divide-y divide-border/60">
-          <PanelRow label="Twilio account" mono>
-            {maskSid(snap.accountSid!)}
-          </PanelRow>
+          <PanelRow label="Telnyx account">{snap.accountSid}</PanelRow>
           <PanelRow label="Sending number">
             {snap.phoneNumber ? (
               <CopyValue value={snap.phoneNumber} />
@@ -214,23 +256,27 @@ export default function TwilioMessagesPanel({ tenant, onClose, onBack }: Integra
               <span className="text-warning">Not set</span>
             )}
           </PanelRow>
-          <PanelRow label="Auth token">
+          <PanelRow label="API key">
             <span className="text-muted-foreground">Stored, never shown</span>
           </PanelRow>
           <PanelRow label="Connected">{formatDate(snap.verifiedAt)}</PanelRow>
+          <PanelRow label="Signature check">
+            {snap.signatureCheck ? "On" : <span className="text-muted-foreground">Off</span>}
+          </PanelRow>
         </PanelCard>
+        {canManage && !demo && <PublicKeyForm tenantId={tenant.id} saved={snap.signatureCheck} />}
         {/* Each step on screen as it runs. Real: `get-status` looks the number
             up on the account and reads where its replies are pointed (it does
             NOT restamp "Connected" — only a connect writes that). The demo
             ends the way a real Send a test does: the text arriving on the
             phone (Ghulam, Oct 2 — "this real kind of test"). */}
         <ConnectionTest
-          idle={demo ? "Checks the number and replies, then texts this phone." : "Ask Twilio to confirm the number and where replies go."}
+          idle={demo ? "Checks the number and replies, then texts this phone." : "Ask Telnyx to confirm the number and where replies go."}
           disabled={!canManage}
           run={
             demo
               ? async (say) => {
-                  say("Checking the number with Twilio…");
+                  say("Checking the number with Telnyx…");
                   await demoPause(null, 700);
                   say("Checking replies come here…");
                   await demoPause(null, 700);
@@ -240,16 +286,16 @@ export default function TwilioMessagesPanel({ tenant, onClose, onBack }: Integra
                   return "Working · your test text arrived";
                 }
               : async (say) => {
-                  say("Checking the number with Twilio…");
+                  say("Checking the number with Telnyx…");
                   const r = await probe.mutateAsync();
                   if (!r.confirmed) {
-                    throw new Error("Twilio wouldn't confirm this number — the token may have changed or the number was released.");
+                    throw new Error("Telnyx wouldn't confirm this number — the token may have changed or the number was released.");
                   }
                   say("Checking replies come here…");
                   if (r.smsWebhookMatches === false) {
                     throw new Error("Replies aren't pointed at Drive247 — pick the number again to fix it.");
                   }
-                  return `Working · Twilio confirmed ${prettyNumber(r.phoneNumber)}, replies come here`;
+                  return `Working · Telnyx confirmed ${prettyNumber(r.phoneNumber)}, replies come here`;
                 }
           }
         />
@@ -327,7 +373,7 @@ export default function TwilioMessagesPanel({ tenant, onClose, onBack }: Integra
   if (screen === "disconnect") {
     return (
       <DisconnectScreen
-        name="Twilio"
+        name="Telnyx"
         canManage={canManage}
         pending={disconnect.isPending}
         onBack={home}
@@ -339,7 +385,7 @@ export default function TwilioMessagesPanel({ tenant, onClose, onBack }: Integra
           disconnect.mutate(undefined, {
             onSuccess: async () => {
               await refetchTenant();
-              toast({ title: "Twilio disconnected", description: "Texts are off and the credentials are removed." });
+              toast({ title: "Telnyx disconnected", description: "Texts are off and the credentials are removed." });
             },
             onError: (err) =>
               toast({ title: "Couldn't disconnect", description: (err as Error)?.message, variant: "destructive" }),
@@ -347,7 +393,7 @@ export default function TwilioMessagesPanel({ tenant, onClose, onBack }: Integra
         }}
         consequence={
           <>
-            Texts stop straight away, and so do calls — they share this account. Your Twilio account, your number and
+            Texts stop straight away, and so do calls — they share this account. Your Telnyx account, your number and
             your message history stay as they are; connecting again needs your auth token.
           </>
         }
@@ -377,9 +423,9 @@ export default function TwilioMessagesPanel({ tenant, onClose, onBack }: Integra
     : !snap.enabled
       ? "Nothing goes out by text until you switch sending back on. Replies still arrive."
       : blocked
-        ? "This number isn't registered for A2P 10DLC, so US carriers drop what it sends. Register it in your Twilio console — I'll go green as soon as a text gets through."
+        ? "This number isn't registered for A2P 10DLC, so US carriers drop what it sends. Register it in your Telnyx account under Messaging → 10DLC — I'll go green as soon as a text gets through."
         : failing
-          ? "Twilio couldn't deliver it. The Delivery screen has what carriers said."
+          ? "Telnyx couldn't deliver it. The Delivery screen has what carriers said."
           : "Confirmations, reminders and updates go out from this number, and replies land in Messages.";
 
   const action = !snap.phoneNumber ? (
@@ -393,7 +439,7 @@ export default function TwilioMessagesPanel({ tenant, onClose, onBack }: Integra
   ) : blocked ? (
     <Button className="h-10 rounded-2xl px-6" asChild>
       <a href={TWILIO_COMPLIANCE} target="_blank" rel="noopener noreferrer">
-        Register in Twilio <ArrowUpRight />
+        Register in Telnyx <ArrowUpRight />
       </a>
     </Button>
   ) : (
@@ -434,7 +480,7 @@ export default function TwilioMessagesPanel({ tenant, onClose, onBack }: Integra
 
 /* ─────────────────────────────── send a test ────────────────────────────── */
 
-/** A real text, from the tenant's number, billed to the tenant's Twilio account. */
+/** A real text, from the tenant's number, billed to the tenant's Telnyx account. */
 function SendTest({
   tenant,
   demo,
@@ -450,7 +496,7 @@ function SendTest({
   canManage: boolean;
   onBack: () => void;
 }) {
-  const test = useTwilioTest(tenant.id);
+  const test = useTelnyxTest(tenant.id);
   const testText = useTestText();
   const [to, setTo] = useState("");
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -463,12 +509,12 @@ function SendTest({
     try {
       if (demo) await demoPause(null, 1200);
       else await test.mutateAsync({ to });
-      setResult({ ok: true, text: `Twilio accepted it — check ${prettyNumber(to)}.` });
+      setResult({ ok: true, text: `Telnyx accepted it — check ${prettyNumber(to)}.` });
       // The phone, showing the text as it lands (the edge function's own
       // default wording, which is exactly what was sent).
       void testText.show(from, TEST_TEXT);
     } catch (e) {
-      setResult({ ok: false, text: e instanceof Error ? e.message : "Twilio refused the text." });
+      setResult({ ok: false, text: e instanceof Error ? e.message : "Telnyx refused the text." });
     } finally {
       setSending(false);
     }
@@ -477,7 +523,7 @@ function SendTest({
   return (
     <SubScreen
       title="Send a test"
-      description="A real text from your number, billed by Twilio like any other."
+      description="A real text from your number, billed by Telnyx like any other."
       onBack={onBack}
     >
       <form
@@ -512,7 +558,7 @@ function SendTest({
           ? result.text
           : !enabled
             ? "Sending is paused, so test texts are held back too."
-            : "On a Twilio trial account, texts only reach numbers you've verified in Twilio."}
+            : "On a Telnyx trial account, texts only reach numbers you've verified in Telnyx."}
       </p>
       {testText.node}
     </SubScreen>
@@ -523,8 +569,8 @@ function SendTest({
 
 /**
  * The honest answer to "are my messages arriving?". A2P 10DLC registration
- * lives in the operator's own Twilio console and is never reported to us, so
- * this shows the one thing we DO hold — Twilio's verdict on each chat text we
+ * lives in the operator's own Telnyx console and is never reported to us, so
+ * this shows the one thing we DO hold — Telnyx's verdict on each chat text we
  * sent — and says what it covers.
  */
 function DeliveryBody({ delivery, loading }: { delivery: SmsDelivery | undefined; loading: boolean }) {
@@ -559,11 +605,11 @@ function DeliveryBody({ delivery, loading }: { delivery: SmsDelivery | undefined
             </span>
           ))}
           {delivery.reasonsUnavailable && delivery.failed > 0 && (
-            <span className="mt-1 block">Twilio&rsquo;s reasons aren&rsquo;t readable from this login.</span>
+            <span className="mt-1 block">Telnyx&rsquo;s reasons aren&rsquo;t readable from this login.</span>
           )}
           {blockedNow && (
             <span className="mt-1 block">
-              Fix it under <PanelLink href={TWILIO_COMPLIANCE}>Regulatory compliance</PanelLink> in Twilio.
+              Fix it under <PanelLink href={TWILIO_COMPLIANCE}>Regulatory compliance</PanelLink> in Telnyx.
             </span>
           )}
         </PanelNote>

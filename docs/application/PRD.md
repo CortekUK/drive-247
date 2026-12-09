@@ -29,6 +29,7 @@ feature's folder.
 | 019 | New Year offer: NEWYEAR20 | Live | 20% off the first 3 monthly payments for every new signup until 31 Dec, with the same price on the ad, the banner and the card step. |
 | 020 | New accounts connect Square live | Built | A company on the new portal presses Connect Square and gets Square's real login, and its payments then go to its real Square account. |
 | 021 | "Skip for now" on the card step | Being built | A new signup can skip the card page and go straight into their portal; the portal and four emails ask for the card before the 14-day trial ends. Behind one switch, off until Neema turns it on. |
+| 023 | Texts and calls through Telnyx | Planned | Every company texts and calls through its own Telnyx account. A company still on Twilio keeps it until it connects Telnyx; new connections are Telnyx only. |
 
 ## feat-001 · Account creation and the account
 
@@ -1085,3 +1086,56 @@ Many people make an account and stop at the card page. Letting them in first let
 - Stripe: the subscription carries `d247_card_skipped: true` and `d247_card_added_at`, so on Wednesday 23 December Neema can compare card-first trials with skippers.
 - Super admin → Retention → Signups shows a "No card" badge, days left, "skipped" or "left at card page", and a filter "No card, trial ends in the next 3 days".
 - By Tuesday 8 December Neema gets a screenshot of the card page, the portal banner, and the Meta test events showing no StartTrial on a skip. She switches it on on Wednesday 9 December.
+
+## feat-023 · Texts and calls through Telnyx
+
+**Status:** Planned · **Built by:** Haris · **Folder:** `feat-023-telnyx`
+
+### In one line
+Every rental company, on either portal, sends its texts and takes its calls through its own Telnyx account, and everything works exactly as it did with Twilio. Ghulam, 10 December 2026: make the change for everyone, including companies already using Twilio.
+
+### Why we have it
+Companies send booking texts and take customer calls through their own Twilio account. Twilio costs about twice as much per text as Telnyx, and numbers keep getting blocked. On 10 December 2026 the decision was Telnyx as a straight swap on the new portal: same screens, same texts, same calls, only the phone company underneath changes, and Twilio removed from the new portal. Each company keeps its own account and pays Telnyx directly, as it pays Twilio now.
+
+### Who it is for
+- **A company owner or admin** who sets up texting and calling for their company.
+- **Staff** who text customers and answer calls in the portal.
+- **Renters**, who get the same texts and calls as today.
+- **Our team**, who help companies set up Telnyx.
+
+### What happens
+1. **Connecting Telnyx.** A company owner opens Integrations on the new portal and opens Telnyx Messages or Telnyx Calling. There is no Twilio option there. They paste the key from their own Telnyx account. The portal checks it and shows the numbers already on that account.
+2. **Getting a number.** They search for a new number by area code and buy it, paid by their Telnyx account, or they pick a number they already have there. The portal sets the number up to send replies and calls back to Drive247.
+3. **Testing.** They press "Send me a test text" and get a text on their phone. They press "Ring me" and their browser rings with a call from their business number.
+4. **Texts to renters.** Every text that goes out today goes out the same way: booking confirmed, pending, rejected, cancelled, reminders, pickup and return, lockbox code, payment failed, refund, fine, licence check link, review request, and messages staff type in chat. The renter sees the company's number.
+5. **Replies.** A renter texts back. The reply shows in Messages on the right customer, as now. Delivered and failed ticks show on each text.
+6. **Outgoing calls.** Staff press Call on a customer. The browser becomes the phone and the customer sees the company's number.
+7. **Incoming calls.** A renter calls the company number. Every staff member signed in to the portal hears it ring, and so do the forwarding mobiles if forwarding is on. A forwarded call says who is calling and asks to press 1 first.
+8. **Missed calls.** No one answers. The caller hears the voicemail greeting and leaves a message, which appears in the chat with a recording.
+9. **Recorded calls.** If recording is on, the recording, transcript and summary appear on the call as now.
+10. **A wrong key.** The key is wrong or has been deleted. The portal says the key did not work and saves nothing. If a key stops working later, texts fail with a clear reason in the message log and the company is told to reconnect.
+11. **Disconnecting.** A company owner can disconnect Telnyx. Texts and calls stop until they connect again, and the portal says so.
+
+### The rules
+- Every new connection is Telnyx, on both portals. A company that still has its Twilio connection keeps using Twilio, with nothing interrupted, until it connects Telnyx. On 10 December 2026 that was 7 companies, all on the old portal. Connecting Telnyx switches it over: Twilio is no longer used, and calling is turned on again on Telnyx.
+- On 10 December 2026 no company on the new portal used Twilio (all 7 Twilio companies are on the old portal), so nobody has to move.
+- The old portal's Settings → Messaging shows the same Telnyx screens as the new portal's Integrations. A company still on Twilio sees its Twilio screens with a "Move to Telnyx" card on top.
+- The company's Telnyx account pays for its numbers, texts and minutes. Drive247 never pays for them.
+- Drive247 credits for each text stay the same as with Twilio.
+- Texting in the US still needs the company's business registration (10DLC), done again on Telnyx. Until it is approved, carriers may block texts, exactly as with Twilio.
+- WhatsApp messages stay on Twilio.
+- A company's Telnyx key is stored like its Twilio token: never shown again after it is saved, and never seen by other companies.
+- Only messages and calls that really come from Telnyx are accepted. Anything else is ignored.
+
+### What it does not do
+- It does not move any company between portals, and it does not move numbers between companies.
+- It does not move a number from Twilio to Telnyx. A company that wants to keep its Twilio number moves it through Telnyx's own number transfer, outside Drive247.
+- It does not change the old portal. The old portal keeps Twilio exactly as it is.
+- It does not send WhatsApp messages through Telnyx.
+- It does not do the 10DLC registration for the company.
+
+### How we know it is working
+- The Integrations page shows "Telnyx connected" with the company's number.
+- The message log shows each text as sent through Telnyx, with delivered or failed.
+- Call logs and voicemails appear for calls on a Telnyx number, as they do for Twilio.
+- The test text and the "Ring me" call both work on the ray1 northwind company before release.

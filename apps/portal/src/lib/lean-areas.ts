@@ -584,7 +584,7 @@ export function settingsTabBoardCard(tabValue: string): string | null {
     case 'payments':
       return '';
     case 'messaging':
-      return 'Twilio Messages';
+      return 'Telnyx Messages';
     case 'esign':
       return 'BoldSign';
     case 'tesla':

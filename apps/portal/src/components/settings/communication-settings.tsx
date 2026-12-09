@@ -32,6 +32,8 @@ import { CallForwardingSettings } from './call-forwarding-settings';
 import { useTwilioSms } from '@/hooks/use-twilio-sms';
 import { useTwilioVoice } from '@/hooks/use-twilio-voice';
 import { useTenant } from '@/contexts/TenantContext';
+import { useCommsProvider } from '@/lib/comms-provider';
+import { MoveToTelnyxCard, TelnyxCommunicationSettings } from './telnyx-communication-settings';
 
 interface CommunicationSettingsProps {
   onBack?: () => void;
@@ -55,12 +57,23 @@ export function CommunicationSettings({ onBack }: CommunicationSettingsProps = {
   const { tenant } = useTenant();
 
   const [showDisableVoiceWarning, setShowDisableVoiceWarning] = useState(false);
+  // feat-023: every company is on Telnyx unless it still has its old Twilio connection.
+  const provider = useCommsProvider();
 
   const smsStatus = twilioStatus?.isConfigured
     ? 'active'
     : twilioStatus?.hasSubaccount
     ? 'pending'
     : 'not_configured';
+
+  if (!provider) {
+    return (
+      <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+      </div>
+    );
+  }
+  if (provider === 'telnyx') return <TelnyxCommunicationSettings onBack={onBack} />;
 
   return (
     <div className="space-y-6">
@@ -99,7 +112,8 @@ export function CommunicationSettings({ onBack }: CommunicationSettingsProps = {
         </TabsList>
 
         {/* SMS Tab */}
-        <TabsContent value="sms" className="mt-6">
+        <TabsContent value="sms" className="mt-6 space-y-6">
+          <MoveToTelnyxCard />
           <TwilioSmsSettings />
         </TabsContent>
 

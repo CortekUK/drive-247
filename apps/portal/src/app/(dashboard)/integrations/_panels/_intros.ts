@@ -149,8 +149,8 @@ export const INTEGRATION_INTROS: Record<string, IntroSpec> = {
     ],
   },
 
-  "Twilio Messages": {
-    cta: "Connect Twilio",
+  "Telnyx Messages": {
+    cta: "Connect Telnyx",
     slides: [
       {
         art: MessagesEmptyArt,
@@ -165,18 +165,18 @@ export const INTEGRATION_INTROS: Record<string, IntroSpec> = {
       {
         art: LeadsEmptyArt,
         title: "Your account, your number.",
-        body: "Connect your Twilio account, then buy a number right here or use one you already have. I check it's set up before a customer gets a text.",
+        body: "Connect your Telnyx account, then buy a number right here or use one you already have. I check it's set up before a customer gets a text.",
       },
     ],
   },
 
-  "Twilio Calling": {
+  "Telnyx Calling": {
     cta: "Set up calling",
     slides: [
       {
         art: SupportEmptyArt,
         title: "Never miss a customer's call.",
-        body: "Calls to your Twilio number ring through to your real phone, wherever you are.",
+        body: "Calls to your Telnyx number ring through to your real phone, wherever you are.",
       },
       {
         art: MessagesEmptyArt,
@@ -186,7 +186,7 @@ export const INTEGRATION_INTROS: Record<string, IntroSpec> = {
       {
         art: EnquiriesEmptyArt,
         title: "Recordings and a short summary.",
-        body: "Calls can be recorded, and I write a short summary of each one. No Twilio number yet? You can buy one right here.",
+        body: "Calls can be recorded, and I write a short summary of each one. No Telnyx number yet? You can buy one right here.",
       },
     ],
   },

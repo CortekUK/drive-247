@@ -3696,7 +3696,7 @@ const Settings = () => {
                   registerSave={registerV2SectionSave}
                   smsReady={!!tenant?.integration_twilio_sms}
                   emailTemplateHref="/settings/email-templates/rental_reminder"
-                  integrationsHref="/integrations?open=Twilio%20Messages"
+                  integrationsHref="/integrations?open=Telnyx%20Messages"
                 />
               </BusinessRentalGate>
 
@@ -5855,7 +5855,7 @@ const Settings = () => {
                     {rentalForm.return_reminder_hours >= 24
                       ? `${Math.floor(rentalForm.return_reminder_hours / 24)} day${Math.floor(rentalForm.return_reminder_hours / 24) !== 1 ? 's' : ''}${rentalForm.return_reminder_hours % 24 > 0 ? ` ${rentalForm.return_reminder_hours % 24}h` : ''}`
                       : `${rentalForm.return_reminder_hours} hours`}{' '}
-                    before their scheduled return. SMS will also be sent if Twilio is configured.
+                    before their scheduled return. SMS will also be sent if texting is set up.
                   </p>
                   <p className="text-xs text-muted-foreground/70">
                     Reminders are checked every 15 minutes. Each customer receives only one reminder per rental.
@@ -7058,7 +7058,7 @@ const Settings = () => {
                           <div>
                             <span className="text-sm font-medium">SMS</span>
                             {!tenant?.integration_twilio_sms && (
-                              <p className="text-xs text-amber-600 dark:text-amber-400">Configure Twilio SMS in Integrations first</p>
+                              <p className="text-xs text-amber-600 dark:text-amber-400">Set up texting in Settings → Messaging first</p>
                             )}
                           </div>
                         </label>
