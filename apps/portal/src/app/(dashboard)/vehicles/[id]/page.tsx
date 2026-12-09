@@ -840,17 +840,20 @@ function VehicleDetail() {
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={() => setShowDeleteDialog(true)}
-                        disabled={rentals && rentals.some(r => r.status === 'Active')}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {/* The span carries the hover: a disabled button gets none, so the reason would never show. */}
+                      <span tabIndex={0}>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() => setShowDeleteDialog(true)}
+                          disabled={(rentals?.length ?? 0) > 0}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </span>
                     </TooltipTrigger>
                     <TooltipContent>
-                      <p>{rentals && rentals.some(r => r.status === 'Active') ? 'Cannot delete (active rentals)' : 'Delete Vehicle'}</p>
+                      <p>{(rentals?.length ?? 0) > 0 ? "Can't delete: this car has bookings. Retire it instead." : 'Delete Vehicle'}</p>
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>

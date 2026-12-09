@@ -69,7 +69,8 @@ export function RatesTab({
   return (
     <Panel title="Rates & mileage" description="What a hire costs and what it includes.">
       <Section title="Rates">
-        <div className="grid grid-cols-2 gap-5 xl:grid-cols-4">
+        {/* Two per row: at four, the suffix left room for one digit, so $58 read "5". */}
+        <div className="grid grid-cols-2 gap-5">
           <Field label="Daily">
             <NumberInput
               value={vehicle.daily_rent}
@@ -167,7 +168,8 @@ export function RatesTab({
       </Section>
 
       <Section title="Mileage" hint="Included per hire length, and what going over costs.">
-        <div className="grid grid-cols-2 gap-5 xl:grid-cols-4">
+        {/* Two per row: at four, the suffix left room for one digit, so $58 read "5". */}
+        <div className="grid grid-cols-2 gap-5">
           <Field label="Daily">
             <NumberInput
               value={vehicle.daily_mileage}
