@@ -639,6 +639,18 @@ export async function POST(request: NextRequest) {
         documentContent = documentContent.replace(/Customer Signature:\s*_+/i, 'Customer Signature: {{@sig1}}');
         if (!sigTagInserted) {
             documentContent += '\n\nCustomer Signature: {{@sig1}}';
+        } else if (!/\{\{@date1\}\}/.test(documentContent)) {
+            // The blank "Date: ____" right under the signature line gets the
+            // signing date (same rule as the portal's placeSignatureTag). Not a
+            // Date line past another signature, such as the company's.
+            const sigAt = documentContent.indexOf('{{@sig1}}');
+            const after = documentContent.slice(sigAt);
+            const date = /Date:\s*_{3,}/i.exec(after);
+            if (date && date.index <= 200 && !/Signature/i.test(after.slice('{{@sig1}}'.length, date.index))) {
+                documentContent =
+                    documentContent.slice(0, sigAt) +
+                    after.slice(0, date.index) + 'Date: {{@date1}}' + after.slice(date.index + date[0].length);
+            }
         }
 
         // Generate PDF from text content
@@ -693,6 +705,10 @@ export async function POST(request: NextRequest) {
                 page.drawText(currentLine, { x: margin, y, size: fontSize, font: isHeader ? boldFont : font, color: rgb(0, 0, 0) });
             }
             y -= lineHeight;
+            // BoldSign draws the 50pt signature field DOWNWARD from the tag, so
+            // keep the rest of its height clear or the "Date:" line under it
+            // lands inside the signature (the portal's SIG_FIELD_CLEARANCE).
+            if (/\{\{@sig1\}\}/.test(line)) y -= 40;
         }
 
         const pdfBytes = await pdfDoc.save();
@@ -798,6 +814,15 @@ export async function POST(request: NextRequest) {
         formData.append('TextTagDefinitions[0][IsRequired]', 'true');
         formData.append('TextTagDefinitions[0][Size][Width]', '250');
         formData.append('TextTagDefinitions[0][Size][Height]', '50');
+        // The signing date on the template's "Date:" line, when it has one.
+        if (/\{\{@date1\}\}/.test(documentContent)) {
+            formData.append('TextTagDefinitions[1][DefinitionId]', 'date1');
+            formData.append('TextTagDefinitions[1][Type]', 'DateSigned');
+            formData.append('TextTagDefinitions[1][SignerIndex]', '1');
+            formData.append('TextTagDefinitions[1][IsRequired]', 'true');
+            formData.append('TextTagDefinitions[1][Size][Width]', '150');
+            formData.append('TextTagDefinitions[1][Size][Height]', '30');
+        }
         formData.append('EnableSigningOrder', 'false');
         formData.append('DisableEmails', 'true');
 
