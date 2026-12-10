@@ -27,7 +27,7 @@ import SalesCredentialsDialog, { type SalesCredentialsTarget } from '@/component
 import { credentialsForSubmission, type OnboardingSubmissionForCredentials } from '@/lib/sales-credentials';
 import { EmptyState, NoMatchState } from '@/components/admin/empty-state';
 import { CompaniesEmptyArt } from '@/components/admin/illustrations/scenes/admin-scenes';
-import { Plus, Star, Building2, AlertTriangle, Boxes, Activity, Eye, Check, ChevronDown, ContactRound, Trash2 } from 'lucide-react';
+import { Plus, Star, Building2, AlertTriangle, Boxes, Activity, Check, ChevronDown, ContactRound, Trash2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +39,7 @@ import { toast } from '@/components/ui/sonner';
 import { setTenantStatus, setTenantType, type TenantStatus, type TenantType } from '@/lib/tenant-actions';
 import { promptDialog } from '@/components/ui/confirm';
 import { BillingHealthBar } from '@/components/admin/billing-health-bar';
+import { useRegisterSidebarSections } from '@/components/admin/sidebar-sections';
 
 interface Tenant {
   id: string;
@@ -113,6 +114,20 @@ const PUSH_STATUS_META: Record<PushStatus, { label: string; className: string }>
 
 /** Which extra column set the listing is focused on. Mutually exclusive. */
 type ViewMode = 'default' | 'migration' | 'subscription';
+
+/**
+ * The views, as the sidebar lists them (Ghulam, 10 Dec 2026): opening Rental
+ * Companies turns the rail into this list, as Customer Management's sections
+ * do. They used to be "Show status" chips inside the filter panel. The view is
+ * kept in the link as `?view=`, so a reload or a bookmark opens the same one.
+ */
+const VIEWS: { id: ViewMode; label: string }[] = [
+  { id: 'default', label: 'All companies' },
+  { id: 'migration', label: 'Migration' },
+  { id: 'subscription', label: 'Subscription' },
+];
+const VIEW_PARAM = 'view';
+const isViewMode = (v: string | null): v is ViewMode => VIEWS.some((x) => x.id === v);
 
 interface SubscriptionRow {
   tenant_id: string;
@@ -407,6 +422,26 @@ export default function RentalCompaniesPage() {
   const [settlingInvoiceId, setSettlingInvoiceId] = useState<string | null>(null);
   /** Click a summary tile to narrow the table to that bucket. */
   const [subStatusFilter, setSubStatusFilter] = useState<SubStatus | null>(null);
+
+  // The view, read once from the link. window rather than useSearchParams,
+  // which would need a Suspense boundary around the whole page.
+  useEffect(() => {
+    const v = new URL(window.location.href).searchParams.get(VIEW_PARAM);
+    if (isViewMode(v)) setViewMode(v);
+  }, []);
+  /* Picking a view in the sidebar. A view change clears the subscription tile
+     it may have been narrowed by, and rewrites the link without a navigation.
+     Stable, because the sidebar registration depends on it. */
+  const selectView = useCallback((id: string) => {
+    if (!isViewMode(id)) return;
+    setViewMode(id);
+    setSubStatusFilter(null);
+    const url = new URL(window.location.href);
+    if (id === 'default') url.searchParams.delete(VIEW_PARAM);
+    else url.searchParams.set(VIEW_PARAM, id);
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  }, []);
+  useRegisterSidebarSections('/admin/rentals', VIEWS, viewMode, selectView);
   const [subsLoaded, setSubsLoaded] = useState(false);
   /** Live-sync bookkeeping — see the LIVE SYNC block below. */
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
@@ -920,8 +955,7 @@ export default function RentalCompaniesPage() {
   const activeFilterCount =
     (showFavoritesOnly ? 1 : 0) +
     (typeFilter !== 'all' ? 1 : 0) +
-    (statusFilter !== 'all' ? 1 : 0) +
-    (viewMode !== 'default' ? 1 : 0);
+    (statusFilter !== 'all' ? 1 : 0);
 
   return (
     <div className="space-y-6">
@@ -974,7 +1008,6 @@ export default function RentalCompaniesPage() {
             setShowFavoritesOnly(false);
             setTypeFilter('all');
             setStatusFilter('all');
-            setViewMode('default' as ViewMode);
             setSubStatusFilter(null);
           }}
           onClose={() => setFiltersOpen(false)}
@@ -1019,35 +1052,8 @@ export default function RentalCompaniesPage() {
               ))}
             </div>
           </FilterSection>
-
-          {/* Was a dropdown. Three mutually exclusive choices are chips in the
-              Northwind panel, and a menu inside the panel is a second layer to
-              open. Still sets the same two pieces of state together, because a
-              view change has to clear the sub-status it filtered by. */}
-          <FilterSection
-            icon={<Eye className="size-3 text-[hsl(var(--chart-3))]" />}
-            tint="bg-[hsl(var(--chart-3))]/10"
-            title="Show status"
-          >
-            <div className="flex flex-wrap gap-1.5">
-              {([
-                ['default', 'None'],
-                ['migration', 'Migration'],
-                ['subscription', 'Subscription'],
-              ] as const).map(([mode, label]) => (
-                <FilterChip
-                  key={mode}
-                  active={viewMode === mode}
-                  onClick={() => {
-                    setViewMode(mode as ViewMode);
-                    setSubStatusFilter(null);
-                  }}
-                >
-                  {label}
-                </FilterChip>
-              ))}
-            </div>
-          </FilterSection>
+          {/* The views (All companies / Migration / Subscription) are in the
+              sidebar now, not here — see VIEWS. */}
         </FilterShell>
       </FilterReveal>
 
@@ -1599,7 +1605,6 @@ export default function RentalCompaniesPage() {
                 setShowFavoritesOnly(false);
                 setTypeFilter('all');
                 setStatusFilter('all');
-                setViewMode('default' as ViewMode);
                 setSubStatusFilter(null);
               }}
             />
