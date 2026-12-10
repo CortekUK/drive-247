@@ -83,10 +83,11 @@ import { isSecured, markTrialGrantUsed, restartedTrialEnd, savedPaymentMethodOf 
 import { maySkipCard } from "../_shared/card-skip.ts";
 import {
   metaTestCode,
+  sendAddPaymentInfo,
   sendStartTrial,
-  sendTrialNoCard,
   startTrialEventId,
   type MetaBrowserSignals,
+  type TrialDetails,
 } from "../_shared/meta-conversions.ts";
 import {
   isFleetSize,
@@ -1852,29 +1853,29 @@ Deno.serve(async (req) => {
     const trackMeta = (mode === "live" && !adoptCanary) || !!metaTestCode();
     // Neema, 6 Dec (replaces the 2 Dec rule): EVERY new trial is a StartTrial,
     // "Skip for now" included, because both campaigns optimise for it and it had
-    // almost stopped happening once most people skipped. A skip also gets
-    // TrialNoCard (report only), and adding the card later sends AddPaymentInfo
-    // (platform-card), never a second StartTrial.
+    // almost stopped happening once most people skipped. Neema's 10 Dec brief:
+    // StartTrial says card_on_file / plan / promo, TrialNoCard is no longer
+    // sent, and a card saved here sends AddPaymentInfo (`card_<subscription>`);
+    // a card added later sends it from platform-card. Never a second StartTrial.
     const trackStartTrial = trackMeta;
-    if (trackMeta && cardSkipped) {
-      await sendTrialNoCard({
-        userId: authUserId,
-        email: meta.email,
-        fullName: meta.fullName,
-        phone: body.businessPhone ?? phoneForMeta(meta.phone),
-        signals: body.tracking ?? null,
-        req,
-      });
-    }
+    const metaTrial: TrialDetails = {
+      cardOnFile: !cardSkipped,
+      plan: plan.id,
+      promo: typeof subscription.metadata?.d247_promo_code === "string" ? subscription.metadata.d247_promo_code : null,
+    };
     if (trackStartTrial) {
-      await sendStartTrial({
+      const metaInput = {
         userId: authUserId,
         email: meta.email,
         fullName: meta.fullName,
         phone: body.businessPhone ?? phoneForMeta(meta.phone),
         signals: body.tracking ?? null,
         req,
-      });
+      };
+      await sendStartTrial(metaInput, metaTrial);
+      if (!cardSkipped) {
+        await sendAddPaymentInfo(metaInput, { subscriptionId: subscription.id, plan: metaTrial.plan, promo: metaTrial.promo });
+      }
       // So a card added later sends AddPaymentInfo, not a second StartTrial.
       if (cardSkipped) {
         try {
@@ -2052,6 +2053,8 @@ Deno.serve(async (req) => {
       contentSeeded,
       milestones: PROVISION_MILESTONES,
       startTrialEventId: trackStartTrial ? startTrialEventId(authUserId) : null,
+      // The pixel's StartTrial carries the same custom_data (10 Dec brief).
+      metaTrial,
       cardSkipped,
       cardFunding,
     });

@@ -33,7 +33,7 @@ import {
   type LeadResume,
 } from "@/lib/signup-lead";
 import { handoffLink } from "@/lib/open-in-browser";
-import { readFbclid, readMetaSignals, readUtm, rememberUtm, trackRegistration, trackStartTrial, trackTrialNoCard } from "@/lib/meta-tracking";
+import { readFbclid, readMetaSignals, readUtm, rememberUtm, trackRegistration, trackStartTrial } from "@/lib/meta-tracking";
 import { trackTikTokRegistration, trackTikTokStartTrial } from "@/lib/tiktok-tracking";
 import { trackGoogleSignupStarted, trackGoogleTrialStarted } from "@/lib/google-ads";
 import { readSignupSource } from "@/lib/signup-source";
@@ -689,18 +689,21 @@ function buildProvisionRequest(v: TenantFormValues): ProvisionRequest {
 async function reportStartTrial(res: ProvisionResponse): Promise<void> {
   if (isMockSignup()) return;
   // Neema, 6 Dec (replaces the 2 Dec rule): a skip IS a StartTrial, under the
-  // id the server used for its copy, plus TrialNoCard (report only). Adding the
-  // card later sends AddPaymentInfo from the server, never a second StartTrial.
+  // id the server used for its copy. Neema's 10 Dec brief: it says
+  // card_on_file:false (TrialNoCard is no longer sent). Adding the card later
+  // sends AddPaymentInfo from the server, never a second StartTrial.
   if (res.cardSkipped) {
     try {
       const { data } = await getBrowserSupabase().auth.getSession();
       const user = data.session?.user;
       if (user) {
-        trackTrialNoCard({ userId: user.id, email: user.email ?? "" });
         // `null`: the server did not count it (a repeat, a rehearsal, or a
         // server from before this change), so the pixel does not either.
         if (res.startTrialEventId) {
-          trackStartTrial({ eventId: res.startTrialEventId, userId: user.id, email: user.email ?? "" });
+          trackStartTrial(
+            { eventId: res.startTrialEventId, userId: user.id, email: user.email ?? "" },
+            res.metaTrial ?? { cardOnFile: false },
+          );
           // Google Ads "Trial started" (Turo alternative brief): the same moment and id as Meta's.
           trackGoogleTrialStarted({ eventId: res.startTrialEventId, email: user.email ?? "" });
         }
@@ -715,11 +718,14 @@ async function reportStartTrial(res: ProvisionResponse): Promise<void> {
     const { data } = await getBrowserSupabase().auth.getSession();
     const user = data.session?.user;
     if (!user) return;
-    trackStartTrial({
-      eventId: res.startTrialEventId ?? `${user.id}_trial`,
-      userId: user.id,
-      email: user.email ?? "",
-    });
+    trackStartTrial(
+      {
+        eventId: res.startTrialEventId ?? `${user.id}_trial`,
+        userId: user.id,
+        email: user.email ?? "",
+      },
+      res.metaTrial ?? { cardOnFile: true },
+    );
     trackTikTokStartTrial({
       eventId: res.startTrialEventId ?? `${user.id}_trial`,
       userId: user.id,
