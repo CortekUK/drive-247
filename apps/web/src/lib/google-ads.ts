@@ -3,7 +3,7 @@
  *
  * The Google tag goes on the whole site, not only on /turo-alternative: the "Trial started"
  * conversion counts wherever the visitor landed. It is loaded in app/layout.tsx under the same two
- * rules as the Meta and TikTok pixels: not inside a frame, and on the live site only. Loaded on the
+ * rules as the Meta pixel: not inside a frame, and on the live site only. Loaded on the
  * page an ad lands on, the tag keeps the ad's click id (gclid) in its own first-party cookie, which
  * is what credits a conversion sent pages later to the right ad.
  *

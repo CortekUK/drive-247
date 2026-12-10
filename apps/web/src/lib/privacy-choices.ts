@@ -5,7 +5,7 @@
  * 1. "Do Not Sell or Share My Personal Information" (policy section 8, for everyone, aimed at the US
  *    state laws): the footer link opens /do-not-sell, where a visitor opts out of sharing for
  *    advertising. Global Privacy Control (the browser's own opt-out signal) counts the same, and
- *    cannot be overridden from the page. Opted out means: the Meta, TikTok and Google tags are not
+ *    cannot be overridden from the page. Opted out means: the Meta and Google tags are not
  *    loaded, and the signup tells our server, which then sends nothing about this person to Meta or
  *    Google either (supabase/functions/_shared/ad-opt-out.ts).
  *
@@ -55,7 +55,7 @@ export interface PrivacyState {
   adOptOut: boolean;
   /** PostHog may load. */
   analytics: boolean;
-  /** Meta, TikTok and Google may load, and the signup may be sent to them. */
+  /** Meta and Google may load, and the signup may be sent to them. */
   ads: boolean;
 }
 

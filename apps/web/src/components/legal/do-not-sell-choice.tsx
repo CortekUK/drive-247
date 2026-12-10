@@ -36,7 +36,7 @@ export function DoNotSellChoice() {
       ) : state.adOptOut ? (
         <>
           <p className="text-sm leading-relaxed">
-            <strong>You are opted out on this browser.</strong> We do not load Meta, Google or TikTok tags for you,
+            <strong>You are opted out on this browser.</strong> We do not load Meta or Google tags for you,
             and if you sign up we do not send your details to them.
           </p>
           <Button variant="outline" className="mt-4" onClick={() => setAdOptOut(false)}>

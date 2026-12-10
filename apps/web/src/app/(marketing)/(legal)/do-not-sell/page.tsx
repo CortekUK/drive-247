@@ -26,7 +26,7 @@ export default function DoNotSellPage() {
 
       <h2>What opting out does</h2>
       <ul>
-        <li>This browser stops loading the Meta, Google and TikTok tags on drive-247.com.</li>
+        <li>This browser stops loading the Meta and Google tags on drive-247.com.</li>
         <li>If you sign up from this browser, we do not send your details to Meta or Google.</li>
         <li>
           It does not stop the cookies the site needs to work, such as signing in, or our own analytics of how the site

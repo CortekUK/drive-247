@@ -4,7 +4,7 @@
 // Information" link, or with Global Privacy Control, "We honor both". UK/EU
 // visitors are also asked for consent first (section 5). The site's side is
 // apps/web/src/lib/privacy-choices.ts: an opted-out visitor, or a UK/EU one
-// who has not accepted, gets no Meta/TikTok/Google tags, and every signup
+// who has not accepted, gets no Meta/Google tags, and every signup
 // request carries `tracking.adOptOut: true`.
 //
 // Here, the same promise for what our server sends: nothing about that person

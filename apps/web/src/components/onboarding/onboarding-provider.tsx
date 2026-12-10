@@ -34,7 +34,6 @@ import {
 } from "@/lib/signup-lead";
 import { handoffLink } from "@/lib/open-in-browser";
 import { readFbclid, readMetaSignals, readUtm, rememberUtm, trackRegistration, trackStartTrial } from "@/lib/meta-tracking";
-import { trackTikTokRegistration, trackTikTokStartTrial } from "@/lib/tiktok-tracking";
 import { trackGoogleSignupStarted, trackGoogleTrialStarted } from "@/lib/google-ads";
 import { readSignupSource } from "@/lib/signup-source";
 import { rememberSignupEmail } from "@/lib/signup-device";
@@ -727,11 +726,6 @@ async function reportStartTrial(res: ProvisionResponse): Promise<void> {
       },
       res.metaTrial ?? { cardOnFile: true },
     );
-    trackTikTokStartTrial({
-      eventId: res.startTrialEventId ?? `${user.id}_trial`,
-      userId: user.id,
-      email: user.email ?? "",
-    });
     captureSignup("signup_trial_started", {
       tenant_slug: res.slug,
       // Neema, 6 Dec: the mix of prepaid / debit / credit cards at signup.
@@ -802,7 +796,6 @@ async function reportRegistration(
     const user = data.session?.user;
     if (!user) return;
     trackRegistration({ userId: user.id, email: user.email ?? "" });
-    trackTikTokRegistration({ userId: user.id, email: user.email ?? "" });
     // Google Ads "Signup started" (secondary, item 4): the account exists.
     trackGoogleSignupStarted({ userId: user.id, email: user.email ?? "" });
     if (!holdPostHog) await reportAccountCreated(user.id, method);
