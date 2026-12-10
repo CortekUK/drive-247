@@ -177,6 +177,8 @@ function sendOnce(
       /* storage blocked: Meta still deduplicates on the event id */
     }
     const email = input.email.trim().toLowerCase();
+    // Neema's 10 Dec brief, item 3: team and QA signups never reach the dataset.
+    if (isTeamTestEmail(email)) return;
     send("init", META_PIXEL_ID, { ...(email ? { em: email } : {}), external_id: input.userId });
     send(custom ? "trackCustom" : "track", eventName, params ?? {}, { eventID: input.eventId });
   } catch {
@@ -190,8 +192,47 @@ function sendOnce(
  * `eventId` must be the id the server used. The email and user id are handed to
  * the pixel for matching; it hashes them itself before anything leaves the page.
  */
-export function trackStartTrial(input: { eventId: string; userId: string; email: string }): void {
-  sendOnce("StartTrial", input, { currency: "USD", value: 0 });
+export function trackStartTrial(
+  input: { eventId: string; userId: string; email: string },
+  trial?: MetaTrialDetails | null,
+): void {
+  sendOnce("StartTrial", input, trialParams(trial));
+}
+
+/** What the server says about the trial (signup-provision's `metaTrial`). */
+export interface MetaTrialDetails {
+  cardOnFile?: boolean;
+  plan?: string | null;
+  promo?: string | null;
+}
+
+/**
+ * Neema's 10 Dec brief: StartTrial's custom_data, the same as the server's copy
+ * (supabase/functions/_shared/meta-conversions.ts `trialData`).
+ */
+export function trialParams(trial?: MetaTrialDetails | null): Record<string, unknown> {
+  const plan = typeof trial?.plan === "string" && trial.plan.trim().length <= 60 ? trial.plan.trim() : "";
+  const promo = typeof trial?.promo === "string" && trial.promo.trim().length <= 60 ? trial.promo.trim().toUpperCase() : "";
+  return {
+    currency: "USD",
+    value: 0,
+    ...(typeof trial?.cardOnFile === "boolean" ? { card_on_file: trial.cardOnFile } : {}),
+    ...(plan ? { plan } : {}),
+    ...(promo ? { promo } : {}),
+  };
+}
+
+/**
+ * Team and QA signups (Neema's 10 Dec brief, item 3). The same rule as the
+ * server's `isTeamTestEmail` in supabase/functions/_shared/meta-conversions.ts.
+ */
+const TEAM_DOMAINS = new Set(["drive-247.com", "cortek.uk", "cortek.io", "example.com", "yourcompany.com"]);
+const QA_ALIAS = /\+(qa|prod|meta|test|staging|stage|dev|demo|gamma)[a-z0-9._-]*@/i;
+export function isTeamTestEmail(email: string | null | undefined): boolean {
+  const e = String(email ?? "").trim().toLowerCase();
+  const at = e.lastIndexOf("@");
+  if (at < 1) return false;
+  return TEAM_DOMAINS.has(e.slice(at + 1)) || QA_ALIAS.test(e);
 }
 
 /**
@@ -204,12 +245,3 @@ export function trackRegistration(input: { userId: string; email: string }): voi
   sendOnce("CompleteRegistration", { ...input, eventId: `${input.userId}_signup` });
 }
 
-/**
- * feat-021: `TrialNoCard`, a custom event when someone skips the card. Report
- * only (campaigns never optimise for it). Since Neema's 6 Dec change a skip
- * also sends StartTrial (see reportStartTrial in onboarding-provider.tsx).
- * Same id as the server's copy, so Meta counts the pair once.
- */
-export function trackTrialNoCard(input: { userId: string; email: string }): void {
-  sendOnce("TrialNoCard", { ...input, eventId: `${input.userId}_trialnocard` }, {}, true);
-}
