@@ -6,45 +6,38 @@ import { fetchLegalDocument } from "@/lib/legal/legal-documents-server";
 /**
  * THE CANONICAL Drive247 Privacy Policy — drive-247.com/privacy
  *
- * WHY THIS PAGE CHANGED. It previously opened by stating, without qualification,
- * that Cortek "act[s] as a data processor on behalf of the independent rental
- * operators (controllers)". That is true of RENTER data — the records an
- * operator enters about its own customers — and it was the only audience the
- * page had when it was purely a marketing-site policy.
+ * Replaced on 11 Dec 2026 with the policy in the dev brief "Privacy policy
+ * update for drive-247.com" (10 Dec 2026), word for word (Ghulam: "update it
+ * exactly"). The brief's [confirm] items are filled in as follows:
+ *   · hosting provider: Vercel and Supabase
+ *   · email provider: Resend
+ *   · AI provider used by Trax: OpenAI
+ *   · analytics and session recordings: 90 days; unfinished signups: 12 months
+ *     (the brief's own figures)
  *
- * It is no longer the only audience. The portal's /privacy-policy route now
- * redirects here, so this is also the policy that a rental operator and its
- * STAFF accept when they sign in and when they subscribe. For their own account
- * data, Cortek decides the purposes and means — that is a CONTROLLER
- * relationship, and the blanket processor claim stated the opposite. Getting
- * that backwards is not a wording nit: the two roles carry different duties.
- *
- * ── WHAT IS STILL OUTSTANDING (Ghulam) ────────────────────────────────────────
- * This page now describes the ROLES and the CATEGORIES of data accurately, which
- * is a factual description of what the platform demonstrably does. It stops
- * there, deliberately. The full policy still needs, and this page does not
- * invent:
- *   · a retention period for operator/staff account data (the 24-month figure
- *     below covers marketing leads only, and was already published)
- *   · lawful bases for each processing purpose
- *   · the sub-processor list (Supabase, Stripe, AWS SES/SNS, Twilio, OpenAI,
- *     BoldSign, Veriff, Bonzah/Inshur are all in the stack)
- *   · international transfer mechanism (UK company, US-hosted infrastructure)
- *   · the rights-request procedure and response times
- * Those create binding commitments and belong to whoever owns the document.
+ * The portal's /privacy-policy redirects here, so this is also the policy a
+ * rental company and its staff accept. #your-choices is the anchor the brief's
+ * "Do Not Sell or Share" footer link points at.
  */
 
 export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
   title: "Privacy Policy — Drive247",
-  description: "How Drive247 and Cortek handle your data.",
+  description:
+    "What Drive247 collects, why, who we share it with and the choices you have.",
 };
 
+const PRIVACY_EMAIL = "privacy@cortek.co";
+
+function PrivacyEmail() {
+  return <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>;
+}
+
 /**
- * A super admin can now author this document in apps/admin, and what they
- * publish wins. The prose below is unchanged and stays as the fallback — see
- * the note in `terms/page.tsx` for why a compiled fallback is load-bearing
- * rather than a nicety.
+ * A super admin can author this document in apps/admin, and what they publish
+ * wins. The policy below is the fallback, and today the live page: nothing is
+ * published in platform_legal_documents. See the note in `terms/page.tsx` for
+ * why a compiled fallback is load-bearing rather than a nicety.
  */
 export default async function PrivacyPage() {
   const doc = await fetchLegalDocument("privacy");
@@ -52,158 +45,219 @@ export default async function PrivacyPage() {
 
   return (
     <article className="prose prose-zinc mx-auto max-w-3xl px-4 py-16 sm:px-6">
-      <h1>Privacy Policy</h1>
-      <p className="lead">Last updated: August 2026</p>
+      <h1>Drive247 Privacy Policy</h1>
+      <p className="lead">Last updated: December 11, 2026</p>
 
+      <h2 id="who-we-are">1. Who we are</h2>
       <p>
-        <strong>We are expanding this policy.</strong> The sections below
-        describe who is responsible for your information and what we hold. A
-        fuller policy — covering retention periods for account data, the
-        providers we rely on, and how to exercise your rights — is being
-        finalised and will be published here. In the meantime you can reach us
-        at <a href="mailto:privacy@cortek.co">privacy@cortek.co</a> with any
-        question about your data.
+        Drive247 is operated by CORTEKIA INFORMATION TECHNOLOGY L.L.C S.O.C
+        (&quot;Drive247&quot;, &quot;we&quot;, &quot;us&quot;), a company
+        registered in Dubai, United Arab Emirates (commercial license 1585869),
+        Office 2007-247B, Bur Dubai, Dubai, UAE. Contact: <PrivacyEmail />.
+      </p>
+      <p>
+        This policy covers drive-247.com, our signup process and the Drive247
+        accounts of the rental businesses that use our software
+        (&quot;Operators&quot;). It explains what we collect, why, who we share
+        it with and the choices you have.
       </p>
 
-      <h2>Who we are</h2>
-      <p>
-        Drive247 is a product of Cortek (&quot;we&quot;, &quot;us&quot;,
-        &quot;our&quot;), a UK-registered company. Drive247 is a software
-        platform used by independent vehicle rental businesses to run their
-        operations.
-      </p>
-
-      <h2>Who this policy covers</h2>
-      <p>
-        Our role differs depending on whose information is involved, so this
-        policy covers three groups:
-      </p>
+      <h2 id="information-we-collect">2. Information we collect</h2>
       <ul>
         <li>
-          <strong>Visitors to this website.</strong> If you contact us or submit
-          the inquiry form, we decide how that information is used, so we are
-          the <strong>controller</strong> of it.
+          <strong>Account details you give us:</strong> name, email, phone
+          number, business name, city and state, and how you heard about us.
         </li>
         <li>
-          <strong>Rental operators and their staff.</strong> If you hold a
-          Drive247 portal account, we decide how your account and sign-in
-          information is used in order to provide and secure the platform, so we
-          are the <strong>controller</strong> of it.
+          <strong>Payment details:</strong> handled by Stripe. Card numbers are
+          entered into Stripe&rsquo;s secure fields and never reach our servers.
+          We receive confirmation, card brand, last four digits and subscription
+          status.
         </li>
         <li>
-          <strong>Renters.</strong> Information about renters is entered and
-          controlled by the rental business you booked with. They are the{" "}
-          <strong>controller</strong>; we act as a{" "}
-          <strong>processor</strong> on their behalf and only handle that
-          information on their instructions. For how a particular rental
-          business uses your information, see the privacy policy on their own
-          booking site.
+          <strong>Usage and device data:</strong> pages visited, clicks,
+          referring site, ad campaign and click identifiers (such as gclid and
+          fbclid), IP address, browser and device type.
+        </li>
+        <li>
+          <strong>Session recordings:</strong> we record how visitors use our
+          website and signup pages to find and fix problems. Passwords and
+          payment fields are never recorded.
+        </li>
+        <li>
+          <strong>Communications:</strong> emails, calls and messages with our
+          team, including onboarding calls.
         </li>
       </ul>
 
-      <h2>What data we collect</h2>
+      <h2 id="how-we-use-it">3. How we use it</h2>
       <ul>
         <li>
-          <strong>Lead information:</strong> Email address submitted via our
-          landing page contact form.
+          To create and run your account, provide the service, start your free
+          trial and bill your subscription.
         </li>
+        <li>To contact you about your account, onboarding and support.</li>
         <li>
-          <strong>Operator and staff account information:</strong> Name, email
-          address, role within the business, and sign-in records for the users a
-          rental business creates on its portal account.
+          To understand and improve our website and product, and to fix errors.
         </li>
+        <li>To measure and improve our advertising (see section 4).</li>
         <li>
-          <strong>Usage data:</strong> Anonymous analytics to improve our
-          website (pages visited, referral source, device type).
+          To prevent fraud, keep our service secure and meet legal obligations.
         </li>
       </ul>
 
-      <h2>How we use your data</h2>
-      <ul>
-        <li>To respond to inquiries and schedule calls.</li>
-        <li>
-          To provide, secure, support, and bill for the Drive247 platform.
-        </li>
-        <li>To improve our marketing and website experience.</li>
-        <li>We do not sell your personal data to third parties.</li>
-      </ul>
-
-      <h2>Browser extensions</h2>
+      <h2 id="advertising">4. Advertising and measurement</h2>
       <p>
-        We publish browser extensions that a rental operator may install to
-        connect Drive247 to another service they already use. Installing one is
-        optional, and the sections above apply to it in full — an extension is
-        another way to reach the same account, not a separate service with its
-        own rules.
-      </p>
-
-      <h3>Drive247 Turo Bridge</h3>
-      <p>
-        Imports a Turo host&rsquo;s own booking calendar into their Drive247
-        account, so their vehicle availability is accurate in one place.
+        We advertise on Meta (Facebook and Instagram) and Google. To measure
+        which ads lead to signups and to show our ads to relevant businesses, we
+        use:
       </p>
       <ul>
         <li>
-          <strong>What it reads.</strong> When the operator starts a sync, it
-          reads their upcoming host bookings from the Turo page they already
-          have open — booking dates, the vehicle, and the renter name as Turo
-          displays it to them. It also reads the Drive247 sign-in session
-          already present in the browser, so it can write to the right account.
+          <strong>Meta Pixel and Meta Conversions API</strong>
         </li>
         <li>
-          <strong>What it never does.</strong> It never asks for, sees or
-          stores a Turo password, and it never writes to or changes anything on
-          Turo. It reads no site other than Turo and Drive247, and it does not
-          track browsing.
-        </li>
-        <li>
-          <strong>Where the data goes.</strong> Imported bookings are written to
-          that operator&rsquo;s own Drive247 account and are visible only to
-          them and the staff they have granted access. We are a{" "}
-          <strong>processor</strong> for this information, on the same footing
-          as any other renter data the operator holds — see{" "}
-          <em>Who this policy covers</em> above.
-        </li>
-        <li>
-          <strong>Stored on the device.</strong> The extension keeps sync state
-          in the browser — when the last sync ran and which bookings were
-          already imported — so the same booking is not imported twice.
-          Removing the extension removes it.
+          <strong>
+            Google tag and Google Ads conversion tracking, including enhanced
+            conversions
+          </strong>
         </li>
       </ul>
       <p>
-        Imported bookings are retained for as long as they remain in the
-        operator&rsquo;s Drive247 account. To request deletion, contact the
-        operator, or us at the address below.
+        These tools collect information about your visit (such as pages viewed
+        and ad click identifiers). When you sign up, we send these platforms your
+        email, phone number, name and location in hashed (scrambled) form, so
+        they can match your signup to an ad you saw or clicked. The platforms use
+        this to report results to us and to improve ad delivery, under their own
+        privacy policies (Meta:{" "}
+        <a href="https://www.facebook.com/privacy/policy" rel="noopener noreferrer" target="_blank">
+          facebook.com/privacy/policy
+        </a>
+        ; Google:{" "}
+        <a href="https://policies.google.com/privacy" rel="noopener noreferrer" target="_blank">
+          policies.google.com/privacy
+        </a>
+        ).
+      </p>
+      <p>
+        Under some US state laws, this counts as &quot;sharing&quot; personal
+        information for cross-context behavioral advertising. You can opt out at
+        any time (<a href="#your-choices">section 8</a>).
       </p>
 
-      <h2>Data retention</h2>
+      <h2 id="cookies">5. Cookies and similar technologies</h2>
       <p>
-        Lead data is retained for up to 24 months or until you request
-        deletion. Platform data processed on behalf of rental operators is
-        retained per their instructions and our data processing agreement.
+        We use cookies and similar technologies that are:{" "}
+        <strong>necessary</strong> (sign-in, security, remembering your
+        choices); <strong>analytics</strong> (PostHog, to understand use and
+        record sessions); and <strong>advertising</strong> (Meta and Google, as
+        described in section 4). Visitors in the UK and EU are asked for consent
+        before analytics and advertising cookies are used. You can also block or
+        delete cookies in your browser.
       </p>
 
-      <h2>Your rights</h2>
+      <h2 id="sharing">6. Who we share information with</h2>
       <p>
-        You may request access to, correction of, or deletion of your personal
-        data by contacting us at{" "}
-        <a href="mailto:privacy@cortek.co">privacy@cortek.co</a>. If your
-        request concerns information held by a rental business about a booking,
-        we will pass it to that business, who is responsible for answering it.
+        We do not sell your personal information for money. We share it only
+        with:
+      </p>
+      <ul>
+        <li>
+          <strong>Service providers</strong> who process it for us: Stripe
+          (payments), PostHog (analytics and session recording), Vercel and
+          Supabase (hosting), Resend (email), OpenAI (AI used by Trax).
+        </li>
+        <li>
+          <strong>Advertising platforms</strong> (Meta and Google), as described
+          in section 4.
+        </li>
+        <li>
+          <strong>Integrations you switch on</strong>, such as accounting
+          software or on-trip insurance, only when you connect them.
+        </li>
+        <li>
+          <strong>Authorities or others</strong> where required by law, to
+          protect our rights, or as part of a merger or sale of the business.
+        </li>
+      </ul>
+
+      <h2 id="renter-data">7. Data our Operators store about their renters</h2>
+      <p>
+        Operators use Drive247 to manage their own customers
+        (&quot;Renters&quot;), for example bookings, rental agreements,
+        driver&rsquo;s license and ID checks, and deposits. For that data, the
+        Operator decides how it is used and we process it on the
+        Operator&rsquo;s behalf. Renters should contact the rental business
+        directly about their data. We help Operators respond to those requests.
       </p>
 
-      <h2>Related documents</h2>
+      <h2 id="your-choices">8. Your choices and rights</h2>
+      <ul>
+        <li>
+          <strong>Opt out of sharing for advertising:</strong> use the &quot;Do
+          Not Sell or Share My Personal Information&quot; link in our footer, or
+          turn on Global Privacy Control in your browser. We honor both.
+        </li>
+        <li>
+          <strong>Access, correct or delete</strong> your personal information,
+          or get a copy of it, by emailing <PrivacyEmail />.
+        </li>
+        <li>
+          <strong>Marketing emails:</strong> unsubscribe using the link in any
+          email.
+        </li>
+        <li>
+          <strong>UK and EU visitors</strong> also have the right to object to or
+          restrict processing, to withdraw consent at any time, and to complain
+          to their data protection authority.
+        </li>
+      </ul>
       <p>
-        Use of the Drive247 platform is also governed by our{" "}
-        <a href="/terms">Terms of Service</a>.
+        We won&rsquo;t treat you differently for using these rights. We may need
+        to verify your identity before acting on a request, and will respond
+        within the time the law requires.
       </p>
 
-      <h2>Contact</h2>
+      <h2 id="retention">9. How long we keep it</h2>
       <p>
-        Cortek
-        <br />
-        Email: <a href="mailto:privacy@cortek.co">privacy@cortek.co</a>
+        We keep account and billing records while your account is active and for
+        as long as needed for legal, tax and accounting purposes afterward.
+        Analytics and session recordings are kept for 90 days. Signup details
+        from people who don&rsquo;t complete signup are kept for 12 months
+        unless they ask us to delete them sooner.
+      </p>
+
+      <h2 id="international-transfers">10. International transfers</h2>
+      <p>
+        We are based in the UAE and our providers may process data in the United
+        States and other countries. Where required, we rely on appropriate
+        safeguards such as standard contractual clauses.
+      </p>
+
+      <h2 id="security">11. Security</h2>
+      <p>
+        We use encryption in transit, access controls and reputable providers to
+        protect your information. No system is completely secure, and we will
+        notify you and the authorities of a breach where the law requires.
+      </p>
+
+      <h2 id="children">12. Children</h2>
+      <p>
+        Drive247 is a business service and is not directed to anyone under 18.
+        We do not knowingly collect information from children.
+      </p>
+
+      <h2 id="changes">13. Changes</h2>
+      <p>
+        We will update this page when our practices change and show the new
+        &quot;Last updated&quot; date. If changes are significant, we will tell
+        account holders by email.
+      </p>
+
+      <h2 id="contact">14. Contact</h2>
+      <p>
+        CORTEKIA INFORMATION TECHNOLOGY L.L.C S.O.C, Office 2007-247B, Bur
+        Dubai, Dubai, UAE. Email: <PrivacyEmail />.
       </p>
     </article>
   );
