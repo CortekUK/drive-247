@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { isLeanTenant, readTenantOnV2ById } from '@/lib/lean-tenants';
 import { DOCUMENT_BUCKET, SIGNED_DOCUMENT_SECONDS, toDocumentPath } from '@/lib/document-path';
+import { requireAgreementOwner } from '@/lib/esign-owner';
 
 // BoldSign configuration — resolved per-request based on tenant mode
 const BOLDSIGN_BASE_URL = process.env.BOLDSIGN_BASE_URL || 'https://api.boldsign.com';
@@ -105,6 +106,10 @@ export async function POST(request: NextRequest) {
         }
 
         const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+        // feat-024 01.12 – 01.14: only the renter whose rental this is.
+        const owner = await requireAgreementOwner(request, supabase, { rentalId, agreementId, envelopeId: providedEnvelopeId });
+        if (!owner.ok) return owner.response;
 
         let documentId = providedEnvelopeId;
         let boldsignMode: 'test' | 'live' = 'test';

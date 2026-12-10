@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { toast } from '@/hooks/use-toast';
+import { useCommsProvider, type CommsProvider } from '@/lib/comms-provider';
 
 export interface ForwardingUser {
   id: string;
@@ -25,10 +26,21 @@ export interface VoiceStatus {
   forwardingUsers: ForwardingUser[];
   callRecordingEnabled: boolean;
   forwardingCallerIdMode: 'caller' | 'business_line';
+  /** feat-023: 'telnyx' on the v2 portal, 'twilio' on v1. */
+  provider: 'twilio' | 'telnyx';
 }
 
-async function invokeManageVoice(action: string, params: Record<string, any> = {}) {
-  const { data, error } = await supabase.functions.invoke('manage-twilio-voice', {
+/**
+ * feat-023: a company calls through its own Telnyx account (manage-telnyx-voice);
+ * one still on its old Twilio connection through Twilio (manage-twilio-voice)
+ * until it connects Telnyx. Both take the same actions and answer in the same shapes.
+ */
+export function voiceFunctionName(provider: CommsProvider) {
+  return provider === 'twilio' ? 'manage-twilio-voice' : 'manage-telnyx-voice';
+}
+
+async function invokeManageVoice(fn: string, action: string, params: Record<string, any> = {}) {
+  const { data, error } = await supabase.functions.invoke(fn, {
     body: { action, ...params },
   });
   if (error) {
@@ -52,9 +64,10 @@ async function invokeManageVoice(action: string, params: Record<string, any> = {
 export function useTwilioVoice() {
   const queryClient = useQueryClient();
   const { tenant, refetchTenant } = useTenant();
+  const provider = useCommsProvider();
 
   const invoke = (action: string, params: Record<string, any> = {}) =>
-    invokeManageVoice(action, { tenantId: tenant?.id, ...params });
+    invokeManageVoice(voiceFunctionName(provider ?? 'telnyx'), action, { tenantId: tenant?.id, ...params });
 
   const invalidateStatus = () => {
     queryClient.invalidateQueries({ queryKey: ['twilio-voice-status'] });
@@ -62,7 +75,7 @@ export function useTwilioVoice() {
   };
 
   const statusQuery = useQuery({
-    queryKey: ['twilio-voice-status', tenant?.id],
+    queryKey: ['twilio-voice-status', tenant?.id, provider],
     queryFn: async () => {
       const data = await invoke('get-status');
       return {
@@ -78,9 +91,10 @@ export function useTwilioVoice() {
         forwardingUsers: data.forwardingUsers ?? [],
         callRecordingEnabled: data.callRecordingEnabled ?? false,
         forwardingCallerIdMode: (data.forwardingCallerIdMode as 'caller' | 'business_line') ?? 'caller',
+        provider: data.provider === 'telnyx' ? 'telnyx' : 'twilio',
       } as VoiceStatus;
     },
-    enabled: !!tenant?.id,
+    enabled: !!tenant?.id && !!provider,
     staleTime: 0,
   });
 

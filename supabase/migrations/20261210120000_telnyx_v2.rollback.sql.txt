@@ -1,0 +1,24 @@
+-- Rollback for 20261210120000_telnyx_v2.sql (feat-023).
+-- Deletes the Vault secrets first, then the RPCs, the table and the columns.
+BEGIN;
+DELETE FROM vault.secrets WHERE id IN (
+  SELECT telnyx_api_key_vault_id FROM public.tenants WHERE telnyx_api_key_vault_id IS NOT NULL
+  UNION SELECT telnyx_webhook_token_vault_id FROM public.tenants WHERE telnyx_webhook_token_vault_id IS NOT NULL
+);
+DROP FUNCTION IF EXISTS public.telnyx_get_secrets(uuid);
+DROP FUNCTION IF EXISTS public.telnyx_set_secret(uuid, text, text);
+DROP TABLE IF EXISTS public.telnyx_voice_credentials;
+ALTER TABLE public.call_logs DROP COLUMN IF EXISTS provider;
+ALTER TABLE public.sms_message_log DROP COLUMN IF EXISTS provider;
+ALTER TABLE public.tenants
+  DROP COLUMN IF EXISTS telnyx_api_key_vault_id,
+  DROP COLUMN IF EXISTS telnyx_webhook_token_vault_id,
+  DROP COLUMN IF EXISTS telnyx_public_key,
+  DROP COLUMN IF EXISTS telnyx_account_label,
+  DROP COLUMN IF EXISTS telnyx_phone_number_id,
+  DROP COLUMN IF EXISTS telnyx_messaging_profile_id,
+  DROP COLUMN IF EXISTS telnyx_texml_app_id,
+  DROP COLUMN IF EXISTS telnyx_credential_connection_id,
+  DROP COLUMN IF EXISTS telnyx_outbound_voice_profile_id,
+  DROP COLUMN IF EXISTS telnyx_sip_subdomain;
+COMMIT;

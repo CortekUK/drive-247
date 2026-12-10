@@ -26,6 +26,7 @@
 import { SupportError } from './types.ts';
 import type { SupportContext } from './types.ts';
 import { canView } from './auth.ts';
+import { commsProvider } from '../../_shared/telnyx-pure.ts';
 
 export type Health = 'connected' | 'attention' | 'disconnected' | 'unknown' | 'unavailable';
 
@@ -70,6 +71,9 @@ const TENANT_COLUMNS = [
   'square_mode',
   'integration_twilio_sms', 'twilio_account_sid', 'twilio_phone_number', 'twilio_connection_verified_at',
   'twilio_voice_enabled', 'twilio_twiml_app_sid', 'twilio_api_key_sid', 'twilio_voice_webhook_configured',
+  // feat-023: companies text and call through their own Telnyx account; one still
+  // on its old Twilio connection keeps Twilio until it connects Telnyx.
+  'telnyx_account_label', 'telnyx_texml_app_id', 'telnyx_credential_connection_id',
   'integration_bonzah', 'bonzah_username', 'bonzah_mode', 'bonzah_sandbox_override',
   'integration_inshur', 'inshur_mode', 'inshur_username', 'inshur_states_synced_at',
   'integration_tesla_fleet', 'tesla_fleet_api_token_secret_id', 'tesla_fleet_refresh_token_secret_id', 'tesla_fleet_token_expires_at',
@@ -119,6 +123,27 @@ function stripe(t: Row): IntegrationState {
   if (!own && live && t.stripe_onboarding_complete !== true) return { ...state, health: 'attention', summary: 'The managed Stripe account has not finished onboarding, so it cannot take live payments.' };
   if (!text(t.stripe_status_synced_at)) state.note = 'Stripe has not been re-read since this account was connected, so this reflects what was stored at connection time.';
   return state;
+}
+
+/** feat-023: texts and calls on Telnyx (v2 companies). Same rules as the v2 Integrations cards. */
+function telnyxSms(t: Row): IntegrationState {
+  const base = { key: 'telnyx_sms', name: 'Telnyx SMS', account: text(t.telnyx_account_label) };
+  if (!text(t.telnyx_account_label)) return { ...base, health: 'disconnected', summary: 'No Telnyx account is connected.' };
+  if (!text(t.twilio_phone_number)) return { ...base, health: 'attention', summary: 'Telnyx is connected but no sending number is configured.' };
+  if (!on(t.integration_twilio_sms)) return { ...base, health: 'attention', summary: 'Telnyx is connected but texts are switched off for this account.' };
+  return { ...base, health: 'connected', recordedAt: text(t.twilio_connection_verified_at),
+    summary: `Connected and sending from ${text(t.twilio_phone_number)}.` } as IntegrationState;
+}
+
+function telnyxVoice(t: Row): IntegrationState {
+  const base = { key: 'telnyx_voice', name: 'Telnyx calling' };
+  if (!text(t.telnyx_account_label)) return { ...base, health: 'disconnected', summary: 'No Telnyx account is connected.' };
+  if (!on(t.twilio_voice_enabled)) return { ...base, health: 'disconnected', summary: 'Calling is switched off for this account.' };
+  const missing = [!text(t.twilio_phone_number) && 'a number', !on(t.twilio_voice_webhook_configured) && 'its call routing',
+    !text(t.telnyx_texml_app_id) && 'its call app', !text(t.telnyx_credential_connection_id) && 'its browser-phone connection'].filter(Boolean);
+  if (missing.length) return { ...base, health: 'attention', summary: `Calling is on but is missing ${missing.join(', ')}.` };
+  return { ...base, health: 'connected', summary: `Calling is set up on ${text(t.twilio_phone_number)}.`,
+    note: 'This is the stored configuration only.' };
 }
 
 /** Twilio SMS. deriveState, twilio-messages.tsx:109-125. */
@@ -300,6 +325,8 @@ export async function readIntegrationStatus(auth: SupportContext, reads: Integra
   return {
     observedAt: new Date(now).toISOString(),
     basis: 'Stored connection state for this account. No integration was contacted; the portal does not make live provider checks either.',
-    integrations: [stripe(tenant), squareState, twilioSms(tenant), twilioVoice(tenant), bonzah(tenant), inshur(tenant), xeroState, zohoState, tesla(tenant, now), customDomain(tenant), ...PREVIEW],
+    integrations: [stripe(tenant), squareState,
+      ...(commsProvider(tenant) === 'telnyx' ? [telnyxSms(tenant), telnyxVoice(tenant)] : [twilioSms(tenant), twilioVoice(tenant)]),
+      bonzah(tenant), inshur(tenant), xeroState, zohoState, tesla(tenant, now), customDomain(tenant), ...PREVIEW],
   };
 }

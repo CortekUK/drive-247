@@ -1,12 +1,12 @@
 "use client";
 
-// ── Twilio Calling ────────────────────────────────────────────────────────────
+// ── Telnyx Calling ────────────────────────────────────────────────────────────
 //
-// Inbound call handling on the operator's Twilio number: ringing the browser
+// Inbound call handling on the operator's Telnyx number: ringing the browser
 // and a real phone (showing the caller or the business line), voicemail when
 // nobody picks up, and call recording with the AI summary that follows it.
 //
-// THE SCREEN STANDARD (Ghulam, Oct 2 2026 — see `_screens.tsx`). No Twilio
+// THE SCREEN STANDARD (Ghulam, Oct 2 2026 — see `_screens.tsx`). No Telnyx
 // account yet: the shared account + number flow (`twilio-setup.tsx`) — buy a
 // number or use one you have — and calling is switched on the moment the
 // number is in. Account but calling off: one screen, one button. On: one main
@@ -14,11 +14,14 @@
 // test, Forwarding & business line, Voicemail, Recording, Recent calls,
 // Disconnecting).
 //
-// ONE ACCOUNT, TWO CARDS. Voice and SMS run on one Twilio account and number
-// (`twilio_account_sid` / `twilio_auth_token` / `twilio_phone_number`), and
-// `manage-twilio-voice` `setup` refuses to run until both exist. Both cards
-// reach them through the same flow (`twilio-numbers-v2`), so there is still
-// only one writer of those three columns from v2.
+// feat-023 (10 Dec 2026): v2 calls go through the company's OWN Telnyx
+// account; Twilio is not used on v2 at all (v1 keeps it). File names kept.
+//
+// ONE ACCOUNT, TWO CARDS. Voice and SMS run on one Telnyx account and number
+// (API key in Vault, `telnyx_account_label`, `twilio_phone_number` — the
+// number column is provider-neutral), and `manage-telnyx-voice` `setup`
+// refuses to run until both exist. Both cards reach them through the same
+// flow (`manage-telnyx-connection`), so there is only one writer from v2.
 //
 // ⚠️ ISOLATION (V2_PLAN §5). `tenants`' SELECT policy is a no-op as an
 // isolation boundary, so `.eq('id', tenant.id)` is the only thing scoping the
@@ -53,26 +56,26 @@ import {
 import type { IntegrationPanelProps, IntegrationState, PanelTenant } from "./_kit";
 import { CopyValue, PanelCard, PanelError, PanelLoading, PanelNote, PanelRow, StatusChip } from "./_kit";
 import { ConnectionTest, DisconnectScreen, Hero, QuietNav, ScreenNav, SubScreen } from "./_screens";
-import { useTwilioProbe } from "./twilio-messages-data";
+import { useTelnyxProbe } from "./twilio-messages-data";
 import { useTestRing } from "./twilio-test-ring";
-import { TwilioNumberFlow, demoPause, maskSid, prettyNumber, twilioDemo, useTwilioDemo, type TwilioDemoState } from "./twilio-setup";
+import { TelnyxNumberFlow, demoPause, maskSid, prettyNumber, twilioDemo, useTelnyxDemo, type TelnyxDemoState } from "./twilio-setup";
 import { SupportEmptyArt } from "@/components/illustrations-v2/scenes/support";
 import { RemindersEmptyArt } from "@/components/illustrations-v2/scenes/reminders";
 
 /* ────────────────────────────── state ──────────────────────────────────── */
 
 /**
- * The columns this integration lives in. `twilio_auth_token` and
- * `twilio_api_key_secret` are deliberately NOT read: they are the plaintext
- * secrets once scraped out of `tenants` (20260723090000_lock_down_tenants_rls),
- * and nothing on this screen needs them.
+ * The columns this integration lives in. The Telnyx API key is in Vault and
+ * never reaches the browser; `telnyx_account_label` says an account is
+ * connected. `twilio_phone_number`, `twilio_voice_enabled` and
+ * `twilio_voice_webhook_configured` are provider-neutral (feat-023).
  */
 const VOICE_FIELDS = [
-  "twilio_account_sid",
+  "telnyx_account_label",
   "twilio_phone_number",
   "twilio_voice_enabled",
-  "twilio_twiml_app_sid",
-  "twilio_api_key_sid",
+  "telnyx_texml_app_id",
+  "telnyx_credential_connection_id",
   "twilio_voice_webhook_configured",
   "call_forwarding_enabled",
   "forwarding_number",
@@ -85,11 +88,11 @@ const VOICE_FIELDS = [
 type CallerIdMode = "caller" | "business_line";
 
 type VoiceConfig = {
-  twilio_account_sid: string | null;
+  telnyx_account_label: string | null;
   twilio_phone_number: string | null;
   twilio_voice_enabled: boolean | null;
-  twilio_twiml_app_sid: string | null;
-  twilio_api_key_sid: string | null;
+  telnyx_texml_app_id: string | null;
+  telnyx_credential_connection_id: string | null;
   twilio_voice_webhook_configured: boolean | null;
   call_forwarding_enabled: boolean | null;
   forwarding_number: string | null;
@@ -102,7 +105,7 @@ type VoiceConfig = {
 const configKey = (tenantId: string) => ["twilio-calling", tenantId];
 
 /**
- * Read straight off `tenants` rather than through `manage-twilio-voice`
+ * Read straight off `tenants` rather than through `manage-telnyx-voice`
  * `get-status`: the board paints this card's chip on first load for every
  * role, and `get-status` both costs a round trip and refuses anyone below
  * admin — a manager would see a broken card for a working integration.
@@ -124,13 +127,13 @@ function useVoiceConfig(tenantId: string) {
 }
 
 /** The demo's stand-in for the row. Never sent anywhere. */
-function demoConfig(s: TwilioDemoState): VoiceConfig {
+function demoConfig(s: TelnyxDemoState): VoiceConfig {
   return {
-    twilio_account_sid: s.live ? "AC3f9bxxxxxxxxxxxxxxxxxxxxxxxx5a6b" : null,
+    telnyx_account_label: s.live ? "Telnyx account (USD)" : null,
     twilio_phone_number: s.live ? s.number : null,
     twilio_voice_enabled: s.live && s.voiceOn,
-    twilio_twiml_app_sid: s.voiceOn ? "AP7c1e9d2b4a6f8e0c3d5b7a9f1e2d4c6b" : null,
-    twilio_api_key_sid: s.voiceOn ? "SKdemo" : null,
+    telnyx_texml_app_id: s.voiceOn ? "2301843370519889164" : null,
+    telnyx_credential_connection_id: s.voiceOn ? "2301843370519889165" : null,
     twilio_voice_webhook_configured: s.voiceOn,
     call_forwarding_enabled: s.forwarding,
     forwarding_number: s.forwardTo,
@@ -144,7 +147,7 @@ function demoConfig(s: TwilioDemoState): VoiceConfig {
 /** The real row, or the demo's stand-in for it on the canary. */
 function useConfig(tenant: PanelTenant) {
   const real = useVoiceConfig(tenant.id);
-  const { demo, state } = useTwilioDemo(tenant);
+  const { demo, state } = useTelnyxDemo(tenant);
   return { ...real, demo, data: demo ? (real.data ? demoConfig(state) : undefined) : real.data };
 }
 
@@ -166,7 +169,7 @@ function deriveReadiness(config: VoiceConfig | undefined, isError: boolean): Rea
   // that tears down a working voice app and API key.
   if (isError || !config) return { state: "attention", label: "Status unavailable" };
 
-  if (!config.twilio_account_sid) return { state: "disconnected", label: "No Twilio account" };
+  if (!config.telnyx_account_label) return { state: "disconnected", label: "No Telnyx account" };
   if (!config.twilio_voice_enabled) return { state: "disconnected" };
 
   if (!config.twilio_phone_number) {
@@ -182,17 +185,17 @@ function deriveReadiness(config: VoiceConfig | undefined, isError: boolean): Rea
       label: "Calls not routed",
       problem: {
         title: "Calls aren't reaching Drive247.",
-        detail: "Twilio has nowhere to send an incoming call, so callers hear an error. Turn calling off and on again under Disconnecting to rebuild it.",
+        detail: "Telnyx has nowhere to send an incoming call, so callers hear an error. Turn calling off and on again under Disconnecting to rebuild it.",
       },
     };
   }
-  if (!config.twilio_twiml_app_sid || !config.twilio_api_key_sid) {
+  if (!config.telnyx_texml_app_id || !config.telnyx_credential_connection_id) {
     return {
       state: "attention",
       label: "Setup incomplete",
       problem: {
-        title: "Part of the Twilio setup is missing.",
-        detail: "The voice app or key I created is gone from your Twilio account. Turn calling off and on again to recreate them.",
+        title: "Part of the Telnyx setup is missing.",
+        detail: "The call app or browser-phone connection I created is gone from your Telnyx account. Turn calling off and on again to recreate them.",
       },
     };
   }
@@ -211,7 +214,7 @@ function deriveReadiness(config: VoiceConfig | undefined, isError: boolean): Rea
 
 /* ─────────────────────────────── chip ──────────────────────────────────── */
 
-export function TwilioCallingStatus({ tenant }: { tenant: PanelTenant }) {
+export function TelnyxCallingStatus({ tenant }: { tenant: PanelTenant }) {
   const { data, isLoading, isError } = useConfig(tenant);
   if (isLoading) return <StatusChip state="loading" />;
   const { state, label } = deriveReadiness(data, isError);
@@ -220,7 +223,7 @@ export function TwilioCallingStatus({ tenant }: { tenant: PanelTenant }) {
 
 /* ───────────────────────── edge-function access ────────────────────────── */
 
-/** The real reason `manage-twilio-voice` gave, read whole from the body. */
+/** The real reason `manage-telnyx-voice` gave, read whole from the body. */
 async function readEdgeError(error: unknown): Promise<string | null> {
   const body = (error as any)?.context?.body;
   if (!body) return null;
@@ -233,13 +236,12 @@ async function readEdgeError(error: unknown): Promise<string | null> {
 }
 
 /**
- * Every write goes through v1's `manage-twilio-voice` — it owns the loop
- * guard, the role check and the Twilio-side voice app, key and webhook.
- * V2_PLAN §7: call it, never edit it. `tenantId` is honoured only for a super
- * admin, which is what makes this work for Ghulam's login.
+ * Every write goes through `manage-telnyx-voice` — it owns the loop guard,
+ * the role check and the Telnyx-side call app, browser-phone connection and
+ * routing. `tenantId` is honoured only for a super admin.
  */
 async function invokeVoice(action: string, tenantId: string, params: Record<string, any> = {}) {
-  const { data, error } = await supabase.functions.invoke("manage-twilio-voice", {
+  const { data, error } = await supabase.functions.invoke("manage-telnyx-voice", {
     body: { action, tenantId, ...params },
   });
   if (error) throw new Error((await readEdgeError(error)) || (error as any).message || "Request failed");
@@ -249,11 +251,11 @@ async function invokeVoice(action: string, tenantId: string, params: Record<stri
 
 /* ─────────────────────────── phone helpers ─────────────────────────────── */
 
-/** Twilio's `<Number>` verb needs E.164 — anything else fails at dial time, not save time. */
+/** Telnyx's `<Number>` verb needs E.164 — anything else fails at dial time, not save time. */
 const E164 = /^\+[1-9]\d{7,14}$/;
 const normalizePhone = (raw: string) => raw.replace(/[^\d+]/g, "");
 
-/** Mirrors the loop check inside `manage-twilio-voice` so the operator hears it before saving. */
+/** Mirrors the loop check inside `manage-telnyx-voice` so the operator hears it before saving. */
 function isSameLine(a: string | null | undefined, b: string | null | undefined) {
   const da = (a || "").replace(/[^+\d]/g, "");
   const db = (b || "").replace(/[^+\d]/g, "");
@@ -267,10 +269,11 @@ function isSameLine(a: string | null | undefined, b: string | null | undefined) 
  * a disagreement between the two is visible rather than hidden.
  */
 function summarizePreview(twiml: string): string {
-  const clients = (twiml.match(/<Client>/g) || []).length;
+  const clients = (twiml.match(/<Sip>/g) || []).length;
   const numbers = [...twiml.matchAll(/<Number[^>]*>([^<]+)<\/Number>/g)].map((m) => prettyNumber(m[1]));
   const parts = [`rings ${clients} browser${clients === 1 ? "" : "s"}${numbers.length ? ` and ${numbers.join(", ")}` : ""}`];
-  parts.push(twiml.includes("twilio-voicemail-handler") ? "voicemail after 30s" : "no voicemail");
+  // telnyx-voice ends the call with "no one is available" only when voicemail is off.
+  parts.push(twiml.includes("no one is available") ? "no voicemail" : "voicemail after 30s");
   return parts.join(", ");
 }
 
@@ -278,12 +281,12 @@ function summarizePreview(twiml: string): string {
 
 type Screen = "home" | "change" | "account" | "forwarding" | "voicemail" | "recording" | "calls" | "disconnect";
 
-export default function TwilioCallingPanel({ tenant, onBack, onClose }: IntegrationPanelProps) {
+export default function TelnyxCallingPanel({ tenant, onBack, onClose }: IntegrationPanelProps) {
   const queryClient = useQueryClient();
   const { refetchTenant } = useTenant();
   const { data: config, isLoading, isError, error, refetch, demo } = useConfig(tenant);
 
-  // Mirrors `manage-twilio-voice`'s own gate. Super admins are mapped to
+  // Mirrors `manage-telnyx-voice`'s own gate. Super admins are mapped to
   // head_admin by the auth store, matching how the function treats them.
   const { appUser } = useAuth();
   const canManage = appUser?.role === "head_admin" || appUser?.role === "admin";
@@ -291,7 +294,7 @@ export default function TwilioCallingPanel({ tenant, onBack, onClose }: Integrat
   const [screen, setScreen] = useState<Screen>("home");
   const home = () => setScreen("home");
   // The live "is the number still ours?" lookup Messages uses too.
-  const probe = useTwilioProbe(tenant.id);
+  const probe = useTelnyxProbe(tenant.id);
   // The test ends by ringing this browser like a real call (Ghulam, Oct 2).
   const testRing = useTestRing();
 
@@ -308,7 +311,7 @@ export default function TwilioCallingPanel({ tenant, onBack, onClose }: Integrat
   };
 
   const fail = (err: any) =>
-    toast({ title: "Twilio Calling", description: err?.message || "Something went wrong", variant: "destructive" });
+    toast({ title: "Telnyx Calling", description: err?.message || "Something went wrong", variant: "destructive" });
 
   const setup = useMutation({
     mutationFn: async () => (demo ? demoPause(null, 1600).then(() => twilioDemo.patch({ voiceOn: true })) : invokeVoice("setup", tenant.id)),
@@ -333,7 +336,7 @@ export default function TwilioCallingPanel({ tenant, onBack, onClose }: Integrat
     mutationFn: async (params: Record<string, any>) => {
       if (!demo) return invokeVoice("update-forwarding", tenant.id, params);
       // The demo keeps the same switches in the browser.
-      const p: Partial<TwilioDemoState> = {};
+      const p: Partial<TelnyxDemoState> = {};
       if ("callForwardingEnabled" in params) p.forwarding = params.callForwardingEnabled;
       if ("forwardingNumber" in params) p.forwardTo = params.forwardingNumber;
       if ("forwardingCallerIdMode" in params) p.callerIdMode = params.forwardingCallerIdMode;
@@ -360,7 +363,7 @@ export default function TwilioCallingPanel({ tenant, onBack, onClose }: Integrat
     return <PanelError message={(error as any)?.message || "Unknown error"} onRetry={() => refetch()} />;
   }
 
-  const hasAccount = !!config.twilio_account_sid;
+  const hasAccount = !!config.telnyx_account_label;
   const voiceOn = !!config.twilio_voice_enabled;
   const readiness = deriveReadiness(config, false);
   const number = prettyNumber(config.twilio_phone_number);
@@ -381,13 +384,13 @@ export default function TwilioCallingPanel({ tenant, onBack, onClose }: Integrat
       return (
         <>
           <Hero art={SupportEmptyArt} title="Calling isn't set up yet.">
-            Only an admin or head admin can connect Twilio — ask one of them to open this card.
+            Only an admin or head admin can connect Telnyx — ask one of them to open this card.
           </Hero>
           <ScreenNav className="mt-8" onBack={onBack} />
         </>
       );
     }
-    return <TwilioNumberFlow tenant={tenant} need="voice" onBack={onBack} onConnected={afterConnect} />;
+    return <TelnyxNumberFlow tenant={tenant} need="voice" onBack={onBack} onConnected={afterConnect} />;
   }
 
   if (setup.isPending) {
@@ -403,7 +406,7 @@ export default function TwilioCallingPanel({ tenant, onBack, onClose }: Integrat
           </div>
         }
       >
-        I&rsquo;m creating a voice app in your Twilio account and pointing {number}&rsquo;s calls at Drive247.
+        I&rsquo;m creating a voice app in your Telnyx account and pointing {number}&rsquo;s calls at Drive247.
       </Hero>
     );
   }
@@ -412,19 +415,19 @@ export default function TwilioCallingPanel({ tenant, onBack, onClose }: Integrat
 
   if (screen === "change") {
     return (
-      <TwilioNumberFlow tenant={tenant} need="voice" useStored onBack={() => setScreen(voiceOn ? "account" : "home")} onConnected={afterConnect} />
+      <TelnyxNumberFlow tenant={tenant} need="voice" useStored onBack={() => setScreen(voiceOn ? "account" : "home")} onConnected={afterConnect} />
     );
   }
 
   if (screen === "account") {
     return (
-      <SubScreen title="Account details" description="The Twilio number your calls come in on, and where they go." onBack={home}>
+      <SubScreen title="Account details" description="The Telnyx number your calls come in on, and where they go." onBack={home}>
         <PanelCard className="divide-y divide-border/60">
           <PanelRow label="Business number" hint="The number customers call">
             {config.twilio_phone_number ? <CopyValue value={config.twilio_phone_number} /> : <span className="text-muted-foreground">Not set</span>}
           </PanelRow>
-          <PanelRow label="Twilio account" hint="Shared with Twilio Messages" mono>
-            {maskSid(config.twilio_account_sid!)}
+          <PanelRow label="Telnyx account" hint="Shared with Telnyx Messages">
+            {config.telnyx_account_label}
           </PanelRow>
           <PanelRow label="Call routing">
             {voiceOn && config.twilio_voice_webhook_configured ? (
@@ -435,19 +438,19 @@ export default function TwilioCallingPanel({ tenant, onBack, onClose }: Integrat
               <span className="text-muted-foreground">Off</span>
             )}
           </PanelRow>
-          {config.twilio_twiml_app_sid && (
-            <PanelRow label="Voice app" mono>
-              {maskSid(config.twilio_twiml_app_sid)}
+          {config.telnyx_texml_app_id && (
+            <PanelRow label="Call app" mono>
+              {maskSid(config.telnyx_texml_app_id)}
             </PanelRow>
           )}
         </PanelCard>
         {/* Four checks, no call placed (Ghulam, Oct 2: the test has to
             prove it properly), each one on screen while it runs:
-              1. Twilio confirms the number is on the account and takes calls
-                 — a live lookup with the stored token, so a revoked token or
+              1. Telnyx confirms the number is on the account and takes calls
+                 — a live lookup with the stored API key, so a revoked key or
                  a released number fails here, not silently later.
               2. The voice app and key calling was set up with still exist.
-              3. Where Twilio sends the number's calls RIGHT NOW (read live).
+              3. Where Telnyx sends the number's calls RIGHT NOW (read live).
               4. What the server would do with a call (`preview-forward-call`
                  — costs nothing, rings nobody); nothing ringing is a fail. */}
         <ConnectionTest
@@ -456,7 +459,7 @@ export default function TwilioCallingPanel({ tenant, onBack, onClose }: Integrat
           run={
             demo
               ? async (say) => {
-                  say("Checking the number with Twilio…");
+                  say("Checking the number with Telnyx…");
                   await demoPause(null, 700);
                   say("Checking the voice app…");
                   await demoPause(null, 600);
@@ -473,10 +476,10 @@ export default function TwilioCallingPanel({ tenant, onBack, onClose }: Integrat
                       : "Working · this browser rang, nobody answered";
                 }
               : async (say) => {
-                  say("Checking the number with Twilio…");
+                  say("Checking the number with Telnyx…");
                   const line = await probe.mutateAsync();
                   if (!line.confirmed) {
-                    throw new Error("Twilio wouldn't confirm this number — the token changed or the number was released.");
+                    throw new Error("Telnyx wouldn't confirm this number — the API key changed or the number was released.");
                   }
                   if (line.capabilities && !line.capabilities.voice) throw new Error("This number can't take calls.");
 
@@ -484,31 +487,31 @@ export default function TwilioCallingPanel({ tenant, onBack, onClose }: Integrat
                   const status = await invokeVoice("get-status", tenant.id);
                   if (!status?.voiceEnabled) throw new Error("Calling is switched off.");
                   if (!status?.twimlAppSid || !status?.apiKeyConfigured) {
-                    throw new Error("The voice app or key is missing — turn calling off and on to rebuild it.");
+                    throw new Error("The call app or browser-phone connection is missing — turn calling off and on to rebuild it.");
                   }
 
                   say("Checking where calls go…");
                   if (status?.voiceWebhookMatches === false) {
                     throw new Error("This number's calls aren't pointed at Drive247 any more.");
                   }
-                  if (status?.voiceWebhookMatches == null) throw new Error("Twilio didn't say where this number's calls go.");
+                  if (status?.voiceWebhookMatches == null) throw new Error("Telnyx didn't say where this number's calls go.");
 
                   say("Asking what would ring…");
                   const preview = await invokeVoice("preview-forward-call", tenant.id);
                   const twiml: string = preview?.twiml || "";
-                  if (!/<Client>/.test(twiml) && !/<Number/.test(twiml)) {
+                  if (!/<Sip>/.test(twiml) && !/<Number/.test(twiml)) {
                     throw new Error("Nothing would ring — nobody is signed in and forwarding is off.");
                   }
                   // The last proof is a real one: ring the browser of the person
-                  // testing (`twilio-voice-test-v2`). The portal's own
+                  // testing (`manage-telnyx-voice` ring-me). The portal's own
                   // incoming-call card answers it — the one Messages uses — and
                   // a modal dialog would make that card unclickable, so this
                   // dialog steps aside as the call goes out.
                   say("Ringing this browser…");
-                  const { error: ringError } = await supabase.functions.invoke("twilio-voice-test-v2", {
+                  const { error: ringError } = await supabase.functions.invoke("manage-telnyx-voice", {
                     body: { action: "ring-me", tenantId: tenant.id },
                   });
-                  if (ringError) throw new Error((await readEdgeError(ringError)) || "Twilio couldn't ring this browser.");
+                  if (ringError) throw new Error((await readEdgeError(ringError)) || "Telnyx couldn't ring this browser.");
                   window.setTimeout(onClose, 600);
                   return `Working · ${summarizePreview(twiml)} — ringing you now`;
                 }
@@ -574,7 +577,7 @@ export default function TwilioCallingPanel({ tenant, onBack, onClose }: Integrat
         onConfirm={() => disable.mutate()}
         consequence={
           <>
-            I&rsquo;ll delete the voice app and key from your Twilio account and unhook your number, so calls stop
+            I&rsquo;ll delete the voice app and key from your Telnyx account and unhook your number, so calls stop
             reaching you straight away. Texts, your number, call history, recordings and voicemails all stay.
           </>
         }
@@ -613,7 +616,7 @@ export default function TwilioCallingPanel({ tenant, onBack, onClose }: Integrat
           }
         >
           {canManage
-            ? "Your Twilio account is connected. I'll set up a voice app there and point this number's calls at Drive247 — your texts aren't touched."
+            ? "Your Telnyx account is connected. I'll set up a voice app there and point this number's calls at Drive247 — your texts aren't touched."
             : "Only an admin or head admin can turn calling on."}
         </Hero>
         <ScreenNav className="mt-5" onBack={onBack} />
@@ -727,8 +730,8 @@ function TestCallButton({
           <AlertDialogHeader>
             <AlertDialogTitle>Place a real call?</AlertDialogTitle>
             <AlertDialogDescription>
-              I&rsquo;ll ring <span className="font-mono">{prettyNumber(number)}</span> for real, from your Twilio
-              account, at your Twilio rate. Answer it to hear exactly what a forwarded call sounds like.
+              I&rsquo;ll ring <span className="font-mono">{prettyNumber(number)}</span> for real, from your Telnyx
+              account, at your Telnyx rate. Answer it to hear exactly what a forwarded call sounds like.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -844,7 +847,7 @@ function Forwarding({
           </div>
         </div>
 
-        {/* A REAL, billed call from the tenant's own Twilio account, so it asks
+        {/* A REAL, billed call from the tenant's own Telnyx account, so it asks
             first. `test-forward-call` always rings from the business line and
             whispers "Test Customer" — the card says exactly that. It rings the
             SAVED number, so an unsaved edit has to be saved first. */}
@@ -866,7 +869,7 @@ function Forwarding({
             description: (
               <>
                 I&rsquo;ll ring <span className="font-mono">{prettyNumber(config.forwarding_number)}</span> from your
-                business line, at your Twilio rate. When you answer I&rsquo;ll say &ldquo;Test Customer&rdquo; first
+                business line, at your Telnyx rate. When you answer I&rsquo;ll say &ldquo;Test Customer&rdquo; first
                 — just like a real forwarded call.
               </>
             ),
@@ -875,7 +878,7 @@ function Forwarding({
           run={async (say) => {
             say(`Calling ${prettyNumber(config.forwarding_number)}…`);
             if (demo) {
-              // northwind has no Twilio account, so nothing real can dial: the
+              // northwind has no Telnyx account, so nothing real can dial: the
               // phone rings on screen instead, the way the forwarded test call
               // arrives — from the business line, with the name said first.
               await demoPause(null, 700);
@@ -956,7 +959,7 @@ function Voicemail({
 
   /**
    * Into the PUBLIC `voice-greetings` bucket — it has to be public, since
-   * Twilio's `<Play>` fetches the file with no credentials, so it holds
+   * Telnyx's `<Play>` fetches the file with no credentials, so it holds
    * greetings and nothing else. Recordings and voicemails live in the private
    * `voicemails` bucket. Uploads are limited to the tenant's own folder by
    * storage policy (migration 20261019160000). The demo uploads nothing.
@@ -983,7 +986,7 @@ function Voicemail({
       }
       toast({ title: "Greeting uploaded", description: "Callers hear this instead of the default." });
     } catch (err: any) {
-      toast({ title: "Twilio Calling", description: err?.message || "Upload failed", variant: "destructive" });
+      toast({ title: "Telnyx Calling", description: err?.message || "Upload failed", variant: "destructive" });
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";

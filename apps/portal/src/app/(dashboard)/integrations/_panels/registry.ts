@@ -22,8 +22,8 @@ import BonzahPanel, { BonzahStatus } from "./bonzah";
 import InshurPanel, { InshurStatus } from "./inshur";
 import CheckMyDriverPanel, { CheckMyDriverStatus } from "./checkmydriver";
 import BoldSignPanel, { BoldSignStatus } from "./boldsign";
-import TwilioMessagesPanel, { TwilioMessagesStatus } from "./twilio-messages";
-import TwilioCallingPanel, { TwilioCallingStatus } from "./twilio-calling";
+import TelnyxMessagesPanel, { TelnyxMessagesStatus } from "./twilio-messages";
+import TelnyxCallingPanel, { TelnyxCallingStatus } from "./twilio-calling";
 import XeroPanel, { XeroStatus } from "./xero";
 import ZohoPanel, { ZohoStatus } from "./zoho";
 import TeslaPanel, { TeslaStatus } from "./tesla";
@@ -40,8 +40,8 @@ export const INTEGRATION_PANELS: Record<string, IntegrationPanelEntry> = {
   Inshur: { Panel: InshurPanel, StatusChip: InshurStatus },
   CheckMyDriver: { Panel: CheckMyDriverPanel, StatusChip: CheckMyDriverStatus },
   BoldSign: { Panel: BoldSignPanel, StatusChip: BoldSignStatus, ownsScreens: true },
-  "Twilio Messages": { Panel: TwilioMessagesPanel, StatusChip: TwilioMessagesStatus, ownsScreens: true },
-  "Twilio Calling": { Panel: TwilioCallingPanel, StatusChip: TwilioCallingStatus, ownsScreens: true },
+  "Telnyx Messages": { Panel: TelnyxMessagesPanel, StatusChip: TelnyxMessagesStatus, ownsScreens: true },
+  "Telnyx Calling": { Panel: TelnyxCallingPanel, StatusChip: TelnyxCallingStatus, ownsScreens: true },
   Xero: { Panel: XeroPanel, StatusChip: XeroStatus, ownsScreens: true },
   Zoho: { Panel: ZohoPanel, StatusChip: ZohoStatus, ownsScreens: true },
   Tesla: { Panel: TeslaPanel, StatusChip: TeslaStatus, ownsScreens: true },

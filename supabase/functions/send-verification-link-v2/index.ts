@@ -25,6 +25,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts';
 import { resolveTenantId } from '../_shared/resolve-tenant.ts';
+import { bookingSiteOrigin, requestOrigin } from '../_shared/booking-site-origin.ts';
 import {
   emailBodyToPlainText,
   escapeEmailHtml,
@@ -53,9 +54,9 @@ async function domainAcceptsMail(domain: string): Promise<boolean> {
   return false;
 }
 
-function buildVerifyUrl(tenantSlug: string, token: string): string {
-  const baseUrl = Deno.env.get('BOOKING_APP_URL') || `https://${tenantSlug}.drive-247.com`;
-  return `${baseUrl}/verify/${token}`;
+function buildVerifyUrl(tenantSlug: string, token: string, origin: string | null): string {
+  // feat-024 spec 06.2: same environment as the portal that sent it, else live.
+  return `${bookingSiteOrigin(origin, tenantSlug)}/verify/${token}`;
 }
 
 function untilLabel(iso: string): string {
@@ -140,7 +141,7 @@ Deno.serve(async (req) => {
       .single();
     if (!tenant?.slug) return errorResponse('Tenant not found', 404);
 
-    const url = buildVerifyUrl(tenant.slug, session.qr_session_token);
+    const url = buildVerifyUrl(tenant.slug, session.qr_session_token, requestOrigin(req));
     const company = (tenant.company_name || 'Drive 247').trim();
     const first = (customer.name || '').trim().split(/\s+/)[0] || 'there';
     const until = session.qr_session_expires_at ? untilLabel(session.qr_session_expires_at) : '';

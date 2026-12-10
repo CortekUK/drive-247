@@ -217,6 +217,8 @@ export type LedgerRow = {
   /** Money that arrived but has not been pointed at a charge yet. FIFO applies
    *  it oldest-first, and until it does it sits on the account as credit. */
   unallocated?: number;
+  /** Charges only: what is still unpaid on this row (`remaining_amount`). */
+  remaining?: number;
 };
 
 export type PaymentLink = {
@@ -277,6 +279,12 @@ export type CustomerRecord = {
   consent: Consent;
   rentals: Rental[];
   ledger: LedgerRow[];
+  /**
+   * feat-024 04.3: cents actually received, from the payments table (not
+   * pending, not a card hold). Some payments (pay-as-you-go) have no ledger
+   * Payment row, so the ledger alone under-counted what arrived.
+   */
+  paymentCents?: number[];
   links: PaymentLink[];
   fines: Fine[];
   reviews: Review[];

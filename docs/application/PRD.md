@@ -30,6 +30,8 @@ feature's folder.
 | 020 | New accounts connect Square live | Built | A company on the new portal presses Connect Square and gets Square's real login, and its payments then go to its real Square account. |
 | 021 | "Skip for now" on the card step | Being built | A new signup can skip the card page and go straight into their portal; the portal and four emails ask for the card before the 14-day trial ends. Behind one switch, off until Neema turns it on. |
 | 022 | Vehicles | Planned | How a company adds, prices, lists, changes, retires and removes its cars, and how cars tie into bookings. |
+| 023 | Texts and calls through Telnyx | Planned | Every company texts and calls through its own Telnyx account. A company still on Twilio keeps it until it connects Telnyx; new connections are Telnyx only. |
+| 024 | Customers | Being built | Staff keep a record of every renter, and each renter has an account to see rentals, pay, sign and manage their details; a full QA pass and its fixes. |
 
 ## feat-001 · Account creation and the account
 
@@ -1145,3 +1147,111 @@ Not yet true, found on 5 December 2026, to be decided with Ghulam:
 - Super admin shows each company's fleet size.
 - The car's Money section shows what it cost, what it earned and whether it is ahead.
 - No visitor can read a purchase price or VIN (to be proved once fixed).
+## feat-023 · Texts and calls through Telnyx
+
+**Status:** Planned · **Built by:** Haris · **Folder:** `feat-023-telnyx`
+
+### In one line
+Every rental company, on either portal, sends its texts and takes its calls through its own Telnyx account, and everything works exactly as it did with Twilio. Ghulam, 10 December 2026: make the change for everyone, including companies already using Twilio.
+
+### Why we have it
+Companies send booking texts and take customer calls through their own Twilio account. Twilio costs about twice as much per text as Telnyx, and numbers keep getting blocked. On 10 December 2026 the decision was Telnyx as a straight swap on the new portal: same screens, same texts, same calls, only the phone company underneath changes, and Twilio removed from the new portal. Each company keeps its own account and pays Telnyx directly, as it pays Twilio now.
+
+### Who it is for
+- **A company owner or admin** who sets up texting and calling for their company.
+- **Staff** who text customers and answer calls in the portal.
+- **Renters**, who get the same texts and calls as today.
+- **Our team**, who help companies set up Telnyx.
+
+### What happens
+1. **Connecting Telnyx.** A company owner opens Integrations on the new portal and opens Telnyx Messages or Telnyx Calling. There is no Twilio option there. They paste the key from their own Telnyx account. The portal checks it and shows the numbers already on that account.
+2. **Getting a number.** They search for a new number by area code and buy it, paid by their Telnyx account, or they pick a number they already have there. The portal sets the number up to send replies and calls back to Drive247.
+3. **Testing.** They press "Send me a test text" and get a text on their phone. They press "Ring me" and their browser rings with a call from their business number.
+4. **Texts to renters.** Every text that goes out today goes out the same way: booking confirmed, pending, rejected, cancelled, reminders, pickup and return, lockbox code, payment failed, refund, fine, licence check link, review request, and messages staff type in chat. The renter sees the company's number.
+5. **Replies.** A renter texts back. The reply shows in Messages on the right customer, as now. Delivered and failed ticks show on each text.
+6. **Outgoing calls.** Staff press Call on a customer. The browser becomes the phone and the customer sees the company's number.
+7. **Incoming calls.** A renter calls the company number. Every staff member signed in to the portal hears it ring, and so do the forwarding mobiles if forwarding is on. A forwarded call says who is calling and asks to press 1 first.
+8. **Missed calls.** No one answers. The caller hears the voicemail greeting and leaves a message, which appears in the chat with a recording.
+9. **Recorded calls.** If recording is on, the recording, transcript and summary appear on the call as now.
+10. **A wrong key.** The key is wrong or has been deleted. The portal says the key did not work and saves nothing. If a key stops working later, texts fail with a clear reason in the message log and the company is told to reconnect.
+11. **Disconnecting.** A company owner can disconnect Telnyx. Texts and calls stop until they connect again, and the portal says so.
+
+### The rules
+- Every new connection is Telnyx, on both portals. A company that still has its Twilio connection keeps using Twilio, with nothing interrupted, until it connects Telnyx. On 10 December 2026 that was 7 companies, all on the old portal. Connecting Telnyx switches it over: Twilio is no longer used, and calling is turned on again on Telnyx.
+- On 10 December 2026 no company on the new portal used Twilio (all 7 Twilio companies are on the old portal), so nobody has to move.
+- The old portal's Settings → Messaging shows the same Telnyx screens as the new portal's Integrations. A company still on Twilio sees its Twilio screens with a "Move to Telnyx" card on top.
+- The company's Telnyx account pays for its numbers, texts and minutes. Drive247 never pays for them.
+- Drive247 credits for each text stay the same as with Twilio.
+- Texting in the US still needs the company's business registration (10DLC), done again on Telnyx. Until it is approved, carriers may block texts, exactly as with Twilio.
+- WhatsApp messages stay on Twilio.
+- A company's Telnyx key is stored like its Twilio token: never shown again after it is saved, and never seen by other companies.
+- Only messages and calls that really come from Telnyx are accepted. Anything else is ignored.
+
+### What it does not do
+- It does not move any company between portals, and it does not move numbers between companies.
+- It does not move a number from Twilio to Telnyx. A company that wants to keep its Twilio number moves it through Telnyx's own number transfer, outside Drive247.
+- It does not change the old portal. The old portal keeps Twilio exactly as it is.
+- It does not send WhatsApp messages through Telnyx.
+- It does not do the 10DLC registration for the company.
+
+### How we know it is working
+- The Integrations page shows "Telnyx connected" with the company's number.
+- The message log shows each text as sent through Telnyx, with delivered or failed.
+- Call logs and voicemails appear for calls on a Telnyx number, as they do for Twilio.
+- The test text and the "Ring me" call both work on the ray1 northwind company before release.
+
+## feat-024 · Customers
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-024-customers`
+
+### In one line
+A rental company keeps a record of every renter, and each renter has their own account on the company's website to see their rentals, pay, sign and manage their details. This is a QA pass on what already exists, with the fixes it found.
+
+### Why we have it
+Every booking, payment and agreement hangs off a customer. On 10 December 2026 the whole module was checked by hand, from both sides: the company's staff in the portal and the renter on the booking site. It found 41 issues, 7 of them serious: renters' data and agreements readable without logging in, a booking recorded as paid twice, and password reset that could not work on any test site. This section writes down how the module should behave, so each fix can be proved.
+
+### Who it is for
+- **A company's staff** (head admin, admin, manager, ops, viewer), who add, check and manage renters in the portal.
+- **A renter**, who books on the company's website and uses their own account there.
+- **Our team**, who need every company's renters kept apart and private.
+
+### What happens
+1. **Staff add a renter.** An admin opens Customers, presses Add, and types a name, email and phone. A blank name, a name of only spaces, a bad email, an email already used, or a phone too short to be real is refused with a plain message. The renter appears in the list.
+2. **Staff look a renter up.** They search by name, part of an email or part of a phone, filter by status, and export the list. A name that looks like a spreadsheet formula is made harmless in the export.
+3. **Staff edit a renter.** They change details on the renter's page. What they type is saved as they typed it, however fast. A birth date in the future, or before 1900, is refused. A licence number that belongs to another renter is refused.
+4. **Staff file a document.** They add a licence, insurance or other document and pick its type. Every type in the list saves. A file that is not really the type it claims (a program renamed to .pdf) is refused.
+5. **Staff check a renter's identity.** They press Verify and send the renter a link. The dialog says the link was sent. The link opens the company's own site, on whichever site it was made (live, staging or a test site).
+6. **Staff invite a renter to register.** They make an invite link. Like the Verify link, it opens the site it was made on.
+7. **Staff turn a renter down or block them.** Rejected needs a reason. Block adds the renter's licence or ID to the blocklist and says what was added.
+8. **Staff see a renter's money.** The amount owed is the same on every screen and in the export, and it matches the unpaid charges. A refund is called a refund.
+9. **Staff try to delete a renter who has rentals.** It is refused, on the screen and underneath, so their rentals and payments can never be lost this way.
+10. **A viewer looks.** A viewer, or a manager with view-only access, sees everything and can change nothing, on the screen or by any other way in.
+11. **A renter signs up and logs in.** On the company's site they create an account. A wrong password gets a message; the right one gets them in.
+12. **A renter forgets their password.** They ask for a reset and get a 6-digit code by email, on the live site and on every test site. They type it with a new password and can sign in with it.
+13. **A renter changes their password or email.** They are sent a 6-digit code and type it to confirm. A new email gets its own code. The old address is told the email was changed.
+14. **A renter sees their rentals and pays.** They see each rental, what is owed and what is paid. "Paid" is only shown when a payment exists. They pay a balance by card and it is recorded once.
+15. **A renter signs their agreement.** Staff send it; the renter signs from the email (or from their account). Both the company's portal and the renter's account then show it as Signed, and the signed copy opens for the renter.
+16. **A stranger tries to look in.** Someone who is not logged in, or a renter of a different company, cannot see a renter's details, rentals, payments, ID check or agreement.
+
+### The rules
+- A renter belongs to one company. Nobody outside that company's staff, and the renter themself, can read their details, rentals, payments, ID checks or agreements.
+- A customer with any rental cannot be deleted.
+- Only head admins, admins, ops and managers with edit access can change a customer. Viewers cannot, by any route.
+- A name must contain letters. A phone must have at least 7 digits. A birth date must be between 1900 and today.
+- A Rejected status always carries a reason.
+- One booking is charged once. A second hold on the same booking is released, never captured.
+- The amount a renter owes is one number, worked out in one place, and every screen uses it.
+- Codes by email (reset, password change, email change) last as long as the page says they do.
+- Every page and message a renter sees carries the rental company's name, not Drive247's.
+
+### What it does not do
+- It does not change how bookings are priced, or how Stripe or BoldSign work.
+- It does not add Google or Apple sign-in; those were not tested here.
+- It does not let a renter cancel a rental themselves yet. That is noted, and left for a later feature.
+- It does not move existing test data; leftover test customers on staging are cleaned separately.
+
+### How we know it is working
+- `npm run eval -- feat-024` proves the rules above on staging.
+- The QA report for feat-024 is ticked on ray2.
+- A request with no login to the customers, rentals or payments tables, or to the agreement view, returns nothing.
+- Each booking has one captured payment in Stripe.

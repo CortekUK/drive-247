@@ -31,9 +31,11 @@ import {
   fetchCustomerAgreementDocument,
   fetchCustomerAgreementHistory,
   fetchCustomerSignLink,
+  fetchRentalSignLink,
   useCustomerAgreementsList,
 } from '@nw/hooks/use-customer-agreements-list';
 import { cn } from '@nw/lib/utils';
+import { supabase } from '@nw/integrations/supabase/client';
 import { AgreementsTable } from '@portal-v2-shared/agreements/table';
 import { AgreementViewDialog } from '@portal-v2-shared/agreements/view-dialog';
 import { loadAgreementDocument, type AgreementDocumentSource } from '@portal-v2-shared/agreements/document';
@@ -63,6 +65,12 @@ function unavailableReason(rawStatus: string | null | undefined): string {
 const CUSTOMER_SOURCE: AgreementDocumentSource = {
   fetchIndividualDocument: fetchCustomerAgreementDocument,
   unavailableReason,
+  // feat-024 R7: the view route only answers the renter whose agreement it is.
+  viewHeaders: async (): Promise<Record<string, string>> => {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  },
 };
 
 export default function PortalAgreementsPage() {
@@ -171,9 +179,9 @@ export default function PortalAgreementsPage() {
         }}
         loadDocument={(row) => loadAgreementDocument(row, CUSTOMER_SOURCE)}
         fetchHistory={fetchCustomerAgreementHistory}
-        // Individual agreements are signed on the provider's page; a rental's
-        // agreement is signed from its rental, so only those get Sign now here.
-        onSign={viewRow?.kind === 'individual' ? (row) => fetchCustomerSignLink(row.id) : undefined}
+        // Both kinds can be signed from here (feat-024 R7): individual ones via
+        // agreements-v2, a rental's via the booking site's /api/esign/sign.
+        onSign={(row) => (row.kind === 'individual' ? fetchCustomerSignLink(row.id) : fetchRentalSignLink(row))}
         party={{ label: 'Company', name: companyName, email: companyEmail, emailLabel: 'Company email' }}
         renderHtml={(html) => (
           // An agreement that never reached the signing service exists only as

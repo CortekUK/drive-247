@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     // 3. The operator.
-    const { data: tenant, error: tenantError } = await admin.from('tenants').select('id, slug').eq('id', tenantId).maybeSingle();
+    const { data: tenant, error: tenantError } = await admin.from('tenants').select('id, slug, company_name').eq('id', tenantId).maybeSingle();
     if (tenantError) throw tenantError;
     if (!tenant) return respond({ ok: false, error: 'The request could not be read.' }, 400);
     if (!isLeanTenant(tenant.slug, await readTenantOnV2ById(admin, tenant.id))) {
@@ -186,7 +186,7 @@ Deno.serve(async (req: Request) => {
       await admin.from('customer_notifications').insert({
         customer_user_id: customerUser.id,
         tenant_id: tenantId,
-        title: 'Welcome to Drive247!',
+        title: `Welcome to ${tenant?.company_name || 'your rental company'}!`,
         message: 'Your account has been created successfully. You can now view your bookings and manage your profile.',
         type: 'welcome',
       });

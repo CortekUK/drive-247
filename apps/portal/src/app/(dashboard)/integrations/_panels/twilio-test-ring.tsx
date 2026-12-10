@@ -2,12 +2,12 @@
 
 // ── The test ring: an incoming call on the app's phone ────────────────────────
 //
-// Ghulam, Oct 2 2026: the Twilio Calling test should end with the phone
+// Ghulam, Oct 2 2026: the Telnyx Calling test should end with the phone
 // actually ringing — on the same iPhone the Messages tab draws for a call
 // (`PhoneCallPreview`, in its `incoming` mode): the call rings with Decline and
 // Accept, Accept connects with a running timer, and it ends on "Call ended".
 //
-// Used by the northwind demo, where there is no Twilio account to ring from:
+// Used by the northwind demo, where there is no Telnyx account to ring from:
 // the ringtone is synthesised in the browser (the North American double
 // tone), answering reads the test line aloud with the browser's own voice and
 // then hangs up, and nothing is called. A REAL tenant's test rings for real
@@ -91,7 +91,7 @@ export function useTestRing() {
         setFrom(number);
         setOpen(true);
         stopRing.current = startRingtone();
-        // Nobody picks up: stop ringing after 25 seconds, like Twilio would.
+        // Nobody picks up: stop ringing after 25 seconds, like Telnyx would.
         timers.current.push(
           window.setTimeout(() => {
             timedOut.current = true;

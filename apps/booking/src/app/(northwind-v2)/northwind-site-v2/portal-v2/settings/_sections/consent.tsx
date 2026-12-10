@@ -25,6 +25,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner-nw';
 
 import { formatDate, formatTimestamp } from '@nw/components/portal/format';
 import { LoadError } from '@nw/portal-v2/primitives';
@@ -267,6 +268,7 @@ function TextMessagesRow({ company }: { company: string }) {
           try {
             await saveNotifications({ smsConsent: next, whatsappOptIn: settings.whatsappOptIn });
             setStatus({ tone: 'ok', text: next ? 'Saved. You agreed to text messages.' : 'Saved. You will not get text messages.' });
+            toast.success(next ? 'Saved. You agreed to text messages.' : 'Saved. You will not get text messages.');
           } catch (err) {
             setStatus({ tone: 'error', text: err instanceof Error && err.message ? `Not saved: ${err.message}` : 'Not saved. Please try again.' });
           }

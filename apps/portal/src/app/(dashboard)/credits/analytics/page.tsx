@@ -97,7 +97,7 @@ function CreditsAnalyticsBody() {
                 <SelectContent>
                   <SelectItem value="all">All Services</SelectItem>
                   <SelectItem value="esign">E-Sign</SelectItem>
-                  <SelectItem value="twilio">Twilio</SelectItem>
+                  <SelectItem value="twilio">Texts &amp; calls</SelectItem>
                   <SelectItem value="verification">Verification</SelectItem>
                 </SelectContent>
               </Select>
