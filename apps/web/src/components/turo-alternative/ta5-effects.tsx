@@ -13,8 +13,9 @@ import { withAdParams } from "./signup-href";
  * 2. The hero comparison plays once on load (note 10): each bar's fee grows to its share and the
  *    "you keep" figure counts down from the trip's price to what is kept.
  * 3. The calendar plays Turo Sync once, when it comes into view.
- * 4. The phone's sticky trial bar shows once the hero's buttons are scrolled past, and hides again
- *    at the closing section and the footer.
+ * 4. The phone's sticky trial bar (at the top of the screen: Safari's toolbar covers the bottom,
+ *    Neema 11 Dec) shows once the hero's buttons are scrolled past, and hides again at the
+ *    closing section and the footer.
  *
  * Every motion stays still under prefers-reduced-motion: the page then shows the end state.
  */

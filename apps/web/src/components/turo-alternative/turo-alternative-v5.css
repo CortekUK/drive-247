@@ -383,7 +383,7 @@ html:has(.ta5){scroll-behavior:smooth}
   .ta5 .incl{padding:24px 20px 20px}
   .ta5 .incl-grid{grid-template-columns:minmax(0,1fr);gap:22px}
   .ta5 .final{padding:88px 0}
-  .ta5 .mbar{display:flex;position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:30;background:var(--indigo);color:#fff;border-radius:16px;padding:10px 10px 10px 18px;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 18px 40px -14px rgba(47,31,168,.6),0 0 0 1px rgba(255,255,255,.08) inset;transform:translateY(150%);transition:transform .3s cubic-bezier(.3,.7,.2,1)}
+  .ta5 .mbar{display:flex;position:fixed;left:12px;right:12px;top:max(10px,env(safe-area-inset-top));z-index:30;background:var(--indigo);color:#fff;border-radius:16px;padding:10px 10px 10px 18px;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 18px 40px -14px rgba(47,31,168,.6),0 0 0 1px rgba(255,255,255,.08) inset;transform:translateY(-150%);transition:transform .3s cubic-bezier(.3,.7,.2,1)}
   .ta5 .mbar.show{transform:none}
   .ta5 .mbar p{font-size:13px;line-height:1.35;color:#D7D1FF;min-width:0}
   .ta5 .mbar p b{display:block;font-size:14px;color:#fff;font-weight:600;white-space:nowrap}
@@ -460,3 +460,7 @@ html:has(.ta5){scroll-behavior:smooth}
 
 .ta5 #content:focus{outline:none}
 .ta5 .shot img{display:block;width:100%;height:auto}
+
+/* Neema, 11 Dec (from her iPhone): the logo all white on the indigo, and the phone's sticky trial
+   bar at the TOP of the screen, because Safari's floating toolbar covers the bottom of the page. */
+.ta5 .hdr img{filter:brightness(0) invert(1)}
