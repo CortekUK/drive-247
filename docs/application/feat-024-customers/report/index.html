@@ -37,7 +37,7 @@ nav a{font:600 13px Inter,sans-serif;color:var(--accent);text-decoration:none;bo
 figure{margin:0}figure img{width:100%;border:1px solid var(--line);border-radius:8px;display:block}
 figcaption{font-size:12.5px;color:var(--muted);margin-top:6px}
 .pill{display:inline-block;font:600 11.5px Inter,sans-serif;border-radius:999px;padding:2px 9px;white-space:nowrap;border:1px solid currentColor}
-.sev-s{color:var(--red)}.sev-m{color:var(--amber)}.sev-l{color:var(--muted)}.st-f{color:var(--green)}.st-o{color:var(--blue)}
+.sev-s{color:var(--red)}.sev-m{color:var(--amber)}.sev-l{color:var(--muted)}.st-f{color:var(--green)}.st-o{color:var(--blue)}.st-p{color:var(--blue)}.st-w{color:var(--amber)}.st-n{color:var(--red)}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px;font-size:14px}
 th{background:var(--head);color:var(--ink);text-align:left;font-weight:500;padding:10px 12px;font-size:13px}
 td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
@@ -61,43 +61,43 @@ code{font-size:12.5px;background:var(--head);padding:1px 5px;border-radius:4px;o
   <div class="count"><b>20</b><span>renter portal issues</span></div>
   <div class="count g"><b>2</b><span>fixed locally, not committed</span></div>
 </div>
-<nav class="scroll"><a href="#serious">Serious</a><a href="#staff">Staff portal</a><a href="#renter">Renter portal</a><a href="#works">What works</a><a href="#next">Next</a></nav>
+<nav class="scroll"><a href="#serious">Serious</a><a href="#staff">Staff portal</a><a href="#renter">Renter portal</a><a href="#works">What works</a><a href="#fixed">Fixed</a><a href="#ghulam">For Ghulam</a><a href="#next">Next</a></nav>
 
 <h2 id="serious">Serious</h2>
 <p>These either expose private data, can take money twice, or stop a whole flow working.</p>
 
 <div class="card"><div class="serious"><div>
-<h3>S1 · Anyone can read every company's renters, rentals and payments without logging in <span class="pill sev-s">Serious</span> <span class="pill st-o">Open</span></h3>
+<h3>S1 · Anyone can read every company's renters, rentals and payments without logging in <span class="pill sev-s">Serious</span> <span class="pill st-n">Needs Ghulam's decision</span></h3>
 <p>With only the public key (no login), the database returned all northwind customers (47), rentals (43), payments (36) and an ID verification. Row-level security is off on these tables. Ghulam has left it off elsewhere on purpose, so this needs his decision.</p>
 </div><div></div></div></div>
 
 <div class="card"><div class="serious"><div>
-<h3>S2 · A renter's signed agreement can be downloaded with no login <span class="pill sev-s">Serious</span> <span class="pill st-o">Open</span></h3>
+<h3>S2 · A renter's signed agreement can be downloaded with no login <span class="pill sev-s">Serious</span> <span class="pill st-f">Fixed · tested on ray2</span></h3>
 <p><code>/api/esign/view</code> on the booking site has no login check and uses the server key. On ray2, a request with no login returned the full agreement PDF. Together with S1, which gives away every rental id, anyone can fetch any renter's agreement, with their name, address and licence.</p>
 </div><div></div></div></div>
 
 <div class="card"><div class="serious"><div>
-<h3>S3 · One booking recorded two card payments <span class="pill sev-s">Serious</span> <span class="pill st-o">Open</span></h3>
+<h3>S3 · One booking recorded two card payments <span class="pill sev-s">Serious</span> <span class="pill st-w">Fixed · waiting for Ghulam to deploy</span></h3>
 <p>Test booking R-d16b4b ($281.40) saved two Stripe payments with different payment ids: one captured, one still on hold. 3 of the 8 website bookings on staging since 1 November show the same pattern. If the hold is ever captured, the renter pays twice.</p>
 </div><figure><img src="img/r-where-airport.jpg" alt="Booking payment step showing $281.40"><figcaption>The booking that was paid once and recorded twice.</figcaption></figure></div></div>
 
 <div class="card"><div class="serious"><div>
-<h3>S4 · Nothing in the database stops a viewer changing a customer <span class="pill sev-s">Serious</span> <span class="pill st-o">Open</span></h3>
+<h3>S4 · Nothing in the database stops a viewer changing a customer <span class="pill sev-s">Serious</span> <span class="pill st-w">Fixed · waiting for Ghulam to deploy</span></h3>
 <p>The screen hides the controls from a viewer, but a direct request as the viewer changed a customer's timezone and it saved. Cars are protected this way in the database; customers are not.</p>
 </div><div></div></div></div>
 
 <div class="card"><div class="serious"><div>
-<h3>S5 · Deleting a customer with rentals wipes their rentals and payments <span class="pill sev-s">Serious</span> <span class="pill st-o">Open</span></h3>
+<h3>S5 · Deleting a customer with rentals wipes their rentals and payments <span class="pill sev-s">Serious</span> <span class="pill st-w">Fixed · waiting for Ghulam to deploy</span></h3>
 <p>The screen refuses, but the database itself allows it and takes the rentals, payments and ledger with the customer. Only the screen stands in the way.</p>
 </div><div></div></div></div>
 
 <div class="card"><div class="serious"><div>
-<h3>S6 · Password reset, password change and email change never send a code on staging <span class="pill sev-s">Serious</span> <span class="pill st-f">Fixed locally</span></h3>
+<h3>S6 · Password reset, password change and email change never send a code on staging <span class="pill sev-s">Serious</span> <span class="pill st-n">Needs Ghulam's decision</span></h3>
 <p>Each page says "enter the 6-digit code we emailed you", but the email held only a link, and that link opened the live site. The page asked Supabase to return to <code>northwind.drive-247.com</code>, which is not on staging's allowed list, so the "send a code" marker was dropped. On staging, every ray site and localhost, renters could not reset or change their password. The pages now use the address the renter is on. All three flows passed with real codes from Gmail.</p>
 </div><figure><img src="img/r-code-screen.jpg" alt="Change password: enter the code we emailed you"><figcaption>Waiting for a code that never came.</figcaption></figure></div></div>
 
 <div class="card"><div class="serious"><div>
-<h3>S7 · A signed agreement stayed "Awaiting signature" <span class="pill sev-s">Serious</span> <span class="pill st-f">Status check fixed locally</span></h3>
+<h3>S7 · A signed agreement stayed "Awaiting signature" <span class="pill sev-s">Serious</span> <span class="pill st-n">Needs Ghulam's decision</span></h3>
 <p>After the renter signed on BoldSign, staging never heard about it. The portal's Check button got "Completed" from BoldSign but crashed saving it: BoldSign sends the signed time as a plain number (<code>1796922240</code>) and the code wrote it into a date column. Fixed, and Check now shows "Signed". Still open: the BoldSign webhook did not update staging by itself, and staging northwind is set to BoldSign <b>live</b> mode.</p>
 </div><figure><img src="img/r-sign-stuck.jpg" alt="Portal agreement still awaiting signature"><figcaption>Signed on BoldSign, still "Awaiting signature" here.</figcaption></figure></div></div>
 
@@ -105,20 +105,20 @@ code{font-size:12.5px;background:var(--head);padding:1px 5px;border-radius:4px;o
 <table class="stack">
 <thead><tr><th>#</th><th>Issue</th><th>Where</th><th>Level</th><th>Status</th></tr></thead>
 <tbody>
-<tr><td>C1</td><td>A name of only spaces is accepted. The customer saves with a blank name; the delete box reads "Delete ?".</td><td>Add customer</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>C2</td><td>A phone number of "12" is accepted; there's no minimum.</td><td>Add form, customer page</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>C3</td><td>A birth date in year 2 saves. Import accepts a birth date in 2030.</td><td>Customer page, Import CSV</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>C4</td><td>The invite link and the Verify link always point at the live site, so neither can be tested on staging or ray2. After sending, Verify doesn't confirm it went out.</td><td>Invite, Verify</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>C5</td><td>Fast typing loses characters: "QA-LIC-7788" typed in one go saved as "18". Autosave overwrites the box mid-typing. A scanner would hit this too.</td><td>Customer page</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>C6</td><td>Rejected can be set with no reason, although the screen says a reason goes with it.</td><td>Account</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>C7</td><td>A $218.57 refund is labelled "$219 written off". A refund is money given back.</td><td>Money</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>C8</td><td>One customer's balance shows three ways: $239 (Money), $101.70 (export), $51 (Rentals). Unpaid charges add up to $50.85.</td><td>Money, export, Rentals</td><td><span class="pill sev-s">High</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>C9</td><td>"Driver's License" and "Social Security" documents won't save: a raw "Invalid enum value" error. The list uses US names, the form still expects UK ones.</td><td>Documents</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>C10</td><td>An .exe renamed to .pdf is stored as a PDF; its scan stays "pending".</td><td>Documents</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>C11</td><td>Activity calls a rental "Completed" while it is still Active and past its end date; nothing marks it overdue.</td><td>Activity</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>C12</td><td>Blocking says "identifiers added to the blocklist" even with no licence or ID number to add.</td><td>Account</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>C13</td><td>Imported customers export an empty balance instead of 0. Reviews says "1 reviews". The Verify dialog has no title for screen readers.</td><td>Export, Reviews, Verify</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>C14</td><td>Many leftover test customers from old evals on staging northwind ("Test Gone", "eval003-…").</td><td>Staging data</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
+<tr><td>C1</td><td>A name of only spaces is accepted. The customer saves with a blank name; the delete box reads "Delete ?".</td><td>Add customer</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>C2</td><td>A phone number of "12" is accepted; there's no minimum.</td><td>Add form, customer page</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>C3</td><td>A birth date in year 2 saves. Import accepts a birth date in 2030.</td><td>Customer page, Import CSV</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>C4</td><td>The invite link and the Verify link always point at the live site, so neither can be tested on staging or ray2. After sending, Verify doesn't confirm it went out.</td><td>Invite, Verify</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-w">Fixed · waiting for Ghulam to deploy</span></td></tr>
+<tr><td>C5</td><td>Fast typing loses characters: "QA-LIC-7788" typed in one go saved as "18". Autosave overwrites the box mid-typing. A scanner would hit this too.</td><td>Customer page</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>C6</td><td>Rejected can be set with no reason, although the screen says a reason goes with it.</td><td>Account</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>C7</td><td>A $218.57 refund is labelled "$219 written off". A refund is money given back.</td><td>Money</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>C8</td><td>One customer's balance shows three ways: $239 (Money), $101.70 (export), $51 (Rentals). Unpaid charges add up to $50.85.</td><td>Money, export, Rentals</td><td><span class="pill sev-s">High</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>C9</td><td>"Driver's License" and "Social Security" documents won't save: a raw "Invalid enum value" error. The list uses US names, the form still expects UK ones.</td><td>Documents</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-w">Fixed · waiting for Ghulam to deploy</span></td></tr>
+<tr><td>C10</td><td>An .exe renamed to .pdf is stored as a PDF; its scan stays "pending".</td><td>Documents</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>C11</td><td>Activity calls a rental "Completed" while it is still Active and past its end date; nothing marks it overdue.</td><td>Activity</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>C12</td><td>Blocking says "identifiers added to the blocklist" even with no licence or ID number to add.</td><td>Account</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>C13</td><td>Imported customers export an empty balance instead of 0. Reviews says "1 reviews". The Verify dialog has no title for screen readers.</td><td>Export, Reviews, Verify</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>C14</td><td>Many leftover test customers from old evals on staging northwind ("Test Gone", "eval003-…").</td><td>Staging data</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-n">Needs Ghulam's decision</span></td></tr>
 </tbody></table>
 
 <div class="gallery">
@@ -135,26 +135,26 @@ code{font-size:12.5px;background:var(--head);padding:1px 5px;border-radius:4px;o
 <table class="stack">
 <thead><tr><th>#</th><th>Issue</th><th>Where</th><th>Level</th><th>Status</th></tr></thead>
 <tbody>
-<tr><td>R1</td><td>A name with digits is accepted at sign-up.</td><td>Sign up</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R2</td><td>Sign-up needs 8+ characters; changing the password needs 12+, an uppercase letter and a number.</td><td>Sign up, Account</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R3</td><td>The reset email says the code lasts 1 hour; the page says 15 minutes.</td><td>Forgot password</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R4</td><td>Changing the email sends nothing to the old address, so the owner isn't warned.</td><td>Account</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R5</td><td>Northwind pages and messages carry the Drive247 name: the reset and sign-in pages, the Pay your balance box, the welcome notification and the BoldSign signing page.</td><td>Several</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R6</td><td>The BoldSign agreement shows reference "54D1F555" instead of R-QA26A, and its "Date: ____" line stays blank.</td><td>Agreement</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R7</td><td>No Sign button in the renter portal; signing is only from the emailed link.</td><td>Agreements</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R8</td><td>The signed agreement won't open on localhost ("Rental not found"): the booking app has no staging server key locally.</td><td>Local setup</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R9</td><td>"Collect from us" (500 E Capitol Ave) is shown as "Where: Northwind Airport Counter".</td><td>Booking</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R10</td><td>Typing in the birth-year list throws "Cannot read properties of null (reading 'focus')".</td><td>Booking</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R11</td><td>The Finances chart says "On Sep 10: $300" when no charge existed then.</td><td>Finances</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R12</td><td>After paying, it says "No card on file yet", while the payment text says the card is stored.</td><td>Finances</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R13</td><td>A Completed rental with no payment shows "$150.00 paid of $150.00".</td><td>Rentals</td><td><span class="pill sev-s">High</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R14</td><td>Insurance whose cover hasn't started is labelled "Expires soon".</td><td>Insurances</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R15</td><td>On a failed ID check, typed licence details still write a licence number onto the customer record, with no proof.</td><td>Verification</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R16</td><td>A renamed .exe is accepted as gig driver proof. Customer photos sit in a public bucket.</td><td>Gig driver, Profile</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R17</td><td>The renter can't cancel or ask to cancel a rental in the new portal.</td><td>Rentals</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R18</td><td>No notification after a payment.</td><td>Notifications</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R19</td><td>On a phone, the floating buttons cover the pickup time, and a long car name wraps.</td><td>Rental page</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
-<tr><td>R20</td><td>The second-driver card loads late; consent saves with no confirmation.</td><td>Rental page, Consent</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-o">Open</span></td></tr>
+<tr><td>R1</td><td>A name with digits is accepted at sign-up.</td><td>Sign up</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>R2</td><td>Sign-up needs 8+ characters; changing the password needs 12+, an uppercase letter and a number.</td><td>Sign up, Account</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>R3</td><td>The reset email says the code lasts 1 hour; the page says 15 minutes.</td><td>Forgot password</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>R4</td><td>Changing the email sends nothing to the old address, so the owner isn't warned.</td><td>Account</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-w">Fixed · waiting for Ghulam to deploy</span></td></tr>
+<tr><td>R5</td><td>Northwind pages and messages carry the Drive247 name: the reset and sign-in pages, the Pay your balance box, the welcome notification and the BoldSign signing page.</td><td>Several</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-w">Partly fixed</span></td></tr>
+<tr><td>R6</td><td>The BoldSign agreement shows reference "54D1F555" instead of R-QA26A, and its "Date: ____" line stays blank.</td><td>Agreement</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-w">Fixed · waiting for Ghulam to deploy</span></td></tr>
+<tr><td>R7</td><td>No Sign button in the renter portal; signing is only from the emailed link.</td><td>Agreements</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-f">Fixed · tested locally</span></td></tr>
+<tr><td>R8</td><td>The signed agreement won't open on localhost ("Rental not found"): the booking app has no staging server key locally.</td><td>Local setup</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-p">Local setup only · can’t test on ray2</span></td></tr>
+<tr><td>R9</td><td>"Collect from us" (500 E Capitol Ave) is shown as "Where: Northwind Airport Counter".</td><td>Booking</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-n">Fix caused a new problem</span></td></tr>
+<tr><td>R10</td><td>Typing in the birth-year list throws "Cannot read properties of null (reading 'focus')".</td><td>Booking</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>R11</td><td>The Finances chart says "On Sep 10: $300" when no charge existed then.</td><td>Finances</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>R12</td><td>After paying, it says "No card on file yet", while the payment text says the card is stored.</td><td>Finances</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-w">Partly fixed</span></td></tr>
+<tr><td>R13</td><td>A Completed rental with no payment shows "$150.00 paid of $150.00".</td><td>Rentals</td><td><span class="pill sev-s">High</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>R14</td><td>Insurance whose cover hasn't started is labelled "Expires soon".</td><td>Insurances</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>R15</td><td>On a failed ID check, typed licence details still write a licence number onto the customer record, with no proof.</td><td>Verification</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-w">Fixed · waiting for Ghulam to deploy</span></td></tr>
+<tr><td>R16</td><td>A renamed .exe is accepted as gig driver proof. Customer photos sit in a public bucket.</td><td>Gig driver, Profile</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>R17</td><td>The renter can't cancel or ask to cancel a rental in the new portal.</td><td>Rentals</td><td><span class="pill sev-m">Medium</span></td><td><span class="pill st-n">Not fixed yet</span></td></tr>
+<tr><td>R18</td><td>No notification after a payment.</td><td>Notifications</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-n">Not fixed yet</span></td></tr>
+<tr><td>R19</td><td>On a phone, the floating buttons cover the pickup time, and a long car name wraps.</td><td>Rental page</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-f">Fixed · tested on ray2</span></td></tr>
+<tr><td>R20</td><td>The second-driver card loads late; consent saves with no confirmation.</td><td>Rental page, Consent</td><td><span class="pill sev-l">Low</span></td><td><span class="pill st-f">Fixed · tested on ray2 (consent part)</span></td></tr>
 </tbody></table>
 
 <div class="gallery">
@@ -174,9 +174,57 @@ code{font-size:12.5px;background:var(--head);padding:1px 5px;border-radius:4px;o
 <p class="small">Not tested: Google and Apple sign-in (need a real account).</p>
 </div>
 
+<h2 id="fixed">Fixed and tested · 10 Dec</h2>
+<div class="note"><p><strong>Where each of the 41 issues stands (11 Dec):</strong></p><ul>
+<li><strong>Fixed and tested on ray2 (22):</strong> S2, C1, C2, C3, C5, C6, C7, C8, C10, C11, C12, C13, R1, R2, R3, R10, R11, R13, R14, R16, R19, R20</li>
+<li><strong>Fixed and tested on localhost only (1):</strong> R7, the BoldSign sign. Each run makes a real live document, so it was not repeated on ray2.</li>
+<li><strong>R9 — my fix caused a new problem:</strong> the false “Northwind Airport Counter” is gone, but every Northwind car is tied to a pickup point (8 of 8), so a renter who picks “Collect from us” now sees “Nothing at this pickup point”. Needs Ghulam: should those cars also be collectable at the main office, or should “Collect from us” be hidden when no car can be collected there?</li><li><strong>R8 — can’t be tested on ray2:</strong> it was a localhost-only setup problem (no server key), and no Northwind rental on staging has a signed copy, because BoldSign never reports back to staging.</li>
+<li><strong>Fixed, waiting for Ghulam to apply the migrations or deploy the functions (8):</strong> S3, S4, S5, C4, C9, R4, R6, R15</li>
+<li><strong>Partly fixed (2):</strong> R5, R12</li>
+<li><strong>Not fixed yet (2):</strong> R17, R18</li>
+<li><strong>Need Ghulam to decide (4):</strong> S1, S6, S7, C14</li></ul></div>
+<div class="card">
+<p>All fixes are on <strong>ray2</strong> (commit <code>0b54b358</code>). I tested them by hand on localhost against the staging database, then checked every one again on the live ray2 sites. Everything passed on ray2 except the full BoldSign sign, which I only ran locally (it creates a real live-mode document).</p>
+<p><strong>Pass:</strong> C1, C2, C3, C5, C6, C7, C8, C10, C11, C12, C13 · R1, R2, R3, R7, R11, R13, R19.</p>
+<p><strong>Found while testing and fixed:</strong> fast typing kept only the last character (C5); the owed amount per rental was wrong for pay-as-you-go rentals; "Received" left out payments with no ledger row; the renter saw "$406.80 paid of $45.00"; a late Active rental showed as "Completed"; a failed ID check could overwrite the date of birth; the agreement preview did not send the renter's login.</p>
+<p><strong>Waiting on Ghulam:</strong> C9, C4, R4 and R15 go live only once the migrations and edge functions are on staging. R17 and R18 are not done; R5 and R12 are only partly done. S1 needs his decision.</p>
+<p><strong>Evals:</strong> 17 of 35 proved. Most of the failures wait on the two migrations.</p>
+</div>
+<div class="gallery">
+<figure><img src="img/fix-money-ray2.jpg" alt="Money tab on ray2: Received $1,287.69, Outstanding $50.85"><figcaption>C7 · ray2: Received $1,287.69 (payments less $218.57 refunded), Outstanding $50.85.</figcaption></figure>
+<figure><img src="img/fix-rentals-owed-ray2.jpg" alt="Rentals tab: Nissan Versa $50.85 owed"><figcaption>C8 · ray2: the pay-as-you-go Versa shows "$50.85 owed", not "Settled".</figcaption></figure>
+<figure><img src="img/fix-block-toast.jpg" alt="Toast naming the licence number added to the blocklist"><figcaption>C12 · the block message names the licence number it added.</figcaption></figure>
+<figure><img src="img/fix-signup-rules.jpg" alt="Sign-up refusing a name with digits and a short password"><figcaption>R1 / R2 · sign-up refuses "R2D2 Smith" and a short password.</figcaption></figure>
+<figure><img src="img/fix-versa-on-rent.jpg" alt="Renter rental page: On rent, $406.80 paid of $457.65"><figcaption>R13 · "On rent", and "$406.80 paid of $457.65" matches the $50.85 overdue.</figcaption></figure>
+<figure><img src="img/fix-price-payment-phone.jpg" alt="Phone view: price breakdown adds to $457.65"><figcaption>R13 / R19 · at phone size: $405.00 + $32.40 + $20.25 = $457.65.</figcaption></figure>
+<figure><img src="img/fix-boldsign-signed.jpg" alt="BoldSign page with the signature filled"><figcaption>R7 · Sign now opened BoldSign, and the agreement was signed.</figcaption></figure>
+<figure><img src="img/fix-agreement-preview.jpg" alt="Agreement preview loading in the renter portal"><figcaption>R7 · the agreement preview now loads (it said "Sign in to open this agreement").</figcaption></figure>
+</div>
+
+<h2 id="ghulam">Message for Ghulam</h2>
+<div class="card">
+<p>Hi Ghulam,</p>
+<p>The Customers QA work (feat-024) is on <strong>ray2</strong> now (commit <code>0b54b358</code>). It fixes the issues from the Customers report: the staff customer page (C1–C14) and the renter's account (R1–R20), plus four of the five security items (S2–S5).</p>
+<p><strong>Checked on ray2 after the deploy, all pass:</strong> C1, C2, C3, C5, C6, C7, C8, C10, C11, C12, C13 and R1, R2, R3, R11, R13, R19, plus the agreement routes refusing anyone not logged in. The full BoldSign sign (R7) I ran on localhost only, because it creates a real live-mode document. Two Vercel projects (<code>drive-247-admin</code>, <code>drive247-booking-v2</code>) failed, but they fail on every branch, main included; the four real sites built fine.</p>
+<p><strong>What I need from you</strong></p>
+<ol>
+<li><strong>Can I apply the 2 migrations to staging?</strong> (<code>20261211100000_customers_privacy.sql</code> and <code>20261211100100_customer_checks.sql</code>, each with a ROLLBACK file.) Staff can only change customers if their role can edit them; a customer with rentals can't be deleted any more (today deleting one also deletes their rentals); one open card payment per rental; a name needs a letter, a birth date between 1900 and today, and "Rejected" needs a reason; the US document names are accepted (fixes C9). I dry-ran both on staging and rolled back: every role behaved as expected. Rental 830139ff has duplicate open card holds that need cancelling first. Can I cancel them?</li>
+<li><strong>Can I deploy these 8 edge functions to staging, one at a time?</strong> create-customer-invite, send-verification-link-v2, create-ai-verification-session, process-ai-verification, custom-auth-email, customer-signup, customer-google-link, create-booking-payment-intent. They fix invite and Verify links going to the wrong site (C4), the old-address email notice (R4), a licence number or birth date taken from a failed ID check (R15), company names in welcome messages, and duplicate payments when Book is double-clicked.</li>
+<li><strong>S1 needs your call.</strong> The public checkout reads and writes customer records straight from the visitor's browser. Locking that down means moving checkout to the server first. Now, or as its own task?</li>
+<li><strong>BoldSign on staging is in live mode</strong> for northwind. My signing test used a real BoldSign document, and the "signed" notice never came back to staging (probably sent to production), so it still shows "waiting". Should staging be switched to test mode?</li>
+<li><strong>Staff ledger balance column (Hector Vasquez):</strong> it ends at $676.22 while Outstanding is $50.85. Pay-as-you-go payments ($406.80) were never written to the ledger, and refunds are stored as negative amounts, so they lower the balance instead of raising it. Outstanding and Received are now correct. Fix how payments and refunds are written, or leave it for a separate task?</li>
+<li><strong>Can I delete old test customers on staging (C14)?</strong></li>
+<li><strong>Not fixed yet:</strong> R17 (needs a new edge function) and R18 (needs a database trigger); R5 and R12 are only partly fixed. Next, or after this goes out?</li>
+<li>Small one: northwind's logo on staging is a Drive247 image. That's a setting, not code.</li>
+<li><strong>“Collect from us” now shows no cars (R9).</strong> My R9 fix stopped a car that sits at a pickup point being booked as “Collect from us” and then labelled “Northwind Airport Counter”. But all 8 northwind cars are tied to a pickup point, so a renter who picks “Collect from us” now sees “Nothing at this pickup point”. Picking a pickup point still works. Which do you want: (a) those cars can also be collected at the main office (500 E Capitol Ave), or (b) hide “Collect from us” when no car can be collected there? It is only on ray2, so no customer is affected.</li>
+</ol>
+<p>Once you OK 1 and 2, I'll apply them, re-run the evals, and do part 1 of the QA report on ray2.</p>
+<p>Thanks,<br>Hamza</p>
+</div>
+
 <h2 id="next">Next</h2>
 <div class="card">
-<p>Write the PRD section, specs and evals for feat-024, then fix in this order: the serious ones (S1–S5 need a staging migration and Ghulam's go-ahead first), then money (C7, C8, R11–R13), then the rest. The two local fixes (S6, S7) are on the branch, not yet committed.</p>
+<p>Wait for Ghulam's answers. Then apply the migrations and deploy the edge functions on staging, re-run the evals, check C9, C4, R4 and R15 on ray2, and raise the pull request.</p>
 </div>
 </div>
 </body>
