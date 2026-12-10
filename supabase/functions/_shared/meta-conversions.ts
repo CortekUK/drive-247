@@ -156,7 +156,8 @@ export interface TrialDetails {
 
 /** `custom_data` for StartTrial and AddPaymentInfo. */
 export function trialData(input: Pick<MetaSignupInput, "signals">, trial: TrialDetails): Record<string, unknown> {
-  const plan = cleanShort(trial.plan);
+  // "starter_2" is the second price list of Starter: Meta hears "starter" (Neema's brief).
+  const plan = cleanShort(trial.plan)?.replace(/_\d+$/, "");
   const promo = cleanShort(trial.promo)?.toUpperCase();
   return {
     currency: "USD",
