@@ -27,14 +27,14 @@ import "./pricing-breakdown.css";
  */
 
 /* What a business of each size is called, smallest first. Enterprise is always the last. */
-const LOOKS = [
+export const LOOKS = [
   { nick: "The Driveway", art: DrivewayArt },
   { nick: "The Lot", art: LotArt },
   { nick: "The Depot", art: DepotArt },
 ] as const;
-const ENTERPRISE_LOOK = { nick: "The Headquarters", art: HeadquartersArt };
+export const ENTERPRISE_LOOK = { nick: "The Headquarters", art: HeadquartersArt };
 
-type Val = { text: string; quiet?: boolean } | "yes" | "addon";
+export type Val = { text: string; quiet?: boolean } | "yes" | "addon";
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const says = (bullets: readonly string[], words: string) => bullets.some((b) => b.toLowerCase().includes(words));
@@ -48,7 +48,7 @@ const says = (bullets: readonly string[], words: string) => bullets.some((b) => 
  * `phone`: one of the five lines a phone shows (boss, 2026-11-12: "reduce to five, no long
  * scrolling"). The rest are hidden on phones only; desktop compares every line.
  */
-const ROWS: { label: string; phone?: true; plan(p: SignupPlan): Val; enterprise(c: EnterpriseCardData): Val }[] = [
+export const ROWS: { label: string; phone?: true; plan(p: SignupPlan): Val; enterprise(c: EnterpriseCardData): Val }[] = [
   {
     label: "Per car, at a full fleet",
     phone: true,

@@ -68,6 +68,43 @@ export function fleetMath(plans: readonly SignupPlan[]): FleetMath {
   };
 }
 
+/**
+ * The v5 page's calculator (Neema's handover, 11 Dec 2026): a year for any fleet, with the same
+ * rates as the month above. Bookings are cars × days a month × daily rate × 12; Turo keeps up to
+ * 30%; on your own site, card processing at about 3% and the plan that fits the fleet, at its
+ * standard monthly price.
+ *
+ * Worked by hand, 5 cars × 20 days × $100, plan $129 (the handover's figures):
+ *   bookings 120,000 · Turo fees 36,000 · kept on Turo 84,000
+ *   card 3,600 · plan 1,548 · costs 5,148 · kept with Drive247 114,852
+ *   difference +30,852
+ */
+export interface YearMath {
+  bookings: number;
+  turoFees: number;
+  keptOnTuro: number;
+  ownCosts: number;
+  keptOwn: number;
+  difference: number;
+}
+
+export function yearMath(cars: number, days: number, rate: number, plans: readonly SignupPlan[]): YearMath {
+  const plan = planFor(cars, plans);
+  const bookings = cars * days * rate * 12;
+  const turoFees = Math.round(bookings * EXAMPLE.feeRate);
+  const card = Math.round(bookings * EXAMPLE.cardRate);
+  const planYear = plan ? Math.round(plan.amountCents / 100) * 12 : 0;
+  const ownCosts = card + planYear;
+  const keptOnTuro = bookings - turoFees;
+  const keptOwn = bookings - ownCosts;
+  return { bookings, turoFees, keptOnTuro, ownCosts, keptOwn, difference: keptOwn - keptOnTuro };
+}
+
+/** Turo's fees on a month of bookings: up to 30%, in whole dollars. */
+export function turoFeesAMonth(cars: number, days: number, rate: number): number {
+  return Math.round(cars * days * rate * EXAMPLE.feeRate);
+}
+
 /** "$10,000"; a negative amount as "−$3,000" (a real minus sign). */
 export function usd(amount: number): string {
   const text = `$${Math.abs(amount).toLocaleString("en-US")}`;
