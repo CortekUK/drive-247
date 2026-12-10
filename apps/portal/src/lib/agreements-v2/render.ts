@@ -253,13 +253,51 @@ export function buildIndividualData(input: {
   };
 }
 
+/** Whitespace and inline tags allowed between a label and its blank line. */
+const LABEL_GAP = '(?:\\s|&nbsp;|</?(?:strong|b|em|i|u|span)\\b[^>]*>)*';
+/** "Customer Signature: ______" (the built-in template's line, bold label or not). */
+const CUSTOMER_SIGNATURE_BLANK = new RegExp(`(Customer Signature:${LABEL_GAP})_{3,}`, 'i');
+/** "Date: ______" */
+const DATE_BLANK = new RegExp(`(Date:${LABEL_GAP})_{3,}`, 'i');
+/** How far below the signature line its Date line may sit (a few tags apart). */
+const DATE_LINE_REACH = 400;
+
 /**
- * Make sure the document can be signed: append the customer signature block
- * when `{{@sig1}}` is absent. Byte for byte the rule /api/esign applies to an
- * HTML template, so a template renders to the same document whichever path
- * sends it. Idempotent: a document that has the tag is returned unchanged.
+ * Where the customer signs. A template that already carries `{{@sig1}}` is
+ * returned unchanged. A template with a blank "Customer Signature: ____" line
+ * (the built-in template, and the 40 company templates copied from it) gets
+ * the signature there, and the blank "Date: ____" line right under it gets
+ * `{{@date1}}`, so both fill in when the customer signs (Best Ways Cars,
+ * 10 Dec: the lines stayed blank while the signature went to a box at the
+ * end). Any other template gets the signature block appended, as before.
+ *
+ * `html` is the document with any in-place tags; `appended` is the block added
+ * at the end ('' when none), which the preview marks as added automatically.
+ */
+export function placeSignatureTag(source: string): { html: string; appended: string } {
+  const doc = source ?? '';
+  if (/\{\{@sig1\}\}/.test(doc)) return { html: doc, appended: '' };
+  const sig = CUSTOMER_SIGNATURE_BLANK.exec(doc);
+  if (!sig) return { html: doc, appended: SIGNATURE_FALLBACK_HTML };
+  const before = doc.slice(0, sig.index) + sig[1] + '{{@sig1}}';
+  let after = doc.slice(sig.index + sig[0].length);
+  if (!/\{\{@date1\}\}/.test(doc)) {
+    const date = DATE_BLANK.exec(after);
+    // Only the customer's own Date line: not one past another signature (the company's).
+    if (date && date.index <= DATE_LINE_REACH && !/Signature/i.test(after.slice(0, date.index))) {
+      after = after.slice(0, date.index) + date[1] + '{{@date1}}' + after.slice(date.index + date[0].length);
+    }
+  }
+  return { html: before + after, appended: '' };
+}
+
+/**
+ * Make sure the document can be signed (see `placeSignatureTag`). The rule
+ * /api/esign applies to an HTML template, so a template renders to the same
+ * document whichever path sends it. Idempotent: a document that has the tag is
+ * returned unchanged.
  */
 export function ensureSignatureTag(html: string): string {
-  const doc = html ?? '';
-  return /\{\{@sig1\}\}/.test(doc) ? doc : doc + SIGNATURE_FALLBACK_HTML;
+  const placed = placeSignatureTag(html);
+  return placed.html + placed.appended;
 }

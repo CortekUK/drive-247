@@ -19,6 +19,7 @@ import {
     type RentalTimeFacts,
 } from '@/lib/agreement-datetime';
 import { resolveBoldSignMode } from '@/lib/lean-areas';
+import { ensureSignatureTag, placeSignatureTag } from '@/lib/agreements-v2/render';
 import { readTenantOnV2ById } from '@/lib/portal-tenant';
 import { creditsRetiredForSend } from '@/lib/integration-billing/gate';
 
@@ -1670,10 +1671,10 @@ export async function POST(request: NextRequest) {
                     processTemplate(injectAgreementClauses(templateData.template_content, { hasMileage: hasMileageConfigured, hasTerms: !!termsBlockHtml, hasBonzahAddendum: isBonzahTenant, hasDepositClause: (tenant as any)?.deposit_charge_enabled === true, hasHandoverTimes: timeFacts.hasAnyTimes }), rental, customer, vehicle, tenant, currencyCode, verification, body.extensionPreviousEndDate ? { previousEndDate: body.extensionPreviousEndDate, newEndDate: body.extensionNewEndDate, extensionNumber: body.extensionNumber, extensionAmount: body.extensionAmount } : undefined, installment, termsBlockHtml, timeFacts)
                 );
 
-                // Ensure a signature tag exists
-                if (!/\{\{@sig1\}\}/.test(processedHtml)) {
-                    processedHtml += '<hr><h3>Signature</h3><p>Customer Signature: {{@sig1}}</p>';
-                }
+                // Ensure a signature tag exists: on the template's blank
+                // "Customer Signature:" line (and its Date line) when it has
+                // one, else in a block at the end. Same rule as Agreements v2.
+                processedHtml = ensureSignatureTag(processedHtml);
 
                 const blocks = parseHtmlToBlocks(processedHtml);
                 // Append platform disclaimer
@@ -1686,15 +1687,9 @@ export async function POST(request: NextRequest) {
             console.log('Using default template (text → PDF)');
             let textContent = generateDefaultAgreement(rental, customer, vehicle, tenant, currencyCode, body.extensionPreviousEndDate ? { previousEndDate: body.extensionPreviousEndDate, newEndDate: body.extensionNewEndDate, extensionNumber: body.extensionNumber, extensionAmount: body.extensionAmount } : undefined, buildTermsPlainText(termsBlockHtml ? [{ section_key: 'terms_content', content: { content: termsBlockHtml }, is_visible: true }] : null), timeFacts);
 
-            // Inject sig tag
-            const hasSig = /\{\{@sig1\}\}/.test(textContent);
-            if (!hasSig) {
-                const sigLineExists = /Customer Signature:\s*_+/i.test(textContent);
-                textContent = textContent.replace(/Customer Signature:\s*_+/i, 'Customer Signature: {{@sig1}}');
-                if (!sigLineExists) {
-                    textContent += '\n\nCustomer Signature: {{@sig1}}';
-                }
-            }
+            // Inject sig tag (and the date under it) on the blank lines, else at the end.
+            const placedSig = placeSignatureTag(textContent);
+            textContent = placedSig.appended ? placedSig.html + '\n\nCustomer Signature: {{@sig1}}' : placedSig.html;
             processedHtml = textContent; // for tag detection below
 
             renderTextToPdf(ctx, textContent);
