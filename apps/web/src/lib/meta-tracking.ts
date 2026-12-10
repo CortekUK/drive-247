@@ -211,7 +211,7 @@ export interface MetaTrialDetails {
  * (supabase/functions/_shared/meta-conversions.ts `trialData`).
  */
 export function trialParams(trial?: MetaTrialDetails | null): Record<string, unknown> {
-  const plan = typeof trial?.plan === "string" && trial.plan.trim().length <= 60 ? trial.plan.trim() : "";
+  const plan = typeof trial?.plan === "string" && trial.plan.trim().length <= 60 ? trial.plan.trim().replace(/_\d+$/, "") : "";
   const promo = typeof trial?.promo === "string" && trial.promo.trim().length <= 60 ? trial.promo.trim().toUpperCase() : "";
   return {
     currency: "USD",
