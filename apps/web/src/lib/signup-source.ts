@@ -18,6 +18,8 @@
  * Browser-only, and never throws: tracking must not be able to break the page or the signup.
  */
 
+import { privacyState } from "@/lib/privacy-choices";
+
 const SOURCE_COOKIE = "d247_src";
 const SOURCE_COOKIE_DAYS = 90;
 
@@ -71,7 +73,10 @@ export function readSignupSource(): SignupSource {
     const out: SignupSource = {};
     const src = cleanSrc(typeof parsed.src === "string" ? parsed.src : null);
     if (src) out.src = src;
-    for (const key of ["gclid", "gbraid", "wbraid"] as const) {
+    // The ad click ids only while ad sharing is allowed (lib/privacy-choices.ts): an opt-out, or a
+    // UK/EU visitor without consent, keeps the page tag and the channel but no Google click id.
+    const clickIds = privacyState().ads;
+    for (const key of clickIds ? (["gclid", "gbraid", "wbraid"] as const) : []) {
       const id = cleanClickId(typeof parsed[key] === "string" ? (parsed[key] as string) : null);
       if (id) out[key] = id;
     }
@@ -87,6 +92,11 @@ export function readSignupSource(): SignupSource {
 function remember(next: SignupSource): void {
   const clean = Object.fromEntries(Object.entries(next).filter(([, v]) => v)) as SignupSource;
   if (Object.keys(clean).length === 0) return;
+  if (!privacyState().ads) {
+    delete clean.gclid;
+    delete clean.gbraid;
+    delete clean.wbraid;
+  }
   const merged = { ...readSignupSource(), ...clean };
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${SOURCE_COOKIE}=${encodeURIComponent(JSON.stringify(merged))}; Max-Age=${

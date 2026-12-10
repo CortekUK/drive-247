@@ -9,6 +9,8 @@ import { META_PIXEL_ID } from "@/lib/meta-tracking";
 import { TIKTOK_PIXEL_ID } from "@/lib/tiktok-tracking";
 import { LIVE_SITE_CHECK, POSTHOG_SCRIPT } from "@/lib/analytics";
 import { googleTagScript } from "@/lib/google-ads";
+import { gatedScript, privacyGateScript } from "@/lib/privacy-choices";
+import { CookieBanner } from "@/components/shared/cookie-banner";
 import "./globals.css";
 
 // The Google tag (Turo alternative page brief, Neema, 7 Dec 2026): the whole site, under the same two
@@ -127,22 +129,21 @@ export default function RootLayout({
       <head>
         <JsonLd data={organizationLd} />
         <JsonLd data={softwareLd} />
-        <script dangerouslySetInnerHTML={{ __html: META_PIXEL_SCRIPT }} />
-        <script dangerouslySetInnerHTML={{ __html: TIKTOK_PIXEL_SCRIPT }} />
-        {GOOGLE_TAG_SCRIPT && <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_SCRIPT }} />}
+        {/* The privacy gate (lib/privacy-choices.ts) comes first: every tag below waits for it. Ad tags
+            load only for a visitor who has not opted out (Do Not Sell / Global Privacy Control) and,
+            in the UK/EU, has accepted cookies; PostHog only after that acceptance in the UK/EU. */}
+        <script dangerouslySetInnerHTML={{ __html: privacyGateScript() }} />
+        <script dangerouslySetInnerHTML={{ __html: gatedScript("ads", META_PIXEL_SCRIPT) }} />
+        <script dangerouslySetInnerHTML={{ __html: gatedScript("ads", TIKTOK_PIXEL_SCRIPT) }} />
+        {GOOGLE_TAG_SCRIPT && <script dangerouslySetInnerHTML={{ __html: gatedScript("ads", GOOGLE_TAG_SCRIPT) }} />}
         {/* Not inside a frame, like the pixel: the phone track's /embed screens are not page views. */}
-        {POSTHOG_SCRIPT && <script dangerouslySetInnerHTML={{ __html: `if(window.self===window.top){${POSTHOG_SCRIPT}}` }} />}
+        {POSTHOG_SCRIPT && (
+          <script dangerouslySetInnerHTML={{ __html: gatedScript("analytics", `if(window.self===window.top){${POSTHOG_SCRIPT}}`) }} />
+        )}
       </head>
       <body className="font-sans antialiased">
-        <noscript>
-          <img
-            height="1"
-            width="1"
-            style={{ display: "none" }}
-            alt=""
-            src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`}
-          />
-        </noscript>
+        {/* No <noscript> pixel: without scripts there is no way to ask a UK/EU visitor first, or to
+            see an opt-out, so a visitor without JavaScript is not tracked at all. */}
         <AdClickCapture />
         <ThemeProvider>
           <a
@@ -154,6 +155,8 @@ export default function RootLayout({
           {children}
           {/* One Book a demo dialog for every page; any link to /strategy-call opens it. */}
           <BookDemoDialog />
+          {/* UK/EU visitors: asked before analytics and advertising (privacy policy, section 5). */}
+          <CookieBanner />
         </ThemeProvider>
       </body>
     </html>

@@ -40,7 +40,11 @@ Deno.test("team and QA emails", () => {
 
 // The routes staging cannot show: production's address, a token, no test code.
 // fetch is replaced, so nothing reaches Meta.
-async function sendAsProduction(email: string, env: Record<string, string>) {
+async function sendAsProduction(
+  email: string,
+  env: Record<string, string>,
+  privacy: { adOptOut?: boolean; headers?: Record<string, string> } = {},
+) {
   const sent: Record<string, unknown>[] = [];
   const realFetch = globalThis.fetch;
   const saved = new Map<string, string | undefined>();
@@ -54,8 +58,11 @@ async function sendAsProduction(email: string, env: Record<string, string>) {
     return Promise.resolve(new Response(JSON.stringify({ events_received: 1, fbtrace_id: "t" }), { status: 200 }));
   }) as typeof fetch;
   try {
-    const req = new Request("https://x.supabase.co/functions/v1/signup-provision", { headers: { "user-agent": "test", "x-forwarded-for": "1.2.3.4" } });
-    const input = { userId: "u1", email, fullName: "A B", signals: { sourceUrl: "https://drive-247.com/signup" }, req };
+    const req = new Request("https://x.supabase.co/functions/v1/signup-provision", {
+      headers: { "user-agent": "test", "x-forwarded-for": "1.2.3.4", ...(privacy.headers ?? {}) },
+    });
+    const signals = { sourceUrl: "https://drive-247.com/signup", ...(privacy.adOptOut ? { adOptOut: true } : {}) };
+    const input = { userId: "u1", email, fullName: "A B", signals, req };
     await sendStartTrial(input, { cardOnFile: false, plan: "starter_2", promo: "newyear20" });
     await sendAddPaymentInfo(input, { subscriptionId: "sub_1Abc", plan: "starter_2" });
   } finally {
@@ -80,4 +87,13 @@ Deno.test("production: a team/QA email sends nothing without a code, Test events
   assertEquals((await sendAsProduction("ops@cortek.uk", {})).length, 0);
   const withCode = await sendAsProduction("haris+meta@gmail.com", { META_CAPI_QA_TEST_EVENT_CODE: "TEST123" });
   assertEquals(withCode.map((p) => p.test_event_code), ["TEST123", "TEST123"]);
+});
+
+Deno.test("production: an opted-out visitor is never sent (Do Not Sell, GPC, UK/EU without consent)", async () => {
+  // The site's signal (the opt-out page, or a UK/EU visitor who has not accepted cookies).
+  assertEquals((await sendAsProduction("owner@locomotorcars.com", {}, { adOptOut: true })).length, 0);
+  // The browser's Global Privacy Control header on the request.
+  assertEquals((await sendAsProduction("owner@locomotorcars.com", {}, { headers: { "sec-gpc": "1" } })).length, 0);
+  // Not even to Test events.
+  assertEquals((await sendAsProduction("owner@locomotorcars.com", { META_CAPI_TEST_EVENT_CODE: "TEST123" }, { adOptOut: true })).length, 0);
 });

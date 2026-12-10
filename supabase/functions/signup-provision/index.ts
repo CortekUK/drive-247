@@ -79,6 +79,7 @@ import { DRIVE247_SENDER, emailLink, renderDrive247Email } from "../_shared/driv
 import { bookingLink as onboardingCallLink } from "../_shared/onboarding-call-journey.ts";
 import { buildCmsContent, seedTenantCmsContent } from "../_shared/tenant-cms-content.ts";
 import { readRehearsalFor, REHEARSAL_TENANT_SLUG } from "../_shared/signup-rehearsal.ts";
+import { adOptedOut, STRIPE_AD_OPT_OUT_KEY, withAdOptOut } from "../_shared/ad-opt-out.ts";
 import { isSecured, markTrialGrantUsed, restartedTrialEnd, savedPaymentMethodOf } from "../_shared/signup-trial.ts";
 import { maySkipCard } from "../_shared/card-skip.ts";
 import {
@@ -977,7 +978,8 @@ Deno.serve(async (req) => {
       await writeSignupMeta(supabase, authUserId, {
         cardSkipped: true,
         cardSkippedAt: meta.cardSkippedAt ?? new Date().toISOString(),
-        tracking: body.tracking ?? null,
+        // Kept with the opt-out made explicit, for the card added later (platform-card).
+        tracking: withAdOptOut(body.tracking, req),
       });
     }
 
@@ -1656,6 +1658,9 @@ Deno.serve(async (req) => {
           ...(cardSkipped ? { d247_card_skipped: "true" } : {}),
           // Neema, 6 Dec: Bryan's daily PDF flags d247_card_funding = prepaid.
           ...(cardFunding ? { d247_card_funding: cardFunding } : {}),
+          // Privacy policy section 8: the first payment is not uploaded to Google
+          // for a person who opted out (subscription-webhook, _shared/ad-opt-out.ts).
+          ...(adOptedOut(body.tracking, req) ? { [STRIPE_AD_OPT_OUT_KEY]: "true" } : {}),
         },
       });
       await stripe.customers.update(subscription.customer as string, {
