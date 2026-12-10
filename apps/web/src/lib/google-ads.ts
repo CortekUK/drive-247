@@ -12,7 +12,8 @@
  *   NEXT_PUBLIC_GOOGLE_ADS_TRIAL_LABEL   "Trial started": PRIMARY, the one bidding optimizes for
  *   NEXT_PUBLIC_GOOGLE_ADS_SIGNUP_LABEL  "Signup started": SECONDARY, for diagnosis only (set it
  *                                        as a secondary action in Google Ads so it never bids)
- * With no id the tag is not loaded at all; with no label the tag loads and that conversion is not
+ * The tag itself is the Google tag container (GOOGLE_TAG_CONTAINER_ID below, always on). With no
+ * AW- id or no label the tag still loads and that conversion is not
  * sent. All read at build time, so a change needs a redeploy.
  *
  * Enhanced conversions (Google Ads and SEO list, item 4, Dec 8 2026): each conversion first hands
@@ -30,10 +31,24 @@ function cleanId(value: string | undefined): string {
   return /^AW-\d{6,15}$/.test(v) ? v : "";
 }
 
+function cleanContainerId(value: string | undefined): string {
+  const v = value?.trim().toUpperCase() ?? "";
+  return /^GTM-[A-Z0-9]{4,12}$/.test(v) ? v : "";
+}
+
 function cleanLabel(value: string | undefined): string {
   const v = value?.trim() ?? "";
   return /^[\w-]{4,64}$/.test(v) ? v : "";
 }
+
+/**
+ * The Google tag container Google Ads made for drive-247.com (Neema, 11 Dec 2026): "Install
+ * manually" in the account, container GTM-P9GK2HJK, "All tags". It is a public id (it is in every
+ * page's source), so it is the default here; NEXT_PUBLIC_GOOGLE_TAG_ID overrides it. This is the one
+ * Google tag on the site: with the container loaded, the AW- id below is only used to address
+ * conversions (`send_to`), never loaded as a second tag.
+ */
+export const GOOGLE_TAG_CONTAINER_ID = cleanContainerId(process.env.NEXT_PUBLIC_GOOGLE_TAG_ID) || "GTM-P9GK2HJK";
 
 export const GOOGLE_ADS_ID = cleanId(process.env.NEXT_PUBLIC_GOOGLE_ADS_ID);
 export const GOOGLE_ADS_TRIAL_LABEL = cleanLabel(process.env.NEXT_PUBLIC_GOOGLE_ADS_TRIAL_LABEL);
@@ -52,10 +67,26 @@ function gtag(): Gtag | null {
 /**
  * The Google tag's loader, for the head of every page (app/layout.tsx). Empty when no id is set.
  * `liveSiteCheck` is the same in-page test the pixels use (lib/analytics.ts).
+ *
+ * With the container (the normal case) this is Google's own snippet: gtm.js for the container,
+ * then the gtag queue and gtag("js"). The AW- id, once set, is configured on that same queue so
+ * conversions can be addressed to it; no second script is loaded. Without a container it falls
+ * back to the plain gtag.js loader for the AW- id.
  */
-export function googleTagScript(liveSiteCheck: string): string {
-  if (!GOOGLE_ADS_ID) return "";
-  return `if(window.self===window.top&&${liveSiteCheck}){var s=document.createElement("script");s.async=true;s.src="https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ADS_ID}";document.head.appendChild(s);window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments);};gtag("js",new Date());gtag("config","${GOOGLE_ADS_ID}",{allow_enhanced_conversions:true});}`;
+export function googleTagScript(
+  liveSiteCheck: string,
+  ids: { container?: string; adsId?: string } = { container: GOOGLE_TAG_CONTAINER_ID, adsId: GOOGLE_ADS_ID },
+): string {
+  const container = cleanContainerId(ids.container);
+  const adsId = cleanId(ids.adsId);
+  const src = container
+    ? `https://www.googletagmanager.com/gtm.js?id=${container}`
+    : adsId
+      ? `https://www.googletagmanager.com/gtag/js?id=${adsId}`
+      : "";
+  if (!src) return "";
+  const config = adsId ? `gtag("config","${adsId}",{allow_enhanced_conversions:true});` : "";
+  return `if(window.self===window.top&&${liveSiteCheck}){var s=document.createElement("script");s.async=true;s.src="${src}";document.head.appendChild(s);window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments);};gtag("js",new Date());${config}}`;
 }
 
 async function sha256(value: string): Promise<string | null> {

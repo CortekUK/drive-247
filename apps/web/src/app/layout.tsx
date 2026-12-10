@@ -12,7 +12,7 @@ import { googleTagScript } from "@/lib/google-ads";
 import "./globals.css";
 
 // The Google tag (Turo alternative page brief, Neema, 7 Dec 2026): the whole site, under the same two
-// rules as the pixels (not inside a frame, the live site only). Empty until the Google Ads id is set.
+// rules as the pixels (not inside a frame, the live site only). Container GTM-P9GK2HJK (Neema, 11 Dec).
 const GOOGLE_TAG_SCRIPT = googleTagScript(LIVE_SITE_CHECK);
 
 // Not inside a frame: the phone track embeds screens from /embed, and they must not count as page views.
