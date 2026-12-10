@@ -18,6 +18,7 @@ import { toast } from 'sonner-nw';
 import { Button } from '@nw/components/ui/button';
 import { Input } from '@nw/components/ui/input';
 import { Label } from '@nw/components/ui/label';
+import { Skeleton } from '@nw/components/ui/skeleton';
 import {
   SECONDARY_DRIVER_NOTICE,
   useSecondaryDriver,
@@ -47,12 +48,16 @@ function DriverStatus({ driver }: { driver: SecondaryDriver }) {
 }
 
 export function SecondaryDriverCard({ rentalId }: { rentalId: string }) {
-  const { canManage, drivers, add, resend, remove } = useSecondaryDriver(rentalId);
+  const { isLoading, canManage, drivers, add, resend, remove } = useSecondaryDriver(rentalId);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<SecondaryDriver | null>(null);
 
+  // feat-024 R20: hold the card's place while it loads, so it does not pop in late.
+  if (isLoading) {
+    return <Skeleton className="h-28 w-full rounded-2xl bg-pv-tint" aria-hidden />;
+  }
   if (!canManage && drivers.length === 0) return null;
 
   const handleAdd = async (event: React.FormEvent) => {

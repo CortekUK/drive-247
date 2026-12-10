@@ -22,6 +22,7 @@ import {
 } from "@nw/components/ui/dialog";
 import type { BookingPaymentIntentResponse } from "@nw/hooks/use-payment-intent";
 import { cn } from "@nw/lib/utils";
+import { useTenant } from "@nw/contexts/TenantContext";
 
 import {
   describeElementLoadError,
@@ -264,14 +265,22 @@ function PanelHeader({
   vehicleLabel: string;
   title: string;
 }) {
+  // feat-024 R5: the renter pays the company, so the header carries its name and logo.
+  const { tenant } = useTenant();
+  const companyName = tenant?.company_name || "Secure payment";
+  const logoUrl = tenant?.logo_url;
   return (
     <div className="border-b border-brand-border-soft px-4 pt-4 pb-3.5 sm:px-5 sm:pt-5">
       <div className="flex items-center gap-2 text-brand-text">
+        {logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logoUrl} alt="" aria-hidden className="h-[18px] w-auto max-w-[96px] shrink-0 object-contain" />
+        ) : null}
         <svg
           viewBox="0 0 28 28"
           fill="none"
           aria-hidden
-          className="size-[18px] shrink-0"
+          className={cn("size-[18px] shrink-0", logoUrl && "hidden")}
         >
           <g
             stroke="currentColor"
@@ -285,7 +294,7 @@ function PanelHeader({
             <path d="M21.4247 6.57422L6.57532 21.4236" />
           </g>
         </svg>
-        <span className="text-sm font-semibold tracking-[-0.01em]">Drive247</span>
+        <span className="truncate text-sm font-semibold tracking-[-0.01em]">{companyName}</span>
         <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-brand-text-subtle">
           <Lock aria-hidden strokeWidth={2} className="size-3" />
           Secure
@@ -324,6 +333,7 @@ function CardForm({
   onLoadError: (detail: string) => void;
   onCancel: () => void;
 }) {
+  const { tenant } = useTenant();
   const {
     setCardComplete,
     cardComplete,
@@ -372,7 +382,7 @@ function CardForm({
       */}
       <p className="mt-3 rounded-[10px] border border-brand-border-soft bg-brand-stone/45 px-3 py-2.5 text-[11px] leading-relaxed text-brand-text-soft">
         By paying you authorise{" "}
-        <strong className="font-medium text-brand-text">Drive247</strong>{" "}
+        <strong className="font-medium text-brand-text">{tenant?.company_name || "the rental company"}</strong>{" "}
         {text.mandate}
       </p>
 

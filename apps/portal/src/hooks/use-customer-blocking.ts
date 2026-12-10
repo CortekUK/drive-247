@@ -103,6 +103,15 @@ export function useCustomerBlockingActions() {
   // Block a customer
   const blockCustomer = useMutation({
     mutationFn: async ({ customerId, reason }: BlockCustomerRequest) => {
+      // Spec 02.13: say which numbers go on the blocklist. block_customer adds
+      // the licence and ID numbers the customer has; read them first.
+      let idQuery = supabase.from('customers').select('license_number, id_number').eq('id', customerId);
+      if (tenant?.id) idQuery = idQuery.eq('tenant_id', tenant.id);
+      const { data: ids } = await idQuery.maybeSingle();
+      const added: string[] = [];
+      if ((ids as any)?.license_number?.trim()) added.push(`licence number ${(ids as any).license_number.trim()}`);
+      if ((ids as any)?.id_number?.trim()) added.push(`ID number ${(ids as any).id_number.trim()}`);
+
       const { data, error } = await supabase.rpc('block_customer', {
         p_customer_id: customerId,
         p_reason: reason,
@@ -116,9 +125,9 @@ export function useCustomerBlockingActions() {
         throw new Error(data.error || 'Failed to block customer');
       }
 
-      return { customerId, reason }; // Return for audit logging
+      return { customerId, reason, added }; // Return for audit logging
     },
-    onSuccess: ({ customerId, reason }) => {
+    onSuccess: ({ customerId, reason, added }) => {
       // Invalidate all related queries to force UI refresh
       queryClient.invalidateQueries({ queryKey: ['customers'] });
       queryClient.invalidateQueries({ queryKey: ['customers-list'] });
@@ -141,7 +150,9 @@ export function useCustomerBlockingActions() {
 
       toast({
         title: "Customer Blocked",
-        description: "The customer has been blocked and their identifiers added to the blocklist.",
+        description: added.length
+          ? `The customer has been blocked, and their ${added.join(" and ")} added to the blocklist.`
+          : "The customer has been blocked. They have no licence or ID number, so nothing was added to the blocklist.",
       });
     },
     onError: (error: any) => {

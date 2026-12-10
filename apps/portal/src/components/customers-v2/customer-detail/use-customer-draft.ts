@@ -37,6 +37,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuditLog } from "@/hooks/use-audit-log";
 import type { EditableColumn } from "./types";
 import { patchProblems, type Problem } from "./customer-patch-rules";
+import { cleanName } from "@/lib/customer-rules";
 
 export type CustomerPatch = Partial<Record<EditableColumn, string | boolean | null>>;
 
@@ -63,14 +64,55 @@ export function useCustomerDraft(id: string) {
 
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  /*
+   * QA C5: re-render in the same keystroke. The boxes are controlled inputs fed
+   * from the query cache, and React Query tells its readers about setQueryData
+   * a tick later. Until then React put the box back to the old text after each
+   * keystroke, so fast typing kept only the last character ("QA-LIC-7788" -> "8").
+   * A state change here re-renders the owner now, and useQuery reads the
+   * updated cache during that render.
+   */
+  const [, bump] = useState(0);
 
   /** Accumulated but not yet written. Merged, so the last value of each field wins. */
   const queued = useRef<CustomerPatch>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rowKey = ["customer-v2-row", tenant?.id, id] as const;
 
-  const flush = useCallback(async () => {
+  /*
+   * feat-024 spec 02.10 (QA C5): typed values the database has not confirmed
+   * yet — queued or in flight. A refetch of the row (realtime, another section
+   * invalidating it, a remount) used to replace the cache with the server's
+   * older value mid-typing, so the next keystroke was appended to the old text
+   * and "QA-LIC-7788" saved as "18". Whenever a FETCH (not our own
+   * setQueryData) lands, these are laid back on top, so what is on screen is
+   * always what was typed.
+   */
+  const pending = useRef<CustomerPatch>({});
+  useEffect(() => {
+    if (!tenant?.id) return;
+    const unsub = queryClient.getQueryCache().subscribe((event: any) => {
+      if (event?.type !== "updated" || event.action?.type !== "success" || event.action?.manual) return;
+      const k = event.query?.queryKey;
+      if (!Array.isArray(k) || k[0] !== "customer-v2-row" || k[1] !== tenant.id || k[2] !== id) return;
+      if (Object.keys(pending.current).length === 0) return;
+      const keep = { ...pending.current };
+      queryClient.setQueryData(rowKey, (prev: any) => (prev ? { ...prev, ...keep } : prev));
+    });
+    return unsub;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryClient, tenant?.id, id]);
+
+  /** Forget pending values once they are written (or refused), unless typed over since. */
+  const settle = (written: CustomerPatch) => {
+    for (const k of Object.keys(written) as EditableColumn[]) {
+      if (pending.current[k] === written[k]) delete pending.current[k];
+    }
+  };
+
+  const runFlush = useCallback(async () => {
     const patch: CustomerPatch = { ...queued.current };
+    const asTyped: CustomerPatch = { ...patch };
     queued.current = {};
     if (Object.keys(patch).length === 0 || !tenant?.id) return;
 
@@ -114,8 +156,13 @@ export function useCustomerDraft(id: string) {
     if (problems.length) {
       for (const p of problems) for (const f of p.fields) delete (patch as Record<string, unknown>)[f];
       toast({ title: "Not saved", description: problems.map((p) => p.message).join(" "), variant: "destructive" });
-      if (Object.keys(patch).length === 0) return;
+      if (Object.keys(patch).length === 0) {
+        settle(asTyped);
+        return;
+      }
     }
+    // Spec 02.2: a name is stored trimmed, with single spaces.
+    if (typeof patch.name === "string") patch.name = cleanName(patch.name);
 
     // feat-003 (D4, spec 02.8, 02.13): details typed by hand are marked "typed, not verified".
     const typedFields = ["date_of_birth", "license_number", "license_state", "licence_expiry_date"].filter((k) => k in patch);
@@ -130,6 +177,7 @@ export function useCustomerDraft(id: string) {
       // this is a cross-tenant write, not a slow one.
       .eq("tenant_id", tenant.id);
     setSaving(false);
+    settle(asTyped);
 
     if (error) {
       toast({
@@ -154,6 +202,18 @@ export function useCustomerDraft(id: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, tenant?.id, queryClient, toast]);
 
+  /*
+   * One write at a time (QA C5). The licence checks above await the network,
+   * so two overlapping flushes could finish out of order and an older value
+   * land last. Chained, each flush starts after the previous one finished and
+   * takes whatever is queued at that moment.
+   */
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const flush = useCallback(() => {
+    chain.current = chain.current.then(runFlush, runFlush);
+    return chain.current;
+  }, [runFlush]);
+
   const set = useCallback(
     (patch: CustomerPatch) => {
       if (!tenant?.id) return;
@@ -162,6 +222,8 @@ export function useCustomerDraft(id: string) {
       // 1. On screen immediately. `useCustomerRecord` reads this cache entry,
       //    so both columns and the rail move on the keystroke.
       queryClient.setQueryData(rowKey, (prev: any) => (prev ? { ...prev, ...clean } : prev));
+      pending.current = { ...pending.current, ...clean };
+      bump((n) => n + 1);
 
       // 2. Queued for one write.
       queued.current = { ...queued.current, ...clean };

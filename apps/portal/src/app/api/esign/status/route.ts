@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { boldsignTimeToIso } from '@/lib/boldsign-time';
 import { createClient } from '@supabase/supabase-js';
 import { isLeanTenant } from '@/lib/lean-areas';
 import { readTenantOnV2ById } from '@/lib/portal-tenant';
@@ -188,7 +189,8 @@ export async function POST(request: NextRequest) {
         };
 
         if ((newStatus === 'signed' || newStatus === 'completed') && propsData.activityDate) {
-            updateData.envelope_completed_at = propsData.activityDate;
+            // BoldSign sends Unix seconds (e.g. 1796922240); the column is timestamptz.
+            updateData.envelope_completed_at = boldsignTimeToIso(propsData.activityDate);
         }
 
         // Update rental_agreements if agreementId provided

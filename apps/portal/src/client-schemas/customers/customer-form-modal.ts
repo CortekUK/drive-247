@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cleanName, validBirthDate, validName, validPhone, RULE_MESSAGES } from "@/lib/customer-rules";
 
 export const customerFormModalSchema = z.object({
   // Individual (default) or Company. For a Company, `name` is the contact person
@@ -8,12 +9,17 @@ export const customerFormModalSchema = z.object({
   company_registration: z.string().optional(),
   name: z.string()
     .min(1, "Name is required")
-    .refine((val) => !/\d/.test(val), "Name cannot contain numbers"),
+    .refine((val) => validName(val), RULE_MESSAGES.name)
+    .refine((val) => !/\d/.test(val), "Name cannot contain numbers")
+    .transform((val) => cleanName(val)),
   email: z.string().email("Invalid email format").optional().or(z.literal("")),
   phone: z.string()
     .optional()
-    .refine((val) => !val || /^[0-9\s\-\(\)\+]+$/.test(val), "Phone number can only contain numbers and formatting characters"),
-  date_of_birth: z.string().optional(),
+    .refine((val) => !val || /^[0-9\s\-\(\)\+]+$/.test(val), "Phone number can only contain numbers and formatting characters")
+    .refine((val) => !val || validPhone(val), RULE_MESSAGES.phone),
+  date_of_birth: z.string()
+    .optional()
+    .refine((val) => !val || validBirthDate(val), RULE_MESSAGES.birthDate),
   license_number: z.string().optional(),
   id_number: z.string().optional(),
   is_gig_driver: z.boolean(),

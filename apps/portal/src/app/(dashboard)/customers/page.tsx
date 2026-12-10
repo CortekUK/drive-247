@@ -58,6 +58,7 @@ import {
 import { TabTourButton } from "@/components/onboarding/tab-tour-button";
 import { HEADER_ACTIONS_V2, HEADER_PRIMARY_V2, HeaderIconButton } from "@/components/shared/header-icon-button-v2";
 import { csvDate, csvFilename, downloadCsv } from "@/lib/csv-export";
+import { owedFromLedgerCents } from "@/lib/customer-rules";
 import { useV2 } from "@/lib/v2-context";
 import { usePageSearch } from "@/components/shared/layout/page-search-slot";
 import { OverviewFlip } from "@/components/shared/layout/overview-flip";
@@ -395,8 +396,11 @@ const CustomersList = () => {
         // PAYG customers ledgerBalance is usually 0 because the ledger gets
         // drained by the auto-allocate trigger; PAYG balance still reflects
         // the unpaid accruals correctly.
-        const paygBalance = paygOutstandingByCustomer[customer.id] || 0;
-        const balance = ledgerBalance + paygBalance;
+        // feat-024 spec 04.5: the list and the export show the same owed
+        // amount as the customer's Money section — the sum of remaining_amount
+        // on Charge rows, in cents, through the one shared rule.
+        void ledgerBalance;
+        const balance = owedFromLedgerCents(entries as any[]) / 100;
 
         let status: 'In Credit' | 'Settled' | 'In Debt';
         if (Math.abs(balance) < 0.01) {
@@ -813,8 +817,9 @@ const CustomersList = () => {
           customer.status,
           verifiedLabel((customer as any).identity_verification_status),
           (customer as any).is_gig_driver ? 'Yes' : 'No',
-          balance ? Number(balance.balance) || 0 : '',
-          balance ? balance.status : '',
+          // Owed to the cent; a customer with no ledger (e.g. imported) owes 0.
+          balance ? (Number(balance.balance) || 0).toFixed(2) : '0.00',
+          balance ? balance.status : 'Settled',
           csvDate(customer.created_at),
         ];
       }),
@@ -1529,7 +1534,7 @@ const CustomersList = () => {
             <DialogDescription>
               {selectedCustomer && (
                 <>
-                  Are you sure you want to delete <strong>{selectedCustomer.name}</strong>?
+                  Are you sure you want to delete <strong>{selectedCustomer.name?.trim() || "this customer"}</strong>?
                   <span className="block mt-2 text-destructive font-medium">
                     This action cannot be undone. The customer and all their data will be permanently removed.
                   </span>

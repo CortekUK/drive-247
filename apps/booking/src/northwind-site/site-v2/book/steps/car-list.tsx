@@ -257,8 +257,12 @@ export function carsForPlace(
   pickupLocationId: string | null,
   pickupLocations: readonly PickupLocation[],
 ): PricedCar[] {
-  if (mode !== "location" || !pickupLocationId) return [...cars];
   const active = new Set(pickupLocations.map((l) => l.id));
+  // feat-024 R9: a car pinned to a pickup point is only ever collected THERE (checkout
+  // forces it), so it is not offered when the renter chose "Collect from us" or
+  // delivery: otherwise the rental would say a place the renter never picked.
+  if (mode !== "location") return cars.filter((car) => !car.vehicle.pickupLocationId || !active.has(car.vehicle.pickupLocationId));
+  if (!pickupLocationId) return [...cars];
   return cars.filter((car) => {
     const pinned = car.vehicle.pickupLocationId;
     // A pin to a location that is not offered any more is ignored at checkout too.

@@ -52,6 +52,7 @@ import { RecordDock, useBelow } from '@nw/portal-v2/record-dock';
 import { InstalmentTrack, PaidBar } from '@nw/portal-v2/instalment-track';
 
 import { SecondaryDriverCard } from './secondary-driver-card';
+import { receivedCents, toCents } from '@/lib/customer-rules';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@nw/integrations/supabase/client';
 
@@ -88,6 +89,37 @@ function useAfterRentalCharges(rentalId: string) {
   });
 }
 
+/**
+ * feat-024 04.5 (QA R13): everything this rental has been charged, in cents,
+ * from its ledger. The bar reads "paid of" this, so it agrees with the owed
+ * line above (charged − paid = owed). A pay-as-you-go rental used to show one
+ * day's rate as its total ("$406.80 paid of $45.00").
+ */
+function useRentalChargedCents(rentalId: string) {
+  return useQuery({
+    queryKey: ["nw-rental-charged-cents", rentalId],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("ledger_entries")
+        .select("amount, category")
+        .eq("rental_id", rentalId)
+        .eq("type", "Charge");
+      if (error) throw error;
+      const rows = (data ?? []) as Array<{ amount: number; category: string | null }>;
+      const byCategory = new Map<string, number>();
+      for (const r of rows) {
+        const k = String(r.category ?? "Charge");
+        byCategory.set(k, (byCategory.get(k) ?? 0) + toCents(r.amount));
+      }
+      return {
+        total: rows.reduce((sum, c) => sum + toCents(c.amount), 0),
+        lines: [...byCategory.entries()].map(([label, cents]) => ({ label, cents })),
+      };
+    },
+    staleTime: 30_000,
+  });
+}
+
 /** Hover = fade only, 200ms, ease-out on / ease-in off (V2_PLAN §12). */
 const HOVER_FADE = 'transition-colors duration-200 ease-in hover:ease-out motion-reduce:transition-none';
 
@@ -103,7 +135,7 @@ export default function RentalDetailPage() {
 
   return (
     // Room under the last card for the record dock, which floats there below lg.
-    <div className="flex flex-col gap-5 max-lg:pb-[calc(env(safe-area-inset-bottom,0px)+5.5rem)]">
+    <div className="flex flex-col gap-5 max-lg:pb-[calc(env(safe-area-inset-bottom,0px)+8rem)]">
       {isError || isLoading || notFound || !rental ? (
         <div className="flex flex-col gap-2">
           <BackLink />
@@ -382,7 +414,7 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-2.5">
                 <div>
-                  <p className="font-heading text-base font-semibold text-pv-fg">{vehicleName}</p>
+                  <p className="truncate font-heading text-base font-semibold text-pv-fg" title={vehicleName}>{vehicleName}</p>
                   {rental.vehicle?.registration ? (
                     <p className="mt-0.5 text-[13px] text-pv-muted-fg">{rental.vehicle.registration}</p>
                   ) : null}
@@ -520,6 +552,30 @@ function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetai
   const { formatCurrency } = useTenantBranding();
   const { data: after = [] } = useAfterRentalCharges(rental.id);
   const afterTotal = Math.round(after.reduce((s, c) => s + c.amount, 0) * 100) / 100;
+  // feat-024 (QA R13): with no itemised invoice (pay-as-you-go), show what the
+  // ledger has charged so far, so this card and the Payment bar agree.
+  const { data: charged } = useRentalChargedCents(rental.id);
+  if (!rental.breakdown.fromInvoice && charged && charged.total > 0) {
+    return (
+      <DetailCard title="Price breakdown" className={className}>
+        <div className="px-6 py-2">
+          {charged.lines.map((line) => (
+            <div key={line.label} className="flex items-baseline justify-between gap-3 py-2">
+              <span className="min-w-0 text-[13px] text-pv-muted-fg">{line.label}</span>
+              <span className="shrink-0 text-[13px] font-medium tabular-nums text-pv-fg">{formatCurrency(line.cents / 100)}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-auto border-t border-pv-border px-6 py-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-[14px] font-semibold text-pv-fg">Charged so far</span>
+            <span className="text-[22px] font-bold tracking-[-0.02em] tabular-nums text-pv-fg">{formatCurrency(charged.total / 100)}</span>
+          </div>
+          <p className="mt-2 text-[12px] leading-relaxed text-pv-muted-fg">Everything charged on this rental to date.</p>
+        </div>
+      </DetailCard>
+    );
+  }
   return (
     <DetailCard title="Price breakdown" className={className}>
       <div className="px-6 py-2">
@@ -588,15 +644,29 @@ function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetai
  * repeated: it is the header chip or the alert above.
  */
 function PaymentCard({ rental }: { rental: CustomerRentalDetail }) {
-  const { payableBalances, activePlans, isLoading } = useCustomerPayments();
+  const { activePlans, payments, isLoading } = useCustomerPayments();
   const { data: after = [] } = useAfterRentalCharges(rental.id);
+  const { data: charged } = useRentalChargedCents(rental.id);
+  const chargedCents = charged?.total ?? 0;
   if (isLoading || rental.lifecycle === 'cancelled') return null;
 
   const plan = activePlans.find((candidate) => candidate.rentalId === rental.id) ?? null;
-  const owed = payableBalances.find((row) => row.rentalId === rental.id)?.amount ?? 0;
   // The whole bill: the booking plus anything charged after it (QA R16.3/R16.5).
-  const total = Math.round((rental.breakdown.total + after.reduce((s, c) => s + c.amount, 0)) * 100) / 100;
-  const paid = Math.max(0, total - owed);
+  const total =
+    chargedCents > 0
+      ? chargedCents / 100
+      : Math.round((rental.breakdown.total + after.reduce((s, c) => s + c.amount, 0)) * 100) / 100;
+  // feat-024 04.6: "paid" only from payments recorded against this rental
+  // (received money, refunds taken off), never inferred as total minus owed:
+  // a Completed rental with no payment is not payable, so owed read 0 and the
+  // bar claimed it was paid in full.
+  const paid =
+    Math.max(
+      0,
+      receivedCents(
+        payments.filter((p) => p.rentalId === rental.id && !p.isHold && (p.state === 'received' || p.state === 'refunded')).map((p) => toCents(p.net)),
+      ),
+    ) / 100;
 
   const facts = [
     { label: 'Invoice', value: rental.breakdown.invoiceNumber },

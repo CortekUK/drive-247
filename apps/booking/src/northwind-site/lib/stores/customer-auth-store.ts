@@ -5,6 +5,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { create } from "zustand";
 
 import { supabase } from "@nw/integrations/supabase/client";
+import { otpRedirectOrigin } from "@nw/lib/otp-redirect";
 import type { Database } from "@nw/integrations/supabase/types";
 
 /**
@@ -942,12 +943,8 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
         marker lost. Supabase answers the same whether or not the address has
         an account, so the page still cannot be used to discover accounts.
       */
-      const origin =
-        tenant?.slug
-          ? `https://${tenant.slug}.drive-247.com`
-          : typeof window !== "undefined"
-            ? window.location.origin
-            : "";
+      // The address must be on the auth allow list: see `otpRedirectOrigin`.
+      const origin = otpRedirectOrigin(tenant?.slug);
       const { error } = await supabase.auth.resetPasswordForEmail(address, {
         redirectTo: `${origin}/forgot-password?otp=1`,
       });

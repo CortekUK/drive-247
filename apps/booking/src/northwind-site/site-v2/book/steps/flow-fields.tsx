@@ -253,6 +253,24 @@ export function SelectField({
   /** For a dropdown that shares a label with its neighbours (date of birth). */
   ariaLabel?: string;
 }) {
+  // feat-024 R10: Radix Select's own typeahead can call .focus() on an item that is
+  // not mounted ("Cannot read properties of null (reading 'focus')" when typing a
+  // year). Typing is handled here instead, with every element looked up and guarded.
+  const typed = React.useRef({ text: "", at: 0 });
+  const onTypeahead = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey || event.key === " ") return;
+    event.preventDefault();
+    const now = Date.now();
+    typed.current = { text: (now - typed.current.at < 800 ? typed.current.text : "") + event.key.toLowerCase(), at: now };
+    const index = options.findIndex((o) => o.label.toLowerCase().startsWith(typed.current.text));
+    if (index < 0) return;
+    const items = event.currentTarget.querySelectorAll<HTMLElement>("[role='option']");
+    const item = items.item(index);
+    if (item) {
+      item.focus();
+      item.scrollIntoView({ block: "nearest" });
+    }
+  };
   return (
     <div className={className}>
       {label ? (
@@ -270,7 +288,7 @@ export function SelectField({
         >
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
-        <SelectContent className={cn(SELECT_CONTENT, "max-h-72")}>
+        <SelectContent className={cn(SELECT_CONTENT, "max-h-72")} onKeyDown={onTypeahead}>
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value} disabled={isDisabled?.(option.value)} className={SELECT_ITEM_CLASS}>
               {option.label}
