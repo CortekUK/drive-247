@@ -688,6 +688,9 @@ function buildProvisionRequest(v: TenantFormValues): ProvisionRequest {
  */
 async function reportStartTrial(res: ProvisionResponse): Promise<void> {
   if (isMockSignup()) return;
+  // Google Ads "Trial started" (Neema's dev brief, 10 Dec v2): the server says whether to send it
+  // and with which details (null for team/QA signups and opted-out visitors), card or skip alike.
+  trackGoogleTrialStarted(res.googleTrial);
   // Neema, 6 Dec (replaces the 2 Dec rule): a skip IS a StartTrial, under the
   // id the server used for its copy. Neema's 10 Dec brief: it says
   // card_on_file:false (TrialNoCard is no longer sent). Adding the card later
@@ -704,8 +707,6 @@ async function reportStartTrial(res: ProvisionResponse): Promise<void> {
             { eventId: res.startTrialEventId, userId: user.id, email: user.email ?? "" },
             res.metaTrial ?? { cardOnFile: false },
           );
-          // Google Ads "Trial started" (Turo alternative brief): the same moment and id as Meta's.
-          trackGoogleTrialStarted({ eventId: res.startTrialEventId, email: user.email ?? "" });
         }
       }
     } catch {
@@ -731,7 +732,6 @@ async function reportStartTrial(res: ProvisionResponse): Promise<void> {
       userId: user.id,
       email: user.email ?? "",
     });
-    trackGoogleTrialStarted({ eventId: res.startTrialEventId ?? `${user.id}_trial`, email: user.email ?? "" });
     captureSignup("signup_trial_started", {
       tenant_slug: res.slug,
       // Neema, 6 Dec: the mix of prepaid / debit / credit cards at signup.

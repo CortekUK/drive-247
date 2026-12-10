@@ -82,7 +82,9 @@ import { readRehearsalFor, REHEARSAL_TENANT_SLUG } from "../_shared/signup-rehea
 import { adOptedOut, STRIPE_AD_OPT_OUT_KEY, withAdOptOut } from "../_shared/ad-opt-out.ts";
 import { isSecured, markTrialGrantUsed, restartedTrialEnd, savedPaymentMethodOf } from "../_shared/signup-trial.ts";
 import { maySkipCard } from "../_shared/card-skip.ts";
+import { googleTrialAllowed, googleTrialConversion, type GoogleTrialConversion } from "../_shared/google-trial.ts";
 import {
+  isTeamTestEmail,
   metaTestCode,
   sendAddPaymentInfo,
   sendStartTrial,
@@ -1892,6 +1894,38 @@ Deno.serve(async (req) => {
     }
 
     /**
+     * Google Ads "Trial started" (Neema's dev brief, 10 Dec v2): the browser sends it, with the
+     * signup's details for enhanced conversions, from what is worked out here. Same moment as Meta's
+     * StartTrial; team/QA emails and opted-out visitors are left out (_shared/google-trial.ts).
+     * Never fails the signup.
+     */
+    let googleTrial: GoogleTrialConversion | null = null;
+    try {
+      const allowed = googleTrialAllowed({
+        counted: trackStartTrial,
+        teamTestEmail: isTeamTestEmail(meta.email),
+        optedOut: adOptedOut(body.tracking, req),
+        tagDebug: body.tracking?.tagDebug === true,
+      });
+      if (allowed) {
+        const { data: attr } = await supabase.from("signup_attribution")
+          .select("phone, city_state")
+          .eq("auth_user_id", authUserId).maybeSingle();
+        googleTrial = googleTrialConversion({
+          subscriptionId: subscription.id,
+          email: meta.email,
+          fullName: meta.fullName,
+          phone: attr?.phone ?? meta.phone ?? body.businessPhone ?? null,
+          cityState: attr?.city_state ?? null,
+          debug: allowed === "debug",
+        });
+        console.log(`${LOG} Google "Trial started" handed to the browser for ${subscription.id}${allowed === "debug" ? " (Tag Assistant test)" : ""}`);
+      }
+    } catch (e) {
+      console.error(`${LOG} Google "Trial started" not prepared (non-fatal):`, e);
+    }
+
+    /**
      * Welcome email carrying the addresses we just minted.
      *
      * This became REQUIRED, not a nicety, the moment the business form stopped
@@ -2060,6 +2094,8 @@ Deno.serve(async (req) => {
       startTrialEventId: trackStartTrial ? startTrialEventId(authUserId) : null,
       // The pixel's StartTrial carries the same custom_data (10 Dec brief).
       metaTrial,
+      // Google Ads "Trial started": null when it is not sent for this signup.
+      googleTrial,
       cardSkipped,
       cardFunding,
     });

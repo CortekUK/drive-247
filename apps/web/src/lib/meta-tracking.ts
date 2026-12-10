@@ -16,6 +16,7 @@
  * able to break the page or the signup.
  */
 
+import { isTagDebug } from "@/lib/google-ads";
 import { privacyState } from "@/lib/privacy-choices";
 
 export const META_PIXEL_ID = "2196369497442053";
@@ -151,6 +152,8 @@ export interface MetaBrowserSignals {
    * about this signup to Meta or Google (supabase/functions/_shared/ad-opt-out.ts).
    */
   adOptOut?: boolean;
+  /** Google Tag Assistant is connected (lib/google-ads.ts): a team test of "Trial started". */
+  tagDebug?: boolean;
 }
 
 /** Meta's own cookies, with our saved click id as the fallback for `_fbc`. */
@@ -164,6 +167,7 @@ export function readMetaSignals(): MetaBrowserSignals {
       if (utm) signals.utm = utm;
       return signals;
     }
+    if (isTagDebug()) signals.tagDebug = true;
     const fbp = readCookie("_fbp");
     if (fbp) signals.fbp = fbp;
     const fbc = readCookie("_fbc") ?? readCookie(CLICK_COOKIE);

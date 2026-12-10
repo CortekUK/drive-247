@@ -48,6 +48,8 @@ export interface MetaBrowserSignals {
   utm?: Record<string, string>;
   /** Opted out of ad sharing (Do Not Sell, GPC, or UK/EU without consent): nothing is sent. */
   adOptOut?: boolean;
+  /** Google Tag Assistant is connected to this browser (a team test of the Google conversion). */
+  tagDebug?: boolean;
 }
 
 export interface MetaSignupInput {

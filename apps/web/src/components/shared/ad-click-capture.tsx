@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { rememberTagDebug } from "@/lib/google-ads";
 import { captureAdClick } from "@/lib/meta-tracking";
 import { captureSignupSource } from "@/lib/signup-source";
 import { PRIVACY_CHANGED_EVENT } from "@/lib/privacy-choices";
@@ -11,6 +12,7 @@ import { PRIVACY_CHANGED_EVENT } from "@/lib/privacy-choices";
  */
 export function AdClickCapture() {
   useEffect(() => {
+    rememberTagDebug();
     const capture = () => {
       captureAdClick();
       captureSignupSource();
