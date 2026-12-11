@@ -46,7 +46,7 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import { SIGNATURE_FIELDS } from "@/lib/agreements-v2/types";
-import { ensureSignatureTag, UNRESOLVED_ATTR } from "@/lib/agreements-v2/render";
+import { placeSignatureTag, UNRESOLVED_ATTR } from "@/lib/agreements-v2/render";
 import { OPERATOR_SIGNATURE_ATTR, isOperatorSignatureSrc } from "@/components/agreements-v2/editor/operator-signature";
 import { cn } from "@/lib/utils";
 
@@ -227,9 +227,11 @@ export interface PreparedAgreementPreviewV2 {
 export function prepareAgreementPreviewV2(html: string): PreparedAgreementPreviewV2 {
   const source = html ?? "";
   if (isBlankAgreementHtml(source)) return { empty: true, body: "", autoSignature: "", unresolved: 0 };
-  const ensured = ensureSignatureTag(source);
-  const added = ensured.length > source.length ? ensured.slice(source.length) : "";
-  const body = sanitizeAgreementHtmlV2(source);
+  // The signature goes on a blank "Customer Signature:" line when there is one,
+  // else in a block added at the end (shown as added automatically).
+  const placed = placeSignatureTag(source);
+  const added = placed.appended;
+  const body = sanitizeAgreementHtmlV2(placed.html);
   const unresolved = (body.match(new RegExp(`<span ${UNRESOLVED_ATTR}=`, "g")) ?? []).length;
   return { empty: false, body, autoSignature: added ? sanitizeAgreementHtmlV2(added) : "", unresolved };
 }

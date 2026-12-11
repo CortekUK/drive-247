@@ -616,10 +616,12 @@ export interface PaymentStepProps {
   /** The step asks to open or close the "Change plan" list. */
   onPlanPickerOpenChange?(open: boolean): void;
   /**
-   * Shown under the heading, above both columns: the "Pay with Apple Pay in
-   * Safari" panel inside the Facebook / Instagram app.
+   * Shown at the foot of the step, under the main button and "Skip for now":
+   * the optional "Prefer Apple Pay? Open in Safari" line inside the Facebook /
+   * Instagram app. Never above the card fields (Neema, 11 Dec 2026): in the app
+   * the step must be finished where it is.
    */
-  topSlot?: ReactNode;
+  footSlot?: ReactNode;
   /**
    * feat-021: "Skip for now, I'll add it later", under the main button. Given
    * only while the super-admin switch is on and the step is a free trial.

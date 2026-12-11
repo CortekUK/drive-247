@@ -247,10 +247,13 @@ Deno.serve(async (req) => {
                 signals: meta.tracking ?? null,
                 req,
               };
-              // Neema, 6 Dec: the trial was counted at signup; this is report only.
-              await sendAddPaymentInfo(event);
+              const promo = typeof sub.metadata?.d247_promo_code === "string" ? sub.metadata.d247_promo_code : null;
+              const plan = typeof meta.planId === "string" ? meta.planId : null;
+              // Neema, 6 Dec: the trial was counted at signup; this is report only
+              // (10 Dec brief: one per card, `card_<subscription id>`).
+              await sendAddPaymentInfo(event, { subscriptionId: sub.id, plan, promo });
               // Skipped before that change: no StartTrial was ever sent, so this is their first.
-              if (!meta.startTrialSentAt) await sendStartTrialLater(event);
+              if (!meta.startTrialSentAt) await sendStartTrialLater(event, { cardOnFile: true, plan, promo });
             }
             if (firstCard) {
               await writeSignupMeta(supabase, ownerId, { cardAddedAt: now.toISOString() });

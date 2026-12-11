@@ -16,6 +16,9 @@
  * able to break the page or the signup.
  */
 
+import { isTagDebug } from "@/lib/google-ads";
+import { privacyState } from "@/lib/privacy-choices";
+
 export const META_PIXEL_ID = "2196369497442053";
 
 /** Our own copy of the ad click id, in Meta's `_fbc` format. */
@@ -54,6 +57,8 @@ function readCookie(name: string): string | null {
 export function captureAdClick(): void {
   captureUtm();
   try {
+    // Opted out of ad sharing, or a UK/EU visitor who has not accepted: no ad click id is kept.
+    if (!privacyState().ads) return;
     const fbclid = new URLSearchParams(window.location.search).get("fbclid");
     if (!fbclid || fbclid.length > 400 || !/^[\w.-]+$/.test(fbclid)) return;
     const current = readCookie(CLICK_COOKIE);
@@ -125,6 +130,7 @@ export function readUtm(): Record<string, string> | undefined {
  */
 export function readFbclid(): string | undefined {
   try {
+    if (!privacyState().ads) return undefined;
     const kept = readCookie(CLICK_COOKIE);
     const m = kept ? /^fb\.1\.\d+\.([\w.-]+)$/.exec(kept) : null;
     return m ? m[1] : undefined;
@@ -140,12 +146,28 @@ export interface MetaBrowserSignals {
   sourceUrl?: string;
   /** feat-021: the ad's utm_* values. */
   utm?: Record<string, string>;
+  /**
+   * The visitor opted out of ad sharing (Do Not Sell / Global Privacy Control), or is a UK/EU
+   * visitor who has not accepted cookies (lib/privacy-choices.ts). The server then sends nothing
+   * about this signup to Meta or Google (supabase/functions/_shared/ad-opt-out.ts).
+   */
+  adOptOut?: boolean;
+  /** Google Tag Assistant is connected (lib/google-ads.ts): a team test of "Trial started". */
+  tagDebug?: boolean;
 }
 
 /** Meta's own cookies, with our saved click id as the fallback for `_fbc`. */
 export function readMetaSignals(): MetaBrowserSignals {
   try {
     const signals: MetaBrowserSignals = {};
+    if (!privacyState().ads) {
+      signals.adOptOut = true;
+      signals.sourceUrl = `${window.location.origin}${window.location.pathname}`;
+      const utm = readUtm();
+      if (utm) signals.utm = utm;
+      return signals;
+    }
+    if (isTagDebug()) signals.tagDebug = true;
     const fbp = readCookie("_fbp");
     if (fbp) signals.fbp = fbp;
     const fbc = readCookie("_fbc") ?? readCookie(CLICK_COOKIE);
@@ -155,7 +177,8 @@ export function readMetaSignals(): MetaBrowserSignals {
     if (utm) signals.utm = utm;
     return signals;
   } catch {
-    return {};
+    // Unreadable: send nothing to the ad platforms rather than guess.
+    return { adOptOut: true };
   }
 }
 
@@ -177,6 +200,8 @@ function sendOnce(
       /* storage blocked: Meta still deduplicates on the event id */
     }
     const email = input.email.trim().toLowerCase();
+    // Neema's 10 Dec brief, item 3: team and QA signups never reach the dataset.
+    if (isTeamTestEmail(email)) return;
     send("init", META_PIXEL_ID, { ...(email ? { em: email } : {}), external_id: input.userId });
     send(custom ? "trackCustom" : "track", eventName, params ?? {}, { eventID: input.eventId });
   } catch {
@@ -190,8 +215,47 @@ function sendOnce(
  * `eventId` must be the id the server used. The email and user id are handed to
  * the pixel for matching; it hashes them itself before anything leaves the page.
  */
-export function trackStartTrial(input: { eventId: string; userId: string; email: string }): void {
-  sendOnce("StartTrial", input, { currency: "USD", value: 0 });
+export function trackStartTrial(
+  input: { eventId: string; userId: string; email: string },
+  trial?: MetaTrialDetails | null,
+): void {
+  sendOnce("StartTrial", input, trialParams(trial));
+}
+
+/** What the server says about the trial (signup-provision's `metaTrial`). */
+export interface MetaTrialDetails {
+  cardOnFile?: boolean;
+  plan?: string | null;
+  promo?: string | null;
+}
+
+/**
+ * Neema's 10 Dec brief: StartTrial's custom_data, the same as the server's copy
+ * (supabase/functions/_shared/meta-conversions.ts `trialData`).
+ */
+export function trialParams(trial?: MetaTrialDetails | null): Record<string, unknown> {
+  const plan = typeof trial?.plan === "string" && trial.plan.trim().length <= 60 ? trial.plan.trim().replace(/_\d+$/, "") : "";
+  const promo = typeof trial?.promo === "string" && trial.promo.trim().length <= 60 ? trial.promo.trim().toUpperCase() : "";
+  return {
+    currency: "USD",
+    value: 0,
+    ...(typeof trial?.cardOnFile === "boolean" ? { card_on_file: trial.cardOnFile } : {}),
+    ...(plan ? { plan } : {}),
+    ...(promo ? { promo } : {}),
+  };
+}
+
+/**
+ * Team and QA signups (Neema's 10 Dec brief, item 3). The same rule as the
+ * server's `isTeamTestEmail` in supabase/functions/_shared/meta-conversions.ts.
+ */
+const TEAM_DOMAINS = new Set(["drive-247.com", "cortek.uk", "cortek.io", "example.com", "yourcompany.com"]);
+const QA_ALIAS = /\+(qa|prod|meta|test|staging|stage|dev|demo|gamma)[a-z0-9._-]*@/i;
+export function isTeamTestEmail(email: string | null | undefined): boolean {
+  const e = String(email ?? "").trim().toLowerCase();
+  const at = e.lastIndexOf("@");
+  if (at < 1) return false;
+  return TEAM_DOMAINS.has(e.slice(at + 1)) || QA_ALIAS.test(e);
 }
 
 /**
@@ -204,12 +268,3 @@ export function trackRegistration(input: { userId: string; email: string }): voi
   sendOnce("CompleteRegistration", { ...input, eventId: `${input.userId}_signup` });
 }
 
-/**
- * feat-021: `TrialNoCard`, a custom event when someone skips the card. Report
- * only (campaigns never optimise for it). Since Neema's 6 Dec change a skip
- * also sends StartTrial (see reportStartTrial in onboarding-provider.tsx).
- * Same id as the server's copy, so Meta counts the pair once.
- */
-export function trackTrialNoCard(input: { userId: string; email: string }): void {
-  sendOnce("TrialNoCard", { ...input, eventId: `${input.userId}_trialnocard` }, {}, true);
-}

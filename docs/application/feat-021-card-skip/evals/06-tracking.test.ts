@@ -11,22 +11,26 @@ const PIXEL = src("apps/web/src/lib/meta-tracking.ts");
 const PH = src("supabase/functions/_shared/posthog-server.ts");
 
 describe("06 tracking", () => {
-  it("06.1 StartTrial never on a skip (server and pixel)", () => {
-    expect(PROVISION).toContain("const trackStartTrial = trackMeta && !cardSkipped;");
-    expect(PROVIDER).toMatch(/if \(res\.cardSkipped\) \{[\s\S]{0,400}return;\s*\}\s*if \(res\.startTrialEventId === null\) return;/);
+  it("06.1 StartTrial on every trial, a skip included; card_on_file says which (Neema, 6 and 10 Dec)", () => {
+    expect(PROVISION).toContain("const trackStartTrial = trackMeta;");
+    expect(PROVISION).toContain("cardOnFile: !cardSkipped,");
+    expect(PROVISION).toContain("await sendStartTrial(metaInput, metaTrial);");
+    expect(PROVIDER).toContain("res.metaTrial ?? { cardOnFile: false },");
   });
 
   it("06.2 the later StartTrial: server, the one trial id, the saved click and UTMs", () => {
-    expect(META).toContain('return sendEvent("StartTrial", startTrialEventId(input.userId), input, {');
+    expect(META).toContain('return sendEvent("StartTrial", startTrialEventId(input.userId), input, trialData(input, trial));');
     expect(FN).toContain("const firstCard = meta.cardSkipped === true && !meta.cardAddedAt;");
     expect(FN).toContain("signals: meta.tracking ?? null,");
   });
 
-  it("06.3 TrialNoCard on a skip, pixel and server under one id", () => {
-    expect(META).toContain("return `${userId}_trialnocard`;");
-    expect(PROVISION).toContain("await sendTrialNoCard({");
-    expect(PIXEL).toContain('sendOnce("TrialNoCard", { ...input, eventId: `${input.userId}_trialnocard` }, {}, true);');
-    expect(PIXEL).toContain('send(custom ? "trackCustom" : "track", eventName');
+  it("06.3 TrialNoCard is no longer sent (Neema, 10 Dec); a card saved sends AddPaymentInfo card_<subscription>", () => {
+    expect(META).not.toContain("_trialnocard");
+    expect(PROVISION).not.toContain("sendTrialNoCard");
+    expect(PIXEL).not.toContain("TrialNoCard");
+    expect(META).toContain("`card_${sub}`");
+    expect(PROVISION).toContain("await sendAddPaymentInfo(metaInput, { subscriptionId: subscription.id,");
+    expect(FN).toContain("await sendAddPaymentInfo(event, { subscriptionId: sub.id, plan, promo });");
   });
 
   it("06.4 the ad's UTMs kept 90 days and sent with the signup", () => {

@@ -658,7 +658,7 @@ export function OnboardingScreen() {
                           onChangePlan={changePlan}
                           planPickerOpen={planPickerOpen}
                           onPlanPickerOpenChange={setPlanPickerOpen}
-                          topSlot={state.payment.paid ? null : <OpenInBrowserPanel />}
+                          footSlot={state.payment.paid ? null : <OpenInBrowserPanel />}
                           onSkip={cardSkipEnabled ? () => void skipCard() : undefined}
                           skipping={cardSkipping}
                         />

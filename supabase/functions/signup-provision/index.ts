@@ -79,14 +79,18 @@ import { DRIVE247_SENDER, emailLink, renderDrive247Email } from "../_shared/driv
 import { bookingLink as onboardingCallLink } from "../_shared/onboarding-call-journey.ts";
 import { buildCmsContent, seedTenantCmsContent } from "../_shared/tenant-cms-content.ts";
 import { readRehearsalFor, REHEARSAL_TENANT_SLUG } from "../_shared/signup-rehearsal.ts";
+import { adOptedOut, STRIPE_AD_OPT_OUT_KEY, withAdOptOut } from "../_shared/ad-opt-out.ts";
 import { isSecured, markTrialGrantUsed, restartedTrialEnd, savedPaymentMethodOf } from "../_shared/signup-trial.ts";
 import { maySkipCard } from "../_shared/card-skip.ts";
+import { googleTrialAllowed, googleTrialConversion, type GoogleTrialConversion } from "../_shared/google-trial.ts";
 import {
+  isTeamTestEmail,
   metaTestCode,
+  sendAddPaymentInfo,
   sendStartTrial,
-  sendTrialNoCard,
   startTrialEventId,
   type MetaBrowserSignals,
+  type TrialDetails,
 } from "../_shared/meta-conversions.ts";
 import {
   isFleetSize,
@@ -979,7 +983,8 @@ Deno.serve(async (req) => {
       await writeSignupMeta(supabase, authUserId, {
         cardSkipped: true,
         cardSkippedAt: meta.cardSkippedAt ?? new Date().toISOString(),
-        tracking: body.tracking ?? null,
+        // Kept with the opt-out made explicit, for the card added later (platform-card).
+        tracking: withAdOptOut(body.tracking, req),
       });
     }
 
@@ -1658,6 +1663,9 @@ Deno.serve(async (req) => {
           ...(cardSkipped ? { d247_card_skipped: "true" } : {}),
           // Neema, 6 Dec: Bryan's daily PDF flags d247_card_funding = prepaid.
           ...(cardFunding ? { d247_card_funding: cardFunding } : {}),
+          // Privacy policy section 8: the first payment is not uploaded to Google
+          // for a person who opted out (subscription-webhook, _shared/ad-opt-out.ts).
+          ...(adOptedOut(body.tracking, req) ? { [STRIPE_AD_OPT_OUT_KEY]: "true" } : {}),
         },
       });
       await stripe.customers.update(subscription.customer as string, {
@@ -1855,29 +1863,29 @@ Deno.serve(async (req) => {
     const trackMeta = (mode === "live" && !adoptCanary) || !!metaTestCode();
     // Neema, 6 Dec (replaces the 2 Dec rule): EVERY new trial is a StartTrial,
     // "Skip for now" included, because both campaigns optimise for it and it had
-    // almost stopped happening once most people skipped. A skip also gets
-    // TrialNoCard (report only), and adding the card later sends AddPaymentInfo
-    // (platform-card), never a second StartTrial.
+    // almost stopped happening once most people skipped. Neema's 10 Dec brief:
+    // StartTrial says card_on_file / plan / promo, TrialNoCard is no longer
+    // sent, and a card saved here sends AddPaymentInfo (`card_<subscription>`);
+    // a card added later sends it from platform-card. Never a second StartTrial.
     const trackStartTrial = trackMeta;
-    if (trackMeta && cardSkipped) {
-      await sendTrialNoCard({
-        userId: authUserId,
-        email: meta.email,
-        fullName: meta.fullName,
-        phone: body.businessPhone ?? phoneForMeta(meta.phone),
-        signals: body.tracking ?? null,
-        req,
-      });
-    }
+    const metaTrial: TrialDetails = {
+      cardOnFile: !cardSkipped,
+      plan: plan.id,
+      promo: typeof subscription.metadata?.d247_promo_code === "string" ? subscription.metadata.d247_promo_code : null,
+    };
     if (trackStartTrial) {
-      await sendStartTrial({
+      const metaInput = {
         userId: authUserId,
         email: meta.email,
         fullName: meta.fullName,
         phone: body.businessPhone ?? phoneForMeta(meta.phone),
         signals: body.tracking ?? null,
         req,
-      });
+      };
+      await sendStartTrial(metaInput, metaTrial);
+      if (!cardSkipped) {
+        await sendAddPaymentInfo(metaInput, { subscriptionId: subscription.id, plan: metaTrial.plan, promo: metaTrial.promo });
+      }
       // So a card added later sends AddPaymentInfo, not a second StartTrial.
       if (cardSkipped) {
         try {
@@ -1886,6 +1894,38 @@ Deno.serve(async (req) => {
           console.error(`${LOG} could not record the StartTrial (non-fatal):`, e);
         }
       }
+    }
+
+    /**
+     * Google Ads "Trial started" (Neema's dev brief, 10 Dec v2): the browser sends it, with the
+     * signup's details for enhanced conversions, from what is worked out here. Same moment as Meta's
+     * StartTrial; team/QA emails and opted-out visitors are left out (_shared/google-trial.ts).
+     * Never fails the signup.
+     */
+    let googleTrial: GoogleTrialConversion | null = null;
+    try {
+      const allowed = googleTrialAllowed({
+        counted: trackStartTrial,
+        teamTestEmail: isTeamTestEmail(meta.email),
+        optedOut: adOptedOut(body.tracking, req),
+        tagDebug: body.tracking?.tagDebug === true,
+      });
+      if (allowed) {
+        const { data: attr } = await supabase.from("signup_attribution")
+          .select("phone, city_state")
+          .eq("auth_user_id", authUserId).maybeSingle();
+        googleTrial = googleTrialConversion({
+          subscriptionId: subscription.id,
+          email: meta.email,
+          fullName: meta.fullName,
+          phone: attr?.phone ?? meta.phone ?? body.businessPhone ?? null,
+          cityState: attr?.city_state ?? null,
+          debug: allowed === "debug",
+        });
+        console.log(`${LOG} Google "Trial started" handed to the browser for ${subscription.id}${allowed === "debug" ? " (Tag Assistant test)" : ""}`);
+      }
+    } catch (e) {
+      console.error(`${LOG} Google "Trial started" not prepared (non-fatal):`, e);
     }
 
     /**
@@ -2055,6 +2095,10 @@ Deno.serve(async (req) => {
       contentSeeded,
       milestones: PROVISION_MILESTONES,
       startTrialEventId: trackStartTrial ? startTrialEventId(authUserId) : null,
+      // The pixel's StartTrial carries the same custom_data (10 Dec brief).
+      metaTrial,
+      // Google Ads "Trial started": null when it is not sent for this signup.
+      googleTrial,
       cardSkipped,
       cardFunding,
     });

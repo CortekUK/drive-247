@@ -40,7 +40,14 @@
   .ft-legal, .ft-legal > span { display: inline-flex; align-items: center; }
   /* Keep the spaces either side of each dot (a flex item drops them otherwise). */
   .ft-legal > span { white-space: pre; }
-  .ft-legal a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+  .ft-legal a, .ft-legal button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+  /* The privacy links (Do Not Sell, Cookie settings) make the row longer than a phone: it wraps. */
+  .ft-legal { flex-wrap: wrap; }
+}
+/* Phones: the wrapped links are spaced apart instead of dotted, so no dot is left at a line end. */
+@media (max-width: 639.98px) {
+  .ft-legal { column-gap: 16px; }
+  .ft-dot { display: none; }
 }
 /* Phones (user, 2026-11-11): no big DRIVE247 wordmark, and the footer drawn tighter. The
    links keep a 36px tap height; the gaps between the columns and rows come down. */
