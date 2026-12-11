@@ -574,7 +574,7 @@ export default async function TuroAlternativePage({
             <b>14-day free trial</b>
             {cardSkip ? "No card needed. 0% commission." : "0% commission."}
           </p>
-          <a className="btn white" data-cta="sticky" href={turoAltHref("sticky")}>
+          <a className="btn" data-cta="sticky" href={turoAltHref("sticky")}>
             Start free trial
           </a>
         </div>
