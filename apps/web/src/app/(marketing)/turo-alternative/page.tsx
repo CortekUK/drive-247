@@ -40,8 +40,7 @@ import { SIGNUP_PLANS } from "@/lib/plans";
  * 10. The hero background is the main site's build; the hero comparison plays once on load; all
  *     motion stops under prefers-reduced-motion (turo-alternative-v5.css, Ta5Effects).
  * 11. The calculator sends "turo_alt_calculator_used" to PostHog once per visit.
- * 12. Share image: the og tags use /og.png until the handover's share image is in
- *     public/og/turo-alternative.png.
+ * 12. Share image: public/og/turo-alternative.png (1200x630, Neema's image, 11 Dec 2026).
  *
  * Prices, plan names and the offer are the live ones (the same the landing page shows), never
  * typed here. "No card needed" shows only while card skip is on (lib/card-skip.ts).
@@ -53,7 +52,7 @@ const DESCRIPTION =
 const SHARE_TITLE = "Same cars. Same trips. Keep what you earn.";
 const SHARE_DESCRIPTION =
   "Your own booking site, your own renters, payments straight to your Stripe with 0% commission.";
-const SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: "Drive247: Same cars. Same trips. Keep what you earn." };
+const SHARE_IMAGE = { url: "/og/turo-alternative.png", width: 1200, height: 630, alt: "Drive247: Same cars. Same trips. Keep what you earn." };
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
