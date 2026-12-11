@@ -6,6 +6,7 @@ import { Info, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
+import { phonePlatform } from "@/lib/open-in-browser";
 
 import { useOnboarding, useOnboardingShell } from "./onboarding-provider";
 import { prewarmStripeJs } from "./stripe-prewarm";
@@ -21,6 +22,7 @@ import { ExitOfferPanel, type FinishLaterState } from "./exit-offer-panel";
 import { useCurrentOffer } from "@/lib/use-current-offer";
 import { campaignPopupWords } from "@/lib/campaign";
 import { PaymentStep } from "./steps/payment-step";
+import { InAppWalletButtons } from "./in-app-wallet-buttons";
 import { OpenInBrowserPanel } from "./open-in-browser-panel";
 import { VerifyStep } from "./steps/verify-step";
 import {
@@ -131,7 +133,11 @@ export function OnboardingScreen() {
     cardSkipping,
     accountResumePage,
     takeAccountResumePage,
+    inAppBrowser,
   } = useOnboardingShell();
+  // Inside the Facebook / Instagram app on a phone: the card step is a choice first (Ghulam, 11 Dec).
+  // `inAppBrowser` is only set after mount, so reading the platform never differs from the server.
+  const inAppPayChoice = Boolean(inAppBrowser) && phonePlatform() !== "other";
 
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -658,7 +664,8 @@ export function OnboardingScreen() {
                           onChangePlan={changePlan}
                           planPickerOpen={planPickerOpen}
                           onPlanPickerOpenChange={setPlanPickerOpen}
-                          footSlot={state.payment.paid ? null : <OpenInBrowserPanel />}
+                          footSlot={state.payment.paid || inAppPayChoice ? null : <OpenInBrowserPanel />}
+                          walletSlot={inAppPayChoice && !state.payment.paid ? <InAppWalletButtons /> : null}
                           onSkip={cardSkipEnabled ? () => void skipCard() : undefined}
                           skipping={cardSkipping}
                         />

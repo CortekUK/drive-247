@@ -623,6 +623,12 @@ export interface PaymentStepProps {
    */
   footSlot?: ReactNode;
   /**
+   * Inside the Facebook / Instagram app (Ghulam, 11 Dec 2026): the Apple Pay / Google Pay buttons
+   * that open Safari or Chrome. When given, the step is two screens: a choice (Pay with card, the
+   * wallets, Skip) and then the card form alone.
+   */
+  walletSlot?: ReactNode;
+  /**
    * feat-021: "Skip for now, I'll add it later", under the main button. Given
    * only while the super-admin switch is on and the step is a free trial.
    */
