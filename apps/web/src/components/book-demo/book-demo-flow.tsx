@@ -349,10 +349,50 @@ async function sendAnswers(_prev: StrategyCallState, formData: FormData): Promis
   }
 }
 
+/*
+ * The answers so far, kept for this tab (Neema, 11 Dec 2026): a visitor's form
+ * came back empty after the trial signup opened over it, and they gave up. The
+ * dialog unmounts this component when it closes, so the answers live in
+ * sessionStorage until they are sent.
+ */
+const ANSWERS_KEY = "d247.demo.answers";
+
+function readAnswers(): Values {
+  try {
+    const raw = window.sessionStorage.getItem(ANSWERS_KEY);
+    if (!raw) return EMPTY;
+    const stored: unknown = JSON.parse(raw);
+    if (typeof stored !== "object" || stored === null) return EMPTY;
+    const next = { ...EMPTY };
+    for (const field of Object.keys(EMPTY) as Field[]) {
+      const value = (stored as Record<string, unknown>)[field];
+      if (typeof value === "string") next[field] = value;
+    }
+    return next;
+  } catch {
+    return EMPTY;
+  }
+}
+
+function writeAnswers(values: Values | null): void {
+  try {
+    if (values) window.sessionStorage.setItem(ANSWERS_KEY, JSON.stringify(values));
+    else window.sessionStorage.removeItem(ANSWERS_KEY);
+  } catch {
+    /* storage blocked: the answers still live for as long as the dialog does */
+  }
+}
+
 export function BookDemoFlow({ onClose }: { onClose?(): void }) {
   const [state, formAction, isPending] = useActionState<StrategyCallState, FormData>(sendAnswers, null);
   const [step, setStep] = useState(0);
-  const [values, setValues] = useState<Values>(EMPTY);
+  // Only ever drawn in the browser (the dialog starts closed), so reading storage here is safe.
+  const [values, setValues] = useState<Values>(readAnswers);
+
+  // Kept as they are typed; forgotten once the team has them. A failed send puts them back.
+  useEffect(() => {
+    writeAnswers(state?.success ? null : values);
+  }, [values, state]);
   // Errors show only for a screen the visitor has tried to leave.
   const [tried, setTried] = useState(-1);
   const screenRef = useRef<HTMLDivElement>(null);
@@ -378,7 +418,10 @@ export function BookDemoFlow({ onClose }: { onClose?(): void }) {
     if (!last) {
       event.preventDefault();
       setStep(step + 1);
+      return;
     }
+    // Forgotten as they go, so closing the dialog mid-send never brings them back to be sent twice.
+    writeAnswers(null);
   };
 
   if (state?.success && !demoCalendarOn()) {

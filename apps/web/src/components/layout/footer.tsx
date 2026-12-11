@@ -5,6 +5,7 @@ import { StartTrialLink } from "@/components/shared/start-trial-link";
 import { SIGNUP_START_HREF } from "@/lib/open-signup";
 import { SEO_LINKS } from "@/content/seo-pages";
 import { FooterWater } from "./footer-water";
+import { CookieSettingsLink } from "./cookie-settings-link";
 import "./footer.css";
 
 /* `/#...` rather than `#...`: the legal pages share this footer. */
@@ -44,6 +45,8 @@ const LEGAL = [
   { label: "Privacy", href: "/privacy" },
   { label: "Terms", href: "/terms" },
   { label: "Security", href: "/security" },
+  // Privacy policy, section 8: the opt-out link the policy points people to (lib/privacy-choices.ts).
+  { label: "Do Not Sell or Share My Personal Information", href: "/do-not-sell" },
 ];
 
 /**
@@ -105,12 +108,16 @@ export function Footer({ note, trialHref }: { note?: string; trialHref?: string 
           <p className="ft-legal">
             {LEGAL.map((link, i) => (
               <span key={link.href}>
-                {i > 0 && " · "}
+                {i > 0 && <span className="ft-dot"> · </span>}
                 <Link href={link.href} className="transition-colors duration-200 ease-out">
                   {link.label}
                 </Link>
               </span>
             ))}
+            <span>
+              <span className="ft-dot"> · </span>
+              <CookieSettingsLink className="transition-colors duration-200 ease-out" />
+            </span>
           </p>
         </div>
       </div>

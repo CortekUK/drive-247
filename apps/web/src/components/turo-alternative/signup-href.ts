@@ -9,10 +9,28 @@ import { TURO_ALT_SRC } from "@/lib/signup-source";
 export const TURO_ALT_SIGNUP_HREF = `${SIGNUP_START_HREF}&src=${TURO_ALT_SRC}`;
 
 /**
- * The ad's parameters a button passes on to the signup: Google's click ids (gclid, and gbraid /
- * wbraid from iPhone app and web-to-app clicks) and the utm_* tags.
+ * The v5 page (Neema's handover, 11 Dec 2026, note 5): each button says where on the page it was,
+ * `src=turo-alt-hero`, `src=turo-alt-calculator` and so on, so the signups show which button sold.
  */
-const CARRIED = ["gclid", "gbraid", "wbraid", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"] as const;
+export function turoAltHref(position: string): string {
+  return `${SIGNUP_START_HREF}&src=${TURO_ALT_SRC}-${position}`;
+}
+
+/**
+ * The ad's parameters a button passes on to the signup: Google's click ids (gclid, and gbraid /
+ * wbraid from iPhone app and web-to-app clicks), Meta's click id (fbclid) and the utm_* tags.
+ */
+const CARRIED = [
+  "gclid",
+  "gbraid",
+  "wbraid",
+  "fbclid",
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_content",
+  "utm_term",
+] as const;
 
 /** `href` with the ad parameters from `search` (this page's query string) added, when it has them. */
 export function withAdParams(href: string, search: string): string {

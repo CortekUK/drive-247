@@ -1,6 +1,7 @@
 "use client";
 
 import type { SignupPlanId } from "@/lib/plans";
+import type { GoogleTrialConversion } from "@/lib/google-ads";
 import type { MetaBrowserSignals } from "@/lib/meta-tracking";
 import type { SignupSource } from "@/lib/signup-source";
 import type { PromoOffer } from "@/lib/promo-offer";
@@ -188,6 +189,8 @@ export interface ProvisionResponse {
   startTrialEventId?: string | null;
   /** Neema's 10 Dec brief: StartTrial's card_on_file / plan / promo, for the pixel's copy. */
   metaTrial?: { cardOnFile?: boolean; plan?: string | null; promo?: string | null } | null;
+  /** Google Ads "Trial started" to send now, with the user's details; null when not sent. */
+  googleTrial?: GoogleTrialConversion | null;
   /** feat-021: the portal was built with no card (the person pressed Skip). */
   cardSkipped?: boolean;
   /** The saved card's Stripe `card.funding`; null when skipped, absent from older servers. */

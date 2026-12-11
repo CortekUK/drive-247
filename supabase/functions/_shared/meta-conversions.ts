@@ -46,6 +46,10 @@ export interface MetaBrowserSignals {
   sourceUrl?: string;
   /** feat-021: the ad's utm_* values from the landing page, kept for a StartTrial sent days later. */
   utm?: Record<string, string>;
+  /** Opted out of ad sharing (Do Not Sell, GPC, or UK/EU without consent): nothing is sent. */
+  adOptOut?: boolean;
+  /** Google Tag Assistant is connected to this browser (a team test of the Google conversion). */
+  tagDebug?: boolean;
 }
 
 export interface MetaSignupInput {
@@ -252,6 +256,12 @@ async function sendEvent(
   customData?: Record<string, unknown>,
 ): Promise<boolean> {
   try {
+    // Privacy policy section 8: an opted-out person is never sent, not even to
+    // Test events (_shared/ad-opt-out.ts).
+    if (adOptedOut(input.signals, input.req)) {
+      console.log(`${LOG} ${eventName} for ${eventId} not sent: the visitor opted out of ad sharing`);
+      return false;
+    }
     // Checked after the event is built, so a project without a token (staging)
     // still logs exactly what it would have sent.
     const token = Deno.env.get("META_CAPI_ACCESS_TOKEN")?.trim();
@@ -348,4 +358,5 @@ async function sendEvent(
     console.error(`${LOG} ${eventName} threw (non-fatal):`, e);
     return false;
   }
-}
+}import { adOptedOut } from "./ad-opt-out.ts";
+

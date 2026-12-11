@@ -10,6 +10,7 @@ import {
   type SubscriptionAccount,
 } from "../_shared/subscription-stripe.ts";
 import { uploadPaidConversion } from "../_shared/google-ads-conversions.ts";
+import { STRIPE_AD_OPT_OUT_KEY } from "../_shared/ad-opt-out.ts";
 import { captureServer } from "../_shared/posthog-server.ts";
 
 Deno.serve(async (req) => {
@@ -1280,6 +1281,11 @@ async function reportFirstPayment(supabase: any, invoice: any, stripe: Stripe | 
     });
 
     if (attr?.google_paid_conversion_at) return; // already sent (a retried webhook)
+    // Privacy policy section 8: opted out of ad sharing at signup (_shared/ad-opt-out.ts).
+    if (sub.metadata?.[STRIPE_AD_OPT_OUT_KEY] === "true") {
+      console.log(`First payment ${invoice.id}: not uploaded to Google Ads, the signup opted out of ad sharing`);
+      return;
+    }
     let email: string | null = attr?.email ?? null;
     if (!email) {
       const { data: owner } = await supabase.auth.admin.getUserById(ownerId);

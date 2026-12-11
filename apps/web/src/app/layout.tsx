@@ -5,38 +5,23 @@ import { ThemeProvider } from "@/components/shared/theme-provider";
 import { BookDemoDialog } from "@/components/book-demo/book-demo-dialog";
 import { AdClickCapture } from "@/components/shared/ad-click-capture";
 import { SITE_META, SITE_URL } from "@/lib/constants";
-import { META_PIXEL_ID } from "@/lib/meta-tracking";
-import { TIKTOK_PIXEL_ID } from "@/lib/tiktok-tracking";
+import { META_PIXEL_LOADER } from "@/lib/meta-pixel-snippet";
 import { LIVE_SITE_CHECK, POSTHOG_SCRIPT } from "@/lib/analytics";
 import { googleTagScript } from "@/lib/google-ads";
+import { gatedScript, privacyGateScript } from "@/lib/privacy-choices";
+import { CookieBanner } from "@/components/shared/cookie-banner";
 import "./globals.css";
 
 // The Google tag (Turo alternative page brief, Neema, 7 Dec 2026): the whole site, under the same two
-// rules as the pixels (not inside a frame, the live site only). Empty until the Google Ads id is set.
+// rules as the pixels (not inside a frame, the live site only). Container GTM-P9GK2HJK (Neema, 11 Dec).
 const GOOGLE_TAG_SCRIPT = googleTagScript(LIVE_SITE_CHECK);
 
-// Not inside a frame: the phone track embeds screens from /embed, and they must not count as page views.
-// Go-live checks item 4: the live site only (drive-247.com, www.drive-247.com). Meta's browser pixel has
-// no test code, so on ray1/ray2/ray3, staging and previews it is not loaded at all; those sites' server
-// events carry the Test Events code instead (supabase/functions/_shared/meta-conversions.ts).
-const META_PIXEL_SCRIPT = `if(window.self===window.top&&${LIVE_SITE_CHECK}){!function(f,b,e,v,n,t,s)
-{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];
-s.parentNode.insertBefore(t,s)}(window, document,'script',
-'https://connect.facebook.net/en_US/fbevents.js');
-fbq('init', '${META_PIXEL_ID}');
-fbq('track', 'PageView');}`;
+// The Meta pixel is a file (/scripts/mp.js, lib/meta-pixel-snippet.ts): inline, Next.js repeated it
+// as text in the page data and it showed twice in the page source (Neema, 11 Dec 2026).
 
-// TikTok's pixel (Neema, 2026-12-07), under the same two rules as Meta's: not inside a frame, and the
-// live site only. The loader is TikTok's own base code; only the two rules around it are ours.
-const TIKTOK_PIXEL_SCRIPT = `if(window.self===window.top&&${LIVE_SITE_CHECK}){!function (w, d, t) {
-w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};n=document.createElement("script");n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};
-ttq.load('${TIKTOK_PIXEL_ID}');
-ttq.page();
-}(window, document, 'ttq');}`;
+// TikTok's pixel was removed on 11 Dec 2026 (Neema): no TikTok ads run yet, and the privacy policy
+// does not name TikTok. It comes back with TikTok in the policy when the ads start (see git history:
+// lib/tiktok-tracking.ts and this file before commit "Remove the TikTok pixel").
 
 const inter = Inter({
   variable: "--font-sans",
@@ -127,22 +112,20 @@ export default function RootLayout({
       <head>
         <JsonLd data={organizationLd} />
         <JsonLd data={softwareLd} />
-        <script dangerouslySetInnerHTML={{ __html: META_PIXEL_SCRIPT }} />
-        <script dangerouslySetInnerHTML={{ __html: TIKTOK_PIXEL_SCRIPT }} />
-        {GOOGLE_TAG_SCRIPT && <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_SCRIPT }} />}
+        {/* The privacy gate (lib/privacy-choices.ts) comes first: every tag below waits for it. Ad tags
+            load only for a visitor who has not opted out (Do Not Sell / Global Privacy Control) and,
+            in the UK/EU, has accepted cookies; PostHog only after that acceptance in the UK/EU. */}
+        <script dangerouslySetInnerHTML={{ __html: privacyGateScript() }} />
+        <script dangerouslySetInnerHTML={{ __html: gatedScript("ads", META_PIXEL_LOADER) }} />
+        {GOOGLE_TAG_SCRIPT && <script dangerouslySetInnerHTML={{ __html: gatedScript("ads", GOOGLE_TAG_SCRIPT) }} />}
         {/* Not inside a frame, like the pixel: the phone track's /embed screens are not page views. */}
-        {POSTHOG_SCRIPT && <script dangerouslySetInnerHTML={{ __html: `if(window.self===window.top){${POSTHOG_SCRIPT}}` }} />}
+        {POSTHOG_SCRIPT && (
+          <script dangerouslySetInnerHTML={{ __html: gatedScript("analytics", `if(window.self===window.top){${POSTHOG_SCRIPT}}`) }} />
+        )}
       </head>
       <body className="font-sans antialiased">
-        <noscript>
-          <img
-            height="1"
-            width="1"
-            style={{ display: "none" }}
-            alt=""
-            src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`}
-          />
-        </noscript>
+        {/* No <noscript> pixel: without scripts there is no way to ask a UK/EU visitor first, or to
+            see an opt-out, so a visitor without JavaScript is not tracked at all. */}
         <AdClickCapture />
         <ThemeProvider>
           <a
@@ -154,6 +137,8 @@ export default function RootLayout({
           {children}
           {/* One Book a demo dialog for every page; any link to /strategy-call opens it. */}
           <BookDemoDialog />
+          {/* UK/EU visitors: asked before analytics and advertising (privacy policy, section 5). */}
+          <CookieBanner />
         </ThemeProvider>
       </body>
     </html>

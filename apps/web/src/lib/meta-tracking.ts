@@ -16,6 +16,9 @@
  * able to break the page or the signup.
  */
 
+import { isTagDebug } from "@/lib/google-ads";
+import { privacyState } from "@/lib/privacy-choices";
+
 export const META_PIXEL_ID = "2196369497442053";
 
 /** Our own copy of the ad click id, in Meta's `_fbc` format. */
@@ -54,6 +57,8 @@ function readCookie(name: string): string | null {
 export function captureAdClick(): void {
   captureUtm();
   try {
+    // Opted out of ad sharing, or a UK/EU visitor who has not accepted: no ad click id is kept.
+    if (!privacyState().ads) return;
     const fbclid = new URLSearchParams(window.location.search).get("fbclid");
     if (!fbclid || fbclid.length > 400 || !/^[\w.-]+$/.test(fbclid)) return;
     const current = readCookie(CLICK_COOKIE);
@@ -125,6 +130,7 @@ export function readUtm(): Record<string, string> | undefined {
  */
 export function readFbclid(): string | undefined {
   try {
+    if (!privacyState().ads) return undefined;
     const kept = readCookie(CLICK_COOKIE);
     const m = kept ? /^fb\.1\.\d+\.([\w.-]+)$/.exec(kept) : null;
     return m ? m[1] : undefined;
@@ -140,12 +146,28 @@ export interface MetaBrowserSignals {
   sourceUrl?: string;
   /** feat-021: the ad's utm_* values. */
   utm?: Record<string, string>;
+  /**
+   * The visitor opted out of ad sharing (Do Not Sell / Global Privacy Control), or is a UK/EU
+   * visitor who has not accepted cookies (lib/privacy-choices.ts). The server then sends nothing
+   * about this signup to Meta or Google (supabase/functions/_shared/ad-opt-out.ts).
+   */
+  adOptOut?: boolean;
+  /** Google Tag Assistant is connected (lib/google-ads.ts): a team test of "Trial started". */
+  tagDebug?: boolean;
 }
 
 /** Meta's own cookies, with our saved click id as the fallback for `_fbc`. */
 export function readMetaSignals(): MetaBrowserSignals {
   try {
     const signals: MetaBrowserSignals = {};
+    if (!privacyState().ads) {
+      signals.adOptOut = true;
+      signals.sourceUrl = `${window.location.origin}${window.location.pathname}`;
+      const utm = readUtm();
+      if (utm) signals.utm = utm;
+      return signals;
+    }
+    if (isTagDebug()) signals.tagDebug = true;
     const fbp = readCookie("_fbp");
     if (fbp) signals.fbp = fbp;
     const fbc = readCookie("_fbc") ?? readCookie(CLICK_COOKIE);
@@ -155,7 +177,8 @@ export function readMetaSignals(): MetaBrowserSignals {
     if (utm) signals.utm = utm;
     return signals;
   } catch {
-    return {};
+    // Unreadable: send nothing to the ad platforms rather than guess.
+    return { adOptOut: true };
   }
 }
 

@@ -1,23 +1,18 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { connection } from "next/server";
 import { headers } from "next/headers";
-import { ArrowUpRight, Check, Plus, X } from "lucide-react";
 
 import { Footer } from "@/components/layout/footer";
-import { Accent, SectionHeading } from "@/components/sections/section-heading";
 import { JsonLd } from "@/components/shared/json-ld";
 import { LandingTheme } from "@/components/shared/landing-theme";
-import { CarryAdParams } from "@/components/turo-alternative/carry-ad-params";
-import { TrialButton } from "@/components/turo-alternative/trial-button";
-import { TURO_ALT_SIGNUP_HREF } from "@/components/turo-alternative/signup-href";
-import { TuroPricing } from "@/components/turo-alternative/turo-pricing";
-import { fleetMath, usd } from "@/components/turo-alternative/fleet-math";
-import { KeptColumns } from "@/components/turo-alternative/kept-columns";
-import { FeatureArt, type FeatureArtName } from "@/components/turo-alternative/feature-art";
-import { HowArt, type HowArtName } from "@/components/turo-alternative/how-art";
-import { ChromeLogo } from "@/components/turo-alternative/chrome-logo";
-import "@/components/turo-alternative/turo-alternative.css";
-import { isProductionHost, parseOfferNow } from "@/lib/campaign";
+import { turoAltHref } from "@/components/turo-alternative/signup-href";
+import { Ta5CalcProvider } from "@/components/turo-alternative/ta5-calc-state";
+import { Ta5Calculator } from "@/components/turo-alternative/ta5-calculator";
+import { Ta5Effects } from "@/components/turo-alternative/ta5-effects";
+import { Ta5Pricing } from "@/components/turo-alternative/ta5-pricing";
+import "@/components/turo-alternative/turo-alternative-v5.css";
+import { campaignCardSmallPrint, isProductionHost, parseOfferNow } from "@/lib/campaign";
 import { fetchCampaignOffer } from "@/lib/campaign-offer-server";
 import { fetchCardSkipEnabled } from "@/lib/card-skip";
 import { fetchEnterpriseCard } from "@/lib/enterprise-card-server";
@@ -25,27 +20,39 @@ import { fetchSignupPlans } from "@/lib/plans-server";
 import { SIGNUP_PLANS } from "@/lib/plans";
 
 /**
- * /turo-alternative — Neema's brief, 7 Dec 2026.
+ * /turo-alternative, v5: Neema's page, handed over as one HTML file on 11 Dec 2026 and built here
+ * word for word. The handover's notes, and how each is kept:
  *
- * One page that turns a US Turo host looking for a way out into a Drive247 free trial: the landing
- * page of the "Turo alternative" ad group in the first Google Search campaign, and the organic page
- * for those searches. One goal, starting a trial: no demo link, no strategy call and no other way
- * off the page above the footer.
+ *  1. Manrope is the site's own (LandingTheme), not the CDN copy.
+ *  2. The announcement bar is the running campaign's (super admin, Promo codes → Campaigns), so it
+ *     goes by itself when the offer ends; the footer is the site's Footer. The header stays the
+ *     handover's: the logo and two buttons over the hero.
+ *  3. The logo is the site's white logo (/logo-dark.png).
+ *  4. The Google tag is site-wide (app/layout.tsx).
+ *  5. Every signup link carries data-cta and `src=turo-alt-<position>`; Ta5Effects adds the ad's
+ *     utm_*, gclid, gbraid, wbraid and fbclid.
+ *  6. Turo Sync links to the current Chrome Web Store listing.
+ *  7. Turo is plain text only: no logo, colours or screenshots.
+ *  8. Nothing asks hosts to move Turo guests off Turo.
+ *  9. Product visuals: real screens of the Northwind demo account (Ghulam, 11 Dec: "real mockups
+ *     from Northwind"), the portal's booking calendar and the live booking site, in
+ *     public/turo-alternative/.
+ * 10. The hero background is the main site's build; the hero comparison plays once on load; all
+ *     motion stops under prefers-reduced-motion (turo-alternative-v5.css, Ta5Effects).
+ * 11. The calculator sends "turo_alt_calculator_used" to PostHog once per visit.
+ * 12. Share image: public/og/turo-alternative.png (1200x630, Neema's image, 11 Dec 2026).
  *
- * Rules from the brief, kept here so nobody breaks them later:
- * - Turo is named in plain text only: no logo, colours, fonts or screenshots of its app.
- * - Fees are always "up to 30%", with "Turo fees: up to 30% per trip" on the same screen.
- * - Every example figure is labelled "Illustrative". No testimonials, no customer numbers.
- * - Product screens are the Northwind demo account only. No car photos.
- * - US spelling and dates. No badges, emojis or exclamation marks.
- * - "No card needed" is NOT added under the buttons until Neema confirms it (her open question).
- *
- * The copy below is the brief's, word for word.
+ * Prices, plan names and the offer are the live ones (the same the landing page shows), never
+ * typed here. "No card needed" shows only while card skip is on (lib/card-skip.ts).
  */
 
 const TITLE = "Turo Alternative for Hosts: Your Own Booking Site, 0% Commission | Drive247";
 const DESCRIPTION =
-  "Keep more of every trip. Your own branded booking site, payments to your own Stripe, Turo trips synced to one calendar. Try Drive247 free for 14 days.";
+  "The Turo alternative for car rental hosts. Your own booking site, your own renters, payments straight to your Stripe with 0% commission. Keep Turo running while you switch. 14-day free trial.";
+const SHARE_TITLE = "Same cars. Same trips. Keep what you earn.";
+const SHARE_DESCRIPTION =
+  "Your own booking site, your own renters, payments straight to your Stripe with 0% commission.";
+const SHARE_IMAGE = { url: "/og/turo-alternative.png", width: 1200, height: 630, alt: "Drive247: Same cars. Same trips. Keep what you earn." };
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
@@ -53,118 +60,78 @@ export const metadata: Metadata = {
   alternates: { canonical: "/turo-alternative" },
   robots: { index: true, follow: true },
   openGraph: {
-    title: TITLE,
-    description: DESCRIPTION,
+    type: "website",
     url: "/turo-alternative",
     siteName: "Drive247",
-    type: "website",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Drive247 — Direct Booking Platform" }],
+    title: SHARE_TITLE,
+    description: SHARE_DESCRIPTION,
+    images: [SHARE_IMAGE],
   },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/og.png"] },
+  twitter: { card: "summary_large_image", title: SHARE_TITLE, description: SHARE_DESCRIPTION, images: [SHARE_IMAGE.url] },
 };
 
-/** Under every button. "No card needed" waits for Neema's word (see above). */
-const TRIAL_NOTE = "14-day free trial. No setup fee. No contract.";
-
-/** The Turo help page the quality-rule figures come from. Check the figures on launch day. */
+/** The Turo help page the quality-rule figures come from. */
 const TURO_QUALITY_STANDARDS_URL = "https://help.turo.com/en_us/quality-standards-SJ10p9JEJl";
+/** Turo Sync on the Chrome Web Store (handover note 6: rename the listing to "Drive247 Turo Sync"). */
+const TURO_SYNC_CHROME_URL = "https://chromewebstore.google.com/detail/fookpplgkejjomgledninkhedjpajkci";
 
-/** The staircase: how a host moves from Turo to their own site, one step at a time. */
-const STAIRS = [
-  { title: "Keep Turo running", body: "Turo trips sync to your Drive247 calendar." },
-  { title: "Open your own site", body: "Your brand, your prices, paid to your own Stripe." },
-  { title: "Invite repeat renters", body: "Send your link. They book direct, with 0% commission." },
-  { title: "Grow direct at your pace", body: "Keep Turo for as long as it helps." },
-];
-
-/**
- * Turo and Drive247, point by point. Only what is true and in the brief: Turo named in plain text,
- * fees always "up to 30%" with the fine print in the same card, the quality-rule figures with
- * their source. Nothing here claims Turo lacks a tool it has.
- */
 const COMPARISON: {
   topic: string;
-  turo: { title: string; body: string; source?: string; fine?: string };
-  us: { title: string; body: string };
+  turo: { title: string; body: string; fine?: string; source?: string };
+  us: { title: string; body: string; fine?: string };
 }[] = [
   {
     topic: "Fees",
-    turo: {
-      title: "Up to 30% of every trip",
-      body: "Taken again every time the same renter comes back.",
-      fine: "Turo fees: up to 30% per trip.",
-    },
-    us: { title: "0% commission", body: "One monthly subscription, however many trips you run." },
+    turo: { title: "Up to 30% of every trip", body: "Taken again every time the same renter comes back.", fine: "Turo fees: up to 30% per trip." },
+    us: { title: "0% commission", body: "One monthly plan, however many trips you run.", fine: "Card processing by Stripe at its standard rate." },
   },
   {
-    topic: "Your renters",
-    turo: {
-      title: "The renter sits with the platform",
-      body: "On a marketplace the renter relationship belongs to the marketplace.",
-    },
-    us: {
-      title: "The renter is yours",
-      body: "The booking, the contact details and the repeat business are yours.",
-    },
+    topic: "Renters",
+    turo: { title: "The renter belongs to the platform", body: "On a marketplace, the renter relationship sits with the platform." },
+    us: { title: "The renter is yours", body: "The booking, the contact details and the repeat business stay with you." },
   },
   {
-    topic: "Your brand",
-    turo: {
-      title: "Your car next to every other host's",
-      body: "Renters compare you with every other car in the same search.",
-    },
+    topic: "Brand",
+    turo: { title: "Your car next to everyone else’s", body: "Renters compare you with every other car in the same search." },
     us: { title: "Your own booking site", body: "Your brand, on your own domain, with only your cars." },
   },
   {
     topic: "Payments",
-    turo: { title: "Renters pay Turo", body: "The money comes to you through the platform." },
+    turo: { title: "Renters pay Turo", body: "The money reaches you through the platform." },
     us: { title: "Paid straight to your Stripe", body: "Payments and deposits go to your own account." },
   },
   {
-    topic: "The rules",
+    topic: "Rules",
     turo: {
-      title: "Rules you don\u2019t control",
-      body: "From Jan 4, 2027 hosts need a 67.5% five-star rate, rising to 70% by Apr 26. Miss it and Turo says accounts can be removed.",
+      title: "Rules you don’t set",
+      body: "From Jan 4, 2027 hosts need a 67.5% five-star rate, rising to 70% by Apr 26, 2027. Miss it and Turo says accounts can be removed.",
       source: TURO_QUALITY_STANDARDS_URL,
     },
-    us: { title: "Your rules", body: "You set your own prices, deposits and rental terms." },
+    us: { title: "Your own terms", body: "You set your prices, deposits and rental terms." },
   },
 ];
 
-/** What you get: a drawing and one short line each. */
-const WHAT_YOU_GET: { art: FeatureArtName; text: string }[] = [
-  { art: "site", text: "Your own booking site" },
-  { art: "payouts", text: "Paid to your own Stripe" },
-  { art: "esign", text: "E-signed agreements" },
-  { art: "id", text: "License and selfie check" },
-  { art: "insurance", text: "Insurance through Bonzah" },
-  { art: "lockbox", text: "Lockbox handover" },
-  { art: "calendar", text: "One calendar with Turo" },
-  { art: "messages", text: "Chat, SMS and email" },
-  { art: "insights", text: "Insights for every car" },
-  { art: "trax", text: "Trax, your AI assistant" },
-];
-
-/** Turo Sync on the Chrome Web Store (published 2 Oct 2026; the portal links the same listing). */
-const TURO_SYNC_CHROME_URL =
-  "https://chromewebstore.google.com/detail/drive247-turo-bridge-poc/fookpplgkejjomgledninkhedjpajkci";
-
-const STEPS: { art: HowArtName; title: string; body: string; chrome?: boolean }[] = [
-  { art: "trial", title: "Start your free trial.", body: "Name your site and add your cars." },
+/** What every plan includes, in three groups (the plan cards' own lines, pricing-breakdown.tsx). */
+const INCLUDED: { group: string; items: { text: string; note?: string }[] }[] = [
   {
-    art: "sync",
-    title: "Add Turo Sync to Chrome.",
-    body: "Install the extension for Google Chrome, sign in with your Drive247 login and press Sync. Your Turo trips land in your calendar.",
-    chrome: true,
+    group: "Your site",
+    items: [
+      { text: "Booking site on your own domain" },
+      { text: "Payments to your own Stripe, 0% commission" },
+      { text: "Renter portal and records" },
+    ],
   },
   {
-    art: "link",
-    title: "Send your next renter your link.",
-    body: "They book on your own site. Every new account also gets an onboarding call with our team.",
+    group: "Your trips",
+    items: [{ text: "Rentals, fleet and calendar" }, { text: "ID checks and e-sign" }, { text: "Texts to renters", note: "Add-on" }],
+  },
+  {
+    group: "Your business",
+    items: [{ text: "Insights, finances and Trax" }, { text: "Unlimited staff logins" }, { text: "Unlimited bookings" }],
   },
 ];
 
-/** The brief's four questions, and six more answered from the brief's own facts. */
+/** The previous page's questions (Neema's brief, 7 Dec), which the handover keeps true. */
 const FAQ = [
   { q: "Do I have to stop using Turo?", a: "No. Turo Sync keeps Turo trips in the same calendar, so you can run both." },
   {
@@ -187,11 +154,7 @@ const FAQ = [
 const faqLd = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
-  mainEntity: FAQ.map((item) => ({
-    "@type": "Question",
-    name: item.q,
-    acceptedAnswer: { "@type": "Answer", text: item.a },
-  })),
+  mainEntity: FAQ.map((item) => ({ "@type": "Question", name: item.q, acceptedAnswer: { "@type": "Answer", text: item.a } })),
 };
 
 export default async function TuroAlternativePage({
@@ -205,302 +168,419 @@ export default async function TuroAlternativePage({
   const host = (await headers()).get("host");
   const testNow = isProductionHost(host) ? null : parseOfferNow(params.offer_now ?? params.bf_now);
 
-  const [{ offer }, catalogue, enterprise, cardSkip] = await Promise.all([
+  const [{ campaign, offer }, live, enterprise, cardSkip] = await Promise.all([
     fetchCampaignOffer(testNow),
     fetchSignupPlans(),
     fetchEnterpriseCard(),
     fetchCardSkipEnabled(),
   ]);
-  // The fee maths' month, priced with the live plans (components/turo-alternative/fleet-math.ts).
-  const math = fleetMath(catalogue.length > 0 ? catalogue : SIGNUP_PLANS);
+  const plans = live.length > 0 ? live : SIGNUP_PLANS;
+  const noCard = cardSkip ? " No card needed." : "";
+  // "New Year offer: 20% off your first 3 months." + "Ends 31 Dec": the last sentence stays on one
+  // line with the arrow, so a phone never leaves "Dec →" alone (as the landing page's bar does).
+  const bannerWords = campaign?.bannerText.trim().replace(/[.\s]+$/, "") ?? "";
+  const bannerCut = bannerWords.lastIndexOf(". ");
+  const bannerLead = bannerCut === -1 ? "" : bannerWords.slice(0, bannerCut + 1);
+  const bannerTail = bannerCut === -1 ? bannerWords : bannerWords.slice(bannerCut + 2);
 
   return (
     <LandingTheme>
       <JsonLd data={faqLd} />
+      <div className="ta5">
+        <a className="skip" href="#content">
+          Skip to content
+        </a>
 
-      <main id="main">
-        {/* 1. Hero (Ghulam, 8 Dec): the first view is the heading and a short description, from the top,
-            then Turo and Drive247 side by side as one full-width table, the Drive247 column in solid
-            indigo. The button sits under the description (Ghulam, 8 Dec). On a phone every row is its own card. */}
-        <section className="ta-hero" aria-labelledby="ta-title">
-          <div className="ta-wrap ta-hero-copy">
-            <h1 id="ta-title" className="ta-h1">
-              The Turo alternative for hosts who want <Accent>their own business.</Accent>
-            </h1>
-            <p className="ta-sub">
-              Your own booking site. Your own renters. Payments straight to your Stripe, with 0% commission. Keep
-              Turo running while you switch.
-            </p>
-            <TrialButton />
-            <p className="ta-note">{TRIAL_NOTE}</p>
+        {campaign && bannerTail && (
+          <div className="announce">
+            <a data-cta="announce" href={turoAltHref("announce")}>
+              {bannerLead && `${bannerLead} `}
+              <span style={{ whiteSpace: "nowrap" }}>{bannerTail} →</span>
+            </a>
           </div>
+        )}
 
-          <div className="ta-wrap ta-wrap-wide">
-            <div className="ta-vs" role="table" aria-label="Turo and Drive247, side by side">
-              <div className="ta-vs-head" role="row">
-                <span role="columnheader" className="is-topic">
-                  <span className="sr-only">What</span>
-                </span>
-                <span role="columnheader" className="is-turo">
-                  On Turo
-                </span>
-                <span role="columnheader" className="is-us">
-                  On Drive247
-                </span>
+        <Ta5CalcProvider>
+          <main id="main">
+            <div className="top">
+              <div className="chev" aria-hidden="true" />
+              <header className="hdr">
+                <div className="wrap">
+                  <a href="/" aria-label="Drive247 home">
+                    <Image src="/logo-dark.png" alt="Drive247" width={855} height={195} priority />
+                  </a>
+                  <nav aria-label="Main">
+                    <a className="btn line" href="/strategy-call">
+                      Book a demo
+                    </a>
+                    <a className="btn white" data-cta="header" href={turoAltHref("header")}>
+                      Start free trial
+                    </a>
+                  </nav>
+                </div>
+              </header>
+
+              <div className="hero" id="content" tabIndex={-1}>
+                <div className="wrap">
+                  <h1>
+                    Same cars. Same trips. <span>Keep what you earn.</span>
+                  </h1>
+                  <p className="sub">
+                    <span className="s">The Turo alternative for hosts.</span> Your own booking site, paid straight to your
+                    Stripe, with 0% commission.
+                  </p>
+                  <div className="ctas">
+                    <a className="btn white" data-cta="hero" href={turoAltHref("hero")}>
+                      Start your free trial
+                    </a>
+                    <a className="btn line" href="#calculator">
+                      Work out what you&rsquo;d keep
+                    </a>
+                  </div>
+                  <p className="terms">14-day free trial.{noCard} Keep Turo running while you switch.</p>
+
+                  <figure
+                    className="trip"
+                    id="trip"
+                    aria-label="Illustration: what you keep from the same trip on Turo and on your own Drive247 site"
+                  >
+                    <div className="trip-head">
+                      <p>
+                        <b>One trip, two ways</b>Illustrative: 4 days at $300 a day
+                      </p>
+                      <p className="total">
+                        The renter pays<b className="num">$1,200</b>
+                      </p>
+                    </div>
+                    <div className="row">
+                      <div className="who">
+                        On Turo<small>Marketplace fee</small>
+                      </div>
+                      <div className="barwrap">
+                        <div className="bar">
+                          <i className="keep" data-w="70" />
+                          <i className="cut" data-w="30" />
+                        </div>
+                        <div className="note">
+                          <span>You keep 70%</span>
+                          <span className="neg num">up to −$360</span>
+                        </div>
+                      </div>
+                      <div className="kept">
+                        <b className="num" data-from="1200" data-to="840">
+                          $840
+                        </b>
+                        <small>you keep</small>
+                      </div>
+                    </div>
+                    <div className="row us">
+                      <div className="who">
+                        On your own site<small>Drive247, 0% commission</small>
+                      </div>
+                      <div className="barwrap">
+                        <div className="bar">
+                          <i className="keep" data-w="97" />
+                          <i className="cut" data-w="3" />
+                        </div>
+                        <div className="note">
+                          <span>You keep 97%</span>
+                          <span className="neg num">−$36 card processing</span>
+                        </div>
+                      </div>
+                      <div className="kept">
+                        <b className="num" data-from="1200" data-to="1164">
+                          $1,164
+                        </b>
+                        <small>you keep</small>
+                      </div>
+                    </div>
+                    <div className="trip-foot">
+                      <strong>
+                        <em className="num">$324 more</em> from the same trip.
+                      </strong>
+                      <p className="small">
+                        Turo fees: up to 30% per trip. Card processing by Stripe, estimated at 3%. Your Drive247 plan is a
+                        flat monthly price, counted in the calculator below.
+                      </p>
+                    </div>
+                  </figure>
+                </div>
               </div>
-              {COMPARISON.map((row) => (
-                <div key={row.topic} className="ta-vs-row" role="row">
-                  <div role="rowheader" className="ta-vs-topic">
-                    {row.topic}
-                  </div>
-                  <div role="cell" className="ta-vs-cell is-turo">
-                    <span className="ta-vs-mark" aria-hidden>
-                      <X strokeWidth={2.4} />
-                    </span>
-                    <div>
-                      <p className="ta-vs-label" aria-hidden>
-                        On Turo
-                      </p>
-                      <p className="ta-vs-title">{row.turo.title}</p>
-                      <p className="ta-vs-body">
-                        {row.turo.body}
-                        {row.turo.source && (
-                          <>
-                            {" "}
-                            <a href={row.turo.source} target="_blank" rel="noopener noreferrer">
-                              Source
-                            </a>
-                          </>
-                        )}
-                      </p>
-                      {row.turo.fine && <p className="ta-vs-fine">{row.turo.fine}</p>}
+            </div>
+
+            {/* One calendar */}
+            <section className="cal-sec">
+              <div className="wrap">
+                <div className="split2 head">
+                  <h2 className="two">
+                    <span className="s">Keep Turo.</span> <span className="s">Add bookings of your own.</span>
+                  </h2>
+                  <p className="lead">
+                    Turo Sync brings your Turo trips into your Drive247 calendar, next to the bookings from your own site.
+                    Every car has one schedule, so nothing gets booked twice, and you can keep Turo for as long as it helps.
+                  </p>
+                </div>
+                <div className="frame shot">
+                  <Image
+                    src="/turo-alternative/northwind-cal.webp"
+                    alt="The booking calendar in the Drive247 portal, one row per car, from the Northwind demo account"
+                    width={1800}
+                    height={713}
+                    sizes="(max-width: 1208px) 100vw, 1160px"
+                  />
+                </div>
+                <p className="small cap">The Northwind demo account in the Drive247 portal.</p>
+                <p className="rulenote">
+                  <b>Turo guests stay on Turo.</b> Turo&rsquo;s terms don&rsquo;t allow hosts to take renters they met on Turo
+                  off the platform. Keep those trips on Turo, and use your own site for renters who find you directly.
+                </p>
+              </div>
+            </section>
+
+            {/* Your own site */}
+            <section className="site-sec">
+              <div className="wrap split">
+                <div>
+                  <div className="frame browser shot">
+                    <div className="bar2">
+                      <div className="dots">
+                        <i />
+                        <i />
+                        <i />
+                      </div>
+                      <div className="url">northwind.drive-247.com</div>
                     </div>
+                    <Image
+                      src="/turo-alternative/northwind-site.webp"
+                      alt="Northwind's own booking site, built on Drive247"
+                      width={1440}
+                      height={830}
+                      sizes="(max-width: 1040px) 100vw, 640px"
+                    />
                   </div>
-                  <div role="cell" className="ta-vs-cell is-us">
-                    <span className="ta-vs-mark" aria-hidden>
-                      <Check strokeWidth={2.8} />
-                    </span>
+                  <p className="small cap">Northwind&rsquo;s booking site, the Drive247 demo account. Live at northwind.drive-247.com.</p>
+                </div>
+                <div>
+                  <h2 className="two">
+                    <span className="s">Your name on the site.</span> <span className="s">Only your cars on it.</span>
+                  </h2>
+                  <p className="lead">
+                    On a marketplace, renters compare your car with every other one in the same search. On your own site they
+                    only see yours, and the booking and the renter&rsquo;s details stay with you.
+                  </p>
+                  <dl className="facts">
                     <div>
-                      <p className="ta-vs-label" aria-hidden>
-                        On Drive247
-                      </p>
-                      <p className="ta-vs-title">{row.us.title}</p>
-                      <p className="ta-vs-body">{row.us.body}</p>
+                      <dt>Domain</dt>
+                      <dd>Your own web address, logo and colors.</dd>
                     </div>
+                    <div>
+                      <dt>Payments</dt>
+                      <dd>Straight to your Stripe. Deposits held on the renter&rsquo;s card.</dd>
+                    </div>
+                    <div>
+                      <dt>Renter checks</dt>
+                      <dd>Trax checks each license against a selfie.</dd>
+                    </div>
+                    <div>
+                      <dt>Agreements</dt>
+                      <dd>E-signed before pickup.</dd>
+                    </div>
+                    <div>
+                      <dt>Handover</dt>
+                      <dd>Lockbox pickup, and on-trip insurance through Bonzah.</dd>
+                    </div>
+                  </dl>
+                  <a className="btn" data-cta="site" href={turoAltHref("site")}>
+                    Build your site free
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            {/* Calculator */}
+            <section className="dark-sec" id="calculator">
+              <div className="wrap">
+                <Ta5Calculator plans={plans} trialHref={turoAltHref("calculator")} />
+                <p className="calc-fine">
+                  Illustrative. Turo fees: up to 30% per trip; calculated at 30%. Card processing estimated at 3%
+                  (Stripe&rsquo;s standard US card rate is 2.9% + 30¢ per payment). Drive247 plan at its standard monthly
+                  price for your fleet size.
+                </p>
+              </div>
+            </section>
+
+            {/* Comparison */}
+            <section>
+              <div className="wrap">
+                <div className="head">
+                  <h2>Turo and your own site, row by row.</h2>
+                </div>
+                <table className="ctable">
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        <span className="skip">Topic</span>
+                      </th>
+                      <th scope="col">On Turo</th>
+                      <th scope="col" className="us">
+                        On your Drive247 site
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {COMPARISON.map((row) => (
+                      <tr key={row.topic}>
+                        <th scope="row">{row.topic}</th>
+                        <td className="them" data-col="On Turo">
+                          <b>{row.turo.title}</b>
+                          <p>{row.turo.body}</p>
+                          {row.turo.fine && <small>{row.turo.fine}</small>}
+                          {row.turo.source && (
+                            <small>
+                              <a href={row.turo.source} target="_blank" rel="noopener nofollow">
+                                Source: Turo quality standards
+                              </a>
+                            </small>
+                          )}
+                        </td>
+                        <td className="us" data-col="On your Drive247 site">
+                          <b>{row.us.title}</b>
+                          <p>{row.us.body}</p>
+                          {row.us.fine && <small>{row.us.fine}</small>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* Switching */}
+            <section className="steps-sec">
+              <div className="wrap">
+                <div className="head">
+                  <h2>Set up in a week, without stopping Turo.</h2>
+                </div>
+                <ol className="steps">
+                  <li>
+                    <h3>Start your free trial</h3>
+                    <p>Name your site and add your cars.{noCard}</p>
+                    <a className="link" data-cta="steps" href={turoAltHref("steps")}>
+                      Start free trial
+                    </a>
+                  </li>
+                  <li>
+                    <h3>Add Turo Sync</h3>
+                    <p>Install the Chrome extension and press Sync. Your Turo trips land in your calendar.</p>
+                    <a className="link" href={TURO_SYNC_CHROME_URL} target="_blank" rel="noopener">
+                      Get it from the Chrome Web Store
+                    </a>
+                  </li>
+                  <li>
+                    <h3>Have your onboarding call</h3>
+                    <p>Our team sets up your site, payments and agreements with you. Free on every plan.</p>
+                  </li>
+                  <li>
+                    <h3>Share your link</h3>
+                    <p>Put your booking link on Google, your social pages and with local partners.</p>
+                  </li>
+                </ol>
+              </div>
+            </section>
+
+            {/* Pricing */}
+            <section className="price-sec" id="pricing">
+              <div className="wrap">
+                <div className="head">
+                  <h2>One monthly price, sized to your fleet.</h2>
+                  <p className="lead">0% commission on every booking. No setup fee and no contract.</p>
+                  {campaign && (
+                    <p className="offer">
+                      {campaign.headline.replace(/[.\s]+$/, "")}. {campaignCardSmallPrint(campaign.endsAt)}
+                    </p>
+                  )}
+                </div>
+                <Ta5Pricing plans={plans} enterprise={enterprise} offer={offer} />
+                <div className="incl">
+                  <h3>Every plan includes</h3>
+                  <div className="incl-grid">
+                    {INCLUDED.map((col) => (
+                      <div key={col.group}>
+                        <h4>{col.group}</h4>
+                        <ul>
+                          {col.items.map((item) => (
+                            <li key={item.text}>
+                              {item.text}
+                              {item.note && <em>{item.note}</em>}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 2. The fee maths (Ghulam, 8 Dec: the proper profit math). Five cars for one month with every
-            cost on both sides: the marketplace fee, card processing and the Drive247 plan, whose price
-            comes from the live plans (fleet-math.ts). Labelled illustrative, fine print beside it. */}
-        <section className="ta-sec ta-fees" aria-labelledby="ta-fees">
-          <div className="ta-wrap ta-wrap-wide">
-            <SectionHeading
-              id="ta-fees"
-              titleClassName="ta-fees-title"
-              subClassName="ta-fees-sub"
-              title={
-                <>
-                  <Accent>Up to 30%</Accent> of every trip goes to the marketplace.
-                </>
-              }
-              sub={`${math.cars} cars, each rented ${math.days} days a month at ${usd(math.rate)} a day. Every cost counted on both sides.`}
-            />
-
-            {/* One card, one screen (Ghulam, 8 Dec): the year's difference and the monthly math on the
-                left, the two columns on the right. Stacks on a phone. */}
-            <div className="ta-profit">
-              <div className="ta-profit-text">
-                <p className="ta-profit-title">Money you keep in a year</p>
-                <p className="ta-profit-num">+{usd(math.moreAYear)}</p>
-                <p className="ta-profit-cap">more a year with Drive247. That&rsquo;s another car.</p>
-                <dl className="ta-month">
-                  <div className="is-mk">
-                    <dt>On a marketplace, each month</dt>
-                    <dd>
-                      <span>
-                        {usd(math.bookings)} {usd(-math.marketplaceFee)} fee
-                      </span>
-                      <b>{usd(math.marketplaceKeeps)}</b>
-                    </dd>
-                  </div>
-                  <div className="is-us">
-                    <dt>With Drive247, each month</dt>
-                    <dd>
-                      <span>
-                        {usd(math.bookings)} {usd(-math.card)} card {usd(-math.plan)} plan
-                      </span>
-                      <b>{usd(math.ownKeeps)}</b>
-                    </dd>
-                  </div>
-                </dl>
+                <p className="small price-fine">
+                  Prices in US dollars a month, after the 14-day free trial. Card processing is charged by Stripe at its
+                  standard rate.
+                </p>
               </div>
-              <KeptColumns
-                bookings={math.bookings * 12}
-                marketplaceKeeps={math.marketplaceKeeps * 12}
-                marketplaceFee={math.marketplaceFee * 12}
-                ownKeeps={math.ownKeeps * 12}
-                ownCosts={(math.card + math.plan) * 12}
-              />
-            </div>
-            <p className="ta-fine">
-              Illustrative: {math.cars} cars, each rented {math.days} days a month at {usd(math.rate)} a day. Turo fees:
-              up to 30% per trip. Card processing estimated at 3% (Stripe&rsquo;s standard US card rate is 2.9% + 30¢
-              per payment). Drive247 plan at its standard monthly price.
-            </p>
-          </div>
-        </section>
+            </section>
 
-        {/* 3. Keep Turo running */}
-        <section className="ta-sec" aria-labelledby="ta-keep">
-          <div className="ta-wrap">
-            <SectionHeading
-              id="ta-keep"
-              title={
-                <>
-                  You don&rsquo;t have to leave Turo <Accent>on day one.</Accent>
-                </>
-              }
-              sub="Run Turo and your own site side by side, and move your renters over one step at a time. Turo Sync keeps both in one calendar, so a car is never booked twice."
-            />
-            <ol className="ta-stairs">
-              {STAIRS.map((stair, i) => (
-                <li key={stair.title} className="ta-stair">
-                  <div className="ta-stair-text">
-                    <h3>{stair.title}</h3>
-                    <p>{stair.body}</p>
-                  </div>
-                  <span className="ta-stair-block" aria-hidden>
-                    {i + 1}
-                  </span>
-                </li>
-              ))}
-            </ol>
-            <p className="ta-fine">Turo Sync is a Chrome extension.</p>
-          </div>
-        </section>
+            {/* FAQ */}
+            <section>
+              <div className="wrap faq-grid">
+                <div className="aside">
+                  <h2>Questions from Turo hosts.</h2>
+                  <p>Drive247 is not affiliated with Turo.</p>
+                </div>
+                <div>
+                  {FAQ.map((item) => (
+                    <details key={item.q}>
+                      <summary>{item.q}</summary>
+                      <p>{item.a}</p>
+                    </details>
+                  ))}
+                </div>
+              </div>
+            </section>
 
-        {/* 5. What you get */}
-        <section className="ta-sec ta-get-sec" aria-labelledby="ta-get">
-          <div className="ta-wrap">
-            <SectionHeading
-              id="ta-get"
-              title={
-                <>
-                  What <Accent>you get</Accent>
-                </>
-              }
-              sub="Everything you need to run trips on your own site, from the first booking to the key handover. One login, one calendar, and the money goes straight to you."
-            />
-            <ul className="ta-gets">
-              {WHAT_YOU_GET.map(({ art, text }) => (
-                <li key={text} className="ta-get">
-                  <div className="ta-get-art">
-                    <FeatureArt name={art} />
+            {/* Final */}
+            <section className="final">
+              <div className="chev" aria-hidden="true" />
+              <div className="wrap">
+                <h2>
+                  <span className="s">Turo takes up to 30% of every trip.</span> <span className="s">Drive247 takes 0%.</span>
+                </h2>
+                <div className="side">
+                  <p>Your cars. Your site. Your renters.</p>
+                  <div className="ctas">
+                    <a className="btn white" data-cta="final" href={turoAltHref("final")}>
+                      Start your free trial
+                    </a>
+                    <a className="btn line" href="/strategy-call">
+                      Book a demo
+                    </a>
                   </div>
-                  <p>{text}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+                  <p className="small">14-day free trial.{noCard} Turo fees: up to 30% per trip.</p>
+                </div>
+              </div>
+            </section>
+          </main>
+        </Ta5CalcProvider>
 
-        {/* 6. How switching works */}
-        <section className="ta-sec ta-how-sec" aria-labelledby="ta-how">
-          <div className="ta-wrap">
-            <SectionHeading
-              id="ta-how"
-              title={
-                <>
-                  How <Accent>switching</Accent> works
-                </>
-              }
-            />
-            <ol className="ta-how">
-              {STEPS.map((step, i) => (
-                <li key={step.title} className="ta-how-card">
-                  <div className="ta-how-art">
-                    <span className="ta-how-num" aria-hidden>
-                      {i + 1}
-                    </span>
-                    <HowArt name={step.art} />
-                  </div>
-                  <div className="ta-how-body">
-                    <h3>{step.title}</h3>
-                    <p>{step.body}</p>
-                    {step.chrome && (
-                      <a className="ta-chrome" href={TURO_SYNC_CHROME_URL} target="_blank" rel="noopener noreferrer">
-                        <ChromeLogo className="ta-chrome-logo" />
-                        Get it on the Chrome Web Store
-                        <ArrowUpRight aria-hidden className="ta-chrome-go" />
-                      </a>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <TrialButton />
-          </div>
-        </section>
-
-        {/* 7. Pricing: the landing page's plan cards, from the same live catalogue and offer */}
-        <div className="ta-pricing-head bg-muted/50">
-          <div className="ta-wrap">
-            <SectionHeading
-              title={
-                <>
-                  Simple pricing, <Accent>sized to your fleet</Accent>
-                </>
-              }
-            />
-          </div>
+        <div className="mbar" id="mbar">
+          <p>
+            <b>14-day free trial</b>
+            {cardSkip ? "No card needed. 0% commission." : "0% commission."}
+          </p>
+          <a className="btn" data-cta="sticky" href={turoAltHref("sticky")}>
+            Start free trial
+          </a>
         </div>
-        <TuroPricing plans={catalogue} offer={offer} enterprise={enterprise} cardSkip={cardSkip} />
+      </div>
 
-        {/* 8. FAQ */}
-        <section className="ta-sec ta-faq-sec" aria-labelledby="ta-faq">
-          <div className="ta-wrap">
-            <SectionHeading id="ta-faq" title="FAQ" />
-            <div className="ta-faq">
-              {FAQ.map((item, i) => (
-                <details key={item.q} className="ta-faq-item" open={i === 0}>
-                  <summary>
-                    {item.q}
-                    <span className="ta-faq-icon" aria-hidden>
-                      <Plus strokeWidth={2.2} />
-                    </span>
-                  </summary>
-                  <p>{item.a}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 9. The closing strip, edge to edge (Ghulam, 8 Dec). The fee figure keeps its fine print beside it. */}
-        <section className="ta-strip" aria-labelledby="ta-strip">
-          <div className="ta-wrap ta-wrap-wide ta-strip-in">
-            <div className="ta-strip-copy">
-              <h2 id="ta-strip">
-                Turo takes up to 30% of every trip. <span>Drive247 takes 0%.</span>
-              </h2>
-              <p>Your cars. Your site. Your renters.</p>
-              <p className="ta-strip-fine">Turo fees: up to 30% per trip.</p>
-            </div>
-            <div className="ta-strip-cta">
-              <TrialButton />
-              <p className="ta-note">{TRIAL_NOTE}</p>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <Footer note="Drive247 is not affiliated with Turo." trialHref={TURO_ALT_SIGNUP_HREF} />
-      <CarryAdParams />
+      <Footer note="Drive247 is not affiliated with Turo." trialHref={turoAltHref("footer")} />
+      <Ta5Effects />
     </LandingTheme>
   );
 }

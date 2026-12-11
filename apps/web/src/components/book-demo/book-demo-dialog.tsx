@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Dialog, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog";
 import { MOTION_CONTENT } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
+import { setBookDemoOpen } from "@/lib/book-demo-open";
 import { BookDemoFlow } from "./book-demo-flow";
 import "./book-demo.css";
 
@@ -29,7 +30,13 @@ export function openBookDemo() {
 }
 
 export function BookDemoDialog() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  // The signup reads this synchronously (lib/book-demo-open.ts), so it changes
+  // with the dialog, not an effect later.
+  const setOpen = useCallback((next: boolean) => {
+    setBookDemoOpen(next);
+    setOpenState(next);
+  }, []);
 
   useEffect(() => {
     const show = () => setOpen(true);
@@ -59,7 +66,7 @@ export function BookDemoDialog() {
       document.removeEventListener("click", onClick, true);
       window.removeEventListener(OPEN_EVENT, show);
     };
-  }, []);
+  }, [setOpen]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

@@ -54,6 +54,12 @@ export type SignupEvent =
   | "signup_trial_started"
   // feat-021: "Skip for now, I'll add it later" on the card step.
   | "signup_card_skipped"
+  // Card step, Neema 11 Dec: "Skip for now" moved above the card fields on phones; these four show
+  // its effect. Viewed once per visit to the step, then exactly one of added / skipped / left.
+  | "card_step_viewed"
+  | "card_step_card_added"
+  | "card_step_skipped"
+  | "card_step_left"
   // The card step's one-time "Not ready just yet?" offer.
   | "exit_offer_shown"
   | "exit_offer_accepted"
@@ -88,9 +94,16 @@ function posthog(): PostHog | null {
   return ph && typeof ph.capture === "function" ? ph : null;
 }
 
-export function captureSignup(event: SignupEvent, properties?: Record<string, unknown>): void {
+export function captureSignup(
+  event: SignupEvent,
+  properties?: Record<string, unknown>,
+  /** `{ transport: "sendBeacon" }` for an event sent as the page goes away. */
+  options?: Record<string, unknown>,
+): void {
   try {
-    posthog()?.capture(event, properties);
+    const ph = posthog() as (PostHog & { capture: (e: string, p?: Record<string, unknown>, o?: Record<string, unknown>) => void }) | null;
+    if (options) ph?.capture(event, properties, options);
+    else ph?.capture(event, properties);
   } catch {
     /* analytics never gets in the way */
   }
