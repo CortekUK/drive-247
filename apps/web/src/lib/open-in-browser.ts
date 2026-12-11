@@ -78,6 +78,16 @@ export function externalBrowserLink(link: string, platform: PhonePlatform): stri
 }
 
 /**
+ * The link that asks the phone to open `link` in Chrome, for Google Pay (Ghulam, 11 Dec 2026):
+ * Chrome's own scheme on an iPhone, the Chrome intent on Android.
+ */
+export function chromeLink(link: string, platform: PhonePlatform): string {
+  const url = new URL(link);
+  if (platform === "ios") return `${url.protocol === "https:" ? "googlechromes" : "googlechrome"}://${url.host}${url.pathname}${url.search}`;
+  return externalBrowserLink(link, platform);
+}
+
+/**
  * Put `link` in the address bar without loading it, so the app's own "Open in
  * external browser" menu opens the signup, not the bare home page.
  */
