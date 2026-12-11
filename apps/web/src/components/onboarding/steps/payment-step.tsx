@@ -26,7 +26,7 @@ import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
 import { Check, ChevronDown, ChevronRight, CreditCard, Loader2, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { captureSignup } from "@/lib/analytics";
+import { captureSignup, type SignupEvent } from "@/lib/analytics";
 import { useTheme } from "next-themes";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -289,6 +289,97 @@ function firstPaymentLabel(trialEndsAt: string | null, trialDays: number): strin
   return when ? formatFirstPayment(when) : null;
 }
 
+/**
+ * PostHog for the card step (Neema, 11 Dec): `card_step_viewed` once when the step opens, then one
+ * outcome: `card_step_card_added`, `card_step_skipped`, or `card_step_left` (reason `page_closed`
+ * when the tab closes or navigates away, `left_step` when the step is left another way: closed,
+ * Back). Every event carries how long the visitor was on the step and phone or desktop; the
+ * outcomes also carry `skip_offered` (the switch loads after the step opens, so `viewed` cannot
+ * know it yet). The existing `signup_step_viewed` / `signup_card_skipped` / `signup_trial_started`
+ * stay as they are.
+ *
+ * The visit lives outside the component: React mounts a step twice in development, and an
+ * unmount followed at once by a mount is the same visit, not "left" then "viewed" again.
+ */
+let cardVisit: { startedAt: number; outcome: "added" | "skipped" | "left" | null } | null = null;
+let cardVisitLeaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+function useCardStepTracking({
+  planId,
+  canSkip,
+  onPaid,
+  onSkip,
+}: {
+  planId: string;
+  canSkip: boolean;
+  onPaid(): void;
+  onSkip?: () => void;
+}) {
+  const planRef = React.useRef(planId);
+  const canSkipRef = React.useRef(canSkip);
+  React.useEffect(() => {
+    planRef.current = planId;
+    canSkipRef.current = canSkip;
+  }, [planId, canSkip]);
+
+  const props = React.useCallback((outcome: boolean) => {
+    const visit = cardVisit;
+    return {
+      step: 5,
+      step_name: "card",
+      plan: planRef.current,
+      device:
+        typeof window !== "undefined" && window.matchMedia?.("(max-width: 640px)").matches ? "phone" : "desktop",
+      skip_position: "top",
+      ...(outcome ? { skip_offered: canSkipRef.current } : {}),
+      seconds_on_step: visit ? Math.round((Date.now() - visit.startedAt) / 1000) : 0,
+    };
+  }, []);
+
+  const finish = React.useCallback(
+    (outcome: "added" | "skipped" | "left", event: SignupEvent, extra?: Record<string, unknown>, beacon = false) => {
+      if (!cardVisit || cardVisit.outcome) return;
+      const properties = { ...props(true), ...extra };
+      cardVisit.outcome = outcome;
+      captureSignup(event, properties, beacon ? { transport: "sendBeacon" } : undefined);
+    },
+    [props],
+  );
+
+  React.useEffect(() => {
+    if (cardVisitLeaveTimer) {
+      // Unmounted and mounted again straight away: still the same visit.
+      clearTimeout(cardVisitLeaveTimer);
+      cardVisitLeaveTimer = null;
+    } else {
+      cardVisit = { startedAt: Date.now(), outcome: null };
+      captureSignup("card_step_viewed", props(false));
+    }
+    const onPageHide = () => finish("left", "card_step_left", { reason: "page_closed" }, true);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      cardVisitLeaveTimer = setTimeout(() => {
+        cardVisitLeaveTimer = null;
+        finish("left", "card_step_left", { reason: "left_step" });
+        cardVisit = null;
+      }, 0);
+    };
+  }, [finish, props]);
+
+  const handlePaid = React.useCallback(() => {
+    finish("added", "card_step_card_added");
+    onPaid();
+  }, [finish, onPaid]);
+
+  const handleSkip = React.useCallback(() => {
+    finish("skipped", "card_step_skipped");
+    onSkip?.();
+  }, [finish, onSkip]);
+
+  return { handlePaid, handleSkip };
+}
+
 export function PaymentStep({
   plan,
   clientSecret,
@@ -336,6 +427,7 @@ export function PaymentStep({
   const trialEndDate = isTrial ? resolveTrialEnd(trialEndsAt, trialDays) : null;
   // feat-021: "Skip for now" only on a free trial, only while the switch is on.
   const canSkip = isTrial && typeof onSkip === "function";
+  const { handlePaid, handleSkip } = useCardStepTracking({ planId: plan.id, canSkip, onPaid, onSkip });
   const trialDiscountCents = promo
     ? (bill?.discountedBillCents ?? discountedCents(plan.amountCents, promo))
     : null;
@@ -615,12 +707,31 @@ export function PaymentStep({
         )}
       </div>
 
+      {/* Neema, 11 Dec: about half of signups stopped here, and on a phone "Skip for now" sat below
+          the screen. It is now right under the heading, above the card fields, as a full-width
+          outline button: visible without scrolling, and still the second choice next to the
+          filled "Start my free trial" button, which stays the main path. On phones the step's
+          gaps are tighter (max-sm) so that main button also stays on the first screen. */}
+      {canSkip && (
+        <div className="signup-rise signup-rise-3 mt-5 max-sm:mt-3">
+          <button
+            type="button"
+            onClick={handleSkip}
+            disabled={busy || skipping}
+            className="flex h-11 w-full items-center justify-center rounded-full border border-indigo-600/40 max-sm:h-10 bg-transparent px-6 text-[15px] font-medium text-indigo-700 transition-colors duration-200 ease-out hover:border-indigo-600 hover:bg-indigo-600/[0.05] focus-visible:ring-[3px] focus-visible:ring-indigo-500/30 focus-visible:outline-none active:translate-y-px disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none dark:border-indigo-400/50 dark:text-indigo-300 dark:hover:bg-indigo-400/10"
+            data-testid="skip-card"
+          >
+            {skipping ? "Opening your portal…" : "Skip for now, add a card later"}
+          </button>
+        </div>
+      )}
+
       {/* "Pay with Apple Pay in Safari" inside the Facebook / Instagram app. */}
       {topSlot ? <div className="mt-5">{topSlot}</div> : null}
 
-      <div className="signup-rise signup-rise-4 mt-6">
+      <div className="signup-rise signup-rise-4 mt-6 max-sm:mt-3">
         {/* One plan line in place of the three plans (brief item 2). */}
-        <div className="flex items-start justify-between gap-4 rounded-2xl border border-foreground/10 bg-white/70 px-4 py-3.5 dark:border-white/10 dark:bg-white/[0.03]" data-testid="plan-line">
+        <div className="flex items-start justify-between gap-4 rounded-2xl border border-foreground/10 bg-white/70 px-4 py-3.5 dark:border-white/10 dark:bg-white/[0.03] max-sm:py-2.5" data-testid="plan-line">
           <div className="min-w-0">
             <p className="text-[17px] font-semibold">{plan.name}</p>
             <p className="text-xs text-muted-foreground">{plan.fleetBand}</p>
@@ -663,7 +774,7 @@ export function PaymentStep({
           </p>
         )}
 
-        <div className="mt-5">
+        <div className="mt-5 max-sm:mt-3">
           {isConfigError || isUnexplainedGap ? (
             <ConfigurationErrorPanel />
           ) : stripeJs === "failed" ? (
@@ -676,7 +787,7 @@ export function PaymentStep({
             <Elements key={clientSecret} stripe={stripePromise} options={elementsOptions ?? { clientSecret }}>
               <PaymentForm
                 busy={busy}
-                onPaid={onPaid}
+                onPaid={handlePaid}
                 onError={onError}
                 intentType={intentType}
                 clientSecret={clientSecret}
@@ -688,7 +799,7 @@ export function PaymentStep({
         </div>
 
         {!(isConfigError || isUnexplainedGap) && (
-          <div className="mt-6">
+          <div className="mt-6 max-sm:mt-3">
             <ColumnButton form="signup-payment-form" busy={busy} disabled={!clientSecret}>
               {busy ? (
                 !clientSecret ? "Getting ready…" : isTrial ? "Saving your card…" : "Processing payment…"
@@ -713,18 +824,6 @@ export function PaymentStep({
                   : ""}
                 Cancel any time before then. We&apos;ll remind you 3 days before.
               </p>
-            )}
-
-            {canSkip && (
-              <button
-                type="button"
-                onClick={onSkip}
-                disabled={busy || skipping}
-                className="mx-auto mt-3 block text-sm font-medium text-indigo-600 underline-offset-4 hover:underline disabled:opacity-60 dark:text-indigo-400"
-                data-testid="skip-card"
-              >
-                {skipping ? "Opening your portal…" : "Skip for now, add a card later"}
-              </button>
             )}
 
             <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
