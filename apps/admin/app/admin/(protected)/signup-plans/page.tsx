@@ -874,7 +874,7 @@ export default function SignupPlansPage() {
                 <p className="text-xs text-destructive">{newRangeError}</p>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  {newMinOk && newMaxOk ? `Shown as “${newBand}”. ` : ''}The last number is the plan's max vehicles (not enforced yet).
+                  {newMinOk && newMaxOk ? `Shown as “${newBand}”. ` : ''}The last number is the plan's max vehicles: a company on this plan can't add more cars than that.
                 </p>
               )}
             </div>

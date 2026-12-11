@@ -84,9 +84,6 @@ interface Vehicle {
   make: string | null;
   model: string | null;
   colour: string | null;
-  acquisition_type: string | null;
-  purchase_price: number | null;
-  acquisition_date: string | null;
   status: string | null;
   created_at: string | null;
   // Rental rates from portal (note: API uses _rent not _rate)
