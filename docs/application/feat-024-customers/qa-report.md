@@ -162,7 +162,12 @@ Not fixed in this pull request, and why: `left-for-later.md`.
 #### R15. A failed ID check saves no licence number
 - **Do:** as a renter, run the ID check with a real licence and a different person's selfie, typing licence details.
 - **You should see:** the check fails, and the customer record has no licence number or birth date from it.
-- **Seen:** not run. Needs a real licence and someone else's selfie.
+- **Seen:** 12 Dec, tried on staging; **can't be proven there yet**.
+  - The renter's Verify page uses Didit, which needs a phone camera and won't take uploaded pictures.
+  - The booking-flow check (`process-ai-verification`, where R15 was fixed) was run end to end with a specimen licence marked TEST ONLY and a different selfie. It came back **rejected**, and the customer still has no licence number and no birth date. But the licence reader read nothing: staging's OpenAI key is refused (401), so there was no number that could have leaked.
+  - Needs: a working OpenAI key on staging, then this item again.
+  - **Found while testing:** the Didit path (`_shared/verification/store.ts`) copies the licence number and birth date when a check ends **needs review**, not only when it passes. Only a failed check is kept out. For a renter, that means details from an unproven check still reach the record. Ask Ghulam whether needs-review should be treated like failed here.
+  - **Found while testing:** when the reader fails, the check is rejected but the customer stays "pending".
 - [ ] Checked
 
 ### Security (on staging, after the migrations)
@@ -188,7 +193,12 @@ Not fixed in this pull request, and why: `left-for-later.md`.
 #### M1. What a customer owes, redone on a calculator
 - **Do:** take three rows of spec 04's Worked examples, including the pay-as-you-go one and a refund. Work each out; compare with the customer's Money tab and the renter's Finances page.
 - **You should see:** your number, the staff screen and the renter's screen agree.
-- **Seen:** not yet done by hand.
+- **Seen:** 12 Dec, row 3 redone from Hector Vasquez's real records on staging:
+  - Owed: $45.00 + $3.60 + $2.25 = **$50.85**. The staff Money tab and the renter's Finances page both show $50.85.
+  - Received: $644.10 + $455.36 + $203.40 + $203.40 = $1,506.26, less the $218.57 refund = **$1,287.69**. The Money tab shows $1,287.69.
+  - The screen figures were read on ray2, which uses this same database.
+  - All 8 rows of the table pass in Vitest (18 tests, `04-what-a-customer-owes.test.ts`).
+  - The spec's row 3 lists the charges as 2085 + 3000; Hector's real charges are 4500 + 360 + 225. The total (5085) is the same. Row 3's breakdown should be corrected.
 - [ ] Checked
 
 #### M2. A walk through the whole feature
