@@ -24,7 +24,7 @@ import * as React from "react";
 import { Elements, ExpressCheckoutElement, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, CreditCard, Info, Loader2, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CreditCard, Loader2, ShieldCheck, Tag, TriangleAlert } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { captureSignup, type SignupEvent } from "@/lib/analytics";
 import { useTheme } from "next-themes";
@@ -405,6 +405,8 @@ export function PaymentStep({
   onChangePlan,
   footSlot = null,
   walletSlot = null,
+  cardOpen: cardOpenProp,
+  onCardOpenChange,
   onSkip,
   skipping = false,
   planPickerOpen,
@@ -414,7 +416,9 @@ export function PaymentStep({
   // Ghulam, 11 Dec 2026, inside the Facebook / Instagram app: a choice first (Pay with card, Apple
   // Pay, Google Pay, Skip), then the card form alone. Elsewhere the step is one screen as before.
   const choice = walletSlot != null;
-  const [cardOpen, setCardOpen] = React.useState(false);
+  const [localCardOpen, setLocalCardOpen] = React.useState(false);
+  const cardOpen = cardOpenProp ?? localCardOpen;
+  const setCardOpen = (open: boolean) => (onCardOpenChange ? onCardOpenChange(open) : setLocalCardOpen(open));
   const showChoice = choice && !cardOpen;
   // Plans you can switch to: the live catalogue, with the current plan in it.
   const switchable = plans.length > 1 && onChangePlan ? plans : [];
@@ -696,10 +700,12 @@ export function PaymentStep({
       <div className="signup-rise signup-rise-3">
         <ScreenHead
           title={ownerName.trim() ? `Last step, ${ownerName.trim().split(/\s+/)[0]}` : "Last step"}
+          audience={!choice}
         />
         {isTrial && !(choice && cardOpen) && (
           <p className="mt-2 flex flex-wrap items-center justify-center gap-2 text-[15px] font-medium text-indigo-600 dark:text-indigo-400" data-testid="trial-subline">
-            {trialDays}{" "}days free. $0 today.
+            {/* In the app, one short line (12 Dec review); the date and amount are on the card screen. */}
+            {choice ? <>{trialDays}{" "}days free. Cancel anytime.</> : <>{trialDays}{" "}days free. $0 today.</>}
             {mode === "test" && (
               <Badge variant="outline" className="text-[10px] tracking-wide text-muted-foreground">
                 TEST MODE
@@ -732,58 +738,65 @@ export function PaymentStep({
       )}
 
       <div className="signup-rise signup-rise-4 mt-6 max-sm:mt-3">
-        {showChoice && isTrial && (
-          <p className="-mt-2 mb-4 text-center text-xs leading-relaxed text-muted-foreground" data-testid="trial-reassurance">
-            <TrialReassurance firstPaymentShort={firstPaymentShort} cents={firstChargeCents} />
-          </p>
-        )}
-        {choice && cardOpen && (
-          <button
-            type="button"
-            onClick={() => setCardOpen(false)}
-            disabled={busy}
-            className="-mt-2 mb-3 inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:underline disabled:opacity-50 dark:text-indigo-400"
-            data-testid="back-to-choice"
-          >
-            <ChevronLeft className="size-4" aria-hidden /> Other ways to pay
-          </button>
+        {/* In the app: the plan as plain lines, no box, no big price (12 Dec review). */}
+        {showChoice && (
+          <PlanSummary
+            name={plan.name}
+            fleetBand={plan.fleetBand}
+            priceCents={promo && trialDiscountCents !== null ? trialDiscountCents : plan.amountCents}
+            wasCents={promo && trialDiscountCents !== null ? plan.amountCents : null}
+            months={promo && trialDiscountCents !== null ? offerMonthsText(promo, plan.amountCents).replace(/^\s*for\s*/, "for ").replace(/,.*$/, "") : null}
+            promoCode={promo && trialDiscountCents !== null ? promo.displayCode.toUpperCase() : null}
+            onChange={switchable.length > 0 ? () => setPlanOpen(true) : undefined}
+            busy={busy}
+          />
         )}
         {/* One plan line in place of the three plans (brief item 2). */}
-        <div hidden={choice && cardOpen} className="flex items-start justify-between gap-4 rounded-2xl border border-foreground/10 bg-white/70 px-4 py-3.5 dark:border-white/10 dark:bg-white/[0.03] max-sm:py-2.5" data-testid="plan-line">
-          <div className="min-w-0">
-            <p className="text-[17px] font-semibold">{plan.name}</p>
-            <p className="text-xs text-muted-foreground">{plan.fleetBand}</p>
+        {/* Three rows on one grid so each pair lines up (11 Dec review): name and price, fleet band
+            and offer length, then the code and Change. The code never wraps. */}
+        <div
+          hidden={choice}
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 rounded-2xl border border-foreground/10 bg-white/70 px-4 py-3.5 dark:border-white/10 dark:bg-white/[0.03] max-sm:py-3"
+          data-testid="plan-line"
+        >
+          <p className="text-[17px] font-semibold">{plan.name}</p>
+          <p className="text-right text-[17px] font-semibold whitespace-nowrap tabular-nums">
             {promo && trialDiscountCents !== null && (
-              <span className="mt-1.5 inline-block rounded-full bg-indigo-600/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300" data-testid="promo-tag">
-                {promo.displayCode.toUpperCase()} APPLIED
+              <span className="mr-1.5 text-sm font-normal text-muted-foreground line-through">
+                <span className="sr-only">Was </span>{formatCents(plan.amountCents)}
               </span>
             )}
-          </div>
-          <div className="shrink-0 text-right">
-            <p className="text-[17px] font-semibold tabular-nums">
-              {promo && trialDiscountCents !== null && (
-                <span className="mr-1.5 text-sm font-normal text-muted-foreground line-through">
-                  <span className="sr-only">Was </span>{formatCents(plan.amountCents)}
+            {formatCents(promo && trialDiscountCents !== null ? trialDiscountCents : plan.amountCents)}
+            <span className="text-sm font-normal text-muted-foreground">/mo</span>
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{plan.fleetBand}</p>
+          <p className="mt-0.5 text-right text-xs whitespace-nowrap text-muted-foreground">
+            {promo && trialDiscountCents !== null
+              ? offerMonthsText(promo, plan.amountCents).replace(/^\s*for\s*/, "for ").replace(/,.*$/, "")
+              : null}
+          </p>
+          {((promo && trialDiscountCents !== null) || switchable.length > 0) && (
+            <div className="col-span-2 mt-2.5 flex items-center justify-between gap-3">
+              {promo && trialDiscountCents !== null ? (
+                <span className="rounded-full bg-indigo-600/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide whitespace-nowrap text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300" data-testid="promo-tag">
+                  {promo.displayCode.toUpperCase()} APPLIED
                 </span>
+              ) : (
+                <span />
               )}
-              {formatCents(promo && trialDiscountCents !== null ? trialDiscountCents : plan.amountCents)}
-              <span className="text-sm font-normal text-muted-foreground">/mo</span>
-            </p>
-            {promo && trialDiscountCents !== null && (
-              <p className="text-xs text-muted-foreground">{offerMonthsText(promo, plan.amountCents).replace(/^\s*for\s*/, "for ").replace(/,.*$/, "")}</p>
-            )}
-            {switchable.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setPlanOpen(true)}
-                disabled={busy}
-                className="mt-0.5 text-sm font-medium text-indigo-600 hover:underline disabled:opacity-50 dark:text-indigo-400"
-                data-testid="change-plan"
-              >
-                Change
-              </button>
-            )}
-          </div>
+              {switchable.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setPlanOpen(true)}
+                  disabled={busy}
+                  className="text-sm font-medium text-indigo-600 hover:underline disabled:opacity-50 dark:text-indigo-400"
+                  data-testid="change-plan"
+                >
+                  Change
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {!promo && promoNotice && !(choice && cardOpen) && (
@@ -793,7 +806,7 @@ export function PaymentStep({
         )}
 
         {showChoice && (
-          <div className="mt-5 space-y-3 max-sm:mt-4" data-testid="pay-choice">
+          <div className="mt-7 space-y-3 max-sm:mt-6" data-testid="pay-choice">
             <PayWithCardButton
               disabled={busy || skipping}
               onClick={() => {
@@ -813,7 +826,6 @@ export function PaymentStep({
                 {skipping ? "Opening your portal…" : "Skip for now, add a card later"}
               </button>
             )}
-            <StripeLine className="!mt-6" />
           </div>
         )}
 
@@ -845,7 +857,7 @@ export function PaymentStep({
         </div>
 
         {!(isConfigError || isUnexplainedGap) && !showChoice && (
-          <div className="mt-6 max-sm:mt-3">
+          <div className={cn("mt-6 max-sm:mt-3", choice && "mt-8 max-sm:mt-8")}>
             <ColumnButton form="signup-payment-form" busy={busy} disabled={!clientSecret}>
               {busy ? (
                 !clientSecret ? "Getting ready…" : isTrial ? "Saving your card…" : "Processing payment…"
@@ -867,8 +879,18 @@ export function PaymentStep({
                 <TrialReassurance firstPaymentShort={firstPaymentShort} cents={firstChargeCents} />
               </p>
             )}
+            {/* In the app the card screen says once, quietly, what the card is for: the date and
+                amount of the first charge (the trial terms a card network expects shown where the
+                card is taken). The Stripe line is the screen's footer there. */}
+            {isTrial && choice && (
+              <p className="mt-3 text-center text-xs text-muted-foreground" data-testid="trial-reassurance">
+                {firstPaymentShort
+                  ? `$0 today. ${formatCents(firstChargeCents)} on ${firstPaymentShort} unless you cancel.`
+                  : "$0 today. Cancel anytime in the trial."}
+              </p>
+            )}
 
-            <StripeLine className="mt-3" />
+            {!choice && <StripeLine className="mt-3" />}
           </div>
         )}
 
@@ -986,55 +1008,101 @@ function StripeLine({ className }: { className?: string }) {
   );
 }
 
-/** What Stripe printed under the card fields, now behind the (i) beside "Pay with card". */
+/** What Stripe prints under the card fields; on the in-app card screen it sits in the footer. */
 const CARD_TERMS = "By providing your card information, you allow Drive247 to charge your card for future payments in accordance with their terms.";
 
 /**
- * The main choice on the in-app card step (Ghulam, 11 Dec 2026): opens the card form. The (i)
- * beside it shows the card terms, dimmed, on hover or on a tap (a phone has no hover).
+ * The in-app card screen's footer, at the bottom of the window (12 Dec review): the card terms,
+ * small, then "Payments secured by stripe". Only on the card screen, never on the choice.
  */
-function PayWithCardButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
-  const [tip, setTip] = React.useState(false);
+export function InAppCardFooter() {
   return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={disabled}
-        className="flex h-14 w-full items-center justify-center gap-2.5 rounded-xl bg-indigo-600 px-12 text-[17px] font-semibold text-white shadow-[0_8px_20px_-8px_rgba(79,70,229,0.6)] transition-[transform,background-color] duration-150 ease-out hover:bg-indigo-700 focus-visible:ring-[3px] focus-visible:ring-indigo-500/40 focus-visible:outline-none active:translate-y-px disabled:opacity-60 motion-reduce:transition-none"
-        data-testid="pay-with-card"
-      >
-        <CreditCard className="size-5" aria-hidden />
-        Pay with card
-      </button>
-      <button
-        type="button"
-        aria-label="About saving your card"
-        aria-expanded={tip}
-        aria-describedby={tip ? "card-terms-tip" : undefined}
-        // A mouse shows it on hover; a finger (no hover) on a tap, and a second tap hides it.
-        onClick={(e) => {
-          if ((e.nativeEvent as PointerEvent).pointerType !== "mouse") setTip((v) => !v);
-        }}
-        onPointerEnter={(e) => e.pointerType === "mouse" && setTip(true)}
-        onPointerLeave={(e) => e.pointerType === "mouse" && setTip(false)}
-        onBlur={() => setTip(false)}
-        className="absolute top-1/2 right-2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-white/70 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
-        data-testid="card-terms-info"
-      >
-        <Info className="size-[18px]" aria-hidden />
-      </button>
-      {tip && (
-        <p
-          id="card-terms-tip"
-          role="tooltip"
-          className="absolute top-full right-0 z-10 mt-2 w-[min(19rem,100%)] rounded-lg border border-foreground/10 bg-white px-3 py-2 text-[11px] leading-relaxed text-muted-foreground shadow-lg dark:border-white/10 dark:bg-[#1b1b26]"
-          data-testid="card-terms-tip"
-        >
-          {CARD_TERMS}
+    <div className="flex max-w-[440px] flex-col items-center gap-1.5 text-center" data-testid="in-app-card-footer">
+      <p className="text-[10.5px] leading-snug text-muted-foreground/80">{CARD_TERMS}</p>
+      <StripeLine />
+    </div>
+  );
+}
+
+/**
+ * The plan on the in-app choice (12 Dec review): plain centred lines, no box, the price no bigger
+ * than the text around it, and the code named as a promo code.
+ *   Starter · 1–5 vehicles · Change
+ *   $103.20/mo for 3 months  $129
+ *   [tag] Promo code NEWYEAR20 applied
+ */
+function PlanSummary({
+  name,
+  fleetBand,
+  priceCents,
+  wasCents,
+  months,
+  promoCode,
+  onChange,
+  busy,
+}: {
+  name: string;
+  fleetBand: string;
+  priceCents: number;
+  wasCents: number | null;
+  months: string | null;
+  promoCode: string | null;
+  onChange?: () => void;
+  busy?: boolean;
+}) {
+  return (
+    <div className="mt-4 flex flex-col items-center gap-1 text-center" data-testid="plan-line">
+      <p className="text-[15px]">
+        <span className="font-semibold">{name}</span>
+        <span className="text-muted-foreground"> · {fleetBand}</span>
+        {onChange && (
+          <>
+            <span className="text-muted-foreground"> · </span>
+            <button
+              type="button"
+              onClick={onChange}
+              disabled={busy}
+              className="font-medium text-indigo-600 hover:underline disabled:opacity-50 dark:text-indigo-400"
+              data-testid="change-plan"
+            >
+              Change
+            </button>
+          </>
+        )}
+      </p>
+      <p className="text-sm text-muted-foreground tabular-nums">
+        <span className="font-medium text-foreground">{formatCents(priceCents)}/mo</span>
+        {months ? ` ${months}` : ""}
+        {wasCents !== null && (
+          <span className="ml-1.5 line-through">
+            <span className="sr-only">was </span>
+            {formatCents(wasCents)}
+          </span>
+        )}
+      </p>
+      {promoCode && (
+        <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-indigo-600/[0.08] px-2.5 py-1 text-xs text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300" data-testid="promo-tag">
+          <Tag className="size-3.5" aria-hidden />
+          Promo code <span className="font-semibold tracking-wide">{promoCode}</span> applied
         </p>
       )}
     </div>
+  );
+}
+
+/** The main choice on the in-app card step (Ghulam, 11 Dec 2026): opens the card form. */
+function PayWithCardButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="flex h-14 w-full items-center justify-center gap-2.5 rounded-xl bg-indigo-600 px-6 text-[17px] font-semibold text-white shadow-[0_8px_20px_-8px_rgba(79,70,229,0.6)] transition-[transform,background-color] duration-150 ease-out hover:bg-indigo-700 focus-visible:ring-[3px] focus-visible:ring-indigo-500/40 focus-visible:outline-none active:translate-y-px disabled:opacity-60 motion-reduce:transition-none"
+      data-testid="pay-with-card"
+    >
+      <CreditCard className="size-5" aria-hidden />
+      Pay with card
+    </button>
   );
 }
 

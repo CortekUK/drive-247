@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 import { useOnboardingShell } from "./onboarding-provider";
 import { SIGNUP_ENTER } from "./signup-ui";
-import { APPLE_LOGO, GOOGLE_PAY_MARK } from "./wallet-marks";
+import { APPLE_LOGO } from "./wallet-marks";
 
 type Wallet = "apple" | "google";
 
@@ -53,7 +53,8 @@ export function InAppWalletButtons() {
 
   return (
     <div data-testid="in-app-wallets">
-      <div className={cn("grid gap-3", wallets.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
+      {/* One wallet per row, full width (12 Dec review). */}
+      <div className="grid grid-cols-1 gap-3">
         {wallets.map((wallet) => (
           <button
             key={wallet}
@@ -61,7 +62,14 @@ export function InAppWalletButtons() {
             onClick={() => void open(wallet)}
             disabled={opening !== null}
             aria-label={wallet === "apple" ? "Pay with Apple Pay in Safari" : "Pay with Google Pay in Chrome"}
-            className="flex h-12 items-center justify-center rounded-xl bg-black text-white transition-[transform,opacity] duration-150 ease-out hover:opacity-90 focus-visible:ring-[3px] focus-visible:ring-indigo-500/40 focus-visible:outline-none active:translate-y-px disabled:opacity-70 motion-reduce:transition-none dark:bg-white dark:text-black"
+            // Apple Pay black, as Apple draws it; Google Pay white with Google's coloured G, its light
+            // button (11 Dec review: the black looked like Apple's on an Android phone).
+            className={cn(
+              "flex h-12 items-center justify-center rounded-xl transition-[transform,opacity,background-color] duration-150 ease-out focus-visible:ring-[3px] focus-visible:ring-indigo-500/40 focus-visible:outline-none active:translate-y-px disabled:opacity-70 motion-reduce:transition-none",
+              wallet === "apple"
+                ? "bg-black text-white hover:opacity-90"
+                : "border border-[#dadce0] bg-white text-[#3c4043] hover:bg-[#f8f9fa]",
+            )}
             data-testid={`wallet-${wallet}`}
           >
             {opening === wallet ? (
@@ -74,18 +82,14 @@ export function InAppWalletButtons() {
                 Pay
               </span>
             ) : (
-              <svg viewBox="0 0 24 24" className="h-11 w-11" fill="currentColor" aria-hidden>
-                <path d={GOOGLE_PAY_MARK} />
-              </svg>
+              <span className="flex items-center gap-1.5 text-[20px] leading-none font-medium" aria-hidden>
+                <GoogleG className="size-[20px]" />
+                Pay
+              </span>
             )}
           </button>
         ))}
       </div>
-      {!stayed && !failed && (
-        <p className="mt-2 text-center text-[11px] text-muted-foreground" data-testid="wallet-caption">
-          {wallets.length > 1 ? "Apple Pay opens Safari · Google Pay opens Chrome" : "Google Pay opens Chrome"}
-        </p>
-      )}
       {stayed && (
         <p className={cn("mt-2 text-center text-xs leading-relaxed text-muted-foreground", SIGNUP_ENTER)} role="status">
           If {browser(stayed)} did not open, {menu}.
@@ -97,5 +101,17 @@ export function InAppWalletButtons() {
         </p>
       )}
     </div>
+  );
+}
+
+/** Google's four-colour G, as on its light Google Pay button. */
+function GoogleG({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className}>
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+    </svg>
   );
 }

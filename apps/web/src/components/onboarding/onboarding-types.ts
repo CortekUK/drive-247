@@ -629,6 +629,12 @@ export interface PaymentStepProps {
    */
   walletSlot?: ReactNode;
   /**
+   * With walletSlot: whether the card form is open (the second screen). Held by the signup screen,
+   * whose top bar shows Back and whose footer shows the Stripe line on that screen (12 Dec review).
+   */
+  cardOpen?: boolean;
+  onCardOpenChange?(open: boolean): void;
+  /**
    * feat-021: "Skip for now, I'll add it later", under the main button. Given
    * only while the super-admin switch is on and the step is a free trial.
    */
