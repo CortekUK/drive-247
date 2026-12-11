@@ -490,9 +490,25 @@ export function repairSlug(draft: {
 }): string | null {
   const current = normalizeSlugClient(draft.slug);
   if (current && (draft.slugTouched || checkSlugShape(current).ok)) return null;
-  const derived = deriveSlugFromCompanyName(draft.companyName);
-  if (!checkSlugShape(derived).ok || derived === current) return null;
+  const derived = addressFromCompanyName(draft.companyName);
+  if (derived === current) return null;
   return derived;
+}
+
+/**
+ * An address that passes `checkSlugShape` for ANY business name (Neema, 11 Dec 2026: the
+ * field is optional now, so a blank box must always become something). The name itself
+ * when it can be one; "rent-" in front when it starts with a digit, is too short or is a
+ * reserved word ("4x4 Rentals", "AB", "Admin"); "rentals-" and four random characters when
+ * nothing of it survives (a name in another script). The provision still checks it is free.
+ */
+export function addressFromCompanyName(companyName: string, random: () => number = Math.random): string {
+  const derived = deriveSlugFromCompanyName(companyName);
+  if (checkSlugShape(derived).ok) return derived;
+  const prefixed = `rent-${derived}`.replace(/-+$/, "").slice(0, FIELD_MAX.slug).replace(/-+$/, "");
+  if (derived && checkSlugShape(prefixed).ok) return prefixed;
+  const tail = Array.from({ length: 4 }, () => "abcdefghijkmnpqrstuvwxyz23456789"[Math.floor(random() * 32)]).join("");
+  return `rentals-${tail}`;
 }
 
 // ---------------------------------------------------------------------------

@@ -39,6 +39,7 @@ import { readSignupSource } from "@/lib/signup-source";
 import { rememberSignupEmail } from "@/lib/signup-device";
 import { oauthProvidersInBrowser } from "@/lib/apple-sign-in";
 import { cardSkipEnabledInBrowser, isCardSkipRequested, markCardSkipRequested } from "@/lib/card-skip";
+import { isBookDemoOpen } from "@/lib/book-demo-open";
 import {
   isHeardAbout,
   type HeardAbout,
@@ -2265,6 +2266,8 @@ export function OnboardingProvider({
     const pending = readPendingVerify();
     if (pending && isSignupPlanId(pending.planId)) {
       void (resumeProbeRef.current ?? Promise.resolve()).finally(() => {
+        // Someone who opened "Book a demo" is not signing up (lib/book-demo-open.ts).
+        if (isBookDemoOpen()) return;
         if (resumeHintRef.current) {
           clearPendingVerify();
           window.setTimeout(() => open(pending.planId), 0);
@@ -2300,7 +2303,10 @@ export function OnboardingProvider({
       /* storage blocked: treat it as chosen, the safe direction */
     }
     void (resumeProbeRef.current ?? Promise.resolve()).finally(() => {
-      window.setTimeout(() => openSignup(restorePlan, picked), 0);
+      window.setTimeout(() => {
+        // Neema, 11 Dec: the reopened signup covered a visitor's demo form. The demo wins.
+        if (!isBookDemoOpen()) openSignup(restorePlan, picked);
+      }, 0);
     });
     // Mount only: `open` is stable enough for a one-shot restore.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2343,7 +2349,11 @@ export function OnboardingProvider({
       // restore effect above; opening a fresh form here would race it and win,
       // putting them back at the top. `?fresh=1` has already cleared it.
       // A `?r=` resume token opens the signup itself (completeResume below).
-      if (!readPendingVerify() && !resumeTokenRef.current) window.setTimeout(() => openSignup(defaultPlan(), false), 0);
+      if (!readPendingVerify() && !resumeTokenRef.current) {
+        window.setTimeout(() => {
+          if (!isBookDemoOpen()) openSignup(defaultPlan(), false);
+        }, 0);
+      }
     }
 
     return () => window.removeEventListener(OPEN_SIGNUP_EVENT, onRequest);

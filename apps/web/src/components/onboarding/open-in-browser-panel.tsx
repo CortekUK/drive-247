@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ExternalLink, Loader2, Mail } from "lucide-react";
+import { Check, Copy, Loader2, Mail } from "lucide-react";
 
 import { captureSignup } from "@/lib/analytics";
 import {
-  appName,
   browserName,
   copyText,
   externalBrowserLink,
@@ -28,8 +27,9 @@ type EmailState = "idle" | "sending" | "sent" | "failed";
  * customers there"). Those apps open links in their own browser, where Apple
  * Pay and Google Pay never show. One tap makes a 2-hour link to this signup and
  * asks the phone to open it in Safari (Chrome on Android), where they land back
- * on this step, signed in, with the wallet button. The card form below still
- * works for anyone who would rather type a card here.
+ * on this step, signed in, with the wallet button. Since 11 Dec it is a quiet
+ * line at the foot of the step: the card form and "Skip for now" above it are
+ * the way forward inside the app.
  *
  * Opening another browser is up to the app, so when the phone stays put the
  * panel shows how to do it from the app's own menu (which opens the address on
@@ -48,7 +48,6 @@ export function OpenInBrowserPanel() {
 
   const browser = browserName(platform);
   const wallet = walletName(platform);
-  const app = appName(inAppBrowser);
 
   async function open() {
     setState("making");
@@ -91,73 +90,57 @@ export function OpenInBrowserPanel() {
 
   if (!inAppBrowser || platform === "other") return null;
 
+  /*
+   * Neema, 11 Dec 2026: Christina tapped the big "Open in Safari" button inside
+   * the Facebook app and her signup never finished. Most Meta ad traffic is in
+   * those apps, so the step is now finished where it is: the card form and
+   * "Skip for now" do the work, and this is one quiet line at the foot of the
+   * step for anyone who would rather use Apple Pay. Never the only way forward.
+   */
+  const link_ = cn(SIGNUP_HIT, "font-medium text-indigo-600 underline underline-offset-4 disabled:opacity-60 dark:text-indigo-400");
   return (
-    <div
-      className={cn("rounded-2xl border border-zinc-200 px-4 py-4 dark:border-white/10", SIGNUP_ENTER)}
-      data-testid="open-in-browser"
-    >
-      <p className="text-sm font-semibold text-foreground">Want to pay with {wallet}?</p>
-      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-        {wallet} doesn&apos;t work inside the {app} app. Open this page in {browser} and you&apos;ll be
-        right back on this step, signed in, with {wallet} ready.
+    <div className={cn("text-center text-xs leading-relaxed text-muted-foreground", SIGNUP_ENTER)} data-testid="open-in-browser">
+      <p>
+        Prefer {wallet}? It only works in {browser}.{" "}
+        <button type="button" onClick={() => void open()} disabled={state === "making"} className={link_} data-testid="open-in-browser-button">
+          {state === "making" ? <Loader2 className="inline size-3 animate-spin" aria-label="Opening" /> : `Open in ${browser}`}
+        </button>
       </p>
 
-      <button
-        type="button"
-        onClick={() => void open()}
-        disabled={state === "making"}
-        className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-black text-sm font-medium text-white transition-opacity duration-200 hover:opacity-90 disabled:opacity-60 dark:bg-white dark:text-black"
-      >
-        {state === "making" ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />}
-        Open in {browser}
-      </button>
-
       {state === "failed" && (
-        <p className={cn("mt-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400", SIGNUP_ENTER)} role="status">
-          We couldn&apos;t open {browser} just now. Try again, or enter your card below.
+        <p className={cn("mt-1.5 text-amber-700 dark:text-amber-400", SIGNUP_ENTER)} role="status">
+          We couldn&apos;t open {browser} just now. You can finish right here.
         </p>
       )}
 
       {state === "opened" && link && (
-        <div className={cn("mt-3 space-y-2", SIGNUP_ENTER)}>
-          <p className="text-xs leading-relaxed text-muted-foreground">{menuSteps}</p>
+        <div className={cn("mt-1.5 space-y-1", SIGNUP_ENTER)}>
+          <p>{menuSteps}</p>
           <button type="button" onClick={() => void copy()} className={cn(SIGNUP_QUIET, SIGNUP_HIT, "inline-flex items-center gap-1.5 text-xs underline")}>
             {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
             {copied ? `Copied. Paste it into ${browser}.` : "Copy the link instead"}
           </button>
-          {copied === false && (
-            <p className="text-xs text-muted-foreground">
-              Copying is blocked here. Use the menu steps above instead.
-            </p>
-          )}
+          {copied === false && <p>Copying is blocked here. Use the menu steps above instead.</p>}
         </div>
       )}
 
-      <div className="mt-3 border-t border-zinc-200 pt-3 dark:border-white/10">
+      <p className="mt-1.5">
         {emailState === "sent" ? (
-          <p className={cn("text-xs leading-relaxed text-muted-foreground", SIGNUP_ENTER)} role="status" data-testid="in-app-email-sent">
+          <span className={SIGNUP_ENTER} role="status" data-testid="in-app-email-sent">
             Sent. Open the email in {browser} or on your computer to finish.
-          </p>
+          </span>
         ) : (
-          <button
-            type="button"
-            onClick={() => void emailLink()}
-            disabled={emailState === "sending"}
-            data-testid="in-app-email-link"
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-medium text-foreground ring-1 ring-foreground/15 transition-colors duration-200 hover:bg-foreground/[0.03] disabled:opacity-60 dark:ring-white/15"
-          >
-            {emailState === "sending" ? <Loader2 className="size-4 animate-spin" /> : <Mail className="size-4" />}
-            Email me a link to finish in {browser} or on your computer
+          <button type="button" onClick={() => void emailLink()} disabled={emailState === "sending"} className={link_} data-testid="in-app-email-link">
+            {emailState === "sending" ? <Loader2 className="inline size-3 animate-spin" aria-label="Sending" /> : <Mail className="mr-1 inline size-3" aria-hidden />}
+            Email me a link to finish later
           </button>
         )}
-        {emailState === "failed" && (
-          <p className="mt-2 text-xs text-amber-700 dark:text-amber-400" role="status">
-            We couldn&apos;t send that just now. Please try again.
-          </p>
-        )}
-      </div>
-
-      <p className="mt-3 text-xs text-muted-foreground">Or enter your card below.</p>
+      </p>
+      {emailState === "failed" && (
+        <p className="mt-1 text-amber-700 dark:text-amber-400" role="status">
+          We couldn&apos;t send that just now. Please try again.
+        </p>
+      )}
     </div>
   );
 }

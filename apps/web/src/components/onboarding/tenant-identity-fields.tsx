@@ -296,9 +296,11 @@ export function TenantIdentityFields({
           screens. */}
       <div className="col-span-full">
         <div className="flex items-center gap-1.5">
+          {/* Neema, 11 Dec 2026: 3 of 4 people who reached this page closed it. Many small
+              hosts have no website yet and read this as "your website". It is optional: an
+              empty box is rebuilt from the business name on Continue (repairSlug). */}
           <Label htmlFor="signup-slug" className={SIGNUP_LABEL}>
-            Web address
-            <RequiredMark />
+            Web address <span className="font-normal text-muted-foreground">(optional)</span>
           </Label>
           {/* Review 1 (V7): an "i" that explains the address on hover, focus or
               tap, instead of a line of text under the field. */}
@@ -358,7 +360,7 @@ export function TenantIdentityFields({
             disabled={busy}
             maxLength={FIELD_MAX.slug}
             aria-invalid={Boolean(slugError) || slugState.kind === "unavailable"}
-            aria-describedby="signup-slug-status"
+            aria-describedby="signup-slug-hint signup-slug-status"
             onChange={(e) => setSlug(e.target.value, isTypedChange(e.nativeEvent))}
             className="h-full min-w-0 flex-1 bg-transparent pr-1 pl-0 text-[18px] caret-indigo-600 outline-none placeholder:text-foreground/25 disabled:cursor-not-allowed max-sm:text-[17px] dark:caret-indigo-400"
           />
@@ -373,7 +375,10 @@ export function TenantIdentityFields({
           without a separate announcement per keystroke, and every state carries
           its own icon and wording so colour is never the only signal.
         */}
-        <div id="signup-slug-status" aria-live="polite" className="mt-1.5">
+        <p id="signup-slug-hint" className="mt-1.5 text-[13px] text-muted-foreground">
+          Leave blank if you don&apos;t have one yet
+        </p>
+        <div id="signup-slug-status" aria-live="polite" className="mt-1">
           {slugError ? (
             <p role="alert" className="text-[13px] text-red-600 dark:text-red-400">
               {slugError}
