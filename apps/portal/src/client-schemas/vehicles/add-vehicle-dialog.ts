@@ -17,10 +17,10 @@ export function acquisitionCostIssue(data: {
   purchase_price?: number | null;
   contract_total?: number | null;
 }): { field: "purchase_price" | "contract_total"; message: string } | null {
-  if (data.acquisition_type === "Purchase" && (data.purchase_price === undefined || data.purchase_price === null)) {
+  if (data.acquisition_type === "Purchase" && (data.purchase_price === undefined || data.purchase_price === null || !(data.purchase_price > 0))) {
     return { field: "purchase_price", message: "Purchase price is required for purchased vehicles" };
   }
-  if (data.acquisition_type === "Finance" && (data.contract_total === undefined || data.contract_total === null)) {
+  if (data.acquisition_type === "Finance" && (data.contract_total === undefined || data.contract_total === null || !(data.contract_total > 0))) {
     return { field: "contract_total", message: "Contract total is required for financed vehicles" };
   }
   return null;

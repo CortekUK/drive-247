@@ -29,6 +29,7 @@ export function RatesTab({
   globalDeposit,
   monthlyTierDays,
   readOnly,
+  pricesNote,
 }: {
   vehicle: VehicleRecord;
   patch: (fields: Partial<VehicleRecord>) => void;
@@ -39,6 +40,8 @@ export function RatesTab({
   /** Where the monthly tier starts, from the tenant's rental settings. */
   monthlyTierDays: number;
   readOnly: boolean;
+  /** Shown under the heading when the fields are locked for this person's role. */
+  pricesNote?: string;
 }) {
   const fmt = useFmt();
   const daily = Number(vehicle.daily_rent) || 0;
@@ -67,7 +70,7 @@ export function RatesTab({
   const depositIsGlobal = depositMode === "global";
 
   return (
-    <Panel title="Rates & mileage" description="What a hire costs and what it includes.">
+    <Panel title="Rates & mileage" description={pricesNote ?? "What a hire costs and what it includes."}>
       <Section title="Rates">
         {/* Two per row: at four, the suffix left room for one digit, so $58 read "5". */}
         <div className="grid grid-cols-2 gap-5">

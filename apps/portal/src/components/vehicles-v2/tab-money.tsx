@@ -40,6 +40,7 @@ import {
   todayISO,
   useFmt,
 } from "./kit";
+import { VehicleExpensesSection } from "./vehicle-expenses-section";
 import type { VehiclePL, VehicleRecord, VehicleRental } from "./use-vehicle-record";
 
 /** `vehicles_acquisition_type_check` — these four, exactly. */
@@ -67,6 +68,7 @@ export function MoneyTab({
   onUndoDispose,
   isDisposing,
   readOnly,
+  costReadOnly = false,
 }: {
   vehicle: VehicleRecord;
   patch: (fields: Partial<VehicleRecord>) => void;
@@ -88,6 +90,8 @@ export function MoneyTab({
   onUndoDispose: () => void;
   isDisposing: boolean;
   readOnly: boolean;
+  /** The acquisition fields only: locked for ops, who may still log expenses. */
+  costReadOnly?: boolean;
 }) {
   const fmt = useFmt();
   const ahead = pl.net >= 0;
@@ -97,6 +101,13 @@ export function MoneyTab({
   const monthly = Number(vehicle.monthly_payment) || 0;
   const balloon = Number(vehicle.balloon) || 0;
   const contractTotal = initial + term * monthly + balloon;
+  // feat-022 (11 Dec): a Lease or Finance car with no contract, or a bought car
+  // with no price, used to read as $0 cost, so the car looked like pure profit.
+  // Say the cost is missing instead.
+  const isContract = vehicle.acquisition_type === "Finance" || vehicle.acquisition_type === "Lease";
+  const costNotSet = isContract
+    ? contractTotal <= 0
+    : vehicle.acquisition_type === "Purchase" && !(Number(vehicle.purchase_price) > 0);
 
   /** Whole months from the finance start to today, never past the term. */
   const monthsElapsed = (() => {
@@ -134,7 +145,13 @@ export function MoneyTab({
         <Stat
           label="Cost so far"
           value={fmt.money(pl.costs)}
-          hint={serviceSpend > 0 ? `${fmt.money(serviceSpend)} of it servicing` : "acquisition, servicing, fines"}
+          hint={
+            costNotSet
+              ? "Cost not set yet (see What it cost)"
+              : serviceSpend > 0
+                ? `${fmt.money(serviceSpend)} of it servicing`
+                : "acquisition, servicing, fines"
+          }
         />
         <StatDivider />
         <Stat label={ahead ? "Ahead by" : "Behind by"} value={fmt.money(Math.abs(pl.net))} hint="from the ledger" />
@@ -180,7 +197,11 @@ export function MoneyTab({
             ? `${fmt.money(contractTotal)} over the contract · ${fmt.money(financePaid)} paid so far${
                 term ? ` (${monthsElapsed} of ${term} months)` : ""
               }`
-            : undefined
+            : costNotSet
+              ? isContract
+                ? `Cost not set. Add the ${vehicle.acquisition_type === "Lease" ? "lease" : "finance"} terms (initial payment, monthly, term) so this car's cost counts.`
+                : "Cost not set. Add the purchase price and the date it was bought so this car's cost counts."
+              : undefined
         }
       >
         <div className="grid grid-cols-2 gap-5 xl:grid-cols-4">
@@ -188,7 +209,7 @@ export function MoneyTab({
             <AcquisitionSelect
               value={vehicle.acquisition_type}
               onChange={(v) => patch({ acquisition_type: v || null })}
-              disabled={readOnly}
+              disabled={readOnly || costReadOnly}
             />
           </Field>
           <Field label="On">
@@ -196,7 +217,7 @@ export function MoneyTab({
               type="date"
               value={vehicle.acquisition_date}
               onChange={(v) => patch({ acquisition_date: v || null })}
-              disabled={readOnly}
+              disabled={readOnly || costReadOnly}
             />
           </Field>
           <Field
@@ -214,7 +235,7 @@ export function MoneyTab({
               onChange={(n) => patch({ purchase_price: n || null })}
               prefix={fmt.currencySymbol}
               placeholder="0"
-              disabled={readOnly}
+              disabled={readOnly || costReadOnly}
             />
           </Field>
           <Field label="Initial payment">
@@ -223,7 +244,7 @@ export function MoneyTab({
               onChange={(n) => patch({ initial_payment: n })}
               prefix={fmt.currencySymbol}
               placeholder="0"
-              disabled={readOnly}
+              disabled={readOnly || costReadOnly}
             />
           </Field>
           <Field label="Monthly">
@@ -232,7 +253,7 @@ export function MoneyTab({
               onChange={(n) => patch({ monthly_payment: n || null })}
               prefix={fmt.currencySymbol}
               placeholder="0"
-              disabled={readOnly}
+              disabled={readOnly || costReadOnly}
             />
           </Field>
           <Field label="Term">
@@ -242,7 +263,7 @@ export function MoneyTab({
               onChange={(n) => patch({ term_months: n || null })}
               suffix="months"
               placeholder="0"
-              disabled={readOnly}
+              disabled={readOnly || costReadOnly}
             />
           </Field>
           <Field label="Balloon">
@@ -251,7 +272,7 @@ export function MoneyTab({
               onChange={(n) => patch({ balloon: n || null })}
               prefix={fmt.currencySymbol}
               placeholder="0"
-              disabled={readOnly}
+              disabled={readOnly || costReadOnly}
             />
           </Field>
           <Field label="Finance from">
@@ -270,7 +291,7 @@ export function MoneyTab({
                 setFinanceDateIssue(null);
                 patch({ finance_start_date: v || null });
               }}
-              disabled={readOnly}
+              disabled={readOnly || costReadOnly}
             />
             {financeDateIssue && (
               <span role="alert" className="mt-1.5 block text-xs text-destructive">
@@ -305,6 +326,8 @@ export function MoneyTab({
           </List>
         </Section>
       )}
+
+      <VehicleExpensesSection vehicleId={vehicle.id} readOnly={readOnly} />
 
       <RetirementSection
         vehicle={vehicle}
