@@ -5,7 +5,7 @@ import { ThemeProvider } from "@/components/shared/theme-provider";
 import { BookDemoDialog } from "@/components/book-demo/book-demo-dialog";
 import { AdClickCapture } from "@/components/shared/ad-click-capture";
 import { SITE_META, SITE_URL } from "@/lib/constants";
-import { META_PIXEL_ID } from "@/lib/meta-tracking";
+import { META_PIXEL_LOADER } from "@/lib/meta-pixel-snippet";
 import { LIVE_SITE_CHECK, POSTHOG_SCRIPT } from "@/lib/analytics";
 import { googleTagScript } from "@/lib/google-ads";
 import { gatedScript, privacyGateScript } from "@/lib/privacy-choices";
@@ -16,20 +16,8 @@ import "./globals.css";
 // rules as the pixels (not inside a frame, the live site only). Container GTM-P9GK2HJK (Neema, 11 Dec).
 const GOOGLE_TAG_SCRIPT = googleTagScript(LIVE_SITE_CHECK);
 
-// Not inside a frame: the phone track embeds screens from /embed, and they must not count as page views.
-// Go-live checks item 4: the live site only (drive-247.com, www.drive-247.com). Meta's browser pixel has
-// no test code, so on ray1/ray2/ray3, staging and previews it is not loaded at all; those sites' server
-// events carry the Test Events code instead (supabase/functions/_shared/meta-conversions.ts).
-const META_PIXEL_SCRIPT = `if(window.self===window.top&&${LIVE_SITE_CHECK}){!function(f,b,e,v,n,t,s)
-{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];
-s.parentNode.insertBefore(t,s)}(window, document,'script',
-'https://connect.facebook.net/en_US/fbevents.js');
-fbq('init', '${META_PIXEL_ID}');
-fbq('track', 'PageView');}`;
+// The Meta pixel is a file (/scripts/mp.js, lib/meta-pixel-snippet.ts): inline, Next.js repeated it
+// as text in the page data and it showed twice in the page source (Neema, 11 Dec 2026).
 
 // TikTok's pixel was removed on 11 Dec 2026 (Neema): no TikTok ads run yet, and the privacy policy
 // does not name TikTok. It comes back with TikTok in the policy when the ads start (see git history:
@@ -128,7 +116,7 @@ export default function RootLayout({
             load only for a visitor who has not opted out (Do Not Sell / Global Privacy Control) and,
             in the UK/EU, has accepted cookies; PostHog only after that acceptance in the UK/EU. */}
         <script dangerouslySetInnerHTML={{ __html: privacyGateScript() }} />
-        <script dangerouslySetInnerHTML={{ __html: gatedScript("ads", META_PIXEL_SCRIPT) }} />
+        <script dangerouslySetInnerHTML={{ __html: gatedScript("ads", META_PIXEL_LOADER) }} />
         {GOOGLE_TAG_SCRIPT && <script dangerouslySetInnerHTML={{ __html: gatedScript("ads", GOOGLE_TAG_SCRIPT) }} />}
         {/* Not inside a frame, like the pixel: the phone track's /embed screens are not page views. */}
         {POSTHOG_SCRIPT && (
