@@ -55,8 +55,20 @@ export function SecondaryDriverCard({ rentalId }: { rentalId: string }) {
   const [removing, setRemoving] = useState<SecondaryDriver | null>(null);
 
   // feat-024 R20: hold the card's place while it loads, so it does not pop in late.
+  // Same frame as the loaded card (header, button-sized block, notice), so the Payment
+  // section below does not move when the card arrives.
   if (isLoading) {
-    return <Skeleton className="h-28 w-full rounded-2xl bg-pv-tint" aria-hidden />;
+    return (
+      <Card className="gap-0 py-0" aria-busy="true">
+        <CardHeader className="border-b border-pv-border py-4">
+          <CardTitle>Secondary driver</CardTitle>
+          <CardAction>
+            <Skeleton className="h-8 w-[167px] rounded-full bg-pv-tint" aria-hidden />
+          </CardAction>
+        </CardHeader>
+        <p className="px-6 py-3 text-[13px] leading-relaxed text-pv-muted-fg">{SECONDARY_DRIVER_NOTICE}</p>
+      </Card>
+    );
   }
   if (!canManage && drivers.length === 0) return null;
 
