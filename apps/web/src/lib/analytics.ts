@@ -60,6 +60,8 @@ export type SignupEvent =
   | "card_step_card_added"
   | "card_step_skipped"
   | "card_step_left"
+  | "card_step_pay_with_card"
+  | "card_step_wallet_handoff"
   // The card step's one-time "Not ready just yet?" offer.
   | "exit_offer_shown"
   | "exit_offer_accepted"

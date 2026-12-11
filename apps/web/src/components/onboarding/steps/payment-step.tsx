@@ -24,7 +24,7 @@ import * as React from "react";
 import { Elements, ExpressCheckoutElement, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
-import { Check, ChevronDown, ChevronRight, CreditCard, Loader2, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CreditCard, Info, Loader2, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { captureSignup, type SignupEvent } from "@/lib/analytics";
 import { useTheme } from "next-themes";
@@ -404,12 +404,18 @@ export function PaymentStep({
   plans = [],
   onChangePlan,
   footSlot = null,
+  walletSlot = null,
   onSkip,
   skipping = false,
   planPickerOpen,
   onPlanPickerOpenChange,
 }: PaymentStepProps) {
   const [localPickerOpen, setLocalPickerOpen] = React.useState(false);
+  // Ghulam, 11 Dec 2026, inside the Facebook / Instagram app: a choice first (Pay with card, Apple
+  // Pay, Google Pay, Skip), then the card form alone. Elsewhere the step is one screen as before.
+  const choice = walletSlot != null;
+  const [cardOpen, setCardOpen] = React.useState(false);
+  const showChoice = choice && !cardOpen;
   // Plans you can switch to: the live catalogue, with the current plan in it.
   const switchable = plans.length > 1 && onChangePlan ? plans : [];
   const wide = useWideFlag(onWideChange);
@@ -691,7 +697,7 @@ export function PaymentStep({
         <ScreenHead
           title={ownerName.trim() ? `Last step, ${ownerName.trim().split(/\s+/)[0]}` : "Last step"}
         />
-        {isTrial && (
+        {isTrial && !(choice && cardOpen) && (
           <p className="mt-2 flex flex-wrap items-center justify-center gap-2 text-[15px] font-medium text-indigo-600 dark:text-indigo-400" data-testid="trial-subline">
             {trialDays}{" "}days free. $0 today.
             {mode === "test" && (
@@ -711,7 +717,7 @@ export function PaymentStep({
           outline button: visible without scrolling, and still the second choice next to the
           filled "Start my free trial" button, which stays the main path. On phones the step's
           gaps are tighter (max-sm) so that main button also stays on the first screen. */}
-      {canSkip && (
+      {canSkip && !choice && (
         <div className="signup-rise signup-rise-3 mt-5 max-sm:mt-3">
           <button
             type="button"
@@ -726,8 +732,24 @@ export function PaymentStep({
       )}
 
       <div className="signup-rise signup-rise-4 mt-6 max-sm:mt-3">
+        {showChoice && isTrial && (
+          <p className="-mt-2 mb-4 text-center text-xs leading-relaxed text-muted-foreground" data-testid="trial-reassurance">
+            <TrialReassurance firstPaymentShort={firstPaymentShort} cents={firstChargeCents} />
+          </p>
+        )}
+        {choice && cardOpen && (
+          <button
+            type="button"
+            onClick={() => setCardOpen(false)}
+            disabled={busy}
+            className="-mt-2 mb-3 inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:underline disabled:opacity-50 dark:text-indigo-400"
+            data-testid="back-to-choice"
+          >
+            <ChevronLeft className="size-4" aria-hidden /> Other ways to pay
+          </button>
+        )}
         {/* One plan line in place of the three plans (brief item 2). */}
-        <div className="flex items-start justify-between gap-4 rounded-2xl border border-foreground/10 bg-white/70 px-4 py-3.5 dark:border-white/10 dark:bg-white/[0.03] max-sm:py-2.5" data-testid="plan-line">
+        <div hidden={choice && cardOpen} className="flex items-start justify-between gap-4 rounded-2xl border border-foreground/10 bg-white/70 px-4 py-3.5 dark:border-white/10 dark:bg-white/[0.03] max-sm:py-2.5" data-testid="plan-line">
           <div className="min-w-0">
             <p className="text-[17px] font-semibold">{plan.name}</p>
             <p className="text-xs text-muted-foreground">{plan.fleetBand}</p>
@@ -764,14 +786,41 @@ export function PaymentStep({
           </div>
         </div>
 
-        {!promo && promoNotice && (
+        {!promo && promoNotice && !(choice && cardOpen) && (
           <p className="mt-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400" role="status">
             {promoNotice}
           </p>
         )}
 
-        <div className="mt-5 max-sm:mt-3">
-          {isConfigError || isUnexplainedGap ? (
+        {showChoice && (
+          <div className="mt-5 space-y-3 max-sm:mt-4" data-testid="pay-choice">
+            <PayWithCardButton
+              disabled={busy || skipping}
+              onClick={() => {
+                captureSignup("card_step_pay_with_card", { plan: plan.id });
+                setCardOpen(true);
+              }}
+            />
+            {walletSlot}
+            {canSkip && (
+              <button
+                type="button"
+                onClick={handleSkip}
+                disabled={busy || skipping}
+                className="!mt-5 flex h-11 w-full items-center justify-center rounded-full border border-indigo-600/40 bg-transparent px-6 text-[15px] font-medium text-indigo-700 transition-colors duration-200 ease-out hover:border-indigo-600 hover:bg-indigo-600/[0.05] focus-visible:ring-[3px] focus-visible:ring-indigo-500/30 focus-visible:outline-none active:translate-y-px disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none dark:border-indigo-400/50 dark:text-indigo-300 dark:hover:bg-indigo-400/10"
+                data-testid="skip-card"
+              >
+                {skipping ? "Opening your portal…" : "Skip for now, add a card later"}
+              </button>
+            )}
+            <StripeLine className="!mt-6" />
+          </div>
+        )}
+
+        {/* On the in-app choice the card form is not mounted at all: Stripe's frame never reports
+            ready while hidden, and its load deadline then showed "We couldn't load the card form". */}
+        <div hidden={showChoice} className={cn("mt-5 max-sm:mt-3", choice && cardOpen && "mt-0 max-sm:mt-0")}>
+          {showChoice ? null : isConfigError || isUnexplainedGap ? (
             <ConfigurationErrorPanel />
           ) : stripeJs === "failed" ? (
             <StripeJsFailurePanel busy={busy} onRetryIntent={onRetryIntent} onRetryStripeJs={retryStripeJs} />
@@ -789,12 +838,13 @@ export function PaymentStep({
                 clientSecret={clientSecret}
                 onFormHeight={wide.measure}
                 applePayTerms={applePayTerms}
+                hideTerms={choice}
               />
             </Elements>
           )}
         </div>
 
-        {!(isConfigError || isUnexplainedGap) && (
+        {!(isConfigError || isUnexplainedGap) && !showChoice && (
           <div className="mt-6 max-sm:mt-3">
             <ColumnButton form="signup-payment-form" busy={busy} disabled={!clientSecret}>
               {busy ? (
@@ -812,19 +862,13 @@ export function PaymentStep({
               )}
             </ColumnButton>
 
-            {isTrial && (
+            {isTrial && !choice && (
               <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground" data-testid="trial-reassurance">
-                <span className="font-semibold text-foreground">No charge today.</span>{" "}
-                {firstPaymentShort
-                  ? `First payment on ${firstPaymentShort}: ${formatCents(firstChargeCents)}. `
-                  : ""}
-                Cancel any time before then. We&apos;ll remind you 3 days before.
+                <TrialReassurance firstPaymentShort={firstPaymentShort} cents={firstChargeCents} />
               </p>
             )}
 
-            <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-              <Lock className="size-3" aria-hidden /> Payments secured by Stripe
-            </p>
+            <StripeLine className="mt-3" />
           </div>
         )}
 
@@ -833,14 +877,14 @@ export function PaymentStep({
             load, where "Email me a link to finish later" is the one way on. */}
         {footSlot ? <div className="mt-4">{footSlot}</div> : null}
 
-        {onApplyPromo && (
+        {onApplyPromo && !choice && (
           <div className="mt-6">
             <DiscountCodeFields busy={busy} applied={promo ?? null} onApply={onApplyPromo} />
           </div>
         )}
 
         {/* The schedule and the fine print, folded away (brief item 6). */}
-        {(clientSecret || error) && (
+        {(clientSecret || error) && !choice && (
           <details
             className="group mt-6 border-t border-foreground/10 pt-4 dark:border-white/10"
             onToggle={(e) => {
@@ -885,7 +929,7 @@ export function PaymentStep({
             </ol>
           </details>
         )}
-        {promo && campaign?.finePrint && (
+        {promo && campaign?.finePrint && !choice && (
           <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground" data-testid="promo-fine-print">
             {promo.displayCode.toUpperCase()}: {campaign.finePrint}
           </p>
@@ -920,6 +964,80 @@ export function PaymentStep({
   );
 }
 
+/** "No charge today. First payment on Dec 25: $103.20. Cancel any time…" */
+function TrialReassurance({ firstPaymentShort, cents }: { firstPaymentShort: string | null; cents: number }) {
+  return (
+    <>
+      <span className="font-semibold text-foreground">No charge today.</span>{" "}
+      {firstPaymentShort ? `First payment on ${firstPaymentShort}: ${formatCents(cents)}. ` : ""}
+      Cancel any time before then. We&apos;ll remind you 3 days before.
+    </>
+  );
+}
+
+/** "Payments secured by stripe", with Stripe's wordmark (Ghulam, 11 Dec 2026: the logo, not a padlock). */
+function StripeLine({ className }: { className?: string }) {
+  return (
+    <p className={cn("flex items-center justify-center gap-1.5 text-xs text-muted-foreground", className)} data-testid="secured-by-stripe">
+      Payments secured by
+      {/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB SVG, nothing for next/image to do */}
+      <img src="/landing-v3/partners/stripe-wordmark.svg" alt="Stripe" width={36} height={15} className="h-[15px] w-auto" />
+    </p>
+  );
+}
+
+/** What Stripe printed under the card fields, now behind the (i) beside "Pay with card". */
+const CARD_TERMS = "By providing your card information, you allow Drive247 to charge your card for future payments in accordance with their terms.";
+
+/**
+ * The main choice on the in-app card step (Ghulam, 11 Dec 2026): opens the card form. The (i)
+ * beside it shows the card terms, dimmed, on hover or on a tap (a phone has no hover).
+ */
+function PayWithCardButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  const [tip, setTip] = React.useState(false);
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        className="flex h-14 w-full items-center justify-center gap-2.5 rounded-xl bg-indigo-600 px-12 text-[17px] font-semibold text-white shadow-[0_8px_20px_-8px_rgba(79,70,229,0.6)] transition-[transform,background-color] duration-150 ease-out hover:bg-indigo-700 focus-visible:ring-[3px] focus-visible:ring-indigo-500/40 focus-visible:outline-none active:translate-y-px disabled:opacity-60 motion-reduce:transition-none"
+        data-testid="pay-with-card"
+      >
+        <CreditCard className="size-5" aria-hidden />
+        Pay with card
+      </button>
+      <button
+        type="button"
+        aria-label="About saving your card"
+        aria-expanded={tip}
+        aria-describedby={tip ? "card-terms-tip" : undefined}
+        // A mouse shows it on hover; a finger (no hover) on a tap, and a second tap hides it.
+        onClick={(e) => {
+          if ((e.nativeEvent as PointerEvent).pointerType !== "mouse") setTip((v) => !v);
+        }}
+        onPointerEnter={(e) => e.pointerType === "mouse" && setTip(true)}
+        onPointerLeave={(e) => e.pointerType === "mouse" && setTip(false)}
+        onBlur={() => setTip(false)}
+        className="absolute top-1/2 right-2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-white/70 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+        data-testid="card-terms-info"
+      >
+        <Info className="size-[18px]" aria-hidden />
+      </button>
+      {tip && (
+        <p
+          id="card-terms-tip"
+          role="tooltip"
+          className="absolute top-full right-0 z-10 mt-2 w-[min(19rem,100%)] rounded-lg border border-foreground/10 bg-white px-3 py-2 text-[11px] leading-relaxed text-muted-foreground shadow-lg dark:border-white/10 dark:bg-[#1b1b26]"
+          data-testid="card-terms-tip"
+        >
+          {CARD_TERMS}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // The card form. Must live inside <Elements> — useStripe/useElements read it
 // from context.
@@ -945,7 +1063,11 @@ function PaymentForm({
   clientSecret,
   onFormHeight,
   applePayTerms,
+  hideTerms = false,
 }: {
+  /** Ghulam, 11 Dec 2026: on the in-app card screen Stripe's "By providing your card information…"
+   *  line is not shown under the fields; it is behind the (i) beside "Pay with card". */
+  hideTerms?: boolean;
   /** The SetupIntent's secret: the trial form is deferred, so confirmSetup is told which intent. */
   clientSecret?: string | null;
   /** What the Apple Pay sheet shows in place of "Amount Pending". */
@@ -978,8 +1100,9 @@ function PaymentForm({
       // fields alone (no Card / Apple Pay tabs).
       wallets: { link: "never" as const, applePay: "never" as const, googlePay: "never" as const },
       paymentMethodOrder: ["card"],
+      ...(hideTerms ? { terms: { card: "never" as const } } : {}),
     }),
-    [],
+    [hideTerms],
   );
   // Apple Pay on Safari, Google Pay on Chrome and Android, drawn by Stripe.
   const expressOptions = React.useMemo(
