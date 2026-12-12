@@ -15,7 +15,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { Check, Clock, Loader2, MessageCircle } from 'lucide-react-nw';
+import { Loader2, MessageCircle } from 'lucide-react-nw';
 
 import type { InsuranceUploadHandle } from '@nw/components/booking/use-insurance-upload';
 import { Skeleton } from '@nw/components/ui/skeleton';
@@ -26,16 +26,14 @@ import type { CustomerRentalDetail } from '@nw/hooks/use-customer-rental';
 import { useBookingDocumentsSession } from '@nw/hooks/use-booking-documents';
 import { cn } from '@nw/lib/utils';
 import { PvDialogContent } from '@nw/portal-v2/dialog';
-import { STEP_NAMES } from '@nw/site-v2/book-simple/after-pay';
 import {
   fetchBookingSteps,
   nextStep,
   requestCancellation,
   startIdCheck,
-  type BookingStepKey,
-  type BookingStepState,
   type BookingSteps,
 } from '@nw/site-v2/book-simple/api';
+import { STEP_NAMES, StepMark, stateWords } from '@nw/site-v2/book-simple/step-marks';
 import { InsuranceUpload } from '@nw/site-v2/booking/insurance-upload';
 import { V2_BUTTON_DESTRUCTIVE, V2_BUTTON_OUTLINE, V2_BUTTON_PRIMARY } from '@portal-v2-shared/button-styles';
 import { Card, CardHeader, CardTitle } from '@portal-v2-shared/card';
@@ -134,33 +132,6 @@ export function BookingStepsCard({ rental }: { rental: CustomerRentalDetail }) {
       <ExtrasCard tenantId={tenant!.id} rental={rental} owing={status.extras} onChanged={refresh} />
     ) : null}
     </>
-  );
-}
-
-function stateWords(key: BookingStepKey, state: BookingStepState, coverPaid: boolean): string {
-  if (state === 'done') return 'Done';
-  if (state === 'checking') return key !== 'protection' ? 'Being checked' : coverPaid ? 'Paid, being set up' : 'Sent, being checked';
-  if (state === 'failed') return 'Needs another try';
-  return '';
-}
-
-function StepMark({ state, number, active }: { state: BookingStepState; number: number; active: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-semibold',
-        state === 'done'
-          ? 'bg-pv-success text-white'
-          : state === 'checking'
-            ? 'bg-pv-warning-light text-pv-warning'
-            : active
-              ? 'bg-pv-primary text-pv-primary-fg'
-              : 'bg-pv-fg/[0.07] text-pv-muted-fg',
-      )}
-    >
-      {state === 'done' ? <Check className="size-4" strokeWidth={2.75} /> : state === 'checking' ? <Clock className="size-4" /> : number}
-    </span>
   );
 }
 

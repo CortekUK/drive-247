@@ -27,6 +27,21 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@/lib/vehicle-bookable": [
+        "../booking/src/lib/vehicle-bookable"
+      ],
+      "@/lib/abandoned-booking-tracker": [
+        "../booking/src/lib/abandoned-booking-tracker"
+      ],
+      "@nw/integrations/supabase/client": [
+        "./src/integrations/supabase/client"
+      ],
+      "@nw/*": [
+        "../booking/src/northwind-site/*"
+      ],
+      "@portal-v2-shared/*": [
+        "../../shared/portal-v2/*"
       ]
     },
     "noImplicitAny": false,

@@ -56,6 +56,8 @@ export interface BookingValidationInput {
    * still be booked. Every other flow leaves this off.
    */
   simple?: boolean;
+  /** Staff pick the customer: their id, or null while nobody is picked. Left out for a customer. */
+  pickedCustomerId?: string | null;
 }
 
 export interface BookingValidation {
@@ -90,7 +92,7 @@ const UNAVAILABLE_COPY: Record<UnavailableReason, string> = {
 };
 
 export function validateBooking(input: BookingValidationInput): BookingValidation {
-  const { form, rules, modes, vehicle, isRangeAvailable, now, simple = false } = input;
+  const { form, rules, modes, vehicle, isRangeAvailable, now, simple = false, pickedCustomerId } = input;
   const errors: BookingErrors = {};
 
   /* ── 1. dates and times ─────────────────────────────────────────────── */
@@ -204,21 +206,29 @@ export function validateBooking(input: BookingValidationInput): BookingValidatio
 
   /* ── 3. the driver ──────────────────────────────────────────────────── */
 
-  if (form.customerName.trim() === "") {
+  const picked = pickedCustomerId !== undefined;
+  if (picked) {
+    // Their details are on the record already.
+    if (pickedCustomerId === null) errors.customerEmail = "Select a customer.";
+  } else if (form.customerName.trim() === "") {
     errors.customerName = "Enter your full name.";
   }
-  if (form.customerEmail.trim() === "") {
+  if (picked) {
+    // As above.
+  } else if (form.customerEmail.trim() === "") {
     errors.customerEmail = "Enter your email address.";
   } else if (!EMAIL_PATTERN.test(form.customerEmail.trim())) {
     errors.customerEmail = "That does not look like an email address.";
   }
-  if (form.customerPhone.trim() === "") {
+  if (picked) {
+    // As above.
+  } else if (form.customerPhone.trim() === "") {
     if (!simple) errors.customerPhone = "Enter your phone number.";
   } else if (!looksLikePhone(form.customerPhone)) {
     errors.customerPhone = "Enter a phone number we can reach you on.";
   }
 
-  if (simple) {
+  if (simple || picked) {
     // Read from the ID check after the booking.
   } else if (form.driverDOB.trim() === "") {
     errors.driverDOB = "Enter your date of birth.";

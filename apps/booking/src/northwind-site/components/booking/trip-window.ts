@@ -32,7 +32,7 @@ export function firstLegalPickup(rules: BookingRules): {
   };
 
   const leadDays = Math.max(0, Math.ceil(rules.leadTimeHours / 24));
-  const firstDay = addDaysIso(todayIso(), Math.max(1, leadDays));
+  const firstDay = rules.fromToday ? todayIso() : addDaysIso(todayIso(), Math.max(1, leadDays));
   let firstPickup = firstDay;
   let firstSlot = preferredSlot;
   // Bounded: leadDays+1 candidate days is always enough, since a whole day
@@ -56,6 +56,11 @@ export function firstLegalPickup(rules: BookingRules): {
   }
 
   return { date: firstPickup, slot: firstSlot, preferredSlot };
+}
+
+/** The earliest pickup day a trip may keep: one saved before it has gone by. */
+export function pickupFloor(rules: BookingRules): string {
+  return rules.fromToday ? todayIso() : firstLegalPickup(rules).date;
 }
 
 /**

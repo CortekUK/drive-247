@@ -86,6 +86,14 @@ export interface BookingSteps {
 export const fetchBookingSteps = (tenantId: string, rentalId: string) =>
   invoke<BookingSteps>("simple-booking", { action: "status", tenant_id: tenantId, rental_id: rentalId });
 
+/** The same steps, for the company's own staff. Only what their list shows. */
+export const fetchStaffBookingSteps = (tenantId: string, rentalId: string) =>
+  invoke<Pick<BookingSteps, "steps" | "coverPaid" | "paid" | "cancelled" | "canCancel">>("simple-booking", {
+    action: "staff-status",
+    tenant_id: tenantId,
+    rental_id: rentalId,
+  });
+
 export const startIdCheck = (tenantId: string, rentalId: string) =>
   invoke<{ link: string }>("simple-booking", { action: "start-id", tenant_id: tenantId, rental_id: rentalId });
 
