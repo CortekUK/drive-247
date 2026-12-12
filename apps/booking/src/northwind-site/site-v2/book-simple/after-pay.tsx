@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, CheckCircle2, Loader2 } from "lucide-react-nw";
 
 import { useTenant } from "@nw/contexts/TenantContext";
+import { useCustomerAuthStore } from "@nw/lib/stores/customer-auth-store";
 import { cn } from "@nw/lib/utils";
 
 import { TextField } from "../book/steps/flow-fields";
@@ -19,7 +20,10 @@ export function CodeScreen({ paid, onEmail, onSignedIn }: {
   onEmail: (email: string) => void;
   onSignedIn: () => void;
 }) {
+  const [sending, setSending] = useState<"sending" | "sent" | "failed">("sending");
   const [notice, setNotice] = useState<string | null>(null);
+  // An account's email is changed from the account, not from here.
+  const signedIn = useCustomerAuthStore((s) => s.membership !== null);
   const [changing, setChanging] = useState(false);
   const [next, setNext] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,12 +34,19 @@ export function CodeScreen({ paid, onEmail, onSignedIn }: {
     const result = await sendBookingCode(paid.token);
     return result.ok ? null : result.message;
   };
+  /** The page only says a code was sent once the server says so. */
+  const sendFirst = async () => {
+    setSending("sending");
+    const problem = await send();
+    setNotice(problem);
+    setSending(problem ? "failed" : "sent");
+  };
   // Once when the screen opens. A reload soon after is answered "too soon", and the first code still works.
   const sent = useRef(false);
   useEffect(() => {
     if (sent.current) return;
     sent.current = true;
-    void send().then(setNotice);
+    void sendFirst();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -51,6 +62,7 @@ export function CodeScreen({ paid, onEmail, onSignedIn }: {
     }
     setChanging(false);
     setNotice(null);
+    setSending("sent");
     onEmail(result.email);
   };
 
@@ -68,8 +80,8 @@ export function CodeScreen({ paid, onEmail, onSignedIn }: {
       </div>
       <h1 className="mt-8 text-center text-[26px] font-medium leading-tight tracking-[-0.03em] text-pv-fg sm:text-[32px]">Confirm your email</h1>
       <p className="mt-3 text-pretty text-center text-[15px] leading-relaxed text-pv-muted-fg">
-        We sent a 6-digit code to <b className="break-all font-semibold text-pv-fg">{paid.email}</b>. Enter it to move on. Your booking isn&apos;t
-        complete yet.
+        {sending === "sent" ? "We sent a 6-digit code to" : sending === "sending" ? "Sending a 6-digit code to" : "Your code goes to"}{" "}
+        <b className="break-all font-semibold text-pv-fg">{paid.email}</b>. Enter it to move on. Your booking isn&apos;t complete yet.
       </p>
       {notice ? <p role="alert" className="mt-3 text-center text-[13.5px] text-pv-danger">{notice}</p> : null}
       {changing ? (
@@ -104,13 +116,19 @@ export function CodeScreen({ paid, onEmail, onSignedIn }: {
         </form>
       ) : (
         <div className="mt-6">
-          <CodeEntry email={paid.email} onResend={send} onSignedIn={onSignedIn} />
-          <p className="mt-2 text-center text-[13px] text-pv-muted-fg">
-            Wrong email?{" "}
-            <button type="button" onClick={() => setChanging(true)} className={cn(QUIET_LINK, "text-[13px] font-medium text-pv-primary")}>
-              Change it
-            </button>
-          </p>
+          {sending === "failed" ? (
+            <button type="button" onClick={() => void sendFirst()} className={PRIMARY_BUTTON}>Send the code again</button>
+          ) : (
+            <CodeEntry email={paid.email} onResend={send} onSignedIn={onSignedIn} />
+          )}
+          {signedIn ? null : (
+            <p className="mt-2 text-center text-[13px] text-pv-muted-fg">
+              Wrong email?{" "}
+              <button type="button" onClick={() => setChanging(true)} className={cn(QUIET_LINK, "text-[13px] font-medium text-pv-primary")}>
+                Change it
+              </button>
+            </p>
+          )}
         </div>
       )}
     </div>

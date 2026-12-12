@@ -23,6 +23,7 @@ import { CheckboxRow, FLOW_INPUT, PhoneField, TextField } from "../book/steps/fl
 import { PRIMARY_BUTTON, QUIET_LINK, StepNotice } from "../book/steps/step-shell";
 import { prettyDate } from "../book/trip-calendar";
 import { createPayment, fetchCardSetup, type CardSetup } from "./api";
+import { emailProved } from "./email-proof";
 import { suggestEmail } from "./email-typo";
 import { readBooking, readDraft, writeBooking, writeDraft, type PaidBooking } from "./paid-stash";
 
@@ -291,14 +292,14 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
   };
 
   return (
-    <div className="mx-auto w-full max-w-[60rem]">
-      <h1 className="pr-12 text-[24px] font-medium tracking-[-0.03em] text-pv-fg sm:text-[30px]">Your details and payment</h1>
-      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-14">
+    <div className="mx-auto w-full max-w-[54rem]">
+      <h1 className="pr-12 text-[24px] font-medium tracking-[-0.03em] text-pv-fg sm:text-[28px]">Your details and payment</h1>
+      <div className="mt-5 grid gap-7 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-10">
         <div className="lg:order-2">
           <TripSummary booking={booking} placeLabel={placeLabel} onChange={busy ? undefined : onBack} />
         </div>
 
-        <div className="space-y-6 lg:order-1" onBlur={booking.handleFormBlur}>
+        <div className="space-y-5 lg:order-1" onBlur={booking.handleFormBlur}>
           <TextField
             id="customer-email"
             label="Email"
@@ -309,7 +310,7 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
             onChange={(value) => form.set("customerEmail", value)}
             required
             readOnly={signedIn !== null}
-            hint={signedIn ? undefined : "We'll send a code here after you pay."}
+            hint={signedIn && emailProved(signedIn) ? undefined : "We'll send a code here after you pay."}
             error={formProps.errorFor("customerEmail")}
           />
           {typo ? (
@@ -408,12 +409,12 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
   );
 }
 
-/** The trip and the bill. Closed to one line on a phone. */
+/** The trip and the bill, straight on the page with no box. Closed to one line on a phone. */
 function TripSummary({ booking, placeLabel, onChange }: { booking: VehicleBooking; placeLabel: string; onChange?: () => void }) {
   const { form, vehicle, quote, formatCurrency, priceBlockProps } = booking;
   const [open, setOpen] = useState(false);
   return (
-    <section aria-label="Your trip" className="rounded-3xl border border-pv-fg/[0.08] bg-pv-card p-5">
+    <section aria-label="Your trip" className="border-b border-pv-fg/[0.08] pb-4 lg:border-b-0 lg:border-l lg:pb-0 lg:pl-10">
       <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex w-full cursor-pointer items-center gap-3 text-left lg:pointer-events-none">
         {vehicle?.primaryPhotoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- operator-supplied hosts
@@ -428,7 +429,7 @@ function TripSummary({ booking, placeLabel, onChange }: { booking: VehicleBookin
         <span className="text-[17px] font-semibold tabular-nums text-pv-fg">{formatCurrency(quote.grandTotal)}</span>
         <ChevronDown aria-hidden className={cn("size-4 text-pv-muted-fg transition-transform duration-200 lg:hidden", open && "rotate-180")} />
       </button>
-      <div className={cn("mt-4 space-y-4 border-t border-pv-border pt-4", !open && "max-lg:hidden")}>
+      <div className={cn("mt-4 space-y-4", !open && "max-lg:hidden")}>
         <dl className="space-y-2 text-[13.5px]">
           <SummaryLine label="Pick up" value={`${prettyDate(form.pickupDate)}, ${formatClockLabel(form.pickupTime)}`} />
           <SummaryLine label="Return" value={`${prettyDate(form.dropoffDate)}, ${formatClockLabel(form.dropoffTime)}`} />
@@ -439,7 +440,10 @@ function TripSummary({ booking, placeLabel, onChange }: { booking: VehicleBookin
             Change
           </button>
         ) : null}
-        <PriceBlock {...priceBlockProps} className="border-0 bg-transparent p-0 shadow-none ring-0" />
+        <PriceBlock
+          {...priceBlockProps}
+          className="border-0 bg-transparent p-0 shadow-none ring-0 [&_h2+p]:hidden [&_.bg-pv-muted]:bg-transparent [&_.bg-pv-muted]:px-0"
+        />
         <Promo booking={booking} />
       </div>
     </section>
@@ -514,13 +518,13 @@ function Promo({ booking }: { booking: VehicleBooking }) {
 
 export function PaySkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[60rem]" aria-busy aria-label="Loading">
+    <div className="mx-auto w-full max-w-[54rem]" aria-busy aria-label="Loading">
       <Skeleton className="h-9 w-72 max-w-full rounded-xl bg-pv-fg/[0.06]" />
-      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-14">
-        <div className="space-y-6">
+      <div className="mt-5 grid gap-7 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-10">
+        <div className="space-y-5">
           {[0, 1, 2, 3].map((n) => <Skeleton key={n} className="h-12 w-full rounded-lg bg-pv-fg/[0.06]" />)}
         </div>
-        <Skeleton className="h-64 w-full rounded-3xl bg-pv-fg/[0.06]" />
+        <Skeleton className="h-56 w-full rounded-2xl bg-pv-fg/[0.06] max-lg:hidden" />
       </div>
     </div>
   );
