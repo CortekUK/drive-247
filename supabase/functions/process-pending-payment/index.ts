@@ -4,6 +4,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
 import { getConnectAccountId, getStripeClientForRecord } from "../_shared/stripe-client.ts";
+import { recordKlarnaCheckout } from "../_shared/klarna.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -107,57 +108,6 @@ Deno.serve(async (req) => {
     }
 
     if (payment.status === 'Applied' || payment.status === 'Completed' || payment.status === 'Partial') {
-      // Even though the payment row is already settled, the installment side
-      // may not be — if this payment was processed before installment self-heal
-      // landed, the slot is still 'open'. Run the same lookup-and-settle here
-      // so revisiting the success page (or the rental detail polling) will
-      // retroactively settle. The RPC is idempotent: a second call on an
-      // already-paid slot is a no-op.
-      //
-      // CRITICAL GUARD (mirrors apply-payment + stripe-webhook-test/live):
-      // skip this retroactive self-heal when the payment is category-targeted
-      // to fees only (Tax, Service Fee, etc.). Settling an installment slot
-      // with a Tax payment corrupts the plan and is the root cause of the
-      // "Tax: Not Paid but Collected = Tax amount" symptom on installment
-      // rentals.
-      const targets: string[] | null = (payment as any)?.target_categories ?? null;
-      const isCategoryTargeted = Array.isArray(targets) && targets.length > 0;
-      const targetsIncludeRental = isCategoryTargeted && targets!.includes('Rental');
-      const allowRetroactiveSelfHeal = !isCategoryTargeted || targetsIncludeRental;
-      if (payment.rental_id && !payment.extension_id && allowRetroactiveSelfHeal) {
-        try {
-          const todayStr = new Date().toISOString().split('T')[0];
-          const { data: targetSlot } = await supabase
-            .from('scheduled_installments')
-            .select('id, installment_plan_id, installment_number')
-            .eq('rental_id', payment.rental_id)
-            .eq('invoice_status', 'open')
-            .lte('due_date', todayStr)
-            .order('installment_number', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-          if (targetSlot) {
-            const { error: settleErr } = await supabase.rpc('installment_settle_invoice', {
-              p_payment_id: payment.id,
-              p_installment_id: targetSlot.id,
-            });
-            if (settleErr) {
-              console.error('[PROCESS-PENDING] retroactive settle error:', settleErr);
-            } else {
-              console.log('[PROCESS-PENDING] Retroactively settled installment:', targetSlot.id, 'slot', targetSlot.installment_number, 'for payment', payment.id);
-              await supabase
-                .from('installment_plans')
-                .update({ status: 'active', upfront_paid: true, upfront_payment_id: payment.id })
-                .eq('id', targetSlot.installment_plan_id)
-                .neq('status', 'active');
-            }
-          }
-        } catch (instErr) {
-          console.error('[PROCESS-PENDING] retroactive self-heal error:', instErr);
-        }
-      } else if (payment.rental_id && isCategoryTargeted && !targetsIncludeRental) {
-        console.log(`[PROCESS-PENDING] Skipping retroactive installment self-heal: payment ${payment.id} is targeted to non-Rental categories (${targets!.join(', ')}). Installment plan untouched.`);
-      }
       // Include rentalId so the booking-success page safety-net can still
       // call place-deposit-hold even when the webhook beat us to the row.
       // Without this, the alreadyProcessed branch returned no rentalId and the
@@ -203,6 +153,7 @@ Deno.serve(async (req) => {
     try {
       const session = await stripe.checkout.sessions.retrieve(checkoutSessionId, stripeOptions);
       sessionPaid = session.payment_status === 'paid';
+      if (sessionPaid) await recordKlarnaCheckout(supabase, stripe, session, stripeOptions);
       paymentIntentId = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id || null;
       console.log("[PROCESS-PENDING] Stripe session status:", session.payment_status, "paid:", sessionPaid);
     } catch (stripeErr: any) {
@@ -325,73 +276,6 @@ Deno.serve(async (req) => {
             console.error('[finance-sync] enqueue extension_charge failed (non-fatal):', err);
           }
         }
-      }
-    }
-
-    // Installment settlement (mirrors stripe-webhook-test/live).
-    // Stripe webhooks don't always reach our endpoint reliably (and in dev
-    // sometimes never fire), so this polling path also needs to settle the
-    // matching installment when the payment is for a rental with an
-    // installment plan. We use only DB signals — no metadata required —
-    // so it works regardless of what create-checkout-session stamped.
-    // Skips when the payment is for a different concern (extension or
-    // bonzah) so we don't accidentally settle installments on those.
-    //
-    // CRITICAL GUARD: also skip for category-targeted payments that don't
-    // include 'Rental'. A Tax payment must never settle an installment slot.
-    // The DB-level installment_settle_invoice RPC also enforces this, but
-    // gating at the call site avoids an extra round trip + audit-log noise.
-    const targetsForSelfHeal: string[] | null = (payment as any)?.target_categories ?? null;
-    const isCatTargeted = Array.isArray(targetsForSelfHeal) && targetsForSelfHeal.length > 0;
-    const targetsHaveRental = isCatTargeted && targetsForSelfHeal!.includes('Rental');
-    const allowSelfHealHere = !isCatTargeted || targetsHaveRental;
-    if (payment.rental_id && !payment.extension_id && allowSelfHealHere) {
-      try {
-        const todayStr = new Date().toISOString().split('T')[0];
-        // Latest overdue or due-today open slot for this rental.
-        // installment_settle_invoice cumulatively supersedes earlier
-        // open slots, so picking the latest gives PAYG-style behavior.
-        const { data: targetSlot } = await supabase
-          .from('scheduled_installments')
-          .select('id, installment_plan_id, installment_number')
-          .eq('rental_id', payment.rental_id)
-          .eq('invoice_status', 'open')
-          .lte('due_date', todayStr)
-          .order('installment_number', { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        if (targetSlot) {
-          const { error: settleErr } = await supabase.rpc('installment_settle_invoice', {
-            p_payment_id: payment.id,
-            p_installment_id: targetSlot.id,
-          });
-          if (settleErr) {
-            console.error('[PROCESS-PENDING] installment_settle_invoice error:', settleErr);
-          } else {
-            console.log('[PROCESS-PENDING] Installment settled (poll-fallback):', targetSlot.id, 'slot', targetSlot.installment_number);
-            // Activate the plan + capture saved card, mirroring the webhook path
-            try {
-              const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
-              const paymentMethodId = typeof pi.payment_method === 'string'
-                ? pi.payment_method
-                : pi.payment_method?.id;
-              await supabase
-                .from('installment_plans')
-                .update({
-                  status: 'active',
-                  upfront_paid: true,
-                  upfront_payment_id: payment.id,
-                  stripe_payment_method_id: paymentMethodId ?? null,
-                  collection_mode: paymentMethodId ? 'auto' : 'manual',
-                })
-                .eq('id', targetSlot.installment_plan_id);
-            } catch (planErr) {
-              console.error('[PROCESS-PENDING] plan activation error (non-fatal):', planErr);
-            }
-          }
-        }
-      } catch (instErr) {
-        console.error('[PROCESS-PENDING] installment self-heal error:', instErr);
       }
     }
 

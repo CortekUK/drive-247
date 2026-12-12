@@ -36,7 +36,6 @@ const ACTION_LABELS: Record<string, string> = {
   payment_refunded: 'Refund issued',
   payment_charged_saved_card: 'Saved card charged',
   payment_collected_as_credit: 'Payment collected as credit',
-  installment_payment_processed: 'Installment paid',
   customer_created: 'New customer',
   customer_blocked: 'Customer blocked',
   vehicle_created: 'Vehicle added',

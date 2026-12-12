@@ -20,6 +20,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { formatCurrency } from "@/lib/formatters";
 import { buildTemplateData, replaceVariables } from "@/lib/template-variables";
+import { stripUnresolvedPlaceholders } from "@/lib/unresolved-placeholders";
 import { injectAgreementClauses } from "@/lib/agreement-injection";
 import { BONZAH_INSURANCE_ADDENDUM_HTML } from "@/lib/bonzah-addendum";
 import { type BonzahCustomerDetails } from "@/components/rentals/bonzah-insurance-selector";
@@ -116,6 +117,7 @@ export function OccurrenceConfigDialog({
         .select("template_name, template_content")
         .eq("tenant_id", tenant!.id)
         .eq("is_active", true)
+        .in("template_category", ["standard", "payg", "extension"])
         .order("updated_at", { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -155,7 +157,8 @@ export function OccurrenceConfigDialog({
       const isBonzahTenant = (tenant as any)?.integration_bonzah === true;
       // Preview mirrors what a charged-deposit tenant will actually sign.
       const isChargedDepositTenant = (tenant as any)?.deposit_charge_enabled === true;
-      return replaceVariables(
+      // Anything nothing fills in goes out blank, so it shows blank here too.
+      return stripUnresolvedPlaceholders(replaceVariables(
         injectAgreementClauses(agreement.template_content, {
           hasMileage: false,
           hasTerms: false,
@@ -167,7 +170,7 @@ export function OccurrenceConfigDialog({
           hasHandoverTimes: true,
         }),
         { ...data, bonzah_insurance_addendum: isBonzahTenant ? BONZAH_INSURANCE_ADDENDUM_HTML : '', deposit_terms_clause: isChargedDepositTenant ? DEPOSIT_CLAUSE_SAMPLE : '' },
-      );
+      )).html;
     } catch {
       return agreement.template_content;
     }

@@ -39,7 +39,7 @@ const FEATURES: Feature[] = [
     before: '',
     key: 'Pay',
     after: ' in a couple of taps.',
-    sub: "Settle what's due, follow your payment plan and download every invoice and receipt.",
+    sub: "Settle what's due and download every invoice and receipt.",
   },
   {
     before: 'Get ',

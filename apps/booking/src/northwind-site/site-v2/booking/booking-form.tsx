@@ -496,7 +496,7 @@ export function BookingForm({
         </Section>
       ) : null}
 
-      {/* ── Mileage upgrade & installments ───────────────────────────── */}
+      {/* ── Mileage upgrade ───────────────────────────── */}
       {showOptions ? (
         <Section
           title="Options"
@@ -515,19 +515,6 @@ export function BookingForm({
                 </span>{" "}
                 — {formatCurrency(quote.unlimitedMileage.price)} for the whole
                 rental. Drive as far as you like with no excess charge.
-              </CheckboxRow>
-            </OptionCard>
-          ) : null}
-
-          {rules.installmentsEnabled ? (
-            <OptionCard selected={form.wantsInstallments}>
-              <CheckboxRow
-                id="wants-installments"
-                checked={form.wantsInstallments}
-                onChange={(checked) => form.set("wantsInstallments", checked)}
-              >
-                I would like to pay in installments. A member of the team will set
-                up your schedule after the booking is confirmed.
               </CheckboxRow>
             </OptionCard>
           ) : null}

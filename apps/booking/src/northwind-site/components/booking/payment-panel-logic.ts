@@ -330,8 +330,8 @@ export const BOOKING_COPY: PaymentPanelCopy = {
   documentsDeferLabel: "I'll do this later",
   mandate:
     "to store this card securely and to charge it later, without you present, " +
-    "for the amounts you agreed to on this page — the security deposit, any " +
-    "instalments, and post-rental charges such as fuel, excess mileage, tolls, " +
+    "for the amounts you agreed to on this page — the security deposit " +
+    "and post-rental charges such as fuel, excess mileage, tolls, " +
     "fines or damage. You can ask us to remove the card once the rental is " +
     "closed and settled.",
 };
@@ -342,6 +342,14 @@ export const FAILURE_TITLES: Readonly<Record<PaymentIntentFailureKind, string>> 
   rejected: "We could not start this payment",
   malformed: "We could not start this payment",
 };
+
+/** Klarna said no, or the customer turned back on Klarna's page. Both leave the booking unpaid. */
+export const KLARNA_NOT_PAID = "Klarna didn't go through, so nothing has been paid. Try again, or pay by card.";
+
+/** Beside the button when Klarna is chosen: there is no card to store. */
+export const KLARNA_TERMS =
+  "Klarna shows you the payments and decides if you're approved. Then you come back here. " +
+  "You'll add a card afterwards for the charges you agreed to.";
 
 /** Shown when Stripe could not render the card fields at all. */
 export const LOAD_ERROR_COPY = {
@@ -654,7 +662,9 @@ export function useCardFormController({
         // requires_payment_method / requires_confirmation: the hop failed and
         // the same intent can be retried, so fall through to the form.
         setError(
-          paymentIntent.status === "requires_payment_method"
+          paymentIntent.last_payment_error?.payment_method?.type === "klarna"
+            ? KLARNA_NOT_PAID
+            : paymentIntent.status === "requires_payment_method"
             ? "That card was not accepted. Try another one — nothing has been charged."
             : null,
         );

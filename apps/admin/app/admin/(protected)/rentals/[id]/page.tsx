@@ -51,6 +51,7 @@ import { InvoiceStatusBadge, SubscriptionTrail } from '@/components/admin/subscr
 import { HealthFeedbackPanel, OnboardingAnswers } from '@/components/admin/tenant-insights';
 import { NotesPanel } from '@/components/admin/tenant-notes';
 import { EditCompanyDialog } from '@/components/admin/edit-company-dialog';
+import { StripeTestAccount } from '@/components/tenants/stripe-test-account';
 import { ForceLogoutDialog } from '@/components/admin/force-logout-dialog';
 import { bookingUrlFor, portalUrlFor } from '@/lib/sales-credentials';
 import { useAdminSupport } from '@/lib/use-support-messaging';
@@ -1974,6 +1975,7 @@ export default function TenantDetailsPage() {
                       />
                     </PanelRow>
                   </PanelCard>
+                  {tenant.slug === 'northwind' && <StripeTestAccount tenantId={tenant.id} />}
                 </>
               )}
               {openIntegration === 'bonzah' && (

@@ -77,65 +77,6 @@ function formatCurrency(amount: number | null): string {
   return sharedFormatCurrency(amount, _currencyCode);
 }
 
-interface InstallmentData {
-  plan_type: string;
-  total_installable_amount: number;
-  number_of_installments: number;
-  installment_amount: number;
-  upfront_amount: number;
-  status: string;
-  scheduled_installments: Array<{
-    installment_number: number;
-    amount: number;
-    due_date: string;
-    status: string;
-  }>;
-}
-
-function buildInstallmentScheduleHtml(installment: InstallmentData): string {
-  const rows = installment.scheduled_installments
-    .sort((a, b) => a.installment_number - b.installment_number)
-    .map(si => `<tr><td>Payment ${si.installment_number}</td><td>${formatCurrency(si.amount)}</td><td>${formatDate(si.due_date)}</td></tr>`)
-    .join('');
-
-  return `<h2>Payment Schedule</h2>
-<p>This rental is set up with an installment payment plan. <strong>You will NOT be charged the full amount upfront.</strong></p>
-<table>
-<tr><td><strong>Plan Type</strong></td><td>${installment.plan_type.charAt(0).toUpperCase() + installment.plan_type.slice(1)}</td></tr>
-<tr><td><strong>Total Rental Amount</strong></td><td>${formatCurrency(installment.total_installable_amount)}</td></tr>
-<tr><td><strong>Upfront Amount</strong></td><td>${formatCurrency(installment.upfront_amount)}</td></tr>
-<tr><td><strong>Number of Installments</strong></td><td>${installment.number_of_installments}</td></tr>
-<tr><td><strong>Per Installment</strong></td><td>${formatCurrency(installment.installment_amount)}</td></tr>
-</table>
-<h3>Scheduled Payments</h3>
-<table>
-<tr><th>Payment</th><th>Amount</th><th>Due Date</th></tr>
-${rows}
-</table>`;
-}
-
-function buildInstallmentScheduleText(installment: InstallmentData): string {
-  const lines = installment.scheduled_installments
-    .sort((a, b) => a.installment_number - b.installment_number)
-    .map(si => `  Payment ${si.installment_number}:  ${formatCurrency(si.amount)}  |  Due: ${formatDate(si.due_date)}`)
-    .join('\n');
-
-  return `${'─'.repeat(70)}
-PAYMENT SCHEDULE
-${'─'.repeat(70)}
-This rental is set up with an installment payment plan.
-You will NOT be charged the full amount upfront.
-
-Plan Type:           ${installment.plan_type.charAt(0).toUpperCase() + installment.plan_type.slice(1)}
-Total Rental Amount: ${formatCurrency(installment.total_installable_amount)}
-Upfront Amount:      ${formatCurrency(installment.upfront_amount)}
-Installments:        ${installment.number_of_installments} x ${formatCurrency(installment.installment_amount)}
-
-Scheduled Payments:
-${lines}
-`;
-}
-
 function processTemplate(
   template: string,
   rental: Record<string, unknown>,
@@ -143,7 +84,6 @@ function processTemplate(
   vehicle: Record<string, unknown>,
   tenant: Record<string, unknown>,
   verification?: Record<string, unknown> | null,
-  installment?: InstallmentData | null,
   termsBlock: string = '',
   timeFacts?: RentalTimeFacts,
 ): string {
@@ -414,15 +354,6 @@ function processTemplate(
     agreement_date: _todayInTenantZone,
     today_date: _todayInTenantZone,
     current_date: _todayInTenantZone,
-
-    // Installment payment schedule
-    installment_schedule: installment ? buildInstallmentScheduleHtml(installment) : '',
-    has_installments: installment ? 'true' : 'false',
-    installment_plan_type: installment ? installment.plan_type.charAt(0).toUpperCase() + installment.plan_type.slice(1) : '',
-    installment_total_amount: installment ? formatCurrency(installment.total_installable_amount) : '',
-    installment_upfront_amount: installment ? formatCurrency(installment.upfront_amount) : '',
-    installment_count: installment ? installment.number_of_installments.toString() : '',
-    installment_per_payment: installment ? formatCurrency(installment.installment_amount) : '',
   };
 
   let result = template;
@@ -507,7 +438,6 @@ function generateDefaultTemplate(
   customer: Record<string, unknown>,
   vehicle: Record<string, unknown>,
   tenant: Record<string, unknown> | null,
-  installment?: InstallmentData | null,
   timeFacts?: RentalTimeFacts,
 ): string {
   // No processTemplate on this path, so the times are composed here too.
@@ -556,7 +486,7 @@ ${[
     `Times Recorded In:      ${_times.timeZone}`,
 ].filter(Boolean).join('\n')}
 
-${installment ? buildInstallmentScheduleText(installment) : ''}${'='.repeat(70)}
+${'='.repeat(70)}
                       TERMS & CONDITIONS
 ${'='.repeat(70)}
 
@@ -579,38 +509,6 @@ Date: _______________________________
 
 For ${(tenant?.company_name as string) || 'Drive 247'}
 `;
-}
-
-async function fetchInstallmentData(
-  supabase: ReturnType<typeof createClient>,
-  rentalId: string
-): Promise<InstallmentData | null> {
-  try {
-    const { data: plan, error } = await supabase
-      .from('installment_plans')
-      .select('plan_type, total_installable_amount, number_of_installments, installment_amount, upfront_amount, status')
-      .eq('rental_id', rentalId)
-      .in('status', ['active', 'pending'])
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (error || !plan) return null;
-
-    const { data: scheduled } = await supabase
-      .from('scheduled_installments')
-      .select('installment_number, amount, due_date, status')
-      .eq('rental_id', rentalId)
-      .order('installment_number', { ascending: true });
-
-    return {
-      ...plan,
-      scheduled_installments: scheduled || [],
-    } as InstallmentData;
-  } catch (err) {
-    console.error('Error fetching installment data:', err);
-    return null;
-  }
 }
 
 interface AdditionalDriverRow {
@@ -669,12 +567,7 @@ async function generateDocument(
     .eq('id', tenantId)
     .single();
 
-  // Fetch installment plan if rental has one
   const rentalId = rental?.id as string;
-  const installment = rentalId ? await fetchInstallmentData(supabase, rentalId) : null;
-  if (installment) {
-    console.log(`Installment plan found: ${installment.plan_type}, ${installment.number_of_installments} payments of ${installment.installment_amount}`);
-  }
 
   // Key handovers — the ACTUAL times the vehicle changed hands. At most two rows
   // per rental (UNIQUE on rental_id, handover_type). handed_at = NULL is the
@@ -729,7 +622,7 @@ async function generateDocument(
         // Only when the rental carries a time worth stating.
         hasHandoverTimes: timeFacts.hasAnyTimes,
       }),
-      rentalWithExtras, customer, vehicle, tenant || {}, verification, installment, termsBlockHtml, timeFacts,
+      rentalWithExtras, customer, vehicle, tenant || {}, verification, termsBlockHtml, timeFacts,
     );
     // Same reason as the booking engine: no removeEmptyFields here, so an
     // unanswered label would render as a recorded blank.
@@ -737,7 +630,7 @@ async function generateDocument(
   }
 
   console.log('Using default template');
-  return generateDefaultTemplate(rentalWithExtras, customer, vehicle, tenant, installment, timeFacts);
+  return generateDefaultTemplate(rentalWithExtras, customer, vehicle, tenant, timeFacts);
 }
 
 // ============================================================================

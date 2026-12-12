@@ -16,7 +16,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarPlus, Check, ChevronDown, Clock, CreditCard, Eye, FilePlus, FileText, Loader2, Lock, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { CalendarPlus, Check, ChevronDown, Clock, Eye, FilePlus, FileText, Loader2, Lock, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui-v2/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui-v2/radio-group";
@@ -48,6 +48,7 @@ import {
 } from "@/hooks/use-agreement-templates";
 import { getDefaultTemplateForCategory } from "@/lib/default-agreement-template";
 import { getSampleData, replaceVariables } from "@/lib/template-variables";
+import { stripUnresolvedPlaceholders } from "@/lib/unresolved-placeholders";
 import { injectAgreementClauses } from "@/lib/agreement-injection";
 import { BONZAH_INSURANCE_ADDENDUM_HTML } from "@/lib/bonzah-addendum";
 import { cn } from "@/lib/utils";
@@ -94,7 +95,6 @@ const CATEGORY_ICON: Record<TemplateCategory, LucideIcon> = {
   standard: FileText,
   extension: CalendarPlus,
   payg: Clock,
-  installment: CreditCard,
 };
 
 function Snippet({ html, updatedAt }: { html: string | null | undefined; updatedAt?: string | null }) {
@@ -363,7 +363,7 @@ export function AgreementTemplatesPageV2() {
   const resolved = resolveAgreementCategory(param, paygEnabled);
   const [picked, setPicked] = useState<TemplateCategory | null>(null);
 
-  const categories: TemplateCategory[] = ["standard", "extension", ...(paygEnabled ? (["payg"] as const) : []), "installment"];
+  const categories: TemplateCategory[] = ["standard", "extension", ...(paygEnabled ? (["payg"] as const) : [])];
   const active: TemplateCategory = picked && categories.includes(picked) ? picked : resolved.category;
   const waitingForPayg = rentalLoading && param === "payg";
 
@@ -508,7 +508,8 @@ export function AgreementTemplateEditorV2({
 
   const isBonzahTenant = tenant?.integration_bonzah === true;
   const isChargedDepositTenant = (tenant as { deposit_charge_enabled?: boolean } | null)?.deposit_charge_enabled === true;
-  const previewContent = replaceVariables(
+  // Anything nothing fills in goes out blank, so it shows blank here too.
+  const previewContent = stripUnresolvedPlaceholders(replaceVariables(
     injectAgreementClauses(content, {
       hasMileage: false,
       hasTerms: false,
@@ -521,7 +522,7 @@ export function AgreementTemplateEditorV2({
       bonzah_insurance_addendum: isBonzahTenant ? BONZAH_INSURANCE_ADDENDUM_HTML : "",
       deposit_terms_clause: isChargedDepositTenant ? depositClauseSample : "",
     },
-  )
+  )).html
     .replace(/\{\{@sig1\}\}/g, SIG)
     .replace(/\{\{@date1\}\}/g, DATE)
     .replace(/\{\{@init1\}\}/g, INITIALS);

@@ -144,7 +144,6 @@ export const SQUARE_COUNTRIES: ReadonlyArray<{ code: string; name: string }> = [
  * present can work. Read to the operator before they lock the rail.
  */
 export const SQUARE_LIMITS: ReadonlyArray<string> = [
-  "Instalment plans — a card cannot be stored for later charges",
   "Auto-extend auto-charge — renters open a payment link each time instead",
   "Charging a saved card from the portal",
   "Deposit authorisation holds — deposits are taken as a real charge and refunded",
@@ -672,7 +671,6 @@ export function useChooseSquare(tenant: PanelTenant) {
           country,
           payment_provider_locked_at: new Date().toISOString(),
           deposit_charge_enabled: true,
-          installments_enabled: false,
           auto_extend_enabled: false,
           payg_auto_reminders_enabled: false,
         })

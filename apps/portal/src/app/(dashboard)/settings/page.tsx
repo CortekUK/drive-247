@@ -74,8 +74,6 @@ import { TeslaFleetSettings } from '@/components/settings/tesla-fleet-settings';
 import { AVAILABLE_VARIABLES as LOCKBOX_VARIABLES, DEFAULT_LOCKBOX_EMAIL, DEFAULT_LOCKBOX_INSTRUCTIONS, DEFAULT_LOCKBOX_SMS, LockboxTemplatesSection } from '@/components/settings/lockbox-templates-section';
 import { LockboxTemplatesSectionV2 } from '@/components/settings-v2/lockbox-templates-v2';
 import { PricingRulesSettings } from '@/components/settings/pricing-rules-settings';
-import { InstallmentConfigDialog } from '@/components/settings/installment-config-dialog';
-import { InstallmentSettings } from '@/components/settings/InstallmentSettings';
 import { formatCurrency } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 import { deriveDark, isAutoDerivedDark } from '@/lib/brand-palette';
@@ -237,7 +235,7 @@ const MovedToWebsite = ({
  * Tabs an Integrations card owns are absent on purpose — the effect that sends
  * them to /integrations still runs — and `insurance` is here only because the
  * Bonzah card deep-links to its application wizard. Promo codes and Extras
- * sit under Pricing on the index, and Installments, Pay as you go and
+ * sit under Pricing on the index, and Pay as you go and
  * Auto-extension under Payment plans (they were hidden for a while through
  * V2_HIDDEN_SETTINGS_PAGES, which is empty now).
  */
@@ -257,7 +255,6 @@ const V2_SETTINGS_PAGES: Record<string, { section: string; title: string; descri
   pricing: { section: 'Pricing', title: 'Weekend and holiday pricing', description: 'Charge more for the weekend days and holidays a rental includes.', permTab: 'pricing' },
   promos: { section: 'Pricing', title: 'Promo codes', description: 'Codes customers type at checkout, or discounts that apply by themselves on long rentals.', permTab: 'promos' },
   extras: { section: 'Pricing', title: 'Extras', description: 'Add-ons customers can buy with a rental, such as a child seat or GPS.', permTab: 'extras' },
-  installments: { section: 'Payment plans', title: 'Installments', description: 'Let customers pay for a rental in weekly or monthly parts.', permTab: 'installments' },
   payg: { section: 'Payment plans', title: 'Pay as you go', description: 'Bill long rentals day by day instead of all upfront.', permTab: 'payg' },
   'auto-extend': { section: 'Payment plans', title: 'Auto-extension', description: 'Rentals that renew each week or month and are billed in advance.', permTab: 'auto-extend' },
   notifications: { section: 'Notifications', title: 'Notifications', description: 'Every email, push and in-app message: when it is sent, what it says and who gets it.', permTab: 'notifications' },
@@ -279,15 +276,15 @@ const V2_SETTINGS_PAGES: Record<string, { section: string; title: string; descri
  * stay usable. Booking site and Optional modules disable each switch for a
  * viewer and keep Try again live. Weekend and holiday pricing does the same per
  * section (pricing-rules-v2), with Try again outside each fieldset.
- * Installments, Pay as you go and Auto-extension disable their own switches
- * (InstallmentSettings, payment-modes-v2); Promo codes and Extras render no
+ * Pay as you go and Auto-extension disable their own switches
+ * (payment-modes-v2); Promo codes and Extras render no
  * write control at all for a viewer. Inside the fieldset a viewer could not
- * retry a failed read, copy a promo code, open an installment example or press
+ * retry a failed read, copy a promo code or press
  * "Show more" on a phone. Notifications disables its own switches, fields and
  * Send test, so a viewer can still open every notification and switch the
  * previews between Desktop / Phone and iPhone / Android.
  */
-const V2_PAGES_GATING_OWN_CONTROLS = new Set(['reminders', 'push', 'general', 'duration', 'lockbox', 'tax-and-deposit', 'booking-site', 'modules', 'locations', 'templates', 'pricing', 'installments', 'payg', 'auto-extend', 'promos', 'extras', 'notifications', 'install']);
+const V2_PAGES_GATING_OWN_CONTROLS = new Set(['reminders', 'push', 'general', 'duration', 'lockbox', 'tax-and-deposit', 'booking-site', 'modules', 'locations', 'templates', 'pricing', 'payg', 'auto-extend', 'promos', 'extras', 'notifications', 'install']);
 
 /**
  * v2 pages whose forms save through ONE sticky bar at the end of the page
@@ -296,8 +293,8 @@ const V2_PAGES_GATING_OWN_CONTROLS = new Set(['reminders', 'push', 'general', 'd
  * SettingsPageSaveProvider no panel shows a Save of its own. Holiday pricing
  * and reminder rules stay per item (dialogs and cards), as do Locations'
  * delivery and collection locations (Locations registers the rest under
- * "locations"). Installments, Pay as you go and Auto-extension are forms too
- * and save here ("installments", "payg", "auto-extend"). Booking rules, Lockbox,
+ * "locations"). Pay as you go and Auto-extension are forms too
+ * and save here ("payg", "auto-extend"). Booking rules, Lockbox,
  * Tax and deposit and Booking site (its header and footer colours) left General
  * with their saves and keep a bar of their own; Tax and deposit saves its two
  * sections under "fees" and "preauth". General keeps the monthly rate it
@@ -307,7 +304,7 @@ const V2_PAGES_GATING_OWN_CONTROLS = new Set(['reminders', 'push', 'general', 'd
  * Optional modules' switches save as they flip. Notifications saves its drafts
  * ("notifications") and the email sender ("email-sender") here.
  */
-const V2_PAGES_WITH_SAVE_BAR = new Set(['general', 'duration', 'lockbox', 'tax-and-deposit', 'templates', 'pricing', 'locations', 'installments', 'payg', 'auto-extend', 'notifications']);
+const V2_PAGES_WITH_SAVE_BAR = new Set(['general', 'duration', 'lockbox', 'tax-and-deposit', 'templates', 'pricing', 'locations', 'payg', 'auto-extend', 'notifications']);
 
 /**
  * v2 pages whose rows put their control at the END of the row (team lead
@@ -516,7 +513,7 @@ const Settings = () => {
   const allSettingsTabs = [
     'general', 'locations', 'branding',
     'requirements', 'duration', 'lockbox',
-    'pricing', 'fees', 'preauth', 'installments', 'payg', 'auto-extend', 'promos', 'extras', 'payments', 'accounting',
+    'pricing', 'fees', 'preauth', 'payg', 'auto-extend', 'promos', 'extras', 'payments', 'accounting',
     'reminders', 'push', 'templates',
     'messaging', 'insurance', 'inshur', 'esign', 'tesla', 'blacklist',
     'subscription',
@@ -526,7 +523,6 @@ const Settings = () => {
   const [isBackfilling, setIsBackfilling] = useState(false);
   const [showDataCleanupDialog, setShowDataCleanupDialog] = useState(false);
   const [resetGeneralDialogOpen, setResetGeneralDialogOpen] = useState(false);
-  const [installmentDialogOpen, setInstallmentDialogOpen] = useState(false);
   const [generalForm, setGeneralForm] = useState({
     currency_code: 'USD',
     distance_unit: 'miles' as 'km' | 'miles',
@@ -1051,20 +1047,6 @@ const Settings = () => {
     deposit_charge_enabled: boolean;
     deposit_mode: 'global' | 'per_vehicle';
     global_deposit_amount: number;
-    installments_enabled: boolean;
-    installment_config: {
-      minimum_days_weekly: number;
-      minimum_days_monthly: number;
-      weekly_installments_limit: number;
-      monthly_installments_limit: number;
-      limiting_amount_per_day_weekly: number;
-      limiting_amount_per_day_monthly: number;
-      charge_first_upfront: boolean;
-      what_gets_split: 'rental_only' | 'rental_tax' | 'rental_tax_extras';
-      grace_period_days: number;
-      max_retry_attempts: number;
-      retry_interval_days: number;
-    };
     booking_lead_time_value: number;
     booking_lead_time_unit: 'hours' | 'days';
     min_rental_days: number;
@@ -1105,33 +1087,6 @@ const Settings = () => {
     deposit_charge_enabled: false,
     deposit_mode: 'global' as 'global' | 'per_vehicle',
     global_deposit_amount: 0,
-    // Installment settings
-    installments_enabled: false,
-    installment_config: {
-      minimum_days_weekly: 7,
-      minimum_days_monthly: 30,
-      weekly_installments_limit: 4,
-      monthly_installments_limit: 6,
-      limiting_amount_per_day_weekly: 0,
-      limiting_amount_per_day_monthly: 0,
-      charge_first_upfront: true,
-      what_gets_split: 'rental_only' as 'rental_only' | 'rental_tax' | 'rental_tax_extras',
-      grace_period_days: 3,
-      max_retry_attempts: 3,
-      retry_interval_days: 1,
-    } as {
-      minimum_days_weekly: number;
-      minimum_days_monthly: number;
-      weekly_installments_limit: number;
-      monthly_installments_limit: number;
-      limiting_amount_per_day_weekly: number;
-      limiting_amount_per_day_monthly: number;
-      charge_first_upfront: boolean;
-      what_gets_split: 'rental_only' | 'rental_tax' | 'rental_tax_extras';
-      grace_period_days: number;
-      max_retry_attempts: number;
-      retry_interval_days: number;
-    },
     // Booking lead time
     booking_lead_time_value: 24,
     booking_lead_time_unit: 'hours' as 'hours' | 'days',
@@ -1200,21 +1155,6 @@ const Settings = () => {
         deposit_charge_enabled: rentalSettings.deposit_charge_enabled ?? false,
         deposit_mode: rentalSettings.deposit_mode ?? 'global',
         global_deposit_amount: rentalSettings.global_deposit_amount ?? 0,
-        // Installment settings
-        installments_enabled: rentalSettings.installments_enabled ?? false,
-        installment_config: {
-          minimum_days_weekly: rentalSettings.installment_config?.minimum_days_weekly ?? rentalSettings.installment_config?.min_days_for_weekly ?? 7,
-          minimum_days_monthly: rentalSettings.installment_config?.minimum_days_monthly ?? rentalSettings.installment_config?.min_days_for_monthly ?? 30,
-          weekly_installments_limit: rentalSettings.installment_config?.weekly_installments_limit ?? rentalSettings.installment_config?.max_installments_weekly ?? 4,
-          monthly_installments_limit: rentalSettings.installment_config?.monthly_installments_limit ?? rentalSettings.installment_config?.max_installments_monthly ?? 6,
-          limiting_amount_per_day_weekly: rentalSettings.installment_config?.limiting_amount_per_day_weekly ?? 0,
-          limiting_amount_per_day_monthly: rentalSettings.installment_config?.limiting_amount_per_day_monthly ?? 0,
-          charge_first_upfront: rentalSettings.installment_config?.charge_first_upfront ?? true,
-          what_gets_split: rentalSettings.installment_config?.what_gets_split ?? 'rental_only',
-          grace_period_days: rentalSettings.installment_config?.grace_period_days ?? 3,
-          max_retry_attempts: rentalSettings.installment_config?.max_retry_attempts ?? 3,
-          retry_interval_days: rentalSettings.installment_config?.retry_interval_days ?? 1,
-        },
         // Booking lead time - convert stored hours back to display value based on unit
         booking_lead_time_unit: (rentalSettings.booking_lead_time_unit as 'hours' | 'days') ?? 'hours',
         booking_lead_time_value: (rentalSettings.booking_lead_time_unit === 'days' && rentalSettings.booking_lead_time_hours)
@@ -1588,7 +1528,6 @@ const Settings = () => {
       rentalForm.service_fee_value !== (rs.service_fee_value ?? rs.service_fee_amount ?? 0) ||
       rentalForm.deposit_mode !== (rs.deposit_mode ?? 'global') ||
       rentalForm.global_deposit_amount !== (rs.global_deposit_amount ?? 0) ||
-      rentalForm.installments_enabled !== (rs.installments_enabled ?? false) ||
       rentalForm.lockbox_enabled !== (rs.lockbox_enabled ?? false) ||
       rentalForm.lockbox_code_length !== (rs.lockbox_code_length ?? null) ||
       rentalForm.min_rental_days !== (rs.min_rental_days ?? 0) ||
@@ -1613,7 +1552,6 @@ const Settings = () => {
     lockbox: rentalFormDirty,
     fees: rentalFormDirty,
     preauth: rentalFormDirty,
-    installments: rentalFormDirty,
     promos: rentalFormDirty,
     locations: locationsDirty,
     pricing: pricingDirty,
@@ -2795,7 +2733,7 @@ const Settings = () => {
                       }}
                     />
                     <p className="text-xs text-muted-foreground">
-                      Auto duration discounts apply to fixed rentals paid in full only — never to installment, pay-as-you-go, or auto-extension bookings.
+                      Auto duration discounts apply to fixed rentals paid in full only — never to pay-as-you-go or auto-extension bookings.
                     </p>
                   </div>
 
@@ -3600,9 +3538,6 @@ const Settings = () => {
 
         // Forms: each registers its save and discard with the page, whose one
         // save bar (V2_PAGES_WITH_SAVE_BAR) and leave dialog save them.
-        case 'installments':
-          return <InstallmentSettings registerSave={registerV2SectionSave} />;
-
         case 'payg':
           return <PayAsYouGoSettingsV2 canEdit={canEditPage} registerSave={registerV2SectionSave} />;
 
@@ -3943,7 +3878,6 @@ const Settings = () => {
                 { value: 'pricing', icon: TrendingUp, label: 'Pricing' },
                 { value: 'fees', icon: Receipt, label: 'Fees & Tax' },
                 { value: 'preauth', icon: CreditCard, label: 'Deposit' },
-                { value: 'installments', icon: Banknote, label: 'Installments' },
                 { value: 'payg', icon: Clock, label: 'Pay As You Go' },
                 { value: 'auto-extend', icon: RefreshCw, label: 'Auto-Extend' },
                 { value: 'promos', icon: Zap, label: 'Promos' },
@@ -6372,7 +6306,7 @@ const Settings = () => {
                     <li>Fixed-amount fees, the security deposit, insurance, and delivery charges are handled separately upfront</li>
                     <li>Charges accrue automatically every 24 hours from the rental start time</li>
                     <li>Payment reminders are sent automatically on the configured interval if the customer has an outstanding balance</li>
-                    <li>Payments are recorded manually from the rental detail page; installment plans are not available</li>
+                    <li>Payments are recorded manually from the rental detail page</li>
                   </ul>
                 </div>
               )}
@@ -6463,11 +6397,6 @@ const Settings = () => {
               </CardContent>
             </Card>
           )}
-        </TabsContent>
-
-        {/* Installments Tab */}
-        <TabsContent value="installments" className="space-y-6">
-          <InstallmentSettings />
         </TabsContent>
 
         {/* Auto-Extend Tab */}
@@ -6756,7 +6685,7 @@ const Settings = () => {
                         </button>
                       </TooltipTrigger>
                       <TooltipContent className="max-w-xs text-xs leading-relaxed">
-                        Set a number of days to turn this into an automatic duration discount — it applies on its own when a customer&apos;s rental is at least that long (the highest matching tier wins), with no code to type. Applies to fixed rentals paid in full only — never to installment plans, pay-as-you-go, or auto-extension renewals. The Max Users limit still caps total redemptions; once a tier is used up it falls through to the next one down. Leave blank to keep it a normal code customers enter at checkout.
+                        Set a number of days to turn this into an automatic duration discount — it applies on its own when a customer&apos;s rental is at least that long (the highest matching tier wins), with no code to type. Applies to fixed rentals paid in full only — never to pay-as-you-go or auto-extension renewals. The Max Users limit still caps total redemptions; once a tier is used up it falls through to the next one down. Leave blank to keep it a normal code customers enter at checkout.
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
@@ -7223,7 +7152,6 @@ const Settings = () => {
                         <li>Tax: Disabled (0%)</li>
                         <li>Service Fee: Disabled</li>
                         <li>Deposit Mode: Global ($0)</li>
-                        <li>Installments: Disabled (defaults restored)</li>
                         <li>Booking Lead Time: 24 hours</li>
                         <li>Min Rental: 0 days, 1 hour</li>
                         <li>Max Rental: 90 days</li>
@@ -7248,20 +7176,6 @@ const Settings = () => {
                             service_fee_amount: 0,
                             deposit_mode: 'global' as const,
                             global_deposit_amount: 0,
-                            installments_enabled: false,
-                            installment_config: {
-                              minimum_days_weekly: 7,
-                              minimum_days_monthly: 30,
-                              weekly_installments_limit: 4,
-                              monthly_installments_limit: 6,
-                              limiting_amount_per_day_weekly: 0,
-                              limiting_amount_per_day_monthly: 0,
-                              charge_first_upfront: true,
-                              what_gets_split: 'rental_only' as const,
-                              grace_period_days: 3,
-                              max_retry_attempts: 3,
-                              retry_interval_days: 1,
-                            },
                             booking_lead_time_value: 24,
                             booking_lead_time_unit: 'hours' as const,
                             min_rental_days: 0,
@@ -7285,20 +7199,6 @@ const Settings = () => {
                             service_fee_value: 0,
                             deposit_mode: 'global',
                             global_deposit_amount: 0,
-                            installments_enabled: false,
-                            installment_config: {
-                              minimum_days_weekly: 7,
-                              minimum_days_monthly: 30,
-                              weekly_installments_limit: 4,
-                              monthly_installments_limit: 6,
-                              limiting_amount_per_day_weekly: 0,
-                              limiting_amount_per_day_monthly: 0,
-                              charge_first_upfront: true,
-                              what_gets_split: 'rental_only',
-                              grace_period_days: 3,
-                              max_retry_attempts: 3,
-                              retry_interval_days: 1,
-                            },
                             booking_lead_time_value: 24,
                             booking_lead_time_unit: 'hours',
                             min_rental_days: 0,

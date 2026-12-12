@@ -63,7 +63,7 @@
  *               reminder ladders and per-occurrence overrides, none of which
  *               belong in 328px.
  *
- * Out of scope on purpose: installments and pay-as-you-go.
+ * Out of scope on purpose: pay-as-you-go.
  *
  * ── Colour ───────────────────────────────────────────────────────────────────
  *

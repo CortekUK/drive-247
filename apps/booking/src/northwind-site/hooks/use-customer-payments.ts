@@ -66,8 +66,6 @@ import type { Database } from '@nw/integrations/supabase/types';
 type InvoiceRow = Database['public']['Tables']['invoices']['Row'];
 type PaymentRow = Database['public']['Tables']['payments']['Row'];
 type LedgerRow = Database['public']['Tables']['ledger_entries']['Row'];
-type PlanRow = Database['public']['Tables']['installment_plans']['Row'];
-type InstallmentRow = Database['public']['Tables']['scheduled_installments']['Row'];
 
 /**
  * `notes` is deliberately absent, exactly as in `use-customer-rental.ts`: it is
@@ -132,38 +130,6 @@ type LedgerQueryRow = Pick<
   | 'due_date'
 >;
 
-type InstallmentQueryRow = Pick<
-  InstallmentRow,
-  | 'id'
-  | 'installment_plan_id'
-  | 'installment_number'
-  | 'amount'
-  | 'due_date'
-  | 'status'
-  | 'paid_at'
-  | 'failure_count'
-  | 'last_failure_reason'
->;
-
-type PlanQueryRow = Pick<
-  PlanRow,
-  | 'id'
-  | 'rental_id'
-  | 'plan_type'
-  | 'status'
-  | 'total_installable_amount'
-  | 'installment_amount'
-  | 'number_of_installments'
-  | 'paid_installments'
-  | 'total_paid'
-  | 'next_due_date'
-  | 'upfront_amount'
-  | 'upfront_paid'
-  | 'created_at'
-> & {
-  scheduled_installments: InstallmentQueryRow[];
-};
-
 /* ───────────────────────────── select strings ──────────────────────────── */
 
 const INVOICE_COLUMNS = [
@@ -212,39 +178,6 @@ const LEDGER_COLUMNS = [
   'entry_date',
   'due_date',
 ].join(', ');
-
-/**
- * `scheduled_installments` is a DIRECT child of `installment_plans`, so this
- * embed is one level deep and legal. It is still sorted client-side rather than
- * with `.order(…, { referencedTable: 'scheduled_installments' })` — the ordering
- * is cheap in memory and one less thing that can 400 the whole page. See the
- * PGRST108 note in `use-customer-rentals.ts` for what that failure looks like.
- */
-const PLAN_SELECT = `${[
-  'id',
-  'rental_id',
-  'plan_type',
-  'status',
-  'total_installable_amount',
-  'installment_amount',
-  'number_of_installments',
-  'paid_installments',
-  'total_paid',
-  'next_due_date',
-  'upfront_amount',
-  'upfront_paid',
-  'created_at',
-].join(', ')}, scheduled_installments ( ${[
-  'id',
-  'installment_plan_id',
-  'installment_number',
-  'amount',
-  'due_date',
-  'status',
-  'paid_at',
-  'failure_count',
-  'last_failure_reason',
-].join(', ')} )`;
 
 /* ───────────────────────────── view model ──────────────────────────────── */
 
@@ -347,8 +280,7 @@ export interface CustomerBalance {
    * separately for one reason: without it the page shows a total that is larger
    * than the sum of its Pay buttons and says nothing about the difference,
    * which reads as a bug in the arithmetic rather than as a real category of
-   * charge. Deliberately EXCLUDES plan-blocked bookings — those do appear in
-   * `payableBalances`, carrying their own explanation on screen.
+   * charge.
    */
   unpayable: number;
 }
@@ -392,72 +324,6 @@ export interface PayableBalance {
   isOverdue: boolean;
   /** Soonest due date among the open charges. DATE-only, or null. */
   nextDueDate: string | null;
-  /**
-   * Non-null when this balance must NOT be paid from here, and why — rendered
-   * verbatim next to the amount instead of a button. See `PLAN_BLOCK_REASON`.
-   */
-  blockedReason: string | null;
-}
-
-/**
- * Why a booking's balance is shown but not payable here.
- *
- * An instalment plan is the only case today. The plan's collections are driven
- * server-side off `scheduled_installments`, and the ledger charge those
- * instalments settle against is the SAME row this page would otherwise offer to
- * take in one go. Paying it in full through the booking endpoint would clear
- * the debt without touching the schedule, leaving the plan collecting money
- * against a balance that is already zero. That is an operator's problem to
- * unwind, so the button is withheld rather than shipped with a hopeful comment.
- */
-const PLAN_BLOCK_REASON =
-  'This booking is on an instalment plan — each instalment is collected ' +
-  'automatically on its due date, so there is nothing to pay here.';
-
-export type InstallmentState =
-  | 'paid'
-  | 'failed'
-  | 'overdue'
-  | 'due_today'
-  | 'scheduled';
-
-export interface CustomerInstallment {
-  id: string;
-  number: number;
-  amount: number;
-  /** DATE-only 'YYYY-MM-DD'. */
-  dueDate: string;
-  statusRaw: string;
-  state: InstallmentState;
-  paidAt: string | null;
-  failureCount: number;
-  failureReason: string | null;
-}
-
-export interface CustomerInstallmentPlan {
-  id: string;
-  rentalId: string;
-  rental: CustomerRental | null;
-  /** "Weekly" / "Twice weekly" / "Monthly". */
-  planTypeLabel: string;
-  statusRaw: string;
-  isActive: boolean;
-  isComplete: boolean;
-  /** The operator has set the plan up but the upfront payment has not landed. */
-  isPending: boolean;
-  /** The instalment portion only — the upfront amount is separate. */
-  total: number;
-  instalmentAmount: number;
-  count: number;
-  paidCount: number;
-  paid: number;
-  remaining: number;
-  /** 0–1, by instalment count. */
-  progress: number;
-  upfrontAmount: number;
-  upfrontPaid: boolean;
-  nextDueDate: string | null;
-  installments: CustomerInstallment[];
 }
 
 /* ──────────────────────────── normalisation ────────────────────────────── */
@@ -699,78 +565,6 @@ function normalizeInvoice(
   };
 }
 
-const PLAN_TYPE_LABEL: Record<string, string> = {
-  weekly: 'Weekly',
-  semiweekly: 'Twice weekly',
-  biweekly: 'Fortnightly',
-  monthly: 'Monthly',
-  daily: 'Daily',
-};
-
-function installmentState(
-  row: InstallmentQueryRow,
-  today: string,
-): InstallmentState {
-  const status = key(row.status);
-  if (status === 'paid') return 'paid';
-  if (status === 'failed') return 'failed';
-  if (row.due_date < today) return 'overdue';
-  if (row.due_date === today) return 'due_today';
-  return 'scheduled';
-}
-
-function normalizePlan(
-  row: PlanQueryRow,
-  rentalsById: ReadonlyMap<string, CustomerRental>,
-  today: string,
-): CustomerInstallmentPlan {
-  const installments = [...(row.scheduled_installments ?? [])]
-    .sort((a, b) => a.installment_number - b.installment_number)
-    .map<CustomerInstallment>((inst) => ({
-      id: inst.id,
-      number: inst.installment_number,
-      amount: inst.amount,
-      dueDate: inst.due_date,
-      statusRaw: inst.status,
-      state: installmentState(inst, today),
-      paidAt: inst.paid_at,
-      failureCount: inst.failure_count ?? 0,
-      failureReason: inst.last_failure_reason,
-    }));
-
-  const status = key(row.status);
-  const paid = round2(positive(row.total_paid));
-
-  return {
-    id: row.id,
-    rentalId: row.rental_id,
-    rental: rentalsById.get(row.rental_id) ?? null,
-    planTypeLabel:
-      PLAN_TYPE_LABEL[key(row.plan_type)] ??
-      // Unknown plan types are shown as the operator spelled them rather than
-      // hidden — an unlabelled schedule is worse than an unfamiliar word.
-      (row.plan_type || 'Instalment'),
-    statusRaw: row.status,
-    isActive: status === 'active' || status === 'overdue',
-    isComplete: status === 'completed',
-    isPending: status === 'pending',
-    total: row.total_installable_amount,
-    instalmentAmount: row.installment_amount,
-    count: row.number_of_installments,
-    paidCount: row.paid_installments ?? 0,
-    paid,
-    remaining: round2(Math.max(0, row.total_installable_amount - paid)),
-    progress:
-      row.number_of_installments > 0
-        ? Math.min(1, (row.paid_installments ?? 0) / row.number_of_installments)
-        : 0,
-    upfrontAmount: row.upfront_amount,
-    upfrontPaid: row.upfront_paid === true,
-    nextDueDate: row.next_due_date,
-    installments,
-  };
-}
-
 /**
  * Ledger categories, as the customer sees them.
  *
@@ -898,35 +692,6 @@ function useLedgerRows({ customerId, tenantId }: Scope) {
   });
 }
 
-function usePlanRows({ customerId, tenantId }: Scope) {
-  return useQuery({
-    queryKey: ['customer-installment-plans', tenantId, customerId],
-    queryFn: async (): Promise<PlanQueryRow[]> => {
-      if (!customerId || !tenantId) return [];
-      const { data, error } = await supabase
-        .from('installment_plans')
-        .select(PLAN_SELECT)
-        .eq('customer_id', customerId)
-        .eq('tenant_id', tenantId)
-        .order('created_at', { ascending: false, nullsFirst: false })
-        .overrideTypes<PlanQueryRow[], { merge: false }>();
-
-      if (error) {
-        console.error('[useCustomerPayments] Failed to load instalment plans', {
-          tenantId,
-          message: error.message,
-          details: error.details,
-          hint: error.hint,
-          code: error.code,
-        });
-        throw new Error(error.message || 'Failed to load your instalment plans');
-      }
-      return data ?? [];
-    },
-    enabled: !!customerId && !!tenantId,
-  });
-}
-
 /* ─────────────────────────────── the hook ──────────────────────────────── */
 
 export interface UseCustomerPaymentsResult {
@@ -939,14 +704,6 @@ export interface UseCustomerPaymentsResult {
   payableBalances: PayableBalance[];
   invoices: CustomerInvoice[];
   payments: CustomerPayment[];
-  plans: CustomerInstallmentPlan[];
-  /** Plans still collecting money, newest first. */
-  activePlans: CustomerInstallmentPlan[];
-  /** The soonest unpaid instalment across every active plan, or null. */
-  nextInstallment: {
-    plan: CustomerInstallmentPlan;
-    installment: CustomerInstallment;
-  } | null;
   isLoading: boolean;
   isError: boolean;
   error: Error | null;
@@ -964,7 +721,7 @@ const EMPTY_BALANCE: CustomerBalance = {
 };
 
 /**
- * Everything the payments page renders, from four queries and the rentals cache.
+ * Everything the payments page renders, from three queries and the rentals cache.
  *
  * `useCustomerRentals()` is reused rather than re-fetched — it is the same
  * React Query cache entry the bookings pages already populate, so this costs
@@ -985,7 +742,6 @@ export function useCustomerPayments(): UseCustomerPaymentsResult {
   const invoiceQuery = useInvoiceRows(scope);
   const paymentQuery = usePaymentRows(scope);
   const ledgerQuery = useLedgerRows(scope);
-  const planQuery = usePlanRows(scope);
 
   const rentalsById = useMemo(() => {
     const map = new Map<string, CustomerRental>();
@@ -1020,11 +776,6 @@ export function useCustomerPayments(): UseCustomerPaymentsResult {
       normalizeInvoice(row, paidByInvoice.get(row.id) ?? 0, rentalsById, tenant, today),
     );
   }, [invoiceQuery.data, payments, rentalsById, tenant]);
-
-  const plans = useMemo<CustomerInstallmentPlan[]>(() => {
-    const today = todayDateString();
-    return (planQuery.data ?? []).map((row) => normalizePlan(row, rentalsById, today));
-  }, [planQuery.data, rentalsById]);
 
   const balance = useMemo<CustomerBalance>(() => {
     const rows = ledgerQuery.data;
@@ -1095,11 +846,6 @@ export function useCustomerPayments(): UseCustomerPaymentsResult {
     };
   }, [ledgerQuery.data, payments, rentalsById]);
 
-  const activePlans = useMemo(
-    () => plans.filter((plan) => plan.isActive || plan.isPending),
-    [plans],
-  );
-
   /**
    * The same ledger rows the headline balance is built from, regrouped into the
    * only unit the payment endpoint accepts. See `PayableBalance`.
@@ -1112,15 +858,6 @@ export function useCustomerPayments(): UseCustomerPaymentsResult {
   const payableBalances = useMemo<PayableBalance[]>(() => {
     const rows = ledgerQuery.data;
     if (!rows || rows.length === 0) return [];
-
-    // A plan's instalments settle against these very charge rows, so a booking
-    // driven by one must not also be offered as a lump sum. `isPending` counts:
-    // the operator has set the plan up and the upfront payment is what starts
-    // it, which is a different transaction from clearing the balance.
-    const planned = new Set<string>();
-    for (const plan of plans) {
-      if (plan.isActive || plan.isPending) planned.add(plan.rentalId);
-    }
 
     const today = todayDateString();
     const byRental = new Map<string, PayableBalance>();
@@ -1148,7 +885,6 @@ export function useCustomerPayments(): UseCustomerPaymentsResult {
           amount,
           isOverdue: overdue,
           nextDueDate: row.due_date,
-          blockedReason: planned.has(row.rental_id) ? PLAN_BLOCK_REASON : null,
         });
         continue;
       }
@@ -1168,27 +904,9 @@ export function useCustomerPayments(): UseCustomerPaymentsResult {
       if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
       return b.amount - a.amount;
     });
-  }, [ledgerQuery.data, plans, rentalsById]);
+  }, [ledgerQuery.data, rentalsById]);
 
-  const nextInstallment = useMemo(() => {
-    let best: {
-      plan: CustomerInstallmentPlan;
-      installment: CustomerInstallment;
-    } | null = null;
-
-    for (const plan of plans) {
-      if (!plan.isActive) continue;
-      for (const installment of plan.installments) {
-        if (installment.state === 'paid') continue;
-        if (best === null || installment.dueDate < best.installment.dueDate) {
-          best = { plan, installment };
-        }
-      }
-    }
-    return best;
-  }, [plans]);
-
-  const queries = [invoiceQuery, paymentQuery, ledgerQuery, planQuery];
+  const queries = [invoiceQuery, paymentQuery, ledgerQuery];
 
   const refetch = useCallback(async () => {
     await Promise.all([
@@ -1196,9 +914,8 @@ export function useCustomerPayments(): UseCustomerPaymentsResult {
       invoiceQuery.refetch(),
       paymentQuery.refetch(),
       ledgerQuery.refetch(),
-      planQuery.refetch(),
     ]);
-  }, [refetchRentals, invoiceQuery, paymentQuery, ledgerQuery, planQuery]);
+  }, [refetchRentals, invoiceQuery, paymentQuery, ledgerQuery]);
 
   const scopeReady = !!scope.customerId && !!scope.tenantId;
 
@@ -1207,9 +924,6 @@ export function useCustomerPayments(): UseCustomerPaymentsResult {
     payableBalances,
     invoices,
     payments,
-    plans,
-    activePlans,
-    nextInstallment,
     // The tenant and auth round-trips are part of this hook's load from the
     // caller's point of view: until both land `enabled` is false and React
     // Query reports idle, so reading `isPending` alone flashes an empty account

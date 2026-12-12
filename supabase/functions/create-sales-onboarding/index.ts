@@ -1223,7 +1223,6 @@ Deno.serve(async (req) => {
           payment_provider: "square",
           country: providerCountry,
           deposit_charge_enabled: true,
-          installments_enabled: false,
           auto_extend_enabled: false,
           payg_auto_reminders_enabled: false,
         }

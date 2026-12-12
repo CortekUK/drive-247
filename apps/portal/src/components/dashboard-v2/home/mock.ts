@@ -279,7 +279,6 @@ export function buildDemoDay(now: number): DayEvent[] {
     e('6', 'lockbox', -236, 'Lockbox code', 'Sam Lee · Toyota Camry', 'done', 'Sent'),
     e('7', 'return', -195, 'Car back', 'Priya Nair · Honda Civic', 'done', 'Returned'),
     e('8', 'pickup', -150, 'Car out', 'Marco Rossi · BMW 3 Series', 'missed', 'Not handed over'),
-    e('9', 'installment', -120, 'Installment', 'Ava Chen · Kia Sportage', 'done', 'Collected'),
     e('10', 'extension_charge', -70, 'Extension charge', 'Liam Walsh · Ford Mustang', 'missed', 'Not taken'),
     e('11', 'return', -35, 'Car back', 'Noah Kim · Tesla Model 3', 'missed', 'Not back yet'),
     // Around now — a tight cluster, to stack lanes.
@@ -294,7 +293,6 @@ export function buildDemoDay(now: number): DayEvent[] {
     e('19', 'return_reminder', 270, 'Return reminder', 'Lucas Grey · Subaru Outback', 'upcoming'),
     e('20', 'return', 330, 'Car back', 'Lucas Grey · Subaru Outback', 'upcoming'),
     // No time set.
-    e('21', 'installment', null, 'Installment', 'Chloe Adams · Toyota RAV4', 'upcoming', 'Due today'),
     e('22', 'pickup', null, 'Car out', 'Daniel Ortiz · Chevy Malibu', 'upcoming'),
     e('23', 'return', null, 'Car back', 'Grace Liu · Honda CR-V', 'upcoming'),
   ].sort((a, b) => (a.at ?? -1) - (b.at ?? -1));

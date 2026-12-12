@@ -4,9 +4,8 @@
 //
 // Every function that emails a customer a link has to answer the same question,
 // and getting it wrong is invisible until a real customer clicks a host they
-// cannot resolve. The precedent is installment-pay-link/index.ts:174-193, which
-// works out the origin correctly and then keeps it as a closure. This is that
-// resolution, lifted verbatim so the outbox, the settlement path and
+// cannot resolve. This is one
+// resolution, kept here so the outbox, the settlement path and
 // booking-documents-link all agree on one answer.
 //
 // DO NOT copy create-ai-verification-session's buildQRUrl (index.ts:44-48)

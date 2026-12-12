@@ -637,7 +637,6 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
     extras: quoteExtras,
     selectedExtras: billableExtras,
     promo: appliedPromo,
-    installmentPlanSelected: form.wantsInstallments,
     pickupDelivery,
     returnDelivery,
     addUnlimitedMileage: form.addUnlimitedMileage,
@@ -1055,7 +1054,6 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
       options: {
         selectedExtras: billableExtras,
         addUnlimitedMileage: form.addUnlimitedMileage,
-        wantsInstallments: form.wantsInstallments,
         promoCode: appliedPromo?.code ?? null,
       },
       consent: {

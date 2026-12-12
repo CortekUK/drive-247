@@ -32,6 +32,7 @@ feature's folder.
 | 022 | Vehicles | Planned | How a company adds, prices, lists, changes, retires and removes its cars, and how cars tie into bookings. |
 | 023 | Texts and calls through Telnyx | Planned | Every company texts and calls through its own Telnyx account. A company still on Twilio keeps it until it connects Telnyx; new connections are Telnyx only. |
 | 024 | Customers | Being built | Staff keep a record of every renter, and each renter has an account to see rentals, pay, sign and manage their details; a full QA pass and its fixes. |
+| 026 | Installments with Klarna | Being built | A renter splits the cost with Klarna, the company gets the full amount up front, and Drive247's own installment plans are removed. Northwind only for now. |
 
 ## feat-001 · Account creation and the account
 
@@ -1255,3 +1256,55 @@ Every booking, payment and agreement hangs off a customer. On 10 December 2026 t
 - The QA report for feat-024 is ticked on ray2.
 - A request with no login to the customers, rentals or payments tables, or to the agreement view, returns nothing.
 - Each booking has one captured payment in Stripe.
+
+## feat-026 · Installments with Klarna
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-026-klarna-installments`
+
+### In one line
+A renter can split the cost of a rental with Klarna while the company gets the full amount up front, and Drive247's own installment plans are removed.
+
+### Why we have it
+Drive247 had its own installment plans. They were hard to set up, the company waited weeks for its money, and it carried the loss when a later payment failed. On 12 December 2026 only two plans existed, both on our own test companies. Klarna does the same job better: the company is paid in full at once, and Klarna collects from the renter and carries the risk.
+
+### Who it is for
+- **A renter** who wants to spread the cost of a rental.
+- **A company owner or admin** who decides whether to offer Klarna.
+- **Staff** who look at a rental and need to see that it is paid.
+- **Our team**, who no longer have to look after payment plans.
+
+### What happens
+1. **Turning it on.** A company admin opens Integrations and finds "Installments with Klarna" beside Stripe and Square. It says what the customer gets, what the company gets and what Stripe charges. They press Turn on, and the card says On.
+2. **It cannot be turned on.** With no Stripe account the card says to connect Stripe first. On Square it says Klarna works with Stripe only. If Stripe has not approved the account it says it is not available yet. None of these show a Turn on button.
+3. **Booking with Klarna.** A renter reaches the payment step. By the total they see what Klarna could split it into, in Klarna's own words. They choose Klarna, go to Klarna's page, agree to a plan, and come back to a paid booking.
+4. **Adding a card afterwards.** Klarna gives the company no card. The renter's rental page asks them to add one, with the other things to do before pickup. Once it is added, the deposit is held on it.
+5. **Klarna says no.** Or the renter turns back on Klarna's page. They return to the booking, read that nothing was paid, and can try again or pay by card.
+6. **Paying by card.** A renter who picks a card sees and gets exactly what they do today. The card is saved, and the deposit is held on it.
+7. **Staff make the rental.** Staff create a rental in the portal and send the payment link. The renter can pick Klarna on the payment page. Staff cannot agree to Klarna for them.
+8. **Looking at the rental.** Both the company and the renter see one line: "Paid in full with Klarna". There is no schedule, no reminder and nothing to chase.
+9. **Giving the money back.** Staff refund a Klarna payment the way they refund any payment. Klarna sorts out the renter's plan.
+10. **Turning it off.** An admin presses Turn off. Klarna is gone from the next payment form. Rentals already paid with Klarna are not touched.
+11. **Our own plans are gone.** No screen, email, setting or help article offers a Drive247 payment plan any more.
+
+### The rules
+- Only the Northwind test company can see it until Ghulam says otherwise. It is off until an admin turns it on.
+- Only an admin of the company, or our team, can turn it on or off. Other staff can see whether it is on.
+- Klarna is only for paying the whole bill. A part payment, an extension, pay as you go and an auto-extending rental are paid by card.
+- Stripe charges the company 5.99% + $0.30 for each Klarna payment, instead of its normal card fee. The company cannot charge the renter extra for using Klarna.
+- Klarna decides who is approved and which plans they see. In the US, four payments go up to $10,000 and are not offered in New Mexico or Hawaii.
+- Klarna is shown only to a renter in a country Klarna serves from that company's account. A renter abroad may not see it.
+- A Klarna payment can be refunded for 180 days.
+- Affirm and Afterpay are never offered, whether Klarna is on or off.
+- Only a rental paid with Klarna asks for a card afterwards.
+- A company on the old portal sees no change to how its customers pay, except that Drive247's own installment plans are gone.
+
+### What it does not do
+- It does not work with Square.
+- It does not show the renter's Klarna schedule, remind them, or take their Klarna payments. Klarna does that.
+- It does not promise the deposit: until the renter adds a card, there is nothing to hold it on.
+- It does not remove past payments. Every payment and charge already recorded stays.
+
+### How we know it is working
+- The Northwind Integrations page shows "Installments with Klarna" as On.
+- A rental paid with Klarna shows "Paid in full with Klarna", and Stripe shows one Klarna payment for the full amount.
+- Searching the product for "installment" finds only Klarna.

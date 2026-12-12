@@ -6,7 +6,7 @@
  * ⚠️ CHECKED AGAINST THE CODE ON 2026-09-16. Every point below was traced to
  * the portal, booking app and edge-function source as they stood that day
  * (repo code only, no production access). These features move: when
- * auto-extension, installments, pay-as-you-go or Bonzah change — a default, a
+ * auto-extension, pay-as-you-go or Bonzah change — a default, a
  * cron, a gate in the create form, a Settings label — RE-CHECK THE MATCHING
  * GUIDE BEFORE SHIPPING THE CHANGE, and move `CHECKLIST_GUIDES_CHECKED_ON`
  * forward. A guide that describes last quarter's behaviour is worse than none:
@@ -84,48 +84,6 @@ export const SETUP_CHECKLIST_GUIDES: readonly ChecklistGuide[] = [
     ],
   },
   {
-    key: 'installments',
-    title: 'Installments',
-    pages: [
-      {
-        heading: 'What it is and when to use it',
-        points: [
-          'Customers split a longer rental into scheduled card payments instead of paying it all at checkout.',
-          'Pay in full is always offered. Weekly plans need a rental of 7 days or more, monthly plans 30 days or more.',
-          'Weekly plans can take 1 or 2 payments a week, and monthly plans 1 payment a month.',
-          'The number of payments comes from the rental length, and is never fewer than two.',
-        ],
-      },
-      {
-        heading: 'How the plan is built and paid',
-        points: [
-          'At checkout the customer sees the schedule, then pays the upfront fees plus the first installment.',
-          'Their card is saved at checkout, and each later installment is charged to it automatically once it is due.',
-          'Installments are equal amounts; the last one absorbs any rounding difference.',
-          'From their online account, customers can pay an installment early or pay off the rest, using their saved card.',
-        ],
-      },
-      {
-        heading: 'When an installment payment fails',
-        points: [
-          'When a charge fails, the customer is emailed one link that pays every overdue installment at once.',
-          'The card is tried again no sooner than 24 hours later, for all overdue installments together.',
-          'If the card asks the customer to confirm the payment three times in a row, the plan switches to manual collection.',
-          'A plan with no saved card also goes manual. Manual plans are never card-charged; the customer pays by link or you record it.',
-        ],
-      },
-      {
-        heading: 'Turning it on',
-        points: [
-          'Turn on Enable Installments in Settings, Pricing and payments, Installments. That switch saves straight away.',
-          'Then switch on the weekly or monthly plan and press Save changes, or customers still pay in full.',
-          'Pay-as-you-go rentals cannot use an installment plan.',
-          'Installments need Stripe. They are switched off for accounts that take payments through Square.',
-        ],
-      },
-    ],
-  },
-  {
     key: 'payg',
     title: 'Pay as you go',
     pages: [
@@ -159,7 +117,7 @@ export const SETUP_CHECKLIST_GUIDES: readonly ChecklistGuide[] = [
       {
         heading: 'Limits that cause questions',
         points: [
-          'Installment plans cannot be used on pay-as-you-go rentals, and Bonzah cover is not offered when creating one.',
+          'Bonzah cover is not offered when creating a pay-as-you-go rental.',
           'Charges stop after 90 days by default, and a critical alert asks you to close the rental.',
           'Closing the rental stops daily charges and automatic reminders, even if money is still owed.',
           'Turning off reminder emails in Settings stops the automatic ones on every pay-as-you-go rental.',

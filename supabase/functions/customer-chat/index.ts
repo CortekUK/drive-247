@@ -221,7 +221,6 @@ function getSystemPrompt(customerName: string, context: Record<string, unknown>,
   const rentals = context.rentals as Array<Record<string, unknown>> || [];
   const payments = context.payments as Array<Record<string, unknown>> || [];
   const agreements = context.agreements as Array<Record<string, unknown>> || [];
-  const installments = context.installments as Array<Record<string, unknown>> || [];
   const bonzahPolicies = context.bonzah_policies as Array<Record<string, unknown>> || [];
   const verification = context.verification as Record<string, unknown> || null;
 
@@ -255,14 +254,6 @@ ${agreements.map((a, i) => `${i + 1}. Rental #${a.rental_number || 'N/A'}
    - Agreement Status: ${a.docusign_status || 'N/A'}
    - Signed: ${a.signed_at ? 'Yes' : 'No'}`).join('\n')}` : '';
 
-  const installmentsInfo = installments.length > 0 ? `
-Active Installment Plans:
-${installments.map((ip, i) => `${i + 1}. Rental #${ip.rental_number || 'N/A'}
-   - Total: ${formatCurrencyLocal(Number(ip.total_amount) || 0, currencyCode)}
-   - Paid: ${formatCurrencyLocal(Number(ip.paid_amount) || 0, currencyCode)}
-   - Remaining: ${formatCurrencyLocal(Number(ip.remaining_amount) || 0, currencyCode)}
-   - Next Payment: ${ip.next_payment_date || 'N/A'}`).join('\n')}` : '';
-
   const insuranceInfo = bonzahPolicies.length > 0 ? `
 Insurance Policies:
 ${bonzahPolicies.map((bp, i) => `${i + 1}. Policy #${bp.policy_number || 'N/A'}
@@ -289,7 +280,6 @@ ${customerInfo}
 ${rentalsInfo}
 ${paymentsInfo}
 ${agreementsInfo}
-${installmentsInfo}
 ${insuranceInfo}
 ${verificationInfo}
 
@@ -317,7 +307,6 @@ Guidelines:
 Common topics you can help with:
 - Rental status and details
 - Payment history and upcoming payments
-- Installment plan details
 - Agreement/contract status
 - Insurance policy information
 - Identity verification status
@@ -497,7 +486,6 @@ serve(async (req) => {
           rental_number: p.rental?.rental_number,
         })) || [],
         agreements: [],
-        installments: [],
         bonzah_policies: [],
         verification: null,
       };

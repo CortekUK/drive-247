@@ -19,7 +19,7 @@ import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Loader2, CalendarPlus, Calendar, AlertCircle, AlertTriangle, CreditCard, ArrowLeft, Shield, ShieldCheck, Upload, Gauge, ExternalLink, Tag, ChevronsUpDown, Check, XCircle } from 'lucide-react';
+import { Loader2, CalendarPlus, Calendar, AlertCircle, CreditCard, ArrowLeft, Shield, ShieldCheck, Upload, Gauge, ExternalLink, Tag, ChevronsUpDown, Check, XCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { isBonzahSellable, bonzahBlockedReason } from '@/lib/bonzah';
@@ -65,7 +65,6 @@ interface AdminExtendRentalDialogProps {
     start_date: string;
     end_date: string;
     original_end_date?: string | null;
-    has_installment_plan?: boolean;
     bonzah_policy_id?: string | null;
     rental_period_type?: string;
     customer_id?: string;
@@ -1251,16 +1250,6 @@ export function AdminExtendRentalDialogV2({
                     )}
                   </div>
                 </div>
-              )}
-
-              {/* Installment Plan Warning */}
-              {rental.has_installment_plan && extensionDays > 0 && (
-                <Alert className="border-amber-300 bg-amber-50 dark:bg-amber-900/20">
-                  <AlertTriangle className="h-4 w-4 text-amber-600" />
-                  <AlertDescription className="text-amber-700 dark:text-amber-400">
-                    This rental has an active installment plan. The extension charge will be added as a separate ledger entry and will not be included in the installment schedule.
-                  </AlertDescription>
-                </Alert>
               )}
 
               {/* Extension Insurance */}

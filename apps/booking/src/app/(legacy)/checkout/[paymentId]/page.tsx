@@ -1,11 +1,6 @@
 /**
  * /checkout/[paymentId] — our own hosted checkout, for a link sent by email.
  *
- * NOT /pay/[paymentId]: /pay/[token] already exists for installment magic
- * links, and Next.js refuses two different slug names at the same path level.
- * The first attempt collided with it and served the installment page's
- * "Couldn't open payment" instead of this one.
- *
  * WHY WE HOST THIS INSTEAD OF EMAILING SQUARE'S LINK
  *
  * A Square-hosted payment link shows card fields in production but NOT in

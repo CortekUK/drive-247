@@ -81,9 +81,6 @@ export function PriceSummary({
             −{formatCurrency(quote.promoDiscount)}
           </Row>
         ) : null}
-        {quote.promoBlockedReason === "installment-plan" ? (
-          <Note>Your length-of-rental discount does not apply when you pay in installments.</Note>
-        ) : null}
 
         {quote.pickupDelivery.fee > 0 ? (
           <Row label="Delivery" caption={quote.pickupDelivery.tiered ? "By distance" : undefined}>

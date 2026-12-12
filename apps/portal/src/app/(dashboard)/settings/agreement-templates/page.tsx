@@ -30,7 +30,6 @@ import {
   Info,
   Clock,
   CalendarPlus,
-  CreditCard,
 } from 'lucide-react';
 import { useAuditLogOnOpen } from '@/hooks/use-audit-log-on-open';
 import { useTenant } from '@/contexts/TenantContext';
@@ -364,7 +363,7 @@ function TemplateCategorySection({ category }: { category: TemplateCategory }) {
         <Info className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
         <div className="text-sm text-muted-foreground">
           <p>
-            The active template will be used when sending {category === 'payg' ? 'Pay As You Go' : category === 'extension' ? 'extension' : category === 'installment' ? 'installment plan' : ''} rental agreements for electronic signing.
+            The active template will be used when sending {category === 'payg' ? 'Pay As You Go' : category === 'extension' ? 'extension' : ''} rental agreements for electronic signing.
             You can edit either template to customize the content using dynamic variables.
           </p>
         </div>
@@ -377,7 +376,8 @@ export default function AgreementTemplatesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { settings: rentalSettings } = useRentalSettings();
-  const initialCategory = (searchParams.get('category') as TemplateCategory) || 'standard';
+  const categoryParam = searchParams.get('category');
+  const initialCategory: TemplateCategory = categoryParam === 'payg' || categoryParam === 'extension' ? categoryParam : 'standard';
   const [activeCategory, setActiveCategory] = useState<TemplateCategory>(initialCategory);
   const paygEnabled = rentalSettings?.pay_as_you_go_enabled;
   // Agreements v2 (northwind only; fails closed to v1): the templates live on
@@ -426,10 +426,6 @@ export default function AgreementTemplatesPage() {
               Pay As You Go
             </TabsTrigger>
           )}
-          <TabsTrigger value="installment" className="flex items-center gap-1.5">
-            <CreditCard className="h-3.5 w-3.5" />
-            Installment Plan
-          </TabsTrigger>
         </TabsList>
         <TabsContent value="standard" className="mt-4">
           <TemplateCategorySection category="standard" />
@@ -442,9 +438,6 @@ export default function AgreementTemplatesPage() {
             <TemplateCategorySection category="payg" />
           </TabsContent>
         )}
-        <TabsContent value="installment" className="mt-4">
-          <TemplateCategorySection category="installment" />
-        </TabsContent>
       </Tabs>
     </div>
   );

@@ -853,7 +853,6 @@ export function RailExtensions({
       end_date: rental.end_date ?? "",
       previous_end_date: rental.previous_end_date ?? null,
       original_end_date: rental.original_end_date ?? null,
-      has_installment_plan: !!rental.has_installment_plan,
       bonzah_policy_id: rental.bonzah_policy_id ?? null,
       rental_period_type: rental.rental_period_type,
       customer_id: rental.customer_id ?? undefined,

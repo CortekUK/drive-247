@@ -330,7 +330,7 @@ serve(async (req) => {
           failure_reason: data.failureReason,
         },
         // Key on rental + amount + card so a genuinely distinct failure (e.g. a
-        // later installment/extension charge) still alerts, while a true webhook
+        // later extension charge) still alerts, while a true webhook
         // retry of the SAME failed charge dedupes. (No unique charge/invoice id
         // is available in this payload.)
         dedupeKey: [data.rentalId || data.bookingRef, data.amount, data.last4 ?? ''].join(':'),

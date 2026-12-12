@@ -71,3 +71,19 @@ export function stripUnresolvedPlaceholders(html: string): {
   if (removed.length === 0) return { html, removed };
   return { html: html.replace(UNRESOLVED, ""), removed };
 }
+
+/**
+ * Names the variable catalogue no longer offers but saved templates still carry.
+ * They always go out blank, so a preview drops them too instead of flagging them
+ * to the operator as something left to fill in.
+ */
+const RETIRED = new RegExp(
+  "\\{{2,3}\\s*(?:(?:total_|has_)?instal\\w*|plan_type|frequency_label|upfront_amount|upfront_breakdown|splittable_amount|" +
+    "payment_schedule|first_payment_date|last_payment_date|collection_mode|payment_method_label|reminder_policy|" +
+    "cumulative_clause|rental_total)\\s*\\}{2,3}",
+  "gi",
+);
+
+export function stripRetiredPlaceholders(html: string): string {
+  return html ? html.replace(RETIRED, "") : html;
+}

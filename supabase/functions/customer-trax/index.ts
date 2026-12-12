@@ -84,7 +84,7 @@ async function customerContext(db: SupabaseClient, tenantId: string, customerId:
   const { data: tenant } = await db
     .from('tenants')
     .select(
-      'company_name, app_name, contact_email, contact_phone, phone, address, business_hours, currency_code, timezone, distance_unit, minimum_rental_age, min_rental_days, max_rental_days, require_identity_verification, require_insurance_upload, lockbox_enabled, delivery_enabled, collection_enabled, installments_enabled, gig_driver_enabled, hide_vehicle_registration, privacy_policy_version, terms_version',
+      'company_name, app_name, contact_email, contact_phone, phone, address, business_hours, currency_code, timezone, distance_unit, minimum_rental_age, min_rental_days, max_rental_days, require_identity_verification, require_insurance_upload, lockbox_enabled, delivery_enabled, collection_enabled, gig_driver_enabled, hide_vehicle_registration, privacy_policy_version, terms_version',
     )
     .eq('id', tenantId)
     .maybeSingle();
@@ -118,7 +118,7 @@ async function customerContext(db: SupabaseClient, tenantId: string, customerId:
   }
   const ref = (id: unknown) => (id ? rentalNumber.get(String(id)) ?? null : null);
 
-  const [payments, invoices, fines, agreements, plans, installments, bonzah, documents, verification, consents] = await Promise.all([
+  const [payments, invoices, fines, agreements, bonzah, documents, verification, consents] = await Promise.all([
     rows(
       db
         .from('payments')
@@ -159,24 +159,6 @@ async function customerContext(db: SupabaseClient, tenantId: string, customerId:
           'agreements',
         )
       : Promise.resolve([]),
-    rows(
-      db
-        .from('installment_plans')
-        .select('rental_id, plan_type, status, number_of_installments, installment_amount, paid_installments, total_paid, total_installable_amount, next_due_date')
-        .eq('customer_id', customerId)
-        .eq('tenant_id', tenantId),
-      'installment plans',
-    ),
-    rows(
-      db
-        .from('scheduled_installments')
-        .select('rental_id, installment_number, amount, due_date, status, paid_at')
-        .eq('customer_id', customerId)
-        .eq('tenant_id', tenantId)
-        .order('due_date', { ascending: true })
-        .limit(60),
-      'installments',
-    ),
     rows(
       db
         .from('bonzah_insurance_policies')
@@ -235,8 +217,6 @@ async function customerContext(db: SupabaseClient, tenantId: string, customerId:
     invoices: withRef(invoices as Array<Record<string, unknown>>),
     fines: withRef(fines as Array<Record<string, unknown>>),
     agreements: withRef(agreements as Array<Record<string, unknown>>),
-    installment_plans: withRef(plans as Array<Record<string, unknown>>),
-    installments: withRef(installments as Array<Record<string, unknown>>),
     bonzah_insurance: withRef(bonzah as Array<Record<string, unknown>>),
     uploaded_documents: withRef(documents as Array<Record<string, unknown>>),
     identity_checks: (verification as Array<Record<string, unknown>>).map((row) => compact(row)),

@@ -2,8 +2,8 @@
  * The setup checklist's compiled default — the rows the card shows when the
  * database has nothing to give it.
  *
- * These four features are the ones that cannot be explained in passing:
- * auto-extension, installments, pay-as-you-go and Bonzah. They are not needed
+ * These three features are the ones that cannot be explained in passing:
+ * auto-extension, pay-as-you-go and Bonzah. They are not needed
  * for the main booking flow, but every operator has to sit down with each of
  * them once. Recording that once, instead of walking every new client through
  * it live, is the whole reason the card exists.
@@ -15,7 +15,7 @@
  * error. Same contract as `FIRST_RUN_QUESTIONS` in lib/first-run-questions.ts.
  *
  * KEEP THIS IN STEP WITH THE SEED at the bottom of ops/setup_checklist_items.sql.
- * They are the same four rows, deliberately duplicated: one of them is what
+ * They are the same three rows, deliberately duplicated: one of them is what
  * ships in the bundle and one is what lands in the database, and applying the
  * migration must not change what an operator sees. `item_key` is what lines
  * them up, so treat a key as permanent once shipped.
@@ -93,15 +93,6 @@ export const SETUP_CHECKLIST_ITEMS: readonly SetupChecklistItem[] = [
     videoUrl: null,
     videoDurationSeconds: null,
     guideUrl: '/settings?tab=auto-extend',
-  },
-  {
-    key: 'installments',
-    title: 'Installments',
-    description:
-      'Splitting a rental into scheduled payments — how the plan is built, what happens when one payment is missed, and how the balance settles.',
-    videoUrl: null,
-    videoDurationSeconds: null,
-    guideUrl: '/settings?tab=installments',
   },
   {
     key: 'payg',

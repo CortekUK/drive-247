@@ -331,7 +331,7 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
       </div>
 
       {/* The one place a new period is added — manual extension, auto-renew,
-          pay as you go, installments or set dates. Not a plan, so it never
+          pay as you go or set dates. Not a plan, so it never
           counts toward Overview; hidden while one is being set up. */}
       {!draft && canWrite && (
         <div className="flex shrink-0 flex-col items-center pb-1">

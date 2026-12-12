@@ -42,7 +42,6 @@ export const SETTINGS_TAB_LABELS: Record<string, string> = {
   subscription: "Subscription",
   promos: "Promo codes",
   extras: "Extras",
-  installments: "Installments",
   payg: "Pay as you go",
   "auto-extend": "Auto-extension",
 };
@@ -57,7 +56,7 @@ export const SETTINGS_TAB_LABELS: Record<string, string> = {
  * not list it and a `?tab=` link to one lands on the index with "isn't part of
  * your workspace". Hiding a page again is adding its tab here.
  *
- * NOTHING IS HIDDEN NOW. Promo codes, Extras, Installments, Pay as you go and
+ * NOTHING IS HIDDEN NOW. Promo codes, Extras, Pay as you go and
  * Auto-extension were hidden from Sep 17 2026 and are back on the index (Sep
  * 19 2026). The set and the notice path stay so the next page can be hidden
  * with one line.

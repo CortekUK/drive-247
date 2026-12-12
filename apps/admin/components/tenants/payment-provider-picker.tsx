@@ -185,7 +185,7 @@ export const PROVIDER_OPTIONS: readonly ProviderOption[] = [
     requiresPermanenceAck: false,
     limitations: [],
     retained: [
-      'Installment plans, auto-extend auto-charge, saved-card charging and deposit authorization holds',
+      'Auto-extend auto-charge, saved-card charging and deposit authorization holds',
       'Instant refunds, partial captures and Stripe Connect payouts',
     ],
   },
@@ -198,12 +198,6 @@ export const PROVIDER_OPTIONS: readonly ProviderOption[] = [
     isDefault: false,
     requiresPermanenceAck: true,
     limitations: [
-      {
-        capability: 'supportsStoredCredential = false',
-        headline: 'No installment plans',
-        detail:
-          'Square hosted checkout cannot store a card for later use, so a booking cannot be split into scheduled installments. The full amount is taken at checkout, or collected with a fresh link each time.',
-      },
       {
         capability: 'canChargeOffSession = false',
         headline: 'No auto-extend auto-charge',
@@ -550,7 +544,7 @@ export default function PaymentProviderPicker({
               htmlFor="payment-provider-permanence-ack"
               className="text-xs font-normal leading-relaxed cursor-pointer"
             >
-              I have confirmed with this client that they do not need installment plans,
+              I have confirmed with this client that they do not need
               auto-extend auto-charge, saved-card charging or deposit holds, and I understand
               that {selected.name} cannot be changed after the company is created.
             </Label>
