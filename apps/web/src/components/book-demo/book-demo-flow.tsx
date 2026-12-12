@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { GHL_BOOKING_URL } from "@/lib/constants";
 import { openSignup } from "@/lib/open-signup";
 import { cn } from "@/lib/utils";
+import { FLEET_SIZE_OPTIONS as STRATEGY_CALL_FLEET_SIZES } from "@/lib/strategy-call/validation";
 import {
   getAllowedGhlOrigins,
   getGhlSessionQueryParam,
@@ -36,12 +37,8 @@ import { DemoBookingsArt, DemoBusinessArt, DemoFleetArt, DemoLaunchArt, DemoWhoA
 
 /* ─── Options ─── */
 
-const FLEET_SIZE_OPTIONS = [
-  "1–4 vehicles",
-  "5–10 vehicles",
-  "11–25 vehicles",
-  "25+ vehicles",
-];
+// One list, shared with the server's check (lib/strategy-call/validation.ts).
+const FLEET_SIZE_OPTIONS: readonly string[] = STRATEGY_CALL_FLEET_SIZES;
 
 const PLATFORM_OPTIONS = [
   "Turo",

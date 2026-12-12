@@ -20,6 +20,8 @@
 
 /** Hard ceiling on rows per file. Well past any real fleet, stops a runaway paste. */
 export const MAX_ROWS = 5000;
+
+import { cleanName, validBirthDate, validName } from "@/lib/customer-rules";
 /** Bytes. A 5000-row customer export is ~600KB; 5MB is generous. */
 export const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -393,10 +395,11 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
     const email = emailRaw ? emailRaw.toLowerCase() : null;
     const label = name ?? emailRaw ?? "";
 
-    if (!name) {
-      rejected.push({ line, label, reason: "No name — a customer must have a name" });
+    if (!name || !validName(name)) {
+      rejected.push({ line, label, reason: "No name — a customer must have a name with at least one letter" });
       continue;
     }
+    name = cleanName(name);
     if (name.length > MAX_CELL) {
       rejected.push({ line, label: name.slice(0, 40), reason: `Name is longer than ${MAX_CELL} characters` });
       continue;
@@ -443,6 +446,11 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
     const dob = dobRaw ? parseDate(dobRaw) : {};
     if (dob.error) {
       rejected.push({ line, label, reason: `Date of birth: ${dob.error}` });
+      continue;
+    }
+    // Spec 02.4 / 02.5: from 1 Jan 1900 up to today, never in the future.
+    if (dob.value && !validBirthDate(dob.value)) {
+      rejected.push({ line, label, reason: `Date of birth: "${dobRaw}" must be between 1900 and today` });
       continue;
     }
 

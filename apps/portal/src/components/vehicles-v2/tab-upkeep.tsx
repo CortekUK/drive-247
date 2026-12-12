@@ -33,6 +33,7 @@ import {
   fmtDate,
   inputCls,
   num,
+  todayISO,
   useFmt,
 } from "./kit";
 import type { ServiceRecord } from "@/hooks/use-vehicle-services";
@@ -140,7 +141,21 @@ export function UpkeepTab({
     });
     patchNow({ [key]: v } as Partial<VehicleRecord>);
   };
-  const canAdd = Boolean(draft.date && draft.type);
+  /** What is wrong with the service being typed, said before Log is pressed. */
+  const serviceIssue = (() => {
+    const cost = draft.cost.trim().replace(/,/g, "");
+    const miles = draft.mileage.trim().replace(/,/g, "");
+    if (draft.date && draft.date > todayISO()) return "That day hasn't come yet. Log a service once it is done.";
+    if (draft.date && Number(draft.date.slice(0, 4)) < 1990) return "Enter the full date, with a four-digit year.";
+    if (cost !== "" && !/^\d*\.?\d*$/.test(cost)) return "The cost must be a number of $0 or more.";
+    if (/\.\d{3,}$/.test(cost)) return "Up to 2 decimal places for the cost.";
+    if (cost !== "" && num(cost) > 1_000_000) return "That cost is over $1,000,000. Check the figure.";
+    if (miles !== "" && !/^\d+$/.test(miles)) return "The odometer must be a whole number of 0 or more.";
+    if (miles !== "" && Number(miles) > 2_000_000) return "That odometer is over 2,000,000. Check the figure.";
+    return null;
+  })();
+  const canAdd = Boolean(draft.date && draft.type.trim()) && !serviceIssue;
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
 
   const blocked = rows.filter((r) => r.blocking && r.verdict === "expired");
   const soon = rows.filter((r) => r.verdict === "soon");
@@ -248,6 +263,11 @@ export function UpkeepTab({
               <span className="text-muted-foreground">
                 No service history yet — log one below and the next reading is worked out from it
               </span>
+            ) : !Number(vehicle.current_mileage) ? (
+              <span>
+                <span className="font-medium">Due at {fmt.dist(nextServiceMileage)}</span>
+                <span className="text-muted-foreground"> · add the odometer to see how far off that is</span>
+              </span>
             ) : overdue ? (
               <span>
                 <span className="font-medium">{fmt.dist(Math.abs(distToService ?? 0))} overdue</span>
@@ -300,11 +320,28 @@ export function UpkeepTab({
                 right={
                   <div className="flex items-center gap-3">
                     <span className="text-sm font-medium tabular-nums">{fmt.money(s.cost)}</span>
-                    {!readOnly && (
-                      <IconButton title="Remove" onClick={() => onDeleteService(s.id)}>
-                        <Trash2 className="size-3.5" />
-                      </IconButton>
-                    )}
+                    {!readOnly &&
+                      (confirmRemove === s.id ? (
+                        <span className="flex items-center gap-1.5 text-xs">
+                          <span className="text-muted-foreground">Remove it and its cost?</span>
+                          <ActionButton
+                            variant="outline"
+                            onClick={() => {
+                              setConfirmRemove(null);
+                              onDeleteService(s.id);
+                            }}
+                          >
+                            Remove
+                          </ActionButton>
+                          <ActionButton variant="outline" onClick={() => setConfirmRemove(null)}>
+                            Keep
+                          </ActionButton>
+                        </span>
+                      ) : (
+                        <IconButton title="Remove" onClick={() => setConfirmRemove(s.id)}>
+                          <Trash2 className="size-3.5" />
+                        </IconButton>
+                      ))}
                   </div>
                 }
               />
@@ -352,6 +389,11 @@ export function UpkeepTab({
               Log
             </ActionButton>
           </div>
+        )}
+        {!readOnly && (serviceIssue || (draft.type !== "" && !draft.type.trim())) && (
+          <p role="alert" className="mt-2 px-1 text-xs text-destructive">
+            {serviceIssue ?? "Say what work was done."}
+          </p>
         )}
       </Section>
     </Panel>

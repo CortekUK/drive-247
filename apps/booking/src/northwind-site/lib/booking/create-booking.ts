@@ -55,6 +55,7 @@ import { overlapsLikeTrigger } from '@nw/lib/vehicles/availability-time';
 import type { PostgrestError } from "@supabase/supabase-js";
 
 import { supabase } from "@nw/integrations/supabase/client";
+import { VEHICLE_BOOKABLE_COLUMNS, isVehicleBookable } from "@/lib/vehicle-bookable";
 import { todayDateString } from "@nw/lib/domain";
 import type { PricingTier } from "@nw/lib/domain";
 
@@ -230,6 +231,30 @@ export async function createBooking(
   const blockReason = await blockedByEmail(tenantId, normalizedEmail.replace(/[\\%_]/g, (c) => "\\" + c));
   if (blockReason) return blocked(blockReason);
 
+  /* ── 2. Is the car still on the road? ──────────────────────────────────── */
+
+  // Checked BEFORE the customer is written: a refused booking used to leave a
+  // customer row behind (ray2, 7 Dec).
+  //
+  // The fleet list filters paused vehicles, but the choice is persisted to
+  // localStorage and survives a tab close, so a returning customer can submit
+  // against a car the operator parked yesterday.
+  //
+  // NEVER `select('*')` on vehicles — that ships lockbox_code, purchase_price
+  // and security_notes to anyone holding the anon key.
+  // Same rule as the fleet list (@/lib/vehicle-bookable): not paused, not
+  // retired, and Available or Rented. No row means retired or gone.
+  const pausedRow = await supabase
+    .from("vehicles")
+    .select(`id, ${VEHICLE_BOOKABLE_COLUMNS}`)
+    .eq("id", vehicleId)
+    .maybeSingle();
+
+  if (pausedRow.error) return writeFailed("vehicle check", describe(pausedRow.error));
+  if (!isVehicleBookable(pausedRow.data)) {
+    return paused(`vehicle not bookable: ${pausedRow.data ? `paused=${pausedRow.data.is_paused} disposed=${pausedRow.data.is_disposed} status=${pausedRow.data.status}` : "no row"}`);
+  }
+
   // v1 looks up within the tenant first (that is where the unique index lives),
   // then falls back to a tenant-less row. Case-insensitively, because the column
   // stores whatever was typed and a casing mismatch would miss the SELECT and
@@ -333,23 +358,6 @@ export async function createBooking(
       customerId = created.data.id;
     }
   }
-
-  /* ── 2. Is the car still on the road? ──────────────────────────────────── */
-
-  // The fleet list filters paused vehicles, but the choice is persisted to
-  // localStorage and survives a tab close, so a returning customer can submit
-  // against a car the operator parked yesterday.
-  //
-  // NEVER `select('*')` on vehicles — that ships lockbox_code, purchase_price
-  // and security_notes to anyone holding the anon key.
-  const pausedRow = await supabase
-    .from("vehicles")
-    .select("id, is_paused")
-    .eq("id", vehicleId)
-    .maybeSingle();
-
-  if (pausedRow.error) return writeFailed("vehicle check", describe(pausedRow.error));
-  if (pausedRow.data?.is_paused === true) return paused("vehicles.is_paused is true");
 
   /* ── 3. The rental row we WOULD write ──────────────────────────────────── */
 

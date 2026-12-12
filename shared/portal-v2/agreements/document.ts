@@ -32,6 +32,11 @@ export interface AgreementDocumentSource {
   unavailableReason: (rawStatus: string | null | undefined) => string;
   /** The app's view route. */
   viewUrl?: string;
+  /**
+   * Extra headers for the view route. The booking site's route answers only
+   * the renter whose agreement it is (feat-024 R7), so it sends the login.
+   */
+  viewHeaders?: () => Promise<Record<string, string>>;
 }
 
 export const pdfBlobUrl = (base64: string) => {
@@ -51,7 +56,7 @@ export async function loadAgreementDocument(row: AgreementListRow, source: Agree
 
   const response = await fetch(source.viewUrl ?? "/api/esign/view", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(source.viewHeaders ? await source.viewHeaders() : {}) },
     // `inline`: a signed copy kept outside our storage comes back as base64,
     // which pdf.js can draw; its URL would be blocked by CORS.
     body: JSON.stringify({ rentalId: row.rentalId, agreementId: row.id, inline: true }),

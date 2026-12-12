@@ -1,13 +1,7 @@
 import { z } from "zod";
-
-const DOCUMENT_TYPES = [
-  'Insurance Certificate',
-  'Driving Licence',
-  'National Insurance',
-  'Address Proof',
-  'ID Card/Passport',
-  'Other'
-] as const;
+// feat-024 spec 02.7: the one list of document types, shared with the list the
+// screen offers and the database check.
+import { DOCUMENT_TYPES } from "@/lib/customer-rules";
 
 export const addCustomerDocumentSchema = z.object({
   document_type: z.enum(DOCUMENT_TYPES, { required_error: "Document type is required" }),

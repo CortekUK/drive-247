@@ -87,7 +87,26 @@ export function PickupTab({
   const lockboxOn =
     switchedOn || vehicle.lockbox_code != null || vehicle.lockbox_instructions != null;
 
+  /** The company sets one code length; a code that isn't that many digits won't open its boxes. */
+  const codeDigits = lockboxCodeDigits(lockboxCodeLength);
+  /** Blank or 0 in Settings means "any length": then only digits are required. */
+  const lengthSet = Number.isInteger(Number(lockboxCodeLength)) && Number(lockboxCodeLength) >= 1;
+  const lengthOk = (t: string) => !lengthSet || t.length === codeDigits;
+  const [codeDraft, setCodeDraft] = useState<string | null>(null);
+  const codeShown = codeDraft ?? vehicle.lockbox_code ?? "";
+  const codeIssue =
+    codeDraft === null || codeDraft === ""
+      ? null
+      : !/^\d+$/.test(codeDraft)
+        ? "Digits only, so this wasn't saved."
+        : codeDraft.length > 20
+          ? "Up to 20 digits, so this wasn't saved."
+          : !lengthOk(codeDraft)
+          ? `Your lockbox codes are ${codeDigits} digits (Settings → Lockbox). Not saved yet.`
+          : null;
+
   const generateCode = () => {
+    setCodeDraft(null);
     const length = lockboxCodeDigits(lockboxCodeLength);
     const code = Array.from({ length }, () => Math.floor(Math.random() * 10)).join("");
     patchNow({ lockbox_code: code });
@@ -115,6 +134,7 @@ export function PickupTab({
             <OptionCard
               selected={!vehicle.pickup_location_id}
               onClick={() => !readOnly && patchNow({ pickup_location_id: null })}
+              disabled={readOnly}
               title="No fixed location"
               subtitle="The customer is asked where they want it, as the tenant's default allows"
             />
@@ -129,6 +149,7 @@ export function PickupTab({
                   key={loc.id}
                   selected={selected}
                   onClick={() => !readOnly && !blocked && patchNow({ pickup_location_id: loc.id })}
+                  disabled={readOnly || blocked}
                   title={loc.name}
                   subtitle={
                     !loc.is_active
@@ -154,7 +175,7 @@ export function PickupTab({
           <Field label="Garaged in" hint="The state it is kept and insured in.">
             <TextInput
               value={vehicle.garaging_state}
-              onChange={(v) => patch({ garaging_state: v })}
+              onChange={(v) => patch({ garaging_state: v.trim() === "" ? null : v })}
               placeholder="Colorado"
               disabled={readOnly}
             />
@@ -166,7 +187,15 @@ export function PickupTab({
         tourId="vehicle-lockbox"
         title="Lockbox"
         hint="Lets a customer collect unattended — they are sent the code and where to find the box."
-        action={lockboxOn ? <Pill tone="primary">Set up</Pill> : <Pill tone="neutral">Off</Pill>}
+        action={
+          lockboxOn && lockboxEnabled ? (
+            <Pill tone="primary">Set up</Pill>
+          ) : lockboxOn ? (
+            <Pill tone="warning">Off for the fleet</Pill>
+          ) : (
+            <Pill tone="neutral">Off</Pill>
+          )
+        }
       >
         {!lockboxEnabled && (
           <div className="mb-4">
@@ -187,6 +216,9 @@ export function PickupTab({
             disabled={readOnly}
             onChange={(v) => {
               setSwitchedOn(v);
+              // Off clears the saved code; the typed one must go too, or the box
+              // kept showing it after off → on while nothing was saved.
+              setCodeDraft(null);
               patchNow(
                 v
                   ? { lockbox_code: "", lockbox_instructions: "" }
@@ -204,9 +236,13 @@ export function PickupTab({
               <Field label="Code">
                 <div className="flex gap-2">
                   <TextInput
-                    value={vehicle.lockbox_code}
-                    onChange={(v) => patch({ lockbox_code: v })}
-                    placeholder="4471"
+                    value={codeShown}
+                    onChange={(v) => {
+                      const t = v.trim();
+                      setCodeDraft(t);
+                      if (t === "" || (/^\d+$/.test(t) && t.length <= 20 && lengthOk(t))) patch({ lockbox_code: t });
+                    }}
+                    placeholder={"4471".padEnd(codeDigits, "0").slice(0, codeDigits)}
                     disabled={readOnly}
                   />
                   {!readOnly && (
@@ -215,6 +251,11 @@ export function PickupTab({
                     </ActionButton>
                   )}
                 </div>
+                {codeIssue && (
+                  <span role="alert" className="mt-1.5 block text-xs text-destructive">
+                    {codeIssue}
+                  </span>
+                )}
               </Field>
               <Field label="Where to find it" hint="Sent to the customer alongside the code.">
                 <textarea

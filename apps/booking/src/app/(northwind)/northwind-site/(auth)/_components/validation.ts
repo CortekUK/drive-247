@@ -16,6 +16,8 @@
  * A stricter regex rejects real addresses (apostrophes, plus-addressing, new
  * TLDs) and the only thing that ever proves an address is sending to it.
  */
+import { validName, validPassword, PASSWORD_RULE_TEXT } from "@/lib/customer-rules";
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
@@ -24,7 +26,8 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * enforces would be theatre; asking for less would let the server reject a
  * password the form said was fine.
  */
-export const MIN_PASSWORD_LENGTH = 8;
+export const MIN_PASSWORD_LENGTH = 12;
+export { PASSWORD_RULE_TEXT };
 
 /** `send-verification-otp` generates a fixed six-digit code. */
 export const VERIFICATION_CODE_LENGTH = 6;
@@ -42,6 +45,8 @@ export function validateName(value: string): string | undefined {
   const name = value.trim();
   if (name === "") return "Enter your full name.";
   if (name.length < 2) return "Enter your full name.";
+  // feat-024 02: one name rule everywhere; at sign-up no digits.
+  if (!validName(name, { signup: true })) return "Use letters only in your name, no numbers.";
   return undefined;
 }
 
@@ -60,9 +65,8 @@ export function validatePhone(value: string): string | undefined {
 /** For a NEW password. Sign-in never validates the shape of what was typed. */
 export function validateNewPassword(value: string): string | undefined {
   if (value === "") return "Choose a password.";
-  if (value.length < MIN_PASSWORD_LENGTH) {
-    return `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
-  }
+  // The one password rule (feat-024 02): sign-up, reset and change alike.
+  if (!validPassword(value)) return PASSWORD_RULE_TEXT;
   return undefined;
 }
 

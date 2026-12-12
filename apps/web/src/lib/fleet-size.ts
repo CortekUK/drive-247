@@ -1,9 +1,11 @@
 /**
- * "How many cars do you rent out?" on the signup's first page.
+ * "How many cars do you rent out?": three answers, each picking a plan:
+ * 1–5 Starter, 6–20 Growth, 21+ Scale.
  *
- * One tap, three answers, and the answer picks the plan: 1–5 Starter,
- * 6–20 Growth, 21+ Scale. The visitor can still move with "Change plan" on the
- * card step.
+ * The signup page no longer asks it (nothing calls `chooseFleetSize` today); an
+ * answer can still arrive on the account's saved signup details and is kept on
+ * the tenant. This is a band, not a car count: never send it as `fleetSize` to
+ * signup-provision, which compares a count with the plan's max vehicles.
  *
  * The server keeps the same three values in
  * `supabase/functions/_shared/signup-attribution.ts` (FLEET_SIZE_VALUES).

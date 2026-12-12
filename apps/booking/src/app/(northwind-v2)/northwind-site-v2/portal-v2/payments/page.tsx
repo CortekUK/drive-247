@@ -308,8 +308,15 @@ function FinancesChart({
       events.reduce((sum, e) => (e.at.getTime() < endOf(day) ? sum + e.amount : sum), 0);
     const round = (value: number) => Math.round(value * 100) / 100;
 
-    const days = [...paid, ...invoiced].map((e) => e.at.getTime());
-    const historyStart = days.length > 0 ? new Date(Math.min(...days)) : undefined;
+    // feat-024 04.7: no balance before the first charge. The balance is worked
+    // back from today, so a charge with no invoice row would otherwise draw the
+    // whole of today's balance on days before it existed. Owed money with no
+    // dated charge starts today.
+    const chargeDays = invoiced.map((e) => e.at.getTime());
+    const firstCharge =
+      chargeDays.length > 0 ? new Date(Math.min(...chargeDays)) : balance.outstanding > 0 ? new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) : undefined;
+    const beforeFirstCharge = (day: Date) => !firstCharge || endOf(day) <= firstCharge.getTime();
+    const historyStart = firstCharge;
 
     return [
       {
@@ -319,7 +326,8 @@ function FinancesChart({
         description: 'Your balance: what you owe today, and on each day before it.',
         lowerIsBetter: true,
         format: formatCurrency,
-        valueOn: (day: Date) => Math.max(0, round(balance.outstanding - after(invoiced, day) + after(paid, day))),
+        valueOn: (day: Date) =>
+          beforeFirstCharge(day) ? 0 : Math.max(0, round(balance.outstanding - after(invoiced, day) + after(paid, day))),
         secondary: { label: 'Paid to date', valueOn: (day: Date) => round(upTo(paid, day)) },
         historyStart,
       },

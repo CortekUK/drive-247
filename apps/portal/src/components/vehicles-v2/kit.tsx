@@ -543,7 +543,9 @@ export function NumberInput({
   placeholder,
   disabled,
   min = 0,
+  max = 9_999_999,
   integer = false,
+  onProblem,
 }: {
   value: number | null | undefined;
   onChange: (n: number) => void;
@@ -555,9 +557,17 @@ export function NumberInput({
   min?: number;
   /** Whole numbers only, for a value stored as a whole number (miles, months, an odometer). */
   integer?: boolean;
+  /** The highest value accepted. Above it the database overflows, or it is a typo. */
+  max?: number;
+  /** Told whenever a refusal shows or clears, so a form can hold its submit button while one is on screen. */
+  onProblem?: (problem: string | null) => void;
 }) {
   const [raw, setRaw] = useState(value == null ? "" : String(value));
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblemState] = useState<string | null>(null);
+  const setProblem = (p: string | null) => {
+    setProblemState(p);
+    onProblem?.(p);
+  };
   const focused = useRef(false);
   /** The saved value when typing began: a refused keystroke puts it back. */
   const atFocus = useRef<number | null | undefined>(value);
@@ -589,7 +599,8 @@ export function NumberInput({
       onBlur={() => {
         focused.current = false;
         setRaw(value == null ? "" : String(value));
-        setProblem(null);
+        // The refusal stays on screen after the box is left. Clearing it here
+        // made a refused "-20" look as if it had been quietly put back.
       }}
     >
       <AffixInput
@@ -623,9 +634,18 @@ export function NumberInput({
             refuse("Whole numbers only, so this wasn't saved.");
             return;
           }
+          // Money is kept to the cent: "59.999" was rounded by the database without a word.
+          if (/\.\d{3,}$/.test(t)) {
+            refuse("Up to 2 decimal places, so this wasn't saved.");
+            return;
+          }
           const n = num(v);
           if (t !== "" && n < min) {
             refuse(`Can't be less than ${min}, so this wasn't saved.`);
+            return;
+          }
+          if (t !== "" && n > max) {
+            refuse(`Can't be more than ${max.toLocaleString("en-US")}, so this wasn't saved.`);
             return;
           }
           setProblem(null);
@@ -795,9 +815,12 @@ export function OptionCard({
   title,
   subtitle,
   right,
+  disabled = false,
 }: {
   selected: boolean;
   onClick: () => void;
+  /** Shown but not choosable: a read-only user, or an option that can't be picked. */
+  disabled?: boolean;
   title: string;
   subtitle?: string;
   right?: React.ReactNode;
@@ -806,8 +829,9 @@ export function OptionCard({
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-3 rounded-4xl px-5 py-4 text-left transition-all max-sm:flex-wrap max-sm:gap-y-2 max-sm:px-4 max-sm:py-3",
+        "flex w-full cursor-pointer items-center disabled:cursor-not-allowed disabled:opacity-60 gap-3 rounded-4xl px-5 py-4 text-left transition-all max-sm:flex-wrap max-sm:gap-y-2 max-sm:px-4 max-sm:py-3",
         selected
           ? "bg-primary-light ring-2 ring-primary/40"
           : "bg-card shadow-md ring-1 ring-foreground/5 hover:ring-primary/30 dark:ring-foreground/10",
@@ -900,3 +924,21 @@ export function HeroChip({
  * `sections.ts`, which both the sidebar and the screen import.
  * ═════════════════════════════════════════════════════════════════════════ */
 
+
+/**
+ * Whether a file's first bytes are a real JPEG, PNG, WebP, GIF or HEIC image.
+ *
+ * `File.type` is guessed from the file's name, so a text file renamed
+ * `car.jpg` reports `image/jpeg` and used to be uploaded as a broken photo.
+ */
+export async function looksLikeImage(file: File): Promise<boolean> {
+  const b = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const ascii = (from: number, to: number) => String.fromCharCode(...b.slice(from, to));
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return true; // JPEG
+  if (b[0] === 0x89 && ascii(1, 4) === "PNG") return true; // PNG
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return true; // WebP
+  if (ascii(0, 4) === "GIF8") return true; // GIF
+  // HEIC / AVIF. "ftyp" alone would also pass an MP4 video, so check the brand.
+  if (ascii(4, 8) === "ftyp" && ["heic", "heix", "hevc", "mif1", "msf1", "avif"].includes(ascii(8, 12))) return true;
+  return false;
+}

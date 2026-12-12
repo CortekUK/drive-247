@@ -88,6 +88,11 @@ export function VerifyDialogV2({ open, onOpenChange, customerId, customerName }:
       if (sentVia === "copy") await navigator.clipboard.writeText(res.link).catch(() => undefined);
       if (res.sendError) toast({ title: "The check was made, but not sent", description: `${res.sendError}. Copy the link instead.`, variant: "destructive" });
       else if (sentVia === "copy") toast({ title: "Link copied" });
+      // Spec 06.3: say the link went out, and where.
+      else if (sentVia === "email" || sentVia === "sms") {
+        const where = sentVia === "email" ? email.trim() : ctx?.customer.phone;
+        toast({ title: "Verification link sent", description: where ? `Sent by ${sentVia === "email" ? "email" : "text"} to ${where}.` : undefined });
+      }
       setShownLink({ link: res.link, via: sentVia });
       setScreen("progress");
     } catch (e) {
@@ -104,6 +109,9 @@ export function VerifyDialogV2({ open, onOpenChange, customerId, customerName }:
       <DialogContent className="sm:max-w-xl">
         {!ctx ? (
           <div className="flex h-40 items-center justify-center text-muted-foreground">
+            {/* Every state of the dialog has a title for screen readers (QA C13). */}
+            <DialogTitle className="sr-only">Verify {first}</DialogTitle>
+            <DialogDescription className="sr-only">Loading the verification options.</DialogDescription>
             {ctxQ.error ? (ctxQ.error as Error).message : <Loader2 className="size-5 animate-spin" />}
           </div>
         ) : screen === "what" ? (
@@ -194,6 +202,12 @@ export function VerifyDialogV2({ open, onOpenChange, customerId, customerName }:
                 {status ? STATUS_LABEL[status.status] : "Loading…"}
               </DialogDescription>
             </DialogHeader>
+            {!finished && (shownLink?.via === "email" || shownLink?.via === "sms") && (
+              <p className="flex items-center gap-2 text-sm text-[#16a34a]">
+                <Check className="size-4" />
+                Link sent{session?.sentTo ? ` to ${session.sentTo}` : ""}.
+              </p>
+            )}
             {!finished && shownLink?.via === "qr" && session?.link && (
               <div className="flex justify-center rounded-2xl bg-white p-4"><QRCodeSVG value={session.link} size={176} /></div>
             )}

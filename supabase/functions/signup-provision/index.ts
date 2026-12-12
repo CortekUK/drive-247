@@ -837,8 +837,11 @@ Deno.serve(async (req) => {
     // Only enforced when a parseable count is supplied. `fleetSize` used to be a
     // free-text band ("11–25 vehicles") and older in-flight signups may still
     // carry one; rejecting those would strand a customer who has already paid.
-    if (fleetSize) {
-      const vehicles = Number.parseInt(String(fleetSize).replace(/[^0-9]/g, ""), 10);
+    //
+    // Only a plain count ("12") is a count. Stripping the non-digits out of a
+    // band read "1-5" as 15 and "6-20" as 620, refusing a fleet that fits.
+    if (fleetSize && /^\s*\d+\s*$/.test(String(fleetSize))) {
+      const vehicles = Number.parseInt(String(fleetSize), 10);
       if (Number.isFinite(vehicles) && vehicles > 0 && vehicles > plan.maxVehicles) {
         return await fail(
           "VALIDATION_FAILED",

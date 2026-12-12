@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Card } from "@/components/ui/card";
+import { VEHICLE_BOOKABLE_COLUMNS, isVehicleBookable } from "@/lib/vehicle-bookable";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
@@ -83,9 +84,6 @@ interface Vehicle {
   make: string | null;
   model: string | null;
   colour: string | null;
-  acquisition_type: string | null;
-  purchase_price: number | null;
-  acquisition_date: string | null;
   status: string | null;
   created_at: string | null;
   // Rental rates from portal (note: API uses _rent not _rate)
@@ -1814,12 +1812,12 @@ const MultiStepBookingWidget = ({
       if (formData.vehicleId) {
         const { data: pausedRow, error: pausedError } = await supabase
           .from("vehicles")
-          .select("is_paused")
+          .select(VEHICLE_BOOKABLE_COLUMNS)
           .eq("id", formData.vehicleId)
           .maybeSingle();
 
         if (pausedError) throw pausedError;
-        if (pausedRow?.is_paused) {
+        if (!isVehicleBookable(pausedRow)) {
           throw new Error(
             "This vehicle is not available for the selected dates. Please go back and choose different dates or a different vehicle."
           );
@@ -1865,17 +1863,7 @@ const MultiStepBookingWidget = ({
         throw error;
       }
 
-      // Update vehicle status to Rented (even for pending rentals)
-      let vehicleUpdateQuery = supabase
-        .from("vehicles")
-        .update({ status: "Rented" })
-        .eq("id", formData.vehicleId);
-
-      if (tenant?.id) {
-        vehicleUpdateQuery = vehicleUpdateQuery.eq("tenant_id", tenant.id);
-      }
-
-      await vehicleUpdateQuery;
+      // The car's status is not set here: the database marks it Rented when the rental goes Active.
 
       // Generate reference using timestamp
       const reference = `SDS-${Date.now().toString(36).toUpperCase()}`;

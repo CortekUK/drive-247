@@ -394,7 +394,7 @@ RENTAL AGREEMENT
 ${'='.repeat(70)}
 
 Date: ${formatZonedDate(new Date(), _times.timeZone)}
-Reference: ${rental?.id?.substring(0, 8)?.toUpperCase() || 'N/A'}
+Reference: ${rental?.rental_number || rental?.id?.substring(0, 8)?.toUpperCase() || 'N/A'}
 
 ${'='.repeat(70)}
 
@@ -798,7 +798,7 @@ export async function POST(request: NextRequest) {
 
         // Build BoldSign request
         const formData = new FormData();
-        formData.append('Title', `Rental Agreement - Ref: ${body.rentalId.substring(0, 8).toUpperCase()}`);
+        formData.append('Title', `Rental Agreement - Ref: ${rental?.rental_number || body.rentalId.substring(0, 8).toUpperCase()}`);
         formData.append('Message', 'Please review and sign the rental agreement.');
         if (brandId) {
             formData.append('BrandId', brandId);
@@ -1012,7 +1012,7 @@ export async function POST(request: NextRequest) {
         let emailError: string | null = null;
         let emailMessageId: string | null = null;
         try {
-            const refId = body.rentalId.substring(0, 8).toUpperCase();
+            const refId = rental?.rental_number || body.rentalId.substring(0, 8).toUpperCase();
             const companyName = tenant?.company_name || FALLBACK_COMPANY_NAME;
             const vehicleDesc = [vehicle?.make, vehicle?.model].filter(Boolean).join(' ') || 'your vehicle';
 

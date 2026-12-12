@@ -387,10 +387,16 @@ serve(async (req) => {
 
       const customerUpdate: Record<string, unknown> = {
         identity_verification_status: customerStatus,
-        license_number: ocrData?.documentNumber || null,
       };
-      // Also copy DOB from verification if not already set on customer
-      if (ocrData?.dateOfBirth) {
+      // feat-024 R15: a licence number reaches the customer record only from a
+      // PASSED check. A failed or review check leaves the record's number alone.
+      if (finalResult === 'verified' && ocrData?.documentNumber) {
+        customerUpdate.license_number = ocrData.documentNumber;
+      }
+      // Also copy DOB from the verification — like the licence number (R15),
+      // only from a PASSED check: a failed or unreadable ID must not
+      // overwrite the date of birth on the record.
+      if (finalResult === 'verified' && ocrData?.dateOfBirth) {
         customerUpdate.date_of_birth = ocrData.dateOfBirth;
       }
       const { error: custErr } = await supabaseClient

@@ -46,6 +46,8 @@ interface ExpenseDialogProps {
   uploadReceipt: (file: File) => Promise<string>;
   getReceiptUrl: (path: string, opts?: { download?: boolean }) => Promise<string | null>;
   removeReceiptFile?: (path: string | null | undefined) => Promise<void>;
+  /** A new expense starts as a vehicle expense for this car (the car page's Money tab). */
+  defaultVehicleId?: string | null;
 }
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
@@ -58,6 +60,7 @@ export function ExpenseDialog({
   uploadReceipt,
   getReceiptUrl,
   removeReceiptFile,
+  defaultVehicleId,
 }: ExpenseDialogProps) {
   const { tenant } = useTenant();
   const currencySymbol = getCurrencySymbol(tenant?.currency_code || "USD");
@@ -124,8 +127,8 @@ export function ExpenseDialog({
       setExistingReceipt(expense.receipt_url ?? null);
     } else {
       form.reset({
-        type: "business",
-        vehicle_id: null,
+        type: defaultVehicleId ? "vehicle" : "business",
+        vehicle_id: defaultVehicleId ?? null,
         category: "",
         expense_at: new Date().toISOString(),
         amount: undefined as unknown as number,

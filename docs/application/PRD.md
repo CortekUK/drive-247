@@ -29,7 +29,9 @@ feature's folder.
 | 019 | New Year offer: NEWYEAR20 | Live | 20% off the first 3 monthly payments for every new signup until 31 Dec, with the same price on the ad, the banner and the card step. |
 | 020 | New accounts connect Square live | Built | A company on the new portal presses Connect Square and gets Square's real login, and its payments then go to its real Square account. |
 | 021 | "Skip for now" on the card step | Being built | A new signup can skip the card page and go straight into their portal; the portal and four emails ask for the card before the 14-day trial ends. Behind one switch, off until Neema turns it on. |
+| 022 | Vehicles | Planned | How a company adds, prices, lists, changes, retires and removes its cars, and how cars tie into bookings. |
 | 023 | Texts and calls through Telnyx | Planned | Every company texts and calls through its own Telnyx account. A company still on Twilio keeps it until it connects Telnyx; new connections are Telnyx only. |
+| 024 | Customers | Being built | Staff keep a record of every renter, and each renter has an account to see rentals, pay, sign and manage their details; a full QA pass and its fixes. |
 
 ## feat-001 · Account creation and the account
 
@@ -1087,6 +1089,64 @@ Many people make an account and stop at the card page. Letting them in first let
 - Super admin → Retention → Signups shows a "No card" badge, days left, "skipped" or "left at card page", and a filter "No card, trial ends in the next 3 days".
 - By Tuesday 8 December Neema gets a screenshot of the card page, the portal banner, and the Meta test events showing no StartTrial on a skip. She switches it on on Wednesday 9 December.
 
+## feat-022 · Vehicles
+
+**Status:** Planned · **Built by:** Hamza · **Folder:** `feat-022-vehicles`
+
+### In one line
+How a rental company adds its cars, prices them, shows them to renters, changes them, retires them and removes them, and how each car ties into bookings.
+
+### Why we have it
+Ghulam set vehicles as the next task on 5 December 2026. Every booking, price, insurance check, owner payout and profit figure starts from a car, so a car must be added correctly, shown correctly and kept correct. A full walk of today's vehicle screens on staging found gaps in privacy, limits, money and consistency (listed under "The rules" as not yet true). This section records what happens today; Ghulam's exact changes are still to come and will be added here.
+
+### Who it is for
+- **A rental company's staff:** add, price and look after their cars in the portal.
+- **A renter:** sees the cars on the company's booking site and books one.
+- **A car owner:** someone whose car a company rents out, paid a share of what it earns.
+- **Our team:** sees fleet sizes across companies in the super admin.
+
+### What happens
+1. **A company adds its first car.** Staff open Vehicles, see "Your fleet lives here" and press add. A short step-by-step form asks for make, model, year and colour; plate, VIN and fuel; how the car was got (bought or financed) and what it cost; the day, week and month rates and the amount held on the card at booking; miles included and the extra-mile rate; then booking-site, upkeep, paperwork and key details; and at least one photo. They press Add vehicle and see "Toyota Corolla added. QA-VEH-1205 is ready to rent". The car's cost is recorded against it straight away, so the portal can show whether it has earned that back.
+2. **The car appears on the booking site.** Within moments a renter opening the company's Fleet and Pricing page sees "Toyota Corolla · 2022 · White · $65 a day · Petrol · Unlimited miles · Choose this car", with its photo. Only cars that are listed, not paused, not retired and have a daily rate are shown.
+3. **Staff change a price.** On the car's page, under Rates and mileage, they change the daily rate from $60 to $65. It saves as they type, and the booking site shows $65 on the next visit.
+4. **Staff set special prices.** On the same car they add weekend or holiday prices, a price for single dates on a calendar, extras such as child seats, and an unlimited-miles upgrade. The booking site and the price a renter pays follow these.
+5. **A renter books the car.** The renter picks dates and books. Two bookings for the same car at the same time are refused. The car is marked as on rent from the moment the booking is made, even when the trip starts weeks later, and the portal shows it as "Reserved" until the trip starts.
+6. **The car comes back.** When staff take the keys back, the car is marked available again, the return mileage is recorded and any miles over the allowance are charged. If the car belongs to an owner, the owner's share is worked out.
+7. **Staff pause a car.** On the older car page, staff pause a car (for example while it is repaired). It disappears from the booking site until they resume it. The newer car page shows that a car is paused but has no pause button.
+8. **Staff retire a car they sold.** On the car's page, under Money, staff press "Retire this vehicle", enter the sale date, the price and the buyer, and press Retire. The car leaves the booking site at once ("Showing 0 vehicles") and is marked Retired. Undo puts it back as it was.
+9. **Staff delete a car.** On the older car page, staff can delete a car that is not on an active rental. Its photos are removed too. The newer car page has no delete.
+10. **A company with a paused subscription tries to add a car.** The car is refused while the account is paused.
+11. **Two companies own a car with the same plate.** The second company is refused: "duplicate plate". (See the rules: this is not meant to happen.)
+
+### The rules
+What is true today:
+- A car needs make, model, year, colour, plate, fuel, how it was got and its cost, the three rates, and at least one photo (newer form).
+- The plate must be unique, today across all companies on Drive247.
+- Fuel is petrol, diesel, hybrid or electric. A car's class is economy, sedan, SUV, luxury, van or electric.
+- A car is shown to renters only when it is listed, not paused, not retired, and has a daily rate.
+- Two bookings of one car cannot overlap.
+- A car cannot be added while the company's subscription is paused.
+- A car on an active rental cannot be deleted (older page).
+
+Not yet true, found on 5 December 2026, to be decided with Ghulam:
+- **Privacy.** A visitor who is not signed in can read every company's purchase prices, finance payments and VINs. Lockbox codes and security notes are protected.
+- **Plates.** The plate should be unique within one company, not across all of Drive247.
+- **Plan limits.** Plans say Starter up to 5 cars, Growth up to 20, Scale up to 50, but nothing stops a company adding more.
+- **Money after a sale.** A car bought for $20,000 and sold for $18,000 shows as $22,000 behind. It should show $2,000. The sale money is not recorded.
+- **Checks.** A 3-letter VIN is accepted. Delete is allowed when a future booking exists.
+- **One way of working.** The older and newer car pages do different things (pause and delete only on the older one). Prices, availability and "on rent" are worked out in several places that do not always agree.
+
+### What it does not do
+- It does not check a VIN against any register.
+- It does not stop a company going over its plan's car limit.
+- It does not let staff pause or delete a car from the newer car page.
+- It does not send the renter or the company an email when a car is added, changed or retired.
+
+### How we know it is working
+- A new car shows on the company's booking site within a minute of being added, with its photo and price.
+- Super admin shows each company's fleet size.
+- The car's Money section shows what it cost, what it earned and whether it is ahead.
+- No visitor can read a purchase price or VIN (to be proved once fixed).
 ## feat-023 · Texts and calls through Telnyx
 
 **Status:** Planned · **Built by:** Haris · **Folder:** `feat-023-telnyx`
@@ -1139,3 +1199,59 @@ Companies send booking texts and take customer calls through their own Twilio ac
 - The message log shows each text as sent through Telnyx, with delivered or failed.
 - Call logs and voicemails appear for calls on a Telnyx number, as they do for Twilio.
 - The test text and the "Ring me" call both work on the ray1 northwind company before release.
+
+## feat-024 · Customers
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-024-customers`
+
+### In one line
+A rental company keeps a record of every renter, and each renter has their own account on the company's website to see their rentals, pay, sign and manage their details. This is a QA pass on what already exists, with the fixes it found.
+
+### Why we have it
+Every booking, payment and agreement hangs off a customer. On 10 December 2026 the whole module was checked by hand, from both sides: the company's staff in the portal and the renter on the booking site. It found 41 issues, 7 of them serious: renters' data and agreements readable without logging in, a booking recorded as paid twice, and password reset that could not work on any test site. This section writes down how the module should behave, so each fix can be proved.
+
+### Who it is for
+- **A company's staff** (head admin, admin, manager, ops, viewer), who add, check and manage renters in the portal.
+- **A renter**, who books on the company's website and uses their own account there.
+- **Our team**, who need every company's renters kept apart and private.
+
+### What happens
+1. **Staff add a renter.** An admin opens Customers, presses Add, and types a name, email and phone. A blank name, a name of only spaces, a bad email, an email already used, or a phone too short to be real is refused with a plain message. The renter appears in the list.
+2. **Staff look a renter up.** They search by name, part of an email or part of a phone, filter by status, and export the list. A name that looks like a spreadsheet formula is made harmless in the export.
+3. **Staff edit a renter.** They change details on the renter's page. What they type is saved as they typed it, however fast. A birth date in the future, or before 1900, is refused. A licence number that belongs to another renter is refused.
+4. **Staff file a document.** They add a licence, insurance or other document and pick its type. Every type in the list saves. A file that is not really the type it claims (a program renamed to .pdf) is refused.
+5. **Staff check a renter's identity.** They press Verify and send the renter a link. The dialog says the link was sent. The link opens the company's own site, on whichever site it was made (live, staging or a test site).
+6. **Staff invite a renter to register.** They make an invite link. Like the Verify link, it opens the site it was made on.
+7. **Staff turn a renter down or block them.** Rejected needs a reason. Block adds the renter's licence or ID to the blocklist and says what was added.
+8. **Staff see a renter's money.** The amount owed is the same on every screen and in the export, and it matches the unpaid charges. A refund is called a refund.
+9. **Staff try to delete a renter who has rentals.** It is refused, on the screen and underneath, so their rentals and payments can never be lost this way.
+10. **A viewer looks.** A viewer, or a manager with view-only access, sees everything and can change nothing, on the screen or by any other way in.
+11. **A renter signs up and logs in.** On the company's site they create an account. A wrong password gets a message; the right one gets them in.
+12. **A renter forgets their password.** They ask for a reset and get a 6-digit code by email, on the live site and on every test site. They type it with a new password and can sign in with it.
+13. **A renter changes their password or email.** They are sent a 6-digit code and type it to confirm. A new email gets its own code. The old address is told the email was changed.
+14. **A renter sees their rentals and pays.** They see each rental, what is owed and what is paid. "Paid" is only shown when a payment exists. They pay a balance by card and it is recorded once.
+15. **A renter signs their agreement.** Staff send it; the renter signs from the email (or from their account). Both the company's portal and the renter's account then show it as Signed, and the signed copy opens for the renter.
+16. **A stranger tries to look in.** Someone who is not logged in, or a renter of a different company, cannot see a renter's details, rentals, payments, ID check or agreement.
+
+### The rules
+- A renter belongs to one company. Nobody outside that company's staff, and the renter themself, can read their details, rentals, payments, ID checks or agreements.
+- A customer with any rental cannot be deleted.
+- Only head admins, admins, ops and managers with edit access can change a customer. Viewers cannot, by any route.
+- A name must contain letters. A phone must have at least 7 digits. A birth date must be between 1900 and today.
+- A Rejected status always carries a reason.
+- One booking is charged once. A second hold on the same booking is released, never captured.
+- The amount a renter owes is one number, worked out in one place, and every screen uses it.
+- Codes by email (reset, password change, email change) last as long as the page says they do.
+- Every page and message a renter sees carries the rental company's name, not Drive247's.
+
+### What it does not do
+- It does not change how bookings are priced, or how Stripe or BoldSign work.
+- It does not add Google or Apple sign-in; those were not tested here.
+- It does not let a renter cancel a rental themselves yet. That is noted, and left for a later feature.
+- It does not move existing test data; leftover test customers on staging are cleaned separately.
+
+### How we know it is working
+- `npm run eval -- feat-024` proves the rules above on staging.
+- The QA report for feat-024 is ticked on ray2.
+- A request with no login to the customers, rentals or payments tables, or to the agreement view, returns nothing.
+- Each booking has one captured payment in Stripe.

@@ -21,6 +21,7 @@
  * ────────────────────────────────────────────────────────────────────────── */
 
 import { useEffect, useMemo } from "react";
+import { owedCents, toCents } from "@/lib/customer-rules";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
@@ -202,6 +203,9 @@ function useGlobalBlocks(identityValues: string[]) {
 }
 
 /** The account ledger — what was charged, what arrived, what is left. */
+/** Payment statuses where no money has arrived yet. */
+const NOT_RECEIVED = new Set(["pending", "failed", "cancelled", "canceled", "released"]);
+
 function useLedger(id: string) {
   const { tenant } = useTenant();
   return useQuery({
@@ -270,54 +274,43 @@ function useRentalOutstandings(id: string) {
         if (r.rental_number) numbers[r.id] = r.rental_number;
       });
 
-      const paygRentalIds = (rentalsRes.data || []).filter((r: any) => r.is_pay_as_you_go).map((r: any) => r.id);
-      const fixedRentalIds = (rentalsRes.data || []).filter((r: any) => !r.is_pay_as_you_go).map((r: any) => r.id);
+      // feat-024 spec 04.2 (QA C8): a rental owes the unpaid remainder of its
+      // Charge rows, in cents, for every kind of rental. Pay-as-you-go rentals
+      // used to count only open accruals and skip their ledger charges, so a
+      // PAYG rental with $50.85 unpaid showed "Settled".
+      const rentalIds = (rentalsRes.data || []).map((r: any) => r.id);
 
-      // A cancelled extension's charges keep their full remaining_amount — the
-      // week was priced, then declined. The rental page excludes them, so
-      // without the same filter the two screens disagree by the whole week.
+      // A cancelled extension keeps its full remaining_amount (the week was
+      // priced, then declined); the rental page leaves it out, so this does too.
       const deadExtRes =
-        fixedRentalIds.length > 0
+        rentalIds.length > 0
           ? await supabase
               .from("rental_extension_totals")
               .select("id, display_status")
-              .in("rental_id", fixedRentalIds)
+              .in("rental_id", rentalIds)
               .in("display_status", ["cancelled", "refunded", "pending_approval"])
           : { data: [], error: null };
       const deadExtIds = new Set(((deadExtRes.data as any[]) || []).map((e: any) => e.id));
 
-      const [paygRes, ledgerRes] = await Promise.all([
-        paygRentalIds.length > 0
-          ? supabase
-              .from("payg_accruals")
-              .select("rental_id, daily_rate, tax_amount, service_fee_amount, rentals!inner(payg_closed_at)")
-              .eq("tenant_id", tenant!.id)
-              .in("rental_id", paygRentalIds)
-              .eq("invoice_status", "open")
-              .is("rentals.payg_closed_at", null)
-          : Promise.resolve({ data: [], error: null }),
-        fixedRentalIds.length > 0
-          ? supabase
+      const ledgerRes =
+        rentalIds.length > 0
+          ? await supabase
               .from("ledger_entries")
               .select("rental_id, remaining_amount, extension_id")
               .eq("tenant_id", tenant!.id)
-              .in("rental_id", fixedRentalIds)
+              .in("rental_id", rentalIds)
               .eq("type", "Charge")
-          : Promise.resolve({ data: [], error: null }),
-      ]);
+          : { data: [], error: null };
       if (ledgerRes.error) throw ledgerRes.error;
 
-      const map: Record<string, number> = {};
-      ((paygRes.data as any[]) || []).forEach((a: any) => {
-        const key = a.rental_id || "__none__";
-        map[key] =
-          (map[key] || 0) + Number(a.daily_rate || 0) + Number(a.tax_amount || 0) + Number(a.service_fee_amount || 0);
-      });
+      const cents: Record<string, number[]> = {};
       ((ledgerRes.data as any[]) || []).forEach((e: any) => {
         if (e.extension_id && deadExtIds.has(e.extension_id)) return;
         const key = e.rental_id || "__none__";
-        map[key] = (map[key] || 0) + Number(e.remaining_amount || 0);
+        (cents[key] ||= []).push(toCents(e.remaining_amount));
       });
+      const map: Record<string, number> = {};
+      for (const [key, list] of Object.entries(cents)) map[key] = owedCents(list) / 100;
       return { outstanding: map, numbers };
     },
     enabled: !!tenant?.id && !!id,
@@ -452,7 +445,7 @@ export function useCustomerRecord(id: string) {
           kind === "charge"
             ? s(e.category) || "Charge"
             : kind === "refund"
-              ? ["Refund", s(e.category)].filter(Boolean).join(" · ")
+              ? ["Refunded", s(e.category)].filter(Boolean).join(" · ")
               : ["Payment", s(e.category)].filter(Boolean).join(" · "),
         ref:
           [s(e.reference), e.rental_id ? rentalNumbers[e.rental_id] : "", e.rental_id ? rentalLabel[e.rental_id] : ""]
@@ -466,6 +459,7 @@ export function useCustomerRecord(id: string) {
         // A payment with money still on it has not been pointed at a charge
         // yet — that is credit sitting on the account, not a settled receipt.
         unallocated: kind === "payment" ? Number(e.remaining_amount || 0) : undefined,
+        remaining: kind === "charge" ? Number(e.remaining_amount || 0) : undefined,
       };
     });
 
@@ -692,6 +686,9 @@ export function useCustomerRecord(id: string) {
       },
       rentals,
       ledger,
+      paymentCents: (((paymentsQ.data as any[]) || [])
+        .filter((p: any) => !NOT_RECEIVED.has(String(p.status || "").toLowerCase()) && p.capture_status !== "requires_capture")
+        .map((p: any) => Math.abs(toCents(p.amount)))),
       links,
       fines,
       reviews,

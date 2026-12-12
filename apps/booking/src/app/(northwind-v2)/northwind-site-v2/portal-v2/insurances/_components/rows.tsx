@@ -34,7 +34,11 @@ const titleCase = (value: string) =>
     .toLowerCase()
     .replace(/\b\w/g, (c) => c.toUpperCase());
 
-function uploadStatus(doc: CustomerDocument): BaseRow['status'] {
+function uploadStatus(doc: CustomerDocument, today: string = todayString()): BaseRow['status'] {
+  // feat-024 R14: cover that has not started yet says when it starts, not "Expires soon".
+  if (doc.startDate && doc.startDate.slice(0, 10) > today) {
+    return { label: `Starts ${formatDate(doc.startDate.slice(0, 10)) ?? doc.startDate.slice(0, 10)}`, tone: 'muted' };
+  }
   if (doc.expiry === 'expired') return { label: 'Expired', tone: 'danger' };
   if (doc.expiry === 'expiring') return { label: 'Expires soon', tone: 'warning' };
   return doc.isVerified ? { label: 'Verified', tone: 'success' } : { label: 'Awaiting review', tone: 'muted' };
@@ -42,6 +46,9 @@ function uploadStatus(doc: CustomerDocument): BaseRow['status'] {
 
 function policyStatus(policy: CustomerInsurancePolicy, today: string): BaseRow['status'] {
   if (policy.status === 'active') {
+    if (policy.startDate && policy.startDate.slice(0, 10) > today) {
+      return { label: `Starts ${formatDate(policy.startDate.slice(0, 10)) ?? policy.startDate.slice(0, 10)}`, tone: 'muted' };
+    }
     return policy.endDate && policy.endDate.slice(0, 10) < today ? { label: 'Ended', tone: 'muted' } : { label: 'Active', tone: 'success' };
   }
   if (policy.status === 'pending') return { label: 'Pending', tone: 'warning' };
@@ -66,7 +73,7 @@ export function toRows(documents: readonly CustomerDocument[], policies: readonl
       policyNumber: doc.policyNumber,
       start: doc.startDate,
       end: doc.endDate,
-      status: uploadStatus(doc),
+      status: uploadStatus(doc, today),
       addedAt: doc.uploadedAt,
       booking: doc.booking,
       document: doc,

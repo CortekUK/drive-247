@@ -552,8 +552,15 @@ export default function SignupPlansPage() {
   const newTagline = newPlan.tagline.trim();
   const newMaxOk = newPlan.maxVehicles !== '' && Number.isInteger(newMax) && newMax >= 1 && newMax <= 10000;
   const newMinOk = newPlan.minVehicles !== '' && Number.isInteger(newMin) && newMin >= 1;
+  // Say why a typed number is refused, rather than only greying out Create.
   const newRangeError =
-    newMinOk && newMaxOk && newMin > newMax ? 'The first number of vehicles must not be above the last.' : null;
+    newPlan.minVehicles !== '' && !newMinOk
+      ? 'The first number of vehicles must be at least 1.'
+      : newPlan.maxVehicles !== '' && !newMaxOk
+        ? 'The last number of vehicles must be between 1 and 10,000.'
+        : newMinOk && newMaxOk && newMin > newMax
+          ? 'The first number of vehicles must not be above the last.'
+          : null;
   const newBand = newMin === newMax ? `${newMax} vehicle${newMax === 1 ? '' : 's'}` : `${newMin}–${newMax} vehicles`;
   const newValid =
     newName.length >= 2 &&
@@ -867,7 +874,7 @@ export default function SignupPlansPage() {
                 <p className="text-xs text-destructive">{newRangeError}</p>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  {newMinOk && newMaxOk ? `Shown as “${newBand}”. ` : ''}The last number is enforced at signup.
+                  {newMinOk && newMaxOk ? `Shown as “${newBand}”. ` : ''}The last number is the plan's max vehicles: a company on this plan can't add more cars than that.
                 </p>
               )}
             </div>
