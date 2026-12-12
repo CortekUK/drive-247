@@ -103,3 +103,22 @@ all; the same for photos and gig proofs. The undo file put every rule back exact
 Still to do: card payment on ray2 by hand, the older site designs, an ID check from a phone, a new
 renter's sign-up, an invite link, and a staff look at a customer with photos and documents. All of
 it again after the tables are closed.
+
+## Ghulam's answers, edge cases (12 Dec)
+
+| Found | Now |
+|---|---|
+| Anyone, with no login, could add, change or delete any company's car photos (rows and files) | Only that car's staff with edit access. Looking is still open to visitors |
+| Staff could save an expense on another company's car | Refused |
+| Ops and view-only staff could change a car's weekend and holiday prices outside the screen | Refused, the same people as the normal rates |
+| View-only staff could add expenses outside the screen | Refused |
+| Invite sign-up copied the licence number and birth date from a failed or unfinished check | Only from a passed one |
+| The older ID check copied a blocked licence onto the customer, and every result onto an extra driver | Only from a passed one |
+| Agreements printed the number a failed check read | The last passed check only |
+
+`20261212120000_car_prices_expenses_photos.sql` is on staging since 12 Dec; its ROLLBACK file puts the
+old rules back. Functions on staging: submit-customer-registration, process-ai-verification,
+create-boldsign-document. On production they go together with that migration.
+
+Open: any staff member can change the company-wide holiday surcharge (`tenant_holidays`). Ghulam to say
+whether that is admin only. The database accepts a car with a purchase cost of 0; only the forms refuse it.

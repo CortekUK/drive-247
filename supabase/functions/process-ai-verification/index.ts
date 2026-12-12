@@ -318,6 +318,22 @@ serve(async (req) => {
       }
     }
 
+    // Looked up before anything is saved: a licence on the blocked list is a failed check,
+    // so its number never reaches the customer or driver (R15).
+    let blockedCheck: { reason: string | null } | null = null;
+    if (ocrData?.documentNumber && verification.tenant_id) {
+      const { data } = await supabaseClient
+        .from('blocked_identities')
+        .select('reason')
+        .eq('identity_number', ocrData.documentNumber)
+        .eq('tenant_id', verification.tenant_id)
+        .eq('is_active', true)
+        .limit(1)
+        .maybeSingle();
+      blockedCheck = data;
+    }
+    const detailsProven = finalResult === 'verified' && !blockedCheck;
+
     // Update verification record with all results
     const updateData: any = {
       status: 'completed',
@@ -368,8 +384,9 @@ serve(async (req) => {
       else if (finalResult === 'rejected') driverStatus = 'rejected';
       const driverUpdate: Record<string, unknown> = {
         verification_status: driverStatus,
-        license_number: ocrData?.documentNumber || null,
       };
+      // R15 applies to extra drivers too: the number only from a passed check.
+      if (detailsProven) driverUpdate.license_number = ocrData?.documentNumber || null;
       const { error: drvErr } = await supabaseClient
         .from('rental_additional_drivers')
         .update(driverUpdate)
@@ -395,13 +412,13 @@ serve(async (req) => {
       };
       // feat-024 R15: a licence number reaches the customer record only from a
       // PASSED check. A failed or review check leaves the record's number alone.
-      if (finalResult === 'verified' && ocrData?.documentNumber) {
+      if (detailsProven && ocrData?.documentNumber) {
         customerUpdate.license_number = ocrData.documentNumber;
       }
       // Also copy DOB from the verification — like the licence number (R15),
       // only from a PASSED check: a failed or unreadable ID must not
       // overwrite the date of birth on the record.
-      if (finalResult === 'verified' && ocrData?.dateOfBirth) {
+      if (detailsProven && ocrData?.dateOfBirth) {
         customerUpdate.date_of_birth = ocrData.dateOfBirth;
       }
       const { error: custErr } = await supabaseClient
@@ -426,14 +443,6 @@ serve(async (req) => {
 
     // Check for blocked identities
     if (ocrData?.documentNumber && verification.tenant_id) {
-      const { data: blockedCheck } = await supabaseClient
-        .from('blocked_identities')
-        .select('reason')
-        .eq('identity_number', ocrData.documentNumber)
-        .eq('tenant_id', verification.tenant_id)
-        .eq('is_active', true)
-        .maybeSingle();
-
       if (blockedCheck) {
         console.log('BLOCKED IDENTITY DETECTED:', ocrData.documentNumber);
 

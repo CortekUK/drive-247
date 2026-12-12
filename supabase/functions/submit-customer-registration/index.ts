@@ -191,8 +191,12 @@ Deno.serve(async (req) => {
           const customerSync: Record<string, unknown> = {
             identity_verification_status: verificationStatus,
           };
-          if (verification.document_number) customerSync.license_number = verification.document_number;
-          if (verification.date_of_birth) customerSync.date_of_birth = verification.date_of_birth;
+          // feat-024 R15 (Ghulam, 12 Dec): licence details only from a PASSED check.
+          // A failed or needs-review check gives the customer its verdict and nothing else.
+          if (verificationStatus === 'verified') {
+            if (verification.document_number) customerSync.license_number = verification.document_number;
+            if (verification.date_of_birth) customerSync.date_of_birth = verification.date_of_birth;
+          }
 
           let { error: syncError } = await supabase
             .from('customers')
