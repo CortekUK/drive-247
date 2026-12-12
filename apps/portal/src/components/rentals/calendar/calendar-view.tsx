@@ -9,6 +9,7 @@ import { useCalendarDensity } from "@/hooks/use-calendar-density";
 import { useCalendarRentals } from "@/hooks/use-calendar-rentals";
 import { useCalendarBlocks } from "@/hooks/use-calendar-blocks";
 import { useTenantHolidays } from "@/hooks/use-tenant-holidays";
+import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useWeekendPricing } from "@/hooks/use-weekend-pricing";
 import { useFleetDailyPrices } from "@/hooks/use-fleet-daily-prices";
 import { useTenant } from "@/contexts/TenantContext";
@@ -52,6 +53,7 @@ export function CalendarView({ filters }: CalendarViewProps) {
   );
   // Bookings (bar timeline) vs Pricing (Turo-style per-day price grid).
   const [mode, setMode] = useState<"bookings" | "pricing">("bookings");
+  const { canEditPrices } = useManagerPermissions();
   const [pricingCell, setPricingCell] = useState<{ vehicleId: string; date: string } | null>(null);
   // Row height preference — persisted per browser, see use-calendar-density.
   const { density, setDensity, metrics } = useCalendarDensity();
@@ -347,7 +349,7 @@ export function CalendarView({ filters }: CalendarViewProps) {
               <span className="flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-indigo-500 inline-block" /> Custom price
               </span>
-              <span>Click a day to set a price</span>
+              <span>{canEditPrices ? "Click a day to set a price" : "You can see prices here, but not change them"}</span>
             </div>
           )}
 
@@ -581,6 +583,7 @@ export function CalendarView({ filters }: CalendarViewProps) {
                         metrics={metrics}
                         getManual={getManualFor(vehicleData.vehicle.id)}
                         onCellClick={(vehicleId, date) => setPricingCell({ vehicleId, date })}
+                        readOnly={!canEditPrices}
                       />
                     ) : (
                       <VehicleRow

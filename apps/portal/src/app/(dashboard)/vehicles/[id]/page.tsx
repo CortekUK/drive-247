@@ -337,7 +337,7 @@ function VehicleDetail() {
   const teslaHidden = useIsAreaHidden('tesla');
   const queryClient = useQueryClient();
   const { settings: rentalSettings } = useRentalSettings();
-  const { canEdit } = useManagerPermissions();
+  const { canEdit, canEditPrices } = useManagerPermissions();
   const inshurConfig = useInshurEligibilityConfig();
   // INSHUR Period Z, hidden from the lean canary and that tenant alone. The
   // hook, the eligibility cache and vehicles.garaging_state are untouched.
@@ -2057,7 +2057,8 @@ function VehicleDetail() {
                 </div>
               </CardHeader>
               <CardContent>
-                <VehicleExtrasManager vehicleId={id} />
+                {!canEditPrices && <p className="mb-3 text-xs text-muted-foreground">You can see these prices, but not change them.</p>}
+                <fieldset disabled={!canEditPrices} className="min-w-0"><VehicleExtrasManager vehicleId={id} /></fieldset>
               </CardContent>
             </Card>
           </div>
@@ -2077,7 +2078,8 @@ function VehicleDetail() {
                 </div>
               </CardHeader>
               <CardContent>
-                <VehicleDynamicPricing vehicleId={id} dailyRent={vehicle?.daily_rent || 0} />
+                {!canEditPrices && <p className="mb-3 text-xs text-muted-foreground">You can see these prices, but not change them.</p>}
+                <fieldset disabled={!canEditPrices} className="min-w-0"><VehicleDynamicPricing vehicleId={id} dailyRent={vehicle?.daily_rent || 0} /></fieldset>
               </CardContent>
             </Card>
           </div>

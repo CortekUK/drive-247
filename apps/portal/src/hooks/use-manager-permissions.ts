@@ -30,6 +30,7 @@ const READ_ONLY_ROLES: ReadonlySet<string> = new Set(['viewer']);
 export function useManagerPermissions() {
   const { appUser } = useAuth();
   const isManager = appUser?.role === 'manager';
+  const isOps = appUser?.role === 'ops';
   /**
    * True only for a role that is read-only BY DEFINITION.
    *
@@ -88,6 +89,12 @@ export function useManagerPermissions() {
   };
 
   /**
+   * Who may set a car's prices: anyone who can edit vehicles, except ops
+   * (feat-022, 11 Dec). The database refuses the rest (can_price_vehicle).
+   */
+  const canEditPrices = canEdit('vehicles') && !isOps;
+
+  /**
    * Check if the manager can access a given route path.
    * Non-managers always return true.
    */
@@ -144,6 +151,8 @@ export function useManagerPermissions() {
     isLoading,
     canView,
     canEdit,
+    canEditPrices,
+    isOps,
     canAccessRoute,
     canViewSettings,
     canEditSettings,
