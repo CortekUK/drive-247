@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, Check, ChevronDown, MapPin, Search } from "lucide-react-nw";
+import { CalendarDays, Check, ChevronDown, Search } from "lucide-react-nw";
 
 import { formatClockLabel } from "@nw/components/booking/time-utils";
 import { EMPTY_FILTERS, filterVehicles } from "@nw/components/fleet/fleet-filters";
@@ -18,6 +18,7 @@ import { PRIMARY_BUTTON, QUIET_LINK } from "../book/steps/step-shell";
 import { prettyDate } from "../book/trip-calendar";
 import type { BookingFlow, Trip } from "../book/use-booking-flow";
 import { CarDialog } from "./car-dialog";
+import { BAR_FIELD, PlacePicker } from "./place-picker";
 import { TripPanel } from "./trip-panel";
 
 /** A car on screen: priced for the trip once there are dates, by the day before. */
@@ -169,32 +170,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
       <h1 className="mb-3 pr-12 text-[24px] font-medium tracking-[-0.03em] text-pv-fg sm:text-[28px]">Choose your car</h1>
 
       <div className="sticky top-0 z-20 -mx-5 grid gap-2 bg-pv-bg/20 px-5 pb-3 pt-2 backdrop-blur-2xl sm:-mx-8 sm:grid-cols-2 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:backdrop-blur-none">
-        <div className={BAR_FIELD}>
-          <MapPin aria-hidden className="size-[18px] shrink-0 text-pv-primary" />
-          <div className="min-w-0 flex-1">
-            <p className="text-[12px] font-medium text-pv-muted-fg">Pick up and return at</p>
-            {places.length > 1 ? (
-              <select
-                aria-label="Pickup place"
-                value={placeId ?? ""}
-                onChange={(event) => onPlace(event.target.value === "" ? null : event.target.value)}
-                className="w-full cursor-pointer appearance-none truncate bg-transparent pr-6 text-[16px] font-semibold text-pv-fg outline-none sm:text-[15px]"
-              >
-                {places.map((p) => (
-                  <option key={p.id ?? "main"} value={p.id ?? ""}>
-                    {p.label}
-                    {p.fee > 0 ? ` (+${formatCurrency(p.fee)})` : ""}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <p className="truncate text-[15px] font-semibold text-pv-fg" title={place?.address ?? undefined}>
-                {place?.label ?? "The company will confirm the address"}
-              </p>
-            )}
-          </div>
-          {places.length > 1 ? <ChevronDown aria-hidden className="pointer-events-none size-4 shrink-0 text-pv-muted-fg" /> : null}
-        </div>
+        <PlacePicker places={places} placeId={placeId} onPlace={onPlace} />
         <button
           type="button"
           aria-expanded={open}
@@ -344,8 +320,6 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
   );
 }
 
-const BAR_FIELD =
-  "relative flex h-[54px] min-w-0 sm:h-[60px] items-center gap-3 rounded-2xl border border-pv-fg/[0.09] bg-pv-card px-4 outline-none transition-colors duration-200 focus-within:border-pv-primary focus-visible:ring-[3px] focus-visible:ring-pv-primary/25";
 const GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
 /** 16:9, like a camera. On a computer it gives up height first, so two rows fit a short window. */
 const PHOTO = "aspect-[16/9] w-full lg:aspect-auto lg:h-[clamp(8.25rem,calc((100dvh-30.5rem)/2),10.875rem)]";

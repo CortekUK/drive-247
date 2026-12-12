@@ -132,6 +132,28 @@ export type Tenant = Pick<
   | "working_hours_open"
   | "working_hours_close"
   | "working_hours_always_open"
+  // The hours of each day, which is what the portal's Availability page saves
+  | "monday_enabled"
+  | "monday_open"
+  | "monday_close"
+  | "tuesday_enabled"
+  | "tuesday_open"
+  | "tuesday_close"
+  | "wednesday_enabled"
+  | "wednesday_open"
+  | "wednesday_close"
+  | "thursday_enabled"
+  | "thursday_open"
+  | "thursday_close"
+  | "friday_enabled"
+  | "friday_open"
+  | "friday_close"
+  | "saturday_enabled"
+  | "saturday_open"
+  | "saturday_close"
+  | "sunday_enabled"
+  | "sunday_open"
+  | "sunday_close"
   // Integrations & booking options
   | "integration_twilio_sms"
   | "integration_bonzah"
@@ -242,6 +264,27 @@ const TENANT_SELECT = [
   "working_hours_open",
   "working_hours_close",
   "working_hours_always_open",
+  "monday_enabled",
+  "monday_open",
+  "monday_close",
+  "tuesday_enabled",
+  "tuesday_open",
+  "tuesday_close",
+  "wednesday_enabled",
+  "wednesday_open",
+  "wednesday_close",
+  "thursday_enabled",
+  "thursday_open",
+  "thursday_close",
+  "friday_enabled",
+  "friday_open",
+  "friday_close",
+  "saturday_enabled",
+  "saturday_open",
+  "saturday_close",
+  "sunday_enabled",
+  "sunday_open",
+  "sunday_close",
   "integration_twilio_sms",
   "integration_bonzah",
   "bonzah_mode",

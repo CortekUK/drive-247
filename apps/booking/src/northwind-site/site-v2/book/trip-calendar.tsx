@@ -58,11 +58,14 @@ export function TripCalendar({
   flow,
   onPicked,
   notice,
+  timesOnly = false,
 }: {
   flow: BookingFlow;
   onPicked: (end: TripEnd) => void;
   /** Said under the calendar while nothing is being picked, e.g. that no car is free. */
   notice?: string | null;
+  /** Marks the two days with their time alone, for a calendar too narrow for "Pickup 7:00 PM". */
+  timesOnly?: boolean;
 }) {
   const pickup = dateOf(flow.trip.pickupDate);
   const [view, setView] = useState({ year: pickup.getFullYear(), month: pickup.getMonth() });
@@ -272,7 +275,8 @@ export function TripCalendar({
                       </span>
                       {(isFrom || isTo) && !drag && !pending ? (
                         <span className="mb-1 mt-auto hidden whitespace-nowrap text-[9.5px] font-bold uppercase leading-none tracking-[0.04em] text-pv-primary sm:block">
-                          {isFrom ? "Pickup" : "Return"} {formatClockLabel(isFrom ? flow.trip.pickupTime : flow.trip.dropoffTime)}
+                          {timesOnly ? null : isFrom ? "Pickup " : "Return "}
+                          {formatClockLabel(isFrom ? flow.trip.pickupTime : flow.trip.dropoffTime)}
                         </span>
                       ) : null}
                     </div>
