@@ -49,6 +49,12 @@ export interface DeliveryModeAvailability {
   showChooser: boolean;
 }
 
+export interface DayHours {
+  open: string;
+  close: string;
+  slots: readonly string[];
+}
+
 export interface BookingRules {
   /**
    * Minimum billable hours: `max(1, min_rental_days * 24 + min_rental_hours)`.
@@ -64,6 +70,12 @@ export interface BookingRules {
   /** Selectable pickup / return times, bounded by working hours when enforced. */
   timeSlots: string[];
   workingHours: { open: string; close: string } | null;
+  /**
+   * Each weekday's own hours, Sunday first; null is a closed day. Only the
+   * simple booking (feat-025) sets it, and only when the company is not open
+   * around the clock. Read it through `slotsOn`.
+   */
+  week?: readonly (DayHours | null)[];
   bufferMinutes: number;
   installmentsEnabled: boolean;
   smsConsentRequired: boolean;
@@ -125,6 +137,60 @@ export function deriveBookingRules(tenant: Tenant | null): BookingRules {
     collectPaymentUpfront: true,
     fixedPickupAddress: nonEmpty(tenant?.fixed_pickup_address),
     fixedReturnAddress: nonEmpty(tenant?.fixed_return_address),
+  };
+}
+
+/** The times offered on one day: that weekday's own, or the same list every day. */
+export function slotsOn(rules: BookingRules, isoDate: string): readonly string[] {
+  if (!rules.week) return rules.timeSlots;
+  return hoursOn(rules, isoDate)?.slots ?? [];
+}
+
+/** One day's opening hours; null when it is closed, or when no hours apply. */
+export function hoursOn(rules: BookingRules, isoDate: string): DayHours | null {
+  return rules.week?.[new Date(`${isoDate}T00:00:00Z`).getUTCDay()] ?? null;
+}
+
+/**
+ * The simple booking's rules: half hours only, and the hours of each day as
+ * the portal's Availability page saves them. `working_hours_open` / `_close`
+ * are an older single pair which that page no longer writes, so a company
+ * that opened its evenings there still showed 9 to 5 here. A missing value
+ * reads as it does on the older booking site (`hooks/useWorkingHours.ts`).
+ */
+export function deriveSimpleBookingRules(tenant: Tenant | null): BookingRules {
+  const base = deriveBookingRules(tenant);
+  const halfHours = (slots: readonly string[]) => slots.filter((slot) => /:(00|30)$/.test(slot));
+  const allDay = halfHours(buildTimeSlots({ enforceWorkingHours: false, open: null, close: null, stepMinutes: 15 }));
+  if (!tenant || (tenant.working_hours_always_open ?? true) || tenant.working_hours_enabled === false) {
+    return { ...base, timeSlots: allDay, workingHours: null };
+  }
+  const day = (
+    enabled: boolean | null,
+    from: string | null,
+    to: string | null,
+    usual: { enabled: boolean; open: string; close: string },
+  ): DayHours | null => {
+    if (!(enabled ?? usual.enabled)) return null;
+    const open = normalizeClock(from) ?? usual.open;
+    const close = normalizeClock(to) ?? usual.close;
+    return { open, close, slots: halfHours(buildTimeSlots({ enforceWorkingHours: true, open, close, stepMinutes: 15 })) };
+  };
+  const weekday = { enabled: true, open: "09:00", close: "17:00" };
+  const weekend = { enabled: false, open: "10:00", close: "14:00" };
+  return {
+    ...base,
+    timeSlots: allDay,
+    workingHours: null,
+    week: [
+      day(tenant.sunday_enabled, tenant.sunday_open, tenant.sunday_close, weekend),
+      day(tenant.monday_enabled, tenant.monday_open, tenant.monday_close, weekday),
+      day(tenant.tuesday_enabled, tenant.tuesday_open, tenant.tuesday_close, weekday),
+      day(tenant.wednesday_enabled, tenant.wednesday_open, tenant.wednesday_close, weekday),
+      day(tenant.thursday_enabled, tenant.thursday_open, tenant.thursday_close, weekday),
+      day(tenant.friday_enabled, tenant.friday_open, tenant.friday_close, weekday),
+      day(tenant.saturday_enabled, tenant.saturday_open, tenant.saturday_close, weekend),
+    ],
   };
 }
 

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
-import { deriveBookingRules } from "@nw/components/booking/booking-rules";
+import { deriveBookingRules, deriveSimpleBookingRules, slotsOn, type BookingRules } from "@nw/components/booking/booking-rules";
 import {
   addDaysIso,
   formatHourSpan,
@@ -20,6 +20,7 @@ import {
   firstLegalReturnDay,
   firstLegalReturnSlot,
   isReturnSlotLegal,
+  nearestSlot,
 } from "@nw/components/booking/trip-window";
 import { formatMoney } from "@nw/components/fleet/format";
 import {
@@ -195,18 +196,34 @@ export interface BookingFlowOptions {
   deliveryFor?: DeliveryLegs;
   /**
    * The simple booking (feat-025): times on the hour and the half hour only,
+   * inside each day's own opening hours, with closed days not for picking,
    * and day prices read for the trip's own dates. Off for every other flow.
    */
   simple?: boolean;
 }
 
+/** Why the return is not on the day that was asked for. */
+type MovedReturn = { rule: "minimum" | "maximum"; to: string } | { rule: "closed"; from: string; to: string };
+
+/** The next open day after a closed one, inside the longest rental; else the open day before it. */
+function openReturnDayNear(pickupDate: string, day: string, rules: BookingRules): string | null {
+  const ceiling = addDaysIso(pickupDate, rules.maxRentalDays);
+  const isOpen = (iso: string) => slotsOn(rules, iso).length > 0;
+  for (let n = 1; n < 7; n += 1) {
+    const later = addDaysIso(day, n);
+    if (later <= ceiling && isOpen(later)) return later;
+  }
+  for (let n = 1; n < 7; n += 1) {
+    const earlier = addDaysIso(day, -n);
+    if (earlier > pickupDate && isOpen(earlier)) return earlier;
+  }
+  return null;
+}
+
 export function useBookingFlow(options: BookingFlowOptions = {}) {
   const { deliveryFor, simple = false } = options;
   const { tenant } = useTenant();
-  const rules = useMemo(() => {
-    const derived = deriveBookingRules(tenant);
-    return simple ? { ...derived, timeSlots: derived.timeSlots.filter((slot) => /:(00|30)$/.test(slot)) } : derived;
-  }, [tenant, simple]);
+  const rules = useMemo(() => (simple ? deriveSimpleBookingRules(tenant) : deriveBookingRules(tenant)), [tenant, simple]);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -276,27 +293,45 @@ export function useBookingFlow(options: BookingFlowOptions = {}) {
   const current = trip ?? seededTrip;
   const tripTouched = trip !== null;
   /**
-   * The last time the calendar pulled the return back inside the shortest or
-   * longest rental — said in the calendar's hint, so a moved date is never a
+   * The last time the calendar moved the return: inside the shortest or
+   * longest rental, or off a closed day — said in the calendar's hint, so a moved date is never a
    * silent one. Replaced by the next range the customer picks.
    */
-  const [moved, setMoved] = useState<{ rule: "minimum" | "maximum"; to: string } | null>(null);
+  const [moved, setMoved] = useState<MovedReturn | null>(null);
 
   const minPickupIso = addDaysIso(todayIso(), Math.max(0, Math.ceil(rules.leadTimeHours / 24)));
-  const isPickupDateDisabled = useCallback((date: Date) => localDateToIso(date) < minPickupIso, [minPickupIso]);
-
   /** A pickup slot is open when it clears the lead time, judged in the operator's zone. */
   const isPickupSlotOpen = useCallback(
     (date: string, slot: string) => {
+      if (rules.week && !slotsOn(rules, date).includes(slot)) return false;
       const instant = zonedWallClockToInstant(date, slot, rules.operatorTimezone);
       return instant !== null && instant.getTime() >= Date.now() + rules.leadTimeHours * 3_600_000;
     },
-    [rules.leadTimeHours, rules.operatorTimezone],
+    [rules],
+  );
+
+  /** A day before the lead time, or one with no time left to pick: closed, or every slot too soon. */
+  const isPickupDateDisabled = useCallback(
+    (date: Date) => {
+      const iso = localDateToIso(date);
+      return iso < minPickupIso || (!!rules.week && !slotsOn(rules, iso).some((slot) => isPickupSlotOpen(iso, slot)));
+    },
+    [minPickupIso, rules, isPickupSlotOpen],
+  );
+
+  /** The pickup time to move to when the one on screen is not offered that day. */
+  const openPickupSlot = useCallback(
+    (date: string, wanted: string) => {
+      const open = slotsOn(rules, date).filter((slot) => isPickupSlotOpen(date, slot));
+      return (rules.week ? nearestSlot(open, wanted) : open[0]) ?? wanted;
+    },
+    [rules, isPickupSlotOpen],
   );
 
   /** A return slot is open when it is at least the shortest rental after the pickup on screen. */
   const isReturnSlotOpen = useCallback(
-    (date: string, slot: string) => isReturnSlotLegal(current.pickupDate, current.pickupTime, date, slot, rules),
+    (date: string, slot: string) =>
+      (!rules.week || slotsOn(rules, date).includes(slot)) && isReturnSlotLegal(current.pickupDate, current.pickupTime, date, slot, rules),
     [current.pickupDate, current.pickupTime, rules],
   );
 
@@ -306,35 +341,43 @@ export function useBookingFlow(options: BookingFlowOptions = {}) {
    * (when no slot on it is far enough), then the slot. Says when the day moved.
    */
   const settle = useCallback(
-    (draft: Trip): { trip: Trip; dayMoved: boolean } => {
+    (draft: Trip): { trip: Trip; moved: MovedReturn | null } => {
       const next = { ...draft };
-      let dayMoved = false;
+      let moved: MovedReturn | null = null;
       // A pickup moved past the return drags the return to the first legal one.
       if (next.dropoffDate <= next.pickupDate) {
         next.dropoffDate = firstLegalReturnDay(next.pickupDate, next.pickupTime, rules);
       }
       // A pickup day whose chosen time is now too soon takes its first open slot.
       if (!isPickupSlotOpen(next.pickupDate, next.pickupTime)) {
-        next.pickupTime = rules.timeSlots.find((slot) => isPickupSlotOpen(next.pickupDate, slot)) ?? next.pickupTime;
+        next.pickupTime = openPickupSlot(next.pickupDate, next.pickupTime);
       }
-      const latest = rules.timeSlots[rules.timeSlots.length - 1] ?? next.dropoffTime;
+      // Nobody is there to take the car back on a closed day.
+      if (rules.week && slotsOn(rules, next.dropoffDate).length === 0) {
+        const day = openReturnDayNear(next.pickupDate, next.dropoffDate, rules);
+        if (day) {
+          moved = { rule: "closed", from: next.dropoffDate, to: day };
+          next.dropoffDate = day;
+        }
+      }
+      const latest = slotsOn(rules, next.dropoffDate).at(-1) ?? next.dropoffTime;
       if (!isReturnSlotLegal(next.pickupDate, next.pickupTime, next.dropoffDate, latest, rules)) {
         const day = firstLegalReturnDay(next.pickupDate, next.pickupTime, rules);
-        dayMoved = day !== next.dropoffDate;
+        if (day !== next.dropoffDate) moved = { rule: "minimum", to: day };
         next.dropoffDate = day;
       }
       next.dropoffTime =
         firstLegalReturnSlot(next.pickupDate, next.pickupTime, next.dropoffDate, rules, next.dropoffTime) ?? next.dropoffTime;
-      return { trip: next, dayMoved };
+      return { trip: next, moved };
     },
-    [rules, isPickupSlotOpen],
+    [rules, isPickupSlotOpen, openPickupSlot],
   );
 
   const updateTrip = useCallback(
     (patch: Partial<Trip>) => {
-      const { trip: next, dayMoved } = settle({ ...current, ...patch });
+      const { trip: next, moved: change } = settle({ ...current, ...patch });
       setTrip(next);
-      if (dayMoved) setMoved({ rule: "minimum", to: next.dropoffDate });
+      if (change) setMoved(change);
     },
     [current, settle],
   );
@@ -350,7 +393,7 @@ export function useBookingFlow(options: BookingFlowOptions = {}) {
       // The pickup slot this trip will have — a new pickup day may move it.
       const pickupTime = isPickupSlotOpen(pickupDate, current.pickupTime)
         ? current.pickupTime
-        : (rules.timeSlots.find((slot) => isPickupSlotOpen(pickupDate, slot)) ?? current.pickupTime);
+        : openPickupSlot(pickupDate, current.pickupTime);
       const floor = firstLegalReturnDay(pickupDate, pickupTime, rules);
       const ceiling = addDaysIso(pickupDate, rules.maxRentalDays);
       const dropoffDate = wanted < floor ? floor : wanted > ceiling ? ceiling : wanted;
@@ -358,7 +401,7 @@ export function useBookingFlow(options: BookingFlowOptions = {}) {
       setMoved(dropoffDate === wanted ? null : { rule: wanted < floor ? "minimum" : "maximum", to: dropoffDate });
       updateTrip({ pickupDate, pickupTime, dropoffDate });
     },
-    [rules, current.pickupTime, isPickupSlotOpen, updateTrip],
+    [rules, current.pickupTime, isPickupSlotOpen, openPickupSlot, updateTrip],
   );
 
   /** A single tap: the trip starts that day and keeps its length. */
@@ -383,6 +426,7 @@ export function useBookingFlow(options: BookingFlowOptions = {}) {
   const tripNote = useMemo(() => {
     if (!moved) return null;
     const to = formatIsoDateLabel(moved.to);
+    if (moved.rule === "closed") return `We're closed on ${formatIsoDateLabel(moved.from)}, so your return moved to ${to}.`;
     return moved.rule === "minimum"
       ? `The shortest rental is ${formatHourSpan(rules.minRentalHours)}, so your return moved to ${to}.`
       : `The longest rental is ${rules.maxRentalDays} days, so your return moved to ${to}.`;

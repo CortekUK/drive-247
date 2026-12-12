@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { hoursOn, slotsOn } from "@nw/components/booking/booking-rules";
 import { formatClockLabel } from "@nw/components/booking/time-utils";
 import { cn } from "@nw/lib/utils";
 
@@ -26,13 +27,14 @@ export function TripPanel({ flow, carName, onClear, onClose, onShowCars }: {
   return (
     <section aria-label="Dates and times" className="flex w-full flex-col gap-4">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-10">
-        <TripCalendar flow={flow} onPicked={() => undefined} notice={flow.tripNote} />
+        <TripCalendar flow={flow} onPicked={() => undefined} notice={flow.tripNote} timesOnly />
         <div className="flex flex-col gap-6 lg:pt-3">
           <TimeSlots
             label="Pickup time"
             day={trip.pickupDate}
             value={trip.pickupTime}
-            slots={rules.timeSlots}
+            slots={slotsOn(rules, trip.pickupDate)}
+            hours={hoursOn(rules, trip.pickupDate)}
             isOpen={(slot) => flow.isPickupSlotOpen(trip.pickupDate, slot)}
             onPick={(pickupTime) => flow.updateTrip({ pickupTime })}
           />
@@ -40,7 +42,8 @@ export function TripPanel({ flow, carName, onClear, onClose, onShowCars }: {
             label="Return time"
             day={trip.dropoffDate}
             value={trip.dropoffTime}
-            slots={rules.timeSlots}
+            slots={slotsOn(rules, trip.dropoffDate)}
+            hours={hoursOn(rules, trip.dropoffDate)}
             isOpen={(slot) => flow.isReturnSlotOpen(trip.dropoffDate, slot)}
             onPick={(dropoffTime) => flow.updateTrip({ dropoffTime })}
           />
@@ -82,11 +85,13 @@ const PARTS = [
 ] as const;
 
 /** One part of the day at a time: twelve half hours at most, so the list never needs to scroll. */
-function TimeSlots({ label, day, value, slots, isOpen, onPick }: {
+function TimeSlots({ label, day, value, slots, hours, isOpen, onPick }: {
   label: string;
   day: string;
   value: string;
   slots: readonly string[];
+  /** That day's opening hours, said under the times; null when the company never closes. */
+  hours: { open: string; close: string } | null;
   isOpen: (slot: string) => boolean;
   onPick: (slot: string) => void;
 }) {
@@ -147,6 +152,11 @@ function TimeSlots({ label, day, value, slots, isOpen, onPick }: {
           );
         })}
       </div>
+      {hours ? (
+        <p className="mt-2 text-[12.5px] text-pv-muted-fg">
+          Open {formatClockLabel(hours.open)} to {formatClockLabel(hours.close)} that day
+        </p>
+      ) : null}
     </div>
   );
 }

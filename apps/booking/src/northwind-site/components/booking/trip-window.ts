@@ -1,5 +1,5 @@
-import type { BookingRules } from "./booking-rules";
-import { addDaysIso, hoursBetween, isClockTime, todayIso, zonedWallClockToInstant } from "./time-utils";
+import { slotsOn, type BookingRules } from "./booking-rules";
+import { addDaysIso, hoursBetween, isClockTime, minutesOfDay, todayIso, zonedWallClockToInstant } from "./time-utils";
 
 /**
  * The earliest trip a customer may legally book, as the booking page seeds it.
@@ -23,7 +23,6 @@ export function firstLegalPickup(rules: BookingRules): {
 } {
   const preferredSlot =
     rules.timeSlots.find((slot) => slot >= "10:00") ?? rules.timeSlots[0] ?? "10:00";
-  const slots = rules.timeSlots.length > 0 ? rules.timeSlots : [preferredSlot];
 
   const earliestLegal = Date.now() + rules.leadTimeHours * 60 * 60 * 1000;
   const clearsLeadTime = (isoDate: string, slot: string) => {
@@ -33,15 +32,20 @@ export function firstLegalPickup(rules: BookingRules): {
   };
 
   const leadDays = Math.max(0, Math.ceil(rules.leadTimeHours / 24));
-  let firstPickup = addDaysIso(todayIso(), Math.max(1, leadDays));
+  const firstDay = addDaysIso(todayIso(), Math.max(1, leadDays));
+  let firstPickup = firstDay;
   let firstSlot = preferredSlot;
   // Bounded: leadDays+1 candidate days is always enough, since a whole day
   // beyond the lead time clears it at every slot. The cap only guards against
   // a pathological tenant zone.
-  outer: for (let dayOffset = 0; dayOffset <= leadDays + 2; dayOffset += 1) {
-    const candidateDate = addDaysIso(firstPickup, dayOffset);
+  outer: for (let dayOffset = 0; dayOffset <= leadDays + 2 + (rules.week ? 7 : 0); dayOffset += 1) {
+    const candidateDate = addDaysIso(firstDay, dayOffset);
+    const slots = slotsOn(rules, candidateDate);
+    // A closed day has no times at all.
+    if (rules.week && slots.length === 0) continue;
     // Prefer the usual slot on a legal day; otherwise the first legal slot.
-    const ordered = [preferredSlot, ...slots.filter((s) => s !== preferredSlot)];
+    const usual = rules.week && !slots.includes(preferredSlot) ? [] : [preferredSlot];
+    const ordered = [...usual, ...slots.filter((s) => s !== preferredSlot)];
     for (const slot of ordered) {
       if (clearsLeadTime(candidateDate, slot)) {
         firstPickup = candidateDate;
@@ -104,10 +108,11 @@ export function isReturnSlotLegal(
  */
 export function firstLegalReturnDay(pickupDate: string, pickupTime: string, rules: BookingRules): string {
   if (!isClockTime(pickupTime)) return firstLegalReturn(pickupDate, rules);
-  const slots = rules.timeSlots.length > 0 ? rules.timeSlots : ["23:45"];
-  const latest = slots[slots.length - 1];
   for (let dayOffset = 1; dayOffset <= 366; dayOffset += 1) {
     const candidate = addDaysIso(pickupDate, dayOffset);
+    const slots = slotsOn(rules, candidate);
+    if (rules.week && slots.length === 0) continue;
+    const latest = slots[slots.length - 1] ?? "23:45";
     if (isReturnSlotLegal(pickupDate, pickupTime, candidate, latest, rules)) return candidate;
   }
   return firstLegalReturn(pickupDate, rules);
@@ -125,7 +130,18 @@ export function firstLegalReturnSlot(
   rules: BookingRules,
   preferred?: string,
 ): string | null {
-  if (preferred && isReturnSlotLegal(pickupDate, pickupTime, returnDate, preferred, rules)) return preferred;
-  const slots = rules.timeSlots.length > 0 ? rules.timeSlots : preferred ? [preferred] : [];
-  return slots.find((slot) => isReturnSlotLegal(pickupDate, pickupTime, returnDate, slot, rules)) ?? null;
+  const offered = slotsOn(rules, returnDate);
+  const fits = preferred && (!rules.week || offered.includes(preferred));
+  if (fits && isReturnSlotLegal(pickupDate, pickupTime, returnDate, preferred, rules)) return preferred;
+  const slots = offered.length > 0 || rules.week ? offered : preferred ? [preferred] : [];
+  const legal = slots.filter((slot) => isReturnSlotLegal(pickupDate, pickupTime, returnDate, slot, rules));
+  return (rules.week && preferred ? nearestSlot(legal, preferred) : legal[0]) ?? null;
+}
+
+/** The time closest to `wanted`: 7 PM on a day that closes at 5 becomes 5 PM, not 9 AM. */
+export function nearestSlot(slots: readonly string[], wanted: string): string | undefined {
+  const at = minutesOfDay(wanted);
+  if (at === null) return slots[0];
+  const away = (slot: string) => Math.abs((minutesOfDay(slot) ?? 0) - at);
+  return slots.reduce<string | undefined>((best, slot) => (best === undefined || away(slot) < away(best) ? slot : best), undefined);
 }
