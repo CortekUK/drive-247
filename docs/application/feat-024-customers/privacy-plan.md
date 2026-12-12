@@ -113,6 +113,8 @@ it again after the tables are closed.
 | Ops and view-only staff could change a car's weekend and holiday prices outside the screen | Refused, the same people as the normal rates |
 | View-only staff could add expenses outside the screen | Refused |
 | Any staff member could set a car's price for one day | Refused, the same people as the normal rates; the Extras & surcharges screen is locked for ops |
+| Anyone, with no login, could add, change or delete any company's extras and prices | Only the company's owner, admin, ops, or a manager with the Extras permission |
+| Any staff member could set an extra's price on a car | Refused for ops and view-only staff; the pricing calendar and older vehicle page are view-only for them |
 | Invite sign-up copied the licence number and birth date from a failed or unfinished check | Only from a passed one |
 | The older ID check copied a blocked licence onto the customer, and every result onto an extra driver | Only from a passed one |
 | Agreements printed the number a failed check read | The last passed check only |
@@ -126,5 +128,11 @@ whether that is admin only. The database accepts a car with a purchase cost of 0
 
 `20261212130000_car_day_prices.sql` (the single-day price) is on staging since 12 Dec, with its own ROLLBACK file.
 
-Found, not fixed: new companies have no expense categories and their Expenses page is hidden, so they cannot
-save a car expense.
+New companies had no expense categories, so they could not save a car expense. Fixed separately:
+`20261212140000_expense_categories_for_new_companies.sql`, branch `hamza/feat-022/expense-categories`.
+
+`20261212150000_extras_prices.sql` (extras) is on staging since 12 Dec, with its own ROLLBACK file.
+
+Found, not fixed: 14 report views (profit per car, payments, rentals, customer statements and others) answer
+visitors with no login. `20261212110000` closes them. All but `rental_extension_totals` are used only by the
+staff portal and our own functions, so those 13 could be closed first.
