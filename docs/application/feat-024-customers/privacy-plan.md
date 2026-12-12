@@ -133,6 +133,8 @@ New companies had no expense categories, so they could not save a car expense. F
 
 `20261212150000_extras_prices.sql` (extras) is on staging since 12 Dec, with its own ROLLBACK file.
 
-Found, not fixed: 14 report views (profit per car, payments, rentals, customer statements and others) answer
-visitors with no login. `20261212110000` closes them. All but `rental_extension_totals` are used only by the
-staff portal and our own functions, so those 13 could be closed first.
+14 report views (profit per car, payments, rentals, customer statements and others) answered visitors with
+no login. `20261212160000_close_reports.sql` closes 13 of them to visitors, on staging since 12 Dec, with its
+own ROLLBACK file. Profit is now limited to the company. The customer, payment and rental reports still answer
+any login, renters included, until `20261212110000` closes the tables behind them. `rental_extension_totals`
+waits for that file too, because the booking site reads it.
