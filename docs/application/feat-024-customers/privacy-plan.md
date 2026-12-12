@@ -86,3 +86,20 @@ all; the same for photos and gig proofs. The undo file put every rule back exact
 - `approve_payment`, `block_customer` and similar functions are closed to visitors, but still
   run for any login, without checking the company.
 - `user_can_access_rental` trusts a company id the user can edit on their own login.
+
+## Checked on 12 Dec, with the tables still open
+
+| What | Where | Result |
+|---|---|---|
+| Both edge functions deployed and running | staging | Yes. The staff re-scan was not run: the staging staff password no longer works |
+| The booking server's refusals | ray2 | Right |
+| Car and extras availability | ray2, compared with the old code on staging | Same for the dates and places tried |
+| Logged-in renter, up to "Your details" | ray2 | Works, $305.40 |
+| Visitor with no login: book, pay (Stripe test card), reach the documents page | localhost, same commit | Works. Charges 174 + 17.40 + 20 + 35 + 35 + 24 = $305.40 |
+| Renter portal: rentals, one rental, finances, insurances, gig proof upload and display | ray2 | Works, the picture opens through a signed link |
+| Extension request: own booking only, later date only | staging, undone | Right |
+| Staff portal: customers and rentals pages | ray2, a test company with no customers | Open |
+
+Still to do: card payment on ray2 by hand, the older site designs, an ID check from a phone, a new
+renter's sign-up, an invite link, and a staff look at a customer with photos and documents. All of
+it again after the tables are closed.
