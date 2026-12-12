@@ -94,6 +94,8 @@ import {
 } from "@/components/rentals/additional-drivers-form";
 import { useV2 } from "@/lib/v2-context";
 import { StartDraftRental } from "@/components/rentals-v2/rental-drafts";
+import { useStaffFlow } from "@/components/rentals-v2/new-rental/staff-flow";
+import StaffNewRental from "@/components/rentals-v2/new-rental/staff-new-rental";
 
 /**
  * Plain-English phrasing for a single vehicle-health reason.
@@ -3041,6 +3043,8 @@ const CreateRental = () => {
   // none of them becomes conditional. Deleting this area later is deleting
   // these two lines, the two imports, and the entry in V2_AREAS.
   const v2 = useV2('rentals');
+  const staffFlow = useStaffFlow();
+  if (v2 && staffFlow) return <StaffNewRental />;
   if (v2) return <StartDraftRental />;
 
   // ROUTE-LEVEL gate (lean tenants only). Every New Rental button also raises

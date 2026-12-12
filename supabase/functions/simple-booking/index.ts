@@ -194,6 +194,28 @@ async function ownRental(sb: Sb, req: Request, body: Row) {
   return { tenant, rental: rental as Row, customer: rental.customer as Row };
 }
 
+/** A rental of the company this person works for, read only. */
+async function staffRental(sb: Sb, req: Request, body: Row) {
+  const tenantId = text(body.tenant_id);
+  const rentalId = text(body.rental_id);
+  if (!UUID_RE.test(tenantId) || !UUID_RE.test(rentalId)) return { fail: refuse(400, 'bad_request', 'The request could not be read.') };
+  const token = /^Bearer\s+(.+)$/i.exec(req.headers.get('authorization') ?? '')?.[1]?.trim();
+  const { data: userData } = token ? await sb.auth.getUser(token) : { data: { user: null } };
+  if (!userData.user) return { fail: refuse(401, 'signed_out', 'Sign in to continue.') };
+  const { data: person } = await sb.from('app_users').select('tenant_id, is_active, is_super_admin').eq('auth_user_id', userData.user.id).maybeSingle();
+  if (!person || person.is_active === false || (person.is_super_admin !== true && person.tenant_id !== tenantId)) return { fail: NOT_FOUND() };
+  const tenant = await tenantBy(sb, 'id', tenantId);
+  if (!tenant) return { fail: NOT_FOUND() };
+  const { data: rental } = await sb
+    .from('rentals')
+    .select('*, customer:customers(id, name, email, identity_verification_status, licence_expiry_date)')
+    .eq('id', rentalId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+  if (!rental?.customer) return { fail: NOT_FOUND() };
+  return { tenant, rental: rental as Row, customer: rental.customer as Row };
+}
+
 type StepState = 'todo' | 'checking' | 'done' | 'failed' | 'locked';
 
 /** The steps left on a rental, in the one order they can be done in. */
@@ -390,6 +412,12 @@ Deno.serve(async (req: Request) => {
         const email = text(body.email).toLowerCase();
         if (!EMAIL_RE.test(email)) return refuse(400, 'bad_email', 'That does not look like an email address.');
         return await changeEmail(sb, text(body.token), email, req);
+      }
+      case 'staff-status': {
+        const found = await staffRental(sb, req, body);
+        if (found.fail) return found.fail;
+        const { steps, coverPaid, paid, cancelled, canCancel } = await stepsFor(sb, found.tenant, found.rental, found.customer);
+        return reply({ ok: true, steps, coverPaid, paid, cancelled, canCancel });
       }
       case 'status':
       case 'start-id':

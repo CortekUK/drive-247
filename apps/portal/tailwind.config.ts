@@ -12,9 +12,26 @@ const sharedV2Colors = Object.fromEntries(
   Object.entries(sharedV2Theme.colors).map(([name, { token, fallback }]) => [name, `hsl(var(${token}, var(${fallback})) / <alpha-value>)`]),
 );
 
+/**
+ * New Rental draws the booking site's own screens (apps/booking,
+ * northwind-site/site-v2/book-simple). They name their colours `pv-*`, the same
+ * shared tokens under another name, as in that site's styles/site.css.
+ */
+const BOOKING_FLOW = "../booking/src/northwind-site";
+const bookingFlowColors = Object.fromEntries(
+  Object.entries({
+    bg: "background", fg: "foreground", card: "card", muted: "muted", "muted-fg": "muted-foreground",
+    border: "border", primary: "primary", "primary-fg": "primary-foreground", "primary-hover": "primary-hover",
+    tint: "primary-light", row: "row-hover", "row-hover": "row-hover", hover: "hover", link: "link", ring: "ring",
+    "chart-3": "chart-3", "chart-5": "chart-5", wash: "wash", "muted-on-tint": "muted-on-tint",
+    success: "success", "success-light": "success-light", "warning-light": "warning-light",
+    danger: "destructive", "danger-light": "destructive-light",
+  }).map(([name, token]) => [`pv-${name}`, `hsl(var(--v2-${token}) / <alpha-value>)`]),
+);
+
 export default {
   darkMode: ["class"],
-  content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}", "!./src/__tests__/**", "../../shared/trax-support/**/*.{ts,tsx}", "../../shared/portal-v2/**/*.{ts,tsx}"],
+  content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}", "!./src/__tests__/**", "../../shared/trax-support/**/*.{ts,tsx}", "../../shared/portal-v2/**/*.{ts,tsx}", `${BOOKING_FLOW}/site-v2/{book,book-simple,booking}/**/*.{ts,tsx}`, `${BOOKING_FLOW}/components/{ui,booking}/**/*.{ts,tsx}`, `${BOOKING_FLOW}/site-v2/kit.tsx`, `${BOOKING_FLOW}/portal-v2/dialog.tsx`],
   prefix: "",
   theme: {
     container: {
@@ -40,6 +57,9 @@ export default {
       },
       colors: {
         ...sharedV2Colors,
+        ...bookingFlowColors,
+        "pv-warning": "hsl(41 92% 40% / <alpha-value>)",
+        "brand-stone": "hsl(var(--v2-primary-light) / <alpha-value>)",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

@@ -228,7 +228,8 @@ export async function createBooking(
   const customerDob = /^\d{4}-\d{2}-\d{2}$/.test(form.driverDOB ?? "") ? form.driverDOB : null;
 
   // Nothing is written — no customer, no rental — for a blocked email.
-  const blockReason = await blockedByEmail(tenantId, normalizedEmail.replace(/[\\%_]/g, (c) => "\\" + c));
+  const blockReason =
+    normalizedEmail === "" ? null : await blockedByEmail(tenantId, normalizedEmail.replace(/[\\%_]/g, (c) => "\\" + c));
   if (blockReason) return blocked(blockReason);
 
   /* ── 2. Is the car still on the road? ──────────────────────────────────── */
@@ -260,16 +261,18 @@ export async function createBooking(
   // stores whatever was typed and a casing mismatch would miss the SELECT and
   // then trip the (email, tenant_id) unique index on the INSERT — which
   // supabase-js reports as an empty `{}`.
-  const tenantMatch = await supabase
-    .from("customers")
-    .select("id, tenant_id, date_of_birth")
-    .ilike("email", normalizedEmail)
-    .eq("tenant_id", tenantId)
-    .maybeSingle();
+  const tenantMatch = params.staff
+    ? { data: null }
+    : await supabase
+        .from("customers")
+        .select("id, tenant_id, date_of_birth")
+        .ilike("email", normalizedEmail)
+        .eq("tenant_id", tenantId)
+        .maybeSingle();
 
   let existing: { id: string; tenant_id: string | null; date_of_birth?: string | null } | null = tenantMatch.data;
 
-  if (!existing) {
+  if (!existing && !params.staff) {
     const globalMatch = await supabase
       .from("customers")
       .select("id, tenant_id, date_of_birth")
@@ -281,7 +284,18 @@ export async function createBooking(
 
   let customerId: string;
 
-  if (existing) {
+  if (params.staff) {
+    const picked = await supabase
+      .from("customers")
+      .select("id, is_blocked")
+      .eq("id", params.staff.customerId)
+      .eq("tenant_id", tenantId)
+      .maybeSingle();
+    if (picked.error) return writeFailed("customer check", describe(picked.error));
+    if (!picked.data) return writeFailed("customer check", "the picked customer is not in this company");
+    if (picked.data.is_blocked) return blocked("the picked customer is blocked");
+    customerId = picked.data.id;
+  } else if (existing) {
     const update: {
       name: string;
       phone?: string;
@@ -417,6 +431,7 @@ export async function createBooking(
     customerId,
     rentalColumns,
     selectedExtras,
+    onlyDraft: params.staff ? params.staff.draftId : undefined,
   });
   if (!reuse.ok) return reuse.failure;
 
@@ -593,6 +608,8 @@ export async function createBooking(
 
 interface DraftRow {
   id: string;
+  customer_id: string | null;
+  vehicle_id: string | null;
   rental_number: string | null;
   start_date: string;
   pickup_time: string | null;
@@ -618,7 +635,7 @@ interface DraftRow {
  * which takes the whole select back to `any`.
  */
 const DRAFT_COLUMNS =
-  "id, rental_number, start_date, pickup_time, end_date, return_time, rental_period_type, monthly_amount, pickup_location, pickup_location_id, return_location, return_location_id, delivery_fee, collection_fee, is_unlimited_mileage, unlimited_mileage_total, unlimited_mileage_tier, sms_consent";
+  "id, customer_id, vehicle_id, rental_number, start_date, pickup_time, end_date, return_time, rental_period_type, monthly_amount, pickup_location, pickup_location_id, return_location, return_location_id, delivery_fee, collection_fee, is_unlimited_mileage, unlimited_mileage_total, unlimited_mileage_tier, sms_consent";
 
 type ReuseLookup =
   | { ok: false; failure: CreateBookingResult }
@@ -676,17 +693,19 @@ async function findReusableDraft(args: {
     unlimited_mileage_tier: string | null;
   };
   selectedExtras: Record<string, number>;
+  /** Set for staff: the one booking that may be reused, or null for none. */
+  onlyDraft?: string | null;
 }): Promise<ReuseLookup> {
-  const { tenantId, vehicleId, customerId, rentalColumns, selectedExtras } = args;
+  const { tenantId, vehicleId, customerId, rentalColumns, selectedExtras, onlyDraft } = args;
+  if (onlyDraft === null) return { ok: true, draft: null, identical: false };
 
-  const found = await supabase
+  const drafts = supabase
     .from("rentals")
     .select(DRAFT_COLUMNS)
     .eq("tenant_id", tenantId)
-    .eq("vehicle_id", vehicleId)
-    .eq("customer_id", customerId)
     .eq("status", "Pending")
-    .eq("payment_status", "pending")
+    .eq("payment_status", "pending");
+  const found = await (onlyDraft ? drafts.eq("id", onlyDraft) : drafts.eq("vehicle_id", vehicleId).eq("customer_id", customerId))
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -698,6 +717,9 @@ async function findReusableDraft(args: {
   if (draft === null) return { ok: true, draft: null, identical: false };
 
   const sameShape =
+    // Only staff can have moved their own booking to another customer or car.
+    draft.customer_id === customerId &&
+    draft.vehicle_id === vehicleId &&
     draft.start_date === rentalColumns.start_date &&
     draft.end_date === rentalColumns.end_date &&
     // Compared only when this booking saves its times.

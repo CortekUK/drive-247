@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
-import { deriveBookingRules, deriveSimpleBookingRules, slotsOn, type BookingRules } from "@nw/components/booking/booking-rules";
+import { deriveBookingRules, deriveSimpleBookingRules, forStaff, slotsOn, type BookingRules } from "@nw/components/booking/booking-rules";
+import { useStaffBooking } from "@nw/components/booking/staff-booking";
 import {
   addDaysIso,
   formatHourSpan,
@@ -21,6 +22,7 @@ import {
   firstLegalReturnSlot,
   isReturnSlotLegal,
   nearestSlot,
+  pickupFloor,
 } from "@nw/components/booking/trip-window";
 import { formatMoney } from "@nw/components/fleet/format";
 import {
@@ -223,7 +225,11 @@ function openReturnDayNear(pickupDate: string, day: string, rules: BookingRules)
 export function useBookingFlow(options: BookingFlowOptions = {}) {
   const { deliveryFor, simple = false } = options;
   const { tenant } = useTenant();
-  const rules = useMemo(() => (simple ? deriveSimpleBookingRules(tenant) : deriveBookingRules(tenant)), [tenant, simple]);
+  const staff = useStaffBooking() !== null;
+  const rules = useMemo(() => {
+    const own = simple ? deriveSimpleBookingRules(tenant) : deriveBookingRules(tenant);
+    return staff ? forStaff(own) : own;
+  }, [tenant, simple, staff]);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -238,7 +244,7 @@ export function useBookingFlow(options: BookingFlowOptions = {}) {
     const saved = readSaved();
     if (saved) {
       // A trip saved yesterday may have slipped behind the lead time: drop it.
-      if (saved.trip && saved.trip.pickupDate >= firstLegalPickup(rules).date) setTrip(saved.trip);
+      if (saved.trip && saved.trip.pickupDate >= pickupFloor(rules)) setTrip(saved.trip);
       setVehicleId(saved.vehicleId);
     }
     setRestored(true);
@@ -304,6 +310,8 @@ export function useBookingFlow(options: BookingFlowOptions = {}) {
   const isPickupSlotOpen = useCallback(
     (date: string, slot: string) => {
       if (rules.week && !slotsOn(rules, date).includes(slot)) return false;
+      // A customer at the desk: a time that has just gone by is still today's pickup.
+      if (rules.fromToday) return date >= todayIso();
       const instant = zonedWallClockToInstant(date, slot, rules.operatorTimezone);
       return instant !== null && instant.getTime() >= Date.now() + rules.leadTimeHours * 3_600_000;
     },
