@@ -6,76 +6,87 @@ import { hoursOn, slotsOn } from "@nw/components/booking/booking-rules";
 import { formatClockLabel } from "@nw/components/booking/time-utils";
 import { cn } from "@nw/lib/utils";
 
-import { TripCalendar, prettyDate } from "../book/trip-calendar";
+import { TripCalendar, prettyDate, type TripEnd } from "../book/trip-calendar";
 import type { BookingFlow } from "../book/use-booking-flow";
 
 /**
- * The dates and times, opened in the page in place of the cars (never a
- * dialog). The calendar picks the two days and shades the days between; the
- * times are tapped, every half hour, never typed. Nothing is kept until
- * "Show cars".
+ * The dates and times, opened over the cars and never in place of them. Every
+ * tap changes the trip at once, so the cars underneath are always the ones
+ * free for what is on screen: there is nothing to confirm.
  */
-export function TripPanel({ flow, carName, onClear, onClose, onShowCars }: {
+export function TripPanel({ flow, onClear, onClose }: {
   flow: BookingFlow;
-  /** The car already chosen: it stays chosen while the dates change. */
-  carName: string | null;
   onClear: () => void;
   onClose: () => void;
-  onShowCars: () => void;
 }) {
   const { trip, rules } = flow;
+  // A phone shows one set of times at a time, so the cars stay close.
+  const [end, setEnd] = useState<TripEnd>("pickup");
   return (
-    <section aria-label="Dates and times" className="flex w-full flex-col gap-4">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-10">
-        <TripCalendar flow={flow} onPicked={() => undefined} notice={flow.tripNote} timesOnly />
-        <div className="flex flex-col gap-6 lg:pt-3">
-          <TimeSlots
-            label="Pickup time"
-            day={trip.pickupDate}
-            value={trip.pickupTime}
-            slots={slotsOn(rules, trip.pickupDate)}
-            hours={hoursOn(rules, trip.pickupDate)}
-            isOpen={(slot) => flow.isPickupSlotOpen(trip.pickupDate, slot)}
-            onPick={(pickupTime) => flow.updateTrip({ pickupTime })}
-          />
-          <TimeSlots
-            label="Return time"
-            day={trip.dropoffDate}
-            value={trip.dropoffTime}
-            slots={slotsOn(rules, trip.dropoffDate)}
-            hours={hoursOn(rules, trip.dropoffDate)}
-            isOpen={(slot) => flow.isReturnSlotOpen(trip.dropoffDate, slot)}
-            onPick={(dropoffTime) => flow.updateTrip({ dropoffTime })}
-          />
+    <section
+      aria-label="Dates and times"
+      className="mb-4 grid w-full grid-cols-1 gap-4 border-b border-pv-fg/[0.08] pb-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-[21rem_minmax(0,1fr)] lg:gap-8"
+    >
+      <TripCalendar flow={flow} onPicked={setEnd} notice={flow.tripNote} compact />
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className="grid grid-cols-2 gap-2 sm:hidden">
+          <EndButton label="Pickup" time={trip.pickupTime} on={end === "pickup"} onClick={() => setEnd("pickup")} />
+          <EndButton label="Return" time={trip.dropoffTime} on={end === "return"} onClick={() => setEnd("return")} />
         </div>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-pv-fg/[0.08] pt-4">
-        <div className="flex items-center gap-4">
-          <button type="button" onClick={onClear} className={QUIET}>Clear</button>
-          <button type="button" onClick={onClose} className={QUIET}>Cancel</button>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-7">
+          <div className={cn("min-w-0", end !== "pickup" && "max-sm:hidden")}>
+            <TimeSlots
+              label="Pickup time"
+              day={trip.pickupDate}
+              value={trip.pickupTime}
+              slots={slotsOn(rules, trip.pickupDate)}
+              hours={hoursOn(rules, trip.pickupDate)}
+              isOpen={(slot) => flow.isPickupSlotOpen(trip.pickupDate, slot)}
+              onPick={(pickupTime) => flow.updateTrip({ pickupTime })}
+            />
+          </div>
+          <div className={cn("min-w-0", end !== "return" && "max-sm:hidden")}>
+            <TimeSlots
+              label="Return time"
+              day={trip.dropoffDate}
+              value={trip.dropoffTime}
+              slots={slotsOn(rules, trip.dropoffDate)}
+              hours={hoursOn(rules, trip.dropoffDate)}
+              isOpen={(slot) => flow.isReturnSlotOpen(trip.dropoffDate, slot)}
+              onPick={(dropoffTime) => flow.updateTrip({ dropoffTime })}
+            />
+          </div>
+        </div>
+        <div className="mt-auto flex items-center gap-4">
           {flow.viewerDiffers ? (
-            <span className="text-[12.5px] text-pv-muted-fg">Times are in {flow.operatorZone.city} time.</span>
+            <span className="min-w-0 truncate text-[12.5px] text-pv-muted-fg">Times are in {flow.operatorZone.city} time.</span>
           ) : null}
+          <button type="button" onClick={onClear} className={cn(QUIET, "ml-auto")}>Clear dates</button>
+          <button type="button" onClick={onClose} className={cn(QUIET, "font-medium text-pv-primary hover:text-pv-primary-hover")}>Hide calendar</button>
         </div>
-        <p aria-live="polite" className="ml-auto text-[14px] text-pv-muted-fg max-sm:w-full">
-          {flow.tripValid ? `${flow.days} ${flow.days === 1 ? "day" : "days"}` : null}
-          {flow.tripValid && carName ? ` with the ${carName}` : null}
-        </p>
-        <button
-          type="button"
-          disabled={!flow.tripValid}
-          onClick={onShowCars}
-          className="h-11 w-full cursor-pointer rounded-full bg-pv-primary px-7 text-[15px] font-semibold text-pv-primary-fg transition-colors duration-200 hover:bg-pv-primary-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/30 disabled:cursor-not-allowed disabled:bg-pv-primary/25 sm:w-auto"
-        >
-          Show cars
-        </button>
       </div>
     </section>
   );
 }
 
 const QUIET =
-  "cursor-pointer rounded-full py-2 text-[14px] text-pv-muted-fg underline-offset-4 hover:text-pv-fg hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/25";
+  "shrink-0 cursor-pointer rounded-full py-1 text-[13.5px] text-pv-muted-fg underline-offset-4 hover:text-pv-fg hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/25";
+
+function EndButton({ label, time, on, onClick }: { label: string; time: string; on: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        "h-10 cursor-pointer rounded-xl border text-[13.5px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pv-primary/40",
+        on ? "border-pv-primary bg-pv-primary/[0.06] text-pv-primary" : "border-pv-fg/[0.09] bg-pv-card/70 text-pv-muted-fg",
+      )}
+    >
+      {label} <b className="font-semibold">{formatClockLabel(time)}</b>
+    </button>
+  );
+}
 
 const PARTS = [
   { label: "Night", from: "00:00", to: "06:00" },
@@ -104,7 +115,7 @@ function TimeSlots({ label, day, value, slots, hours, isOpen, onPick }: {
   const shown = parts.find((part) => part.label === looking) ?? parts.find((part) => part.slots.includes(value)) ?? parts[0];
   return (
     <div className="min-w-0">
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:flex-col lg:items-start">
         <p className="text-[14px] text-pv-muted-fg">
           {label} <b className="ml-1 font-semibold text-pv-fg">{prettyDate(day)}</b>
         </p>
@@ -129,8 +140,8 @@ function TimeSlots({ label, day, value, slots, hours, isOpen, onPick }: {
           </div>
         ) : null}
       </div>
-      {/* Three rows tall whatever is in it, so nothing below jumps. */}
-      <div role="radiogroup" aria-label={label} className="grid min-h-[78px] sm:min-h-[120px] auto-rows-[36px] grid-cols-4 gap-1.5">
+      {/* As tall as a full part of the day whatever is in it, so the cars below do not jump. */}
+      <div role="radiogroup" aria-label={label} className="grid min-h-[120px] auto-rows-[36px] grid-cols-4 gap-1.5 lg:min-h-[146px] lg:auto-rows-[32px] lg:grid-cols-3">
         {(shown?.slots ?? []).map((slot) => {
           const on = slot === value;
           return (
@@ -153,7 +164,7 @@ function TimeSlots({ label, day, value, slots, hours, isOpen, onPick }: {
         })}
       </div>
       {hours ? (
-        <p className="mt-2 text-[12.5px] text-pv-muted-fg">
+        <p className="mt-1.5 text-[12.5px] text-pv-muted-fg">
           Open {formatClockLabel(hours.open)} to {formatClockLabel(hours.close)} that day
         </p>
       ) : null}
