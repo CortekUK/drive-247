@@ -500,6 +500,28 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
     if (targets) insertData.target_categories = targets
     if (extensionId) insertData.extension_id = extensionId
     const { error: createError } = await supabase.from('payments').insert(insertData)
+    if (createError?.code === '23505' && !isTargetedFlow) {
+      // feat-024 04.8: two calls for the same booking raced (a double click, or
+      // the panel mounting twice). The database lets only one open card payment
+      // per booking exist (payments_one_open_card_per_rental). The other call
+      // won: drop our intent and hand back theirs, so one booking is held once.
+      await stripe.paymentIntents.cancel(paymentIntent.id, undefined, stripeOptions).catch(() => {})
+      const { data: winner } = await supabase
+        .from('payments')
+        .select('stripe_payment_intent_id')
+        .eq('rental_id', rentalId)
+        .eq('status', 'Pending')
+        .not('stripe_payment_intent_id', 'is', null)
+        .is('target_categories', null)
+        .is('extension_id', null)
+        .maybeSingle()
+      if (winner?.stripe_payment_intent_id) {
+        const theirs = await stripe.paymentIntents.retrieve(winner.stripe_payment_intent_id, stripeOptions)
+        console.log('Lost a race for rental', rentalId, '; reusing', theirs.id, 'and cancelled', paymentIntent.id)
+        return respond(theirs.client_secret, theirs.id, true)
+      }
+      return jsonError('We could not start this payment. Nothing has been charged — please try again.', 409)
+    }
     if (createError) {
       // Without the row, settle could not find the payment. Cancel the intent
       // so the customer cannot pay money nothing would record.

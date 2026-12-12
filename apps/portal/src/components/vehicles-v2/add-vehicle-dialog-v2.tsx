@@ -38,7 +38,7 @@
 import { useRef, useState, type ComponentType } from "react";
 import { useForm, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { ArrowRight, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -75,6 +75,7 @@ import {
   AddVehicleUpkeepArt,
 } from "@/components/illustrations-v2/scenes/add-vehicle";
 import { VehiclePhotosPickerV2 } from "@/components/vehicles-v2/vehicle-photos-picker-v2";
+import { looksLikeImage } from "@/components/vehicles-v2/kit";
 import { BonzahDateField } from "@/app/(dashboard)/integrations/_panels/bonzah-date-field";
 import { DevAutofillButton } from "@/components/dev/dev-autofill-button";
 import { randomVehicle, sampleCarPhotos, samplePhoto } from "@/lib/dev-autofill";
@@ -252,6 +253,28 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
   const queryClient = useQueryClient();
   const { tenant } = useTenant();
   const { activeLocations } = usePickupLocations();
+
+  // feat-022 (Ghulam, 11 Dec): a company can't have more cars than its plan
+  // allows. The database refuses the insert (vehicles_enforce_plan_limit);
+  // this only says so before anyone fills in eleven steps. Same counting rule:
+  // Sold and Disposed cars don't count. No limit found = no warning.
+  const planLimit = useQuery({
+    queryKey: ["vehicle-plan-limit", tenant?.id],
+    enabled: !!tenant?.id && currentOpen,
+    staleTime: 0,
+    queryFn: async () => {
+      const { data: limit, error } = await (supabase as any).rpc("vehicle_plan_limit", { p_tenant_id: tenant!.id });
+      if (error || limit == null) return null;
+      const { count } = await supabase
+        .from("vehicles")
+        .select("id", { count: "exact", head: true })
+        .eq("tenant_id", tenant!.id)
+        .or("is_disposed.is.null,is_disposed.eq.false")
+        .or("status.is.null,status.not.in.(Sold,Disposed)");
+      return { limit: Number(limit), count: count ?? 0 };
+    },
+  });
+  const atPlanLimit = !!planLimit.data && planLimit.data.count >= planLimit.data.limit;
   const { logAction } = useAuditLog();
   const currency = getCurrencySymbol(tenant?.currency_code || "USD");
   const distanceUnit: DistanceUnit = tenant?.distance_unit === "km" ? "km" : "miles";
@@ -377,6 +400,18 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
     if (!ok) return;
     // trigger() can't see this rule yet: the rates are still empty on this
     // screen, and zod skips the cross-field checks until they are filled.
+    // Same for the hire lengths: refuse leaving this screen with all three off.
+    if (STEPS[step].fields.includes("available_daily")) {
+      const v = form.getValues();
+      if (v.available_daily === false && v.available_weekly === false && v.available_monthly === false) {
+        form.setError("available_daily", {
+          type: "custom",
+          message: "Switch on at least one of day, week or month, or the car can't be booked",
+        });
+        return;
+      }
+      form.clearErrors("available_daily");
+    }
     if (STEPS[step].fields.includes("purchase_price")) {
       const issue = acquisitionCostIssue(form.getValues());
       if (issue) {
@@ -387,11 +422,13 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
   };
 
-  const addPhotos = (files: FileList | null) => {
+  const addPhotos = async (files: FileList | null) => {
     if (!files) return;
     const picked: { file: File; url: string }[] = [];
     for (const f of Array.from(files)) {
-      if (!f.type.startsWith("image/")) {
+      // The browser's type comes from the file NAME, so a text file renamed
+      // .jpg passed and was stored as a broken photo. Read the first bytes.
+      if (!f.type.startsWith("image/") || !(await looksLikeImage(f))) {
         setPhotoError(`${f.name} isn't an image.`);
         continue;
       }
@@ -418,7 +455,7 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
         const reg = data.reg.toUpperCase().trim();
         const vehicleData: Record<string, unknown> = {
           reg,
-          vin: data.vin || null,
+          vin: data.vin ? data.vin.toUpperCase() : null,
           make: data.make,
           model: data.model,
           year: data.year,
@@ -539,14 +576,14 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
         setAdded({ id: inserted.id, name: `${data.make} ${data.model}`, reg, notReady: notReadyToRentReasons(data) });
         // The dashboard checklist and fleet card, and the New Rental car picker,
         // count cars too — refresh them so the new car shows at once.
-        for (const key of ["reminders", "reminder-stats", "vehicles-list", "vehicles-pl", "vehicle-count", "vehicle-pl-entries", "onboarding-call", "setup-guide", "fleet-week", "busy-days", "dashboard-kpis", "swap-vehicle-candidates", "vehicle-picker-look-v2"]) {
+        for (const key of ["reminders", "reminder-stats", "vehicles-list", "vehicles-pl", "vehicle-count", "vehicle-pl-entries", "onboarding-call", "setup-guide", "fleet-week", "busy-days", "dashboard-kpis", "swap-vehicle-candidates", "vehicle-picker-look-v2", "vehicle-plan-limit"]) {
           queryClient.invalidateQueries({ queryKey: [key] });
         }
       } catch (error: any) {
         const dup = `${error?.message ?? ""} ${error?.details ?? ""}`;
         const message =
           error?.code === "23505" && dup.includes("vehicles_reg_key")
-            ? `A vehicle with plate '${data.reg}' already exists. If you're re-adding it, the original may still be in your fleet — check your vehicles list, or delete the old one first.`
+            ? `You already have a vehicle with plate '${data.reg}'. It's in your vehicles list.`
             : error?.code === "23505"
               ? "This plate is already in use. Check it and try again."
               : error?.message || "Couldn't add the vehicle. Please try again.";
@@ -603,7 +640,32 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
         <DialogTitle className="sr-only">Add a vehicle</DialogTitle>
         <DialogDescription className="sr-only">{added ? `${added.name} added` : screen.title}</DialogDescription>
 
-        {added ? (
+        {atPlanLimit && !added ? (
+          /* At the plan's car limit: say so now, not after eleven steps. */
+          <div className="flex flex-col max-sm:min-h-0 max-sm:flex-1">
+            <div className="flex h-[500px] flex-col items-center justify-center px-10 text-center max-sm:h-auto max-sm:min-h-0 max-sm:flex-1 max-sm:px-5">
+              <h3 className="text-2xl font-medium text-foreground [text-wrap:balance]">You've reached your plan's car limit.</h3>
+              <p className="mx-auto mt-2 max-w-[26rem] text-sm leading-relaxed text-muted-foreground [text-wrap:balance]">
+                {`Your plan allows ${planLimit.data!.limit} cars and you have ${planLimit.data!.count}. Upgrade your plan to add more, or mark a car you no longer rent as sold.`}
+              </p>
+            </div>
+            <div className="flex items-center justify-between gap-4 px-8 py-4 max-sm:shrink-0 max-sm:px-4">
+              <Button type="button" variant="outline" className="h-10 rounded-full px-5" onClick={() => setOpen(false)}>
+                Close
+              </Button>
+              <Button
+                type="button"
+                className="h-10 rounded-full px-5"
+                onClick={() => {
+                  setOpen(false);
+                  router.push("/subscription");
+                }}
+              >
+                Upgrade plan <ArrowRight className="size-4" />
+              </Button>
+            </div>
+          </div>
+        ) : added ? (
           /* Done: the car is in. A moment of it, then where to next. */
           <div className="flex flex-col max-sm:min-h-0 max-sm:flex-1">
             <style>{TWINKLE_CSS}</style>
@@ -764,7 +826,7 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
 
               {step === 5 && (
                 <>
-                  <Cell label="Book by the day">
+                  <Cell label="Book by the day" error={err("available_daily")}>
                     <ToggleTile label="Book by the day" checked={v.available_daily !== false} onChange={(x) => set("available_daily", x)} />
                   </Cell>
                   <Cell label="Book by the week">

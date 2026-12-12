@@ -19,7 +19,7 @@ import { useCustomerAuth } from '@nw/contexts/CustomerAuthContext';
 import { useTenant } from '@nw/contexts/TenantContext';
 import type { AuthFailure } from '@nw/lib/stores/customer-auth-store';
 import {
-  MIN_PASSWORD_LENGTH,
+  PASSWORD_RULE_TEXT,
   VERIFICATION_CODE_LENGTH,
   isClean,
   validateEmail,
@@ -176,7 +176,7 @@ export function ForgotPasswordV2() {
             id={`${prefix}-code`}
             label="Verification code"
             length={VERIFICATION_CODE_LENGTH}
-            hint="The code expires 15 minutes after it is sent."
+            hint="The code expires 1 hour after it is sent."
             value={code}
             disabled={pending}
             error={errors.code}
@@ -191,7 +191,7 @@ export function ForgotPasswordV2() {
             id={`${prefix}-password`}
             label="New password"
             autoComplete="new-password"
-            hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}
+            hint={PASSWORD_RULE_TEXT}
             value={password}
             disabled={pending}
             error={errors.password}

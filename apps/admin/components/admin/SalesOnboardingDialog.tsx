@@ -371,7 +371,10 @@ export default function SalesOnboardingDialog({ open, onOpenChange, onCreated }:
     let fleetError: string | null = null;
     let fleetValue: string | undefined;
     if (fleetRaw) {
-      if (!/^\d+$/.test(fleetRaw)) {
+      if (/^-\d+$/.test(fleetRaw)) {
+        // A negative count is a whole number, just not a fleet: say the range.
+        fleetError = `Fleet size must be at least ${MIN_FLEET_SIZE}`;
+      } else if (!/^\d+$/.test(fleetRaw)) {
         fleetError = 'Fleet size must be a whole number';
       } else {
         const n = Number(fleetRaw);

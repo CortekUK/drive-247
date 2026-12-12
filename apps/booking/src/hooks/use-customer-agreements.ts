@@ -236,7 +236,7 @@ export function useDownloadAgreement() {
 
       const response = await fetch('/api/esign/view', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await esignHeaders(),
         body: JSON.stringify({ rentalId: agreement.rental_id, agreementId: agreement.id }),
       });
 
@@ -312,7 +312,7 @@ export function useViewAgreement() {
 
       const response = await fetch('/api/esign/view', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await esignHeaders(),
         body: JSON.stringify({ rentalId: agreement.rental_id, agreementId: agreement.id }),
       });
 
@@ -360,7 +360,7 @@ export function useSignAgreement() {
 
       const response = await fetch('/api/esign/sign', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await esignHeaders(),
         body: JSON.stringify({ rentalId: agreement.rental_id, agreementId: agreement.id }),
       });
 
@@ -402,4 +402,11 @@ export function getAgreementStatusInfo(status: string | null): {
     default:
       return { label: 'Pending', variant: 'outline' };
   }
+}
+
+/** feat-024 01.12: the esign routes only answer the renter whose agreement it is. */
+async function esignHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
 }

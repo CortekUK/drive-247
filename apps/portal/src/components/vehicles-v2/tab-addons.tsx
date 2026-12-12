@@ -106,7 +106,9 @@ export function AddonsTab({
     const t = dayDraft.price.trim();
     if (dayDraft.date && dayDraft.date < todayISO()) return "That day has already passed, so it can't be priced.";
     if (t !== "" && !/^\d*\.?\d*$/.test(t)) return "Numbers only for the price.";
+    if (/\.\d{3,}$/.test(t)) return "Up to 2 decimal places for the price.";
     if (t !== "" && num(t) <= 0) return "The price must be more than $0. To stop bookings that day, block it in Availability.";
+    if (t !== "" && num(t) > 100_000) return "That is more than $100,000 for one day. Check the figure.";
     return null;
   })();
   const dayExisting = dayPrices.find((d) => d.date === dayDraft.date);
@@ -389,6 +391,7 @@ function RuleRow({
     setPicked(null);
   }, [override?.override_type, override?.custom_percent, override?.fixed_price]);
   const mode: Mode = picked ?? savedMode;
+  const [ruleIssue, setRuleIssue] = useState<string | null>(null);
   const price = (n: number) => (Number.isInteger(n) ? fmt.money(n) : fmt.moneyExact(n));
   const [draft, setDraft] = useState<string>(() =>
     override?.override_type === "fixed_price"
@@ -439,13 +442,43 @@ function RuleRow({
               placeholder="0"
               onChange={setDraft}
               onBlur={() => {
-                if (draft.trim() !== "") onChange(mode, num(draft));
+                const t = draft.trim().replace(/,/g, "");
+                if (t === "") return;
+                // num() strips letters, so "5abc" was read as 5 and "1e3" as 13.
+                const okShape = mode === "fixed_price" ? /^\d*\.?\d{0,2}$/ : /^-?\d*\.?\d{0,2}$/;
+                if (!okShape.test(t) || /^-?\.?$/.test(t)) {
+                  setRuleIssue("Numbers only, up to 2 decimal places, so this wasn't saved.");
+                  return;
+                }
+                const n = num(t);
+                if (mode === "custom_percent" && n > 500) {
+                  setRuleIssue("A surcharge over 500% is almost certainly a typo, so this wasn't saved.");
+                  return;
+                }
+                // A fixed price must be a real price; a percent may discount,
+                // but never take the day to $0 or below.
+                const day = mode === "fixed_price" ? n : dailyRate * (1 + n / 100);
+                if (day <= 0 || (mode === "fixed_price" && n > 100_000)) {
+                  setRuleIssue(
+                    mode === "fixed_price"
+                      ? "Enter a price above $0 and under $100,000, so this wasn't saved."
+                      : "That would make the day free or less, so this wasn't saved. A discount must be smaller than 100%.",
+                  );
+                  return;
+                }
+                setRuleIssue(null);
+                onChange(mode, n);
               }}
             />
           </Field>
         </div>
       )}
 
+      {ruleIssue && (
+        <p role="alert" className="basis-full text-xs text-destructive">
+          {ruleIssue}
+        </p>
+      )}
       {dailyRate > 0 && (
         <p className="pb-2.5 text-xs text-muted-foreground">
           {mode === "excluded" ? "Stays at " : "A day costs "}
@@ -478,17 +511,40 @@ function ExtraPriceInput({
   onCommit: (n: number) => void;
 }) {
   const [raw, setRaw] = useState(String(value));
+  const [issue, setIssue] = useState<string | null>(null);
   return (
+    <span className="block">
     <AffixInput
       value={raw}
       prefix={prefix}
       disabled={disabled}
       className="h-8 text-xs"
-      onChange={setRaw}
+      onChange={(v) => {
+        setRaw(v);
+        setIssue(null);
+      }}
       onBlur={() => {
-        const next = num(raw);
+        const t = raw.trim().replace(/,/g, "");
+        // num() strips letters: "abc" used to save $0, "12abc" $12.
+        if (t === "" || !/^\d*\.?\d{0,2}$/.test(t) || t === ".") {
+          setIssue("Numbers only, up to 2 decimal places, so this wasn't saved.");
+          setRaw(String(value));
+          return;
+        }
+        const next = num(t);
+        if (next < 0 || next > 100_000) {
+          setIssue("Between $0 and $100,000, so this wasn't saved.");
+          setRaw(String(value));
+          return;
+        }
         if (next !== value) onCommit(next);
       }}
     />
+    {issue && (
+      <span role="alert" className="mt-1 block text-xs text-destructive">
+        {issue}
+      </span>
+    )}
+    </span>
   );
 }

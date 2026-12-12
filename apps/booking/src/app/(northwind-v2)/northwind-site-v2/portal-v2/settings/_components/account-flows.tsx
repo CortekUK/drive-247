@@ -40,31 +40,23 @@ import { cn } from '@nw/lib/utils';
 
 import { PV_BUTTON_OUTLINE_SM, PV_BUTTON_SM, PV_INPUT } from './pv-kit';
 import { RowHint } from './settings-ui';
+import { otpRedirectOrigin } from '@nw/lib/otp-redirect';
+import { validPassword, PASSWORD_RULE_TEXT } from '@/lib/customer-rules';
 
-/**
- * `?otp=1` asks custom-auth-email for a code instead of a link. Built on the
- * tenant's drive-247.com address, which is on the auth allow-list: Supabase
- * swaps a redirect it does not allow (a custom domain, localhost) for the site
- * URL, and the marker would be lost with it.
- */
-export const codeRedirect = (slug: string | null | undefined) =>
-  slug ? `https://${slug}.drive-247.com/?otp=1` : `${window.location.origin}/?otp=1`;
+/** `?otp=1` asks custom-auth-email for a code instead of a link. See `otpRedirectOrigin`. */
+export const codeRedirect = (slug: string | null | undefined) => `${otpRedirectOrigin(slug)}/?otp=1`;
 
-/** The operator's password rules, one per line of the checklist. */
+/** The one password rule (customer-rules validPassword), one line per part of the checklist. */
 export const PASSWORD_RULES: ReadonlyArray<{ label: string; test: (password: string) => boolean }> = [
   { label: '12 characters or more', test: (p) => p.length >= 12 },
   { label: 'An uppercase letter', test: (p) => /[A-Z]/.test(p) },
-  { label: 'A lowercase letter', test: (p) => /[a-z]/.test(p) },
   { label: 'A number', test: (p) => /\d/.test(p) },
 ];
 
 /** The operator's password rule, word for word. */
 export function passwordProblem(password: string, confirm: string): string | null {
   if (password !== confirm) return 'Passwords do not match.';
-  if (password.length < 12) return 'Password must be at least 12 characters long.';
-  if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
-    return 'Password must contain an uppercase letter, a lowercase letter and a number.';
-  }
+  if (!validPassword(password)) return PASSWORD_RULE_TEXT;
   return null;
 }
 

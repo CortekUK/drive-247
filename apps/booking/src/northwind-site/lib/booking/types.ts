@@ -50,6 +50,8 @@ export interface CreateBookingParams {
   returnLocation: BookingLocationLeg;
   /** The code that took money off this booking (typed or automatic), written to `rentals.promo_code`. */
   promoCode?: string | null;
+  /** The simple booking (feat-025): saves the times, and an empty phone keeps the one on file. */
+  simple?: boolean;
 }
 
 /* ─────────────────────────────── the outcome ─────────────────────────────── */

@@ -207,7 +207,8 @@ export async function loadGroupedTenants(): Promise<GroupedTenant[]> {
     fetchFacts(undefined, new Date(now.getTime() - 90 * DAY_MS), new Date(now.getTime() - 30 * DAY_MS)),
     fetchAll<{ tenant_id: string; created_at: string }>((a, b) =>
       db.from('rentals').select('tenant_id, created_at').gte('created_at', since180).order('created_at').range(a, b)),
-    fetchAll<{ tenant_id: string }>((a, b) => db.from('vehicles').select('tenant_id').order('tenant_id').range(a, b)),
+    fetchAll<{ tenant_id: string; status: string | null; is_disposed: boolean | null }>((a, b) =>
+      db.from('vehicles').select('tenant_id, status, is_disposed').order('tenant_id').range(a, b)),
     fetchAll<{ tenant_id: string }>((a, b) =>
       db.from('cms_pages').select('tenant_id').eq('status', 'published').order('tenant_id').range(a, b)),
   ]);
@@ -215,7 +216,12 @@ export async function loadGroupedTenants(): Promise<GroupedTenant[]> {
   const rentalsBy = new Map<string, string[]>();
   for (const r of rentals180) (rentalsBy.get(r.tenant_id) ?? rentalsBy.set(r.tenant_id, []).get(r.tenant_id)!).push(r.created_at);
   const carCount = new Map<string, number>();
-  for (const c of cars) carCount.set(c.tenant_id, (carCount.get(c.tenant_id) ?? 0) + 1);
+  // Sold or disposed cars are not in the fleet (same rule as lib/fleet-counts.ts),
+  // so a company whose only cars are retired still shows "No cars added".
+  for (const c of cars) {
+    if (c.is_disposed === true || c.status === 'Disposed' || c.status === 'Sold') continue;
+    carCount.set(c.tenant_id, (carCount.get(c.tenant_id) ?? 0) + 1);
+  }
   const published = new Set(pages.map((p) => p.tenant_id));
   const lastLogin = new Map<string, string>();
   for (const l of facts.logins) {

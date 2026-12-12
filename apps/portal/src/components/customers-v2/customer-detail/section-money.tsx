@@ -27,7 +27,8 @@ export function SectionMoney({ c, onJump, canEdit, currency }: SectionProps) {
   const running = (() => {
     let n = 0;
     return c.ledger.map((row) => {
-      n += row.amount;
+      // A refund is money given back: it never lowers the balance (spec 04.4).
+      n += row.kind === "refund" ? Math.abs(row.amount) : row.amount;
       return { ...row, balance: n };
     });
   })();
@@ -53,15 +54,10 @@ export function SectionMoney({ c, onJump, canEdit, currency }: SectionProps) {
             <Stat label="Charged" value={money(totals.charges)} hint="Rentals, tolls, fines, fees" />
             <Stat
               label="Received"
-              value={money(totals.applied)}
-              // Names the gap where someone would go looking for it: this tile
-              // is what an operator reconciles against their bank, so money
-              // that never arrived has to be accounted for beside it.
-              hint={
-                totals.writtenOff > 0
-                  ? `Matched to a charge · ${money(totals.writtenOff)} written off`
-                  : "Matched to a charge"
-              }
+              value={money(totals.received)}
+              // Payments less refunds (spec 04.3). A refund is money given
+              // back: it is named "Refunded" and never lowers what is owed.
+              hint={totals.refunded > 0 ? `Payments less ${money(totals.refunded)} refunded` : "Payments"}
               tone="success"
             />
             <Stat

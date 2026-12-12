@@ -1,8 +1,10 @@
+// The same bands as the plans (Starter 5, Growth 20, Scale 50), with no number
+// in two bands. The book-a-demo form shows this list; the server checks against it.
 export const FLEET_SIZE_OPTIONS = [
-  "1–4 vehicles",
-  "5–10 vehicles",
-  "11–25 vehicles",
-  "25+ vehicles",
+  "1–5 vehicles",
+  "6–20 vehicles",
+  "21–50 vehicles",
+  "51+ vehicles",
 ] as const;
 
 export const PLATFORM_OPTIONS = [

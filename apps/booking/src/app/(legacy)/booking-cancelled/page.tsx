@@ -53,23 +53,7 @@ const BookingCancelledContent = () => {
               console.log('Rental deleted');
             }
 
-            // Step 3: Update vehicle status back to Available
-            let vehicleUpdateQuery = supabase
-              .from("vehicles")
-              .update({ status: "Available" })
-              .eq("id", rental.vehicle_id);
-
-            if (tenant?.id) {
-              vehicleUpdateQuery = vehicleUpdateQuery.eq("tenant_id", tenant.id);
-            }
-
-            const { error: vehicleUpdateError } = await vehicleUpdateQuery;
-
-            if (vehicleUpdateError) {
-              console.error("Failed to update vehicle status:", vehicleUpdateError);
-            } else {
-              console.log('Vehicle status reset to Available');
-            }
+            // Step 3: the car's status is left alone. Setting it Available here freed a car another rental still had.
           }
         } catch (error) {
           console.error("Error cleaning up failed rental:", error);

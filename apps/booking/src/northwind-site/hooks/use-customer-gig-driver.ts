@@ -71,6 +71,7 @@ import { useCustomer } from '@nw/hooks/use-customer';
 import { useTenant } from '@nw/contexts/TenantContext';
 import { supabase } from '@nw/integrations/supabase/client';
 import type { Database } from '@nw/integrations/supabase/types';
+import { sniffFileType } from '@/lib/customer-rules';
 
 /* ─────────────────────────────── constants ─────────────────────────────── */
 
@@ -222,6 +223,23 @@ function validate(file: File): string | null {
   return /\.(jpe?g|png|pdf)$/i.test(file.name)
     ? null
     : 'only JPG and PNG images and PDF documents are accepted';
+}
+
+/**
+ * feat-024 R16: what the file really is, from its first bytes (customer-rules
+ * sniffFileType), whatever its name or browser type says. A renamed .exe is
+ * refused before it reaches the bucket.
+ */
+async function sniffProblem(file: File): Promise<string | null> {
+  try {
+    const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+    const kind = sniffFileType(head);
+    return kind === 'jpg' || kind === 'png' || kind === 'pdf'
+      ? null
+      : 'the file is not really a JPG, PNG or PDF';
+  } catch {
+    return 'the file could not be read';
+  }
 }
 
 /**
@@ -396,7 +414,7 @@ export function useCustomerGigDriver(): UseCustomerGigDriverResult {
 
       const accepted: File[] = [];
       for (const file of files) {
-        const problem = validate(file);
+        const problem = validate(file) ?? (await sniffProblem(file));
         if (problem) outcome.rejected.push({ fileName: file.name, reason: problem });
         else accepted.push(file);
       }

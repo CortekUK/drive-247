@@ -8,13 +8,14 @@
  * ────────────────────────────────────────────────────────────────────────── */
 
 import { formatCurrency } from "@/lib/format-utils";
+import { owedCents, receivedCents, toCents } from "@/lib/customer-rules";
 import { addressOf, expiryOf, fmtDate } from "./kit";
 import type { Drift } from "./kit";
 import type { CustomerRecord } from "./types";
 import type { SectionId } from "./sections";
 
 export const moneyIn = (currency: string) => (n: number) =>
-  formatCurrency(n, currency, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  formatCurrency(n, currency, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const signedMoney = (n: number, money: (v: number) => string) =>
   n < 0 ? `−${money(Math.abs(n))}` : money(n);
@@ -24,33 +25,39 @@ export const signedMoney = (n: number, money: (v: number) => string) =>
    ══════════════════════════════════════════════════════════════════════════ */
 
 /**
- * The numbers the Money panel and the overview rail both read.
+ * The numbers the Money panel and the overview rail both read (feat-024 spec 04).
  *
- * A write-off is NOT a receipt. Both reduce what the customer owes, so both are
- * negative rows in the ledger — but only one of them is money that arrived, and
- * conflating them makes the "Received" tile disagree with the operator's bank
- * statement by exactly the amount of goodwill they have given away. That is the
- * worst kind of wrong number: plausible, unexplained, and on the surface people
- * trust least to begin with.
+ * Worked in whole cents through the shared rules in
+ * supabase/functions/_shared/customer-money-rules.ts, the same ones the
+ * customer list and the CSV export use, so one customer shows one number.
  *
- * So `received` counts payments only, and `writtenOff` is reported separately.
- * `outstanding` is unchanged either way — a write-off still settles a charge.
+ * - outstanding = what is left unpaid on the charges (`remaining_amount`).
+ * - received    = payments less refunds.
+ * - refunded    = money given back. A refund is never "written off" and never
+ *                 lowers what is owed.
+ * Returned in dollars for display.
  */
 export function ledgerTotals(c: CustomerRecord) {
-  const charges = c.ledger.filter((r) => r.amount > 0).reduce((s, r) => s + r.amount, 0);
+  const abs = (n: number) => Math.abs(toCents(n));
+  const chargeRows = c.ledger.filter((r) => r.kind === "charge");
+  const payments = c.paymentCents ?? c.ledger.filter((r) => r.kind === "payment").map((r) => abs(r.amount));
+  const refunds = c.ledger.filter((r) => r.kind === "refund").map((r) => abs(r.amount));
 
+  const chargesC = chargeRows.reduce((sum, r) => sum + abs(r.amount), 0);
+  const owedC = owedCents(chargeRows.map((r) => toCents(r.remaining ?? r.amount)));
+  const receivedC = receivedCents(payments, refunds);
+  const refundedC = refunds.reduce((sum, n) => sum + n, 0);
   /** Money that arrived but has not been pointed at a charge yet. */
-  const credit = c.ledger.reduce((s, r) => s + (r.unallocated ?? 0), 0);
+  const creditC = c.ledger.reduce((sum, r) => sum + toCents(r.unallocated ?? 0), 0);
 
-  const received = c.ledger.filter((r) => r.kind === "payment").reduce((s, r) => s + Math.abs(r.amount), 0);
-
-  /** Refunds and goodwill — owed less, with no money behind it. */
-  const writtenOff = c.ledger.filter((r) => r.kind === "refund").reduce((s, r) => s + Math.abs(r.amount), 0);
-
-  const applied = received - credit;
-  const outstanding = Math.max(0, charges - applied - writtenOff);
-
-  return { charges, received, applied, writtenOff, credit, outstanding, net: outstanding - credit };
+  return {
+    charges: chargesC / 100,
+    received: receivedC / 100,
+    refunded: refundedC / 100,
+    credit: creditC / 100,
+    outstanding: owedC / 100,
+    net: (owedC - creditC) / 100,
+  };
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -123,7 +130,7 @@ export const reviewAverage = (c: CustomerRecord) =>
 export function summaryDrift(c: CustomerRecord): Drift[] {
   if (!c.summary || c.summary.basedOn === c.reviews.length) return [];
   return [
-    { label: "Review count", was: `${c.summary.basedOn} reviews`, now: `${c.reviews.length} reviews` },
+    { label: "Review count", was: `${c.summary.basedOn} review${c.summary.basedOn === 1 ? "" : "s"}`, now: `${c.reviews.length} review${c.reviews.length === 1 ? "" : "s"}` },
     {
       label: "Average rating",
       was: `${c.summary.avg.toFixed(1)} / 10`,

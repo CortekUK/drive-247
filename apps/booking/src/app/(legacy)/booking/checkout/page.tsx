@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, Suspense } from "react";
+import { VEHICLE_BOOKABLE_COLUMNS, isVehicleBookable } from "@/lib/vehicle-bookable";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -695,12 +696,12 @@ const BookingCheckoutContent = () => {
       if (vehicleId) {
         const { data: pausedRow, error: pausedError } = await supabase
           .from("vehicles")
-          .select("is_paused")
+          .select(VEHICLE_BOOKABLE_COLUMNS)
           .eq("id", vehicleId)
           .maybeSingle();
 
         if (pausedError) throw pausedError;
-        if (pausedRow?.is_paused) {
+        if (!isVehicleBookable(pausedRow)) {
           throw new Error(
             "This vehicle is not available for your selected dates. Please go back and choose a different vehicle or dates."
           );
@@ -818,22 +819,8 @@ const BookingCheckoutContent = () => {
         }
       }
 
-      // Step 6: Update vehicle status to Rented (filtered by tenant)
-      let vehicleUpdateQuery = supabase
-        .from("vehicles")
-        .update({ status: "Rented" })
-        .eq("id", vehicleId);
-
-      if (tenant?.id) {
-        vehicleUpdateQuery = vehicleUpdateQuery.eq("tenant_id", tenant.id);
-      }
-
-      const { error: vehicleError } = await vehicleUpdateQuery;
-
-      if (vehicleError) {
-        console.error("Failed to update vehicle status:", vehicleError);
-        // Don't throw - rental is already created
-      }
+      // Step 6: the car's status is not set here. The database marks it Rented when the rental goes Active;
+      // setting it at checkout showed a car as out for a booking that may start weeks later.
 
       // Step 7: Generate rental charges (let database triggers handle this)
       await supabase.rpc("backfill_rental_charges_first_month_only").catch(err => {

@@ -170,7 +170,11 @@ function wantsCode(redirectTo: string | undefined): boolean {
  * Who is this email-change message going to? `new` is the address being
  * moved TO, `current` the one being moved FROM. Only email_change uses it.
  */
-type ChangeLeg = "new" | "current";
+type ChangeLeg = "new" | "current" | "notice";
+
+/** How long a code lasts. Supabase's email OTP default (mailer_otp_exp = 3600s);
+ * the booking site's pages say the same (feat-024 03.6). */
+const CODE_LIFETIME_TEXT = "1 hour";
 
 function buildBrandedEmail(
   actionType: string,
@@ -222,6 +226,15 @@ function buildBrandedEmail(
       break;
   }
 
+  if (leg === "notice") {
+    // feat-024 03.5: a plain notice to the address being moved FROM. No link, no code.
+    code = undefined;
+    buttonLabel = "";
+    heading = "Your Email Is Being Changed";
+    bodyText = `Someone asked to change the email address on your ${companyName} account. Once the code sent to the new address is entered, you will sign in with that address instead of this one.`;
+    footerNote = `If this wasn't you, contact ${companyName} right away.`;
+  }
+
   if (code) {
     buttonLabel = "";
     switch (actionType) {
@@ -246,7 +259,9 @@ function buildBrandedEmail(
     }
   }
 
-  const subject = code
+  const subject = leg === "notice"
+    ? `The email on your ${companyName} account is being changed`
+    : code
     ? actionType === "recovery"
       ? `Your ${companyName} password reset code`
       : actionType === "email_change"
@@ -303,10 +318,12 @@ function buildBrandedEmail(
                   ? `<!-- Code -->
               <div style="text-align: center; margin: 32px 0;">
                 <div style="display: inline-block; background: #f5f5f5; border-radius: 10px; padding: 16px 28px; font-family: 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 32px; font-weight: 700; letter-spacing: 10px; color: ${primaryColor};">${escapeHtml(code)}</div>
-                <p style="margin: 14px 0 0; color: #999999; font-size: 13px;">This code expires in 1 hour.</p>
+                <p style="margin: 14px 0 0; color: #999999; font-size: 13px;">This code expires in ${CODE_LIFETIME_TEXT}.</p>
               </div>
               ${footerNote ? `<p style="margin: 24px 0 0; color: #999999; font-size: 13px; line-height: 1.5;">${footerNote}</p>` : ""}`
-                  : `<!-- CTA Button -->
+                  : leg === "notice"
+                    ? (footerNote ? `<p style="margin: 24px 0 0; color: #999999; font-size: 13px; line-height: 1.5;">${footerNote}</p>` : "")
+                    : `<!-- CTA Button -->
               <div style="text-align: center; margin: 32px 0;">
                 <a href="${confirmationUrl}"
                    style="display: inline-block; background: ${accentColor}; color: #ffffff; padding: 14px 40px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px; letter-spacing: 0.5px;">
@@ -529,6 +546,10 @@ Deno.serve(async (req) => {
       }
       if (email_data.token_hash_new) {
         messages.push({ to: user.email, token: email_data.token_new ?? "", tokenHash: email_data.token_hash_new, leg: "current" });
+      }
+      if (!email_data.token_hash_new && user.email && newAddress && user.email !== newAddress) {
+        // Secure email change is off, so the old address gets no code: tell it anyway (03.5).
+        messages.push({ to: user.email, token: "", tokenHash: "", leg: "notice" });
       }
       if (!messages.length) {
         // No new address in the payload: keep the old behaviour rather than send nothing.

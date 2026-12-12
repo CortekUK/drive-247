@@ -1,0 +1,128 @@
+"use client";
+
+import { FunctionsHttpError } from "@supabase/supabase-js";
+
+import type { BookingPaymentRequest } from "@nw/components/booking/payment-panel-logic";
+import type { BookingPaymentIntentResponse } from "@nw/hooks/use-payment-intent";
+import { supabase } from "@nw/integrations/supabase/client";
+
+/** The calls the simple booking (feat-025) makes. Every answer is a value, never a throw. */
+
+export type CallResult<T> = ({ ok: true } & T) | { ok: false; code: string; message: string; missing?: string[] };
+
+const GENERIC = "Something went wrong. Please try again.";
+
+async function invoke<T>(name: string, body: Record<string, unknown>): Promise<CallResult<T>> {
+  const { data, error } = await supabase.functions.invoke(name, { body });
+  if (!error && data && (data as { ok?: unknown }).ok !== false) return { ok: true, ...(data as T) };
+  let detail: Record<string, unknown> = (data as Record<string, unknown> | null) ?? {};
+  if (error instanceof FunctionsHttpError) {
+    try {
+      detail = (await error.context.clone().json()) as Record<string, unknown>;
+    } catch {
+      // Not JSON: the generic words below.
+    }
+  }
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  return {
+    ok: false,
+    code: typeof detail.code === "string" ? detail.code : "failed",
+    message: offline
+      ? "You're offline. Check your connection and try again."
+      : typeof detail.error === "string" && detail.error !== ""
+        ? detail.error
+        : GENERIC,
+    ...(Array.isArray(detail.missing) ? { missing: detail.missing as string[] } : {}),
+  };
+}
+
+export interface CardSetup {
+  publishableKey: string;
+  connectAccountId: string | null;
+  currency: string;
+}
+
+export const fetchCardSetup = (tenantSlug: string) =>
+  invoke<CardSetup>("simple-booking", { action: "card-setup", tenant_slug: tenantSlug });
+
+export const sendBookingCode = (token: string) =>
+  invoke<{ email: string; tooSoon?: boolean }>("simple-booking", { action: "send-code", token });
+
+export const sendSignInCode = (tenantSlug: string, email: string) =>
+  invoke<{ email: string }>("simple-booking", { action: "send-code", tenant_slug: tenantSlug, email });
+
+export const changeBookingEmail = (token: string, email: string) =>
+  invoke<{ email: string; tooSoon?: boolean }>("simple-booking", { action: "change-email", token, email });
+
+export type BookingStepKey = "id" | "protection" | "agreement";
+export type BookingStepState = "todo" | "checking" | "done" | "failed" | "locked";
+
+export interface BookingSteps {
+  steps: { key: BookingStepKey; state: BookingStepState }[];
+  agreementId: string | null;
+  documentsToken: string | null;
+  sellsCover: boolean;
+  /** Cover is paid for; the policy may still be on its way. */
+  coverPaid: boolean;
+  hasExtras: boolean;
+  /** Unpaid extras, and whether they can still be taken off. */
+  extras: { owed: number; removable: boolean };
+  paid: boolean;
+  approved: boolean;
+  cancelled: boolean;
+  cancelRequested: boolean;
+  canCancel: boolean;
+  company: string | null;
+  companyPhone: string | null;
+}
+
+export const fetchBookingSteps = (tenantId: string, rentalId: string) =>
+  invoke<BookingSteps>("simple-booking", { action: "status", tenant_id: tenantId, rental_id: rentalId });
+
+export const startIdCheck = (tenantId: string, rentalId: string) =>
+  invoke<{ link: string }>("simple-booking", { action: "start-id", tenant_id: tenantId, rental_id: rentalId });
+
+export type CoverKey = "cdw" | "rcli" | "sli" | "pai";
+export type Coverage = Record<CoverKey, boolean>;
+
+/** Every cover priced for these dates, before anything is bought. */
+export const fetchCoverPrices = (start: string, end: string) =>
+  invoke<{ breakdown: Record<CoverKey, number> }>("bonzah-calculate-premium", {
+    trip_start_date: start,
+    trip_end_date: end,
+    pickup_state: "US",
+    cdw_cover: true,
+    rcli_cover: true,
+    sli_cover: true,
+    pai_cover: true,
+  });
+
+export const buyCover = (tenantId: string, rentalId: string, coverage: Coverage, details: Record<string, string>) =>
+  invoke<{ url: string; amount: number }>("simple-booking", { action: "buy-cover", tenant_id: tenantId, rental_id: rentalId, coverage, details });
+
+export const addExtras = (tenantId: string, rentalId: string, extras: { id: string; quantity: number }[]) =>
+  invoke<{ amount: number }>("simple-booking", { action: "add-extras", tenant_id: tenantId, rental_id: rentalId, extras });
+
+export const payExtras = (tenantId: string, rentalId: string) =>
+  invoke<{ url: string }>("simple-booking", { action: "pay-extras", tenant_id: tenantId, rental_id: rentalId });
+
+export const removeExtras = (tenantId: string, rentalId: string) =>
+  invoke<{ removed: number }>("simple-booking", { action: "remove-extras", tenant_id: tenantId, rental_id: rentalId });
+
+export const requestCancellation = (tenantId: string, rentalId: string, refund: boolean, reason: string) =>
+  invoke<{ already: boolean }>("simple-booking", {
+    action: "request-cancel",
+    tenant_id: tenantId,
+    rental_id: rentalId,
+    refund,
+    reason,
+  });
+
+/** The existing payment function: it works the amount out itself from the booking's charges. */
+export const createPayment = (request: BookingPaymentRequest) =>
+  invoke<BookingPaymentIntentResponse>("create-booking-payment-intent", request as unknown as Record<string, unknown>);
+
+/** The next thing to do, in the one order the steps can be done in. */
+export function nextStep(steps: BookingSteps["steps"]): BookingStepKey | null {
+  return steps.find((step) => step.state === "todo" || step.state === "failed")?.key ?? null;
+}

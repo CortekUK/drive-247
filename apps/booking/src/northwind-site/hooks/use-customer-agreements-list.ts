@@ -200,3 +200,26 @@ export async function fetchCustomerAgreementHistory(
     : [];
   return { events, partial: data.partial === true };
 }
+
+/**
+ * feat-024 R7: a rental's agreement, signed from the agreements list. Goes
+ * through the booking site's own /api/esign/sign, which answers only the
+ * renter whose agreement it is (the Bearer token proves who that is).
+ */
+export async function fetchRentalSignLink(row: { id: string; rentalId: string | null }): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  const response = await fetch('/api/esign/sign', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({
+      rentalId: row.rentalId,
+      agreementId: row.id,
+      returnUrl: typeof window !== 'undefined' ? `${window.location.origin}/portal/agreements?signed=true` : undefined,
+    }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (typeof result.signingUrl === 'string' && result.signingUrl) return result.signingUrl;
+  if (result.emailSent) throw new Error('We emailed you a link to sign this agreement.');
+  throw new Error(typeof result.error === 'string' && result.error ? result.error : 'The signing page could not be opened. Try again.');
+}

@@ -51,6 +51,7 @@ const DEPENDENT_KEYS = [
   "plEntries",
   "vehicleExpenses",
   "vehicle-events",
+  "vehicle-v2-pl",
 ];
 
 /**

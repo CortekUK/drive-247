@@ -19,7 +19,7 @@ import { useTenant } from '@nw/contexts/TenantContext';
 import type { AuthFailure } from '@nw/lib/stores/customer-auth-store';
 import { useNextPath, withNext } from '@/app/(northwind)/northwind-site/(auth)/_components/next-path';
 import {
-  MIN_PASSWORD_LENGTH,
+  PASSWORD_RULE_TEXT,
   isClean,
   validateEmail,
   validateName,
@@ -188,7 +188,7 @@ export function SignupV2() {
           id={`${prefix}-password`}
           label="Password"
           autoComplete="new-password"
-          hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}
+          hint={PASSWORD_RULE_TEXT}
           value={password}
           disabled={pending}
           error={errors.password}

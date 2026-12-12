@@ -184,6 +184,11 @@ export function AvailabilityTab({
               <Pause className="size-4" />
               Pause
             </ActionButton>
+            {!readOnly && !pauseReason.trim() && (
+              <p className="col-span-2 text-xs text-muted-foreground">
+                Say why first. The reason is kept on the record, and Pause turns on once it is written.
+              </p>
+            )}
           </div>
         )}
       </Section>

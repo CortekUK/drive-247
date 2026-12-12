@@ -412,8 +412,7 @@ export const AddVehicleDialog = ({ open, onOpenChange }: AddVehicleDialogProps) 
       const dup = `${error?.message ?? ''} ${error?.details ?? ''}`;
       if (error?.code === '23505' && dup.includes('vehicles_reg_key')) {
         errorMessage =
-          `A vehicle with registration '${data.reg}' already exists. If you were re-adding this vehicle, ` +
-          `the original may still be on your fleet — check your vehicles list, or delete the old entry first.`;
+          `You already have a vehicle with registration '${data.reg}'. It's in your vehicles list.`;
       } else if (error?.code === '23505') {
         errorMessage = "This vehicle registration number is already in use. Please check and try again.";
       } else if (error?.message) {

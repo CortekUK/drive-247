@@ -57,7 +57,7 @@ export default function NotFound() {
       <header className="nf-top">
         <Link href="/" aria-label="Drive247 home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-light.png" alt="Drive247" />
+          <img src="/logo-light.png" alt="Drive247" loading="lazy" />
         </Link>
         <a className="l4-btn primary" href="/strategy-call">
           Book a demo

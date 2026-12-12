@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { bookingSiteOrigin, requestOrigin } from "../_shared/booking-site-origin.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -88,7 +89,9 @@ Deno.serve(async (req) => {
       return errorResponse('Failed to create invite: ' + insertError.message, 500);
     }
 
-    const url = `https://${tenantSlug}.drive-247.com/register/${token}`;
+    // feat-024 spec 06.1: the invite opens the booking site on the environment
+    // the portal is on (staging, a ray site, localhost), else live.
+    const url = `${bookingSiteOrigin(requestOrigin(req), tenantSlug)}/register/${token}`;
 
     return jsonResponse({
       ok: true,

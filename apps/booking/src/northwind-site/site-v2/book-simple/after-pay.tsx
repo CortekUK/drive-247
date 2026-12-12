@@ -1,0 +1,184 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Check, CheckCircle2, Loader2 } from "lucide-react-nw";
+
+import { useTenant } from "@nw/contexts/TenantContext";
+import { cn } from "@nw/lib/utils";
+
+import { TextField } from "../book/steps/flow-fields";
+import { FLOW_COLUMN, PRIMARY_BUTTON, QUIET_LINK } from "../book/steps/step-shell";
+import { changeBookingEmail, fetchBookingSteps, nextStep, sendBookingCode, type BookingStepKey } from "./api";
+import { CodeEntry } from "./code-entry";
+import type { PaidBooking } from "./paid-stash";
+
+/** Screen 2 after the money moved: the payment line stays, the email code comes next. */
+export function CodeScreen({ paid, onEmail, onSignedIn }: {
+  paid: PaidBooking;
+  onEmail: (email: string) => void;
+  onSignedIn: () => void;
+}) {
+  const [notice, setNotice] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
+  const [next, setNext] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const send = async (): Promise<string | null> => {
+    if (!paid.token) return "We could not send the code. Use the link in your booking email.";
+    const result = await sendBookingCode(paid.token);
+    return result.ok ? null : result.message;
+  };
+  // Once when the screen opens. A reload soon after is answered "too soon", and the first code still works.
+  const sent = useRef(false);
+  useEffect(() => {
+    if (sent.current) return;
+    sent.current = true;
+    void send().then(setNotice);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const change = async () => {
+    if (!paid.token || busy) return;
+    setBusy(true);
+    setError(null);
+    const result = await changeBookingEmail(paid.token, next.trim());
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    setChanging(false);
+    setNotice(null);
+    onEmail(result.email);
+  };
+
+  return (
+    <div className={FLOW_COLUMN}>
+      <div role="status" className="flex items-center gap-3 rounded-2xl bg-pv-success-light px-4 py-3.5 text-pv-success">
+        <CheckCircle2 aria-hidden className="size-5 shrink-0" />
+        <p className="text-[14.5px] leading-snug">
+          <b className="font-semibold">{paid.settling ? "Payment is being confirmed by your bank" : "Payment successful"}</b>
+          <span className="block text-[13px]">
+            {paid.amountLabel} for {paid.vehicleName}
+            {paid.rentalNumber ? ` · ${paid.rentalNumber}` : ""}
+          </span>
+        </p>
+      </div>
+      <h1 className="mt-8 text-center text-[26px] font-medium leading-tight tracking-[-0.03em] text-pv-fg sm:text-[32px]">Confirm your email</h1>
+      <p className="mt-3 text-pretty text-center text-[15px] leading-relaxed text-pv-muted-fg">
+        We sent a 6-digit code to <b className="break-all font-semibold text-pv-fg">{paid.email}</b>. Enter it to move on. Your booking isn&apos;t
+        complete yet.
+      </p>
+      {notice ? <p role="alert" className="mt-3 text-center text-[13.5px] text-pv-danger">{notice}</p> : null}
+      {changing ? (
+        <form
+          noValidate
+          className="mt-7 space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void change();
+          }}
+        >
+          <TextField
+            id="new-email"
+            label="Your correct email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            value={next}
+            onChange={setNext}
+            required
+            error={error ?? undefined}
+          />
+          <button type="submit" disabled={busy || next.trim() === ""} className={PRIMARY_BUTTON}>
+            {busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}
+            Send the code here
+          </button>
+          <div className="flex justify-center">
+            <button type="button" onClick={() => setChanging(false)} className={cn(QUIET_LINK, "px-2 py-1")}>
+              Keep {paid.email}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="mt-6">
+          <CodeEntry email={paid.email} onResend={send} onSignedIn={onSignedIn} />
+          <p className="mt-2 text-center text-[13px] text-pv-muted-fg">
+            Wrong email?{" "}
+            <button type="button" onClick={() => setChanging(true)} className={cn(QUIET_LINK, "text-[13px] font-medium text-pv-primary")}>
+              Change it
+            </button>
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export const STEP_NAMES: Record<BookingStepKey, string> = {
+  id: "ID verification",
+  protection: "Protection",
+  agreement: "Agreement",
+};
+
+/** Screen 3: what is done, what is left, and the one button that opens their rental. */
+export function StepsScreen({ paid, onGo, opening }: { paid: PaidBooking; onGo: () => void; opening: boolean }) {
+  const { tenant } = useTenant();
+  const status = useQuery({
+    queryKey: ["booking-steps", paid.rentalId],
+    queryFn: () => fetchBookingSteps(tenant!.id, paid.rentalId),
+    enabled: !!tenant?.id,
+  });
+  const steps = status.data?.ok ? status.data.steps : null;
+  // An ID already verified is not a step at all for a returning customer.
+  const left = steps?.filter((step) => step.state !== "done") ?? null;
+  const next = steps ? nextStep(steps) : null;
+  const done = ["Trip details", paid.settling ? "Payment, being confirmed" : "Payment", "Email verification"];
+
+  return (
+    <div className={FLOW_COLUMN}>
+      <h1 className="text-center text-[28px] font-medium leading-tight tracking-[-0.03em] text-pv-fg sm:text-[36px]">Almost there</h1>
+      <p className="mt-3 text-pretty text-center text-[15px] text-pv-muted-fg">
+        {left && left.length > 0
+          ? `${left.length} ${left.length === 1 ? "step" : "steps"} left before you pick up the ${paid.vehicleName}.`
+          : `Your ${paid.vehicleName} is reserved.`}
+      </p>
+      <ol className="mt-8 divide-y divide-pv-fg/[0.07] rounded-3xl border border-pv-fg/[0.08] bg-pv-card px-5">
+        {done.map((label) => <StepRow key={label} label={label} state="done" />)}
+        {status.isPending ? <li className="py-4 text-[14px] text-pv-muted-fg">Loading what&apos;s left…</li> : null}
+        {left?.map((step, index) => (
+          <StepRow key={step.key} label={STEP_NAMES[step.key]} state={step.key === next ? "next" : "later"} number={done.length + index + 1} />
+        ))}
+      </ol>
+      <button type="button" onClick={onGo} disabled={status.isPending || opening} className={cn(PRIMARY_BUTTON, "mt-7")}>
+        {opening ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}
+        {next ? `Continue to ${next === "id" ? "ID verification" : STEP_NAMES[next].toLowerCase()}` : "Open my rental"}
+        {opening ? null : <ArrowRight aria-hidden className="size-4" />}
+      </button>
+    </div>
+  );
+}
+
+function StepRow({ label, state, number }: { label: string; state: "done" | "next" | "later"; number?: number }) {
+  return (
+    <li className="flex items-center gap-3.5 py-3.5">
+      <span
+        aria-hidden
+        className={cn(
+          "grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-semibold",
+          state === "done"
+            ? "bg-pv-success text-white"
+            : state === "next"
+              ? "bg-pv-primary text-pv-primary-fg"
+              : "bg-pv-fg/[0.07] text-pv-muted-fg",
+        )}
+      >
+        {state === "done" ? <Check className="size-4" strokeWidth={2.75} /> : number}
+      </span>
+      <span className={cn("text-[15px] text-pv-fg", state === "next" && "font-semibold", state === "later" && "text-pv-muted-fg")}>{label}</span>
+      {state === "done" ? <span className="sr-only">done</span> : null}
+    </li>
+  );
+}

@@ -1,6 +1,7 @@
 // @ts-nocheck - This is a Deno Edge Function, not Node.js TypeScript
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
+import { bookingSiteOrigin, requestOrigin } from '../_shared/booking-site-origin.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -41,10 +42,10 @@ function generateQRToken(): string {
 /**
  * Build the QR URL for the mobile verification page
  */
-function buildQRUrl(tenantSlug: string, qrToken: string): string {
-  // Use environment variable for base URL, fallback to production URL
-  const baseUrl = Deno.env.get('BOOKING_APP_URL') || `https://${tenantSlug}.drive-247.com`;
-  return `${baseUrl}/verify/${qrToken}`;
+function buildQRUrl(tenantSlug: string, qrToken: string, origin: string | null): string {
+  // feat-024 spec 06.2: the link opens the booking site on the environment the
+  // request came from (staging, a ray site, localhost), else live.
+  return `${bookingSiteOrigin(origin, tenantSlug)}/verify/${qrToken}`;
 }
 
 /**
@@ -98,7 +99,8 @@ async function checkRateLimit(
 async function createSessionForCustomer(
   supabase: any,
   customerId: string,
-  tenantSlug: string
+  tenantSlug: string,
+  origin: string | null = null
 ): Promise<CreateSessionResponse> {
   try {
     console.log('Creating AI verification session for customer:', customerId);
@@ -129,7 +131,7 @@ async function createSessionForCustomer(
 
     // Generate QR token and URL
     const qrToken = generateQRToken();
-    const qrUrl = buildQRUrl(tenantSlug, qrToken);
+    const qrUrl = buildQRUrl(tenantSlug, qrToken, origin);
     const expiresAt = new Date(Date.now() + 3 * 60 * 60 * 1000); // 3 hours
 
     // Generate a unique session_id for this verification (used for linking after booking)
@@ -212,7 +214,8 @@ async function createSessionForBooking(
   customerPhone: string,
   tenantId: string,
   tenantSlug: string,
-  supabase: any
+  supabase: any,
+  origin: string | null = null
 ): Promise<CreateSessionResponse> {
   try {
     console.log('Creating AI verification session for booking:', customerEmail);
@@ -228,7 +231,7 @@ async function createSessionForBooking(
 
     // Generate QR token and URL
     const qrToken = generateQRToken();
-    const qrUrl = buildQRUrl(tenantSlug, qrToken);
+    const qrUrl = buildQRUrl(tenantSlug, qrToken, origin);
     const expiresAt = new Date(Date.now() + 3 * 60 * 60 * 1000); // 3 hours
 
     // Generate a unique session_id for this verification (used for linking after booking)
@@ -321,7 +324,7 @@ serve(async (req) => {
 
     if (customerId) {
       // Portal usage - existing customer
-      result = await createSessionForCustomer(supabaseClient, customerId, tenantSlug);
+      result = await createSessionForCustomer(supabaseClient, customerId, tenantSlug, requestOrigin(req));
     } else if (customerDetails) {
       // Booking flow - no existing customer
       const { name, email, phone } = customerDetails;
@@ -337,7 +340,7 @@ serve(async (req) => {
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
-      result = await createSessionForBooking(name, email, phone, tenantId, tenantSlug, supabaseClient);
+      result = await createSessionForBooking(name, email, phone, tenantId, tenantSlug, supabaseClient, requestOrigin(req));
     } else {
       return new Response(
         JSON.stringify({ ok: false, error: 'Invalid request' }),

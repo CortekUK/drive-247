@@ -498,7 +498,7 @@ function PlanSettingsDialog({
           <SettingRow
             label="Max vehicles"
             description={
-              maxVehiclesError ? maxVehiclesError : maxDirty ? 'Saved with Save card content on the card.' : 'Enforced at signup.'
+              maxVehiclesError ? maxVehiclesError : maxDirty ? 'Saved with Save card content on the card.' : 'Not enforced yet.'
             }
             warn={Boolean(maxVehiclesError) || maxDirty}
           >

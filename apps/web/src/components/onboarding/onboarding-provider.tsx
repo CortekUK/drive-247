@@ -68,6 +68,7 @@ import { getBrowserSupabase } from "@/lib/supabase/browser";
 import {
   fetchSignupMeta,
   lookupPromoCode,
+  readSignupMeta,
   signupBegin,
   signupBeginOauth,
   signupExitOfferSeen,
@@ -84,6 +85,7 @@ import {
   slugAvailabilityAnon,
   toOnboardingError,
   type ClientSignupMeta,
+  type PaymentIntentRequest,
   type PaymentIntentResponse,
   type ProvisionRequest,
   type ProvisionResponse,
@@ -990,6 +992,8 @@ export function OnboardingProvider({
   const lastMilestoneAtRef = useRef(0);
   const watchdogFiredAtRef = useRef<number | null>(null);
   const paymentIntentInFlightRef = useRef(false);
+  /** A card-step request sent early, while signup-resume is still answering (prefetchIntent). */
+  const earlyIntentRef = useRef<{ key: string; promise: Promise<PaymentIntentResponse> } | null>(null);
   const markPaidInFlightRef = useRef(false);
 
   /**
@@ -1155,6 +1159,30 @@ export function OnboardingProvider({
   // Payment intent
   // -------------------------------------------------------------------------
 
+  /** What the card step asks for: the plan, and the code this visitor carries. */
+  const intentRequest = useCallback((planId: SignupPlanId): PaymentIntentRequest => {
+    const carried = readReferralCodeFromDocument();
+    return { planId, ...(carried ? { promoCode: carried } : promoDroppedRef.current ? { promoCode: null } : {}) };
+  }, []);
+
+  /**
+   * Ask for the card step while `signup-resume` is still deciding, instead of
+   * after it. Only for an account that is plainly heading for the card: the
+   * answer is picked up by `startPaymentInternal` when it asks the same thing,
+   * and dropped otherwise. The function re-uses the signup's open subscription,
+   * so asking early never makes a second one.
+   */
+  const prefetchIntent = useCallback(
+    (planId: SignupPlanId) => {
+      const request = intentRequest(planId);
+      const promise = signupPaymentIntent(request);
+      // Read (and handled) by startPaymentInternal; never an unhandled rejection.
+      promise.catch(() => undefined);
+      earlyIntentRef.current = { key: JSON.stringify(request), promise };
+    },
+    [intentRequest],
+  );
+
   const startPaymentInternal = useCallback(
     /**
      * `carryError` is the banner the user must still be able to read once the
@@ -1197,11 +1225,11 @@ export function OnboardingProvider({
         const carried = readReferralCodeFromDocument();
         let promoNotice: string | null = null;
         let res: PaymentIntentResponse;
+        const request = intentRequest(planId);
+        const early = earlyIntentRef.current;
+        earlyIntentRef.current = null;
         try {
-          res = await signupPaymentIntent({
-            planId,
-            ...(carried ? { promoCode: carried } : promoDroppedRef.current ? { promoCode: null } : {}),
-          });
+          res = await (early?.key === JSON.stringify(request) ? early.promise : signupPaymentIntent(request));
         } catch (e) {
           // A code that can't be used never blocks the signup: forget it, say
           // why, and carry on at the full price.
@@ -1284,7 +1312,7 @@ export function OnboardingProvider({
         dispatch({ type: "busy", busy: false });
       }
     },
-    [handleSessionLoss, settleSuccess],
+    [handleSessionLoss, intentRequest, settleSuccess],
   );
 
   // -------------------------------------------------------------------------
@@ -1567,11 +1595,27 @@ export function OnboardingProvider({
   );
 
   const resolveResume = useCallback(
-    async (requestedPlanId: SignupPlanId) => {
+    /**
+     * `freshMeta` is the signup blob read a moment ago by a sign-in on this same
+     * load. With it, the card step is asked for alongside `signup-resume`.
+     */
+    async (requestedPlanId: SignupPlanId, freshMeta: ClientSignupMeta | null = null) => {
       setResolving(true);
       dispatch({ type: "goto", step: "account" });
+      earlyIntentRef.current = null;
       try {
-        const { signup } = await signupResume();
+        const resuming = signupResume();
+        if (
+          freshMeta &&
+          freshMeta.status !== "paid" &&
+          freshMeta.status !== "provisioning" &&
+          freshMeta.status !== "provisioned" &&
+          hasCompleteAttribution(freshMeta) &&
+          !(await passwordStillPending())
+        ) {
+          prefetchIntent(requestedPlanId);
+        }
+        const { signup } = await resuming;
         if (!signup) {
           // A session exists but carries no signup blob — a stray auth user who
           // signed in (edge case 4). There is no server-side path to start a
@@ -1598,7 +1642,7 @@ export function OnboardingProvider({
           signup.resumeStep === "payment" &&
           !signup.paid &&
           !attributionAnsweredRef.current &&
-          !hasCompleteAttribution(await fetchSignupMeta())
+          !hasCompleteAttribution(freshMeta ?? (await fetchSignupMeta()))
         ) {
           dispatch({ type: "setAccount", account: { fullName: signup.fullName, email: signup.email } });
           dispatch({ type: "signInPrompt", prompt: null });
@@ -1622,7 +1666,7 @@ export function OnboardingProvider({
         setResolving(false);
       }
     },
-    [handleSessionLoss, hydrateFromResume],
+    [handleSessionLoss, hydrateFromResume, prefetchIntent],
   );
 
   /**
@@ -2015,10 +2059,13 @@ export function OnboardingProvider({
     async (token: string, urlCode: string | null, via: string | null = null) => {
       setIsOpen(true);
       setResolving(true);
+      // The screen only shows once it has a plan, so it gets one now; the account's own follows
+      // below. Without it the page behind stayed on show until the sign-in was finished.
+      dispatch({ type: "setPlan", planId: entryPlanId(plans) });
       dispatch({ type: "goto", step: "account" });
       try {
         const res = await signupFinishLaterRedeem(token);
-        const { error: otpError } = await getBrowserSupabase().auth.verifyOtp({
+        const { data: signedIn, error: otpError } = await getBrowserSupabase().auth.verifyOtp({
           token_hash: res.tokenHash,
           type: "magiclink",
         });
@@ -2035,7 +2082,8 @@ export function OnboardingProvider({
           });
         }
 
-        const meta = await fetchSignupMeta();
+        // The sign-in's own answer carries the account as it is now: no second read.
+        const meta = readSignupMeta(signedIn.user) ?? (await fetchSignupMeta());
         resumeHintRef.current = meta;
         setHasResumableSignup(true);
         const planId = isSignupPlanId(meta?.planId)
@@ -2046,7 +2094,7 @@ export function OnboardingProvider({
         // Chosen before they left: the fleet answer is already behind them.
         setPlanPicked(true);
         dispatch({ type: "setPlan", planId });
-        await resolveResume(planId);
+        await resolveResume(planId, meta);
       } catch (e) {
         const error = toOnboardingError(e);
         const portalUrl = error.detail?.portalUrl;
@@ -2164,14 +2212,16 @@ export function OnboardingProvider({
 
       setIsOpen(true);
       setResolving(true);
+      // A plan straight away, so the screen shows now and not after the sign-in (as above).
+      dispatch({ type: "setPlan", planId: isSignupPlanId(resume.planId) ? resume.planId : entryPlanId(plans) });
       dispatch({ type: "goto", step: "account" });
       try {
-        const { error: otpError } = await getBrowserSupabase().auth.verifyOtp({
+        const { data: signedIn, error: otpError } = await getBrowserSupabase().auth.verifyOtp({
           token_hash: resume.tokenHash,
           type: "magiclink",
         });
         if (otpError) throw otpError;
-        const meta = await fetchSignupMeta();
+        const meta = readSignupMeta(signedIn.user) ?? (await fetchSignupMeta());
         resumeHintRef.current = meta;
         setHasResumableSignup(true);
         const planId = isSignupPlanId(meta?.planId)
@@ -2182,7 +2232,7 @@ export function OnboardingProvider({
         track("card", planId);
         setPlanPicked(true);
         dispatch({ type: "setPlan", planId });
-        await resolveResume(planId);
+        await resolveResume(planId, meta);
       } catch (e) {
         console.warn("[onboarding] resume token could not sign in", toOnboardingError(e));
         // Back to a clean form, then open it once that has rendered.

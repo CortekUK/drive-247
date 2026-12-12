@@ -17,49 +17,54 @@ export function acquisitionCostIssue(data: {
   purchase_price?: number | null;
   contract_total?: number | null;
 }): { field: "purchase_price" | "contract_total"; message: string } | null {
-  if (data.acquisition_type === "Purchase" && (data.purchase_price === undefined || data.purchase_price === null)) {
+  if (data.acquisition_type === "Purchase" && (data.purchase_price === undefined || data.purchase_price === null || !(data.purchase_price > 0))) {
     return { field: "purchase_price", message: "Purchase price is required for purchased vehicles" };
   }
-  if (data.acquisition_type === "Finance" && (data.contract_total === undefined || data.contract_total === null)) {
+  if (data.acquisition_type === "Finance" && (data.contract_total === undefined || data.contract_total === null || !(data.contract_total > 0))) {
     return { field: "contract_total", message: "Contract total is required for financed vehicles" };
   }
   return null;
 }
 
+// Money is whole cents: a figure like 1000.555 is refused, not quietly rounded.
+const cents = (v: number) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6;
+const CENTS_MSG = "Use at most 2 decimal places";
+
 export const addVehicleDialogSchema = z.object({
-  reg: z.string().min(1, "Registration number is required"),
-  vin: z.string().optional(),
-  make: z.string().min(1, "Make is required"),
-  model: z.string().min(1, "Model is required"),
+  // Trimmed first: a plate or name of only spaces is empty, not filled in.
+  reg: z.string().trim().min(1, "Registration number is required"),
+  // A modern VIN is exactly 17 letters and digits, never I, O or Q. Blank is allowed.
+  vin: z
+    .string()
+    .trim()
+    .optional()
+    .refine((v) => !v || /^[A-HJ-NPR-Z0-9]{17}$/i.test(v), "A VIN is 17 letters and digits (no I, O or Q)"),
+  make: z.string().trim().min(1, "Make is required"),
+  model: z.string().trim().min(1, "Model is required"),
   year: z.number({ required_error: "Year is required", invalid_type_error: "Year must be a number" }).min(1900, "Year must be after 1900").max(new Date().getFullYear() + 1, "Year cannot be in the future"),
-  colour: z.string().min(1, "Color is required"),
+  colour: z.string().trim().min(1, "Color is required"),
   fuel_type: z.enum(['Petrol', 'Diesel', 'Hybrid', 'Electric']),
-  purchase_price: z.union([z.number().min(0, "Price must be positive"), z.undefined(), z.null()]).optional(),
-  contract_total: z.union([z.number().min(0, "Contract total must be positive"), z.undefined(), z.null()]).optional(),
-  daily_rent: z.number({ required_error: "Daily rent is required", invalid_type_error: "Daily rent must be a number" }).min(0, "Daily rent must be positive"),
-  weekly_rent: z.number({ required_error: "Weekly rent is required", invalid_type_error: "Weekly rent must be a number" }).min(0, "Weekly rent must be positive"),
-  monthly_rent: z.number({ required_error: "Monthly rent is required", invalid_type_error: "Monthly rent must be a number" }).min(0, "Monthly rent must be positive"),
-  security_deposit: z.union([z.number().min(0, "Pre-authorization amount must be positive"), z.undefined(), z.null()]).optional(),
+  purchase_price: z.union([z.number().min(0, "Price can't be negative").max(10_000_000, "Price is over $10,000,000. Check the figure.").refine(cents, CENTS_MSG), z.undefined(), z.null()]).optional(),
+  contract_total: z.union([z.number().min(0, "Contract total must be positive").refine(cents, CENTS_MSG), z.undefined(), z.null()]).optional(),
+  daily_rent: z.number({ required_error: "Daily rent is required", invalid_type_error: "Daily rent must be a number" }).min(0, "Daily rent can't be negative").max(100_000, "Daily rent is over $100,000. Check the figure.").refine(cents, CENTS_MSG),
+  weekly_rent: z.number({ required_error: "Weekly rent is required", invalid_type_error: "Weekly rent must be a number" }).min(0, "Weekly rent can't be negative").max(100_000, "Weekly rent is over $100,000. Check the figure.").refine(cents, CENTS_MSG),
+  monthly_rent: z.number({ required_error: "Monthly rent is required", invalid_type_error: "Monthly rent must be a number" }).min(0, "Monthly rent can't be negative").max(1_000_000, "Monthly rent is over $1,000,000. Check the figure.").refine(cents, CENTS_MSG),
+  security_deposit: z.union([z.number().min(0, "Pre-authorization amount must be positive").refine(cents, CENTS_MSG), z.undefined(), z.null()]).optional(),
   daily_mileage: z.union([z.number().int().min(1, "Mileage must be at least 1"), z.undefined(), z.null()]).optional(),
   weekly_mileage: z.union([z.number().int().min(1, "Mileage must be at least 1"), z.undefined(), z.null()]).optional(),
   monthly_mileage: z.union([z.number().int().min(1, "Mileage must be at least 1"), z.undefined(), z.null()]).optional(),
-  excess_mileage_rate: z.union([z.number().min(0.01, "Rate must be at least 0.01"), z.undefined(), z.null()]).optional(),
+  excess_mileage_rate: z.union([z.number().min(0.01, "Rate must be at least 0.01").refine(cents, CENTS_MSG), z.undefined(), z.null()]).optional(),
   // Acquisition date: cannot be in the future (you can't acquire a vehicle you don't have yet)
   acquisition_date: z.date().refine(
     (date) => startOfDay(date) <= getToday(),
     "Acquisition date cannot be in the future"
   ),
   acquisition_type: z.enum(['Purchase', 'Finance']),
-  // Inspection (MOT) due date: must be today or in the future (inspections are scheduled for future)
-  mot_due_date: z.date().optional().refine(
-    (date) => !date || startOfDay(date) >= getToday(),
-    "Inspection due date cannot be in the past"
-  ),
-  // Registration (Tax) due date: must be today or in the future
-  tax_due_date: z.date().optional().refine(
-    (date) => !date || startOfDay(date) >= getToday(),
-    "Registration due date cannot be in the past"
-  ),
+  // Inspection and registration dates may be in the past, as on the car page:
+  // an expired one is a real state (the car is kept off the booking site until
+  // it is renewed). The add form used to refuse what the edit page accepts.
+  mot_due_date: z.date().optional(),
+  tax_due_date: z.date().optional(),
   warranty_start_date: z.date().optional(),
   warranty_end_date: z.date().optional(),
   has_logbook: z.boolean().default(false),
@@ -78,6 +83,36 @@ export const addVehicleDialogSchema = z.object({
   description: z.string().optional(),
   photo_file: z.instanceof(File).optional(),
 }).superRefine((data, ctx) => {
+  // A car with no hire length switched on can never be booked.
+  if (!data.available_daily && !data.available_weekly && !data.available_monthly) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Switch on at least one of day, week or month, or the car can't be booked",
+      path: ["available_daily"],
+    });
+  }
+  // Every hire length that is on needs a real price, or the site sells it for $0.
+  const rates: Array<[boolean | undefined, number | undefined, "daily_rent" | "weekly_rent" | "monthly_rent", string]> = [
+    [data.available_daily, data.daily_rent, "daily_rent", "Daily"],
+    [data.available_weekly, data.weekly_rent, "weekly_rent", "Weekly"],
+    [data.available_monthly, data.monthly_rent, "monthly_rent", "Monthly"],
+  ];
+  for (const [on, rate, path, label] of rates) {
+    if (on && !(Number(rate) > 0)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${label} hire is on, so it needs a price above $0`, path: [path] });
+    }
+  }
+  // A longer hire cheaper than a shorter one is a typo customers would be charged.
+  // Compared only when both are offered: a switched-off length is never charged.
+  const dayOn = data.available_daily !== false;
+  const weekOn = data.available_weekly !== false;
+  const monthOn = data.available_monthly !== false;
+  if (dayOn && weekOn && data.daily_rent > 0 && data.weekly_rent > 0 && data.weekly_rent < data.daily_rent) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "A week can't cost less than one day", path: ["weekly_rent"] });
+  }
+  if (weekOn && monthOn && data.weekly_rent > 0 && data.monthly_rent > 0 && data.monthly_rent < data.weekly_rent) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "A month can't cost less than one week", path: ["monthly_rent"] });
+  }
   const costIssue = acquisitionCostIssue(data);
   if (costIssue) {
     ctx.addIssue({

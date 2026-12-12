@@ -41,6 +41,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { format } from "date-fns";
 import { parseLocalDate } from "@/lib/date-utils";
 import { cn } from "@/lib/utils";
+import { DOCUMENT_TYPES, RULE_MESSAGES, sniffFileType } from "@/lib/customer-rules";
 import { addCustomerDocumentSchema, type AddCustomerDocumentFormValues } from "@/client-schemas/customers/add-customer-document";
 
 type DocumentFormData = AddCustomerDocumentFormValues;
@@ -267,16 +268,17 @@ export default function AddCustomerDocumentDialog({
    * scan was taken, uploaded for a while, and then failed as "Failed to save
    * document" with no reason.
    */
-  const acceptFile = (file: File | undefined | null) => {
+  const acceptFile = async (file: File | undefined | null) => {
     if (!file) return;
     const MAX = 20 * 1024 * 1024;
-    const okType =
-      file.type.startsWith("image/") ||
-      /\.(pdf|doc|docx|txt|jpe?g|png|gif|webp|heic)$/i.test(file.name);
-    if (!okType) {
-      toast.error(`${file.name} can't be added`, {
-        description: "Only images, PDFs, Word documents and text files are accepted.",
-      });
+    // feat-024 spec 02.8: what the file IS comes from its first bytes, not its
+    // name. A program renamed .pdf, or a PDF renamed .jpg, is refused.
+    const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+    const real = sniffFileType(head);
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    const claimed = ext === "jpeg" ? "jpg" : ext;
+    if ((real !== "pdf" && real !== "jpg" && real !== "png") || (["pdf", "jpg", "png"].includes(claimed) && claimed !== real)) {
+      toast.error(`${file.name} can't be added`, { description: RULE_MESSAGES.fileType });
       return;
     }
     if (file.size > MAX) {
@@ -344,12 +346,9 @@ export default function AddCustomerDocumentDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="Insurance Certificate">Insurance Certificate</SelectItem>
-                      <SelectItem value="Driver's License">Driver's License</SelectItem>
-                      <SelectItem value="Social Security">Social Security</SelectItem>
-                      <SelectItem value="Address Proof">Address Proof</SelectItem>
-                      <SelectItem value="ID Card/Passport">ID Card/Passport</SelectItem>
-                      <SelectItem value="Other">Other</SelectItem>
+                      {DOCUMENT_TYPES.map((t) => (
+                        <SelectItem key={t} value={t}>{t}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                   <FormMessage />
@@ -419,7 +418,7 @@ export default function AddCustomerDocumentDialog({
                   type="file"
                   className="hidden"
                   onChange={handleFileSelect}
-                  accept="image/*,.pdf,.doc,.docx,.txt"
+                  accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
                 />
                 
                 {selectedFile ? (
@@ -447,7 +446,7 @@ export default function AddCustomerDocumentDialog({
                     <Upload className="h-8 w-8 mx-auto text-muted-foreground" />
                     <div className="text-sm">
                       <p className="font-medium">Click to upload or drag and drop</p>
-                      <p className="text-muted-foreground">Images, PDFs, documents up to 20MB</p>
+                      <p className="text-muted-foreground">PDF, JPG or PNG, up to 20MB</p>
                     </div>
                   </div>
                 )}

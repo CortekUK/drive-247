@@ -410,12 +410,15 @@ export function rentalLifecycle(
   if (CANCELLED_STATUSES.has(key)) return 'cancelled';
   if (COMPLETED_STATUSES.has(key)) return 'completed';
 
-  // Ended by the calendar even though nobody closed it out.
-  if (endDate !== null && endDate < today) return 'completed';
-
+  // feat-024 (QA C11, renter side): an Active rental past its end date has not
+  // been returned — the customer still has the car — so it stays on rent. The
+  // date check used to run first and call it "Completed".
   if (LIVE_STATUSES.has(key)) {
     return startDate > today ? 'upcoming' : 'on_rent';
   }
+
+  // Ended by the calendar even though nobody closed it out (Pending and the like).
+  if (endDate !== null && endDate < today) return 'completed';
 
   // 'Pending' and anything unrecognised: the operator has not confirmed it yet,
   // so it is not "upcoming" in a way the customer can rely on.

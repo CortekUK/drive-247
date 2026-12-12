@@ -6,6 +6,17 @@ import { useTenant } from "@/contexts/TenantContext";
 import { getRentalStatus } from "@/lib/rental-utils";
 import { EMPTY_TIMELINE, type TimelineData, type TimelineScope, type TimelineVehicle } from "./model";
 
+/**
+ * feat-024 spec 06.10 (QA C11): a rental still Active in the database whose end
+ * date has passed is overdue, not Completed. Completed is shown only when the
+ * rental's status is Closed.
+ */
+function shownStatus(r: any): string {
+  const s = getRentalStatus(r.start_date, r.end_date, r.status, { returnTime: r.return_time, autoExtendEnabled: r.auto_extend_enabled, autoExtendStatus: r.auto_extend_status });
+  if (s === "Completed" && r.status !== "Closed" && r.status !== "Completed") return r.status === "Active" ? "Overdue" : r.status;
+  return s;
+}
+
 const sb = supabase as any;
 const numeric = (v: unknown): number | null => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
 const vehicle = (v: any, hideRegistration: boolean): TimelineVehicle => ({ id: v?.id ?? "", reg: hideRegistration ? "" : v?.reg ?? "", make: v?.make ?? "", model: v?.model ?? "", photoUrl: v?.photo_url ?? null, daily: numeric(v?.daily_rent), weekly: numeric(v?.weekly_rent), monthly: numeric(v?.monthly_rent) });
@@ -63,7 +74,7 @@ export function useTimelineData(scope: TimelineScope, start: string, end: string
           id: r.id, rentalId: r.id, number: r.rental_number || "Unnumbered rental", start: r.start_date, end: r.end_date,
           pickupTime: r.pickup_time, returnTime: r.return_time, originalEnd: r.original_end_date,
           paymentMode: r.payment_mode, isPayAsYouGo: r.is_pay_as_you_go === true, autoExtendEnabled: r.auto_extend_enabled === true,
-          status: getRentalStatus(r.start_date, r.end_date, r.status, { returnTime: r.return_time, autoExtendEnabled: r.auto_extend_enabled, autoExtendStatus: r.auto_extend_status }),
+          status: shownStatus(r),
           customer: { id: r.customers?.id ?? "", name: r.customers?.name || "Customer unavailable" }, vehicle: vehicle(r.vehicles, hideRegistration),
         })),
         vehicles: vehicles.map(v => vehicle(v, hideRegistration)),

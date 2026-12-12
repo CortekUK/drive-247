@@ -52,6 +52,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTenant } from "@/contexts/TenantContext";
 import { VehicleSeoSection } from "./vehicle-seo-section";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
+import { useAuth } from "@/stores/auth-store";
 import { useRentalSettings } from "@/hooks/use-rental-settings";
 import { useBlockedDates } from "@/hooks/use-blocked-dates";
 import { usePickupLocations } from "@/hooks/use-pickup-locations";
@@ -205,6 +206,10 @@ export function VehicleDetailV2({ vehicleId }: { vehicleId: string }) {
   const { tenant, tenantSlug } = useTenant();
   const { canEdit } = useManagerPermissions();
   const readOnly = !canEdit("vehicles");
+  // feat-022 (11 Dec): ops run the day to day but don't set prices or costs.
+  // The database refuses it too (vehicles_guard_price_update).
+  const { appUser } = useAuth();
+  const pricesReadOnly = readOnly || appUser?.role === "ops";
 
   const currencyCode = tenant?.currency_code || "USD";
   const distanceUnit = (tenant?.distance_unit || "miles") as DistanceUnit;
@@ -784,7 +789,7 @@ export function VehicleDetailV2({ vehicleId }: { vehicleId: string }) {
       },
       {
         label: "Brought in",
-        value: cur(pl.revenue),
+        value: cur(pl.earned),
         hint: `${rentals.length} rental${rentals.length === 1 ? "" : "s"}`,
       },
       {
@@ -898,7 +903,8 @@ export function VehicleDetailV2({ vehicleId }: { vehicleId: string }) {
               }
               globalDeposit={rentalSettings?.global_deposit_amount ?? null}
               monthlyTierDays={Number(tenant?.monthly_tier_days) || 28}
-              readOnly={readOnly}
+              readOnly={pricesReadOnly}
+              pricesNote={!readOnly && pricesReadOnly ? "Only an admin can change this car's rates." : undefined}
             />
           )}
 
@@ -1064,19 +1070,20 @@ export function VehicleDetailV2({ vehicleId }: { vehicleId: string }) {
                 // refresh them so retiring (or undoing it) shows at once.
                 disposeVehicle(input)
                   .then(() => {
-                    for (const key of ["dashboard-kpis", "busy-days"]) void queryClient.invalidateQueries({ queryKey: [key] });
+                    for (const key of ["dashboard-kpis", "busy-days", "vehicle-v2", "vehicle-v2-pl"]) void queryClient.invalidateQueries({ queryKey: [key] });
                   })
                   .catch(() => {});
               }}
               onUndoDispose={() => {
                 undoDisposal()
                   .then(() => {
-                    for (const key of ["dashboard-kpis", "busy-days"]) void queryClient.invalidateQueries({ queryKey: [key] });
+                    for (const key of ["dashboard-kpis", "busy-days", "vehicle-v2", "vehicle-v2-pl"]) void queryClient.invalidateQueries({ queryKey: [key] });
                   })
                   .catch(() => {});
               }}
               isDisposing={isDisposing}
               readOnly={readOnly}
+              costReadOnly={pricesReadOnly}
             />
           )}
         </main>

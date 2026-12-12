@@ -45,6 +45,7 @@ export function VehicleDailyPricingCalendar({ vehicleId, dailyRent }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [mode, setMode] = useState<AdjustMode>('set');
   const [amount, setAmount] = useState<string>('');
+  const [resultIssue, setResultIssue] = useState<string | null>(null);
 
   const today = startOfDay(new Date());
 
@@ -78,7 +79,21 @@ export function VehicleDailyPricingCalendar({ vehicleId, dailyRent }: Props) {
   const clearSelection = () => setSelected(new Set());
 
   const parsedAmount = parseFloat(amount);
-  const amountValid = !isNaN(parsedAmount) && parsedAmount >= 0;
+  // A day price of $0 books the car for free, and nothing stopped a typo of
+  // $99,999,999. "Set" needs more than $0; every mode stays under $100,000.
+  const amountIssue =
+    amount.trim() === ''
+      ? null
+      : isNaN(parsedAmount) || parsedAmount < 0
+        ? "Enter a number of $0 or more."
+        : /\.\d{3,}$/.test(amount.trim())
+          ? "Up to 2 decimal places."
+        : mode === 'set' && parsedAmount === 0
+          ? "A day price must be more than $0. To stop bookings that day, block it instead."
+          : parsedAmount > 100_000
+            ? "That is more than $100,000 for one day. Check the figure."
+            : null;
+  const amountValid = !isNaN(parsedAmount) && parsedAmount >= 0 && !amountIssue;
   const canApply = selected.size > 0 && amountValid && !isSetting;
 
   const applyPrices = async () => {
@@ -90,6 +105,12 @@ export function VehicleDailyPricingCalendar({ vehicleId, dailyRent }: Props) {
       else price = Math.max(0, effectivePrice(dateStr) - parsedAmount);
       return { date: dateStr, price: Math.round(price * 100) / 100 };
     });
+    const bad = entries.find(e => e.price <= 0 || e.price > 100_000);
+    if (bad) {
+      setResultIssue(`${bad.date} would end at $${bad.price}. A day price must be above $0 and under $100,000, so nothing was saved.`);
+      return;
+    }
+    setResultIssue(null);
     await setPrices(entries);
     clearSelection();
     setAmount('');
@@ -221,6 +242,9 @@ export function VehicleDailyPricingCalendar({ vehicleId, dailyRent }: Props) {
                   </Button>
                 )}
               </div>
+              {(amountIssue || resultIssue) && (
+                <p role="alert" className="text-xs text-destructive">{amountIssue || resultIssue}</p>
+              )}
               {mode !== 'set' && (
                 <p className="text-[11px] text-muted-foreground">
                   {mode === 'increase' ? 'Adds to' : 'Subtracts from'} each day&apos;s current price (custom price if set, otherwise the base daily rate).

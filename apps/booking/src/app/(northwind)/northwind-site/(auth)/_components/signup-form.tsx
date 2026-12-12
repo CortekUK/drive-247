@@ -18,7 +18,7 @@ import {
 } from "./auth-fields";
 import { useNextPath, withNext } from "./next-path";
 import {
-  MIN_PASSWORD_LENGTH,
+  PASSWORD_RULE_TEXT,
   isClean,
   validateEmail,
   validateName,
@@ -201,7 +201,7 @@ export function SignupForm() {
           id={ids.password}
           label="Password"
           autoComplete="new-password"
-          hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}
+          hint={PASSWORD_RULE_TEXT}
           value={password}
           disabled={pending}
           error={errors.password}

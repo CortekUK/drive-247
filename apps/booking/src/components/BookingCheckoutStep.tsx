@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from "react";
+import { VEHICLE_BOOKABLE_COLUMNS, isVehicleBookable } from "@/lib/vehicle-bookable";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -1159,12 +1160,12 @@ export default function BookingCheckoutStep({
       if (rentalData.vehicle_id) {
         const { data: pausedRow, error: pausedError } = await supabase
           .from("vehicles")
-          .select("is_paused")
+          .select(VEHICLE_BOOKABLE_COLUMNS)
           .eq("id", rentalData.vehicle_id)
           .maybeSingle();
 
         if (pausedError) throw pausedError;
-        if (pausedRow?.is_paused) {
+        if (!isVehicleBookable(pausedRow)) {
           throw new Error(
             "This vehicle is no longer available for the selected dates. Please go back and choose different dates or a different vehicle."
           );

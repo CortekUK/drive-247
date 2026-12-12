@@ -29,6 +29,7 @@ export function RatesTab({
   globalDeposit,
   monthlyTierDays,
   readOnly,
+  pricesNote,
 }: {
   vehicle: VehicleRecord;
   patch: (fields: Partial<VehicleRecord>) => void;
@@ -39,6 +40,8 @@ export function RatesTab({
   /** Where the monthly tier starts, from the tenant's rental settings. */
   monthlyTierDays: number;
   readOnly: boolean;
+  /** Shown under the heading when the fields are locked for this person's role. */
+  pricesNote?: string;
 }) {
   const fmt = useFmt();
   const daily = Number(vehicle.daily_rent) || 0;
@@ -51,17 +54,31 @@ export function RatesTab({
     return `${fmt.money(Math.round(t / days))}/day${off > 0 ? ` · ${off}% off` : ""}`;
   };
 
+  /** A longer hire priced below a shorter one is a typo the booking site would sell at face value. */
+  const weekly = Number(vehicle.weekly_rent) || 0;
+  const monthly = Number(vehicle.monthly_rent) || 0;
+  const weeklyIssue =
+    weekly > 0 && daily > 0 && weekly < daily
+      ? `A whole week for less than one day (${fmt.money(daily)}). Customers would be charged this. Check the figure.`
+      : null;
+  const monthlyIssue =
+    monthly > 0 && weekly > 0 && monthly < weekly
+      ? `A whole month for less than one week (${fmt.money(weekly)}). Customers would be charged this. Check the figure.`
+      : null;
+
   const noneOn = !vehicle.available_daily && !vehicle.available_weekly && !vehicle.available_monthly;
   const depositIsGlobal = depositMode === "global";
 
   return (
-    <Panel title="Rates & mileage" description="What a hire costs and what it includes.">
+    <Panel title="Rates & mileage" description={pricesNote ?? "What a hire costs and what it includes."}>
       <Section title="Rates">
-        <div className="grid grid-cols-2 gap-5 xl:grid-cols-4">
+        {/* Two per row: at four, the suffix left room for one digit, so $58 read "5". */}
+        <div className="grid grid-cols-2 gap-5">
           <Field label="Daily">
             <NumberInput
               value={vehicle.daily_rent}
               onChange={(n) => patch({ daily_rent: n })}
+              max={100_000}
               prefix={fmt.currencySymbol}
               suffix="/day"
               placeholder="0"
@@ -72,21 +89,33 @@ export function RatesTab({
             <NumberInput
               value={vehicle.weekly_rent}
               onChange={(n) => patch({ weekly_rent: n })}
+              max={100_000}
               prefix={fmt.currencySymbol}
               suffix="/week"
               placeholder="0"
               disabled={readOnly}
             />
+            {weeklyIssue && (
+              <span role="alert" className="mt-1.5 block text-xs text-destructive">
+                {weeklyIssue}
+              </span>
+            )}
           </Field>
           <Field label="Monthly" hint={perDay(vehicle.monthly_rent, monthlyTierDays)}>
             <NumberInput
               value={vehicle.monthly_rent}
               onChange={(n) => patch({ monthly_rent: n })}
+              max={1_000_000}
               prefix={fmt.currencySymbol}
               suffix="/month"
               placeholder="0"
               disabled={readOnly}
             />
+            {monthlyIssue && (
+              <span role="alert" className="mt-1.5 block text-xs text-destructive">
+                {monthlyIssue}
+              </span>
+            )}
           </Field>
           <Field
             label="Deposit"
@@ -142,7 +171,8 @@ export function RatesTab({
       </Section>
 
       <Section title="Mileage" hint="Included per hire length, and what going over costs.">
-        <div className="grid grid-cols-2 gap-5 xl:grid-cols-4">
+        {/* Two per row: at four, the suffix left room for one digit, so $58 read "5". */}
+        <div className="grid grid-cols-2 gap-5">
           <Field label="Daily">
             <NumberInput
               value={vehicle.daily_mileage}

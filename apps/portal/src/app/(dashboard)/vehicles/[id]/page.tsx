@@ -840,17 +840,20 @@ function VehicleDetail() {
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={() => setShowDeleteDialog(true)}
-                        disabled={rentals && rentals.some(r => r.status === 'Active')}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {/* The span carries the hover: a disabled button gets none, so the reason would never show. */}
+                      <span tabIndex={0}>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() => setShowDeleteDialog(true)}
+                          disabled={(rentals?.length ?? 0) > 0}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </span>
                     </TooltipTrigger>
                     <TooltipContent>
-                      <p>{rentals && rentals.some(r => r.status === 'Active') ? 'Cannot delete (active rentals)' : 'Delete Vehicle'}</p>
+                      <p>{(rentals?.length ?? 0) > 0 ? "Can't delete: this car has bookings. Retire it instead." : 'Delete Vehicle'}</p>
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
@@ -2250,8 +2253,10 @@ function VehicleDetail() {
                   // NOT cascaded — the vehicle genuinely cannot be deleted.
                   const raw = String(error?.message ?? '');
                   const isPayoutBlock = raw.includes('owner_payout_lines');
+                  // The database refuses a car with bookings, in its own plain words.
+                  const hasBookings = raw.includes("can't be deleted");
                   toast({
-                    title: isPayoutBlock ? "This vehicle can't be deleted" : "Error",
+                    title: isPayoutBlock || hasBookings ? "This vehicle can't be deleted" : "Error",
                     description: isPayoutBlock
                       ? "It appears on one or more owner payouts, and deleting it would erase that payout history. Use Dispose instead to retire it from your fleet — it will stay off your booking site while the records remain intact."
                       : raw || "Something went wrong deleting this vehicle.",

@@ -55,6 +55,7 @@ import { overlapsLikeTrigger } from '@nw/lib/vehicles/availability-time';
 import type { PostgrestError } from "@supabase/supabase-js";
 
 import { supabase } from "@nw/integrations/supabase/client";
+import { VEHICLE_BOOKABLE_COLUMNS, isVehicleBookable } from "@/lib/vehicle-bookable";
 import { todayDateString } from "@nw/lib/domain";
 import type { PricingTier } from "@nw/lib/domain";
 
@@ -230,6 +231,30 @@ export async function createBooking(
   const blockReason = await blockedByEmail(tenantId, normalizedEmail.replace(/[\\%_]/g, (c) => "\\" + c));
   if (blockReason) return blocked(blockReason);
 
+  /* ── 2. Is the car still on the road? ──────────────────────────────────── */
+
+  // Checked BEFORE the customer is written: a refused booking used to leave a
+  // customer row behind (ray2, 7 Dec).
+  //
+  // The fleet list filters paused vehicles, but the choice is persisted to
+  // localStorage and survives a tab close, so a returning customer can submit
+  // against a car the operator parked yesterday.
+  //
+  // NEVER `select('*')` on vehicles — that ships lockbox_code, purchase_price
+  // and security_notes to anyone holding the anon key.
+  // Same rule as the fleet list (@/lib/vehicle-bookable): not paused, not
+  // retired, and Available or Rented. No row means retired or gone.
+  const pausedRow = await supabase
+    .from("vehicles")
+    .select(`id, ${VEHICLE_BOOKABLE_COLUMNS}`)
+    .eq("id", vehicleId)
+    .maybeSingle();
+
+  if (pausedRow.error) return writeFailed("vehicle check", describe(pausedRow.error));
+  if (!isVehicleBookable(pausedRow.data)) {
+    return paused(`vehicle not bookable: ${pausedRow.data ? `paused=${pausedRow.data.is_paused} disposed=${pausedRow.data.is_disposed} status=${pausedRow.data.status}` : "no row"}`);
+  }
+
   // v1 looks up within the tenant first (that is where the unique index lives),
   // then falls back to a tenant-less row. Case-insensitively, because the column
   // stores whatever was typed and a casing mismatch would miss the SELECT and
@@ -259,7 +284,7 @@ export async function createBooking(
   if (existing) {
     const update: {
       name: string;
-      phone: string;
+      phone?: string;
       status: string;
       tenant_id?: string;
       sms_consent?: boolean;
@@ -267,6 +292,8 @@ export async function createBooking(
       date_of_birth?: string;
     } = { name: customerName, phone: customerPhone, status: "Active" };
 
+    // An optional phone left empty must not wipe the number already on file.
+    if (params.simple && customerPhone === "") delete update.phone;
     if (existing.tenant_id === null) update.tenant_id = tenantId;
     // Fill a missing birth date; never overwrite one already on the record.
     if (customerDob && !existing.date_of_birth) update.date_of_birth = customerDob;
@@ -334,23 +361,6 @@ export async function createBooking(
     }
   }
 
-  /* ── 2. Is the car still on the road? ──────────────────────────────────── */
-
-  // The fleet list filters paused vehicles, but the choice is persisted to
-  // localStorage and survives a tab close, so a returning customer can submit
-  // against a car the operator parked yesterday.
-  //
-  // NEVER `select('*')` on vehicles — that ships lockbox_code, purchase_price
-  // and security_notes to anyone holding the anon key.
-  const pausedRow = await supabase
-    .from("vehicles")
-    .select("id, is_paused")
-    .eq("id", vehicleId)
-    .maybeSingle();
-
-  if (pausedRow.error) return writeFailed("vehicle check", describe(pausedRow.error));
-  if (pausedRow.data?.is_paused === true) return paused("vehicles.is_paused is true");
-
   /* ── 3. The rental row we WOULD write ──────────────────────────────────── */
 
   const rentalColumns = {
@@ -361,6 +371,8 @@ export async function createBooking(
     // for this input and a timezone round-trip for nothing.
     start_date: form.pickupDate,
     end_date: form.dropoffDate,
+    // Saved only by the simple booking (feat-025); the other flows never wrote them.
+    ...(params.simple ? { pickup_time: form.pickupTime, return_time: form.dropoffTime } : {}),
     rental_period_type: periodType,
     // The column name is a lie: `monthly_amount` holds the GRAND TOTAL for
     // every period type, and it is what generate_first_charge_for_rental falls
@@ -583,6 +595,8 @@ interface DraftRow {
   id: string;
   rental_number: string | null;
   start_date: string;
+  pickup_time: string | null;
+  return_time: string | null;
   end_date: string | null;
   rental_period_type: string | null;
   monthly_amount: number | string;
@@ -604,7 +618,7 @@ interface DraftRow {
  * which takes the whole select back to `any`.
  */
 const DRAFT_COLUMNS =
-  "id, rental_number, start_date, end_date, rental_period_type, monthly_amount, pickup_location, pickup_location_id, return_location, return_location_id, delivery_fee, collection_fee, is_unlimited_mileage, unlimited_mileage_total, unlimited_mileage_tier, sms_consent";
+  "id, rental_number, start_date, pickup_time, end_date, return_time, rental_period_type, monthly_amount, pickup_location, pickup_location_id, return_location, return_location_id, delivery_fee, collection_fee, is_unlimited_mileage, unlimited_mileage_total, unlimited_mileage_tier, sms_consent";
 
 type ReuseLookup =
   | { ok: false; failure: CreateBookingResult }
@@ -647,6 +661,8 @@ async function findReusableDraft(args: {
   rentalColumns: {
     start_date: string;
     end_date: string;
+    pickup_time?: string;
+    return_time?: string;
     rental_period_type: string;
     monthly_amount: number;
     pickup_location: string | null;
@@ -684,6 +700,9 @@ async function findReusableDraft(args: {
   const sameShape =
     draft.start_date === rentalColumns.start_date &&
     draft.end_date === rentalColumns.end_date &&
+    // Compared only when this booking saves its times.
+    (rentalColumns.pickup_time === undefined || (draft.pickup_time ?? "").slice(0, 5) === rentalColumns.pickup_time) &&
+    (rentalColumns.return_time === undefined || (draft.return_time ?? "").slice(0, 5) === rentalColumns.return_time) &&
     draft.rental_period_type === rentalColumns.rental_period_type &&
     sameMoney(money(draft.monthly_amount), rentalColumns.monthly_amount) &&
     draft.pickup_location === rentalColumns.pickup_location &&

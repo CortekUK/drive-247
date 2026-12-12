@@ -22,6 +22,9 @@ import { PvDialogContent, PvDialogHeader, PvStatus } from '@nw/portal-v2/dialog'
 import { Notice } from './_components/kit';
 
 function DocumentStatus({ doc }: { doc: CustomerDocument }) {
+  const today = new Date();
+  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  if (doc.startDate && doc.startDate.slice(0, 10) > todayIso) return <PvStatus tone="neutral">Starts {doc.startDate.slice(0, 10)}</PvStatus>;
   if (doc.expiry === 'expired') return <PvStatus tone="danger">Expired</PvStatus>;
   if (doc.expiry === 'expiring') return <PvStatus tone="warning">Expires soon</PvStatus>;
   return doc.isVerified ? (

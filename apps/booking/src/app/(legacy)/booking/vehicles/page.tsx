@@ -33,9 +33,6 @@ interface Vehicle {
   make: string | null;
   model: string | null;
   colour: string | null;
-  acquisition_type: string | null;
-  purchase_price: number | null;
-  acquisition_date: string | null;
   status: string;
   created_at: string;
   // Optional fields that might exist

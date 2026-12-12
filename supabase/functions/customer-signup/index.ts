@@ -255,13 +255,18 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Create a welcome notification
+    // Create a welcome notification, in the company's name (feat-024 R5)
+    let companyName = 'your rental company';
+    if (tenant_id) {
+      const { data: t } = await supabaseAdmin.from('tenants').select('company_name').eq('id', tenant_id).maybeSingle();
+      if (t?.company_name) companyName = t.company_name;
+    }
     await supabaseAdmin
       .from('customer_notifications')
       .insert({
         customer_user_id: customerUser.id,
         tenant_id: tenant_id || null,
-        title: 'Welcome to Drive247!',
+        title: `Welcome to ${companyName}!`,
         message: 'Your account has been created successfully. You can now view your bookings and manage your profile.',
         type: 'welcome',
       });

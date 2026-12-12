@@ -33,6 +33,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner-nw';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { PaymentPanel, type PaymentPanelCopy } from '@nw/components/booking/payment-panel';
 import { useTenant } from '@nw/contexts/TenantContext';
@@ -104,6 +105,7 @@ export function PayProvider({ children }: { children: React.ReactNode }) {
   const settled = watched !== null && (current === null || current.amount < watched.chargedAmount);
   const phase = useSettlementWatch(watched !== null, settled, refetch);
 
+  const queryClient = useQueryClient();
   const toastedFor = useRef<string | null>(null);
   useEffect(() => {
     if (watched === null) {
@@ -180,6 +182,10 @@ export function PayProvider({ children }: { children: React.ReactNode }) {
           // Only `succeeded` starts the watch; `processing` has no money yet.
           if (active === null || outcome.kind !== 'succeeded') return;
           setWatched({ rentalId: active.target.rentalId, chargedAmount: active.target.amount });
+          // feat-024 R12: the payment vaulted the card (setup_future_usage), so the
+          // card list must be read again, not served from cache as "No card on file".
+          void queryClient.invalidateQueries({ queryKey: ['customer-cards'] });
+          void queryClient.invalidateQueries({ queryKey: ['customer-notifications'] });
         }}
       />
     </PayContext.Provider>

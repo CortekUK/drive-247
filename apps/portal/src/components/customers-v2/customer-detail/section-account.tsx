@@ -42,6 +42,7 @@ import {
   textareaCls,
 } from "./kit";
 import type { GlobalBlock } from "./types";
+import { RULE_MESSAGES, validRejection } from "@/lib/customer-rules";
 import type { SectionProps } from "./sections";
 
 const BLOCK_KINDS: { kind: GlobalBlock["kind"]; label: string; hint: string }[] = [
@@ -88,12 +89,29 @@ export function SectionAccount({ c, set, onJump, canEdit }: SectionProps) {
   const valueFor = (kind: GlobalBlock["kind"]) =>
     kind === "license" ? c.licence.number : kind === "email" ? c.identity.email : c.licence.idNumber;
 
-  const setStatus = (status: "Active" | "Inactive" | "Rejected") =>
-    set(
-      status === "Rejected"
-        ? { status, rejected_at: c.account.rejection?.at ?? new Date().toISOString() }
-        : { status, rejection_reason: null, rejected_at: null }
-    );
+  /*
+   * Spec 02.6 (QA C6): Rejected never saves without a reason. Choosing it opens
+   * the reason box; the status is written only with a reason that is not blank.
+   */
+  const [rejecting, setRejecting] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const setStatus = (status: "Active" | "Inactive" | "Rejected") => {
+    if (status === "Rejected") {
+      if (c.account.status !== "Rejected") {
+        setRejectReason("");
+        setRejecting(true);
+      }
+      return;
+    }
+    setRejecting(false);
+    set({ status, rejection_reason: null, rejected_at: null });
+  };
+  const confirmReject = () => {
+    if (!validRejection("Rejected", rejectReason)) return;
+    set({ status: "Rejected", rejection_reason: rejectReason.trim(), rejected_at: new Date().toISOString() });
+    setRejecting(false);
+  };
+  const savedReason = c.account.rejection?.reason ?? "";
 
   const hasActiveRental = c.rentals.some((r) => r.status === "Active");
 
@@ -122,13 +140,39 @@ export function SectionAccount({ c, set, onJump, canEdit }: SectionProps) {
             subtitle="Dormant, not refused"
           />
           <OptionCard
-            selected={c.account.status === "Rejected"}
+            selected={c.account.status === "Rejected" || rejecting}
             disabled={!canEdit}
             onClick={() => setStatus("Rejected")}
             title="Rejected"
             subtitle="Turned down, with a reason"
           />
         </div>
+
+        {rejecting && c.account.status !== "Rejected" && (
+          <div className="mt-5">
+            <Field label="Why they are being rejected" hint="Required. Shown to any member of staff who opens this record.">
+              <textarea
+                rows={3}
+                className={textareaCls}
+                autoFocus
+                value={rejectReason}
+                placeholder="e.g. Could not evidence a licence held for the minimum 12 months."
+                onChange={(e) => setRejectReason(e.target.value)}
+              />
+            </Field>
+            {!validRejection("Rejected", rejectReason) && (
+              <p className="mt-2 text-xs text-destructive">{RULE_MESSAGES.rejection}</p>
+            )}
+            <div className="mt-3 flex gap-2">
+              <Button size="sm" variant="destructive" disabled={!validRejection("Rejected", rejectReason)} onClick={confirmReject}>
+                Reject customer
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setRejecting(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
 
         {c.account.status === "Rejected" && (
           <div className="mt-5">
@@ -145,6 +189,9 @@ export function SectionAccount({ c, set, onJump, canEdit }: SectionProps) {
                 onChange={(e) => set({ rejection_reason: e.target.value })}
               />
             </Field>
+            {!validRejection("Rejected", savedReason) && (
+              <p className="mt-2 text-xs text-destructive">{RULE_MESSAGES.rejection} A blank reason is not saved.</p>
+            )}
             {c.account.rejection?.at && (
               <p className="mt-2 text-xs text-muted-foreground">
                 Recorded on {fmtDate(c.account.rejection.at)}.
@@ -355,7 +402,7 @@ export function SectionAccount({ c, set, onJump, canEdit }: SectionProps) {
       <AlertDialog open={confirmDelete} onOpenChange={(open) => !isDeleting && setConfirmDelete(open)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {c.identity.name || "this customer"}?</AlertDialogTitle>
+            <AlertDialogTitle>Delete {c.identity.name?.trim() || "this customer"}?</AlertDialogTitle>
             <AlertDialogDescription>
               This cannot be undone. The customer and all their data will be permanently removed.
             </AlertDialogDescription>

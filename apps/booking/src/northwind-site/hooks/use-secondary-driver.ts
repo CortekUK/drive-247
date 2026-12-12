@@ -70,6 +70,7 @@ export function useSecondaryDriver(rentalId: string) {
   });
 
   return {
+    isLoading: query.isLoading,
     canManage: query.data?.can_manage === true,
     drivers: query.data?.drivers ?? [],
     add,

@@ -181,13 +181,22 @@ export function validateContent(draft: PlanDraft): PlanContentErrors {
   const rawMax = draft.max_vehicles.trim();
   if (!rawMax) {
     errors.max_vehicles = 'Enter a maximum fleet size.';
-  } else if (!/^\d+$/.test(rawMax)) {
+  } else if (!/^-?\d+$/.test(rawMax)) {
     errors.max_vehicles = 'Use a whole number.';
   } else {
+    // A negative whole number is a whole number: say what range is allowed.
     const parsed = Number(rawMax);
     if (parsed < MAX_VEHICLES_MIN || parsed > MAX_VEHICLES_MAX) {
       errors.max_vehicles = `Must be between ${MAX_VEHICLES_MIN} and ${MAX_VEHICLES_MAX.toLocaleString('en-US')}.`;
     }
+  }
+
+  // The fleet band ("1–5 vehicles") is what the pricing page shows; max
+  // vehicles is the real limit. They are separate fields, so changing one
+  // left the other saying something different. Its last number must be the max.
+  if (!errors.max_vehicles && !errors.fleet_band) {
+    const mismatch = fleetBandMismatch(draft.fleet_band, Number(rawMax));
+    if (mismatch) errors.fleet_band = mismatch;
   }
 
   if (draft.bullets.length < BULLETS_MIN) {
@@ -206,6 +215,20 @@ export function validateContent(draft: PlanDraft): PlanContentErrors {
   });
 
   return errors;
+}
+
+/**
+ * Null when the band agrees with the max, else the sentence to show.
+ * A band with no number, or an open one ("21+ vehicles"), is not checked.
+ */
+export function fleetBandMismatch(band: string, maxVehicles: number): string | null {
+  const text = band.trim();
+  if (!text || /\+/.test(text)) return null;
+  const numbers = text.replace(/,/g, '').match(/\d+/g);
+  if (!numbers) return null;
+  const last = Number(numbers[numbers.length - 1]);
+  if (last === maxVehicles) return null;
+  return `The fleet band ends at ${last.toLocaleString('en-US')}, but max vehicles is ${maxVehicles.toLocaleString('en-US')}. Make them match.`;
 }
 
 export function hasContentErrors(errors: PlanContentErrors): boolean {
@@ -573,7 +596,7 @@ export function SignupPlanCard({
                   <span className="text-destructive">{errors.max_vehicles}</span>
                 ) : (
                   <span className="text-muted-foreground">
-                    Enforced at signup. {MAX_VEHICLES_MIN}&ndash;
+                    Not enforced yet. {MAX_VEHICLES_MIN}&ndash;
                     {MAX_VEHICLES_MAX.toLocaleString('en-US')}.
                   </span>
                 )}
