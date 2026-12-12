@@ -15,7 +15,7 @@ import {
   readTripIntentFromLocation,
   sameTripAddress,
 } from "@nw/lib/booking/trip-intent";
-import type { BookingLocationLeg } from "@nw/lib/booking/types";
+import type { BookingLocationLeg, CreatedBooking } from "@nw/lib/booking/types";
 import {
   getTierFeeRange,
   hasActiveTiers,
@@ -171,7 +171,17 @@ function readPaidHandoff(vehicleId: string): PaidBookingHandoff | null {
   };
 }
 
-export function useVehicleBooking(vehicleId: string) {
+export type PrepareCheckoutResult =
+  | { ok: true; request: BookingPaymentRequest; rentalNumber: string | null }
+  | { ok: false; kind: "incomplete" | "busy" | "vehicle-taken" | "failed"; message: string | null };
+
+/**
+ * `simple` is the simple booking (feat-025): phone optional, no date of birth,
+ * the times saved on the rental, and `prepareCheckout` for a card form that is
+ * on screen before the booking exists. Every other caller leaves it off.
+ */
+export function useVehicleBooking(vehicleId: string, options: { simple?: boolean; hasOwnDraft?: boolean } = {}) {
+  const { simple = false, hasOwnDraft = false } = options;
   const hydrated = useHydrateBookingStore();
   const { tenant, isLoading: tenantLoading, error: tenantError } = useTenant();
   const { formatCurrency } = useTenantBranding();
@@ -689,11 +699,14 @@ export function useVehicleBooking(vehicleId: string) {
         rules,
         modes,
         vehicle,
-        isRangeAvailable: bookedDates.isRangeAvailable,
+        // The customer's own unpaid booking holds the car: not a clash with
+        // somebody else. The write itself still checks every other rental.
+        isRangeAvailable: simple && (hasOwnDraft || booking.state.status === "ready") ? () => true : bookedDates.isRangeAvailable,
         unavailableReason,
         now: new Date(),
+        simple,
       }),
-    [form, rules, modes, vehicle, bookedDates.isRangeAvailable, unavailableReason],
+    [form, rules, modes, vehicle, bookedDates.isRangeAvailable, unavailableReason, simple, hasOwnDraft, booking.state.status],
   );
 
   /**
@@ -1007,11 +1020,8 @@ export function useVehicleBooking(vehicleId: string) {
    * charged another. It is in major units; `quotedTotalCents` below is the same
    * money in minor units and is what the hook's own contract documents.
    */
-  const paymentRequest = useMemo<BookingPaymentRequest | null>(() => {
-    if (booking.state.status !== "ready") return null;
+  const requestFor = useCallback((created: CreatedBooking): BookingPaymentRequest | null => {
     if (!tenant || !vehicle || !quote.ready) return null;
-
-    const created = booking.state.booking;
 
     return {
       rentalId: created.rentalId,
@@ -1061,7 +1071,6 @@ export function useVehicleBooking(vehicleId: string) {
       currency: (tenant.currency_code ?? "USD").toUpperCase(),
     };
   }, [
-    booking.state,
     tenant,
     vehicle,
     quote,
@@ -1071,6 +1080,11 @@ export function useVehicleBooking(vehicleId: string) {
     billableExtras,
     appliedPromo,
   ]);
+
+  const paymentRequest = useMemo<BookingPaymentRequest | null>(
+    () => (booking.state.status === "ready" ? requestFor(booking.state.booking) : null),
+    [booking.state, requestFor],
+  );
 
   /**
    * Commit the booking, then show the card form.
@@ -1141,6 +1155,42 @@ export function useVehicleBooking(vehicleId: string) {
     bookingLegs,
     createBooking,
   ]);
+
+  /**
+   * The simple booking's Pay: check, write the booking (or reuse the unpaid one
+   * from a first try) and hand back what the payment is asked for with. The card
+   * form is already on screen, so nothing opens here.
+   */
+  const prepareCheckout = useCallback(async (): Promise<PrepareCheckoutResult> => {
+    setSubmitAttempted(true);
+    setCheckoutMessage(null);
+    if (!validation.isComplete) return { ok: false, kind: "incomplete", message: null };
+    if (hardBlockReason !== null) return { ok: false, kind: "failed", message: hardBlockReason };
+    if (!tenant || !vehicle || !quote.ready) return { ok: false, kind: "incomplete", message: null };
+
+    const result = await createBooking({
+      tenantId: tenant.id,
+      vehicleId: vehicle.id,
+      form,
+      deliveryOption: mode,
+      quote,
+      selectedExtras: billableExtras,
+      pickupLocation: bookingLegs.pickup,
+      returnLocation: bookingLegs.return,
+      promoCode: quote.promoDiscount > 0 ? (appliedPromo?.code ?? null) : null,
+      simple: true,
+    });
+    if (result === null) return { ok: false, kind: "busy", message: null };
+    if (!result.ok) {
+      if (result.failure.detail !== null) console.error(`[booking] ${result.failure.detail}`);
+      const gone = result.failure.kind === "vehicle-taken" || result.failure.kind === "vehicle-paused";
+      return { ok: false, kind: gone ? "vehicle-taken" : "failed", message: result.failure.message };
+    }
+    const request = requestFor(result.booking);
+    return request === null
+      ? { ok: false, kind: "failed", message: "We could not work out the price. Nothing has been charged. Please try again." }
+      : { ok: true, request, rentalNumber: result.booking.rentalNumber };
+  }, [validation.isComplete, hardBlockReason, tenant, vehicle, quote, createBooking, form, mode, billableExtras, bookingLegs, appliedPromo, requestFor]);
 
   /* ── abandoned-booking tracking ───────────────────────────────────────────
    * Reports how far the renter got (debounced, fire-and-forget) so Drive 247
@@ -1280,6 +1330,7 @@ export function useVehicleBooking(vehicleId: string) {
     formProps,
     paymentPanelProps,
     handleFormBlur,
+    prepareCheckout,
   };
 }
 

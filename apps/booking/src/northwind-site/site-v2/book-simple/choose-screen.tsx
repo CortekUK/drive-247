@@ -1,0 +1,453 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { CalendarDays, Check, ChevronDown, MapPin, Search } from "lucide-react-nw";
+
+import { formatClockLabel } from "@nw/components/booking/time-utils";
+import { EMPTY_FILTERS, filterVehicles } from "@nw/components/fleet/fleet-filters";
+import { toFleetVehicle, type FleetVehicle } from "@nw/components/fleet/fleet-vehicle";
+import { Skeleton } from "@nw/components/ui/skeleton";
+import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
+import { useVehicles } from "@nw/hooks/use-vehicles";
+import { cn } from "@nw/lib/utils";
+import type { QuoteResult } from "@nw/lib/quote/types";
+import type { Vehicle } from "@nw/lib/vehicles/types";
+import { IllustratedCar } from "@nw/site-v2/illustrations/home-scenes";
+
+import { PRIMARY_BUTTON, QUIET_LINK } from "../book/steps/step-shell";
+import { prettyDate } from "../book/trip-calendar";
+import type { BookingFlow, Trip } from "../book/use-booking-flow";
+import { CarDialog } from "./car-dialog";
+import { TripPanel } from "./trip-panel";
+
+/** A car on screen: priced for the trip once there are dates, by the day before. */
+export interface CarItem {
+  vehicle: Vehicle;
+  fleet: FleetVehicle;
+  quote: QuoteResult | null;
+}
+
+/** One place the car can be collected from. `id` null is the company's own address. */
+export interface PlaceOption {
+  id: string | null;
+  label: string;
+  address: string | null;
+  /** What using it adds to the bill: its fee is charged for the pickup and the return. */
+  fee: number;
+}
+
+type SortKey = "cheap" | "dear" | "new";
+
+/**
+ * Screen 1: the place, the dates and the cars in one window on a computer.
+ * The cars scroll inside their own box, so the line that sums the trip up and
+ * "Continue to payment" are always in view. Nothing is ever picked for the
+ * customer.
+ */
+export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSelect, presetVehicleId, onContinue }: {
+  flow: BookingFlow;
+  places: readonly PlaceOption[];
+  placeId: string | null;
+  onPlace: (id: string | null) => void;
+  vehicleId: string | null;
+  onSelect: (id: string) => void;
+  /** The car the customer came from: first in the list. */
+  presetVehicleId?: string;
+  onContinue: () => void;
+}) {
+  const { formatCurrency } = useTenantBranding();
+  const hasDates = flow.tripTouched && flow.tripValid;
+
+  // The dates panel: what was there before it opened, to put back on Cancel.
+  const [open, setOpen] = useState(false);
+  const [before, setBefore] = useState<Trip | null>(null);
+  const openDates = () => {
+    setBefore(flow.tripTouched ? flow.trip : null);
+    setOpen(true);
+  };
+  const cancelDates = () => {
+    flow.replaceTrip(before);
+    setOpen(false);
+  };
+
+  // Before dates: everything the company has online, priced by the day.
+  const fleet = useVehicles({ enabled: !hasDates });
+  const priced = useMemo<CarItem[]>(
+    () =>
+      hasDates
+        ? flow.cars.map((car) => ({ vehicle: car.vehicle, fleet: car.fleet, quote: car.quote }))
+        : fleet.vehicles.map((vehicle) => ({ vehicle, fleet: toFleetVehicle(vehicle), quote: null })),
+    [hasDates, flow.cars, fleet.vehicles],
+  );
+  const loading = hasDates ? flow.carsLoading : fleet.isLoading;
+  const failed = hasDates ? flow.carsError : fleet.isError;
+
+  /* ── filters ─────────────────────────────────────────────────────────── */
+  const [type, setType] = useState<string | null>(null);
+  const [fuel, setFuel] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<SortKey>("cheap");
+
+  // A car kept at one branch is only offered there.
+  const known = useMemo(() => new Set(places.map((p) => p.id)), [places]);
+  const here = useMemo(
+    () =>
+      priced.filter(({ vehicle }) => {
+        const pinned = vehicle.pickupLocationId;
+        return !pinned || !known.has(pinned) || pinned === placeId;
+      }),
+    [priced, known, placeId],
+  );
+
+  const types = useMemo(() => optionsOf(here, (car) => car.fleet.categoryLabel), [here]);
+  // "Electric" is often a type and a fuel: one chip is enough.
+  const fuels = useMemo(() => optionsOf(here, (car) => car.fleet.fuelType).filter((value) => !types.includes(value)), [here, types]);
+
+  const shown = useMemo(() => {
+    const price = (car: CarItem) => car.quote?.grandTotal ?? car.fleet.dailyRent ?? Number.POSITIVE_INFINITY;
+    const found = new Set(filterVehicles(here.map((car) => car.fleet), { ...EMPTY_FILTERS, search }).map((v) => v.id));
+    return here
+      .filter(
+        (car) =>
+          found.has(car.vehicle.id) &&
+          (!type || car.fleet.categoryLabel === type) &&
+          (!fuel || car.fleet.fuelType === fuel),
+      )
+      .sort((a, b) => {
+        if (a.vehicle.id === presetVehicleId) return -1;
+        if (b.vehicle.id === presetVehicleId) return 1;
+        if (sort === "new") return (b.vehicle.year ?? 0) - (a.vehicle.year ?? 0);
+        return sort === "cheap" ? price(a) - price(b) : price(b) - price(a);
+      });
+  }, [here, search, type, fuel, sort, presetVehicleId]);
+
+  // Free cars that are only kept at another place: said, not hidden.
+  const elsewhere = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { vehicle } of priced) {
+      const pinned = vehicle.pickupLocationId;
+      if (pinned && pinned !== placeId && known.has(pinned)) counts.set(pinned, (counts.get(pinned) ?? 0) + 1);
+    }
+    return [...counts].flatMap(([id, count]) => {
+      const place = places.find((p) => p.id === id);
+      return place ? [{ place, count }] : [];
+    });
+  }, [priced, places, placeId, known]);
+
+  const [details, setDetails] = useState<string | null>(null);
+  const detailsCar = priced.find((car) => car.vehicle.id === details) ?? null;
+
+  /* ── the chosen car, and the line that sums it up ────────────────────── */
+  const chosen = vehicleId ? (here.find((car) => car.vehicle.id === vehicleId) ?? null) : null;
+  const chosenName = chosen?.fleet.name ?? null;
+  const [lastName, setLastName] = useState<string | null>(null);
+  useEffect(() => {
+    if (chosenName) setLastName(chosenName);
+  }, [chosenName]);
+  const notFree = hasDates && !loading && !failed && vehicleId !== null && chosen === null;
+  const place = places.find((p) => p.id === placeId) ?? places[0];
+  const { trip } = flow;
+  const tripLabel = `${prettyDate(trip.pickupDate)} to ${prettyDate(trip.dropoffDate)} (${flow.days} ${flow.days === 1 ? "day" : "days"})`;
+
+  let overview: React.ReactNode;
+  if (!hasDates) overview = "Pick your dates to see which cars are free and the full price.";
+  else if (loading) overview = "Working out the prices…";
+  else if (notFree) overview = `${lastName ?? "That car"} isn't free here on those dates. Choose another car.`;
+  else if (chosen?.quote) {
+    overview = (
+      <>
+        You will pick up the <Strong>{chosen.fleet.name}</Strong> from <Strong>{place?.label ?? "the company's address"}</Strong> on{" "}
+        <Strong>{prettyDate(trip.pickupDate)} at {formatClockLabel(trip.pickupTime)}</Strong> until{" "}
+        <Strong>{prettyDate(trip.dropoffDate)} at {formatClockLabel(trip.dropoffTime)}</Strong> for{" "}
+        <Strong>{formatCurrency(chosen.quote.grandTotal)}</Strong>.
+      </>
+    );
+  } else overview = `${tripLabel}. Choose a car.`;
+
+  return (
+    <div className="mx-auto flex w-full max-w-[76rem] flex-1 flex-col px-5 sm:px-8 lg:min-h-0">
+      <h1 className="mb-4 pr-12 text-[24px] font-medium tracking-[-0.03em] text-pv-fg sm:text-[28px]">Choose your car</h1>
+
+      <div className="sticky top-0 z-20 -mx-5 grid gap-2 bg-pv-bg/90 px-5 pb-3 pt-2 backdrop-blur-md sm:-mx-8 sm:grid-cols-2 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:backdrop-blur-none">
+        <div className={BAR_FIELD}>
+          <MapPin aria-hidden className="size-[18px] shrink-0 text-pv-primary" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] font-medium text-pv-muted-fg">Pick up and return at</p>
+            {places.length > 1 ? (
+              <select
+                aria-label="Pickup place"
+                value={placeId ?? ""}
+                onChange={(event) => onPlace(event.target.value === "" ? null : event.target.value)}
+                className="w-full cursor-pointer appearance-none truncate bg-transparent pr-6 text-[16px] font-semibold text-pv-fg outline-none sm:text-[15px]"
+              >
+                {places.map((p) => (
+                  <option key={p.id ?? "main"} value={p.id ?? ""}>
+                    {p.label}
+                    {p.fee > 0 ? ` (+${formatCurrency(p.fee)})` : ""}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <p className="truncate text-[15px] font-semibold text-pv-fg" title={place?.address ?? undefined}>
+                {place?.label ?? "The company will confirm the address"}
+              </p>
+            )}
+          </div>
+          {places.length > 1 ? <ChevronDown aria-hidden className="pointer-events-none size-4 shrink-0 text-pv-muted-fg" /> : null}
+        </div>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={open ? cancelDates : openDates}
+          className={cn(BAR_FIELD, "cursor-pointer text-left", open && "border-pv-primary")}
+        >
+          <CalendarDays aria-hidden className="size-[18px] shrink-0 text-pv-primary" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12px] font-medium text-pv-muted-fg">Dates and times</span>
+            <span className="block truncate text-[15px] font-semibold text-pv-fg">
+              {open || hasDates
+                ? `${prettyDate(trip.pickupDate)}, ${formatClockLabel(trip.pickupTime)} to ${prettyDate(trip.dropoffDate)}, ${formatClockLabel(trip.dropoffTime)}`
+                : "Pick your dates"}
+            </span>
+          </span>
+          <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-pv-muted-fg transition-transform duration-200", open && "rotate-180")} />
+        </button>
+      </div>
+
+      {open ? (
+        <div className="flex flex-1 flex-col pb-4 pt-2 lg:min-h-0">
+          <TripPanel
+            flow={flow}
+            onClear={() => {
+              flow.replaceTrip(null);
+              setOpen(false);
+            }}
+            onClose={cancelDates}
+            onShowCars={() => {
+              // Keeps the dates on screen even when they are the ones it opened on.
+              flow.updateTrip({});
+              setOpen(false);
+            }}
+          />
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center gap-2 overflow-x-auto pb-3 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <label className="flex h-9 w-[10.5rem] shrink-0 items-center gap-2 rounded-full border border-pv-fg/[0.09] bg-pv-card/70 px-3.5 focus-within:border-pv-primary">
+              <Search aria-hidden className="size-3.5 shrink-0 text-pv-muted-fg" />
+              <input
+                type="search"
+                value={search}
+                placeholder="Search cars"
+                aria-label="Search cars"
+                onChange={(event) => setSearch(event.target.value)}
+                className="min-w-0 flex-1 bg-transparent text-[16px] text-pv-fg outline-none placeholder:text-pv-muted-fg sm:text-[13px]"
+              />
+            </label>
+            <Chip on={sort === "cheap"} onClick={() => setSort("cheap")}>Cheapest</Chip>
+            <Chip on={sort === "dear"} onClick={() => setSort("dear")}>Most expensive</Chip>
+            <Chip on={sort === "new"} onClick={() => setSort("new")}>Newest</Chip>
+            {types.length > 1 || fuels.length > 0 ? <span aria-hidden className="h-5 w-px shrink-0 bg-pv-fg/10" /> : null}
+            {types.length > 1
+              ? types.map((value) => (
+                  <Chip key={value} on={type === value} onClick={() => setType(type === value ? null : value)}>{value}</Chip>
+                ))
+              : null}
+            {types.length + fuels.length > 1
+              ? fuels.map((value) => (
+                  <Chip key={value} on={fuel === value} onClick={() => setFuel(fuel === value ? null : value)}>{value}</Chip>
+                ))
+              : null}
+          </div>
+
+          {/* The cars: three across and two down, the rest inside this box. */}
+          <div className="flex-1 pb-4 lg:min-h-0 lg:overflow-y-auto lg:[scrollbar-width:thin]">
+            {loading ? (
+              <div aria-busy aria-label="Loading cars" className={GRID}>
+                {[0, 1, 2, 3, 4, 5].map((n) => <Skeleton key={n} className="min-h-[200px] rounded-3xl bg-pv-fg/[0.06]" />)}
+              </div>
+            ) : failed ? (
+              <Empty title="We couldn't load the cars" body="Please try again in a moment." />
+            ) : shown.length > 0 ? (
+              <ul aria-label="Cars" className={GRID}>
+                {shown.map((car) => (
+                  <CarCard
+                    key={car.vehicle.id}
+                    car={car}
+                    selected={vehicleId === car.vehicle.id}
+                    onOpen={() => setDetails(car.vehicle.id)}
+                    onSelect={() => onSelect(car.vehicle.id)}
+                  />
+                ))}
+              </ul>
+            ) : here.length > 0 ? (
+              <Empty
+                title="No cars match"
+                body={hasDates ? "Other cars are free on these dates." : "Try another search or filter."}
+                action={{ label: "Show all cars", onClick: () => { setType(null); setFuel(null); setSearch(""); } }}
+              />
+            ) : elsewhere.length > 0 ? (
+              <Empty
+                title={`Nothing is free at ${place?.label ?? "this address"}`}
+                body={`There ${elsewhere[0].count === 1 ? "is 1 car" : `are ${elsewhere[0].count} cars`} at ${elsewhere[0].place.label}.`}
+                action={{ label: elsewhere[0].count === 1 ? "Show it" : "Show them", onClick: () => onPlace(elsewhere[0].place.id) }}
+              />
+            ) : (
+              <Empty title="Nothing is free then" body="Try moving your trip by a day or two." action={{ label: "Change dates", onClick: openDates }} />
+            )}
+          </div>
+          {/* Outside the scrolling box, so it is seen without scrolling. */}
+          {!loading && here.length > 0 && elsewhere.length > 0 ? (
+            <p className="flex shrink-0 flex-wrap justify-center gap-x-5 gap-y-1 pb-3">
+              {elsewhere.map(({ place: other, count }) => (
+                <button key={other.id} type="button" onClick={() => onPlace(other.id)} className={cn(QUIET_LINK, "text-[13.5px] text-pv-primary underline hover:text-pv-primary-hover")}>
+                  {carsAt(count, other.label)}
+                </button>
+              ))}
+            </p>
+          ) : null}
+
+          <div className="sticky bottom-0 z-20 -mx-5 flex flex-col gap-3 border-t border-pv-fg/[0.08] bg-pv-bg/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 backdrop-blur-md sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:bg-transparent lg:px-0 lg:pb-0 lg:backdrop-blur-none">
+            <p aria-live="polite" className={cn("text-pretty text-[14px] leading-snug text-pv-muted-fg lg:max-w-[50rem] lg:text-[15px]", notFree && "text-pv-danger")}>
+              {overview}
+            </p>
+            <button
+              type="button"
+              disabled={hasDates && (!chosen?.quote || loading)}
+              onClick={hasDates ? onContinue : openDates}
+              className={cn(PRIMARY_BUTTON, "shrink-0 lg:w-auto lg:px-9")}
+            >
+              {hasDates ? "Continue to payment" : "Pick your dates"}
+            </button>
+          </div>
+        </>
+      )}
+
+      <CarDialog
+        car={detailsCar}
+        tripLabel={tripLabel}
+        selected={detailsCar?.vehicle.id === vehicleId}
+        hasDates={hasDates}
+        minimumAge={flow.rules.minimumAge}
+        onClose={() => setDetails(null)}
+        onSelect={() => {
+          if (details) onSelect(details);
+          setDetails(null);
+        }}
+        onPickDates={() => {
+          if (details) onSelect(details);
+          setDetails(null);
+          openDates();
+        }}
+      />
+    </div>
+  );
+}
+
+const BAR_FIELD =
+  "relative flex h-[54px] min-w-0 sm:h-[60px] items-center gap-3 rounded-2xl border border-pv-fg/[0.09] bg-pv-card px-4 outline-none transition-colors duration-200 focus-within:border-pv-primary focus-visible:ring-[3px] focus-visible:ring-pv-primary/25";
+/** Two rows fill the box on a computer, however tall the window is. */
+const GRID =
+  "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:h-full lg:auto-rows-[minmax(205px,calc((100%-1rem)/2))] lg:grid-cols-3";
+
+const carsAt = (count: number, place: string) => `${count} more ${count === 1 ? "car" : "cars"} at ${place}`;
+
+function Strong({ children }: { children: React.ReactNode }) {
+  return <b className="font-semibold text-pv-fg">{children}</b>;
+}
+
+function optionsOf(cars: readonly CarItem[], pick: (car: CarItem) => string | null): string[] {
+  return [...new Set(cars.map(pick).filter((value): value is string => !!value))].sort((a, b) => a.localeCompare(b));
+}
+
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        "h-9 shrink-0 cursor-pointer rounded-full border px-4 text-[13px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pv-primary/40",
+        on ? "border-pv-primary bg-pv-primary/[0.06] text-pv-primary" : "border-pv-fg/[0.09] bg-pv-card/70 text-pv-fg hover:bg-pv-card",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function CarCard({ car, selected, onOpen, onSelect }: {
+  car: CarItem;
+  selected: boolean;
+  onOpen: () => void;
+  onSelect: () => void;
+}) {
+  const { formatCurrency } = useTenantBranding();
+  const price = car.quote ? car.quote.grandTotal : car.fleet.dailyRent;
+  return (
+    <li
+      className={cn(
+        "relative flex min-h-0 flex-col overflow-hidden rounded-3xl border bg-pv-card transition-colors duration-200",
+        selected ? "border-pv-primary ring-1 ring-pv-primary" : "border-pv-fg/[0.08] hover:border-pv-fg/20",
+      )}
+    >
+      {/* The whole card opens the details; Select sits above this. */}
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Details of ${car.fleet.name}`}
+        className="absolute inset-0 z-10 cursor-pointer rounded-3xl focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-pv-primary/40"
+      />
+      <span className="relative block aspect-[16/9] w-full overflow-hidden bg-pv-tint/50 lg:aspect-auto lg:min-h-0 lg:flex-1">
+        {car.fleet.photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- operator-supplied hosts
+          <img src={car.fleet.photoUrl} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+        ) : (
+          <span className="absolute inset-0 grid place-items-center">
+            <IllustratedCar id={`sb${car.vehicle.id.replace(/[^a-zA-Z0-9]/g, "")}`} className="h-[80%] w-auto max-w-[80%]" />
+          </span>
+        )}
+        {selected ? (
+          <span className="absolute right-3 top-3 grid size-7 place-items-center rounded-full bg-pv-primary text-pv-primary-fg">
+            <Check aria-hidden className="size-4" strokeWidth={2.5} />
+          </span>
+        ) : null}
+      </span>
+      <span className="flex shrink-0 items-center justify-between gap-3 px-4 py-3">
+        <span className="min-w-0">
+          <span className="block truncate text-[15px] font-semibold tracking-[-0.01em] text-pv-fg">{car.fleet.name}</span>
+          <span className="block truncate text-[12.5px] text-pv-muted-fg">
+            {[car.fleet.year, car.fleet.categoryLabel, car.fleet.fuelType].filter(Boolean).join(" · ")}
+          </span>
+          {price ? (
+            <span className="mt-0.5 block text-[14px] font-semibold tabular-nums text-pv-fg">
+              {formatCurrency(price)} <span className="font-normal text-pv-muted-fg">{car.quote ? "total" : "a day"}</span>
+            </span>
+          ) : null}
+        </span>
+        <button
+          type="button"
+          aria-pressed={selected}
+          aria-label={selected ? `${car.fleet.name}, selected` : `Select ${car.fleet.name}`}
+          onClick={onSelect}
+          className={cn(
+            "relative z-20 h-9 shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/30",
+            selected ? "bg-pv-primary text-pv-primary-fg" : "bg-pv-primary/[0.08] text-pv-primary hover:bg-pv-primary/[0.14]",
+          )}
+        >
+          {selected ? "Selected" : "Select"}
+        </button>
+      </span>
+    </li>
+  );
+}
+
+function Empty({ title, body, action }: { title: string; body: string; action?: { label: string; onClick: () => void } }) {
+  return (
+    <div className="flex min-h-[16rem] flex-col items-center justify-center text-center lg:h-full">
+      <p className="text-[17px] font-semibold text-pv-fg">{title}</p>
+      <p className="mt-1 text-[14px] text-pv-muted-fg">{body}</p>
+      {action ? <button type="button" onClick={action.onClick} className={cn(PRIMARY_BUTTON, "mt-5 w-auto")}>{action.label}</button> : null}
+    </div>
+  );
+}

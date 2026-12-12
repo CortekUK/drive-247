@@ -50,6 +50,12 @@ export interface BookingValidationInput {
   /** Why the vehicle is spoken for, when it is. Rendered verbatim if present. */
   unavailableReason?: UnavailableReason | null;
   now: Date;
+  /**
+   * The simple booking (feat-025): the phone is optional, the date of birth
+   * comes from the ID check later, and a company with no address saved can
+   * still be booked. Every other flow leaves this off.
+   */
+  simple?: boolean;
 }
 
 export interface BookingValidation {
@@ -84,7 +90,7 @@ const UNAVAILABLE_COPY: Record<UnavailableReason, string> = {
 };
 
 export function validateBooking(input: BookingValidationInput): BookingValidation {
-  const { form, rules, modes, vehicle, isRangeAvailable, now } = input;
+  const { form, rules, modes, vehicle, isRangeAvailable, now, simple = false } = input;
   const errors: BookingErrors = {};
 
   /* ── 1. dates and times ─────────────────────────────────────────────── */
@@ -190,7 +196,7 @@ export function validateBooking(input: BookingValidationInput): BookingValidatio
     if (!form.sameAsPickup && form.returnAddress.trim() === "") {
       errors.returnLocation = "Enter the address to collect from.";
     }
-  } else if (!rules.fixedPickupAddress && form.pickupAddress.trim() === "") {
+  } else if (!simple && !rules.fixedPickupAddress && form.pickupAddress.trim() === "") {
     // 'fixed' with no address on the tenant: v1 falls back to asking the
     // customer where they will meet, rather than showing an empty panel.
     errors.pickupLocation = "Enter the pickup address.";
@@ -207,12 +213,14 @@ export function validateBooking(input: BookingValidationInput): BookingValidatio
     errors.customerEmail = "That does not look like an email address.";
   }
   if (form.customerPhone.trim() === "") {
-    errors.customerPhone = "Enter your phone number.";
+    if (!simple) errors.customerPhone = "Enter your phone number.";
   } else if (!looksLikePhone(form.customerPhone)) {
     errors.customerPhone = "Enter a phone number we can reach you on.";
   }
 
-  if (form.driverDOB.trim() === "") {
+  if (simple) {
+    // Read from the ID check after the booking.
+  } else if (form.driverDOB.trim() === "") {
     errors.driverDOB = "Enter your date of birth.";
   } else {
     const age = calculateAgeYears(form.driverDOB);

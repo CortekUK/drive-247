@@ -51,6 +51,9 @@ import { PayButton } from '@nw/portal-v2/pay/pay-provider';
 import { RecordDock, useBelow } from '@nw/portal-v2/record-dock';
 import { InstalmentTrack, PaidBar } from '@nw/portal-v2/instalment-track';
 
+import { isSimpleBookingTenant } from '@nw/site-v2/book-simple/tenants';
+
+import { BookingStepsCard } from './booking-steps-card';
 import { SecondaryDriverCard } from './secondary-driver-card';
 import { receivedCents, toCents } from '@/lib/customer-rules';
 import { useQuery } from '@tanstack/react-query';
@@ -388,7 +391,12 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
         <MoneyLine rental={rental} />
       )}
 
-      <DocumentsPanel rental={rental} />
+      {/* Northwind's simple booking finishes here, step by step (feat-025). */}
+      {isSimpleBookingTenant(tenant?.slug) && rental.lifecycle !== 'cancelled' && rental.lifecycle !== 'completed' ? (
+        <BookingStepsCard rental={rental} />
+      ) : (
+        <DocumentsPanel rental={rental} />
+      )}
 
       {/*
         Two columns that end level: the car and when & where on the left, the

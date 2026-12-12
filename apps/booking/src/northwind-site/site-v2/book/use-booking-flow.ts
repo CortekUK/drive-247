@@ -141,11 +141,20 @@ interface FleetRules {
   dailyPrices: Map<string, VehicleDailyPrice[]>;
 }
 
-async function fetchFleetRules(tenantId: string, vehicleIds: string[]): Promise<FleetRules> {
+/**
+ * `window`: read only the day prices the trip can use. Without it every saved
+ * day price of every car is read, and past 1,000 rows the rest are cut off.
+ */
+async function fetchFleetRules(
+  tenantId: string,
+  vehicleIds: string[],
+  window?: { from: string; to: string } | null,
+): Promise<FleetRules> {
+  const daily = supabase.from("vehicle_daily_prices").select("vehicle_id, date, price").in("vehicle_id", vehicleIds);
   const [holidaysRes, overridesRes, dailyRes] = await Promise.all([
     supabase.from("tenant_holidays").select(HOLIDAY_COLUMNS).eq("tenant_id", tenantId),
     supabase.from("vehicle_pricing_overrides").select(OVERRIDE_COLUMNS).in("vehicle_id", vehicleIds),
-    supabase.from("vehicle_daily_prices").select("vehicle_id, date, price").in("vehicle_id", vehicleIds),
+    window ? daily.gte("date", window.from).lte("date", window.to) : daily,
   ]);
   if (holidaysRes.error) throw new Error(holidaysRes.error.message);
   if (overridesRes.error) throw new Error(overridesRes.error.message);
@@ -182,10 +191,22 @@ export function describeTimezone(zone: string, at: Date = new Date()) {
 /** How each car is collected and returned, so its total includes those fees. */
 export type DeliveryLegs = (vehicle: Vehicle) => { pickup: QuoteDeliverySelection; return: QuoteDeliverySelection };
 
-export function useBookingFlow(options: { deliveryFor?: DeliveryLegs } = {}) {
-  const { deliveryFor } = options;
+export interface BookingFlowOptions {
+  deliveryFor?: DeliveryLegs;
+  /**
+   * The simple booking (feat-025): times on the hour and the half hour only,
+   * and day prices read for the trip's own dates. Off for every other flow.
+   */
+  simple?: boolean;
+}
+
+export function useBookingFlow(options: BookingFlowOptions = {}) {
+  const { deliveryFor, simple = false } = options;
   const { tenant } = useTenant();
-  const rules = useMemo(() => deriveBookingRules(tenant), [tenant]);
+  const rules = useMemo(() => {
+    const derived = deriveBookingRules(tenant);
+    return simple ? { ...derived, timeSlots: derived.timeSlots.filter((slot) => /:(00|30)$/.test(slot)) } : derived;
+  }, [tenant, simple]);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -400,8 +421,10 @@ export function useBookingFlow(options: { deliveryFor?: DeliveryLegs } = {}) {
   const freeIds = useMemo(() => freeCars.map((v) => v.id).sort(), [freeCars]);
 
   const fleetRules = useQuery({
-    queryKey: ["booking-flow-fleet-rules", tenant?.id, freeIds],
-    queryFn: () => fetchFleetRules(tenant!.id, freeIds),
+    queryKey: simple
+      ? ["booking-flow-fleet-rules", tenant?.id, freeIds, current.pickupDate, current.dropoffDate]
+      : ["booking-flow-fleet-rules", tenant?.id, freeIds],
+    queryFn: () => fetchFleetRules(tenant!.id, freeIds, simple ? { from: current.pickupDate, to: current.dropoffDate } : null),
     enabled: !!tenant && freeIds.length > 0,
     staleTime: 60_000,
   });
@@ -540,7 +563,14 @@ export function useBookingFlow(options: { deliveryFor?: DeliveryLegs } = {}) {
     currencyCode,
     distanceUnit: tenant?.distance_unit ?? null,
     chosen,
+    /** The car picked, even when it is not free on the dates on screen. */
+    vehicleId,
     chooseCar,
+    /** Put back a trip exactly as it was; null is "no dates picked yet". */
+    replaceTrip: (saved: Trip | null) => {
+      setMoved(null);
+      setTrip(saved);
+    },
     continueToCheckout,
     startOver,
   };
