@@ -29,6 +29,7 @@ import { CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { SquareCardForm } from "@/components/payments/SquareCardForm";
+import { afterSquarePayment } from "@/lib/square-checkout";
 
 interface PaymentRequest {
   paymentId: string;
@@ -46,6 +47,9 @@ export const dynamic = "force-dynamic";
 export default function PayPage() {
   const params = useParams<{ paymentId: string }>();
   const paymentId = params?.paymentId;
+  // Set only by the new booking site; every other link to this page has no query.
+  const [next, setNext] = useState<{ href: string; label: string } | null>(null);
+  useEffect(() => setNext(afterSquarePayment(new URLSearchParams(window.location.search))), []);
 
   const [request, setRequest] = useState<PaymentRequest | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -105,6 +109,14 @@ export default function PayPage() {
                 View your receipt
               </a>
             )}
+            {next && (
+              <a
+                href={next.href}
+                className="block w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"
+              >
+                {next.label}
+              </a>
+            )}
           </div>
         )}
 
@@ -118,6 +130,11 @@ export default function PayPage() {
               This payment of {money(request.amount, request.currency)} has already been
               received. There is nothing left to pay.
             </p>
+            {next && (
+              <a href={next.href} className="inline-block text-sm underline">
+                {next.label}
+              </a>
+            )}
           </div>
         )}
 
