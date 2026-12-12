@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { Info, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { ChevronLeft, Info, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
+import { phonePlatform } from "@/lib/open-in-browser";
 
 import { useOnboarding, useOnboardingShell } from "./onboarding-provider";
 import { prewarmStripeJs } from "./stripe-prewarm";
@@ -20,7 +21,8 @@ import { readReferralCodeFromDocument, writeReferralCodeInDocument } from "@/lib
 import { ExitOfferPanel, type FinishLaterState } from "./exit-offer-panel";
 import { useCurrentOffer } from "@/lib/use-current-offer";
 import { campaignPopupWords } from "@/lib/campaign";
-import { PaymentStep } from "./steps/payment-step";
+import { InAppCardFooter, PaymentStep } from "./steps/payment-step";
+import { InAppWalletButtons } from "./in-app-wallet-buttons";
 import { OpenInBrowserPanel } from "./open-in-browser-panel";
 import { VerifyStep } from "./steps/verify-step";
 import {
@@ -131,7 +133,11 @@ export function OnboardingScreen() {
     cardSkipping,
     accountResumePage,
     takeAccountResumePage,
+    inAppBrowser,
   } = useOnboardingShell();
+  // Inside the Facebook / Instagram app on a phone: the card step is a choice first (Ghulam, 11 Dec).
+  // `inAppBrowser` is only set after mount, so reading the platform never differs from the server.
+  const inAppPayChoice = Boolean(inAppBrowser) && phonePlatform() !== "other";
 
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -192,6 +198,11 @@ export function OnboardingScreen() {
 
   /** Which way they were leaving when it opened. Null = not on screen. */
   const [exitOffer, setExitOffer] = useState<"exit_intent" | "close" | "back" | null>(null);
+  // The in-app card step's second screen (the card form) is open: Back sits top left in place of
+  // the progress, and the Stripe line is the footer (12 Dec review).
+  const [inAppCardOpen, setInAppCardOpen] = useState(false);
+  const inAppCardScreen =
+    dialogStep === "payment" && inAppPayChoice && inAppCardOpen && !state.payment.paid && !exitOffer;
   const [offerApplying, setOfferApplying] = useState(false);
   const [finishLater, setFinishLater] = useState<FinishLaterState>("idle");
   /** A quiet line on the card step when the code could not be applied. */
@@ -535,7 +546,19 @@ export function OnboardingScreen() {
 
           {/* Card step redesign (Haris brief, 4 Dec): the progress sits top left,
               fixed in place, opposite the close button, never over the form. */}
-          {dialogStep === "payment" && !exitOffer ? (
+          {inAppCardScreen ? (
+            <button
+              type="button"
+              onClick={() => setInAppCardOpen(false)}
+              disabled={state.busy}
+              aria-label="Back to the ways to pay"
+              className="absolute top-4 left-4 z-10 flex h-9 items-center gap-0.5 rounded-full pr-3 pl-1.5 text-[15px] font-medium text-foreground/80 transition-colors duration-200 ease-out max-sm:top-2 max-sm:left-2 max-sm:h-11 hover:bg-foreground/[0.05] hover:text-foreground disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none sm:top-6 sm:left-8"
+              data-testid="back-to-choice"
+            >
+              <ChevronLeft className="size-5" aria-hidden />
+              Back
+            </button>
+          ) : dialogStep === "payment" && !exitOffer ? (
             <div className="absolute top-6 left-6 z-10 max-sm:top-[18px] max-sm:left-5 sm:left-10">
               <StepLines
                 total={PROGRESS_LABELS.length}
@@ -658,7 +681,10 @@ export function OnboardingScreen() {
                           onChangePlan={changePlan}
                           planPickerOpen={planPickerOpen}
                           onPlanPickerOpenChange={setPlanPickerOpen}
-                          footSlot={state.payment.paid ? null : <OpenInBrowserPanel />}
+                          footSlot={state.payment.paid || inAppPayChoice ? null : <OpenInBrowserPanel />}
+                          walletSlot={inAppPayChoice && !state.payment.paid ? <InAppWalletButtons /> : null}
+                          cardOpen={inAppCardOpen}
+                          onCardOpenChange={setInAppCardOpen}
                           onSkip={cardSkipEnabled ? () => void skipCard() : undefined}
                           skipping={cardSkipping}
                         />
@@ -717,12 +743,16 @@ export function OnboardingScreen() {
               <div aria-hidden className="max-sm:hidden" />
               {/* Phones: a row of its own, centred, at the very bottom, as on a
                   laptop (iPhone review, 29 Nov); any footer action sits above it. */}
-              <div className={cn("flex flex-col gap-2 items-center max-sm:order-last max-sm:basis-full", dialogStep === "payment" && !exitOffer && "invisible")}>
-                <StepLines
-                  total={PROGRESS_LABELS.length}
-                  current={progressIndex}
-                  label={`Step ${progressIndex + 1} of ${PROGRESS_LABELS.length}: ${PROGRESS_LABELS[progressIndex]}`}
-                />
+              <div className={cn("flex flex-col gap-2 items-center max-sm:order-last max-sm:basis-full", dialogStep === "payment" && !exitOffer && !inAppCardScreen && "invisible")}>
+                {inAppCardScreen ? (
+                  <InAppCardFooter />
+                ) : (
+                  <StepLines
+                    total={PROGRESS_LABELS.length}
+                    current={progressIndex}
+                    label={`Step ${progressIndex + 1} of ${PROGRESS_LABELS.length}: ${PROGRESS_LABELS[progressIndex]}`}
+                  />
+                )}
                 {/* No "Payments are processed by Stripe" line here any more
                     (Ghulam, 2026-11-23). */}
               </div>

@@ -54,9 +54,15 @@ export function appName(app: string | null): string {
   }
 }
 
-/** `/?signup=finish&t=…&via=app` on this page's own address. */
+/**
+ * Where the browser opens: the card step on a page of its own (app/signup/finish), not the home page.
+ * The home page is heavy and the signup sat behind it for up to half a minute (12 Dec 2026).
+ */
+export const FINISH_PATH = "/signup/finish";
+
+/** `/signup/finish?signup=finish&t=…&via=app` on this page's own address. */
 export function handoffLink(token: string, origin: string = window.location.origin): string {
-  const url = new URL("/", origin);
+  const url = new URL(FINISH_PATH, origin);
   url.searchParams.set("signup", "finish");
   url.searchParams.set("t", token);
   url.searchParams.set("via", "app");
@@ -75,6 +81,16 @@ export function externalBrowserLink(link: string, platform: PhonePlatform): stri
     );
   }
   return link;
+}
+
+/**
+ * The link that asks the phone to open `link` in Chrome, for Google Pay (Ghulam, 11 Dec 2026):
+ * Chrome's own scheme on an iPhone, the Chrome intent on Android.
+ */
+export function chromeLink(link: string, platform: PhonePlatform): string {
+  const url = new URL(link);
+  if (platform === "ios") return `${url.protocol === "https:" ? "googlechromes" : "googlechrome"}://${url.host}${url.pathname}${url.search}`;
+  return externalBrowserLink(link, platform);
 }
 
 /**
