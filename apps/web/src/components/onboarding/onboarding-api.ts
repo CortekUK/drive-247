@@ -1,5 +1,7 @@
 "use client";
 
+import { takeEarlyRedeem } from "@/lib/early-redeem";
+import { DATABASE_REGION } from "@/lib/functions-region";
 import type { SignupPlanId } from "@/lib/plans";
 import type { GoogleTrialConversion } from "@/lib/google-ads";
 import type { MetaBrowserSignals } from "@/lib/meta-tracking";
@@ -324,6 +326,13 @@ interface CallOptions {
    * case, two tabs and a stray keyboard Enter do not.
    */
   dedupeKey?: string;
+  /**
+   * Run beside the database instead of beside the visitor. These functions make
+   * many small queries each, and by default Supabase runs them near the visitor:
+   * for anyone outside Europe every query then crosses an ocean (the card step
+   * took 7 s at the median and 12 s at worst, 12 Dec 2026).
+   */
+  nearDatabase?: boolean;
 }
 
 const inFlight = new Map<string, Promise<unknown>>();
@@ -357,6 +366,8 @@ async function requestOnce<T>(
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
+  // As a query parameter, not the x-region header: the header is not on the functions' CORS list.
+  const region = opts.nearDatabase ? `?forceFunctionRegion=${DATABASE_REGION}` : "";
 
   let response: Response;
   try {
@@ -364,7 +375,7 @@ async function requestOnce<T>(
     // in apps/web/.env.local. NODE_ENV is "production" in every build, so this
     // branch does not exist outside `next dev`. Same switch as the portal's.
     const localFns = process.env.NODE_ENV === "development" ? process.env.NEXT_PUBLIC_SIGNUP_FUNCTIONS_URL : "";
-    response = await fetch(localFns ? `${localFns.replace(/\/+$/, "")}/${name}` : `${url}/functions/v1/${name}`, {
+    response = await fetch(localFns ? `${localFns.replace(/\/+$/, "")}/${name}` : `${url}/functions/v1/${name}${region}`, {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify(body ?? {}),
@@ -512,7 +523,7 @@ export function signupResume(): Promise<SignupResumeResponse> {
   return callFunction<SignupResumeResponse>(
     "signup-resume",
     {},
-    { auth: "session", timeoutMs: 25_000, retries: 2, dedupeKey: "signup-resume" },
+    { auth: "session", timeoutMs: 25_000, retries: 2, dedupeKey: "signup-resume", nearDatabase: true },
   );
 }
 
@@ -609,6 +620,7 @@ export function signupBrowserHandoff(
     auth: "session",
     timeoutMs: 15_000,
     dedupeKey: "signup-finish-later:handoff",
+    nearDatabase: true,
   });
 }
 
@@ -623,11 +635,15 @@ export interface FinishLaterRedeemResponse {
 }
 
 /** The emailed link was opened. Anon by definition: this device has no session. */
-export function signupFinishLaterRedeem(token: string): Promise<FinishLaterRedeemResponse> {
+export async function signupFinishLaterRedeem(token: string): Promise<FinishLaterRedeemResponse> {
+  // Asked already, while this page was loading (lib/early-redeem.ts).
+  const early = (await takeEarlyRedeem(token)) as FinishLaterRedeemResponse | null;
+  if (early?.success && typeof early.tokenHash === "string") return early;
   return callFunction("signup-finish-later", { action: "redeem", token }, {
     auth: "anon",
     timeoutMs: 20_000,
     dedupeKey: "signup-finish-later:redeem",
+    nearDatabase: true,
   });
 }
 
@@ -747,6 +763,7 @@ export function signupPaymentIntent(b: PaymentIntentRequest): Promise<PaymentInt
       // The code is part of the key: a call with a different code is a
       // different request, never the same in-flight promise.
       dedupeKey: `signup-payment-intent:${b.planId}:${promoAware ? b.promoCode ?? "none" : "v1"}`,
+      nearDatabase: true,
     },
   );
 }

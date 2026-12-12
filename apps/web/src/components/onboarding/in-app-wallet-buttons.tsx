@@ -1,17 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { captureSignup } from "@/lib/analytics";
 import { chromeLink, externalBrowserLink, phonePlatform, showInAddressBar, type PhonePlatform } from "@/lib/open-in-browser";
 import { cn } from "@/lib/utils";
 
-import { useOnboardingShell } from "./onboarding-provider";
+import { useOnboarding, useOnboardingShell } from "./onboarding-provider";
 import { SIGNUP_ENTER } from "./signup-ui";
 import { APPLE_LOGO } from "./wallet-marks";
 
 type Wallet = "apple" | "google";
+
+/**
+ * The link for the other browser, made while the choice is on screen, so a tap opens it at once
+ * instead of after a trip to the server (3 s in the 12 Dec recording). Kept across "Pay with card"
+ * and Back; made again for another account or code, or when it nears the end of its 2 hours.
+ */
+let ready: { key: string; at: number; link: string } | null = null;
+let making: { key: string; promise: Promise<string | null> } | null = null;
+const LINK_GOOD_FOR_MS = 90 * 60 * 1000;
+
+function readyLink(key: string): string | null {
+  return ready && ready.key === key && Date.now() - ready.at < LINK_GOOD_FOR_MS ? ready.link : null;
+}
+
+function makeLink(key: string, mint: () => Promise<string | null>): Promise<string | null> {
+  if (making?.key === key) return making.promise;
+  const promise = mint().then((link) => {
+    if (link) ready = { key, at: Date.now(), link };
+    if (making?.promise === promise) making = null;
+    return link;
+  });
+  making = { key, promise };
+  return promise;
+}
 
 /**
  * Apple Pay and Google Pay on the card step inside the Facebook / Instagram app (Ghulam, 11 Dec
@@ -23,11 +47,23 @@ type Wallet = "apple" | "google";
  * is up to the app; when the phone stays put, one line says how to do it from the app's menu.
  */
 export function InAppWalletButtons() {
+  const { state } = useOnboarding();
   const { inAppBrowser, makeBrowserHandoffLink } = useOnboardingShell();
   const platform: PhonePlatform = inAppBrowser ? phonePlatform() : "other";
   const [opening, setOpening] = useState<Wallet | null>(null);
   const [stayed, setStayed] = useState<Wallet | null>(null);
   const [failed, setFailed] = useState(false);
+
+  const linkKey = `${state.account?.email ?? ""}|${state.payment.promo?.displayCode ?? ""}`;
+  const getLink = useCallback(
+    async () => readyLink(linkKey) ?? (await makeLink(linkKey, makeBrowserHandoffLink)),
+    [linkKey, makeBrowserHandoffLink],
+  );
+  // Once the card step is ready, so the link carries the code that is on it.
+  const wanted = Boolean(inAppBrowser) && platform !== "other" && Boolean(state.payment.clientSecret);
+  useEffect(() => {
+    if (wanted) void getLink();
+  }, [wanted, getLink]);
 
   if (!inAppBrowser || platform === "other") return null;
   const wallets: Wallet[] = platform === "ios" ? ["apple", "google"] : ["google"];
@@ -36,7 +72,8 @@ export function InAppWalletButtons() {
     setOpening(wallet);
     setFailed(false);
     captureSignup("card_step_wallet_handoff", { wallet, app: inAppBrowser, platform });
-    const link = await makeBrowserHandoffLink();
+    // Ready already: no wait, and the app still counts the opening as this tap.
+    const link = readyLink(linkKey) ?? (await getLink());
     setOpening(null);
     if (!link) {
       setFailed(true);

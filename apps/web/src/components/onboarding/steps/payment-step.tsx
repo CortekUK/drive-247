@@ -32,6 +32,7 @@ import { useTheme } from "next-themes";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FINISH_PATH } from "@/lib/open-in-browser";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import type {
@@ -1173,16 +1174,21 @@ function PaymentForm({
     [hideTerms],
   );
   // Apple Pay on Safari, Google Pay on Chrome and Android, drawn by Stripe.
-  const expressOptions = React.useMemo(
-    () => ({
+  const expressOptions = React.useMemo(() => {
+    // On /signup/finish they tapped a wallet to get here, so it shows even when this browser has no
+    // card saved in it yet ("always"); Stripe still leaves out a wallet the browser cannot run.
+    const wallet =
+      typeof window !== "undefined" && window.location.pathname === FINISH_PATH ? ("always" as const) : ("auto" as const);
+    return {
       buttonHeight: 50,
       buttonType: { applePay: "plain" as const, googlePay: "plain" as const },
-      paymentMethods: { applePay: "auto" as const, googlePay: "auto" as const, link: "never" as const, paypal: "never" as const, amazonPay: "never" as const, klarna: "never" as const },
-      layout: { maxColumns: 1, maxRows: 1, overflow: "never" as const },
+      paymentMethods: { applePay: wallet, googlePay: wallet, link: "never" as const, paypal: "never" as const, amazonPay: "never" as const, klarna: "never" as const },
+      // Never `overflow: "never"` here: Stripe refuses it beside maxRows 1 and then draws no wallet
+      // button at all, for anyone (found 12 Dec 2026).
+      layout: { maxColumns: 1, maxRows: 1, overflow: "auto" as const },
       ...(applePayTerms ? { applePay: applePayTerms } : {}),
-    }),
-    [applePayTerms],
-  );
+    };
+  }, [applePayTerms]);
   const [walletShown, setWalletShown] = React.useState<boolean | null>(null);
   // Neema, 11 Dec 2026: no "open in your browser" note above the card fields inside the
   // Facebook / Instagram app any more. The step is finished in the app; Apple Pay in Safari is
