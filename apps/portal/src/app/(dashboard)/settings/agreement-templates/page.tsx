@@ -28,12 +28,10 @@ import {
   RotateCcw,
   Plus,
   Info,
-  Clock,
   CalendarPlus,
 } from 'lucide-react';
 import { useAuditLogOnOpen } from '@/hooks/use-audit-log-on-open';
 import { useTenant } from '@/contexts/TenantContext';
-import { useRentalSettings } from '@/hooks/use-rental-settings';
 import {
   useTemplateSelection,
   type TemplateType,
@@ -363,7 +361,7 @@ function TemplateCategorySection({ category }: { category: TemplateCategory }) {
         <Info className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
         <div className="text-sm text-muted-foreground">
           <p>
-            The active template will be used when sending {category === 'payg' ? 'Pay As You Go' : category === 'extension' ? 'extension' : ''} rental agreements for electronic signing.
+            The active template will be used when sending {category === 'extension' ? 'extension' : ''} rental agreements for electronic signing.
             You can edit either template to customize the content using dynamic variables.
           </p>
         </div>
@@ -375,11 +373,9 @@ function TemplateCategorySection({ category }: { category: TemplateCategory }) {
 export default function AgreementTemplatesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { settings: rentalSettings } = useRentalSettings();
   const categoryParam = searchParams.get('category');
-  const initialCategory: TemplateCategory = categoryParam === 'payg' || categoryParam === 'extension' ? categoryParam : 'standard';
+  const initialCategory: TemplateCategory = categoryParam === 'extension' ? categoryParam : 'standard';
   const [activeCategory, setActiveCategory] = useState<TemplateCategory>(initialCategory);
-  const paygEnabled = rentalSettings?.pay_as_you_go_enabled;
   // Agreements v2 (northwind only; fails closed to v1): the templates live on
   // the Agreements tab, so this route sends v2 there. v1 is unchanged.
   const v2Agreements = useV2('agreements');
@@ -420,12 +416,6 @@ export default function AgreementTemplatesPage() {
             <CalendarPlus className="h-3.5 w-3.5" />
             Extension
           </TabsTrigger>
-          {paygEnabled && (
-            <TabsTrigger value="payg" className="flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5" />
-              Pay As You Go
-            </TabsTrigger>
-          )}
         </TabsList>
         <TabsContent value="standard" className="mt-4">
           <TemplateCategorySection category="standard" />
@@ -433,11 +423,6 @@ export default function AgreementTemplatesPage() {
         <TabsContent value="extension" className="mt-4">
           <TemplateCategorySection category="extension" />
         </TabsContent>
-        {paygEnabled && (
-          <TabsContent value="payg" className="mt-4">
-            <TemplateCategorySection category="payg" />
-          </TabsContent>
-        )}
       </Tabs>
     </div>
   );

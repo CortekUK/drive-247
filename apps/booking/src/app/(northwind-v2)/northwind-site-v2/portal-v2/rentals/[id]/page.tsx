@@ -95,8 +95,8 @@ function useAfterRentalCharges(rentalId: string) {
 /**
  * feat-024 04.5 (QA R13): everything this rental has been charged, in cents,
  * from its ledger. The bar reads "paid of" this, so it agrees with the owed
- * line above (charged − paid = owed). A pay-as-you-go rental used to show one
- * day's rate as its total ("$406.80 paid of $45.00").
+ * line above (charged − paid = owed). A rental billed day by day used to show
+ * one day's rate as its total ("$406.80 paid of $45.00").
  */
 function useRentalChargedCents(rentalId: string) {
   return useQuery({
@@ -558,7 +558,7 @@ function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetai
   const { formatCurrency } = useTenantBranding();
   const { data: after = [] } = useAfterRentalCharges(rental.id);
   const afterTotal = Math.round(after.reduce((s, c) => s + c.amount, 0) * 100) / 100;
-  // feat-024 (QA R13): with no itemised invoice (pay-as-you-go), show what the
+  // feat-024 (QA R13): with no itemised invoice, show what the
   // ledger has charged so far, so this card and the Payment bar agree.
   const { data: charged } = useRentalChargedCents(rental.id);
   if (!rental.breakdown.fromInvoice && charged && charged.total > 0) {

@@ -1461,42 +1461,6 @@ export const NOTIFICATION_CATALOG: NotificationItem[] = [
     ],
   },
   {
-    key: "payg_reminder_customer",
-    category: "payments",
-    direction: "team_to_customer",
-    name: "Pay-as-you-go balance reminder",
-    tooltip: "Reminds a pay-as-you-go customer what they owe so far, with a link to pay.",
-    when: "When a pay-as-you-go rental has an unpaid balance, on your reminder schedule.",
-    side: "automatic",
-    recipient: "The customer",
-    variables: unique(CUSTOMER_VARS, BOOKING_VARS, ["outstanding_amount", "invoice_ref", "days_active", "payment_url"]),
-    link: "/portal/payments",
-    channels: {
-      email: spec(
-        "sends",
-        customerEmail(
-          "Payment reminder: {{outstanding_amount}} owed on {{rental_number}}",
-          p("Your pay-as-you-go rental of the {{vehicle_make}} {{vehicle_model}} has been running for {{days_active}} days, and <strong>{{outstanding_amount}}</strong> is unpaid."),
-          ul("Booking: {{rental_number}}", "Latest invoice: {{invoice_ref}}", "Amount owed: {{outstanding_amount}}"),
-          button("payment_url", "Pay {{outstanding_amount}}"),
-          p("Charges add up each day you have the car, so paying now keeps the balance small."),
-          p("Already paid? Thank you, you can ignore this email."),
-        ),
-        "Only while automatic pay-as-you-go reminders are switched on.",
-      ),
-      push: pushSpec(push("Balance due: {{outstanding_amount}}", "Your pay-as-you-go rental {{rental_number}} has an unpaid balance. Tap to pay."), "customer"),
-      in_app: spec(
-        "not_sent",
-        inApp("Balance due", "Your pay-as-you-go rental {{rental_number}} has {{outstanding_amount}} unpaid."),
-        IN_APP_CUSTOMER_NOTE,
-      ),
-    },
-    evidence: [
-      "trigger: supabase/migrations/20260415120000_fix_payg_audit_issues.sql:71 (cron) → supabase/functions/send-payg-reminders/index.ts",
-      "email sender: supabase/functions/send-payg-reminders/index.ts:680",
-    ],
-  },
-  {
     key: "deposit_hold_problem_team",
     category: "payments",
     direction: "customer_to_team",

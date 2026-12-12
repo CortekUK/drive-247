@@ -7,7 +7,7 @@
  * hardcoded example of a $200-a-week car. It explains a proposal; nothing about
  * how rentals really work has changed.
  *
- * The argument: extensions, auto extension and pay as you go are
+ * The argument: extensions, auto extension and daily billing are
  * not three models. They are one list of payments, filled in differently.
  */
 
@@ -188,7 +188,7 @@ function Choice<T extends string>({
 
 /* ── diagram 1: three systems become one ─────────────────────────────────── */
 
-const THREE = ["Extensions", "Auto extension", "Pay as you go"];
+const THREE = ["Extensions", "Auto extension", "Daily billing"];
 
 function Today() {
   return (
@@ -255,7 +255,7 @@ const MODELS: { name: string; note: string; blocks: Block[]; timing?: Timing; op
     open: true,
   },
   {
-    name: "Pay as you go",
+    name: "Daily billing",
     note: `About $${DAY} a day, charged after each day is used.`,
     blocks: daily(),
     timing: "after",
@@ -308,7 +308,7 @@ function matchFor(ends: Ends, pays: Pays, when: Timing): string {
     if (pays === "once" || pays === "month") return when === "before" ? "Simple rental" : "A new option: pay at the end";
     return when === "before" ? "A new option: split, paid in parts" : "A new option: split, paid after each part";
   }
-  if (pays === "day") return when === "after" ? "Pay as you go" : "A new option: rolling, paid daily in advance";
+  if (pays === "day") return when === "after" ? "Daily billing" : "A new option: rolling, paid daily in advance";
   return when === "before" ? "Auto extension" : "A new option: rolling, paid after each period";
 }
 

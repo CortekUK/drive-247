@@ -447,7 +447,7 @@ Deno.serve(async (req) => {
       .select(`
         id, tenant_id, customer_id, vehicle_id, rental_number, status,
         start_date, end_date, pickup_time, return_time,
-        is_gig_driver, is_pay_as_you_go,
+        is_gig_driver,
         pickup_location, pickup_location_id, delivery_address,
         customers!rentals_customer_id_fkey (
           id, name, email, phone, date_of_birth, license_number, license_state,
@@ -601,11 +601,11 @@ Deno.serve(async (req) => {
     if (!vehicle) {
       return await fail('failed', 'INSHUR_NO_VEHICLE', 'This rental has no vehicle attached. INSHUR identifies vehicles by VIN.', 422);
     }
-    if (rental.is_pay_as_you_go || !rental.end_date) {
+    if (!rental.end_date) {
       return await fail(
         'failed',
         'INSHUR_OPEN_ENDED_UNSUPPORTED',
-        'This rental has no end date. Every INSHUR rental period needs an exact start and end time, so open-ended and pay-as-you-go rentals have to be insured another way.',
+        'This rental has no end date. Every INSHUR rental period needs an exact start and end time, so open-ended rentals have to be insured another way.',
         422
       );
     }

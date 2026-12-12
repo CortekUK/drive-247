@@ -33,7 +33,7 @@ const OUT_NOW_STATUSES = new Set(["Active", "Started"]);
  *
  * Blocks when EITHER:
  *  - the rental overlaps the window: start_date <= reqEnd AND
- *    (end_date IS NULL OR end_date >= reqStart)  — NULL end = open-ended/PAYG; OR
+ *    (end_date IS NULL OR end_date >= reqStart)  — NULL end = open-ended; OR
  *  - the rental is Active but its end_date is already in the past — the car is
  *    physically still out (stale/overdue), so it must not appear bookable.
  */

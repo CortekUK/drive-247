@@ -101,18 +101,6 @@ const DEFAULT_CHECKLIST_ITEMS: ChecklistItem[] = [
   },
   {
     id: null,
-    item_key: 'payg',
-    title: 'Pay as you go',
-    description:
-      'Rentals charged day by day with no return date — how the daily charges build up, how the customer pays them, and the limits that catch people out.',
-    video_url: '',
-    video_length: '',
-    guide_url: '/settings?tab=payg',
-    sort_order: 30,
-    is_published: true,
-  },
-  {
-    id: null,
     item_key: 'bonzah',
     title: 'Bonzah insurance',
     description:
@@ -147,7 +135,7 @@ const LINK_PROBE_ORIGIN = 'https://portal.invalid';
  * A hand-kept mirror of `safeChecklistLink` in apps/portal/src/lib/setup-checklist.ts
  * (the apps share no code). The portal's reader drops any link that fails that
  * rule, and drops the whole row when none of its links survive — so a link
- * that only looks filled in here, like `docs.drive-247.com/payg` with no
+ * that only looks filled in here, like `docs.drive-247.com/insurance` with no
  * scheme, would save with a success message and then quietly vanish from every
  * operator's dashboard. Keep the two in step.
  *
@@ -191,7 +179,7 @@ function hasVideo(row: ChecklistItem): boolean {
 }
 
 const UNUSABLE_LINK_HELP =
-  'Use a full link starting with https:// (or http://), or a portal path starting with a single /, such as /settings?tab=payg.';
+  'Use a full link starting with https:// (or http://), or a portal path starting with a single /, such as /settings?tab=insurance.';
 
 /**
  * The longest length accepted: four hours. The same ceiling is the CHECK in

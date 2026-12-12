@@ -40,8 +40,6 @@ export interface CoverageGapPolicy {
 export interface CoverageGapRental {
   end_date: string | null;
   status: string | null;
-  /** PAYG rentals are open-ended and are deliberately excluded — see below. */
-  is_pay_as_you_go?: boolean | null;
 }
 
 export interface CoverageGap {
@@ -98,10 +96,6 @@ export function resolveCoverageGap(
   clock?: { today: string; tomorrow: string }
 ): CoverageGap | null {
   if (!rental) return null;
-
-  // An open-ended PAYG rental has no end date to measure a gap against, and
-  // Bonzah is not sold for them at all.
-  if (rental.is_pay_as_you_go) return null;
 
   // A rental that never started or is already finished cannot be extended, and
   // a closed one's gap is history the operator can no longer act on.

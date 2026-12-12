@@ -6,7 +6,7 @@
  * ⚠️ CHECKED AGAINST THE CODE ON 2026-09-16. Every point below was traced to
  * the portal, booking app and edge-function source as they stood that day
  * (repo code only, no production access). These features move: when
- * auto-extension, pay-as-you-go or Bonzah change — a default, a
+ * auto-extension or Bonzah change — a default, a
  * cron, a gate in the create form, a Settings label — RE-CHECK THE MATCHING
  * GUIDE BEFORE SHIPPING THE CHANGE, and move `CHECKLIST_GUIDES_CHECKED_ON`
  * forward. A guide that describes last quarter's behaviour is worse than none:
@@ -58,7 +58,7 @@ export const SETUP_CHECKLIST_GUIDES: readonly ChecklistGuide[] = [
         heading: 'What it is and when to use it',
         points: [
           'A rental that renews every week or month, with the customer paying before each new period begins.',
-          'Suits drivers with no set return date. It is the opposite of pay as you go, which bills afterwards.',
+          'Suits drivers with no set return date.',
           'Turn it on in Settings, Pricing and payments, Auto-extension. It can only be chosen when a rental is created.',
           'Set the end date one period out. The cycle is read from those dates, so by default a 28-day month renews weekly.',
         ],
@@ -79,48 +79,6 @@ export const SETUP_CHECKLIST_GUIDES: readonly ChecklistGuide[] = [
           'By default, renewals pause when a link is still unpaid 48 hours after the latest email, or a card fails 3 times.',
           'Paying the outstanding link resumes renewals. Resuming by hand leaves it unpaid, so the rental can pause again.',
           'Auto-extension rentals never get a deposit card hold. A deposit you charge as a payment is still billed.',
-        ],
-      },
-    ],
-  },
-  {
-    key: 'payg',
-    title: 'Pay as you go',
-    pages: [
-      {
-        heading: 'What it is and when to use it',
-        points: [
-          'The customer pays for each day they keep the car, instead of paying for the whole rental upfront.',
-          'Suits open-ended rentals. There is no return date, so a pay-as-you-go rental cannot be extended.',
-          'You set a weekly or monthly rate, and the daily charge is that rate divided by 7 or by 30.',
-          'Turn it on in Settings, Pricing and payments, Pay as you go, then choose it when creating a rental.',
-        ],
-      },
-      {
-        heading: 'How daily charges build up',
-        points: [
-          "Every 24 hours, one day's rent plus tax and service fee is added to what the customer owes.",
-          'Days count from the start time you enter, never from before the rental was created.',
-          'Charges only post while the rental is Active. If it becomes Active late, the days since the start are caught up.',
-          'Weekend and holiday surcharges are not added to pay-as-you-go daily charges.',
-        ],
-      },
-      {
-        heading: 'How the customer pays',
-        points: [
-          'Nothing is taken from a card automatically. The customer pays by link, or you record the payment yourself.',
-          'Reminder emails carry a link for the full balance and repeat every 4 days by default while money is owed.',
-          "Each new reminder cancels the previous reminder's link, unless the customer is part-way through paying it.",
-          'Customers can also see their charges and pay from their online account.',
-        ],
-      },
-      {
-        heading: 'Limits that cause questions',
-        points: [
-          'Bonzah cover is not offered when creating a pay-as-you-go rental.',
-          'Charges stop after 90 days by default, and a critical alert asks you to close the rental.',
-          'Closing the rental stops daily charges and automatic reminders, even if money is still owed.',
-          'Turning off reminder emails in Settings stops the automatic ones on every pay-as-you-go rental.',
         ],
       },
     ],
@@ -152,7 +110,7 @@ export const SETUP_CHECKLIST_GUIDES: readonly ChecklistGuide[] = [
         points: [
           'Extensions need their own cover, bought in the extend dialog before the day the current cover ends, Pacific time.',
           "Bonzah's terms say a lapse cannot be filled afterwards, so cover has to run without a break.",
-          "Auto-extension renewals never add cover on their own, so it ends after the first period. Pay as you go can't have cover.",
+          "Auto-extension renewals never add cover on their own, so it ends after the first period.",
           'No single policy can be cancelled. Cancelling the whole rental asks Bonzah to cancel its policies, and Bonzah can refuse.',
         ],
       },

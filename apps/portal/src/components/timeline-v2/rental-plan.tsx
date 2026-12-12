@@ -53,7 +53,7 @@ export function RentalPaymentPlan({ detail, rentalId }: { detail?: RentalDetailV
   const id = detail?.rental.id ?? rentalId ?? "";
   const query = useTimelineData({ kind: "rental", id }, detail?.rental.start_date ?? today, detail?.rental.end_date || today, !permissionsLoading && canView("rentals"));
   const booking = query.data?.bookings[0];
-  const unsupported = detail ? !detail.rental.end_date || detail.rental.is_pay_as_you_go === true || detail.rental.auto_extend_enabled === true : !!booking && (!booking.end || booking.isPayAsYouGo === true || booking.autoExtendEnabled === true);
+  const unsupported = detail ? !detail.rental.end_date || detail.rental.auto_extend_enabled === true : !!booking && (!booking.end || booking.autoExtendEnabled === true);
   // Mount the plan only after its source is known, so the initial window is the real start date.
   if (query.isLoading || permissionsLoading || tenantLoading) return <RentalPeriodLoading />;
   return <RentalPlanView key={id} data={canView("rentals") ? query.data ?? EMPTY_TIMELINE : EMPTY_TIMELINE} today={today} currency={tenant?.currency_code || "USD"} timezone={tenant?.timezone} canPreview={canEdit("rentals") && canView("rentals")} unsupported={unsupported} error={query.error ? "The rental periods could not be loaded." : !canView("rentals") ? "Your role does not have access to rental timelines." : null} onRetry={canView("rentals") ? () => { void query.refetch(); } : undefined} />;

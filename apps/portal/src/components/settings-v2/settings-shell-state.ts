@@ -42,7 +42,6 @@ export const SETTINGS_TAB_LABELS: Record<string, string> = {
   subscription: "Subscription",
   promos: "Promo codes",
   extras: "Extras",
-  payg: "Pay as you go",
   "auto-extend": "Auto-extension",
 };
 
@@ -56,7 +55,7 @@ export const SETTINGS_TAB_LABELS: Record<string, string> = {
  * not list it and a `?tab=` link to one lands on the index with "isn't part of
  * your workspace". Hiding a page again is adding its tab here.
  *
- * NOTHING IS HIDDEN NOW. Promo codes, Extras, Pay as you go and
+ * NOTHING IS HIDDEN NOW. Promo codes, Extras and
  * Auto-extension were hidden from Sep 17 2026 and are back on the index (Sep
  * 19 2026). The set and the notice path stay so the next page can be hidden
  * with one line.
@@ -386,7 +385,6 @@ export const V2_PAGES_READING_ORG_SETTINGS: ReadonlySet<string> = new Set(["remi
  * reads of their own.
  */
 export const V2_PAGES_READING_RENTAL_SETTINGS: ReadonlySet<string> = new Set([
-  "payg",
   "auto-extend",
   "templates",
 ]);
@@ -408,7 +406,7 @@ export type SettingsPageDataState =
  *  - org settings: the placeholder carries `org_id: 'placeholder'`; a failed
  *    read leaves `settings` undefined.
  *  - rental settings: only a row that came back from the database carries
- *    `_paygMigrationReady` (the hook adds it to real rows, never to defaults).
+ *    `_loadedFromDatabase` (the hook adds it to real rows, never to defaults).
  *
  * A stale real row with a later refetch error counts as ready: the data shown
  * is still the tenant's own.
@@ -432,7 +430,7 @@ export function resolveSettingsPageData({
 
   if (V2_PAGES_READING_RENTAL_SETTINGS.has(page)) {
     const s = rental.settings;
-    const real = !!s && typeof s === "object" && "_paygMigrationReady" in (s as object);
+    const real = !!s && typeof s === "object" && "_loadedFromDatabase" in (s as object);
     if (!real) return rental.error ? { kind: "error", source: "rental", error: rental.error } : { kind: "loading" };
   }
 

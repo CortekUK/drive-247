@@ -7,7 +7,7 @@
  *
  * States v1 lacked: a failed read or a failed first-time setup shows a retry
  * (v1 logged it and showed a "Not configured" card); `?category=` is checked
- * (v1 showed an empty body for `payg` while Pay As You Go was off, or `foo`);
+ * (v1 showed an empty body for `foo`);
  * `?type=` is checked (v1 saved an unknown type as custom); viewers can read
  * but not switch, reset, clear or save the contract customers sign; and the
  * editor never seeds default wording from a read that failed.
@@ -16,7 +16,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarPlus, Check, ChevronDown, Clock, Eye, FilePlus, FileText, Loader2, Lock, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { CalendarPlus, Check, ChevronDown, Eye, FilePlus, FileText, Loader2, Lock, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui-v2/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui-v2/radio-group";
@@ -37,7 +37,6 @@ import { UnsavedChangesDialog } from "@/components/shared/unsaved-changes-dialog
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuditLogOnOpen } from "@/hooks/use-audit-log-on-open";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
-import { useRentalSettings } from "@/hooks/use-rental-settings";
 import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import {
   CUSTOM_TEMPLATE_NAME,
@@ -58,7 +57,6 @@ import {
   SettingsLoadError,
   SettingsReadOnlyNotice,
   SettingsSaveState,
-  SettingsSectionSkeleton,
   useSettingsSaveStatus,
 } from "./section-states";
 import {
@@ -94,7 +92,6 @@ function formatUpdated(value: string | null | undefined) {
 const CATEGORY_ICON: Record<TemplateCategory, LucideIcon> = {
   standard: FileText,
   extension: CalendarPlus,
-  payg: Clock,
 };
 
 function Snippet({ html, updatedAt }: { html: string | null | undefined; updatedAt?: string | null }) {
@@ -353,19 +350,14 @@ function AgreementCategorySectionV2({ category, canEdit }: { category: TemplateC
 
 export function AgreementTemplatesPageV2() {
   const searchParams = useSearchParams();
-  const { settings: rentalSettings, isLoading: rentalLoading } = useRentalSettings();
-  const { canEditSettings, canViewSettings } = useManagerPermissions();
+  const { canEditSettings } = useManagerPermissions();
   const canEdit = canEditSettings("templates");
-  // Only offered to someone who may open the Pay as you go page.
-  const canOpenPayg = canViewSettings("payg");
-  const paygEnabled = rentalSettings?.pay_as_you_go_enabled === true;
   const param = searchParams.get("category");
-  const resolved = resolveAgreementCategory(param, paygEnabled);
+  const resolved = resolveAgreementCategory(param);
   const [picked, setPicked] = useState<TemplateCategory | null>(null);
 
-  const categories: TemplateCategory[] = ["standard", "extension", ...(paygEnabled ? (["payg"] as const) : [])];
+  const categories: TemplateCategory[] = ["standard", "extension"];
   const active: TemplateCategory = picked && categories.includes(picked) ? picked : resolved.category;
-  const waitingForPayg = rentalLoading && param === "payg";
 
   return (
     <TooltipProvider>
@@ -382,15 +374,6 @@ export function AgreementTemplatesPageV2() {
           {!canEdit && <SettingsReadOnlyNotice />}
         </div>
 
-        {!picked && !waitingForPayg && resolved.notice === "payg-off" && (
-          // The way to turn it on: the Pay as you go settings page (a link,
-          // so it works for a viewer too; that page is read-only for them).
-          <SettingsDependencyNotice
-            title="Pay As You Go is off"
-            body="Its agreement is only used once Pay As You Go is on. Showing the standard agreement instead."
-            action={canOpenPayg ? { label: "Open Pay As You Go", href: "/settings?tab=payg" } : undefined}
-          />
-        )}
         {!picked && resolved.notice === "unknown" && (
           <SettingsDependencyNotice title="That agreement type doesn't exist" body="Showing the standard agreement instead." />
         )}
@@ -418,11 +401,7 @@ export function AgreementTemplatesPageV2() {
           })}
         </div>
 
-        {waitingForPayg ? (
-          <SettingsSectionSkeleton variant="stack" rows={2} label="Loading agreements" />
-        ) : (
-          <AgreementCategorySectionV2 key={active} category={active} canEdit={canEdit} />
-        )}
+        <AgreementCategorySectionV2 key={active} category={active} canEdit={canEdit} />
       </div>
     </TooltipProvider>
   );

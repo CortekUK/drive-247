@@ -154,7 +154,6 @@ export default function CreateTenantDialog({ open, onOpenChange, onCreated }: Cr
             ? {
                 deposit_charge_enabled: true,
                 auto_extend_enabled: false,
-                payg_auto_reminders_enabled: false,
               }
             : {}),
         }])

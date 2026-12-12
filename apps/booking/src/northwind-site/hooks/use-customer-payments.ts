@@ -26,9 +26,7 @@
  *                     platform's own live balance; it is what the allocation
  *                     trigger and the Stripe webhooks settle against, and it is
  *                     per-charge, so it is immune to the "which invoice does
- *                     this payment belong to" question below. PAYG daily
- *                     accruals also land here, so a pay-as-you-go rental's
- *                     running balance is included without a second engine.
+ *                     this payment belong to" question below.
  *   invoices        → THE DOCUMENTS. What was billed, itemised. An invoice
  *                     status is a snapshot the operator writes; it is not the
  *                     balance and is not treated as one.
@@ -370,7 +368,7 @@ function isCaptured(capture: string | null): boolean {
  * as one is a real misstatement about the customer's bank balance. EVERY
  * payment-taking path pre-inserts its row with that value as a placeholder
  * before the money moves — `create-checkout-session`, `create-extension-
- * checkout`, the PAYG and auto-extend reminders, and `create-booking-payment-
+ * checkout`, the auto-extend reminders, and `create-booking-payment-
  * intent`, which is the one this portal's own Pay button uses. So a payment the
  * customer has merely STARTED renders as "Reserved on your card, not charged"
  * for the seconds before the webhook lands, and a pay-link they never opened

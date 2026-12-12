@@ -117,7 +117,7 @@ export function OccurrenceConfigDialog({
         .select("template_name, template_content")
         .eq("tenant_id", tenant!.id)
         .eq("is_active", true)
-        .in("template_category", ["standard", "payg", "extension"])
+        .in("template_category", ["standard", "extension"])
         .order("updated_at", { ascending: false })
         .limit(1)
         .maybeSingle();

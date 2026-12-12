@@ -40,7 +40,7 @@
 // re-reads the PaymentIntent from Stripe; the browser's word is never taken.
 //
 // ── LOAD-BEARING DETAILS (from the original) ───────────────────────────────
-// 1. The card is saved (setup_future_usage 'off_session') — deposit holds, PAYG and
+// 1. The card is saved (setup_future_usage 'off_session') — deposit holds and
 //    auto-extension charge it later. With Klarna on, each method is saved by
 //    itself instead, because saving the whole payment hides Klarna's plans:
 //    _shared/klarna.ts decides, for this function and for the browser's form.
@@ -186,7 +186,6 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
     targetCategories,
     extensionId,
     source,
-    paygAccrualId,
     placeDepositHoldAfter,
   } = body
 
@@ -252,7 +251,7 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
       tenantId: tenant.id,
       rentalId,
       amount: amountDue,
-      notForFullPayment: !!extensionId || !!paygAccrualId,
+      notForFullPayment: !!extensionId,
     }),
   )
 
@@ -269,7 +268,7 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
   // tenant takes deposits as a HOLD (QA R9.1). The server decides: the booking
   // page shows "held on your card" from the same settings but never sent
   // `placeDepositHoldAfter`, so no hold was ever placed.
-  const isNewBooking = !extensionId && !paygAccrualId && source !== 'portal' && source !== 'customer_portal'
+  const isNewBooking = !extensionId && source !== 'portal' && source !== 'customer_portal'
   const holdDeposit = (!!placeDepositHoldAfter || isNewBooking) && !!tenant.security_deposit_enabled
     && tenant.deposit_charge_enabled !== true && depositHoldAmount > 0
   const shouldShowDepositNotice = holdDeposit
@@ -332,7 +331,6 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
   if (source) metadata.source = String(source)
   if (targets) metadata.target_categories = JSON.stringify(targets)
   if (extensionId) metadata.extension_id = String(extensionId)
-  if (paygAccrualId) metadata.payg_accrual_id = String(paygAccrualId)
   if (holdDeposit) metadata.place_deposit_hold = 'true'
   metadata.method_rules = rules.id
 

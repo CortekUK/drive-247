@@ -65,8 +65,8 @@ type VehiclePhotoRow = Database['public']['Tables']['vehicle_photos']['Row'];
  * ENTIRE row for one unknown name, so a single typo does not blank one field,
  * it empties the whole bookings page.
  *
- * Deliberately absent: every `deposit_hold_*`, `auto_extend_*` and `payg_*`
- * column, `creation_context` (it carries the operator's Stripe/BoldSign
+ * Deliberately absent: every `deposit_hold_*` and `auto_extend_*` column,
+ * `creation_context` (it carries the operator's Stripe/BoldSign
  * readiness reasons — internal diagnostics, not customer copy),
  * `health_severity`, and `platform_account`. None of them has a customer-facing
  * meaning and several would leak how the operator's account is configured.

@@ -10,7 +10,7 @@
 //
 // This function scans recent Pending Stripe-attached payments, retrieves each
 // session from Stripe, and commits anything that paid. Triggers do the rest
-// (auto_fifo_on_payment_completed -> ledger drain -> auto_settle_payg_on_ledger_drain).
+// (auto_fifo_on_payment_completed -> ledger drain).
 // Designed to run every minute via pg_cron.
 //
 // SECOND PASS (added 2026-06-03): heal CAPTURED payments that committed but
@@ -114,7 +114,6 @@ Deno.serve(async (req) => {
 
         // Mark Completed. The auto_fifo_on_payment_completed trigger fires on this
         // status transition and runs payment_apply_fifo_v2, which drains the ledger.
-        // auto_settle_payg_on_ledger_drain then flips the matching PAYG accrual to paid.
         await supabase.from('payments').update({
           status: 'Completed',
           capture_status: 'captured',

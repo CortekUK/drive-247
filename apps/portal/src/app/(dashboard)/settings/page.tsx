@@ -99,7 +99,7 @@ import { AgreementTemplateStatusV2, EmailTemplatesStatusV2 } from '@/components/
 import { MonthlyRateSectionV2, PricingRulesV2 } from '@/components/settings-v2/pricing-rules-v2';
 import { DepositSettingsV2, FeesSettingsV2 } from '@/components/settings-v2/fees-deposit-v2';
 import { useSettingsReadState, type RegisterSectionSave } from '@/components/settings-v2/pricing-money-parts';
-import { AutoExtendSettingsV2, PayAsYouGoSettingsV2 } from '@/components/settings-v2/payment-modes-v2';
+import { AutoExtendSettingsV2 } from '@/components/settings-v2/payment-modes-v2';
 import dynamic from 'next/dynamic';
 import { PromoCodesSectionV2 } from '@/components/settings-v2/promo-codes-section-v2';
 import { NewPromoCodeDialog } from '@/components/settings-v2/new-promo-code-dialog';
@@ -235,8 +235,8 @@ const MovedToWebsite = ({
  * Tabs an Integrations card owns are absent on purpose — the effect that sends
  * them to /integrations still runs — and `insurance` is here only because the
  * Bonzah card deep-links to its application wizard. Promo codes and Extras
- * sit under Pricing on the index, and Pay as you go and
- * Auto-extension under Payment plans (they were hidden for a while through
+ * sit under Pricing on the index, and Auto-extension under
+ * Payment plans (they were hidden for a while through
  * V2_HIDDEN_SETTINGS_PAGES, which is empty now).
  */
 const V2_SETTINGS_PAGES: Record<string, { section: string; title: string; description: string; permTab: string }> = {
@@ -255,7 +255,6 @@ const V2_SETTINGS_PAGES: Record<string, { section: string; title: string; descri
   pricing: { section: 'Pricing', title: 'Weekend and holiday pricing', description: 'Charge more for the weekend days and holidays a rental includes.', permTab: 'pricing' },
   promos: { section: 'Pricing', title: 'Promo codes', description: 'Codes customers type at checkout, or discounts that apply by themselves on long rentals.', permTab: 'promos' },
   extras: { section: 'Pricing', title: 'Extras', description: 'Add-ons customers can buy with a rental, such as a child seat or GPS.', permTab: 'extras' },
-  payg: { section: 'Payment plans', title: 'Pay as you go', description: 'Bill long rentals day by day instead of all upfront.', permTab: 'payg' },
   'auto-extend': { section: 'Payment plans', title: 'Auto-extension', description: 'Rentals that renew each week or month and are billed in advance.', permTab: 'auto-extend' },
   notifications: { section: 'Notifications', title: 'Notifications', description: 'Every email, push and in-app message: when it is sent, what it says and who gets it.', permTab: 'notifications' },
   reminders: { section: 'Notifications', title: 'Team emails', description: 'Which emails your team receives.', permTab: 'reminders' },
@@ -276,7 +275,7 @@ const V2_SETTINGS_PAGES: Record<string, { section: string; title: string; descri
  * stay usable. Booking site and Optional modules disable each switch for a
  * viewer and keep Try again live. Weekend and holiday pricing does the same per
  * section (pricing-rules-v2), with Try again outside each fieldset.
- * Pay as you go and Auto-extension disable their own switches
+ * Auto-extension disables its own switch
  * (payment-modes-v2); Promo codes and Extras render no
  * write control at all for a viewer. Inside the fieldset a viewer could not
  * retry a failed read, copy a promo code or press
@@ -284,7 +283,7 @@ const V2_SETTINGS_PAGES: Record<string, { section: string; title: string; descri
  * Send test, so a viewer can still open every notification and switch the
  * previews between Desktop / Phone and iPhone / Android.
  */
-const V2_PAGES_GATING_OWN_CONTROLS = new Set(['reminders', 'push', 'general', 'duration', 'lockbox', 'tax-and-deposit', 'booking-site', 'modules', 'locations', 'templates', 'pricing', 'payg', 'auto-extend', 'promos', 'extras', 'notifications', 'install']);
+const V2_PAGES_GATING_OWN_CONTROLS = new Set(['reminders', 'push', 'general', 'duration', 'lockbox', 'tax-and-deposit', 'booking-site', 'modules', 'locations', 'templates', 'pricing', 'auto-extend', 'promos', 'extras', 'notifications', 'install']);
 
 /**
  * v2 pages whose forms save through ONE sticky bar at the end of the page
@@ -293,8 +292,8 @@ const V2_PAGES_GATING_OWN_CONTROLS = new Set(['reminders', 'push', 'general', 'd
  * SettingsPageSaveProvider no panel shows a Save of its own. Holiday pricing
  * and reminder rules stay per item (dialogs and cards), as do Locations'
  * delivery and collection locations (Locations registers the rest under
- * "locations"). Pay as you go and Auto-extension are forms too
- * and save here ("payg", "auto-extend"). Booking rules, Lockbox,
+ * "locations"). Auto-extension is a form too
+ * and saves here ("auto-extend"). Booking rules, Lockbox,
  * Tax and deposit and Booking site (its header and footer colours) left General
  * with their saves and keep a bar of their own; Tax and deposit saves its two
  * sections under "fees" and "preauth". General keeps the monthly rate it
@@ -304,7 +303,7 @@ const V2_PAGES_GATING_OWN_CONTROLS = new Set(['reminders', 'push', 'general', 'd
  * Optional modules' switches save as they flip. Notifications saves its drafts
  * ("notifications") and the email sender ("email-sender") here.
  */
-const V2_PAGES_WITH_SAVE_BAR = new Set(['general', 'duration', 'lockbox', 'tax-and-deposit', 'templates', 'pricing', 'locations', 'payg', 'auto-extend', 'notifications']);
+const V2_PAGES_WITH_SAVE_BAR = new Set(['general', 'duration', 'lockbox', 'tax-and-deposit', 'templates', 'pricing', 'locations', 'auto-extend', 'notifications']);
 
 /**
  * v2 pages whose rows put their control at the END of the row (team lead
@@ -313,7 +312,7 @@ const V2_PAGES_WITH_SAVE_BAR = new Set(['general', 'duration', 'lockbox', 'tax-a
  * two template links sit where the return reminder above them does.
  *
  * Only rows declared HERE need listing. A v2 section that owns its own
- * `SettingsRowAlignProvider` (locations, pricing rules, pay as you go,
+ * `SettingsRowAlignProvider` (locations, pricing rules,
  * auto-extension, tax and deposit, the business-rules panels) reads the same
  * on any page, listed or not.
  */
@@ -513,7 +512,7 @@ const Settings = () => {
   const allSettingsTabs = [
     'general', 'locations', 'branding',
     'requirements', 'duration', 'lockbox',
-    'pricing', 'fees', 'preauth', 'payg', 'auto-extend', 'promos', 'extras', 'payments', 'accounting',
+    'pricing', 'fees', 'preauth', 'auto-extend', 'promos', 'extras', 'payments', 'accounting',
     'reminders', 'push', 'templates',
     'messaging', 'insurance', 'inshur', 'esign', 'tesla', 'blacklist',
     'subscription',
@@ -1061,14 +1060,6 @@ const Settings = () => {
     buffer_time_minutes: number;
     return_reminder_enabled: boolean;
     return_reminder_hours: number;
-    pay_as_you_go_enabled: boolean;
-    payg_auto_reminders_enabled: boolean;
-    payg_reminder_interval_days: number;
-    payg_grace_period_days: number;
-    payg_max_reminders: number;
-    payg_preauth_days: number;
-    payg_max_duration_days: number;
-    payg_upfront_required: boolean;
     auto_extend_enabled: boolean;
     auto_extend_default_charge_mode: 'auto_charge' | 'pay_link';
     auto_extend_default_lead_hours: number;
@@ -1108,15 +1099,6 @@ const Settings = () => {
     // Return reminder
     return_reminder_enabled: false,
     return_reminder_hours: 24,
-    // Pay As You Go
-    pay_as_you_go_enabled: false,
-    payg_auto_reminders_enabled: true,
-    payg_reminder_interval_days: 4,
-    payg_grace_period_days: 2,
-    payg_max_reminders: 10,
-    payg_preauth_days: 2,
-    payg_max_duration_days: 90,
-    payg_upfront_required: false,
     // Auto-extension
     auto_extend_enabled: false,
     auto_extend_default_charge_mode: 'pay_link',
@@ -1178,15 +1160,6 @@ const Settings = () => {
         // Return reminder
         return_reminder_enabled: (rentalSettings as any).return_reminder_enabled ?? false,
         return_reminder_hours: (rentalSettings as any).return_reminder_hours ?? 24,
-        // Pay As You Go
-        pay_as_you_go_enabled: rentalSettings.pay_as_you_go_enabled ?? false,
-        payg_auto_reminders_enabled: (rentalSettings as any).payg_auto_reminders_enabled ?? true,
-        payg_reminder_interval_days: (rentalSettings as any).payg_reminder_interval_days ?? 4,
-        payg_grace_period_days: (rentalSettings as any).payg_grace_period_days ?? 2,
-        payg_max_reminders: (rentalSettings as any).payg_max_reminders ?? 10,
-        payg_preauth_days: (rentalSettings as any).payg_preauth_days ?? 2,
-        payg_max_duration_days: (rentalSettings as any).payg_max_duration_days ?? 90,
-        payg_upfront_required: (rentalSettings as any).payg_upfront_required ?? false,
         auto_extend_enabled: (rentalSettings as any).auto_extend_enabled ?? false,
         auto_extend_default_charge_mode: (rentalSettings as any).auto_extend_default_charge_mode ?? 'pay_link',
         auto_extend_default_lead_hours: (rentalSettings as any).auto_extend_default_lead_hours ?? 0,
@@ -2733,7 +2706,7 @@ const Settings = () => {
                       }}
                     />
                     <p className="text-xs text-muted-foreground">
-                      Auto duration discounts apply to fixed rentals paid in full only — never to pay-as-you-go or auto-extension bookings.
+                      Auto duration discounts apply to fixed rentals paid in full only — never to auto-extension bookings.
                     </p>
                   </div>
 
@@ -3538,9 +3511,6 @@ const Settings = () => {
 
         // Forms: each registers its save and discard with the page, whose one
         // save bar (V2_PAGES_WITH_SAVE_BAR) and leave dialog save them.
-        case 'payg':
-          return <PayAsYouGoSettingsV2 canEdit={canEditPage} registerSave={registerV2SectionSave} />;
-
         case 'auto-extend':
           return <AutoExtendSettingsV2 canEdit={canEditPage} registerSave={registerV2SectionSave} />;
 
@@ -3878,7 +3848,6 @@ const Settings = () => {
                 { value: 'pricing', icon: TrendingUp, label: 'Pricing' },
                 { value: 'fees', icon: Receipt, label: 'Fees & Tax' },
                 { value: 'preauth', icon: CreditCard, label: 'Deposit' },
-                { value: 'payg', icon: Clock, label: 'Pay As You Go' },
                 { value: 'auto-extend', icon: RefreshCw, label: 'Auto-Extend' },
                 { value: 'promos', icon: Zap, label: 'Promos' },
                 { value: 'extras', icon: Package, label: 'Extras' },
@@ -6263,142 +6232,6 @@ const Settings = () => {
 
         </TabsContent>
 
-        {/* Pay As You Go Tab */}
-        <TabsContent value="payg" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Clock className="h-5 w-5 text-primary" />
-                Pay As You Go
-              </CardTitle>
-              <CardDescription>
-                Allow customers to pay rental charges incrementally instead of upfront
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-start justify-between gap-3 p-4 border rounded-lg">
-                <div className="space-y-1 min-w-0">
-                  <h4 className="font-medium">Enable Pay As You Go</h4>
-                  <p className="text-sm text-muted-foreground">
-                    Rental amount, tax, and percentage-based service fees are paid incrementally
-                  </p>
-                </div>
-                <Switch
-                  className="shrink-0 mt-0.5"
-                  checked={rentalForm.pay_as_you_go_enabled ?? false}
-                  onCheckedChange={async (checked) => {
-                    setRentalForm(prev => ({ ...prev, pay_as_you_go_enabled: checked }));
-                    try {
-                      await updateRentalSettings({ pay_as_you_go_enabled: checked });
-                    } catch (error) {
-                      console.error('Failed to update PAYG toggle:', error);
-                    }
-                  }}
-                />
-              </div>
-
-              {rentalForm.pay_as_you_go_enabled && (
-                <div className="p-4 border rounded-lg bg-muted/30 space-y-2">
-                  <p className="text-sm font-medium">How it works</p>
-                  <ul className="text-sm text-muted-foreground space-y-1.5 list-disc list-inside">
-                    <li>When creating a rental, admins can choose <strong>Pay As You Go</strong> instead of regular payment</li>
-                    <li>Rental amount, tax, and percentage-based service fees are marked as PAYG charges and accrue daily</li>
-                    <li>Fixed-amount fees, the security deposit, insurance, and delivery charges are handled separately upfront</li>
-                    <li>Charges accrue automatically every 24 hours from the rental start time</li>
-                    <li>Payment reminders are sent automatically on the configured interval if the customer has an outstanding balance</li>
-                    <li>Payments are recorded manually from the rental detail page</li>
-                  </ul>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Upfront Payment toggle — gates key handover until first period (week/month) is paid. */}
-          {rentalForm.pay_as_you_go_enabled && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Clock className="h-5 w-5 text-primary" />
-                  Upfront Payment
-                </CardTitle>
-                <CardDescription>
-                  Collect the first rental period (week or month) before handing over keys. Daily PAYG charges automatically draw down from the upfront payment.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-start justify-between gap-3 p-4 border rounded-lg">
-                  <div className="space-y-1 min-w-0">
-                    <h4 className="font-medium">Require upfront payment</h4>
-                    <p className="text-sm text-muted-foreground">
-                      When on, PAYG rentals must have the first {`{week|month}`} paid before the "Confirm Collection" button unlocks.
-                    </p>
-                  </div>
-                  <Switch
-                    className="shrink-0 mt-0.5"
-                    checked={rentalForm.payg_upfront_required ?? false}
-                    onCheckedChange={async (checked) => {
-                      setRentalForm(prev => ({ ...prev, payg_upfront_required: checked }));
-                      try {
-                        await updateRentalSettings({ payg_upfront_required: checked } as any);
-                      } catch (error: any) {
-                        console.error('Failed to update PAYG upfront toggle:', error);
-                        toast({
-                          title: 'Save failed',
-                          description: error?.message || 'Could not update upfront setting',
-                          variant: 'destructive',
-                        });
-                      }
-                    }}
-                    disabled={isUpdatingRentalSettings}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* PAYG Reminder toggle — everything else is hardcoded (daily cadence, open-ended). */}
-          {rentalForm.pay_as_you_go_enabled && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Clock className="h-5 w-5 text-primary" />
-                  PAYG Reminders
-                </CardTitle>
-                <CardDescription>
-                  Reminders fire once every 24 hours from rental activation while there's an outstanding balance. Manual reminders can always be sent from the PAYG dialog regardless of this setting.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between gap-4 py-2">
-                  <div className="space-y-0.5">
-                    <Label>Send automated reminders</Label>
-                    <p className="text-xs text-muted-foreground">
-                      When on, customers with an outstanding balance get a daily reminder email.
-                    </p>
-                  </div>
-                  <Switch
-                    checked={rentalForm.payg_auto_reminders_enabled}
-                    onCheckedChange={async (checked) => {
-                      setRentalForm(prev => ({ ...prev, payg_auto_reminders_enabled: checked }));
-                      try {
-                        await updateRentalSettings({ payg_auto_reminders_enabled: checked } as any);
-                      } catch (error: any) {
-                        console.error('Failed to update PAYG reminders toggle:', error);
-                        toast({
-                          title: 'Save failed',
-                          description: error?.message || 'Could not update reminders setting',
-                          variant: 'destructive',
-                        });
-                      }
-                    }}
-                    disabled={isUpdatingRentalSettings}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </TabsContent>
-
         {/* Auto-Extend Tab */}
         <TabsContent value="auto-extend" className="space-y-6">
           <Card>
@@ -6443,7 +6276,6 @@ const Settings = () => {
                     <li>Each period the customer is billed <strong>upfront</strong> — either auto-charged on their saved card, or emailed a pay-link</li>
                     <li>On payment the rental's end date rolls forward one period; the car keeps showing as rented</li>
                     <li>It keeps renewing until the rental is returned/closed (or an optional max-period cap is reached)</li>
-                    <li>This is the opposite of Pay As You Go, which bills in arrears after the period is used</li>
                   </ul>
                 </div>
               )}
@@ -6685,7 +6517,7 @@ const Settings = () => {
                         </button>
                       </TooltipTrigger>
                       <TooltipContent className="max-w-xs text-xs leading-relaxed">
-                        Set a number of days to turn this into an automatic duration discount — it applies on its own when a customer&apos;s rental is at least that long (the highest matching tier wins), with no code to type. Applies to fixed rentals paid in full only — never to pay-as-you-go or auto-extension renewals. The Max Users limit still caps total redemptions; once a tier is used up it falls through to the next one down. Leave blank to keep it a normal code customers enter at checkout.
+                        Set a number of days to turn this into an automatic duration discount — it applies on its own when a customer&apos;s rental is at least that long (the highest matching tier wins), with no code to type. Applies to fixed rentals paid in full only — never to auto-extension renewals. The Max Users limit still caps total redemptions; once a tier is used up it falls through to the next one down. Leave blank to keep it a normal code customers enter at checkout.
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
@@ -7214,13 +7046,6 @@ const Settings = () => {
                             buffer_time_minutes: 0,
                             return_reminder_enabled: false,
                             return_reminder_hours: 24,
-                            pay_as_you_go_enabled: false,
-                            payg_auto_reminders_enabled: true,
-                            payg_reminder_interval_days: 4,
-                            payg_grace_period_days: 2,
-                            payg_max_reminders: 10,
-                            payg_preauth_days: 2,
-                            payg_max_duration_days: 90,
                             // Same reasoning as the SEO columns on the Branding
                             // tab: once the blog switch lives in the Website
                             // section, "reset booking settings" must not reach

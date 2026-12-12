@@ -13,8 +13,8 @@
  * Payments in the same table the other tabs use.
  *
  * Gone on purpose: the help card (Ask Trax is in the top bar), the elaborate
- * balance panel, and the pay-as-you-go / auto-extension UI,
- * which will be designed on their own later.
+ * balance panel, and the auto-extension UI, which will be designed on its
+ * own later.
  *
  * ── PAYING ──────────────────────────────────────────────────────────────────
  * The customer pays for every rental, including ones the operator created.

@@ -32,7 +32,7 @@ import "./extend.css";
  *
  * Mirrored (apps/booking/src):
  *   - app/(legacy)/(customer-portal)/portal/bookings/[id]/page.tsx
- *       736-740  canExtend = status 'Active' && !is_extended && !PAYG;
+ *       736-740  canExtend = status 'Active' && !is_extended;
  *                hasExtensionPending = is_extended
  *       808-880  header: ghost icon ArrowLeft, h1 "#{rental_number}" text-2xl
  *                font-bold font-mono, the hover-only Copy button (opacity-0
@@ -76,7 +76,7 @@ import "./extend.css";
  *     extensionServiceFee are 0 and the dialog leaves the "Tax (x%)" and
  *     "Service Fee" rows out, as its `> 0` guards do. Estimated Cost = $116.00.
  *   - No weekend surcharge (weekend_surcharge_percent defaults to 0); Oct 22 and
- *     Oct 23 are weekdays anyway. No promo code, no PAYG, no colour on file.
+ *     Oct 23 are weekdays anyway. No promo code, no colour on file.
  *   - The rental: Daily, 18 → 22 Oct 2026, monthly_amount $232.00 paid in full,
  *     no deposit hold, delivery, insurance or extras (those rows show
  *     "Not applied", dimmed, as the component draws $0 rows).

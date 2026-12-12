@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui-v2/dialog";
 import { SAMPLE_EXPLAINER_URL } from "@/lib/explainers";
 
-export type BookingMode = "fixed" | "auto_extend" | "payg";
+export type BookingMode = "fixed" | "auto_extend";
 
 interface InfoPage {
   heading: string;
@@ -77,29 +77,6 @@ const MODES: ModeOption[] = [
       },
     ],
   },
-  {
-    id: "payg",
-    title: "Pay As You Go",
-    tagline: "Charge per day",
-    description:
-      "Daily charges accrue automatically as the rental runs, with a deposit held up front.",
-    bestFor: "Open-ended, usage-based rentals",
-    videoUrl: SAMPLE_VIDEO, // TODO: replace with real PAYG explainer
-    infoPages: [
-      {
-        heading: "What it is",
-        body: "Daily charges accrue automatically as the rental runs. There's no fixed end date — the customer simply pays for each day they keep the car.",
-      },
-      {
-        heading: "How billing works",
-        body: "A refundable deposit is held up front. A background job adds each day's charge as it passes, and reminders escalate if a balance is owed.",
-      },
-      {
-        heading: "Closing the rental",
-        body: "When the car is returned, the final total settles and the deposit hold is released. Perfect for open-ended, usage-based rentals where the return date isn't set.",
-      },
-    ],
-  },
 ];
 
 // Local video files (mp4/webm) and same-origin pages can play in-dialog.
@@ -114,7 +91,7 @@ interface BookingModeGridProps {
   /**
    * Which modes this tenant may actually use.
    *
-   * PAYG and auto-extend are per-tenant features gated on rental settings, so
+   * Auto-extend is a per-tenant feature gated on rental settings, so
    * the grid must be filtered by the caller. Showing every mode unconditionally
    * would offer an operator a mode that silently does nothing — the selection
    * would stick in the UI while the submit handler ignored it. Omit to show

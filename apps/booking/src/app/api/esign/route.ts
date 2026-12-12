@@ -560,27 +560,13 @@ export async function POST(request: NextRequest) {
         let documentContent: string;
 
         if (tenantId) {
-            // Pick template category based on rental type, fall back to standard
-            const templateCategory = rental?.is_pay_as_you_go ? 'payg' : 'standard';
-            let { data: templateData } = await supabase
+            const { data: templateData } = await supabase
                 .from('agreement_templates')
                 .select('template_content, template_name, is_active')
                 .eq('tenant_id', tenantId)
-                .eq('template_category', templateCategory)
+                .eq('template_category', 'standard')
                 .eq('is_active', true)
                 .single();
-
-            // Fallback to standard if no category-specific template
-            if (!templateData && templateCategory !== 'standard') {
-                const { data: fallback } = await supabase
-                    .from('agreement_templates')
-                    .select('template_content, template_name, is_active')
-                    .eq('tenant_id', tenantId)
-                    .eq('template_category', 'standard')
-                    .eq('is_active', true)
-                    .single();
-                templateData = fallback;
-            }
 
             // Same conditional-injection rule as the portal engine: surface the
             // operator's OWN configured mileage and published terms, and only

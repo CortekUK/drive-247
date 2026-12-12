@@ -3,7 +3,7 @@ import { RELEASED_RENTAL_STATUSES, applyCheckoutOverlap } from './availability-r
 import type { OperationalReads } from './operational-types.ts';
 
 export const VEHICLE_COLUMNS = 'id,tenant_id,reg,make,model,status,is_paused,is_disposed,show_on_website,pickup_location_id,available_daily,available_weekly,available_monthly';
-export const RENTAL_COLUMNS = 'id,tenant_id,vehicle_id,rental_number,status,start_date,end_date,return_time,is_pay_as_you_go,payg_closed_at';
+export const RENTAL_COLUMNS = 'id,tenant_id,vehicle_id,rental_number,status,start_date,end_date,return_time';
 interface Query extends PromiseLike<{ data: unknown; error: unknown }> {
   eq(column: string, value: string): Query; ilike(column: string, value: string): Query;
   not(column: string, op: string, value: string): Query; or(filter: string): Query;

@@ -1669,7 +1669,7 @@ async function insertRental(
         // pre-stamp excludes the row in the cron's own WHERE clause.
         return_reminder_sent_at: nowIso,
         // delivery_method stays NULL so send-lockbox-scheduled never sees it.
-        // auto_extend_enabled / is_pay_as_you_go and every
+        // auto_extend_enabled and every
         // deposit_hold_* column are left at their defaults ON PURPOSE — each one
         // is the gate on a cron that would otherwise start running against a
         // guest we cannot contact.

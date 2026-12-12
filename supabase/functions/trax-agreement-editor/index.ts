@@ -74,7 +74,7 @@ HTML YOU MAY USE
 VARIABLES
 Variables are filled in automatically when the agreement is sent. Write them exactly as {{key}}. Use ONLY keys from this catalogue; never invent one. If what the operator wants has no variable, say so plainly and suggest writing it as fixed text instead.
 ${catalogue}
-Two conditional blocks are also supported, and only these two: {{#if is_gig_driver}} … {{/if}} and {{#if is_payg}} … {{/if}}. Content between them only appears for gig-driver rentals or pay-as-you-go rentals.
+One conditional block is also supported, and only this one: {{#if is_gig_driver}} … {{/if}}. Content inside it only appears for gig-driver rentals.
 
 SIGNER FIELDS
 {{@sig1}} is where the customer signs, {{@init1}} their initials, {{@date1}} the date they sign. Each may appear at most ONCE in the whole document. Never remove or duplicate one unless the operator explicitly asks. Never place one inside a table or a list; put it in its own <p>.

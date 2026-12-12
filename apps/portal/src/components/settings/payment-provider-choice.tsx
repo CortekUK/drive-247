@@ -189,7 +189,7 @@ export function PaymentProviderChoice({ canEdit = true }: { canEdit?: boolean })
           payment_provider_locked_at: new Date().toISOString(),
           // ---- SQUARE INVARIANTS -------------------------------------------
           //
-          // The admin's create-company path forces these four at birth. This
+          // The admin's create-company path forces these at birth. This
           // path did not, and the gap was not theoretical: a tenant who switched
           // here kept deposit_charge_enabled = false, which means "hold the
           // deposit as an authorisation". Square cannot hold. So
@@ -207,7 +207,6 @@ export function PaymentProviderChoice({ canEdit = true }: { canEdit?: boolean })
             ? {
                 deposit_charge_enabled: true,
                 auto_extend_enabled: false,
-                payg_auto_reminders_enabled: false,
               }
             : {}),
         })

@@ -1,19 +1,15 @@
 /**
  * Customer balances: what each customer owes this account, and who owes the most.
  *
- * This is not a single-table sum, so it is not a catalog dataset. Three sources
+ * This is not a single-table sum, so it is not a catalog dataset. Several rows
  * point at the same money and must be kept disjoint, which is the whole reason
  * the application has one authoritative rule for it. That rule lives in
  * apps/portal/src/hooks/use-customer-balance.ts and is reproduced here exactly:
  *
  *   outstanding = ledger charges that are DUE
  *                   - excluding rentals that are Cancelled or rejected
- *                   - excluding PAYG rentals (their money is in payg_accruals;
- *                     counting both double-charges every open day)
  *                   - a 'Rental' charge with a future due_date is not yet due;
  *                     other categories (fines, fees) count whatever their due date
- *                 + open PAYG accruals (daily_rate + tax + service fee) on
- *                   rentals that are not closed and not Cancelled/rejected
  *   credit      = payments with remaining_amount not yet applied, counting ONLY
  *                 captured money: status in (Applied, Credit, Partial) and
  *                 capture_status <> 'requires_capture'. An uncaptured hold is not
@@ -31,8 +27,7 @@ import { toMinorUnits, fromMinorUnits, type BusinessContext, type BusinessQuery 
 
 /** The definition TRAX must state alongside the figure. */
 export const BALANCE_DEFINITION =
-  'Outstanding is the remaining amount on charges that are already due, excluding cancelled and rejected rentals, '
-  + 'with pay-as-you-go rentals taken from their open daily accruals instead of the ledger so the same day is not counted twice. '
+  'Outstanding is the remaining amount on charges that are already due, excluding cancelled and rejected rentals. '
   + 'Credit is captured payment money not yet applied to a charge; authorizations awaiting capture are not credit. '
   + 'Net is outstanding minus credit. Figures are the account records, not a bank or Stripe balance.';
 
@@ -107,18 +102,12 @@ export interface CustomerBalance {
 
 /** The computation, separated from the reads so it can be checked on its own. */
 export function computeBalances(input: {
-  rentals: Row[]; charges: Row[]; accruals: Row[]; payments: Row[]; today: string;
+  rentals: Row[]; charges: Row[]; payments: Row[]; today: string;
 }): Map<string, CustomerBalance> {
   const excludedRentals = new Set<string>();
-  const paygRentals = new Set<string>();
-  const rentalCustomer = new Map<string, string>();
-  const closedPayg = new Set<string>();
   for (const rental of input.rentals) {
     const id = String(rental.id);
-    if (rental.customer_id) rentalCustomer.set(id, String(rental.customer_id));
     if (String(rental.status) === EXCLUDED_RENTAL_STATUS || String(rental.approval_status) === REJECTED_APPROVAL) excludedRentals.add(id);
-    if (rental.is_pay_as_you_go === true) paygRentals.add(id);
-    if (rental.payg_closed_at != null) closedPayg.add(id);
   }
 
   const balances = new Map<string, CustomerBalance>();
@@ -135,23 +124,13 @@ export function computeBalances(input: {
     const customerId = charge.customer_id ? String(charge.customer_id) : null;
     if (!customerId) continue;
     const rentalId = charge.rental_id ? String(charge.rental_id) : null;
-    if (rentalId && (excludedRentals.has(rentalId) || paygRentals.has(rentalId))) continue;
+    if (rentalId && excludedRentals.has(rentalId)) continue;
     // A rental charge dated in the future is not yet due; other categories are.
     if (String(charge.category) === 'Rental' && charge.due_date && String(charge.due_date) > input.today) continue;
     bucket(customerId).outstandingMinor += toMinorUnits(num(charge.remaining_amount));
   }
 
-  // 2. Open PAYG accruals, which are the authority for those rentals.
-  for (const accrual of input.accruals) {
-    const rentalId = accrual.rental_id ? String(accrual.rental_id) : null;
-    if (!rentalId || excludedRentals.has(rentalId) || closedPayg.has(rentalId)) continue;
-    const customerId = rentalCustomer.get(rentalId);
-    if (!customerId) continue;
-    const day = num(accrual.daily_rate) + num(accrual.tax_amount) + num(accrual.service_fee_amount);
-    bucket(customerId).outstandingMinor += toMinorUnits(day);
-  }
-
-  // 3. Captured, unapplied payment money.
+  // 2. Captured, unapplied payment money.
   for (const payment of input.payments) {
     const customerId = payment.customer_id ? String(payment.customer_id) : null;
     if (!customerId) continue;
@@ -183,14 +162,13 @@ export async function queryCustomerBalances(input: unknown, env: BusinessContext
   const currency = (await env.currency?.(env.auth.tenant.id)) ?? null;
 
   const customerFilter = (query: BusinessQuery) => (request.customerId ? query.eq('customer_id', request.customerId) : query);
-  const [rentals, charges, accruals, payments] = await Promise.all([
-    readAll(env, 'rentals', 'id,tenant_id,customer_id,status,approval_status,is_pay_as_you_go,payg_closed_at', (q) => customerFilter(q)),
+  const [rentals, charges, payments] = await Promise.all([
+    readAll(env, 'rentals', 'id,tenant_id,customer_id,status,approval_status', (q) => customerFilter(q)),
     readAll(env, 'ledger_entries', 'id,tenant_id,customer_id,rental_id,type,category,due_date,remaining_amount', (q) => customerFilter(q).eq('type', 'Charge')),
-    readAll(env, 'payg_accruals', 'id,tenant_id,rental_id,invoice_status,daily_rate,tax_amount,service_fee_amount', (q) => q.eq('invoice_status', 'open')),
     readAll(env, 'payments', 'id,tenant_id,customer_id,status,capture_status,remaining_amount', (q) => customerFilter(q)),
   ]);
 
-  const balances = computeBalances({ rentals: rentals.rows, charges: charges.rows, accruals: accruals.rows, payments: payments.rows, today });
+  const balances = computeBalances({ rentals: rentals.rows, charges: charges.rows, payments: payments.rows, today });
 
   // Names, for one bounded page of the customers being reported.
   const ranked = [...balances.values()]
@@ -205,7 +183,7 @@ export async function queryCustomerBalances(input: unknown, env: BusinessContext
     for (const balance of shown) balance.name = byId.get(balance.customerId) ?? null;
   }
 
-  const complete = rentals.complete && charges.complete && accruals.complete && payments.complete;
+  const complete = rentals.complete && charges.complete && payments.complete;
   const limitations: string[] = [];
   if (!complete) limitations.push('More records matched than could be read in one request, so these balances are partial.');
   if (!currency) limitations.push('The account currency is not configured, so these totals are shown without one.');

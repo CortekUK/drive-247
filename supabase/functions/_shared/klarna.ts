@@ -26,17 +26,16 @@ export const klarnaSwitchedOn = (tenant: KlarnaTenant | null | undefined): boole
 export interface KlarnaPayment {
   amount: number;
   owedOnRental: number;
-  payAsYouGo?: boolean | null;
   autoExtend?: boolean | null;
 }
 
 /**
  * Klarna is only for paying in full. Anything charged again later by itself
- * (pay as you go, auto-extension) needs a card, and a part payment would leave
+ * (auto-extension) needs a card, and a part payment would leave
  * a balance that has no card to collect from.
  */
 export const klarnaFitsPayment = (p: KlarnaPayment): boolean =>
-  !p.payAsYouGo && !p.autoExtend && p.amount > 0 && p.amount >= p.owedOnRental - 0.01;
+  !p.autoExtend && p.amount > 0 && p.amount >= p.owedOnRental - 0.01;
 
 /**
  * May this payment be offered with Klarna? The one question both payment
@@ -55,14 +54,13 @@ export async function klarnaOffered(
   if (!klarnaSwitchedOn(tenant)) return false;
 
   const [rental, charges] = await Promise.all([
-    supabase.from('rentals').select('is_pay_as_you_go, auto_extend_enabled').eq('id', p.rentalId).eq('tenant_id', p.tenantId).maybeSingle(),
+    supabase.from('rentals').select('auto_extend_enabled').eq('id', p.rentalId).eq('tenant_id', p.tenantId).maybeSingle(),
     supabase.from('ledger_entries').select('remaining_amount').eq('rental_id', p.rentalId).eq('type', 'Charge').gt('remaining_amount', 0),
   ]);
   if (rental.error || !rental.data || charges.error) return false;
   return klarnaFitsPayment({
     amount: p.amount,
     owedOnRental: (charges.data ?? []).reduce((sum: number, c: { remaining_amount: number }) => sum + Number(c.remaining_amount), 0),
-    payAsYouGo: rental.data.is_pay_as_you_go,
     autoExtend: rental.data.auto_extend_enabled,
   });
 }

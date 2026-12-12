@@ -983,7 +983,7 @@ Deno.serve(async (req) => {
 
       const rs = Date.parse(`${rental.start_date}T${rental.pickup_time ?? "00:00:00"}Z`);
       // ⚠ NULL end_date is +INFINITY, not "no end". The column is nullable for
-      //   open-ended PAYG rentals; treating NULL as absent would miss every
+      //   open-ended rentals; treating NULL as absent would miss every
       //   overlap with one. The booking app makes the same choice
       //   (use-vehicle-booked-dates.ts:90-96).
       const re = rental.end_date

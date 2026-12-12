@@ -33,7 +33,7 @@ import type { AgreementTemplateCategoryV2, AgreementTemplateStatusV2, AgreementT
  * ALL on it), so every read and write carries its own `.eq('tenant_id', …)`.
  */
 
-const CATEGORIES: ReadonlySet<string> = new Set(['standard', 'payg', 'extension']);
+const CATEGORIES: ReadonlySet<string> = new Set(['standard', 'extension']);
 
 /** The unique index on (tenant_id, template_name, template_category), or the active-row index. */
 const UNIQUE_VIOLATION = '23505';

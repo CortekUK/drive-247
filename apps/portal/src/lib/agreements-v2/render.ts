@@ -20,7 +20,7 @@
  *
  * WHAT IT REUSES, rather than re-implements
  *  - `replaceVariables` (lib/template-variables.ts), the preview engine: the
- *    `{{#if is_gig_driver}}` / `{{#if is_payg}}` blocks and the 2–3 brace
+ *    `{{#if is_gig_driver}}` blocks and the 2–3 brace
  *    tolerance for every catalogued key.
  *  - `stripUnresolvedPlaceholders` (lib/unresolved-placeholders.ts), the same
  *    stripper /api/esign runs.

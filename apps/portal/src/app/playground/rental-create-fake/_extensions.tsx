@@ -63,8 +63,6 @@
  *               reminder ladders and per-occurrence overrides, none of which
  *               belong in 328px.
  *
- * Out of scope on purpose: pay-as-you-go.
- *
  * ── Colour ───────────────────────────────────────────────────────────────────
  *
  * Amber appears nowhere. In this sandbox amber means "out of date"; the dot,

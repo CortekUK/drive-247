@@ -1224,7 +1224,6 @@ Deno.serve(async (req) => {
           country: providerCountry,
           deposit_charge_enabled: true,
           auto_extend_enabled: false,
-          payg_auto_reminders_enabled: false,
         }
       : { payment_provider: "stripe", ...(providerCountry ? { country: providerCountry } : {}) };
 

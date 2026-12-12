@@ -8,7 +8,7 @@ When a payment form or page offers Klarna, how a card is still saved, and what t
 ## Behaviour
 - **02.1** Klarna is offered only for a payment that clears the whole bill: the amount is at least what is still owed on the rental, less one cent for rounding.
 - **02.2** What is owed is read from the ledger, not taken from the caller.
-- **02.3** Klarna is never offered for an extension, a pay as you go bill, a pay as you go rental or an auto-extending rental.
+- **02.3** Klarna is never offered for an extension or an auto-extending rental.
 - **02.4** If the switch, the rental or the ledger cannot be read, the payment goes ahead without Klarna. It never fails because of Klarna.
 - **02.5** Affirm and Afterpay are never shown, on or off. While Klarna is off, Klarna is not shown either.
 - **02.6** Klarna off: the payment saves the card the way it always did (`setup_future_usage: off_session` on the whole payment).

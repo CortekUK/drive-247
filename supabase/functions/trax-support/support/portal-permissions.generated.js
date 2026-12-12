@@ -183,7 +183,6 @@ export const SETTINGS_VALUE_TO_KEY = {
     pricing: 'settings.pricing',
     fees: 'settings.rental',
     preauth: 'settings.rental',
-    payg: 'settings.rental',
     'auto-extend': 'settings.rental',
     promos: 'settings.rental',
     extras: 'settings.extras',

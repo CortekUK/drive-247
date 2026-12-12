@@ -46,7 +46,7 @@
  * `?tab=preauth` all open it — and `V2_PAGES` in settings/page.tsx carries the
  * matching `section: 'Pricing'`, so the index and the page agree.
  *
- * Promo codes, Extras, Pay as you go and Auto-extension were
+ * Promo codes, Extras and Auto-extension were
  * hidden for a while (V2_HIDDEN_SETTINGS_PAGES, now empty) and are listed
  * again: what a customer is charged under Pricing, and how and when they pay
  * under Payment plans.
@@ -277,9 +277,9 @@ export const SETTINGS_INDEX_SECTIONS: SettingsIndexSection[] = [
       },
     ],
   },
-  // The "Payment plans" group (Pay as you go, Auto-extension) was
-  // taken off the index on Oct 1 2026 at Ghulam's request. The pages are
-  // untouched: `?tab=payg` and `?tab=auto-extend` still open.
+  // The "Payment plans" group (Auto-extension) was taken off the index on
+  // Oct 1 2026 at Ghulam's request. The page is untouched: `?tab=auto-extend`
+  // still opens.
   //
   // The "Templates" group — one card, Customer messages — was here until Sep 24
   // 2026. Taken off the index at the team lead's request: a message is edited

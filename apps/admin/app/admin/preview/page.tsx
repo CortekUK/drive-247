@@ -252,11 +252,10 @@ function SectionsDemo() {
  */
 function FilterDemo() {
   const [status, setStatus] = useState('All');
-  const [payment, setPayment] = useState('All');
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
 
-  const active = (status !== 'All' ? 1 : 0) + (payment !== 'All' ? 1 : 0);
+  const active = status !== 'All' ? 1 : 0;
 
   return (
     <div className="space-y-4">
@@ -284,7 +283,6 @@ function FilterDemo() {
             activeCount={active}
             onClear={() => {
               setStatus('All');
-              setPayment('All');
             }}
             onClose={() => setOpen(false)}
           >
@@ -296,19 +294,6 @@ function FilterDemo() {
               <div className="flex flex-wrap gap-1.5">
                 {['All', 'Active', 'Upcoming', 'Pending', 'Completed'].map((s) => (
                   <FilterChip key={s} active={status === s} onClick={() => setStatus(s)}>
-                    {s}
-                  </FilterChip>
-                ))}
-              </div>
-            </FilterSection>
-            <FilterSection
-              icon={<Car className="size-3 text-success" />}
-              tint="bg-success/10"
-              title="Payment"
-            >
-              <div className="flex flex-wrap gap-1.5">
-                {['All', 'Regular', 'Pay-as-you-go'].map((s) => (
-                  <FilterChip key={s} active={payment === s} onClick={() => setPayment(s)}>
                     {s}
                   </FilterChip>
                 ))}

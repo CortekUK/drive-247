@@ -192,9 +192,6 @@ export interface Tenant {
   /** Optional palette overrides for the custom site: soft / deep / surfaceDark. */
   custom_site_theme: Record<string, string> | null;
 
-  // PAYG upfront payment gate
-  payg_upfront_required: boolean | null;
-
   // Gig driver booking option (hide the "Are you a gig driver?" checkbox when false)
   gig_driver_enabled: boolean | null;
 
@@ -545,7 +542,6 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
           enquiries_enabled,
           custom_site_accent_color,
           custom_site_theme,
-          payg_upfront_required,
           gig_driver_enabled,
           ga_measurement_id,
           customer_theme_mode,

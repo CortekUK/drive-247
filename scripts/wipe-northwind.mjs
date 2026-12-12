@@ -150,7 +150,6 @@ async function main() {
   const paymentIds = m.payments || [];
   const ledgerIds = m.ledger_entries || [];
   const extIds = m.rental_extensions || [];
-  const accrualIds = m.payg_accruals || [];
   const reviewIds = m.rental_reviews || [];
 
   /** [label, manifest-mode SQL, sweep SQL] — FK-safe order. */
@@ -158,12 +157,6 @@ async function main() {
     ["reminder_events (raised by the daily-reminders cron off seeded charges)",
       `DELETE FROM public.reminder_events WHERE tenant_id = ${T} AND rental_id IN (${list(rentalIds)});`,
       `DELETE FROM public.reminder_events WHERE tenant_id = ${T};`],
-    ["payg_reminder_log",
-      `DELETE FROM public.payg_reminder_log WHERE tenant_id = ${T} AND rental_id IN (${list(rentalIds)});`,
-      `DELETE FROM public.payg_reminder_log WHERE tenant_id = ${T};`],
-    ["payg_accruals",
-      `DELETE FROM public.payg_accruals WHERE tenant_id = ${T} AND id IN (${list(accrualIds)});`,
-      `DELETE FROM public.payg_accruals WHERE tenant_id = ${T};`],
     ["payment_applications (no tenant_id column — scoped through the seeded payments)",
       `DELETE FROM public.payment_applications WHERE payment_id IN (
          SELECT id FROM public.payments WHERE tenant_id = ${T} AND id IN (${list(paymentIds)}));`,
@@ -239,7 +232,6 @@ async function main() {
        (SELECT count(*) FROM public.rental_extensions WHERE tenant_id = ${T}) AS extensions,
        (SELECT count(*) FROM public.ledger_entries WHERE tenant_id = ${T}) AS ledger,
        (SELECT count(*) FROM public.payments WHERE tenant_id = ${T}) AS payments,
-       (SELECT count(*) FROM public.payg_accruals WHERE tenant_id = ${T}) AS payg_accruals,
        (SELECT count(*) FROM public.rental_reviews WHERE tenant_id = ${T}) AS reviews;`
   );
   console.log(`\nRemaining rows for ${TENANT_SLUG} on ${envLabel} (anything left is not the seed's):`);

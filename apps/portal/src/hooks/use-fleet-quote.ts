@@ -116,7 +116,7 @@ export async function loadFleetQuote(
     fetchEveryPage<FleetQuoteRental>(() =>
       (supabase as any)
         .from("rentals")
-        .select("id, vehicle_id, start_date, end_date, pickup_time, return_time, status, is_pay_as_you_go, payg_closed_at")
+        .select("id, vehicle_id, start_date, end_date, pickup_time, return_time, status")
         .eq("tenant_id", tenantId)
         .in("status", holdingStatuses)
         .lte("start_date", holdingRentalCeiling)
@@ -126,7 +126,7 @@ export async function loadFleetQuote(
       ? fetchEveryPage<FleetQuoteRental>(() =>
           (supabase as any)
             .from("rentals")
-            .select("id, vehicle_id, start_date, end_date, pickup_time, return_time, status, is_pay_as_you_go, payg_closed_at")
+            .select("id, vehicle_id, start_date, end_date, pickup_time, return_time, status")
             .eq("tenant_id", tenantId)
             .in("status", ["Completed", "completed", "Closed", "closed"])
             .not("end_date", "is", null)
