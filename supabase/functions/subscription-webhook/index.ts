@@ -116,11 +116,6 @@ Deno.serve(async (req) => {
       case "customer.subscription.deleted":
         await handleSubscriptionDeleted(supabase, event.data.object, account);
         break;
-      // A card added under Wallet on Stripe's billing page becomes the customer's
-      // default. The subscription itself does not change, so this is the only event.
-      case "customer.updated":
-        await handleCustomerUpdated(stripe, supabase, event.data.object);
-        break;
       case "invoice.paid":
         await handleInvoicePaid(supabase, event.data.object, stripe);
         // In the background: Stripe gets its answer without waiting on Google.
@@ -542,10 +537,6 @@ async function handleCheckoutCompleted(
     subscription_plan: resolvedPlanName,
     stripe_subscription_customer_id: subscription.customer as string,
   };
-  // feat-021: subscribing with a card takes the booking site off "Opening soon".
-  if (card && ["active", "trialing", "past_due"].includes(subscription.status)) {
-    tenantUpdate.booking_site_held = false;
-  }
   if (isUaeMigration) {
     tenantUpdate.subscription_account = "uae";
     migrationPaymentCaptured = true;
@@ -1123,10 +1114,6 @@ async function handleSubscriptionUpdated(
   // or canceled subscription never drags the pointer backwards.
   if (["active", "trialing", "past_due"].includes(patch.status)) {
     goLiveUpdate.stripe_subscription_customer_id = subscription.customer as string;
-    // feat-021: a card takes the booking site off "Opening soon" however it was
-    // added. platform-card does it for our own form; a card saved on Stripe's
-    // billing page only ever reaches us here.
-    if (card) goLiveUpdate.booking_site_held = false;
   }
   if (patch.status === "active") {
     const { data: currentTenant } = await supabase
@@ -1163,49 +1150,6 @@ function cancellationPatch(sub: any): Record<string, string | null> {
     cancellation_feedback: typeof d.feedback === "string" ? d.feedback : null,
     cancellation_comment: typeof d.comment === "string" ? d.comment.slice(0, 1000) : null,
   };
-}
-
-/**
- * The customer's default card changed: record it on their live subscription and
- * take the booking site off "Opening soon" (feat-021). A card pinned to the
- * subscription still wins, because that is the one Stripe charges.
- */
-async function handleCustomerUpdated(stripe: Stripe, supabase: any, customer: any) {
-  if (!customer?.invoice_settings?.default_payment_method) return;
-
-  const { data: row, error } = await supabase
-    .from("tenant_subscriptions")
-    .select("id, tenant_id, stripe_subscription_id")
-    .eq("stripe_customer_id", customer.id)
-    .in("status", ["active", "trialing", "past_due"])
-    .limit(1)
-    .maybeSingle();
-  if (error) throw error;
-  if (!row) return;
-
-  const sub = await stripe.subscriptions.retrieve(row.stripe_subscription_id, { expand: ["default_payment_method"] });
-  if (!["active", "trialing", "past_due"].includes(sub.status)) return;
-  const card = await resolveSubscriptionCard(stripe, sub);
-  if (!card) return;
-
-  const { error: cardError } = await supabase
-    .from("tenant_subscriptions")
-    .update({
-      card_brand: card.brand || null,
-      card_last4: card.last4 || null,
-      card_exp_month: card.exp_month || null,
-      card_exp_year: card.exp_year || null,
-    })
-    .eq("id", row.id);
-  if (cardError) throw cardError;
-
-  const { error: holdError } = await supabase
-    .from("tenants")
-    .update({ booking_site_held: false })
-    .eq("id", row.tenant_id)
-    .eq("booking_site_held", true);
-  if (holdError) throw holdError;
-  console.log(`Card on file recorded for tenant ${row.tenant_id} from customer.updated`);
 }
 
 async function handleSubscriptionDeleted(supabase: any, subscription: any, account: SubscriptionAccount) {

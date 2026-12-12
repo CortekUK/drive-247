@@ -63,7 +63,6 @@ import { getCustomerIdForAccount, setCustomerIdForAccount, CUSTOMER_ACCOUNT_COLU
 import { formatCurrency } from '../_shared/format-utils.ts'
 import { buildDocumentsUrl, deriveBookingOrigin } from '../_shared/booking-origin.ts'
 import { klarnaOffered, methodPaidWith, paymentRules } from '../_shared/klarna.ts'
-import { tryProviderCheckout } from '../_shared/payments/checkout.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -211,6 +210,14 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
     return jsonError('This rental does not belong to that company.', 403, { code: 'tenant_mismatch' })
   }
 
+  if (tenant.payment_provider === 'square') {
+    return jsonError(
+      'This company takes payments through Square, not Stripe. Please contact them to pay.',
+      409,
+      { code: 'provider_not_stripe' },
+    )
+  }
+
   const companyName = tenant.company_name || 'Drive 247'
   const currencyCode = (tenant.currency_code || 'USD').toLowerCase()
   const stripeMode: StripeMode = (tenant.stripe_mode as StripeMode) || 'test'
@@ -269,54 +276,6 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
     ? `After payment, a ${formatCurrency(depositHoldAmount, currencyCode.toUpperCase())} security deposit hold (not a charge) will be authorised on the same card. Released when your rental ends.`
     : null
 
-  // ---- Durable documents link (QA I2, 2026-11-14) --------------------------
-  // The payment screen told customers "we are sending the link to your email"
-  // and no link existed. A new booking now gets one booking_document_links row
-  // (UNIQUE rental_id, 7 days, slides on use), and the panel routes the customer
-  // straight to /booking/documents/<token> after paying. Same shape as the
-  // staging build (haseeb/staging/booking-side). The tenant is the RENTAL's
-  // (loaded from it above), so a token can never point into another company.
-  // Never fails the payment.
-  let documentsToken: string | null = null
-  let documentsUrl: string | null = null
-  if (isNewBooking) {
-    try {
-      const token = `${crypto.randomUUID()}-${Date.now().toString(36)}`
-      const nowIso = new Date().toISOString()
-      const ttl = 7 * 24 * 60 * 60 * 1000
-      await supabase.from('booking_document_links').upsert(
-        { tenant_id: rentalRow.tenant_id, rental_id: rentalId, token, expires_at: new Date(Date.now() + ttl).toISOString(), updated_at: nowIso },
-        { onConflict: 'rental_id', ignoreDuplicates: true },
-      )
-      const { data: link } = await supabase
-        .from('booking_document_links')
-        .select('token, expires_at')
-        .eq('rental_id', rentalId)
-        .maybeSingle()
-      if (link?.expires_at && new Date(link.expires_at).getTime() <= Date.now()) {
-        await supabase.from('booking_document_links')
-          .update({ expires_at: new Date(Date.now() + ttl).toISOString(), updated_at: nowIso })
-          .eq('rental_id', rentalId)
-      }
-      documentsToken = link?.token ?? null
-      documentsUrl = documentsToken ? buildDocumentsUrl(deriveBookingOrigin(slug || tenant.slug || null, req), documentsToken) : null
-    } catch (linkErr) {
-      console.error('Documents link minting failed, continuing without it:', linkErr)
-    }
-  }
-
-  // ---- Square ---------------------------------------------------------------
-  // Same server-computed amount, taken by Square instead of Stripe. The seam
-  // writes the Pending payments row and the Square order; the customer then pays
-  // on our own /checkout/<paymentId> page (Square's card fields), exactly as on
-  // the original booking site. square-webhook settles it.
-  if (tenant.payment_provider === 'square') {
-    return await mintSquare(supabase, {
-      req, body, rentalRow, tenant, slug, targets, extensionId, source,
-      amountDue, currencyCode, holdDeposit, documentsToken, documentsUrl,
-    })
-  }
-
   // ---- Stripe account / mode ---------------------------------------------
   const platformAccount: PlatformAccount = getChargePlatformAccount(tenant)
   const stripe = getStripeClientForAccount(platformAccount, stripeMode)
@@ -374,6 +333,42 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
   if (extensionId) metadata.extension_id = String(extensionId)
   if (holdDeposit) metadata.place_deposit_hold = 'true'
   metadata.method_rules = rules.id
+
+  // ---- Durable documents link (QA I2, 2026-11-14) --------------------------
+  // The payment screen told customers "we are sending the link to your email"
+  // and no link existed. A new booking now gets one booking_document_links row
+  // (UNIQUE rental_id, 7 days, slides on use), and the panel routes the customer
+  // straight to /booking/documents/<token> after paying. Same shape as the
+  // staging build (haseeb/staging/booking-side). The tenant is the RENTAL's
+  // (loaded from it above), so a token can never point into another company.
+  // Never fails the payment.
+  let documentsToken: string | null = null
+  let documentsUrl: string | null = null
+  if (isNewBooking) {
+    try {
+      const token = `${crypto.randomUUID()}-${Date.now().toString(36)}`
+      const nowIso = new Date().toISOString()
+      const ttl = 7 * 24 * 60 * 60 * 1000
+      await supabase.from('booking_document_links').upsert(
+        { tenant_id: rentalRow.tenant_id, rental_id: rentalId, token, expires_at: new Date(Date.now() + ttl).toISOString(), updated_at: nowIso },
+        { onConflict: 'rental_id', ignoreDuplicates: true },
+      )
+      const { data: link } = await supabase
+        .from('booking_document_links')
+        .select('token, expires_at')
+        .eq('rental_id', rentalId)
+        .maybeSingle()
+      if (link?.expires_at && new Date(link.expires_at).getTime() <= Date.now()) {
+        await supabase.from('booking_document_links')
+          .update({ expires_at: new Date(Date.now() + ttl).toISOString(), updated_at: nowIso })
+          .eq('rental_id', rentalId)
+      }
+      documentsToken = link?.token ?? null
+      documentsUrl = documentsToken ? buildDocumentsUrl(deriveBookingOrigin(slug || tenant.slug || null, req), documentsToken) : null
+    } catch (linkErr) {
+      console.error('Documents link minting failed, continuing without it:', linkErr)
+    }
+  }
 
   const respond = (clientSecret: string | null, paymentIntentId: string, reused: boolean) =>
     jsonOk({
@@ -551,87 +546,6 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
   }
 
   return respond(paymentIntent.client_secret, paymentIntent.id, false)
-}
-
-/* ──────────────────────────────── square ───────────────────────────────── */
-
-async function mintSquare(
-  supabase: SupabaseClient,
-  ctx: {
-    req: Request
-    body: Record<string, any>
-    rentalRow: Record<string, any>
-    tenant: TenantRow
-    slug: string | null
-    targets: string[] | null
-    extensionId: unknown
-    source: unknown
-    amountDue: number
-    currencyCode: string
-    holdDeposit: boolean
-    documentsToken: string | null
-    documentsUrl: string | null
-  },
-): Promise<Response> {
-  const { rentalRow, tenant, targets, extensionId, source, amountDue, currencyCode } = ctx
-
-  // The link's key is (rental, currency, amount). Counting what this rental has
-  // already paid keeps a second, real payment of the same amount from being
-  // refused as "already settled", while a double click still gets one link.
-  const { count: paidBefore } = await supabase
-    .from('payments')
-    .select('id', { count: 'exact', head: true })
-    .eq('rental_id', rentalRow.id)
-    .eq('payment_provider', 'square')
-    .neq('status', 'Pending')
-
-  const routed = await tryProviderCheckout(supabase as any, tenant.id, {
-    amountCents: Math.round(amountDue * 100),
-    currency: currencyCode,
-    description: `Rental ${rentalRow.rental_number ?? ''}`.trim(),
-    redirectUrl: `${deriveBookingOrigin(ctx.slug || (tenant as any).slug || null, ctx.req)}/portal`,
-    reference: { paymentId: rentalRow.id },
-    idempotencyScope: `site-${paidBefore ?? 0}`,
-    // Square cannot hold a card for later. Only a held deposit would need it.
-    requiresStoredCredential: ctx.holdDeposit,
-    paymentRow: {
-      rental_id: rentalRow.id,
-      customer_id: rentalRow.customer_id,
-      vehicle_id: rentalRow.vehicle_id,
-      tenant_id: rentalRow.tenant_id,
-      amount: amountDue,
-      remaining_amount: amountDue,
-      payment_date: new Date().toISOString().split('T')[0],
-      method: 'Card',
-      payment_type: 'Payment',
-      verification_status: 'pending',
-      booking_source: source === 'portal' ? 'admin' : 'website',
-      ...(targets ? { target_categories: targets } : {}),
-      ...(extensionId ? { extension_id: extensionId } : {}),
-    },
-  })
-
-  const paymentId = (routed.body as any)?.paymentId
-  if (!routed.handled || routed.error || routed.skipped || !paymentId) {
-    console.error('Square checkout not started:', rentalRow.id, routed.reason, JSON.stringify(routed.body ?? {}))
-    return jsonError(
-      'We could not start the card payment. Nothing has been charged. Please contact the company to pay.',
-      409,
-      { code: routed.reason ?? 'square_checkout_failed' },
-    )
-  }
-
-  return jsonOk({
-    provider: 'square',
-    paymentId,
-    rentalId: rentalRow.id,
-    rentalNumber: rentalRow.rental_number ?? null,
-    amount: amountDue,
-    currency: currencyCode,
-    companyName: tenant.company_name || 'Drive 247',
-    documentsToken: ctx.documentsToken,
-    documentsUrl: ctx.documentsUrl,
-  })
 }
 
 /* ──────────────────────────────── settle ───────────────────────────────── */

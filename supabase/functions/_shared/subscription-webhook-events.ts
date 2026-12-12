@@ -28,8 +28,6 @@ export const SUBSCRIPTION_WEBHOOK_EVENTS = [
   // Lifecycle
   "customer.subscription.updated",
   "customer.subscription.deleted",
-  // A card added under Wallet on Stripe's billing page: only the customer changes
-  "customer.updated",
   // Collection
   "invoice.paid",
   "invoice.payment_failed",

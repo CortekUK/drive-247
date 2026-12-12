@@ -5,7 +5,6 @@ import { FunctionsHttpError, FunctionsRelayError } from "@supabase/supabase-js";
 
 import { supabase } from "@nw/integrations/supabase/client";
 import type { DeliveryOption } from "@nw/lib/stores/booking-store";
-import { goToSquareCheckout, squareCheckoutPath } from "@/lib/square-checkout";
 
 /**
  * Asking the server to mint a PaymentIntent for this booking.
@@ -435,14 +434,6 @@ export function usePaymentIntent(): UsePaymentIntentResult {
           detail,
         },
       });
-      return;
-    }
-
-    // A Square company: the card is entered on our /checkout page. The state stays
-    // on "creating" so the panel keeps its spinner while the browser leaves.
-    const squarePath = squareCheckoutPath(data);
-    if (squarePath !== null) {
-      goToSquareCheckout(squarePath);
       return;
     }
 

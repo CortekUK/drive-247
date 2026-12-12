@@ -130,11 +130,6 @@ Deno.serve(async (req) => {
       }
       const hasCard = !!sub.default_payment_method || (sub.status === "trialing" && isSecured(sub));
       if (hasCard) {
-        // The card came in another way (Stripe's billing page): there is no
-        // `finish` to come, so the booking site goes live here.
-        if (tenant.booking_site_held) {
-          await supabase.from("tenants").update({ booking_site_held: false }).eq("id", tenantId);
-        }
         return jsonResponse({ hasCard: true, trialEnd: trialEndIso(sub) });
       }
 

@@ -2,7 +2,6 @@ import { FunctionsHttpError, FunctionsRelayError } from "@supabase/supabase-js";
 
 import { supabase } from "@nw/integrations/supabase/client";
 import type { BookingPaymentIntentResponse } from "@nw/hooks/use-payment-intent";
-import { goToSquareCheckout, squareCheckoutPath } from "@/lib/square-checkout";
 
 /**
  * Minting a PaymentIntent to SETTLE AN EXISTING BOOKING'S BALANCE.
@@ -295,14 +294,6 @@ export async function createBalancePaymentIntent(
       ok: false,
       failure: { message: MALFORMED_COPY, retryable: true, detail },
     };
-  }
-
-  // A Square company: leave for our /checkout page. Never resolves, so the
-  // button keeps its spinner until the browser has gone.
-  const squarePath = squareCheckoutPath(data, "portal");
-  if (squarePath !== null) {
-    goToSquareCheckout(squarePath);
-    return new Promise<never>(() => {});
   }
 
   const parsed = parseIntent(data);
