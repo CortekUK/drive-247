@@ -85,6 +85,21 @@ function isBareSiteUrl(url: string | undefined, siteUrl: string | undefined): bo
   }
 }
 
+/**
+ * The company slug in a booking site's address (`<slug>.drive-247.com`, `<slug>.ray2.…`,
+ * `<slug>.localhost`), or null. It only picks whose name and colours the email carries.
+ * A portal address is left alone: staff are found through app_users.
+ */
+function bookingSiteSlug(url: string | undefined): string | null {
+  try {
+    const { hostname } = new URL(url ?? "");
+    const m = /^([a-z0-9-]+)\.((?:staging|ray\d{1,2})\.)?(?:drive-247\.com|localhost)$/.exec(hostname);
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
+}
+
 interface AuthEmailHookPayload {
   user: {
     id: string;
@@ -451,8 +466,17 @@ Deno.serve(async (req) => {
 
     const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-    // Resolve tenant from user metadata first
-    let tenantId = user.user_metadata?.tenant_id as string | undefined;
+    // A code is typed on the booking site that asked for it, so that site's company comes
+    // first. A renter's login can belong to several companies, and at sign-up to none yet.
+    let tenantId: string | undefined;
+    const siteSlug = wantsCode(email_data.redirect_to) ? bookingSiteSlug(email_data.redirect_to) : null;
+    if (siteSlug) {
+      const { data: site } = await supabaseAdmin.from("tenants").select("id").eq("slug", siteSlug).maybeSingle();
+      tenantId = site?.id;
+    }
+
+    // Otherwise the tenant in the user's metadata
+    tenantId ??= user.user_metadata?.tenant_id as string | undefined;
     const tenantSlug = user.user_metadata?.tenant_slug as string | undefined;
 
     // Fallback: look up tenant from customer_users

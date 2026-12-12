@@ -150,6 +150,8 @@ Google or Apple). Sign-up asks for a six-digit code when the company already kno
 person signs up as before. The typed password is set only after the code, which also ends any session a
 stranger had. Invite sign-up with a passed check now fills both verified columns.
 
+The code email carries the name of the company whose site asked for it (`custom-auth-email`, on staging).
+
 Changed: `customer-signup`, `customer-google-link`, `submit-customer-registration`, the booking server's
 `account` route, the sign-up pages. **The three functions are on staging and the pages on ray2 since 12 Dec.** The function and the pages
 go together: an older page shows "Something went wrong" to a person whose email the company already knows.
