@@ -65,7 +65,8 @@ function CallEvent({ message }: { message: ChatMessage }) {
   // offering a player that cannot load.
   const v2 = useV2("chrome");
   const recordingUnavailable = v2 && !!(meta.recording_url || meta.recording_sid);
-  const incoming = meta.direction === "incoming";
+  // The server stores "inbound" / "outbound"; the sample data says "incoming".
+  const incoming = meta.direction === "inbound" || meta.direction === "incoming";
   const missed = meta.outcome === "missed";
   const Icon = missed ? PhoneMissed : incoming ? PhoneIncoming : PhoneOutgoing;
   const duration = callDuration(meta.duration_seconds);

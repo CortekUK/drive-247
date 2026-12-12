@@ -51,11 +51,10 @@ import { Textarea } from "@/components/ui-v2/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useChatMessages, type ChatMessage } from "@/hooks/use-chat-messages";
 import { useSocket, type MessageChannel } from "@/contexts/RealtimeChatContext";
-import { VoiceCallBar } from "@/components/chat";
 import { TimelineItem } from "@/components/messages-v2/timeline-item";
 import { mockMessages } from "@/components/messages-v2/mock-conversation";
 import { readMessagesScenario, subscribeDevOverrides } from "@/lib/dev-overrides";
-import { useVoiceCall } from "@/hooks/use-voice-call";
+import { useSharedVoiceCall } from "@/hooks/use-shared-voice-call";
 import { useTwilioVoice } from "@/hooks/use-twilio-voice";
 import { PhoneCallPreview } from "@/components/messages-v2/phone-call-preview";
 import { CallRecordCard, useCallRecords } from "@/components/messages-v2/call-record";
@@ -294,7 +293,7 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
   /* The real call integration, the same one ChatWindow drives: a Twilio Voice
      device in the browser with status, duration, mute and hold. Call mode does
      NOT send a message — it places a call. */
-  const voiceCall = useVoiceCall();
+  const voiceCall = useSharedVoiceCall();
   /* No Twilio Voice on this tenant (northwind has none): Start call opens the
      iPhone call preview instead of failing with "Voice is not enabled", so the
      flow can be shown end to end. A tenant with voice set up never sees it. */
@@ -568,27 +567,8 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
         )}
       </header>
 
-      {/* ── the live call ──────────────────────────────────────────────────
-          Between the header and the history, exactly where ChatWindow puts it,
-          and only while a call exists. It owns mute, hold, accept, reject and
-          hangup — which is the reason Call mode drives useVoiceCall instead of
-          a tel: link that would hand all of that to the operating system. */}
-      {voiceCall.status !== "idle" && (
-        <VoiceCallBar
-          status={voiceCall.status}
-          duration={voiceCall.duration}
-          isMuted={voiceCall.isMuted}
-          isOnHold={voiceCall.isOnHold}
-          callerNumber={voiceCall.callerNumber}
-          callerName={voiceCall.incomingCall ? undefined : name}
-          incomingCall={voiceCall.incomingCall ? { from: voiceCall.incomingCall.from } : null}
-          onEndCall={voiceCall.endCall}
-          onToggleMute={voiceCall.toggleMute}
-          onToggleHold={voiceCall.toggleHold}
-          onAcceptCall={voiceCall.acceptCall}
-          onRejectCall={voiceCall.rejectCall}
-        />
-      )}
+      {/* The live call box is drawn once for the whole portal, by
+          GlobalVoiceCallProvider. Call mode below only starts the call. */}
 
       {/* ── history ────────────────────────────────────────────────────── */}
       {/* The ONLY scroll region in this column — the header above and the

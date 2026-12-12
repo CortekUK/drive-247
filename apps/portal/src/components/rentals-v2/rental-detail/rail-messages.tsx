@@ -57,8 +57,7 @@ import { Textarea } from "@/components/ui-v2/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui-v2/tooltip";
 import { useChatMessages, type ChatMessage } from "@/hooks/use-chat-messages";
 import { useSocket, type MessageChannel } from "@/contexts/RealtimeChatContext";
-import { VoiceCallBar } from "@/components/chat";
-import { useVoiceCall } from "@/hooks/use-voice-call";
+import { useSharedVoiceCall } from "@/hooks/use-shared-voice-call";
 import { useTwilioVoice } from "@/hooks/use-twilio-voice";
 import { useV2 } from "@/lib/v2-context";
 import type { BookingReference } from "@/components/chat/BookingPicker";
@@ -345,7 +344,7 @@ function RailConversation({ customer }: { customer: RailCustomer }) {
   const [atBottom, setAtBottom] = useState(true);
   const restoreRef = useRef<number | null>(null);
 
-  const voiceCall = useVoiceCall();
+  const voiceCall = useSharedVoiceCall();
   const { status: voiceSetup } = useTwilioVoice();
   const voiceLive = !!voiceSetup?.isEnabled;
   /* No Twilio Voice on this tenant: Start call opens the iPhone call preview
@@ -597,22 +596,6 @@ function RailConversation({ customer }: { customer: RailCustomer }) {
         </div>
       </div>
 
-      {voiceCall.status !== "idle" && (
-        <VoiceCallBar
-          status={voiceCall.status}
-          duration={voiceCall.duration}
-          isMuted={voiceCall.isMuted}
-          isOnHold={voiceCall.isOnHold}
-          callerNumber={voiceCall.callerNumber}
-          callerName={voiceCall.incomingCall ? undefined : name}
-          incomingCall={voiceCall.incomingCall ? { from: voiceCall.incomingCall.from } : null}
-          onEndCall={voiceCall.endCall}
-          onToggleMute={voiceCall.toggleMute}
-          onToggleHold={voiceCall.toggleHold}
-          onAcceptCall={voiceCall.acceptCall}
-          onRejectCall={voiceCall.rejectCall}
-        />
-      )}
 
       {/* ── history ─────────────────────────────────────────────────────── */}
       <div

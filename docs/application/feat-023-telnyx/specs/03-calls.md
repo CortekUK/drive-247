@@ -31,10 +31,11 @@ so a staff member's browser phone is dialled as `<Sip>sip:{their credential}@sip
 - **03.4** "Show business line" (with a forwarding phone to ring) sets the caller ID to the business number, plays the whisper "Business call from {name}. Connecting you now." to the phone, and keeps the caller hearing ringing until someone answers. The browser then asks `ringing-caller` for the real caller.
 - **03.5** When nobody answers and voicemail is on, the caller hears the uploaded greeting or "You've reached {company}…" and can leave up to 120 seconds. With voicemail off, or nobody to ring, they hear the sorry message.
 - **03.6** A voicemail is copied to storage at once (Telnyx links expire after about 10 minutes). It is saved to `voicemail_recordings`, linked to its call, and shown in the customer's thread, or in the unknown-numbers inbox for an unknown caller.
-- **03.7** A call out from the browser is dialled to the company's SIP address. Only this company's own browser phones may call out on its number; anyone else hears "This phone is not allowed to place calls." The customer sees the business number. It writes an outbound `call_logs` row.
+- **03.7** A call out from the browser is dialled to the company's SIP address. The portal first records the call as the signed-in staff member (`log-outbound`, `pending`). `telnyx-voice` dials out only when it finds that record, for that number, less than 2 minutes old, and each record works once; anyone else hears "This phone is not allowed to place calls." It recognises the call whether Telnyx sends the SIP address or plain numbers (business number calling another number). The customer sees the business number. It writes an outbound `call_logs` row.
 - **03.8** Call status updates the call's log (status, duration, end time). A completed call adds one "Inbound/Outbound voice call - 2m 5s" message to the thread, even if Telnyx reports it twice.
 - **03.9** With recording on, callers hear "This call may be recorded…". The recording is copied to storage, then transcribed and summarised exactly as on v1.
 - **03.10** `ring-me` rings the caller's own browser phone. `test-forward-call` (only with `confirm: true`) rings the forwarding phone with the test whisper. `preview-forward-call` shows what would ring, with the company token masked.
+- **03.12** Browser phones can be rung by their SIP address from the company's own Telnyx account only (`sip_uri_calling_preference: internal`). `get-token` switches this on for a company set up before 13 Dec 2026.
 - **03.11** Every `telnyx-voice` request without the company's token is refused (403).
 
 ## Database
@@ -47,6 +48,7 @@ member per company.
 
 These are documented by Telnyx but not yet seen working with a real account. The QA report covers each.
 
+- That an incoming call rings the browser with 03.12 in place. On 12 Dec 2026 it was `disabled` and no call reached the browser.
 - The browser dialling `sip:+1…@<sub>.sip.telnyx.com` reaches the TeXML voice URL. If it does not, set the edge secret `TELNYX_OUTBOUND_ROUTE=direct`: the browser then dials the number itself and the call is logged by `log-outbound`, but it cannot be recorded.
 - The exact names of TeXML's recording and status parameters. The handler reads both Twilio-style and snake_case names.
 - `<Number url>` playing the whisper.
@@ -55,5 +57,5 @@ These are documented by Telnyx but not yet seen working with a real account. The
 
 | Statement | Proved by |
 |---|---|
-| 03.1–03.10 | `evals/03-calls.test.ts` (rules and source) |
+| 03.1–03.10, 03.12 | `evals/03-calls.test.ts` (rules and source) |
 | 03.11 | `evals/05-staging.mjs` |
