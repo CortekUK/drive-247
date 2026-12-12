@@ -755,12 +755,14 @@ function RefundLine({
   cents,
   at,
   pending,
+  klarna,
 }: {
   paymentId: string;
   provider: "stripe" | "square" | "manual";
   cents: number;
   at: string | null;
   pending: boolean;
+  klarna: boolean;
 }) {
   return (
     <div className="flex h-7 items-center gap-3 px-2 text-sm max-lg:h-auto max-lg:min-h-7">
@@ -768,7 +770,7 @@ function RefundLine({
         <CornerDownRight aria-hidden className="size-3 shrink-0 text-muted-foreground/60" />
         <PaymentSourceIcon provider={provider} />
         <span className="truncate max-lg:whitespace-normal">
-          {provider === "manual" ? "Manual refund" : "Refund · to card"}
+          {provider === "manual" ? "Manual refund" : klarna ? "Refund · to Klarna" : "Refund · to card"}
           {at && ` · ${shortDay(at)}`}
         </span>
         {!pending && <SyncMark kind="refund" sourceId={paymentId} />}
@@ -1002,7 +1004,7 @@ function ChargesTree({
                         onReceipt={onReceipt ? () => onReceipt(p.id) : undefined}
                       />
                       {refundCents > 0 && (
-                        <RefundLine paymentId={p.id} provider={refund!.provider} cents={refundCents} at={p.refundedAt} pending={refund!.pending} />
+                        <RefundLine paymentId={p.id} klarna={p.proof.source !== "manual" && p.proof.klarna} provider={refund!.provider} cents={refundCents} at={p.refundedAt} pending={refund!.pending} />
                       )}
                     </li>
                   );
@@ -1061,7 +1063,7 @@ function PaymentsList({
                 onRefund && counts(p) && p.amountCents - p.refundedCents > 0 ? () => onRefund(p.id) : undefined
               }
             />
-            {refund && <RefundLine paymentId={p.id} provider={refund.provider} cents={p.refundedCents} at={p.refundedAt} pending={refund.pending} />}
+            {refund && <RefundLine paymentId={p.id} klarna={p.proof.source !== "manual" && p.proof.klarna} provider={refund.provider} cents={p.refundedCents} at={p.refundedAt} pending={refund.pending} />}
             {detailed && (
               <p className="truncate pl-[2.1rem] pr-2 text-xs text-muted-foreground max-lg:whitespace-normal">
                 {counts(p) ? (went ? `Paid ${went}` : "Not applied to a charge yet") : p.status === "pending" ? "Nothing is applied until it is paid" : "No money moved"}
