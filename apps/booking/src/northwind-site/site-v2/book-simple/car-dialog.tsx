@@ -32,19 +32,20 @@ export function CarDialog({ car, tripLabel, selected, hasDates, minimumAge, onSe
         <PvDialogContent
           variant="site"
           aria-describedby={undefined}
-          className="max-h-[92dvh] gap-0 overflow-hidden p-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:rounded-none sm:max-w-2xl sm:p-0"
+          className="max-h-[92dvh] gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-[34rem] sm:rounded-3xl sm:p-0"
         >
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          {/* Fits without scrolling on a normal window; a very short one can still be swiped. */}
+          <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {car.vehicle.images.length > 0 ? (
-              <VehicleGallery images={car.vehicle.images} alt={car.fleet.name} variant="inset" />
+              <VehicleGallery images={car.vehicle.images} alt={car.fleet.name} variant="inset" className="[&_img]:sm:max-h-[38dvh]" />
             ) : null}
-            <div className="p-5 sm:p-7">
-              <DialogPrimitive.Title className="pr-10 text-[22px] font-semibold tracking-[-0.02em] text-pv-fg">{car.fleet.name}</DialogPrimitive.Title>
+            <div className="p-5 sm:px-6">
+              <DialogPrimitive.Title className="text-[21px] font-semibold tracking-[-0.02em] text-pv-fg">{car.fleet.name}</DialogPrimitive.Title>
               <p className="mt-1 text-[14px] text-pv-muted-fg">
-                {[car.fleet.year, car.fleet.categoryLabel, car.fleet.fuelType, car.fleet.colour].filter(Boolean).join(" · ")}
+                {[...new Set([car.fleet.year, car.fleet.categoryLabel, car.fleet.fuelType, car.fleet.colour].filter(Boolean))].join(" · ")}
               </p>
-              {car.fleet.description ? <p className="mt-4 text-pretty text-[14.5px] leading-relaxed text-pv-fg/80">{car.fleet.description}</p> : null}
-              <dl className="mt-5 space-y-2.5">
+              {car.fleet.description ? <p className="mt-3 text-pretty text-[14px] leading-relaxed text-pv-fg/80">{car.fleet.description}</p> : null}
+              <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
                 {mileageFacts(car.vehicle, tenant?.distance_unit ?? null, formatCurrency).map((fact) => (
                   <Fact key={fact.label} label={fact.label} value={fact.value} />
                 ))}
@@ -62,7 +63,7 @@ export function CarDialog({ car, tripLabel, selected, hasDates, minimumAge, onSe
               </dl>
             </div>
           </div>
-          <div className="flex items-center justify-between gap-4 border-t border-pv-border p-5 sm:px-7">
+          <div className="flex items-center justify-between gap-4 border-t border-pv-border px-5 py-4 sm:px-6">
             <div className="min-w-0">
               <p className="text-[20px] font-semibold tabular-nums tracking-[-0.02em] text-pv-fg">
                 {car.quote ? `${formatCurrency(car.quote.grandTotal)} total` : car.fleet.dailyRent ? `${formatCurrency(car.fleet.dailyRent)} a day` : null}
@@ -81,9 +82,9 @@ export function CarDialog({ car, tripLabel, selected, hasDates, minimumAge, onSe
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-pv-border/70 pb-2.5 last:border-0">
-      <dt className="text-[14px] text-pv-muted-fg">{label}</dt>
-      <dd className="text-right text-[14px] font-medium text-pv-fg">{value}</dd>
+    <div className="min-w-0">
+      <dt className="text-[12.5px] text-pv-muted-fg">{label}</dt>
+      <dd className="mt-0.5 text-[14px] font-medium text-pv-fg">{value}</dd>
     </div>
   );
 }

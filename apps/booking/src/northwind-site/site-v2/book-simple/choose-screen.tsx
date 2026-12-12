@@ -40,9 +40,9 @@ type SortKey = "cheap" | "dear" | "new";
 
 /**
  * Screen 1: the place, the dates and the cars in one window on a computer.
- * The cars scroll inside their own box, so the line that sums the trip up and
- * "Continue to payment" are always in view. Nothing is ever picked for the
- * customer.
+ * Six cars fit; with more, the page itself scrolls and the line that sums the
+ * trip up stays at its foot with "Continue to payment". Nothing scrolls inside
+ * a box, and nothing is ever picked for the customer.
  */
 export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSelect, presetVehicleId, onContinue }: {
   flow: BookingFlow;
@@ -165,10 +165,10 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
   } else overview = `${tripLabel}. Choose a car.`;
 
   return (
-    <div className="mx-auto flex w-full max-w-[76rem] flex-1 flex-col px-5 sm:px-8 lg:min-h-0">
-      <h1 className="mb-4 pr-12 text-[24px] font-medium tracking-[-0.03em] text-pv-fg sm:text-[28px]">Choose your car</h1>
+    <div className="mx-auto flex w-full max-w-[64rem] flex-1 flex-col px-5 sm:px-8">
+      <h1 className="mb-3 pr-12 text-[24px] font-medium tracking-[-0.03em] text-pv-fg sm:text-[28px]">Choose your car</h1>
 
-      <div className="sticky top-0 z-20 -mx-5 grid gap-2 bg-pv-bg/90 px-5 pb-3 pt-2 backdrop-blur-md sm:-mx-8 sm:grid-cols-2 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:backdrop-blur-none">
+      <div className="sticky top-0 z-20 -mx-5 grid gap-2 bg-pv-bg/20 px-5 pb-3 pt-2 backdrop-blur-2xl sm:-mx-8 sm:grid-cols-2 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:backdrop-blur-none">
         <div className={BAR_FIELD}>
           <MapPin aria-hidden className="size-[18px] shrink-0 text-pv-primary" />
           <div className="min-w-0 flex-1">
@@ -215,9 +215,10 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
       </div>
 
       {open ? (
-        <div className="flex flex-1 flex-col pb-4 pt-2 lg:min-h-0">
+        <div className="flex flex-col pb-5 pt-2">
           <TripPanel
             flow={flow}
+            carName={vehicleId ? lastName : null}
             onClear={() => {
               flow.replaceTrip(null);
               setOpen(false);
@@ -232,7 +233,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
         </div>
       ) : (
         <>
-          <div className="flex items-center gap-2 overflow-x-auto pb-3 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex items-center gap-2 overflow-x-auto pb-2.5 pt-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <label className="flex h-9 w-[10.5rem] shrink-0 items-center gap-2 rounded-full border border-pv-fg/[0.09] bg-pv-card/70 px-3.5 focus-within:border-pv-primary">
               <Search aria-hidden className="size-3.5 shrink-0 text-pv-muted-fg" />
               <input
@@ -260,11 +261,11 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
               : null}
           </div>
 
-          {/* The cars: three across and two down, the rest inside this box. */}
-          <div className="flex-1 pb-4 lg:min-h-0 lg:overflow-y-auto lg:[scrollbar-width:thin]">
+          {/* Three across and two down. On a phone the foot stays at the bottom of the window. */}
+          <div className="flex-1 pb-4 lg:flex-none">
             {loading ? (
               <div aria-busy aria-label="Loading cars" className={GRID}>
-                {[0, 1, 2, 3, 4, 5].map((n) => <Skeleton key={n} className="min-h-[200px] rounded-3xl bg-pv-fg/[0.06]" />)}
+                {[0, 1, 2, 3, 4, 5].map((n) => <Skeleton key={n} className="min-h-[240px] rounded-3xl bg-pv-fg/[0.06]" />)}
               </div>
             ) : failed ? (
               <Empty title="We couldn't load the cars" body="Please try again in a moment." />
@@ -296,7 +297,6 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
               <Empty title="Nothing is free then" body="Try moving your trip by a day or two." action={{ label: "Change dates", onClick: openDates }} />
             )}
           </div>
-          {/* Outside the scrolling box, so it is seen without scrolling. */}
           {!loading && here.length > 0 && elsewhere.length > 0 ? (
             <p className="flex shrink-0 flex-wrap justify-center gap-x-5 gap-y-1 pb-3">
               {elsewhere.map(({ place: other, count }) => (
@@ -307,8 +307,8 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
             </p>
           ) : null}
 
-          <div className="sticky bottom-0 z-20 -mx-5 flex flex-col gap-3 border-t border-pv-fg/[0.08] bg-pv-bg/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 backdrop-blur-md sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:bg-transparent lg:px-0 lg:pb-0 lg:backdrop-blur-none">
-            <p aria-live="polite" className={cn("text-pretty text-[14px] leading-snug text-pv-muted-fg lg:max-w-[50rem] lg:text-[15px]", notFree && "text-pv-danger")}>
+          <div className="sticky bottom-0 z-20 -mx-5 flex flex-col gap-3 border-t border-pv-fg/[0.08] bg-pv-bg/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 backdrop-blur-md sm:-mx-8 sm:px-8 lg:mx-0 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:bg-pv-bg/20 lg:px-0 lg:pb-3 lg:pt-3 lg:backdrop-blur-2xl">
+            <p aria-live="polite" className={cn("text-pretty text-[14px] leading-snug text-pv-muted-fg lg:max-w-[42rem]", notFree && "text-pv-danger")}>
               {overview}
             </p>
             <button
@@ -346,9 +346,9 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
 
 const BAR_FIELD =
   "relative flex h-[54px] min-w-0 sm:h-[60px] items-center gap-3 rounded-2xl border border-pv-fg/[0.09] bg-pv-card px-4 outline-none transition-colors duration-200 focus-within:border-pv-primary focus-visible:ring-[3px] focus-visible:ring-pv-primary/25";
-/** Two rows fill the box on a computer, however tall the window is. */
-const GRID =
-  "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:h-full lg:auto-rows-[minmax(205px,calc((100%-1rem)/2))] lg:grid-cols-3";
+const GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
+/** 16:9, like a camera. On a computer it gives up height first, so two rows fit a short window. */
+const PHOTO = "aspect-[16/9] w-full lg:aspect-auto lg:h-[clamp(8.25rem,calc((100dvh-30.5rem)/2),10.875rem)]";
 
 const carsAt = (count: number, place: string) => `${count} more ${count === 1 ? "car" : "cars"} at ${place}`;
 
@@ -384,10 +384,12 @@ function CarCard({ car, selected, onOpen, onSelect }: {
 }) {
   const { formatCurrency } = useTenantBranding();
   const price = car.quote ? car.quote.grandTotal : car.fleet.dailyRent;
+  // A photo that no longer loads falls back to the drawing, never to an empty box.
+  const [broken, setBroken] = useState(false);
   return (
     <li
       className={cn(
-        "relative flex min-h-0 flex-col overflow-hidden rounded-3xl border bg-pv-card transition-colors duration-200",
+        "relative isolate flex flex-col overflow-hidden rounded-3xl border bg-pv-card transition-colors duration-200",
         selected ? "border-pv-primary ring-1 ring-pv-primary" : "border-pv-fg/[0.08] hover:border-pv-fg/20",
       )}
     >
@@ -398,10 +400,17 @@ function CarCard({ car, selected, onOpen, onSelect }: {
         aria-label={`Details of ${car.fleet.name}`}
         className="absolute inset-0 z-10 cursor-pointer rounded-3xl focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-pv-primary/40"
       />
-      <span className="relative block aspect-[16/9] w-full overflow-hidden bg-pv-tint/50 lg:aspect-auto lg:min-h-0 lg:flex-1">
-        {car.fleet.photoUrl ? (
+      <span className={cn("relative block overflow-hidden bg-pv-tint/50", PHOTO)}>
+        {car.fleet.photoUrl && !broken ? (
           // eslint-disable-next-line @next/next/no-img-element -- operator-supplied hosts
-          <img src={car.fleet.photoUrl} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+          <img
+            src={car.fleet.photoUrl}
+            alt=""
+            loading="lazy"
+            onError={() => setBroken(true)}
+            // A little below the middle: the wheels matter more than the sky.
+            className="absolute inset-0 size-full object-cover object-[50%_60%]"
+          />
         ) : (
           <span className="absolute inset-0 grid place-items-center">
             <IllustratedCar id={`sb${car.vehicle.id.replace(/[^a-zA-Z0-9]/g, "")}`} className="h-[80%] w-auto max-w-[80%]" />
@@ -413,11 +422,11 @@ function CarCard({ car, selected, onOpen, onSelect }: {
           </span>
         ) : null}
       </span>
-      <span className="flex shrink-0 items-center justify-between gap-3 px-4 py-3">
+      <span className="flex shrink-0 items-center justify-between gap-3 px-4 py-2.5">
         <span className="min-w-0">
           <span className="block truncate text-[15px] font-semibold tracking-[-0.01em] text-pv-fg">{car.fleet.name}</span>
           <span className="block truncate text-[12.5px] text-pv-muted-fg">
-            {[car.fleet.year, car.fleet.categoryLabel, car.fleet.fuelType].filter(Boolean).join(" · ")}
+            {[...new Set([car.fleet.year, car.fleet.categoryLabel, car.fleet.fuelType].filter(Boolean))].join(" · ")}
           </span>
           {price ? (
             <span className="mt-0.5 block text-[14px] font-semibold tabular-nums text-pv-fg">
@@ -444,7 +453,7 @@ function CarCard({ car, selected, onOpen, onSelect }: {
 
 function Empty({ title, body, action }: { title: string; body: string; action?: { label: string; onClick: () => void } }) {
   return (
-    <div className="flex min-h-[16rem] flex-col items-center justify-center text-center lg:h-full">
+    <div className="flex min-h-[16rem] flex-col items-center justify-center text-center">
       <p className="text-[17px] font-semibold text-pv-fg">{title}</p>
       <p className="mt-1 text-[14px] text-pv-muted-fg">{body}</p>
       {action ? <button type="button" onClick={action.onClick} className={cn(PRIMARY_BUTTON, "mt-5 w-auto")}>{action.label}</button> : null}

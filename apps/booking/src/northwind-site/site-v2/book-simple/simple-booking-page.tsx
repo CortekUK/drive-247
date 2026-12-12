@@ -9,13 +9,12 @@ import { X } from "lucide-react-nw";
 import { useVehicles } from "@nw/hooks/use-vehicles";
 import { supabase } from "@nw/integrations/supabase/client";
 import { useBookingStore, useHydrateBookingStore } from "@nw/lib/stores/booking-store";
-import { useCustomerAuthStore } from "@nw/lib/stores/customer-auth-store";
-import { cn } from "@nw/lib/utils";
 
 import { deliveryLegsFor, useWhereSetup } from "../book/steps/where-step";
 import { useBookingFlow, type DeliveryLegs } from "../book/use-booking-flow";
 import { CodeScreen, StepsScreen } from "./after-pay";
 import { ChooseScreen, type PlaceOption } from "./choose-screen";
+import { emailProved } from "./email-proof";
 import { readBooking, readDraft, writeBooking, writeDraft, type PaidBooking } from "./paid-stash";
 import { PayScreen, PaySkeleton } from "./pay-screen";
 
@@ -196,9 +195,8 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
 
   const handlePaid = useCallback(
     (next: PaidBooking) => {
-      // Already signed in with this email: nothing to prove again.
-      const mine = useCustomerAuthStore.getState().membership?.customer.email?.trim().toLowerCase();
-      keepPaid({ ...next, confirmed: mine === next.email });
+      // Already signed in with a code, Google or Apple: nothing to prove again.
+      keepPaid({ ...next, confirmed: emailProved(next.email) });
       window.history.replaceState(null, "", `${window.location.pathname}?step=pay`);
       window.scrollTo(0, 0);
     },
@@ -218,7 +216,7 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
   const ready = hydrated && loaded && restored && placesReady;
 
   return (
-    <div className={cn("relative flex min-h-dvh flex-col", !paid && step === "choose" && "lg:h-dvh")}>
+    <div className="relative flex min-h-dvh flex-col">
       <Link
         href="/"
         aria-label="Close and go to the home page"
@@ -253,7 +251,7 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
           <PayScreen vehicleId={payVehicle} placeLabel={placeLabel} onBack={() => go("choose")} onPaid={handlePaid} onBusyChange={setPaying} />
         </main>
       ) : (
-        <main className="flex flex-1 flex-col pt-6 lg:min-h-0 lg:pb-5">
+        <main className="flex flex-1 flex-col pt-4">
           <ChooseScreen
             flow={flow}
             places={places}

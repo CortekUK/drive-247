@@ -115,7 +115,9 @@ async function sendCode(sb: Sb, tenant: Row, email: string, req: Request): Promi
     options: { shouldCreateUser: false, emailRedirectTo: `${codeOrigin(tenant.slug, req)}/?otp=1` },
   });
   if (!error) return 'sent';
-  if (error.status === 429 || /seconds|rate limit/i.test(error.message)) return 'too_soon';
+  // "You can only request this after 42 seconds": the last code is minutes old and still works.
+  // The hourly limit is also a 429, but then nothing was sent, and the page must say so.
+  if (/\bseconds?\b/i.test(error.message)) return 'too_soon';
   console.error('[simple-booking] code not sent:', error.message);
   return 'failed';
 }

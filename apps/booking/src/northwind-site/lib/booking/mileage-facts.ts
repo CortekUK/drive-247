@@ -12,7 +12,7 @@ export function mileageFacts(
   const facts: { label: string; value: string }[] = [];
   if (vehicle.dailyMileage && vehicle.dailyMileage > 0) facts.push({ label, value: `${vehicle.dailyMileage.toLocaleString()} ${unit} a day` });
   if (vehicle.excessMileageRate && vehicle.excessMileageRate > 0) {
-    facts.push({ label: unit === "km" ? "Extra distance" : "Extra miles", value: `${formatCurrency(vehicle.excessMileageRate)} each` });
+    facts.push({ label: unit === "km" ? "Extra distance" : "Extra miles", value: `${formatCurrency(vehicle.excessMileageRate)} per ${unit === "km" ? "km" : "mile"}` });
   }
   return facts;
 }
