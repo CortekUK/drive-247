@@ -1,0 +1,221 @@
+# QA report · feat-024 · Customers
+
+**Checked by:** Hamza · **Status:** 0 of 35 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
+
+Every item below was run between 7 and 12 Dec 2026, by Hamza with Claude driving the browser.
+"Seen" says what happened. **A box is ticked only when Hamza confirms it in his own words.**
+
+| Part | Where | Ticked |
+|---|---|---|
+| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 0 of 33 |
+| 2. Staging look | `northwind.portal.staging.drive-247.com`, `northwind.staging.drive-247.com` | 0 of 2 |
+| 3. Production check | northwind, live | not started (after the relay) |
+
+**About the evals.** `evals/RESULTS.md` in this pull request is the run from before the
+migrations (17/35). After the migrations and the nine edge functions went onto staging on
+11 Dec, the run gave **28/35**. It was not committed because it needed a temporary staging login
+(the password in `.staging-credentials.local` no longer works). The seven that fail:
+
+- 01.1–01.4, 01.6 and 02.9: S1, left for later (see `left-for-later.md`).
+- 04.8: a hold closed by hand is marked "Reversed", which the eval does not count as closed.
+
+Not fixed in this pull request, and why: `left-for-later.md`.
+
+## Part 1 · Full check
+
+### Staff customer page
+
+#### C1. A name of only spaces is refused
+- **Do:** Customers → Add customer, type three spaces as the name, Save.
+- **You should see:** the name is refused; nothing is saved.
+- **Seen:** refused, on ray2. On staging the database also refuses a digits-only name.
+- [ ] Checked
+
+#### C2. A phone number of "12" is refused
+- **Do:** Add customer (and the customer page), phone "12", Save.
+- **You should see:** refused for being too short.
+- **Seen:** refused, on ray2.
+- [ ] Checked
+
+#### C3. A birth date in year 2, or in the future, is refused
+- **Do:** customer page → Identity, birth date 0002-01-01, then tomorrow. Also import a CSV row born in 2030.
+- **You should see:** each refused.
+- **Seen:** refused on ray2. On staging the database refuses both too (rolled-back test).
+- [ ] Checked
+
+#### C4. Invite and Verify links open the site they were made on
+- **Do:** on staging, customer → Verification → Verify, free standard check only → Email the link. Open the email.
+- **You should see:** the link goes to `northwind.staging.drive-247.com` and opens the ID check.
+- **Seen:** 12 Dec, Verify email to …+renter25: link `northwind.staging.drive-247.com/id/…`, opened "Open this on your phone" with a QR code. The invite link half passed eval 06.1.
+- [ ] Checked
+
+#### C5. Fast typing keeps every character
+- **Do:** type "QA-LICENCE-123" fast into a licence field.
+- **You should see:** all of it kept.
+- **Seen:** kept, on ray2.
+- [ ] Checked
+
+#### C6
+- **Seen:** fixed and checked on ray2 (see `report/index.html`).
+- [ ] Checked
+
+#### C7. A refund is called a refund
+- **Do:** open a customer with a $218.57 refund → Money.
+- **You should see:** "$218.57 refunded", not "$219 written off".
+- **Seen:** correct, on ray2.
+- [ ] Checked
+
+#### C8. One balance, everywhere
+- **Do:** the same customer on Money, the export and the list.
+- **You should see:** the same figure in all three.
+- **Seen:** same figure, on ray2.
+- [ ] Checked
+
+#### C9. "Driver's License" saves as a document type
+- **Do:** Documents → upload, type Driver's License.
+- **You should see:** saved.
+- **Seen:** saves on staging after the migration (eval 02.7).
+- [ ] Checked
+
+#### C10. A renamed .exe is not stored as a PDF
+- **Do:** upload an .exe renamed to .pdf.
+- **You should see:** refused.
+- **Seen:** refused, on ray2.
+- [ ] Checked
+
+#### C11. Activity names a rental correctly
+- **Seen:** correct, on ray2.
+- [ ] Checked
+
+#### C12. Blocking with nothing to block-list says so
+- **Do:** block a customer with no licence or ID number.
+- **You should see:** no "identifiers added to the blocklist".
+- **Seen:** correct, on ray2.
+- [ ] Checked
+
+#### C13. Imported customers export a 0 balance
+- **Seen:** 0, on ray2.
+- [ ] Checked
+
+### Renter's account (booking site → portal)
+
+#### R1. A name with digits is refused at sign-up
+- **Seen:** refused, on ray2.
+- [ ] Checked
+
+#### R2
+- **Seen:** fixed and checked on ray2 (see `report/index.html`).
+- [ ] Checked
+
+#### R3. The reset email and page give the same code lifetime
+- **Seen:** both say the same, on ray2.
+- [ ] Checked
+
+#### R4. Changing the email warns the old address
+- **Do:** renter portal → Settings → change the email.
+- **You should see:** an email to the **old** address, "The email on your Northwind account is being changed", with no link or code.
+- **Seen:** 12 Dec on staging: arrived at …+renter24, says "If this wasn't you, contact Northwind right away.", no link or code.
+- [ ] Checked
+
+#### R6. The agreement shows the rental reference and the signing date
+- **Do:** sign an agreement from the renter portal, then download it.
+- **You should see:** the reference (for example R-7aca24) on the document, and the date printed on the "Date:" line under the signature.
+- **Seen:** 12 Dec on staging: title and document say R-7aca24; signed copy shows 12/11/2026 on the Date line.
+- [ ] Checked
+
+#### R7. Sign now works from the renter portal
+- **Do:** Agreements → Sign now.
+- **You should see:** BoldSign opens and the signing finishes.
+- **Seen:** 12 Dec on staging, signed end to end. The status then stays "Pending": that is S7, left for later.
+- [ ] Checked
+
+#### R10. Typing in the birth-year list doesn't error
+- **Seen:** no error, on ray2.
+- [ ] Checked
+
+#### R11. The Finances chart wording is right
+- **Seen:** correct, on ray2.
+- [ ] Checked
+
+#### R13
+- **Seen:** fixed and checked on ray2 (see `report/index.html`).
+- [ ] Checked
+
+#### R14. Insurance not yet started isn't "Expires soon"
+- **Seen:** correct, on ray2.
+- [ ] Checked
+
+#### R16. A renamed .exe is refused as gig driver proof
+- **Seen:** refused, on ray2.
+- [ ] Checked
+
+#### R19. On a phone, nothing covers the pickup time
+- **Seen:** correct on a phone-sized screen, on ray2.
+- [ ] Checked
+
+#### R20. The second-driver card doesn't push Payment down
+- **Do:** open a Pending rental and reload; watch the Payment section while the second-driver card loads.
+- **You should see:** Payment stays put; a placeholder holds the card's place.
+- **Seen:** 12 Dec on ray2, rental R-1e4735: Payment at 749px with the placeholder and with the card. Consent saving with a confirmation was checked earlier on ray2.
+- [ ] Checked
+
+#### R15. A failed ID check saves no licence number
+- **Do:** as a renter, run the ID check with a real licence and a different person's selfie, typing licence details.
+- **You should see:** the check fails, and the customer record has no licence number or birth date from it.
+- **Seen:** 12 Dec, tried on staging; **can't be proven there yet**.
+  - The renter's Verify page uses Didit, which needs a phone camera and won't take uploaded pictures.
+  - The booking-flow check (`process-ai-verification`, where R15 was fixed) was run end to end with a specimen licence marked TEST ONLY and a different selfie. It came back **rejected**, and the customer still has no licence number and no birth date. But the licence reader read nothing: staging's OpenAI key is refused (401), so there was no number that could have leaked.
+  - Needs: a working OpenAI key on staging, then this item again.
+  - **Found while testing:** the Didit path (`_shared/verification/store.ts`) copies the licence number and birth date when a check ends **needs review**, not only when it passes. Only a failed check is kept out. For a renter, that means details from an unproven check still reach the record. Ask Ghulam whether needs-review should be treated like failed here.
+  - **Found while testing:** when the reader fails, the check is rejected but the customer stays "pending".
+- [ ] Checked
+
+### Security (on staging, after the migrations)
+
+#### S2. A signed agreement can't be downloaded without a login
+- **Seen:** refused without a login, on ray2 and staging.
+- [ ] Checked
+
+#### S3. One booking can't hold two card payments
+- **Seen:** a second open hold is refused on staging (rolled-back test).
+- [ ] Checked
+
+#### S4. A viewer can't change a customer
+- **Seen:** refused on staging (eval 01.7).
+- [ ] Checked
+
+#### S5. A customer with rentals can't be deleted
+- **Seen:** refused on staging (rolled-back test).
+- [ ] Checked
+
+### Money, by hand
+
+#### M1. What a customer owes, redone on a calculator
+- **Do:** take three rows of spec 04's Worked examples, including the pay-as-you-go one and a refund. Work each out; compare with the customer's Money tab and the renter's Finances page.
+- **You should see:** your number, the staff screen and the renter's screen agree.
+- **Seen:** 12 Dec, row 3 redone from Hector Vasquez's real records on staging:
+  - Owed: $45.00 + $3.60 + $2.25 = **$50.85**. The staff Money tab and the renter's Finances page both show $50.85.
+  - Received: $644.10 + $455.36 + $203.40 + $203.40 = $1,506.26, less the $218.57 refund = **$1,287.69**. The Money tab shows $1,287.69.
+  - The screen figures were read on ray2, which uses this same database.
+  - All 8 rows of the table pass in Vitest (18 tests, `04-what-a-customer-owes.test.ts`).
+  - The spec's row 3 lists the charges as 2085 + 3000; Hector's real charges are 4500 + 360 + 225. The total (5085) is the same. Row 3's breakdown should be corrected.
+- [ ] Checked
+
+#### M2. A walk through the whole feature
+- **Do:** add a customer, verify them, book for them, take a payment, refund part, block and unblock. Then as the renter: sign up, sign, pay, add a second driver.
+- **Seen:** done in pieces above; not yet as one walk.
+- [ ] Checked
+
+## Part 2 · Staging look
+
+#### P2.1 The staff customer page loads and saves
+- [ ] Checked
+
+#### P2.2 The renter portal loads, and Sign now opens BoldSign
+- **Seen:** 12 Dec, R7 above.
+- [ ] Checked
+
+## Part 3 · Production check
+
+After the relay, on northwind live: open a customer and the renter portal, and read one record.
+No test customers among real ones.
