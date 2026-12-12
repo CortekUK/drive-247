@@ -70,7 +70,6 @@ export interface BookingPaymentIntentRequest {
     /** extraId -> quantity, already clamped to what is bookable. */
     selectedExtras: Record<string, number>;
     addUnlimitedMileage: boolean;
-    wantsInstallments: boolean;
     /** The APPLIED code, not what is sitting in the input. */
     promoCode: string | null;
   };
@@ -108,6 +107,8 @@ export interface BookingPaymentIntentResponse {
   /** Minor units, what will actually be taken. Optional: display only. */
   amount: number | null;
   currency: string | null;
+  /** How the payment was set up. A form drawn under other rules must not confirm it. */
+  methodRules?: string;
 
   /**
    * ── THE DOCUMENT-UPLOAD HANDOFF ──────────────────────────────────────────

@@ -40,8 +40,10 @@
 // re-reads the PaymentIntent from Stripe; the browser's word is never taken.
 //
 // ── LOAD-BEARING DETAILS (from the original) ───────────────────────────────
-// 1. setup_future_usage: 'off_session' — deposit holds, installments, PAYG and
-//    auto-extension charge this vaulted card later.
+// 1. The card is saved (setup_future_usage 'off_session') — deposit holds, PAYG and
+//    auto-extension charge it later. With Klarna on, each method is saved by
+//    itself instead, because saving the whole payment hides Klarna's plans:
+//    _shared/klarna.ts decides, for this function and for the browser's form.
 // 2. Connect DIRECT charges: the client must build Stripe.js with
 //    { stripeAccount: connectAccountId }, so connectAccountId is always returned
 //    (null for a platform charge).
@@ -60,6 +62,7 @@ import {
 import { getCustomerIdForAccount, setCustomerIdForAccount, CUSTOMER_ACCOUNT_COLUMNS } from '../_shared/customer-account.ts'
 import { formatCurrency } from '../_shared/format-utils.ts'
 import { buildDocumentsUrl, deriveBookingOrigin } from '../_shared/booking-origin.ts'
+import { klarnaOffered, methodPaidWith, paymentRules } from '../_shared/klarna.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -184,7 +187,6 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
     extensionId,
     source,
     paygAccrualId,
-    installmentId,
     placeDepositHoldAfter,
   } = body
 
@@ -244,6 +246,16 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
   }
   const amountMinorUnits = Math.round(amountDue * 100)
 
+  // ---- Which payment methods, and which of them are saved ------------------
+  const rules = paymentRules(
+    await klarnaOffered(supabase, {
+      tenantId: tenant.id,
+      rentalId,
+      amount: amountDue,
+      notForFullPayment: !!extensionId || !!paygAccrualId,
+    }),
+  )
+
   // ---- Deposit disclosure — same rules as the hosted page -----------------
   let depositHoldAmount = Number(tenant.global_deposit_amount) || 0
   const override = rentalRow.deposit_amount_override
@@ -257,7 +269,7 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
   // tenant takes deposits as a HOLD (QA R9.1). The server decides: the booking
   // page shows "held on your card" from the same settings but never sent
   // `placeDepositHoldAfter`, so no hold was ever placed.
-  const isNewBooking = !extensionId && !paygAccrualId && !installmentId && source !== 'portal' && source !== 'customer_portal'
+  const isNewBooking = !extensionId && !paygAccrualId && source !== 'portal' && source !== 'customer_portal'
   const holdDeposit = (!!placeDepositHoldAfter || isNewBooking) && !!tenant.security_deposit_enabled
     && tenant.deposit_charge_enabled !== true && depositHoldAmount > 0
   const shouldShowDepositNotice = holdDeposit
@@ -321,8 +333,8 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
   if (targets) metadata.target_categories = JSON.stringify(targets)
   if (extensionId) metadata.extension_id = String(extensionId)
   if (paygAccrualId) metadata.payg_accrual_id = String(paygAccrualId)
-  if (installmentId) metadata.installment_id = String(installmentId)
   if (holdDeposit) metadata.place_deposit_hold = 'true'
+  metadata.method_rules = rules.id
 
   // ---- Durable documents link (QA I2, 2026-11-14) --------------------------
   // The payment screen told customers "we are sending the link to your email"
@@ -373,6 +385,8 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
       currency: currencyCode,
       companyName,
       depositNotice: depositNoticeText,
+      // How the intent was set up. A form drawn under other rules must not confirm it.
+      methodRules: rules.id,
       reused,
       documentsToken,
       documentsUrl,
@@ -391,8 +405,9 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
     .limit(1)
     .maybeSingle()
 
-  // Set when an unpaid attempt is still open but for an outdated amount (staff
-  // changed the dates, place or extras after the card form was opened). Its
+  // Set when an unpaid attempt is still open but outdated: another amount (staff
+  // changed the dates, place or extras after the card form was opened), or set up
+  // for other payment methods (Klarna was switched on or off since). Its
   // intent is cancelled and THIS row is re-pointed at the new intent, so the
   // customer can never pay the old figure and no second Pending row appears.
   let staleRowId: string | null = null
@@ -400,15 +415,16 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
   if (reusableRow?.stripe_payment_intent_id) {
     try {
       const existing = await stripe.paymentIntents.retrieve(reusableRow.stripe_payment_intent_id, stripeOptions)
-      if (REUSABLE_PI_STATUSES.has(existing.status) && existing.amount === amountMinorUnits && existing.client_secret) {
+      const upToDate = existing.amount === amountMinorUnits && existing.metadata?.method_rules === rules.id
+      if (REUSABLE_PI_STATUSES.has(existing.status) && upToDate && existing.client_secret) {
         const refreshed = await stripe.paymentIntents.update(existing.id, { metadata }, stripeOptions)
         console.log('Reusing in-flight PaymentIntent:', refreshed.id, 'for rental', rentalId)
         return respond(refreshed.client_secret, refreshed.id, true)
       }
-      if (REUSABLE_PI_STATUSES.has(existing.status) && existing.amount !== amountMinorUnits) {
+      if (REUSABLE_PI_STATUSES.has(existing.status) && !upToDate) {
         await stripe.paymentIntents.cancel(existing.id, undefined, stripeOptions)
         staleRowId = reusableRow.id
-        console.log('Cancelled outdated PaymentIntent:', existing.id, `amount ${existing.amount} -> ${amountMinorUnits}`)
+        console.log('Cancelled outdated PaymentIntent:', existing.id, `amount ${existing.amount} -> ${amountMinorUnits}`, `methods ${existing.metadata?.method_rules ?? 'none'} -> ${rules.id}`)
       }
       if (existing.status === 'succeeded') {
         // Paid already (e.g. the settle call was lost). Commit it rather than
@@ -427,7 +443,7 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
     amount: amountMinorUnits,
     currency: currencyCode,
     automatic_payment_methods: { enabled: true },
-    setup_future_usage: 'off_session',
+    ...rules.intent,
     ...(stripeCustomerId ? { customer: stripeCustomerId } : {}),
     ...(customerEmail ? { receipt_email: String(customerEmail) } : {}),
     description: depositNoticeText
@@ -589,6 +605,11 @@ async function settlePayment(
     console.warn(`[settle] amount differs for ${row.id}: row ${row.amount} vs Stripe ${pi.amount_received / 100}`)
   }
 
+  // Only an intent that offered Klarna can have been paid with it.
+  const paidWith = pi.metadata?.method_rules === 'klarna' ? await methodPaidWith(stripe, pi.id, opts) : 'Card'
+  // By itself and first: the webhook may already have moved the row on.
+  if (paidWith === 'Klarna') await supabase.from('payments').update({ method: 'Klarna' }).eq('id', row.id)
+
   const nowIso = new Date().toISOString()
   let transitioned = false
   if (row.status === 'Pending') {
@@ -633,6 +654,8 @@ async function settlePayment(
   // The deposit hold, on the card just saved by this payment (QA R9.1).
   // place-deposit-hold is idempotent and refuses when deposits are charged,
   // switched off or $0, so a repeat call or a changed setting is harmless.
+  // Paid with Klarna and no card on file yet: it finds no card and changes
+  // nothing, and the hold is placed when the customer adds one (customer-cards).
   if (transitioned && pi.metadata?.place_deposit_hold === 'true') {
     try {
       const res = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/place-deposit-hold`, {

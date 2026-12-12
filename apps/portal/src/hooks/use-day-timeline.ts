@@ -27,7 +27,6 @@ import { useSettings } from '@/stores/settings-store';
  *  - return reminders     rentals.return_reminder_sent_at
  *  - extension charges    rentals.auto_extend_next_charge_at / _last_charge_at
  *  - lockbox codes        rentals.lockbox_sent_at
- *  - installments         scheduled_installments.due_date
  *
  * TENANT ISOLATION: RLS is OFF on `rentals` and most of these tables
  * (V2_PLAN §5). EVERY query below carries `.eq('tenant_id', tenant.id)`, and
@@ -40,7 +39,6 @@ export type DayEventKind =
   | 'payment_reminder'
   | 'return_reminder'
   | 'extension_charge'
-  | 'installment'
   | 'lockbox';
 
 export type DayEventState = 'done' | 'missed' | 'upcoming';
@@ -191,7 +189,6 @@ export function useDayTimeline() {
         chargesTaken,
         autoExtReminders,
         paygReminders,
-        installments,
       ] = await Promise.all([
         rentals().eq('start_date', today).neq('status', 'Cancelled'),
         rentals().eq('end_date', today).neq('status', 'Cancelled'),
@@ -232,11 +229,6 @@ export function useDayTimeline() {
           .eq('tenant_id', tenantId)
           .gte('sent_at', from)
           .lt('sent_at', to),
-        (supabase as any)
-          .from('scheduled_installments')
-          .select('id, rental_id, status, amount, paid_at, last_attempted_at')
-          .eq('tenant_id', tenantId)
-          .eq('due_date', today),
       ]);
 
       // The two car movements are the backbone of the day; if they fail, the
@@ -357,14 +349,7 @@ export function useDayTimeline() {
         ...((autoExtReminders.data || []) as any[]).map((row) => ({ row, source: 'autoext' as const })),
         ...((paygReminders.data || []) as any[]).map((row) => ({ row, source: 'payg' as const })),
       ];
-      const installmentRows = (installments.data || []) as any[];
-      const lookupIds = [
-        ...new Set(
-          [...reminderRows.map((r) => r.row.rental_id), ...installmentRows.map((r) => r.rental_id)].filter(
-            Boolean
-          )
-        ),
-      ];
+      const lookupIds = [...new Set(reminderRows.map((r) => r.row.rental_id).filter(Boolean))];
       const subjects = new Map<string, string>();
       if (lookupIds.length) {
         const { data } = await supabase
@@ -386,21 +371,6 @@ export function useDayTimeline() {
           subject: subjects.get(row.rental_id) || 'Customer',
           state: failed ? 'missed' : 'done',
           note: failed ? 'Failed to send' : `Sent${channel}`,
-          rentalId: row.rental_id ?? null,
-        });
-      }
-
-      for (const row of installmentRows) {
-        const paid = row.status === 'paid';
-        const failed = row.status === 'failed';
-        events.push({
-          id: `installment-${row.id}`,
-          kind: 'installment',
-          at: minutesOf(paid ? row.paid_at : failed ? row.last_attempted_at : null),
-          title: 'Installment',
-          subject: subjects.get(row.rental_id) || 'Customer',
-          state: paid ? 'done' : failed ? 'missed' : 'upcoming',
-          note: paid ? 'Collected' : failed ? 'Payment failed' : 'Due today',
           rentalId: row.rental_id ?? null,
         });
       }

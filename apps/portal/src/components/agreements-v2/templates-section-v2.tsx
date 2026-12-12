@@ -9,7 +9,7 @@
  * me": every template is the operator's own. "Create your template" is the
  * first card; a small category label appears only on the templates a rental
  * uses for something other than a standard agreement (extension, Pay As You
- * Go, installment).
+ * Go).
  *
  * DEFAULT IS `is_active`, and the section says what that means in one line:
  * the default template is the one sent from rentals. That is true by
@@ -122,7 +122,6 @@ export const DEFAULT_SENT_FOR: Record<AgreementTemplateCategoryV2, string> = {
   standard: "sent from rentals",
   extension: "sent when a rental is extended",
   payg: "sent for Pay As You Go rentals",
-  installment: "sent for rentals on an installment plan",
 };
 
 /* -------------------------------------------------------------------------- */

@@ -15,7 +15,8 @@
  *   'send'    unresolved `{{names}}` are STRIPPED, exactly as /api/esign does,
  *             because raw markup in a legal document reads as broken software.
  *   'preview' unresolved `{{names}}` are MARKED (`<span data-unresolved>`), so
- *             the operator can see what the send will leave blank.
+ *             the operator can see what the send will leave blank. Names the
+ *             catalogue has retired are dropped in both modes.
  *
  * WHAT IT REUSES, rather than re-implements
  *  - `replaceVariables` (lib/template-variables.ts), the preview engine: the
@@ -35,7 +36,7 @@
  */
 
 import { replaceVariables, formatDate, TEMPLATE_VARIABLES } from '@/lib/template-variables';
-import { stripUnresolvedPlaceholders } from '@/lib/unresolved-placeholders';
+import { stripRetiredPlaceholders, stripUnresolvedPlaceholders } from '@/lib/unresolved-placeholders';
 import { decodeHtmlEntities } from '@/lib/html-entities';
 import { formatZonedDate } from '@/lib/agreement-datetime';
 
@@ -200,7 +201,7 @@ export function renderAgreementHtml(
   html = replaceExtraKeys(html, values);
   html = unwrapBlocksInParagraphs(html);
   html = normalizeEntities(html);
-  html = opts.mode === 'send' ? stripUnresolvedPlaceholders(html).html : markUnresolved(html);
+  html = opts.mode === 'send' ? stripUnresolvedPlaceholders(html).html : markUnresolved(stripRetiredPlaceholders(html));
   return removeEmptyFields(html);
 }
 

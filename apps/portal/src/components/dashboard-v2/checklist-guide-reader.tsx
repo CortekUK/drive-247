@@ -11,7 +11,7 @@
  * WHY A BOOK AND NOT A LINK TO SETTINGS. The team lead, on the icon that used
  * to be a settings slider: "we keep settings to settings; we don't educate
  * about features in settings". What an operator needs before trusting
- * auto-extension, installments, pay-as-you-go or Bonzah is a handful of short
+ * auto-extension, pay-as-you-go or Bonzah is a handful of short
  * points — when a renewal pauses, why a policy waits — most of which are not
  * settings at all. A page-turning brochure keeps each set of points small
  * enough to read at a glance and makes the whole thing feel finite.

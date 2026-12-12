@@ -9,7 +9,7 @@
  *    clients ko samjhaayi nahi jaati... poora tamasha karna padta hai. ek hi
  *    dafa ka kaam hai, ek dafa kar ke set kar ke rakh den."
  *
- * Auto-extension, installments, pay-as-you-go and Bonzah are the four features
+ * Auto-extension, pay-as-you-go and Bonzah are the three features
  * that cannot be explained in passing on a call. None of them is needed for the
  * main booking flow — "lekin ye wo cheezein hain jisko usko baith ke ek martaba
  * dekhna padega, samajhna padega". Every new operator has been costing the same

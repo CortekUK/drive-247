@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Loader2, Lock } from "lucide-react-nw";
 
 import { describePromoDiscount } from "@nw/components/booking/booking-form-logic";
-import { clearReturnStash, readPaymentReturn, stashForReturn } from "@nw/components/booking/payment-panel-logic";
+import { KLARNA_NOT_PAID, KLARNA_TERMS, clearReturnStash, readPaymentReturn, stashForReturn } from "@nw/components/booking/payment-panel-logic";
 import { formatClockLabel } from "@nw/components/booking/time-utils";
 import { useVehicleBooking, type VehicleBooking } from "@nw/components/booking/use-vehicle-booking";
 import { Input } from "@nw/components/ui/input";
@@ -25,6 +25,7 @@ import { prettyDate } from "../book/trip-calendar";
 import { createPayment, fetchCardSetup, type CardSetup } from "./api";
 import { emailProved } from "./email-proof";
 import { suggestEmail } from "./email-typo";
+import { KlarnaLine } from "./klarna";
 import { readBooking, readDraft, writeBooking, writeDraft, type PaidBooking } from "./paid-stash";
 
 const DECLINED = "Your card was declined. Nothing has been charged. Try another card.";
@@ -89,7 +90,7 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
           return onPaidRef.current({ ...pending, settling: intent.status === "processing" });
         }
         window.history.replaceState(null, "", `${window.location.pathname}?step=pay`);
-        return finish(DECLINED);
+        return finish(intent.last_payment_error?.payment_method?.type === "klarna" ? KLARNA_NOT_PAID : DECLINED);
       })
       .catch(() => {
         if (!gone) finish(unsure);
@@ -126,8 +127,9 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
             mode: "payment",
             amount,
             currency: setup.data.currency,
-            // The card is kept for charges after the rental; must match the server.
-            setupFutureUsage: "off_session",
+            // The card is kept for charges after the rental. Sent by the server,
+            // because the payment it makes must be set up the same way.
+            ...(setup.data.elements ?? { setupFutureUsage: "off_session" }),
             appearance,
             fonts: [...V2_ELEMENTS_FONTS],
           }
@@ -191,6 +193,8 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
   const [carGone, setCarGone] = useState(false);
   const [cardReady, setCardReady] = useState(false);
   const [tried, setTried] = useState(false);
+  const [method, setMethod] = useState("card");
+  const withKlarna = method === "klarna";
   const total = formatCurrency(quote.grandTotal);
   const typo = signedIn ? null : suggestEmail(form.customerEmail);
   const agreed = form.agreeTerms && form.agreeCharges;
@@ -200,6 +204,17 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
     setBusy(next);
     onBusyChange(next);
   };
+
+  // Back from Klarna's page with the browser's own Back: the page wakes up as it
+  // was left, still "Paying…".
+  useEffect(() => {
+    const woken = (event: PageTransitionEvent) => {
+      if (event.persisted) setRunning(false);
+    };
+    window.addEventListener("pageshow", woken);
+    return () => window.removeEventListener("pageshow", woken);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Resolves to the paid booking, or to the words that say why not. */
   const charge = async (): Promise<{ paid: PaidBooking } | { message: string; carGone?: boolean }> => {
@@ -232,7 +247,7 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
             : `${payment.message} Nothing has been charged.`,
       };
     }
-    if (payment.publishableKey !== setup.publishableKey || (payment.connectAccountId ?? null) !== (setup.connectAccountId ?? null)) {
+    if (payment.publishableKey !== setup.publishableKey || (payment.connectAccountId ?? null) !== (setup.connectAccountId ?? null) || payment.methodRules !== setup.methodRules) {
       return { message: "The card form is out of date. Nothing has been charged. Reload the page and try again." };
     }
 
@@ -257,6 +272,7 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
       redirect: "if_required",
     });
     if (result.error) {
+      if (withKlarna) return { message: KLARNA_NOT_PAID };
       const said = result.error.message ?? "The payment did not go through.";
       return { message: result.error.code === "card_declined" ? DECLINED : `${said} Nothing has been charged.` };
     }
@@ -297,6 +313,11 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
       <div className="mt-5 grid gap-7 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-10">
         <div className="lg:order-2">
           <TripSummary booking={booking} placeLabel={placeLabel} onChange={busy ? undefined : onBack} />
+          {setup.klarna ? (
+            <div className="mt-3 lg:pl-10">
+              <KlarnaLine amount={quote.grandTotalCents} currency={setup.currency} />
+            </div>
+          ) : null}
         </div>
 
         <div className="space-y-5 lg:order-1" onBlur={booking.handleFormBlur}>
@@ -351,6 +372,7 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
                 terms: { card: "never" },
               }}
               onReady={() => setCardReady(true)}
+              onChange={(event) => setMethod(event.value.type)}
               onLoadError={() => setError("We could not show the card form. Nothing has been charged. Reload the page and try again.")}
             />
             {!cardReady ? <Skeleton className="absolute inset-0 rounded-2xl bg-pv-fg/[0.06]" /> : null}
@@ -391,11 +413,12 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
           <div>
             <button type="button" onClick={() => void pay()} disabled={busy || !stripe || !cardReady} className={PRIMARY_BUTTON}>
               {busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : <Lock aria-hidden className="size-4" />}
-              {busy ? "Paying…" : `Pay ${total}`}
+              {busy ? (withKlarna ? "Opening Klarna…" : "Paying…") : withKlarna ? "Continue to Klarna" : `Pay ${total}`}
             </button>
             <p className="mt-3 text-pretty text-center text-[12px] leading-relaxed text-pv-muted-fg">
-              By paying you authorise {tenant?.company_name ?? "the rental company"} to store this card securely and to charge it later for the amounts
-              you agreed to above. You can ask them to remove it once the rental is closed and settled.
+              {withKlarna
+                ? KLARNA_TERMS
+                : `By paying you authorise ${tenant?.company_name ?? "the rental company"} to store this card securely and to charge it later for the amounts you agreed to above. You can ask them to remove it once the rental is closed and settled.`}
             </p>
             <div className="mt-2 flex justify-center">
               <button type="button" onClick={onBack} disabled={busy} className={cn(QUIET_LINK, "px-2 py-1 disabled:opacity-40")}>

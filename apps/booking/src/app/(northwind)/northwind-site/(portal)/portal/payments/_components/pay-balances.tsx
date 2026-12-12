@@ -70,7 +70,7 @@ import { SettlementNotice, useSettlementWatch } from './settlement-watch';
  * `mandate` is overridden too. The endpoint sets `setup_future_usage:
  * 'off_session'` on every intent it mints, so the card really is vaulted on
  * this path as well and saying nothing would be wrong — but the booking flow's
- * sentence promises the deposit and the instalments, which are not what this
+ * sentence promises the deposit, which is not what this
  * customer is agreeing to.
  */
 const PORTAL_COPY: Partial<PaymentPanelCopy> = {
@@ -364,11 +364,7 @@ function PayableRow({
         </p>
       </div>
 
-      {row.blockedReason !== null ? (
-        <p className="text-xs leading-relaxed text-brand-text-subtle">
-          {row.blockedReason}
-        </p>
-      ) : watchPhase !== null ? (
+      {watchPhase !== null ? (
         <SettlementNotice phase={watchPhase} />
       ) : (
         <>

@@ -30,7 +30,7 @@ import { createSquareCheckout, SquareCheckoutSpec } from "./square-adapter.ts";
 export interface CheckoutSpec extends SquareCheckoutSpec {
   /**
    * Set true for a flow that must charge this card again later with nobody
-   * present (installments, auto-extend auto_charge, saved-card).
+   * present (auto-extend auto_charge, saved-card).
    *
    * This is THE gate. It is expressed as a requirement of the flow, never as a
    * test of the provider name, so provider #3 needs no new branch here.

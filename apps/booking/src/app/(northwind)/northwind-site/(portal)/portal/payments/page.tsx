@@ -26,11 +26,6 @@
  *                    Stripe's Billing Portal is not a substitute either — the
  *                    tenant-facing portal session is for PLATFORM subscription
  *                    billing on a different Stripe account entirely.
- *   Pay an instalment early / activate a plan — the collections are driven
- *                    server-side off `scheduled_installments`, and paying the
- *                    underlying charge in one go would leave the schedule
- *                    collecting against a zero balance. That is an operator
- *                    action, not a customer one.
  *   Statement download — no endpoint renders one.
  *
  * Each of those states its reason on screen rather than showing a control that
@@ -68,7 +63,6 @@ import {
 import { useTenantBranding } from '@nw/hooks/use-tenant-branding';
 import { cn } from '@nw/lib/utils';
 
-import { InstalmentPlans } from './_components/instalment-plans';
 import { InvoiceSheet } from './_components/invoice-sheet';
 import { INVOICE_CHIP, PAYMENT_CHIP } from './_components/invoice-state';
 import { PayBalances } from './_components/pay-balances';
@@ -81,8 +75,6 @@ export default function PortalPaymentsPage() {
     payableBalances,
     invoices,
     payments,
-    activePlans,
-    nextInstallment,
     isLoading,
     isError,
     error,
@@ -95,7 +87,6 @@ export default function PortalPaymentsPage() {
   const hasAnything =
     invoices.length > 0 ||
     payments.length > 0 ||
-    activePlans.length > 0 ||
     balance.outstanding > 0;
 
   return (
@@ -137,8 +128,6 @@ export default function PortalPaymentsPage() {
             unpayable={balance.unpayable}
             refetch={refetch}
           />
-
-          <InstalmentPlans plans={activePlans} next={nextInstallment} />
 
           <section className="flex flex-col gap-3">
             <div

@@ -2,7 +2,8 @@
 
 /**
  * What is left before pickup, on the rental's own page (feat-025, Northwind
- * only): ID, then protection, then the agreement, one at a time, with asking to
+ * only): ID, then protection, then the agreement (and a card, when it was paid
+ * with Klarna), one at a time, with asking to
  * cancel and messaging the company beside them.
  *
  * Where each step has got to is the server's answer (`simple-booking` status),
@@ -39,6 +40,7 @@ import { InsuranceUpload } from '@nw/site-v2/booking/insurance-upload';
 import { V2_BUTTON_DESTRUCTIVE, V2_BUTTON_OUTLINE, V2_BUTTON_PRIMARY } from '@portal-v2-shared/button-styles';
 import { Card, CardHeader, CardTitle } from '@portal-v2-shared/card';
 
+import { CardManagerDialog } from '../../payments/_components/cards';
 import { CoverForm } from './cover-form';
 import { ExtrasCard } from './extras-card';
 
@@ -110,6 +112,8 @@ export function BookingStepsCard({ rental }: { rental: CustomerRentalDetail }) {
                   <IdStep tenantId={tenant!.id} rentalId={rental.id} failed={step.state === 'failed'} onStarted={refresh} />
                 ) : step.key === 'protection' ? (
                   <ProtectionStep status={status} rental={rental} failed={step.state === 'failed'} onSent={refresh} />
+                ) : step.key === 'card' ? (
+                  <CardStep onClosed={refresh} />
                 ) : (
                   <AgreementStep status={status} rental={rental} />
                 )}
@@ -315,6 +319,27 @@ function AgreementStep({ status, rental }: { status: BookingSteps; rental: Custo
         Read and sign
       </button>
       {error ? <Problem>{error}</Problem> : null}
+    </>
+  );
+}
+
+/* ─────────────────────── 4. a card, after paying with Klarna ────────────── */
+
+function CardStep({ onClosed }: { onClosed: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <p className="mb-3 text-[14px] leading-relaxed text-pv-muted-fg">
+        You paid with Klarna, so the company has no card for you. Add one for the deposit and for anything that comes up later, like fuel or tolls.
+      </p>
+      <button type="button" onClick={() => setOpen(true)} className={PRIMARY}>Add a card</button>
+      <CardManagerDialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) onClosed();
+        }}
+      />
     </>
   );
 }

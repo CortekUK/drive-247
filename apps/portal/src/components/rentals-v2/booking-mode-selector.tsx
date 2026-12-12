@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui-v2/dialog";
 import { SAMPLE_EXPLAINER_URL } from "@/lib/explainers";
 
-export type BookingMode = "fixed" | "auto_extend" | "installments" | "payg";
+export type BookingMode = "fixed" | "auto_extend" | "payg";
 
 interface InfoPage {
   heading: string;
@@ -78,29 +78,6 @@ const MODES: ModeOption[] = [
     ],
   },
   {
-    id: "installments",
-    title: "Installments",
-    tagline: "Split the total",
-    description:
-      "The total rental amount is divided into a schedule of smaller payments charged over time.",
-    bestFor: "Larger totals paid in stages",
-    videoUrl: SAMPLE_VIDEO, // TODO: replace with real Installments explainer
-    infoPages: [
-      {
-        heading: "What it is",
-        body: "The full rental total is split into a schedule of smaller payments instead of one large upfront charge — making bigger rentals easier for the customer to commit to.",
-      },
-      {
-        heading: "How billing works",
-        body: "You choose how many installments and how often they're due. Each installment is charged automatically on its due date, and any missed payment triggers a reminder.",
-      },
-      {
-        heading: "When to use it",
-        body: "Best for larger totals a customer would rather pay in stages across the rental period, while you still secure the full amount over time.",
-      },
-    ],
-  },
-  {
     id: "payg",
     title: "Pay As You Go",
     tagline: "Charge per day",
@@ -138,7 +115,7 @@ interface BookingModeGridProps {
    * Which modes this tenant may actually use.
    *
    * PAYG and auto-extend are per-tenant features gated on rental settings, so
-   * the grid must be filtered by the caller. Showing all four unconditionally
+   * the grid must be filtered by the caller. Showing every mode unconditionally
    * would offer an operator a mode that silently does nothing — the selection
    * would stick in the UI while the submit handler ignored it. Omit to show
    * everything.

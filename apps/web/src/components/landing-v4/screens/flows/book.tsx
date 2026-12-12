@@ -57,7 +57,7 @@ import "./book.css";
  * Assumptions (a new self-serve tenant's defaults, from the migrations):
  *   - fixed_address_enabled true, multiple/area off → "Our Location" card.
  *   - tax_enabled false, service_fee_enabled false, global deposit 0, no
- *     extras, no weekend surcharge, no promo, no installments at 3 days →
+ *     extras, no weekend surcharge, no promo at 3 days →
  *     the Price Summary is just "Rental (3 days)" $192.00, so the Grand
  *     Total and the button are $192.00. Plate shown (registration not hidden).
  *   - booking_header CMS text as signup-provision seeds it

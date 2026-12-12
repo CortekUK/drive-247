@@ -3,7 +3,7 @@
  *
  * A rental on this screen is ONE fixed period: one start date, one end date,
  * one set of charges. Everything that would split it into more than one period
- * — extensions, auto-extension, pay-as-you-go accrual, instalment plans — is
+ * — extensions, auto-extension, pay-as-you-go accrual — is
  * off the rendered surface, and this constant is what takes it off.
  *
  * ── What it gates ──────────────────────────────────────────────────────────

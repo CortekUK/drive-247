@@ -22,7 +22,7 @@ export interface ProviderCapabilities {
   /**
    * Can a card be stored during a hosted checkout and charged later with nobody
    * present? Square's hosted Payment Links CANNOT. This single flag — not the
-   * feature names — is what switches off installments, auto-extend auto_charge,
+   * feature names — is what switches off auto-extend auto_charge,
    * charge-saved-card and deposit holds.
    *
    * NOTE the deliberate scope: renter-present flows (PAYG collection,

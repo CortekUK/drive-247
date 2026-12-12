@@ -1,5 +1,6 @@
 "use client";
 
+import type { StripeElementsOptionsMode } from "@stripe/stripe-js";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 
 import type { BookingPaymentRequest } from "@nw/components/booking/payment-panel-logic";
@@ -40,6 +41,11 @@ export interface CardSetup {
   publishableKey: string;
   connectAccountId: string | null;
   currency: string;
+  /** The company offers Klarna next to the card (feat-026). */
+  klarna?: boolean;
+  /** Which methods the form shows and saves, ready for Stripe. The payment is made with the same rules. */
+  methodRules?: string;
+  elements?: Pick<StripeElementsOptionsMode, "setupFutureUsage" | "paymentMethodOptions" | "excludedPaymentMethodTypes">;
 }
 
 export const fetchCardSetup = (tenantSlug: string) =>
@@ -54,7 +60,8 @@ export const sendSignInCode = (tenantSlug: string, email: string) =>
 export const changeBookingEmail = (token: string, email: string) =>
   invoke<{ email: string; tooSoon?: boolean }>("simple-booking", { action: "change-email", token, email });
 
-export type BookingStepKey = "id" | "protection" | "agreement";
+/** `card` is only there on a rental paid with Klarna, which leaves no card behind. */
+export type BookingStepKey = "id" | "protection" | "agreement" | "card";
 export type BookingStepState = "todo" | "checking" | "done" | "failed" | "locked";
 
 export interface BookingSteps {

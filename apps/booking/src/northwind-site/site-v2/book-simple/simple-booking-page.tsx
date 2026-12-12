@@ -84,8 +84,8 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
     const wanted = placeId === null ? "fixed" : "location";
     if (s.deliveryOption !== wanted || (placeId !== null && s.pickupLocationId !== placeId) || !s.sameAsPickup) setPlace(placeId);
     // Nothing else is sold before payment here.
-    if (Object.keys(s.selectedExtras).length > 0 || s.addUnlimitedMileage || s.wantsInstallments) {
-      s.patch({ selectedExtras: {}, addUnlimitedMileage: false, wantsInstallments: false });
+    if (Object.keys(s.selectedExtras).length > 0 || s.addUnlimitedMileage) {
+      s.patch({ selectedExtras: {}, addUnlimitedMileage: false });
     }
   }, [hydrated, placesReady, placeId, setPlace]);
 

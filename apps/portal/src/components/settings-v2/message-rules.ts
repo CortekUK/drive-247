@@ -230,13 +230,12 @@ export function agreementPreviewSnippet(html: string | null | undefined, max = 2
 /* Agreement deep links                                                        */
 /* -------------------------------------------------------------------------- */
 
-export const AGREEMENT_CATEGORIES: readonly TemplateCategory[] = ["standard", "extension", "payg", "installment"];
+export const AGREEMENT_CATEGORIES: readonly TemplateCategory[] = ["standard", "extension", "payg"];
 
 export const AGREEMENT_CATEGORY_LABEL: Record<TemplateCategory, string> = {
   standard: "Standard",
   extension: "Extension",
   payg: "Pay As You Go",
-  installment: "Installment Plan",
 };
 
 /**

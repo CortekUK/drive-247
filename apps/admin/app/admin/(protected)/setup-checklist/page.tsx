@@ -101,18 +101,6 @@ const DEFAULT_CHECKLIST_ITEMS: ChecklistItem[] = [
   },
   {
     id: null,
-    item_key: 'installments',
-    title: 'Installments',
-    description:
-      'Splitting a rental into scheduled payments — how the plan is built, what happens when one payment is missed, and how the balance settles.',
-    video_url: '',
-    video_length: '',
-    guide_url: '/settings?tab=installments',
-    sort_order: 20,
-    is_published: true,
-  },
-  {
-    id: null,
     item_key: 'payg',
     title: 'Pay as you go',
     description:

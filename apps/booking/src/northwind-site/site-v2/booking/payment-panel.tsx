@@ -13,11 +13,12 @@ import {
   RotateCw,
 } from "lucide-react-nw";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import {
   describeElementLoadError,
   FAILURE_TITLES,
+  KLARNA_TERMS,
   LOAD_ERROR_COPY,
   outcomeDocumentsHref,
   useCardFormController,
@@ -420,6 +421,7 @@ function CardForm({
   flat?: boolean;
 }) {
   const { tenant } = useTenant();
+  const [withKlarna, setWithKlarna] = useState(false);
   const {
     setCardComplete,
     cardComplete,
@@ -459,7 +461,10 @@ function CardForm({
       <div className="relative min-h-[132px]">
         <PaymentElement
           options={{ layout: "tabs" }}
-          onChange={(event) => setCardComplete(event.complete)}
+          onChange={(event) => {
+            setCardComplete(event.complete);
+            setWithKlarna(event.value.type === "klarna");
+          }}
           onLoadError={(event) => onLoadError(describeElementLoadError(event.error))}
         />
         {!ready ? (
@@ -474,11 +479,17 @@ function CardForm({
         The words are the shared `text.mandate`.
       */}
       <p className={cn("text-xs leading-relaxed text-pv-muted-fg", !flat && "rounded-xl border border-pv-border px-3.5 py-3")}>
-        By paying you authorise{" "}
-        <strong className="font-semibold text-pv-fg">
-          {tenant?.app_name || tenant?.company_name || "the rental company"}
-        </strong>{" "}
-        {text.mandate}
+        {withKlarna ? (
+          KLARNA_TERMS
+        ) : (
+          <>
+            By paying you authorise{" "}
+            <strong className="font-semibold text-pv-fg">
+              {tenant?.app_name || tenant?.company_name || "the rental company"}
+            </strong>{" "}
+            {text.mandate}
+          </>
+        )}
       </p>
 
       {error !== null ? (
@@ -511,7 +522,7 @@ function CardForm({
           ) : (
             <>
               <Lock aria-hidden strokeWidth={2} />
-              Pay {payLabel}
+              {withKlarna ? "Continue to Klarna" : `Pay ${payLabel}`}
             </>
           )}
         </Button>

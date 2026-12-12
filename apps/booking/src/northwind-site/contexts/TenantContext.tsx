@@ -101,8 +101,6 @@ export type Tenant = Pick<
   | "deposit_mode"
   | "deposit_charge_enabled"
   | "global_deposit_amount"
-  | "installments_enabled"
-  | "installment_config"
   | "payment_mode"
   | "hide_checkout_price_breakdown"
   | "show_effective_daily_rate"
@@ -236,8 +234,6 @@ const TENANT_SELECT = [
   "deposit_mode",
   "deposit_charge_enabled",
   "global_deposit_amount",
-  "installments_enabled",
-  "installment_config",
   "payment_mode",
   "hide_checkout_price_breakdown",
   "show_effective_daily_rate",

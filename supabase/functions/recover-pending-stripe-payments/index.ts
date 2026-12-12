@@ -27,6 +27,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
 import { getConnectAccountId, getStripeClientForRecord } from "../_shared/stripe-client.ts";
+import { recordKlarnaCheckout } from "../_shared/klarna.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -121,6 +122,8 @@ Deno.serve(async (req) => {
           paid_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }).eq('id', p.id);
+
+        await recordKlarnaCheckout(supabase, stripe, session, opts);
 
         // Belt-and-braces FIFO call (idempotent — payment_apply_fifo_v2 skips if already allocated)
         await supabase.rpc('payment_apply_fifo_v2', { p_id: p.id });

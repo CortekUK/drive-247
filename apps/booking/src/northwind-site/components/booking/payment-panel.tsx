@@ -374,7 +374,7 @@ function CardForm({
 
       {/*
         OFF-SESSION MANDATE. The card is vaulted, not just charged once: the
-        security deposit, any installment schedule and post-rental charges are
+        security deposit and post-rental charges are
         all taken later without the customer present. Card-network rules and
         Stripe's own terms require that to be stated at the point of consent,
         and the consent tick in the booking form is not it — the customer has

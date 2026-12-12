@@ -76,7 +76,6 @@ const SQUARE_COUNTRIES: ReadonlyArray<{ code: string; name: string }> = [
 ];
 
 const SQUARE_LIMITS = [
-  "Instalment plans — a card cannot be stored for later charges",
   "Auto-extend auto-charge — renters must open a link each time",
   "Charging a saved card from the portal",
   "Deposit authorisation holds — deposits are taken as a real charge and refunded",
@@ -207,7 +206,6 @@ export function PaymentProviderChoice({ canEdit = true }: { canEdit?: boolean })
           ...(choice === "square"
             ? {
                 deposit_charge_enabled: true,
-                installments_enabled: false,
                 auto_extend_enabled: false,
                 payg_auto_reminders_enabled: false,
               }
@@ -295,7 +293,7 @@ export function PaymentProviderChoice({ canEdit = true }: { canEdit?: boolean })
               {choice === "stripe" && <CheckCircle2 className="ml-auto h-4 w-4 text-primary" />}
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              Every feature is available: instalments, saved cards, auto-extend and
+              Every feature is available: saved cards, auto-extend and
               deposit holds.
             </p>
           </button>

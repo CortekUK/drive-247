@@ -92,7 +92,7 @@ export interface SquareCheckoutSpec {
    * weekly PAYG collections on one rental, which is reachable today only because
    * create-checkout-session passes a RENTAL id as `reference.paymentId`. A caller
    * in that position must pass something row-unique here (the payments row id,
-   * the accrual id, the installment id). Callers that already pass a real
+   * the accrual id). Callers that already pass a real
    * payments-row uuid need nothing: the collision is structurally impossible.
    */
   idempotencyScope?: string;

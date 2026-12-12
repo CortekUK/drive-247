@@ -139,6 +139,7 @@ export const STEP_NAMES: Record<BookingStepKey, string> = {
   id: "ID verification",
   protection: "Protection",
   agreement: "Agreement",
+  card: "Add a card",
 };
 
 /** Screen 3: what is done, what is left, and the one button that opens their rental. */

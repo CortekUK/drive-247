@@ -28,7 +28,10 @@ import {
   getChargePlatformAccount,
   getConnectAccountId,
   getPublishableKeyForAccount,
+  getTenantChargeContext,
 } from '../_shared/stripe-client.ts';
+import { CUSTOMER_ACCOUNT_COLUMNS, getCustomerIdForAccount } from '../_shared/customer-account.ts';
+import { klarnaPaidRentals, klarnaSwitchedOn, paymentRules } from '../_shared/klarna.ts';
 import { getBonzahSellability } from '../_shared/bonzah-client.ts';
 import { getTenantNotificationRecipient, sendResendEmail } from '../_shared/resend-service.ts';
 import { bookingVerificationState, startFromBooking } from '../_shared/verification/booking.ts';
@@ -197,13 +200,36 @@ async function ownRental(sb: Sb, req: Request, body: Row) {
 type StepState = 'todo' | 'checking' | 'done' | 'failed' | 'locked';
 
 /** The steps left on a rental, in the one order they can be done in. */
+/**
+ * A rental paid with Klarna has no card for the deposit or anything that comes
+ * up later, so it asks for one. Null on every other rental: no such step.
+ */
+async function cardStep(sb: Sb, tenant: Row, rental: Row, customer: Row): Promise<StepState | null> {
+  if ((await klarnaPaidRentals(sb, { tenantId: tenant.id, rentalId: rental.id })).length === 0) return null;
+  try {
+    const { stripe, stripeOptions, platformAccount, connectAccountId } = await getTenantChargeContext(sb, tenant.id);
+    const { data: row } = await sb.from('customers').select(`id, ${CUSTOMER_ACCOUNT_COLUMNS}`).eq('id', customer.id).maybeSingle();
+    if (!row) return 'todo';
+    const stripeCustomerId = await getCustomerIdForAccount({
+      supabase: sb, stripe, account: platformAccount, stripeAccount: connectAccountId, customerRowId: customer.id, customer: row,
+    });
+    if (!stripeCustomerId) return 'todo';
+    const cards = await stripe.paymentMethods.list({ customer: stripeCustomerId, type: 'card', limit: 1 }, stripeOptions);
+    return cards.data.length > 0 ? 'done' : 'todo';
+  } catch (error) {
+    console.error('[simple-booking] could not read the saved cards:', error instanceof Error ? error.message : error);
+    return 'todo';
+  }
+}
+
 async function stepsFor(sb: Sb, tenant: Row, rental: Row, customer: Row) {
-  const [verification, { data: agreements }, { data: policies }, { data: link }, { count: extrasCount }] = await Promise.all([
+  const [verification, { data: agreements }, { data: policies }, { data: link }, { count: extrasCount }, card] = await Promise.all([
     bookingVerificationState(sb, tenant.slug, customer.id),
     sb.from('rental_agreements').select('id, document_status, agreement_type, created_at').eq('rental_id', rental.id).order('created_at', { ascending: false }),
     sb.from('bonzah_insurance_policies').select('id, status, policy_no, premium_amount').eq('rental_id', rental.id).order('created_at', { ascending: false }),
     sb.from('booking_document_links').select('id, token, expires_at').eq('rental_id', rental.id).maybeSingle(),
     sb.from('rental_extras').select('id', { count: 'exact', head: true }).eq('tenant_id', tenant.id).eq('is_active', true),
+    cardStep(sb, tenant, rental, customer),
   ]);
 
   // They are signed in as the owner, so a link about to run out is renewed, not refused.
@@ -245,6 +271,7 @@ async function stepsFor(sb: Sb, tenant: Row, rental: Row, customer: Row) {
       ...(idNeeded ? [{ key: 'id', state: id }] : []),
       { key: 'protection', state: protection },
       { key: 'agreement', state: agreement },
+      ...(card ? [{ key: 'card', state: card }] : []),
     ],
     agreementId: original?.id ?? null,
     documentsToken: link?.token ?? null,
@@ -363,12 +390,18 @@ Deno.serve(async (req: Request) => {
         const mode = tenant.stripe_mode === 'live' ? 'live' : 'test';
         const publishableKey = getPublishableKeyForAccount(account, mode);
         if (!publishableKey) return refuse(503, 'not_set_up', 'Card payment is not set up here yet.');
+        const rules = paymentRules(klarnaSwitchedOn(tenant));
         return reply({
           ok: true,
           provider,
           publishableKey,
           connectAccountId: getConnectAccountId(tenant as Parameters<typeof getConnectAccountId>[0]) ?? null,
           currency: String(tenant.currency_code ?? 'USD').toLowerCase(),
+          // A booking here is always paid in full, so the company's switch is the
+          // whole answer. The form must be drawn with exactly these rules.
+          klarna: klarnaSwitchedOn(tenant),
+          methodRules: rules.id,
+          elements: rules.elements,
         });
       }
       case 'send-code': {

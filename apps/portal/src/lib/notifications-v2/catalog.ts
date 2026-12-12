@@ -64,7 +64,7 @@
  *     send-excess-mileage-payment-link, send-stripe-onboarding-email,
  *     send-booking-email, send-cp-enquiry, resend-email, hyper-api,
  *     send-tenant-sms, render-email-template, send-reminder-notifications,
- *     send-installment-failed (legacy webhook only), daily-reminders (its cron
+ *     daily-reminders (its cron
  *     points at another project).
  * Sandbox and diagnostics: diag-resend-delivery, diag-twilio-a2p and every
  *   sandbox-* function. They send only in simulations.
@@ -1458,73 +1458,6 @@ export const NOTIFICATION_CATALOG: NotificationItem[] = [
     evidence: [
       "trigger: apps/portal/src/app/(dashboard)/payments/page.tsx:707 (v2 list reject) → apps/portal/src/hooks/use-payment-verification.ts:175 → apps/portal/src/lib/notifications.ts:82",
       "email sender: supabase/functions/send-payment-rejection-email/index.ts:134",
-    ],
-  },
-  {
-    key: "instalment_due_customer",
-    category: "payments",
-    direction: "team_to_customer",
-    name: "Instalment payment due",
-    tooltip: "Tells the customer an instalment couldn't be charged and gives them a link to pay.",
-    when: "When an automatic instalment charge fails.",
-    side: "automatic",
-    recipient: "The customer",
-    variables: unique(CUSTOMER_VARS, ["rental_number", "outstanding_amount", "payment_url"]),
-    link: "/portal/payments",
-    channels: {
-      email: spec(
-        "sends",
-        customerEmail(
-          "Payment due: {{outstanding_amount}} for your rental",
-          p("We couldn't take your latest instalment for booking {{rental_number}}, so <strong>{{outstanding_amount}}</strong> is now due."),
-          button("payment_url", "Pay {{outstanding_amount}}"),
-          CONTACT,
-        ),
-      ),
-      push: pushSpec(push("Payment due: {{outstanding_amount}}", "We couldn't take your instalment for booking {{rental_number}}. Tap to pay."), "customer"),
-      in_app: spec(
-        "not_sent",
-        inApp("Instalment payment due", "{{outstanding_amount}} is due for booking {{rental_number}}."),
-        IN_APP_CUSTOMER_NOTE,
-      ),
-    },
-    evidence: [
-      "trigger: supabase/functions/sim-control/cron-manifest.json:4 (process-installment-payment, daily 06:00) → supabase/functions/process-installment-payment/index.ts:267 (failed charge)",
-      "email sender: supabase/functions/send-installment-reminders/index.ts:207",
-    ],
-  },
-  {
-    key: "instalment_receipt_customer",
-    category: "payments",
-    direction: "team_to_customer",
-    name: "Instalment receipt",
-    tooltip: "A receipt for the customer when they pay an instalment early.",
-    when: "When a customer pays an instalment early in their customer portal.",
-    side: "booking_site",
-    recipient: "The customer",
-    variables: unique(CUSTOMER_VARS, ["rental_number", "payment_amount"]),
-    link: "/portal/payments",
-    channels: {
-      email: spec(
-        "sends_some_paths",
-        customerEmail(
-          "Payment received: {{payment_amount}}",
-          p("Thank you. We've received your payment of <strong>{{payment_amount}}</strong> for booking {{rental_number}}."),
-          p("You can see what's left to pay in your customer portal."),
-          button("customer_portal_url", "View your payments"),
-        ),
-        "Scheduled instalment charges don't send a receipt today.",
-      ),
-      push: pushSpec(push("Payment received", "Thanks, we've received {{payment_amount}} for booking {{rental_number}}."), "customer"),
-      in_app: spec(
-        "not_sent",
-        inApp("Payment received", "Thanks, we've received {{payment_amount}} for booking {{rental_number}}."),
-        IN_APP_CUSTOMER_NOTE,
-      ),
-    },
-    evidence: [
-      "trigger: apps/booking/src/hooks/use-payment-actions.ts:171,211,252 → supabase/functions/pay-installment-early/index.ts:324",
-      "email sender: supabase/functions/send-installment-receipt/index.ts:208",
     ],
   },
   {

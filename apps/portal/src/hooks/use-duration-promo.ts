@@ -50,7 +50,7 @@ interface Options {
   /** Nights, as the rest of the form counts them. 0/undefined while unset. */
   rentalDays: number | undefined | null;
   /**
-   * False when an instalment plan is selected. Duration tiers are a
+   * False when the rental is not paid in full. Duration tiers are a
    * pay-in-full perk — the booking site withdraws them the same way, and the
    * two screens have to agree or the same rental prices differently depending
    * on who entered it.

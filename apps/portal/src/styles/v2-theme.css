@@ -1197,7 +1197,7 @@ html[data-trax-panel] {
 
 /* ── Settings v2 bodies ───────────────────────────────────────────────────────
  * The v2 settings pages still mount a few shared settings components (locations,
- * pricing rules, installments, extras, email and push notifications, lockbox
+ * pricing rules, extras, email and push notifications, lockbox
  * templates). Their markup serves every tenant, so it is not edited. Inside
  * `.settings-v2-body` only, the decorative title icons go — the icon beside a
  * card title and the tinted icon box beside a section heading — and card titles
@@ -1221,7 +1221,7 @@ html[data-trax-panel] {
 
 /* `border-border/60` compiles to `hsl(var(--border) / 0.6)`. The dark v2
  * `--border` used to carry its own alpha, which made that colour invalid (a
- * near-white currentColor line round every Installments card). The token is
+ * near-white currentColor line round those settings cards). The token is
  * opaque now, so the modifier is valid everywhere; this rule stays as the
  * quieter hairline those settings cards were tuned to. The class is matched as
  * an attribute string, not a class selector (see above). */

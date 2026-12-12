@@ -77,7 +77,6 @@ export interface BookingRules {
    */
   week?: readonly (DayHours | null)[];
   bufferMinutes: number;
-  installmentsEnabled: boolean;
   smsConsentRequired: boolean;
   /**
    * Whether money is taken at the end of this form.
@@ -132,7 +131,6 @@ export function deriveBookingRules(tenant: Tenant | null): BookingRules {
     timeSlots: buildTimeSlots({ enforceWorkingHours, open, close, stepMinutes: 15 }),
     workingHours: enforceWorkingHours && open && close ? { open, close } : null,
     bufferMinutes: tenant?.buffer_time_minutes ?? 0,
-    installmentsEnabled: tenant?.installments_enabled === true,
     smsConsentRequired: tenant?.integration_twilio_sms === true,
     collectPaymentUpfront: true,
     fixedPickupAddress: nonEmpty(tenant?.fixed_pickup_address),

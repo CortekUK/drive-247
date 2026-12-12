@@ -28,7 +28,7 @@ export const VARIABLE_CATEGORY_LABEL_V2: Record<VariableCategoryV2, string> = {
   customer: "Customer",
   rental: "Rental",
   vehicle: "Vehicle",
-  payment: "Payments and installments",
+  payment: "Payments",
   extension: "Extension",
   additional_driver: "Additional drivers",
 };

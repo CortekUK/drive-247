@@ -53,7 +53,7 @@ const SUGGESTION_CATEGORIES = [
     label: 'Learn & navigate',
     description: 'Features & how-to guides',
     suggestions: [
-      { text: 'How do installments work?', short: 'Installments' },
+      { text: 'How does pay as you go work?', short: 'Pay as you go' },
       { text: 'Explain dynamic pricing and surcharges', short: 'Dynamic pricing' },
       { text: 'Where can I change email templates?', short: 'Email templates' },
       { text: 'How does the e-signature flow work?', short: 'E-signatures' },

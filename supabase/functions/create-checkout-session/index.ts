@@ -4,6 +4,7 @@ import { getConnectAccountId, getChargePlatformAccount, getStripeClientForAccoun
 import { getCustomerIdForAccount, setCustomerIdForAccount, CUSTOMER_ACCOUNT_COLUMNS } from '../_shared/customer-account.ts'
 import { formatCurrency } from '../_shared/format-utils.ts'
 import { tryProviderCheckout } from '../_shared/payments/checkout.ts'
+import { klarnaOffered } from '../_shared/klarna.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -19,7 +20,7 @@ serve(async (req) => {
   }
 
   try {
-    const { bookingId, rentalId, customerEmail, customerName, customerId, totalAmount, tenantSlug, tenantId: bodyTenantId, bonzahPolicyId, successUrl, cancelUrl, targetCategories, extensionId, source, paygAccrualId, installmentId, placeDepositHoldAfter, holdAsCredit } = await req.json()
+    const { bookingId, rentalId, customerEmail, customerName, customerId, totalAmount, tenantSlug, tenantId: bodyTenantId, bonzahPolicyId, successUrl, cancelUrl, targetCategories, extensionId, source, paygAccrualId, placeDepositHoldAfter, holdAsCredit } = await req.json()
 
     // Get tenant slug from header or body
     const slug = tenantSlug || req.headers.get('x-tenant-slug')
@@ -220,21 +221,20 @@ serve(async (req) => {
     // so it meant their customers could not book at all.
     //
     // The vault is not needed by the payment itself. It exists for what happens
-    // AFTER it, and there are exactly three such consumers:
+    // AFTER it, and there are exactly two such consumers:
     //   * a later deposit HOLD  — only when the tenant is on held deposits
-    //   * an instalment charge  — only when installmentId is present
     //   * a PAYG accrual charge — only when paygAccrualId is present
     //
     // A Square tenant has none of them. They are created with
     // deposit_charge_enabled = true (their deposit is an ordinary charge, not an
-    // authorisation) and with installments, auto-extend and PAYG forced off,
+    // authorisation) and with auto-extend and PAYG forced off,
     // because Square cannot vault a card. So for a Square tenant this is a plain
     // one-off payment, which Square serves perfectly well.
     //
     // Expressed as a property of THIS REQUEST rather than a test of the provider
     // name, so a third processor needs no new branch here.
     const needsStoredCredential =
-      !depositChargeEnabled || !!installmentId || !!paygAccrualId || !!holdAsCredit
+      !depositChargeEnabled || !!paygAccrualId || !!holdAsCredit
 
     if (tenantId) {
       const routed = await tryProviderCheckout(supabaseClient, tenantId, {
@@ -285,7 +285,7 @@ serve(async (req) => {
       // returning 200 with no link would show the operator — or the customer
       // mid-booking — a success that did not happen.
       //
-      // Reaching this means the request needs a vaulted card (an instalment, a
+      // Reaching this means the request needs a vaulted card (a
       // PAYG accrual, or a tenant on held deposits) on a provider that cannot
       // vault one. Those features are switched off for Square at tenant
       // creation, so this is a backstop, and it names the actual reason.
@@ -294,7 +294,7 @@ serve(async (req) => {
           JSON.stringify({
             error:
               'This payment needs a saved card, which this tenant\'s payment provider cannot store. ' +
-              'Instalments, pay-as-you-go and held deposits are not available on this provider.',
+              'Pay-as-you-go and held deposits are not available on this provider.',
             code: routed.reason ?? 'provider_cannot_store_credential',
             ...(routed.body ?? {}),
           }),
@@ -369,9 +369,18 @@ serve(async (req) => {
       }
     }
 
+    // Klarna next to the card, when the company has it on and this pays the
+    // rental in full. Everyone else gets the card-only page they always had.
+    const withKlarna = await klarnaOffered(supabaseClient, {
+      tenantId,
+      rentalId,
+      amount: amountNum,
+      notForFullPayment: !!extensionId || !!paygAccrualId || !!holdAsCredit,
+    })
+
     // Create Stripe Checkout Session
     const sessionConfig: any = {
-      payment_method_types: ['card'],
+      payment_method_types: withKlarna ? ['card', 'klarna'] : ['card'],
       line_items: [
         {
           price_data: {
@@ -395,14 +404,15 @@ serve(async (req) => {
       // Use Stripe Customer if available, otherwise fall back to email
       ...(stripeCustomerId ? { customer: stripeCustomerId } : { customer_email: customerEmail }),
       // Save payment method for future deposit holds
-      payment_intent_data: {
-        setup_future_usage: 'off_session',
-      },
+      // (with Klarna beside it, only the card can be saved, so it is asked for by name)
+      ...(withKlarna
+        ? { payment_method_options: { card: { setup_future_usage: 'off_session' } } }
+        : { payment_intent_data: { setup_future_usage: 'off_session' } }),
       // Surface the deposit-hold notice as official Stripe Checkout copy: shows
       // up right next to the Pay button so the customer can't miss it.
       ...(shouldShowDepositNotice ? {
         custom_text: {
-          submit: { message: depositNoticeText! },
+          submit: { message: withKlarna ? `${depositNoticeText} If you pay with Klarna, you add a card for it afterwards.` : depositNoticeText! },
         },
       } : {}),
       client_reference_id: referenceId,
@@ -424,7 +434,6 @@ serve(async (req) => {
         ...(targetCategories && targetCategories.length > 0 ? { target_categories: JSON.stringify(targetCategories) } : {}),
         ...(extensionId ? { extension_id: extensionId } : {}),
         ...(paygAccrualId ? { payg_accrual_id: paygAccrualId } : {}),
-        ...(installmentId ? { installment_id: installmentId } : {}),
         // Tells the Stripe webhook to invoke place-deposit-hold once the
         // payment captures, so the deposit is authorised off-session on the
         // same saved card (capture_method='manual'). Stripe metadata values
@@ -445,7 +454,19 @@ serve(async (req) => {
       console.log(`Creating checkout session on platform account (${stripeMode} mode)`)
     }
 
-    const session = await stripe.checkout.sessions.create(sessionConfig, stripeOptions)
+    const session = await stripe.checkout.sessions.create(sessionConfig, stripeOptions).catch((error: unknown) => {
+      // Stripe can stop taking Klarna on an account, or for an amount, at any
+      // time. The customer still gets a page that takes a card.
+      if (!withKlarna) throw error
+      console.error('[klarna] checkout refused, card only instead:', error instanceof Error ? error.message : error)
+      const { payment_method_options: _klarnaOnly, ...rest } = sessionConfig
+      return stripe.checkout.sessions.create({
+        ...rest,
+        payment_method_types: ['card'],
+        payment_intent_data: { setup_future_usage: 'off_session' },
+        ...(shouldShowDepositNotice ? { custom_text: { submit: { message: depositNoticeText! } } } : {}),
+      }, stripeOptions)
+    })
 
     // CRITICAL FIX: Save stripe_checkout_session_id to payment record
     // This allows the webhook to find and update the payment when checkout completes
@@ -456,7 +477,7 @@ serve(async (req) => {
       // root cause of "I paid for Tax but Tax shows Not Paid": the payment
       // ends up tied to whatever Pending row was sitting around (potentially
       // for a different category or extension), and apply-payment then either
-      // allocates to the wrong place or stamps the wrong installment slot.
+      // allocates to the wrong place.
       const isTargetedFlow = !!(targetCategories && targetCategories.length > 0) || !!extensionId
       // First try to update existing PENDING payment record (portal flow)
       // Only update payments that match status=Pending to avoid corrupting existing paid records

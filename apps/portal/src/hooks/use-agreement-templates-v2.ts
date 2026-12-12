@@ -22,7 +22,7 @@ import type { AgreementTemplateCategoryV2, AgreementTemplateStatusV2, AgreementT
  *
  * What this hook deliberately does NOT do, unlike the v1 screens:
  *  - write on read. The v1 chooser seeds rows on mount, which has already
- *    displaced a tenant's seeded installment contract once.
+ *    displaced a tenant's seeded contract once.
  *  - deactivate across categories. `useAgreementTemplates().setActive` in
  *    hooks/use-agreement-templates.ts deactivates EVERY template of the tenant;
  *    `setDefault` here touches one category only.
@@ -33,7 +33,7 @@ import type { AgreementTemplateCategoryV2, AgreementTemplateStatusV2, AgreementT
  * ALL on it), so every read and write carries its own `.eq('tenant_id', …)`.
  */
 
-const CATEGORIES: ReadonlySet<string> = new Set(['standard', 'payg', 'extension', 'installment']);
+const CATEGORIES: ReadonlySet<string> = new Set(['standard', 'payg', 'extension']);
 
 /** The unique index on (tenant_id, template_name, template_category), or the active-row index. */
 const UNIQUE_VIOLATION = '23505';
@@ -126,7 +126,12 @@ export function useAgreementTemplatesV2() {
         .select(SELECT)
         .eq('tenant_id', tenantId!);
       if (error) throw error;
-      return sortTemplatesV2(((data ?? []) as unknown as TemplateRow[]).map(toTemplateV2));
+      // A row in a category no rental sends any more is left out: read as
+      // 'standard', an active one would pass for the standard default.
+      const rows = ((data ?? []) as unknown as TemplateRow[]).filter(
+        (row) => !row.template_category || CATEGORIES.has(row.template_category),
+      );
+      return sortTemplatesV2(rows.map(toTemplateV2));
     },
     enabled: !!tenantId,
   });

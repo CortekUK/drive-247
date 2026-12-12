@@ -43,7 +43,6 @@ export const ACTION_GROUPS: ActionGroup[] = [
       { key: 'payment_created', label: 'Payment received' },
       { key: 'payment_refunded', label: 'Refund issued' },
       { key: 'payment_charged_saved_card', label: 'Saved card charged' },
-      { key: 'installment_payment_processed', label: 'Installment paid' },
       { key: 'payment_collected_as_credit', label: 'Payment collected as credit' },
     ],
   },

@@ -15,7 +15,7 @@
  *
  * Data: `useCustomerCards` → the `customer-cards` edge function, which works
  * out the customer from the sign-in. The default card is the one the tenant's
- * charges and instalment plans use.
+ * charges use.
  */
 
 import { useEffect, useMemo, useState } from 'react';

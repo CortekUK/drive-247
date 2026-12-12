@@ -231,6 +231,10 @@ export function StagePayments({ detail, refetch }: StageProps) {
                 ? "Hold failed"
                 : "Expired";
 
+  // Klarna only ever pays the whole bill. Nothing is owed and nothing to chase.
+  const withKlarna =
+    t.outstanding === 0 && ledger.payments.some((p) => p.status === "paid" && p.proof.source !== "manual" && p.proof.klarna);
+
   const openReceipt = receiptOpen ? ledger.payments.find((p) => p.id === receiptOpen) ?? null : null;
 
   /* ── cancelling (QA R12, Nov 14 2026) ───────────────────────────────────
@@ -337,6 +341,8 @@ export function StagePayments({ detail, refetch }: StageProps) {
           <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-foreground/[0.06]">
             <div className="h-full rounded-full bg-success transition-[width] duration-500" style={{ width: `${paidShare * 100}%` }} />
           </div>
+
+          {withKlarna && <p className="mt-3 text-sm text-muted-foreground">Paid in full with Klarna</p>}
 
           {/* The honest exceptions — one line each, only when true. */}
           {(t.stuck > 0 || drift !== 0 || t.unapplied > 0 || t.refunded > 0) && (
@@ -1095,7 +1101,7 @@ function asFinancePayment(p: Payment): FinancePayment {
     amount: p.amountCents / 100,
     payment_date: p.at,
     paid_at: p.at,
-    method: pr.source === "manual" ? pr.method : "Card",
+    method: pr.source === "manual" ? pr.method : pr.klarna ? "Klarna" : "Card",
     status: p.status === "paid" ? "Applied" : p.status,
     refund_amount: p.refundedCents ? p.refundedCents / 100 : null,
     stripe_checkout_session_id: pr.sessionId ?? null,

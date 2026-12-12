@@ -492,7 +492,7 @@ export function buildTimeVariables(
  * Deliberately its OWN 2-column table rather than extra rows appended to the
  * document's last table. The PDF renderer sizes every column as
  * `CONTENT_W / max(cells across all rows in that table)`, so dropping 2-cell rows
- * into a table that has a 3-cell row anywhere (the installment schedule does)
+ * into a table that has a 3-cell row anywhere
  * squeezes every column to 165pt and starts silently chopping timestamps.
  *
  * Rows whose value resolves empty are removed by `removeEmptyFields`, so a
