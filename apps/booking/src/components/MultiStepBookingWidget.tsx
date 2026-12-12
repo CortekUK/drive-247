@@ -1075,7 +1075,7 @@ const MultiStepBookingWidget = ({
     // the vehicles whose booking overlaps the customer's chosen window. A car
     // booked Jan 1-5 must still show for a March search. Anything NOT in
     // Cancelled/Rejected/Closed/Completed is "live" (pending, active, upcoming).
-    // A NULL end_date is an open-ended/PAYG rental — it blocks from start onward.
+    // A NULL end_date is an open-ended rental — it blocks from start onward.
     const { data: liveRentals } = await supabase
       .from("rentals")
       .select("vehicle_id, start_date, end_date, status")
@@ -1522,7 +1522,7 @@ const MultiStepBookingWidget = ({
   // Auto-apply duration-based promo codes.
   // When the tenant has codes with `min_duration_days` set, the longest-qualifying tier
   // is applied automatically based on the rental length — no code typing. This is for
-  // FIXED rentals only; PAYG / auto-extend never flow through this widget.
+  // FIXED rentals only; auto-extend rentals never flow through this widget.
   // A code the customer typed themselves (source: "manual") always wins and is never
   // overridden here.
   useEffect(() => {

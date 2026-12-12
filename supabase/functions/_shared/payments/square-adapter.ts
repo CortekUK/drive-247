@@ -89,10 +89,10 @@ export interface SquareCheckoutSpec {
    * The key is (reference, currency, amount). That correctly separates a
    * corrected amount from a true retry, but it CANNOT separate two genuinely
    * different charges that share a reference AND an amount — e.g. two identical
-   * weekly PAYG collections on one rental, which is reachable today only because
+   * weekly collections on one rental, which is reachable today only because
    * create-checkout-session passes a RENTAL id as `reference.paymentId`. A caller
-   * in that position must pass something row-unique here (the payments row id,
-   * the accrual id). Callers that already pass a real
+   * in that position must pass something row-unique here (the payments row
+   * id). Callers that already pass a real
    * payments-row uuid need nothing: the collision is structurally impossible.
    */
   idempotencyScope?: string;

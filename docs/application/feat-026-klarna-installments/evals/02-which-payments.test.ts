@@ -12,7 +12,7 @@ const ask = { tenantId: "t", rentalId: "r", amount: 300 };
 const owing = (amounts: number[], rental: object = {}) =>
   fakeDb({
     tenants: { data: ON },
-    rentals: { data: { is_pay_as_you_go: false, auto_extend_enabled: false, ...rental } },
+    rentals: { data: { auto_extend_enabled: false, ...rental } },
     ledger_entries: { data: amounts.map((remaining_amount) => ({ remaining_amount })) },
   }).db;
 
@@ -33,12 +33,11 @@ describe("02 which payments can use Klarna", () => {
     expect(await klarnaOffered(owing([250, 50, 75]), ask)).toBe(false);
   });
 
-  it("02.3 never for an extension, pay as you go or auto-extension", async () => {
+  it("02.3 never for an extension or auto-extension", async () => {
     expect(await klarnaOffered(owing([300]), { ...ask, notForFullPayment: true })).toBe(false);
-    expect(await klarnaOffered(owing([300], { is_pay_as_you_go: true }), ask)).toBe(false);
     expect(await klarnaOffered(owing([300], { auto_extend_enabled: true }), ask)).toBe(false);
     for (const fn of ["create-booking-payment-intent", "create-checkout-session"]) {
-      expect(source(`supabase/functions/${fn}/index.ts`), fn).toMatch(/notForFullPayment: .*extensionId.*paygAccrualId/);
+      expect(source(`supabase/functions/${fn}/index.ts`), fn).toMatch(/notForFullPayment: .*extensionId/);
     }
   });
 
@@ -47,7 +46,7 @@ describe("02 which payments can use Klarna", () => {
     expect(await klarnaOffered(noColumn.db, ask)).toBe(false);
     const noLedger = fakeDb({
       tenants: { data: ON },
-      rentals: { data: { is_pay_as_you_go: false, auto_extend_enabled: false } },
+      rentals: { data: { auto_extend_enabled: false } },
       ledger_entries: { data: null, error: { message: "timeout" } },
     });
     expect(await klarnaOffered(noLedger.db, ask)).toBe(false);

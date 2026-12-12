@@ -343,7 +343,7 @@ export interface OccupiedRange {
   /** 'YYYY-MM-DD' — already resolved; open-ended ranges are capped. */
   endDate: string;
   type: OccupiedRangeType;
-  /** True when the real end is unknown (PAYG) or stale (overdue and still out). */
+  /** True when the real end is unknown (open-ended) or stale (overdue and still out). */
   isOpenEnded: boolean;
   /** Short reason, safe to show a customer ("Booked", "Unavailable"). */
   label: string;
@@ -394,7 +394,7 @@ function eachDayKey(start: string, end: string): string[] {
  * Two sources, both required: open rentals and `blocked_dates` (including
  * tenant-wide blocks, which have `vehicle_id IS NULL`).
  *
- * Open-ended rentals matter more than they look. A PAYG rental has a NULL
+ * Open-ended rentals matter more than they look. One has a NULL
  * end_date, and an Active rental whose end_date has gone stale is a car still
  * physically out. Both are painted forward to a 365-day horizon rather than
  * skipped — otherwise the picker offers dates that the checkout will refuse,
@@ -453,7 +453,7 @@ export function useVehicleBookedDates(
 
       for (const rental of rentals.data ?? []) {
         const isOut = !!rental.status && OUT_NOW_STATUSES.has(rental.status);
-        // No end date at all (PAYG), or an overdue Active rental whose date has
+        // No end date at all, or an overdue Active rental whose date has
         // gone stale — either way the car has not come back.
         const isOpenEnded =
           rental.end_date === null || (isOut && rental.end_date < today);

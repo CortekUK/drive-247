@@ -43,8 +43,7 @@
 //    The UI branches on this code.
 //
 //  * Settlement is apply-payment's job, not ours. apply-payment already runs
-//    FIFO allocation, PAYG settle and auto-extend
-//    finalize. We insert the payments row exactly as the manual Record-Payment
+//    FIFO allocation and auto-extend finalize. We insert the payments row exactly as the manual Record-Payment
 //    path does and hand off, so this path settles identically. Calling the
 //    settle RPCs here as well would double-settle against the portal callers
 //    that settle on the 'recorded' callback.
@@ -721,7 +720,7 @@ Deno.serve(async (req) => {
 
   const warnings: string[] = [];
 
-  // Allocation, PAYG settle and auto-extend finalize all
+  // Allocation and auto-extend finalize both
   // live inside apply-payment — the same call the manual Record-Payment path
   // makes. A failure here leaves an unallocated (but recorded) payment, which is
   // recoverable; it must never delete the row.

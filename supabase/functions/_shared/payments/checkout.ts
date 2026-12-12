@@ -16,7 +16,7 @@
  * expired token returns HTTP 200 with no payment link in the body, and the
  * operator sees a success that did not happen.
  *
- * The 3 multi-tenant cron sweepers (send-payg-reminders, auto-extend-rentals,
+ * The 2 multi-tenant cron sweepers (auto-extend-rentals,
  * send-auto-extension-reminder) are a DIFFERENT shape and get no preamble: their
  * checkout.sessions.create sits inside a per-rental loop, so their only change is
  * `.eq('payment_provider','stripe')` on the driving query via predicates.ts.

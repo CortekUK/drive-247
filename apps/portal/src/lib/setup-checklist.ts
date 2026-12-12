@@ -2,8 +2,8 @@
  * The setup checklist's compiled default — the rows the card shows when the
  * database has nothing to give it.
  *
- * These three features are the ones that cannot be explained in passing:
- * auto-extension, pay-as-you-go and Bonzah. They are not needed
+ * These two features are the ones that cannot be explained in passing:
+ * auto-extension and Bonzah. They are not needed
  * for the main booking flow, but every operator has to sit down with each of
  * them once. Recording that once, instead of walking every new client through
  * it live, is the whole reason the card exists.
@@ -93,15 +93,6 @@ export const SETUP_CHECKLIST_ITEMS: readonly SetupChecklistItem[] = [
     videoUrl: null,
     videoDurationSeconds: null,
     guideUrl: '/settings?tab=auto-extend',
-  },
-  {
-    key: 'payg',
-    title: 'Pay as you go',
-    description:
-      'Rentals charged day by day with no return date — how the daily charges build up, how the customer pays them, and the limits that catch people out.',
-    videoUrl: null,
-    videoDurationSeconds: null,
-    guideUrl: '/settings?tab=payg',
   },
   // BONZAH IS ALSO NAMED BY THE SETUP GUIDE, on the same dashboard. The two are
   // not duplicates and the difference is which job each does:

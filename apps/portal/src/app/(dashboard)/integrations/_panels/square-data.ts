@@ -672,7 +672,6 @@ export function useChooseSquare(tenant: PanelTenant) {
           payment_provider_locked_at: new Date().toISOString(),
           deposit_charge_enabled: true,
           auto_extend_enabled: false,
-          payg_auto_reminders_enabled: false,
         })
         // ⚠️ RLS is on for `tenants`, but the policy is `id = get_user_tenant_id()
         // OR is_super_admin()` — a super admin can reach every row. This filter

@@ -145,7 +145,7 @@ export function useFleetWeek() {
           .select(
             'id, rental_number, vehicle_id, customer_id, start_date, end_date, status, ' +
               'approval_status, document_status, payment_status, id_verification_waived, ' +
-              'is_pay_as_you_go, auto_extend_enabled, customer:customers(name), ' +
+              'auto_extend_enabled, customer:customers(name), ' +
               'vehicle:vehicles(reg, make, model)'
           )
           .eq('tenant_id', tenantId)
@@ -193,7 +193,7 @@ export function useFleetWeek() {
     // ── Fleet ──────────────────────────────────────────────────────────────
     const cars: FleetCar[] = vehicles.map((v) => {
       const mine = rentals.filter((r) => r.vehicle_id === v.id);
-      const rolling = (r: any) => r.is_pay_as_you_go || r.auto_extend_enabled;
+      const rolling = (r: any) => r.auto_extend_enabled;
       // A car past its end date and not rolling is still out: it occupies
       // today, and every day after, until someone closes it off.
       // An older Active rental whose car has since gone out again on a newer

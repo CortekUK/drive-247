@@ -59,7 +59,7 @@ export default function EditAgreementTemplatePage() {
   const searchParams = useSearchParams();
   const templateType = (searchParams.get('type') as TemplateType) || 'default';
   const categoryParam = searchParams.get('category');
-  const templateCategory: TemplateCategory = categoryParam === 'payg' || categoryParam === 'extension' ? categoryParam : 'standard';
+  const templateCategory: TemplateCategory = categoryParam === 'extension' ? categoryParam : 'standard';
 
   const {
     defaultTemplate,
@@ -92,11 +92,9 @@ export default function EditAgreementTemplatePage() {
   const templateName = templateType === 'default' ? DEFAULT_TEMPLATE_NAME : CUSTOM_TEMPLATE_NAME;
   const isDefault = templateType === 'default';
   const categoryLabel =
-    templateCategory === 'payg'
-      ? 'Pay As You Go'
-      : templateCategory === 'extension'
-        ? 'Extension'
-        : 'Standard';
+    templateCategory === 'extension'
+      ? 'Extension'
+      : 'Standard';
 
   const defaultContentForCategory = getDefaultTemplateForCategory(templateCategory);
 
@@ -251,18 +249,14 @@ export default function EditAgreementTemplatePage() {
             <p className="text-sm text-muted-foreground">
               {isDefault
                 ? `Customize the ${
-                    templateCategory === 'payg'
-                      ? 'pay-as-you-go'
-                      : templateCategory === 'extension'
-                        ? 'extension'
-                        : 'standard rental'
+                    templateCategory === 'extension'
+                      ? 'extension'
+                      : 'standard rental'
                   } agreement template`
                 : `Create your own custom ${
-                    templateCategory === 'payg'
-                      ? 'pay-as-you-go'
-                      : templateCategory === 'extension'
-                        ? 'extension'
-                        : 'rental'
+                    templateCategory === 'extension'
+                      ? 'extension'
+                      : 'rental'
                   } agreement`}
             </p>
           </div>

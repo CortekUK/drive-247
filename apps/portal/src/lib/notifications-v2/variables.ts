@@ -8,7 +8,7 @@
  *   - `supabase/functions/_shared/email-template-service.ts` `resolveEmailData`
  *     and `DEFAULT_EMAIL_TEMPLATES` (customer_*, vehicle_*, rental_*,
  *     company_*, due_date, previous_end_date, new_end_date, extension_*,
- *     outstanding_amount, invoice_ref, days_active, payment_url, ...);
+ *     invoice_ref, payment_url, ...);
  *   - `apps/portal/src/lib/email-template-variables.ts` (the same keys, plus
  *     payment_amount and refund_amount).
  * Keys the server does not have yet (signing_url, portal_url, deposit_amount,
@@ -35,7 +35,6 @@ const EXAMPLE_AMOUNTS = {
   refund_amount: 150,
   deposit_amount: 500,
   extension_amount: 400, // 4 days × 100
-  outstanding_amount: 300,
   fine_amount: 65,
   toll_total: 42.5,
   insurance_premium: 84,
@@ -284,25 +283,11 @@ export const NOTIFICATION_VARIABLES: NotificationVariable[] = [
     example: "$400.00",
   },
   {
-    key: "outstanding_amount",
-    label: "Amount owed",
-    description: "What the customer still owes on this rental.",
-    group: "money",
-    example: "$300.00",
-  },
-  {
     key: "invoice_ref",
     label: "Invoice number",
     description: "The invoice this payment request is for.",
     group: "money",
     example: "INV-1042",
-  },
-  {
-    key: "days_active",
-    label: "Days on the road",
-    description: "How many days a pay-as-you-go rental has been running.",
-    group: "money",
-    example: "5",
   },
   {
     // New: the fines trigger's amount.

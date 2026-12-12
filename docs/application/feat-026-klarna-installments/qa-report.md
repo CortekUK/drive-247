@@ -25,7 +25,7 @@
 
 ### 2. Booking with Klarna, approved (screenshots 3 and 5)
 - **Why by hand:** PRD story 3, spec 02.8, 02.11, 02.13
-- **Do:** With Klarna on and a US VPN, book a car with no extras marked as pay as you go. At payment choose Klarna, press "Continue to Klarna", use the approved person.
+- **Do:** With Klarna on and a US VPN, book a car. At payment choose Klarna, press "Continue to Klarna", use the approved person.
 - **You should see:** Klarna's own line by the total, Klarna beside Card, nothing about storing a card while Klarna is chosen, Klarna's test page with a plan, then a paid booking.
 - [ ] Checked
 
@@ -79,7 +79,7 @@
 
 ### 11. Payments that must not offer Klarna
 - **Why by hand:** spec 02.1 and 02.3
-- **Do:** With Klarna on, open the payment for an extension, for a part payment and for a pay as you go bill.
+- **Do:** With Klarna on, open the payment for an extension and for a part payment.
 - **You should see:** Card only, in all three.
 - [ ] Checked
 

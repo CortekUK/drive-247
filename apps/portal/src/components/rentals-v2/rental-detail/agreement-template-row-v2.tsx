@@ -70,26 +70,19 @@ import { cardCls, listCls, Pill, Section } from "./_kit";
    The route's own choice, mirrored
    ══════════════════════════════════════════════════════════════════════════ */
 
-export type RentalAgreementTypeV2 = "original" | "extension" | "payg";
+export type RentalAgreementTypeV2 = "original" | "extension";
 
 /**
  * The template category `/api/esign` sends for (route.ts `templateCategory`):
- * an explicit extension / payg type wins; otherwise pay-as-you-go when the
- * rental is PAYG, else standard.
+ * extension for an extension, else standard.
  */
-export function rentalTemplateCategoryV2(input: {
-  agreementType?: RentalAgreementTypeV2;
-  isPayAsYouGo: boolean;
-}): AgreementTemplateCategoryV2 {
-  if (input.agreementType === "extension") return "extension";
-  if (input.agreementType === "payg") return "payg";
-  return input.isPayAsYouGo ? "payg" : "standard";
+export function rentalTemplateCategoryV2(agreementType?: RentalAgreementTypeV2): AgreementTemplateCategoryV2 {
+  return agreementType === "extension" ? "extension" : "standard";
 }
 
 /** The banner `/api/esign` draws across the top of the PDF, word for word. */
 export function agreementBannerV2(agreementType?: RentalAgreementTypeV2, extensionNumber?: number): string {
   if (agreementType === "extension" && extensionNumber) return `EXTENSION AGREEMENT #${extensionNumber}`;
-  if (agreementType === "payg") return "PAYG RENTAL AGREEMENT";
   return "ORIGINAL RENTAL AGREEMENT";
 }
 
@@ -121,10 +114,7 @@ export function useRentalTemplateChoiceV2(rental: RentalRow, enabled: boolean) {
   // Active templates only: a draft or archived one is never picked for a rental.
   const { usableTemplates: templates, isLoading: templatesLoading, error } = useAgreementTemplatesV2();
 
-  const category = rentalTemplateCategoryV2({
-    agreementType: "original",
-    isPayAsYouGo: !!rental.is_pay_as_you_go,
-  });
+  const category = rentalTemplateCategoryV2("original");
 
   const routeChoice = useMemo(() => defaultTemplateFor(templates, category), [templates, category]);
 
@@ -291,7 +281,6 @@ export function renderRentalAgreementPreviewV2(
 
 const CATEGORY_NOUN: Record<AgreementTemplateCategoryV2, string> = {
   standard: "rentals",
-  payg: "Pay As You Go rentals",
   extension: "extensions",
 };
 

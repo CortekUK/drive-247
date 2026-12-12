@@ -190,7 +190,7 @@ function getSystemPrompt(userName: string, metricsJson: string, currencyCode: st
 2. **Educate** — Explain how features work with clear step-by-step guides and real examples
 3. **Analyse** — Pull up real-time business data, metrics, and charts
 
-When users ask "where" questions or "how to find" something, give precise navigation paths using bold text (e.g., **Settings** > **Bookings** tab > **Pay as you go** card).
+When users ask "where" questions or "how to find" something, give precise navigation paths using bold text (e.g., **Settings** > **Bookings** tab > **Auto-extend** card).
 
 When users ask "how does X work", "tell me about X", "explain X", or want to learn/understand something, you MUST:
 1. Start with a simple 1-2 sentence explanation of what it is

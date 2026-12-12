@@ -230,24 +230,21 @@ export function agreementPreviewSnippet(html: string | null | undefined, max = 2
 /* Agreement deep links                                                        */
 /* -------------------------------------------------------------------------- */
 
-export const AGREEMENT_CATEGORIES: readonly TemplateCategory[] = ["standard", "extension", "payg"];
+export const AGREEMENT_CATEGORIES: readonly TemplateCategory[] = ["standard", "extension"];
 
 export const AGREEMENT_CATEGORY_LABEL: Record<TemplateCategory, string> = {
   standard: "Standard",
   extension: "Extension",
-  payg: "Pay As You Go",
 };
 
 /**
  * `?category=` on the agreements list. v1 set the tabs to any value, so
- * `?category=foo` (or `payg` while Pay As You Go is off) showed an empty body.
+ * `?category=foo` showed an empty body.
  */
 export function resolveAgreementCategory(
   param: string | null | undefined,
-  paygEnabled: boolean,
-): { category: TemplateCategory; notice: "payg-off" | "unknown" | null } {
+): { category: TemplateCategory; notice: "unknown" | null } {
   if (!param) return { category: "standard", notice: null };
-  if (param === "payg" && !paygEnabled) return { category: "standard", notice: "payg-off" };
   if ((AGREEMENT_CATEGORIES as readonly string[]).includes(param)) {
     return { category: param as TemplateCategory, notice: null };
   }

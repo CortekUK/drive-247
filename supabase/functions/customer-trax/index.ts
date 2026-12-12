@@ -104,7 +104,7 @@ async function customerContext(db: SupabaseClient, tenantId: string, customerId:
     db
       .from('rentals')
       .select(
-        'id, rental_number, status, approval_status, payment_status, start_date, end_date, pickup_time, return_time, pickup_location, return_location, delivery_address, collection_address, delivery_method, monthly_amount, rental_period_type, insurance_status, documents_status, is_extended, previous_end_date, cancellation_requested, cancellation_reason, deposit_hold_status, deposit_hold_amount, auto_extend_enabled, auto_extend_status, auto_extend_next_charge_at, is_pay_as_you_go, created_at, vehicles(reg, make, model, year, colour, color, fuel_type)',
+        'id, rental_number, status, approval_status, payment_status, start_date, end_date, pickup_time, return_time, pickup_location, return_location, delivery_address, collection_address, delivery_method, monthly_amount, rental_period_type, insurance_status, documents_status, is_extended, previous_end_date, cancellation_requested, cancellation_reason, deposit_hold_status, deposit_hold_amount, auto_extend_enabled, auto_extend_status, auto_extend_next_charge_at, created_at, vehicles(reg, make, model, year, colour, color, fuel_type)',
       )
       .eq('customer_id', customerId)
       .eq('tenant_id', tenantId)

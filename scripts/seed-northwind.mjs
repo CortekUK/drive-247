@@ -60,9 +60,6 @@
  *     'held'/'failed'/'processing' would be picked up every 6h by
  *     reconcile-deposit-holds, which would probe Stripe with a fabricated
  *     PaymentIntent id forever.
- *   * The PAYG rental has payg_paused = true, payg_next_accrual_at = NULL and
- *     payg_auto_reminders_enabled = false, so accrue-payg-charges (every 5 min)
- *     and send-payg-reminders both skip it. Its accrual history is seeded by hand.
  *   * auto_extend_enabled is left false, so auto-extend-rentals skips.
  *   * delivery_method is left NULL, so send-lockbox-scheduled skips (staging
  *     northwind has lockbox_enabled = true).
@@ -286,7 +283,7 @@ const RENTALS = [
     extensions: [{ seq: 1, from: "2026-09-10", to: "2026-09-25", days: 15, status: "paid" }] },
   { key: "r20", c: "c7",  vslot: 5, start: "2026-09-02", end: "2026-09-09", type: "Weekly", created: "2026-08-27", status: "Active", pay: "full" },
   { pri: 1, key: "r21", c: "c9",  vslot: 6, start: "2026-09-04", end: "2026-09-11", type: "Weekly", created: "2026-09-01", status: "Active", pay: "none" },
-  { pri: 0, key: "r22", c: "c10", vslot: 4, start: "2026-08-28", end: "2026-09-20", type: "Daily",  created: "2026-08-27", status: "Active", pay: "payg", payg: true },
+  { pri: 0, key: "r22", c: "c10", vslot: 4, start: "2026-08-28", end: "2026-09-20", type: "Daily",  created: "2026-08-27", status: "Active", pay: "full" },
 
   // ---- Upcoming (status Active, start in the future) -----------------------
   { key: "r23", c: "c2",  vslot: 0, start: "2026-09-20", end: "2026-09-27", type: "Weekly", created: "2026-09-01", status: "Active", pay: "full" },
@@ -385,7 +382,7 @@ async function main() {
     reused: { vehicles: [], customers: [], pickup_locations: [] },
     pickup_locations: [], vehicles: [], customers: [], rentals: [],
     rental_extensions: [], ledger_entries: [], payments: [], payment_applications: [],
-    payg_accruals: [], rental_reviews: [],
+    rental_reviews: [],
   };
 
   const stmts = [];
@@ -526,8 +523,8 @@ async function main() {
 
   // Live/upcoming/pending rentals compete for the same vehicles, and on a busy
   // tenant there may not be room for all of them. Place them in PRIORITY order
-  // so the rentals that carry the story — the flagship, the PAYG one, the
-  // extended one — get a vehicle before the filler does. Without this the
+  // so the rentals that carry the story — the flagship, the long daily
+  // one, the extended one — get a vehicle before the filler does. Without this the
   // ordering is just array order, and a filler rental can starve the flagship.
   const contenders = RENTALS.filter((r) => !terminalOf(r) && !placed.has(r.key)).sort((a, b) => (a.pri ?? 5) - (b.pri ?? 5));
   for (const r of contenders) {
@@ -560,7 +557,6 @@ async function main() {
   const rentalAmount = (r) => {
     const v = placed.get(r.key);
     const days = Math.max(1, daysBetween(r.start, r.end));
-    if (r.payg) return v.daily;
     if (r.type === "Monthly") return v.monthly;
     if (r.type === "Weekly") return round2(Math.ceil(days / 7) * v.weekly);
     return round2(days * v.daily);
@@ -594,7 +590,7 @@ async function main() {
       const extTotal = r.extensions ? round2(r.extensions.reduce((a, e) => a + extAmount(r, e) * (1 + TAX_RATE + SERVICE_FEE_RATE), 0)) : null;
       const loc = v.loc || locations[0]?.id || null;
 
-      return `(${s(rid)}, ${T}, ${s(`R-NW${r.key.slice(1)}`)}, ${s(custId[r.c])}, ${s(v.id)}, ${s(r.start)}, ${s(r.newEnd || r.end)}, ${n(rentalAmount(r))}, ${s(r.type)}, ${s(r.status)}, ${s(approval)}, ${s(paymentStatus)}, ${s(loc)}, ${s(loc)}, '10:00', '10:00', ${s(documentStatus)}, 'not_required', 'portal', 'manual', ${b(!!r.extensions)}, ${s(r.origEnd ?? null)}, ${s(r.prevEnd ?? null)}, ${n(extTotal)}, ${s(r.cancelReason ?? null)}, ${b(!!r.payg)}, ${r.payg ? "true" : "false"}, ${r.payg ? s(`${r.start}T10:00:00Z`) : N}, ${r.payg ? s("2026-09-05T10:00:00Z") : N}, ${r.payg ? "9" : "0"}, ${r.payg ? "false" : "true"}, ${r.payg ? s("2026-09-05T10:05:00Z") : N}, ${s(holdStatus)}, ${holdStatus ? n(depositAmount(r)) : N}, ${holdStatus ? s(`${r.start}T09:30:00Z`) : N}, ${holdStatus ? s(`${TODAY}T09:30:00Z`) : N}, ${s(`${r.created}T11:15:00Z`)}, ${s(`${r.created}T11:15:00Z`)}, ${s(approvedAt)})`;
+      return `(${s(rid)}, ${T}, ${s(`R-NW${r.key.slice(1)}`)}, ${s(custId[r.c])}, ${s(v.id)}, ${s(r.start)}, ${s(r.newEnd || r.end)}, ${n(rentalAmount(r))}, ${s(r.type)}, ${s(r.status)}, ${s(approval)}, ${s(paymentStatus)}, ${s(loc)}, ${s(loc)}, '10:00', '10:00', ${s(documentStatus)}, 'not_required', 'portal', 'manual', ${b(!!r.extensions)}, ${s(r.origEnd ?? null)}, ${s(r.prevEnd ?? null)}, ${n(extTotal)}, ${s(r.cancelReason ?? null)}, ${s(holdStatus)}, ${holdStatus ? n(depositAmount(r)) : N}, ${holdStatus ? s(`${r.start}T09:30:00Z`) : N}, ${holdStatus ? s(`${TODAY}T09:30:00Z`) : N}, ${s(`${r.created}T11:15:00Z`)}, ${s(`${r.created}T11:15:00Z`)}, ${s(approvedAt)})`;
     });
     for (const r of SEED) {
       if (alreadySeeded.has(r.key)) {
@@ -609,8 +605,6 @@ async function main() {
   pickup_location_id, return_location_id, pickup_time, return_time,
   document_status, insurance_status, source, payment_mode,
   is_extended, original_end_date, previous_end_date, extension_amount, cancellation_reason,
-  is_pay_as_you_go, payg_paused, payg_start_ts, payg_last_accrual_at,
-  payg_accrual_day_count, payg_auto_reminders_enabled, payg_paused_at,
   deposit_hold_status, deposit_hold_amount, deposit_hold_placed_at, deposit_hold_status_changed_at,
   created_at, updated_at, approved_at
 ) VALUES\n${rows.join(",\n")}\nON CONFLICT DO NOTHING;`,
@@ -636,8 +630,6 @@ async function main() {
     };
 
     for (const r of SEED) {
-      // PAYG never carries a lump-sum charge — it accrues day by day, below.
-      if (r.payg) continue;
       // A rejected booking never became a hire, so it has no ledger at all;
       // otherwise the customer shows a balance for a rental that was turned down.
       if (r.status === "Rejected") continue;
@@ -723,54 +715,7 @@ async function main() {
     });
   }
 
-  // -- 10. PAYG accruals -----------------------------------------------------
-  // Seeded by hand because accrue-payg-charges is deliberately kept away from
-  // this rental (payg_paused = true). Nine days accrued, the first eight settled.
-  const paygRental = SEED.find((r) => r.payg);
-  if (paygRental) {
-    const r = paygRental;
-    const daily = rentalAmount(r);
-    const accRows = [];
-    const accLedger = [];
-    for (let day = 1; day <= 9; day++) {
-      const winStart = `${addDays(r.start, day - 1)}T10:00:00Z`;
-      const winEnd = `${addDays(r.start, day)}T10:00:00Z`;
-      const tax = round2(daily * TAX_RATE);
-      const fee = round2(daily * SERVICE_FEE_RATE);
-      const settled = day <= 8;
-      const ledgerIds = [];
-      for (const [cat, amt, sfx] of [["Rental", daily, "rent"], ["Tax", tax, "tax"], ["Service Fee", fee, "fee"]]) {
-        const lid = uuid5(`${r.key}:payg:${day}:${sfx}`);
-        ledgerIds.push(lid);
-        manifest.ledger_entries.push(lid);
-        accLedger.push(
-          `(${s(lid)}, ${T}, ${s(custId[r.c])}, ${s(uuid5(r.key))}, ${s(placed.get(r.key).id)}, ${s(winStart.slice(0, 10))}, ${s(winStart.slice(0, 10))}, 'Charge', ${s(cat)}, ${n(amt)}, ${n(settled ? 0 : amt)}, ${s(`payg-${uuid5(r.key)}-d${day}-${sfx}`)}, NULL, ${s(winEnd)})`
-        );
-      }
-      const aid = uuid5(`${r.key}:accrual:${day}`);
-      manifest.payg_accruals.push(aid);
-      accRows.push(
-        `(${s(aid)}, ${T}, ${s(uuid5(r.key))}, ${n(day)}, ${s(winStart)}, ${s(winEnd)}, ${n(daily)}, ${n(tax)}, ${n(fee)}, false, 24, ARRAY[${ledgerIds.map(s).join(",")}]::uuid[], ${s(settled ? "paid" : "open")}, ${settled ? s(winEnd) : N}, ${s(winEnd)})`
-      );
-    }
-    stmts.push({
-      label: "ledger_entries — payg accruals",
-      sql: `INSERT INTO public.ledger_entries (
-  id, tenant_id, customer_id, rental_id, vehicle_id, entry_date, due_date,
-  type, category, amount, remaining_amount, reference, extension_id, created_at
-) VALUES\n${accLedger.join(",\n")}\nON CONFLICT DO NOTHING;`,
-    });
-    stmts.push({
-      label: "payg_accruals",
-      sql: `INSERT INTO public.payg_accruals (
-  id, tenant_id, rental_id, accrual_day_index, accrual_window_start, accrual_window_end,
-  daily_rate, tax_amount, service_fee_amount, is_partial, hours_covered,
-  ledger_entry_ids, invoice_status, paid_at, created_at
-) VALUES\n${accRows.join(",\n")}\nON CONFLICT DO NOTHING;`,
-    });
-  }
-
-  // -- 11. Deposit payments (targeted) ---------------------------------------
+  // -- 10. Deposit payments (targeted) ---------------------------------------
   // payment_apply_fifo_v2 honours payments.target_categories, so a deposit taken
   // up front is its own payment scoped to 'Security Deposit'. Without that,
   // FIFO's category order (deposit LAST) would push any shortfall onto the
@@ -798,7 +743,7 @@ async function main() {
     }
   }
 
-  // -- 12. Rental payments ---------------------------------------------------
+  // -- 11. Rental payments ---------------------------------------------------
   // Inserted as 'Completed' so auto_fifo_on_payment_insert runs
   // payment_apply_fifo_v2, which allocates them onto the open charges and
   // rewrites the row to Applied / Partial / Credit — exactly what a real payment
@@ -816,7 +761,6 @@ async function main() {
     };
 
     for (const r of SEED) {
-      if (r.payg) continue; // settles per accrual, below
       const total = baseTotals.get(r.key) || 0;
       const payDate = `${r.created}T15:40:00Z`;
       if (total <= 0) continue;
@@ -844,7 +788,7 @@ async function main() {
     });
   }
 
-  // -- 13. Extension payments ------------------------------------------------
+  // -- 12. Extension payments ------------------------------------------------
   // A paid extension is settled by its own payment carrying extension_id plus
   // target_categories, so FIFO is confined to that extension's three charges.
   // That is what leaves R-NW17's third extension — approved but not paid — as
@@ -875,52 +819,7 @@ async function main() {
     }
   }
 
-  // -- 14. PAYG settlements --------------------------------------------------
-  // PAYG money does not flow through FIFO: payg_settle_invoice allocates a
-  // payment straight onto one accrual's ledger rows. Inserted already 'Applied'
-  // (the FIFO trigger only fires on 'Completed') with allocations written by hand.
-  if (paygRental) {
-    const r = paygRental;
-    const daily = rentalAmount(r);
-    const dailyTotal = round2(daily * (1 + TAX_RATE + SERVICE_FEE_RATE));
-    const payRows = [];
-    const appRows = [];
-    const accUpdates = [];
-    for (const [tag, days, when] of [
-      ["payg-1", [1, 2, 3, 4], "2026-09-01T10:05:00Z"],
-      ["payg-2", [5, 6, 7, 8], "2026-09-05T10:05:00Z"],
-    ]) {
-      const pid = uuid5(`${r.key}:payment:${tag}`);
-      manifest.payments.push(pid);
-      payRows.push(
-        `(${s(pid)}, ${T}, ${s(custId[r.c])}, ${s(uuid5(r.key))}, ${s(placed.get(r.key).id)}, ${n(round2(dailyTotal * days.length))}, ${s(when.slice(0, 10))}, 'Card', 'Payment', 'Applied', 0, 'auto_approved', 'website', ${s(when)}, ${s(when)}, ${s(when)})`
-      );
-      for (const day of days) {
-        for (const [amt, sfx] of [[daily, "rent"], [round2(daily * TAX_RATE), "tax"], [round2(daily * SERVICE_FEE_RATE), "fee"]]) {
-          const aid = uuid5(`${r.key}:app:${tag}:${day}:${sfx}`);
-          manifest.payment_applications.push(aid);
-          appRows.push(`(${s(aid)}, ${s(pid)}, ${s(uuid5(`${r.key}:payg:${day}:${sfx}`))}, ${n(amt)}, ${T})`);
-        }
-        accUpdates.push(
-          `UPDATE public.payg_accruals SET settling_payment_id = ${s(pid)} WHERE id = ${s(uuid5(`${r.key}:accrual:${day}`))} AND tenant_id = ${T} AND settling_payment_id IS NULL;`
-        );
-      }
-    }
-    stmts.push({
-      label: "payments — payg settlements",
-      sql: `INSERT INTO public.payments (
-  id, tenant_id, customer_id, rental_id, vehicle_id, amount, payment_date, method,
-  payment_type, status, remaining_amount, verification_status, booking_source,
-  paid_at, created_at, updated_at
-) VALUES\n${payRows.join(",\n")}\nON CONFLICT DO NOTHING;`,
-    });
-    stmts.push({
-      label: "payment_applications — payg",
-      sql: `INSERT INTO public.payment_applications (id, payment_id, charge_entry_id, amount_applied, tenant_id) VALUES\n${appRows.join(",\n")}\nON CONFLICT DO NOTHING;\n${accUpdates.join("\n")}`,
-    });
-  }
-
-  // -- 15. The deposit deduction ---------------------------------------------
+  // -- 13. The deposit deduction ---------------------------------------------
   // Mirrors supabase/functions/deduct-from-deposit: a Security Deposit ledger
   // PAYMENT row that drains the excess-mileage charge it paid for.
   {
@@ -946,7 +845,7 @@ UPDATE public.ledger_entries SET remaining_amount = 0
     }
   }
 
-  // -- 16. Refund follow-ups -------------------------------------------------
+  // -- 14. Refund follow-ups -------------------------------------------------
   // Second step of a refund: the payment has already been allocated by FIFO, and
   // is now flipped to Refunded / Partial Refund the way process-refund does it,
   // with a negative Refund ledger row alongside.
@@ -968,7 +867,7 @@ UPDATE public.ledger_entries SET remaining_amount = 0
     stmts.push({ label: "refunds", sql: parts.join("\n") });
   }
 
-  // -- 17. Rental reviews ----------------------------------------------------
+  // -- 15. Rental reviews ----------------------------------------------------
   {
     const rows = SEED.filter((r) => r.review).map((r) => {
       const rid = uuid5(`${r.key}:review`);
@@ -990,7 +889,7 @@ UPDATE public.ledger_entries SET remaining_amount = 0
     }
   }
 
-  // -- 18. Run ---------------------------------------------------------------
+  // -- 16. Run ---------------------------------------------------------------
   for (const st of stmts) {
     if (st.skip) { console.log(`  --  ${st.label} (nothing to do)`); continue; }
     await runSql(st.label, st.sql);
@@ -1011,7 +910,6 @@ UPDATE public.ledger_entries SET remaining_amount = 0
        (SELECT count(*) FROM public.rental_extensions WHERE tenant_id = ${T}) AS extensions,
        (SELECT count(*) FROM public.ledger_entries WHERE tenant_id = ${T}) AS ledger,
        (SELECT count(*) FROM public.payments WHERE tenant_id = ${T}) AS payments,
-       (SELECT count(*) FROM public.payg_accruals WHERE tenant_id = ${T}) AS payg_accruals,
        (SELECT count(*) FROM public.rental_reviews WHERE tenant_id = ${T}) AS reviews;`
   );
   console.log(`\nTenant totals for ${TENANT_SLUG} (${envLabel}) — seeded plus whatever was already there:`);

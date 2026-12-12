@@ -87,7 +87,7 @@ export function resolveMileageTier(
 ): { tier: MileageTier; days: number | null } {
   const mtd = monthlyTierDays > 0 ? monthlyTierDays : 30;
   if (!rental?.start_date || !rental?.end_date) {
-    // Open-ended (PAYG / rolling). There is no total to compute; such rentals
+    // Open-ended (rolling). There is no total to compute; such rentals
     // are billed and accrue allowance per period. Monthly is the usual unit.
     return { tier: "monthly", days: null };
   }

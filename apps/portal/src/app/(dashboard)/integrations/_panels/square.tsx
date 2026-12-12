@@ -716,8 +716,8 @@ function ChooseSquare({
             <li className="flex gap-2">
               <span aria-hidden="true">•</span>
               <span>
-                Auto-extend charging and pay-as-you-go reminders are switched off, because
-                Square cannot store a card to charge later.
+                Auto-extend charging is switched off, because Square cannot store a card to
+                charge later.
               </span>
             </li>
           </ul>

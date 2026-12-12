@@ -20,7 +20,7 @@ serve(async (req) => {
   }
 
   try {
-    const { bookingId, rentalId, customerEmail, customerName, customerId, totalAmount, tenantSlug, tenantId: bodyTenantId, bonzahPolicyId, successUrl, cancelUrl, targetCategories, extensionId, source, paygAccrualId, placeDepositHoldAfter, holdAsCredit } = await req.json()
+    const { bookingId, rentalId, customerEmail, customerName, customerId, totalAmount, tenantSlug, tenantId: bodyTenantId, bonzahPolicyId, successUrl, cancelUrl, targetCategories, extensionId, source, placeDepositHoldAfter, holdAsCredit } = await req.json()
 
     // Get tenant slug from header or body
     const slug = tenantSlug || req.headers.get('x-tenant-slug')
@@ -221,20 +221,19 @@ serve(async (req) => {
     // so it meant their customers could not book at all.
     //
     // The vault is not needed by the payment itself. It exists for what happens
-    // AFTER it, and there are exactly two such consumers:
+    // AFTER it, and there is exactly one such consumer:
     //   * a later deposit HOLD  — only when the tenant is on held deposits
-    //   * a PAYG accrual charge — only when paygAccrualId is present
     //
-    // A Square tenant has none of them. They are created with
+    // A Square tenant has none. They are created with
     // deposit_charge_enabled = true (their deposit is an ordinary charge, not an
-    // authorisation) and with auto-extend and PAYG forced off,
+    // authorisation) and with auto-extend forced off,
     // because Square cannot vault a card. So for a Square tenant this is a plain
     // one-off payment, which Square serves perfectly well.
     //
     // Expressed as a property of THIS REQUEST rather than a test of the provider
     // name, so a third processor needs no new branch here.
     const needsStoredCredential =
-      !depositChargeEnabled || !!paygAccrualId || !!holdAsCredit
+      !depositChargeEnabled || !!holdAsCredit
 
     if (tenantId) {
       const routed = await tryProviderCheckout(supabaseClient, tenantId, {
@@ -286,7 +285,7 @@ serve(async (req) => {
       // mid-booking — a success that did not happen.
       //
       // Reaching this means the request needs a vaulted card (a
-      // PAYG accrual, or a tenant on held deposits) on a provider that cannot
+      // tenant on held deposits) on a provider that cannot
       // vault one. Those features are switched off for Square at tenant
       // creation, so this is a backstop, and it names the actual reason.
       if (routed.handled && routed.skipped) {
@@ -294,7 +293,7 @@ serve(async (req) => {
           JSON.stringify({
             error:
               'This payment needs a saved card, which this tenant\'s payment provider cannot store. ' +
-              'Pay-as-you-go and held deposits are not available on this provider.',
+              'Held deposits are not available on this provider.',
             code: routed.reason ?? 'provider_cannot_store_credential',
             ...(routed.body ?? {}),
           }),
@@ -375,7 +374,7 @@ serve(async (req) => {
       tenantId,
       rentalId,
       amount: amountNum,
-      notForFullPayment: !!extensionId || !!paygAccrualId || !!holdAsCredit,
+      notForFullPayment: !!extensionId || !!holdAsCredit,
     })
 
     // Create Stripe Checkout Session
@@ -433,7 +432,6 @@ serve(async (req) => {
         ...(source ? { source } : {}),
         ...(targetCategories && targetCategories.length > 0 ? { target_categories: JSON.stringify(targetCategories) } : {}),
         ...(extensionId ? { extension_id: extensionId } : {}),
-        ...(paygAccrualId ? { payg_accrual_id: paygAccrualId } : {}),
         // Tells the Stripe webhook to invoke place-deposit-hold once the
         // payment captures, so the deposit is authorised off-session on the
         // same saved card (capture_method='manual'). Stripe metadata values

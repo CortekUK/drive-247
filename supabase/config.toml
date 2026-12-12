@@ -128,12 +128,6 @@ verify_jwt = false
 [functions.process-call-recording]
 verify_jwt = false
 
-[functions.accrue-payg-charges]
-verify_jwt = false
-
-[functions.send-payg-reminders]
-verify_jwt = false
-
 # Called by an operator's chatbot (Meta Messenger / a GPT Action), which has no
 # Supabase JWT to present. With verify_jwt on, the gateway returns 401 before the
 # function ever runs and the endpoint looks silently dead. The function performs
@@ -148,9 +142,6 @@ verify_jwt = false
 
 [functions.send-auto-extension-reminder]
 verify_jwt = false
-
-[functions.finalize-payg-rental]
-verify_jwt = true
 
 [functions.submit-enquiry]
 verify_jwt = false

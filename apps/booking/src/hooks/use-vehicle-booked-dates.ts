@@ -38,7 +38,7 @@ export const useVehicleBookedDates = (vehicleId: string | undefined, excludeRent
     queryFn: async () => {
       if (!tenant?.id || !vehicleId) return [];
 
-      // PAYG rentals have NULL end_date (open-ended). They MUST appear on the
+      // Open-ended rentals have a NULL end_date. They MUST appear on the
       // occupancy calendar — otherwise customers see an available date picker
       // for dates that will fail at checkout (the DB trigger blocks the
       // overlap). We render them as booked from start_date forward; the loops
@@ -87,10 +87,10 @@ export const useVehicleBookedDates = (vehicleId: string | undefined, excludeRent
     return "upcoming";
   };
 
-  // PAYG rentals have NULL end_date. Cap the rendered range at start + 365
+  // Open-ended rentals have a NULL end_date. Cap the rendered range at start + 365
   // days so the calendar shows the vehicle as booked far enough out to be
   // unmistakable, without trying to paint every date until the year 9999.
-  const PAYG_HORIZON_DAYS = 365;
+  const OPEN_ENDED_HORIZON_DAYS = 365;
 
   const resolveEndDate = (rental: BookedRental): { end: Date; isOpenEnded: boolean } => {
     if (rental.end_date) {
@@ -105,14 +105,14 @@ export const useVehicleBookedDates = (vehicleId: string | undefined, excludeRent
       t.setHours(0, 0, 0, 0);
       if (getOccupancyType(rental.status) === "active" && end < t) {
         const horizon = new Date(t);
-        horizon.setDate(horizon.getDate() + PAYG_HORIZON_DAYS);
+        horizon.setDate(horizon.getDate() + OPEN_ENDED_HORIZON_DAYS);
         return { end: horizon, isOpenEnded: true };
       }
       return { end, isOpenEnded: false };
     }
     const [sy, sm, sd] = rental.start_date.split("-").map(Number);
     const horizon = new Date(sy, sm - 1, sd);
-    horizon.setDate(horizon.getDate() + PAYG_HORIZON_DAYS);
+    horizon.setDate(horizon.getDate() + OPEN_ENDED_HORIZON_DAYS);
     return { end: horizon, isOpenEnded: true };
   };
 

@@ -281,7 +281,7 @@ export type CustomerRecord = {
   ledger: LedgerRow[];
   /**
    * feat-024 04.3: cents actually received, from the payments table (not
-   * pending, not a card hold). Some payments (pay-as-you-go) have no ledger
+   * pending, not a card hold). Some payments have no ledger
    * Payment row, so the ledger alone under-counted what arrived.
    */
   paymentCents?: number[];

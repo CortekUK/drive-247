@@ -1289,7 +1289,7 @@ Drive247 had its own installment plans. They were hard to set up, the company wa
 ### The rules
 - Only the Northwind test company can see it until Ghulam says otherwise. It is off until an admin turns it on.
 - Only an admin of the company, or our team, can turn it on or off. Other staff can see whether it is on.
-- Klarna is only for paying the whole bill. A part payment, an extension, pay as you go and an auto-extending rental are paid by card.
+- Klarna is only for paying the whole bill. A part payment, an extension and an auto-extending rental are paid by card.
 - Stripe charges the company 5.99% + $0.30 for each Klarna payment, instead of its normal card fee. The company cannot charge the renter extra for using Klarna.
 - Klarna decides who is approved and which plans they see. In the US, four payments go up to $10,000 and are not offered in New Mexico or Hawaii.
 - Klarna is shown only to a renter in a country Klarna serves from that company's account. A renter abroad may not see it.
@@ -1308,3 +1308,37 @@ Drive247 had its own installment plans. They were hard to set up, the company wa
 - The Northwind Integrations page shows "Installments with Klarna" as On.
 - A rental paid with Klarna shows "Paid in full with Klarna", and Stripe shows one Klarna payment for the full amount.
 - Searching the product for "installment" finds only Klarna.
+
+## feat-027 · Remove pay as you go
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-027-remove-pay-as-you-go`
+
+### In one line
+Pay as you go is removed everywhere, so every rental has one simple shape: a start date, an end date and extensions.
+
+### Why we have it
+Pay as you go billed a rental day by day with no end date. In its whole life it was used for 4 rentals, and none is open at a real company. It sat inside the code for payments, charges, agreements and settings, and made all of them harder to change safely.
+
+### Who it is for
+- **Company owners and staff**, who have one less way to set up a rental wrongly.
+- **Our team**, who no longer have to look after it.
+
+### What happens
+1. **Making a rental.** Staff choose dates. There is no pay as you go choice, in the old portal or the new one.
+2. **Settings.** There is no pay as you go page. An old link to it opens Settings.
+3. **Super admin.** The setup list and the new company form no longer mention it.
+4. **What a customer owes.** It is worked out the same way for every rental: the charges less what was paid.
+5. **Everything else is as before.** Extensions, auto-extension, payments, refunds, deposits, keys, agreements and maintenance do not change.
+
+### The rules
+- A rental with no end date still keeps its car booked. Some rentals have no end date and were never pay as you go.
+- Every past payment and charge is kept.
+- The two closed RevTek rentals will show what their ledger says: $1,043.25 and $481.82. Nobody changes or writes off those amounts until Ghulam has RevTek's answer.
+
+### What it does not do
+- It does not change auto-extension.
+- It does not put anything in the place of pay as you go.
+
+### How we know it is working
+- `npm run eval -- feat-027` proves nothing is left in the code.
+- The QA report is ticked on ray1, on a new-portal company and an old-portal company.

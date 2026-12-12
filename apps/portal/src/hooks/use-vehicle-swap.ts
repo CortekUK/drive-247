@@ -39,7 +39,7 @@ interface UseVehicleSwapArgs {
   currentVehicleId?: string | null;
   /** YYYY-MM-DD */
   startDate?: string | null;
-  /** YYYY-MM-DD — null/undefined for open-ended (PAYG) rentals. */
+  /** YYYY-MM-DD — null/undefined for open-ended rentals. */
   endDate?: string | null;
   enabled?: boolean;
 }

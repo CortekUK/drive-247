@@ -80,119 +80,6 @@ export const DEFAULT_AGREEMENT_TEMPLATE = `<h1>RENTAL AGREEMENT</h1>
 <p><strong>Date:</strong> _______________________________</p>
 `;
 
-// PAYG-tailored default template — covers daily accrual, pre-auth hold, reminders,
-// pause/finalize semantics, and the open-ended duration model.
-export const PAYG_AGREEMENT_TEMPLATE = `<h1>PAY AS YOU GO RENTAL AGREEMENT</h1>
-<p><strong>Agreement Date:</strong> {{agreement_date}}</p>
-<p><strong>Rental Reference:</strong> {{rental_number}}</p>
-<p><strong>Billing Model:</strong> Pay As You Go (open-ended daily billing)</p>
-<hr>
-
-<h2>Vehicle Details</h2>
-<table>
-<tr><td><strong>Make</strong></td><td>{{vehicle_make}}</td></tr>
-<tr><td><strong>Model</strong></td><td>{{vehicle_model}}</td></tr>
-<tr><td><strong>Year</strong></td><td>{{vehicle_year}}</td></tr>
-<tr><td><strong>Registration</strong></td><td>{{vehicle_reg}}</td></tr>
-<tr><td><strong>Color</strong></td><td>{{vehicle_color}}</td></tr>
-<tr><td><strong>VIN</strong></td><td>{{vehicle_vin}}</td></tr>
-<tr><td><strong>Mileage Allowance</strong></td><td>{{mileage_allowance}}</td></tr>
-<tr><td><strong>Excess Mileage Rate</strong></td><td>{{excess_mileage_rate}}</td></tr>
-</table>
-
-<h2>Customer Details</h2>
-<table>
-<tr><td><strong>Name</strong></td><td>{{customer_name}}</td></tr>
-<tr><td><strong>Email</strong></td><td>{{customer_email}}</td></tr>
-<tr><td><strong>Phone</strong></td><td>{{customer_phone}}</td></tr>
-<tr><td><strong>Address</strong></td><td>{{customer_address}}</td></tr>
-<tr><td><strong>License / ID Number</strong></td><td>{{customer_license_number}}</td></tr>
-</table>
-
-<h2>Rental Period & Pricing</h2>
-<table>
-<tr><td><strong>Start Date</strong></td><td>{{rental_start_date}}</td></tr>
-<tr><td><strong>End Date</strong></td><td>{{rental_end_date}}</td></tr>
-<tr><td><strong>Agreed Rate</strong></td><td>{{payg_billing_amount}} per {{payg_period_label}}</td></tr>
-<tr><td><strong>Daily Equivalent</strong></td><td>{{payg_daily_rate}} / day</td></tr>
-<tr><td><strong>Weekly Equivalent</strong></td><td>{{payg_weekly_rate}} / week</td></tr>
-<tr><td><strong>Monthly Equivalent</strong></td><td>{{payg_monthly_rate}} / month</td></tr>
-<tr><td><strong>Reminder Cadence</strong></td><td>{{payg_reminder_interval}}</td></tr>
-<tr><td><strong>Pickup Location</strong></td><td>{{pickup_location}}</td></tr>
-<tr><td><strong>Return Location</strong></td><td>{{return_location}}</td></tr>
-</table>
-<p><em>Pay As You Go rentals are open-ended. The End Date is shown as "Ongoing" because the rental continues to accrue daily charges until the Customer requests return and the Rental Company closes the rental.</em></p>
-
-<h2>Vehicle Collection &amp; Return</h2>
-<table>
-<tr><td><strong>Scheduled Collection</strong></td><td>{{pickup_datetime}}</td></tr>
-<tr><td><strong>Scheduled Return</strong></td><td>{{return_datetime}}</td></tr>
-<tr><td><strong>Vehicle Collected</strong></td><td>{{vehicle_collected_at}}</td></tr>
-<tr><td><strong>Vehicle Returned</strong></td><td>{{vehicle_returned_at}}</td></tr>
-<tr><td><strong>Odometer at Collection</strong></td><td>{{collection_mileage}}</td></tr>
-<tr><td><strong>Odometer at Return</strong></td><td>{{return_mileage}}</td></tr>
-<tr><td><strong>Times Recorded In</strong></td><td>{{rental_timezone}}</td></tr>
-</table>
-
-<p><strong>Billing summary.</strong> The Customer agrees to pay <strong>{{payg_billing_amount}}</strong> per <strong>{{payg_period_label}}</strong> for the use of the Vehicle. For clarity, this is equivalent to <strong>{{payg_daily_rate}}</strong> per day, <strong>{{payg_weekly_rate}}</strong> per week, or <strong>{{payg_monthly_rate}}</strong> per month. The Rental Company will charge the daily equivalent automatically each 24-hour period the Vehicle remains in the Customer's possession.</p>
-
-<hr>
-
-<h2>How Pay As You Go Billing Works</h2>
-<p>This is not a fixed-term rental and there is no upfront total invoice. The Customer is billed daily, in arrears, for as long as the vehicle is in their possession.</p>
-<ol>
-<li><strong>Daily charge.</strong> Every 24 hours from the rental start time, the Customer is charged <strong>{{payg_daily_rate}}</strong> (the daily equivalent of the agreed <strong>{{payg_billing_amount}}</strong> per {{payg_period_label}}), plus any applicable tax and service fee configured by the Rental Company. The first daily charge posts at the end of the first 24-hour window.</li>
-<li><strong>Pre-authorization hold.</strong> At the start of the rental, the Rental Company places a pre-authorization hold on the Customer's payment method equal to two (2) days of {{payg_daily_rate}}. This hold secures the rental and is released or captured against actual charges in accordance with the card network's rules.</li>
-<li><strong>Payment allocation.</strong> Payments received from the Customer are applied to the oldest unpaid daily charge first (first-in, first-out). Partial payments reduce the outstanding balance but do not pause daily accrual.</li>
-<li><strong>Final day.</strong> When the Customer returns the vehicle and the Rental Company closes the rental, a final pro-rated charge is posted for the time elapsed since the most recent 24-hour accrual.</li>
-</ol>
-
-<h2>Payment Obligations & Reminders</h2>
-<p>The Customer authorizes the Rental Company to charge the payment method on file for all amounts that accrue under this Agreement, including the daily rate, taxes, service fees, tolls, fines, damage charges, and any other amounts owed.</p>
-<ul>
-<li><strong>Reminders.</strong> The Rental Company will send payment reminders by email (and, where enabled, SMS or WhatsApp) <strong>{{payg_reminder_interval}}</strong> while a balance is outstanding, until the balance is settled or a maximum reminder count is reached. Reminders begin after a short grace period from the rental start.</li>
-<li><strong>Non-payment.</strong> If the Customer's payment method declines, expires, or is revoked, the Customer remains liable for all accrued charges. The Rental Company may suspend, terminate, or recover the vehicle, report the account for collection, and pursue all remedies available under applicable law.</li>
-<li><strong>Disputes.</strong> Any chargeback or dispute initiated against legitimate charges under this Agreement constitutes a material breach and may result in immediate termination and recovery of the vehicle.</li>
-</ul>
-
-<h2>Pause, Finalization & Maximum Duration</h2>
-<ul>
-<li><strong>Pause.</strong> The Rental Company may, at its sole discretion, pause the daily accrual (for example, while the vehicle is undergoing maintenance the Customer did not cause). No daily charges accrue during a paused period. The Customer cannot self-pause the rental.</li>
-<li><strong>Finalization.</strong> The rental ends only when the Customer returns the vehicle to the Return Location (or another location agreed in writing) and the Rental Company marks the rental as closed. Until then, daily charges continue to accrue.</li>
-<li><strong>Maximum duration.</strong> For safety and review purposes, daily accrual may automatically pause if the rental exceeds a configured maximum duration (typically ninety (90) days). The Customer remains in possession of the vehicle subject to all other terms of this Agreement, and the Rental Company will contact the Customer to convert, close, or extend the arrangement.</li>
-</ul>
-
-<hr>
-
-<h2>Use of Vehicle</h2>
-<p>The vehicle is provided in safe, operable condition. The Customer agrees to operate the vehicle lawfully, with a valid driver's license, and only for the purposes permitted by this Agreement. The vehicle may not be subleased, sold, used for commercial passenger transport without written authorization, raced, used for towing (unless approved), driven off-road, or operated by any driver not expressly authorized by the Rental Company. The vehicle may not be operated while the driver is impaired by alcohol, drugs, or any substance that affects safe operation.</p>
-<p>The Customer is responsible for fuel level, cleanliness, all tolls, congestion charges, parking fees, traffic violations, and any administrative fees associated with such items, including those processed after the vehicle is returned.</p>
-
-<h2>Damage, Loss & Liability</h2>
-<p>The Customer assumes full responsibility for any loss, damage, theft, or liability arising during the rental period, including diminution of value, loss of use, towing, storage, administrative, and recovery fees, unless such amounts are expressly covered by an accepted protection product.</p>
-<p>The Rental Company does not provide primary automobile liability insurance unless explicitly stated in writing. The Customer confirms that they maintain valid automobile liability insurance or have elected to purchase optional protection products, if offered. Optional protection products are subject to separate terms, may be administered by third-party providers, and are not insurance unless expressly stated. Coverage exclusions may apply. The Rental Company makes no representation as to the adequacy of any insurance or protection selected.</p>
-
-<h2>Termination</h2>
-<p>The Rental Company may terminate this Agreement and recover the vehicle at any time in the event of non-payment, payment-method failure, misuse, breach of these terms, or any conduct that creates a risk to the vehicle or third parties. Termination does not relieve the Customer of any outstanding charges accrued through the date of termination, including the final pro-rated day and any recovery costs.</p>
-
-<h2>Governing Law</h2>
-<p>This Agreement shall be governed by the laws of the jurisdiction in which the Rental Company operates, without regard to conflict-of-law principles.</p>
-
-{{terms_and_conditions}}
-
-<p><strong>By signing below, the Customer acknowledges that they have read, understood, and agree to the Pay As You Go billing model and all Terms & Conditions above, and authorizes the Rental Company to charge the payment method on file for all amounts that accrue under this Agreement until the rental is closed.</strong></p>
-
-<hr>
-
-<h2>Signatures</h2>
-<p><strong>Customer Signature:</strong> _______________________________</p>
-<p><strong>Date:</strong> _______________________________</p>
-<p>&nbsp;</p>
-<p><strong>For {{company_name}}</strong></p>
-<p><strong>Authorized Signature:</strong> _______________________________</p>
-<p><strong>Date:</strong> _______________________________</p>
-`;
-
 // Extension-tailored default template — for agreements sent when the rental
 // is being extended past its original end date. References the original rental
 // and the extension period only; carries forward all terms of the original.
@@ -276,14 +163,12 @@ export type TemplateType = 'default' | 'custom';
 
 // Template category — defined here (not in the hook) so getDefaultTemplateForCategory
 // can reference it without creating a circular import.
-export type TemplateCategory = 'standard' | 'payg' | 'extension';
+export type TemplateCategory = 'standard' | 'extension';
 
 // Per-category default template lookup. Each category routes to its purpose-built
 // template; standard / unknown categories fall back to DEFAULT_AGREEMENT_TEMPLATE.
 export function getDefaultTemplateForCategory(category: TemplateCategory): string {
   switch (category) {
-    case 'payg':
-      return PAYG_AGREEMENT_TEMPLATE;
     case 'extension':
       return EXTENSION_AGREEMENT_TEMPLATE;
     default:

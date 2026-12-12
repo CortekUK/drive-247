@@ -121,7 +121,6 @@ export const NEW_TEMPLATE_NAME = "Untitled agreement";
 export const DEFAULT_SENT_FOR: Record<AgreementTemplateCategoryV2, string> = {
   standard: "sent from rentals",
   extension: "sent when a rental is extended",
-  payg: "sent for Pay As You Go rentals",
 };
 
 /* -------------------------------------------------------------------------- */
