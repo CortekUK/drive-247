@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Check, ChevronDown, Search } from "lucide-react-nw";
 
 import { formatClockLabel } from "@nw/components/booking/time-utils";
@@ -16,7 +16,7 @@ import { IllustratedCar } from "@nw/site-v2/illustrations/home-scenes";
 
 import { PRIMARY_BUTTON, QUIET_LINK } from "../book/steps/step-shell";
 import { prettyDate } from "../book/trip-calendar";
-import type { BookingFlow, Trip } from "../book/use-booking-flow";
+import type { BookingFlow } from "../book/use-booking-flow";
 import { CarDialog } from "./car-dialog";
 import { BAR_FIELD, PlacePicker } from "./place-picker";
 import { TripPanel } from "./trip-panel";
@@ -43,7 +43,7 @@ type SortKey = "cheap" | "dear" | "new";
  * Screen 1: the place, the dates and the cars in one window on a computer.
  * Six cars fit; with more, the page itself scrolls and the line that sums the
  * trip up stays at its foot with "Continue to payment". Nothing scrolls inside
- * a box, and nothing is ever picked for the customer.
+ * a box, and no car is ever picked for the customer.
  */
 export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSelect, presetVehicleId, onContinue }: {
   flow: BookingFlow;
@@ -59,21 +59,17 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
   const { formatCurrency } = useTenantBranding();
   const hasDates = flow.tripTouched && flow.tripValid;
 
-  // The dates panel: what was there before it opened, to put back on Cancel.
+  // The dates open above the cars, and the cars follow every change at once:
+  // what the calendar shows is always what the list is filtered by.
   const [open, setOpen] = useState(false);
-  const [before, setBefore] = useState<Trip | null>(null);
   const openDates = () => {
-    setBefore(flow.tripTouched ? flow.trip : null);
+    if (!hasDates) flow.updateTrip({});
     setOpen(true);
-  };
-  const cancelDates = () => {
-    flow.replaceTrip(before);
-    setOpen(false);
   };
 
   // Before dates: everything the company has online, priced by the day.
   const fleet = useVehicles({ enabled: !hasDates });
-  const priced = useMemo<CarItem[]>(
+  const current = useMemo<CarItem[]>(
     () =>
       hasDates
         ? flow.cars.map((car) => ({ vehicle: car.vehicle, fleet: car.fleet, quote: car.quote }))
@@ -82,6 +78,12 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
   );
   const loading = hasDates ? flow.carsLoading : fleet.isLoading;
   const failed = hasDates ? flow.carsError : fleet.isError;
+  // While new dates are being checked the last cars stay, dimmed, instead of
+  // the list blinking away. Nothing can be paid for until the new answer is in.
+  const last = useRef<CarItem[] | null>(null);
+  if (!loading && !failed) last.current = current;
+  const checking = loading && last.current !== null;
+  const priced = checking && last.current ? last.current : current;
 
   /* ── filters ─────────────────────────────────────────────────────────── */
   const [type, setType] = useState<string | null>(null);
@@ -152,7 +154,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
 
   let overview: React.ReactNode;
   if (!hasDates) overview = "Pick your dates to see which cars are free and the full price.";
-  else if (loading) overview = "Working out the prices…";
+  else if (loading) overview = "Checking which cars are free…";
   else if (notFree) overview = `${lastName ?? "That car"} isn't free here on those dates. Choose another car.`;
   else if (chosen?.quote) {
     overview = (
@@ -163,7 +165,9 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
         <Strong>{formatCurrency(chosen.quote.grandTotal)}</Strong>.
       </>
     );
-  } else overview = `${tripLabel}. Choose a car.`;
+  } else if (failed) overview = tripLabel;
+  else if (here.length === 0) overview = `No cars are free here, ${tripLabel}.`;
+  else overview = `${here.length} ${here.length === 1 ? "car is" : "cars are"} free here, ${tripLabel}. Choose a car.`;
 
   return (
     <div className="mx-auto flex w-full max-w-[64rem] flex-1 flex-col px-5 sm:px-8">
@@ -174,7 +178,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
         <button
           type="button"
           aria-expanded={open}
-          onClick={open ? cancelDates : openDates}
+          onClick={open ? () => setOpen(false) : openDates}
           className={cn(BAR_FIELD, "cursor-pointer text-left", open && "border-pv-primary")}
         >
           <CalendarDays aria-hidden className="size-[18px] shrink-0 text-pv-primary" />
@@ -191,113 +195,102 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
       </div>
 
       {open ? (
-        <div className="flex flex-col pb-5 pt-2">
-          <TripPanel
-            flow={flow}
-            carName={vehicleId ? lastName : null}
-            onClear={() => {
-              flow.replaceTrip(null);
-              setOpen(false);
-            }}
-            onClose={cancelDates}
-            onShowCars={() => {
-              // Keeps the dates on screen even when they are the ones it opened on.
-              flow.updateTrip({});
-              setOpen(false);
-            }}
+        <TripPanel
+          flow={flow}
+          onClear={() => {
+            flow.replaceTrip(null);
+            setOpen(false);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+      <div className="flex items-center gap-2 overflow-x-auto pb-2.5 pt-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <label className="flex h-9 w-[10.5rem] shrink-0 items-center gap-2 rounded-full border border-pv-fg/[0.09] bg-pv-card/70 px-3.5 focus-within:border-pv-primary">
+          <Search aria-hidden className="size-3.5 shrink-0 text-pv-muted-fg" />
+          <input
+            type="search"
+            value={search}
+            placeholder="Search cars"
+            aria-label="Search cars"
+            onChange={(event) => setSearch(event.target.value)}
+            className="min-w-0 flex-1 bg-transparent text-[16px] text-pv-fg outline-none placeholder:text-pv-muted-fg sm:text-[13px]"
           />
-        </div>
-      ) : (
-        <>
-          <div className="flex items-center gap-2 overflow-x-auto pb-2.5 pt-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <label className="flex h-9 w-[10.5rem] shrink-0 items-center gap-2 rounded-full border border-pv-fg/[0.09] bg-pv-card/70 px-3.5 focus-within:border-pv-primary">
-              <Search aria-hidden className="size-3.5 shrink-0 text-pv-muted-fg" />
-              <input
-                type="search"
-                value={search}
-                placeholder="Search cars"
-                aria-label="Search cars"
-                onChange={(event) => setSearch(event.target.value)}
-                className="min-w-0 flex-1 bg-transparent text-[16px] text-pv-fg outline-none placeholder:text-pv-muted-fg sm:text-[13px]"
-              />
-            </label>
-            <Chip on={sort === "cheap"} onClick={() => setSort("cheap")}>Cheapest</Chip>
-            <Chip on={sort === "dear"} onClick={() => setSort("dear")}>Most expensive</Chip>
-            <Chip on={sort === "new"} onClick={() => setSort("new")}>Newest</Chip>
-            {types.length > 1 || fuels.length > 0 ? <span aria-hidden className="h-5 w-px shrink-0 bg-pv-fg/10" /> : null}
-            {types.length > 1
-              ? types.map((value) => (
-                  <Chip key={value} on={type === value} onClick={() => setType(type === value ? null : value)}>{value}</Chip>
-                ))
-              : null}
-            {types.length + fuels.length > 1
-              ? fuels.map((value) => (
-                  <Chip key={value} on={fuel === value} onClick={() => setFuel(fuel === value ? null : value)}>{value}</Chip>
-                ))
-              : null}
-          </div>
+        </label>
+        <Chip on={sort === "cheap"} onClick={() => setSort("cheap")}>Cheapest</Chip>
+        <Chip on={sort === "dear"} onClick={() => setSort("dear")}>Most expensive</Chip>
+        <Chip on={sort === "new"} onClick={() => setSort("new")}>Newest</Chip>
+        {types.length > 1 || fuels.length > 0 ? <span aria-hidden className="h-5 w-px shrink-0 bg-pv-fg/10" /> : null}
+        {types.length > 1
+          ? types.map((value) => (
+              <Chip key={value} on={type === value} onClick={() => setType(type === value ? null : value)}>{value}</Chip>
+            ))
+          : null}
+        {types.length + fuels.length > 1
+          ? fuels.map((value) => (
+              <Chip key={value} on={fuel === value} onClick={() => setFuel(fuel === value ? null : value)}>{value}</Chip>
+            ))
+          : null}
+      </div>
 
-          {/* Three across and two down. On a phone the foot stays at the bottom of the window. */}
-          <div className="flex-1 pb-4 lg:flex-none">
-            {loading ? (
-              <div aria-busy aria-label="Loading cars" className={GRID}>
-                {[0, 1, 2, 3, 4, 5].map((n) => <Skeleton key={n} className="min-h-[240px] rounded-3xl bg-pv-fg/[0.06]" />)}
-              </div>
-            ) : failed ? (
-              <Empty title="We couldn't load the cars" body="Please try again in a moment." />
-            ) : shown.length > 0 ? (
-              <ul aria-label="Cars" className={GRID}>
-                {shown.map((car) => (
-                  <CarCard
-                    key={car.vehicle.id}
-                    car={car}
-                    selected={vehicleId === car.vehicle.id}
-                    onOpen={() => setDetails(car.vehicle.id)}
-                    onSelect={() => onSelect(car.vehicle.id)}
-                  />
-                ))}
-              </ul>
-            ) : here.length > 0 ? (
-              <Empty
-                title="No cars match"
-                body={hasDates ? "Other cars are free on these dates." : "Try another search or filter."}
-                action={{ label: "Show all cars", onClick: () => { setType(null); setFuel(null); setSearch(""); } }}
-              />
-            ) : elsewhere.length > 0 ? (
-              <Empty
-                title={`Nothing is free at ${place?.label ?? "this address"}`}
-                body={`There ${elsewhere[0].count === 1 ? "is 1 car" : `are ${elsewhere[0].count} cars`} at ${elsewhere[0].place.label}.`}
-                action={{ label: elsewhere[0].count === 1 ? "Show it" : "Show them", onClick: () => onPlace(elsewhere[0].place.id) }}
-              />
-            ) : (
-              <Empty title="Nothing is free then" body="Try moving your trip by a day or two." action={{ label: "Change dates", onClick: openDates }} />
-            )}
+      {/* Three across and two down. On a phone the foot stays at the bottom of the window. */}
+      <div className="flex-1 pb-4 lg:flex-none">
+        {loading && !checking ? (
+          <div aria-busy aria-label="Loading cars" className={GRID}>
+            {[0, 1, 2, 3, 4, 5].map((n) => <Skeleton key={n} className="min-h-[240px] rounded-3xl bg-pv-fg/[0.06]" />)}
           </div>
-          {!loading && here.length > 0 && elsewhere.length > 0 ? (
-            <p className="flex shrink-0 flex-wrap justify-center gap-x-5 gap-y-1 pb-3">
-              {elsewhere.map(({ place: other, count }) => (
-                <button key={other.id} type="button" onClick={() => onPlace(other.id)} className={cn(QUIET_LINK, "text-[13.5px] text-pv-primary underline hover:text-pv-primary-hover")}>
-                  {carsAt(count, other.label)}
-                </button>
-              ))}
-            </p>
-          ) : null}
-
-          <div className="sticky bottom-0 z-20 -mx-5 flex flex-col gap-3 border-t border-pv-fg/[0.08] bg-pv-bg/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 backdrop-blur-md sm:-mx-8 sm:px-8 lg:mx-0 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:bg-pv-bg/20 lg:px-0 lg:pb-3 lg:pt-3 lg:backdrop-blur-2xl">
-            <p aria-live="polite" className={cn("text-pretty text-[14px] leading-snug text-pv-muted-fg lg:max-w-[42rem]", notFree && "text-pv-danger")}>
-              {overview}
-            </p>
-            <button
-              type="button"
-              disabled={hasDates && (!chosen?.quote || loading)}
-              onClick={hasDates ? onContinue : openDates}
-              className={cn(PRIMARY_BUTTON, "shrink-0 lg:w-auto lg:px-9")}
-            >
-              {hasDates ? "Continue to payment" : "Pick your dates"}
+        ) : failed ? (
+          <Empty title="We couldn't load the cars" body="Please try again in a moment." />
+        ) : shown.length > 0 ? (
+          <ul aria-label="Cars" aria-busy={checking} className={cn(GRID, "transition-opacity duration-200", checking && "opacity-50")}>
+            {shown.map((car) => (
+              <CarCard
+                key={car.vehicle.id}
+                car={car}
+                selected={vehicleId === car.vehicle.id}
+                onOpen={() => setDetails(car.vehicle.id)}
+                onSelect={() => onSelect(car.vehicle.id)}
+              />
+            ))}
+          </ul>
+        ) : here.length > 0 ? (
+          <Empty
+            title="No cars match"
+            body={hasDates ? "Other cars are free on these dates." : "Try another search or filter."}
+            action={{ label: "Show all cars", onClick: () => { setType(null); setFuel(null); setSearch(""); } }}
+          />
+        ) : elsewhere.length > 0 ? (
+          <Empty
+            title={`Nothing is free at ${place?.label ?? "this address"}`}
+            body={`There ${elsewhere[0].count === 1 ? "is 1 car" : `are ${elsewhere[0].count} cars`} at ${elsewhere[0].place.label}.`}
+            action={{ label: elsewhere[0].count === 1 ? "Show it" : "Show them", onClick: () => onPlace(elsewhere[0].place.id) }}
+          />
+        ) : (
+          <Empty title="Nothing is free then" body="Try moving your trip by a day or two." action={open ? undefined : { label: "Change dates", onClick: openDates }} />
+        )}
+      </div>
+      {!loading && here.length > 0 && elsewhere.length > 0 ? (
+        <p className="flex shrink-0 flex-wrap justify-center gap-x-5 gap-y-1 pb-3">
+          {elsewhere.map(({ place: other, count }) => (
+            <button key={other.id} type="button" onClick={() => onPlace(other.id)} className={cn(QUIET_LINK, "text-[13.5px] text-pv-primary underline hover:text-pv-primary-hover")}>
+              {carsAt(count, other.label)}
             </button>
-          </div>
-        </>
-      )}
+          ))}
+        </p>
+      ) : null}
+
+      <div className="sticky bottom-0 z-20 -mx-5 flex flex-col gap-3 border-t border-pv-fg/[0.08] bg-pv-bg/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 backdrop-blur-md sm:-mx-8 sm:px-8 lg:mx-0 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:bg-pv-bg/20 lg:px-0 lg:pb-3 lg:pt-3 lg:backdrop-blur-2xl">
+        <p aria-live="polite" className={cn("text-pretty text-[14px] leading-snug text-pv-muted-fg lg:max-w-[42rem]", notFree && "text-pv-danger")}>
+          {overview}
+        </p>
+        <button
+          type="button"
+          disabled={hasDates && (!chosen?.quote || loading)}
+          onClick={hasDates ? onContinue : openDates}
+          className={cn(PRIMARY_BUTTON, "shrink-0 lg:w-auto lg:px-9")}
+        >
+          {hasDates ? "Continue to payment" : "Pick your dates"}
+        </button>
+      </div>
 
       <CarDialog
         car={detailsCar}
