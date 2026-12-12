@@ -206,7 +206,7 @@ export function DateField({
             defaultMonth={defaultMonth}
             disabled={isDisabledDate}
             buttonVariant="brand-ghost"
-            className="bg-transparent [--cell-size:--spacing(10)] sm:[--cell-size:--spacing(9)]"
+            className="bg-transparent [--cell-size:2.5rem] sm:[--cell-size:2.25rem]"
             classNames={{
               today: "rounded-[10px]",
               weekday: "flex-1 text-[0.75rem] font-medium text-pv-muted-fg",

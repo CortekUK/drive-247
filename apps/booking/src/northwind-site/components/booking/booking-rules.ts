@@ -76,6 +76,8 @@ export interface BookingRules {
    * around the clock. Read it through `slotsOn`.
    */
   week?: readonly (DayHours | null)[];
+  /** Staff (`forStaff`): no notice needed, and all of today can be picked. */
+  fromToday?: boolean;
   bufferMinutes: number;
   smsConsentRequired: boolean;
   /**
@@ -136,6 +138,11 @@ export function deriveBookingRules(tenant: Tenant | null): BookingRules {
     fixedPickupAddress: nonEmpty(tenant?.fixed_pickup_address),
     fixedReturnAddress: nonEmpty(tenant?.fixed_return_address),
   };
+}
+
+/** The notice a company asks for is for customers. Its hours still apply. */
+export function forStaff(rules: BookingRules): BookingRules {
+  return { ...rules, leadTimeHours: 0, fromToday: true };
 }
 
 /** The times offered on one day: that weekday's own, or the same list every day. */
