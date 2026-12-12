@@ -151,7 +151,7 @@ person signs up as before. The typed password is set only after the code, which 
 stranger had. Invite sign-up with a passed check now fills both verified columns.
 
 Changed: `customer-signup`, `customer-google-link`, `submit-customer-registration`, the booking server's
-`account` route, the sign-up pages. **Tested on localhost only; nothing deployed.** The function and the pages
+`account` route, the sign-up pages. **The three functions are on staging and the pages on ray2 since 12 Dec.** The function and the pages
 go together: an older page shows "Something went wrong" to a person whose email the company already knows.
 
 Still open:
