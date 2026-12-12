@@ -19,6 +19,7 @@
  */
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useSignedPhoto } from '@nw/lib/document-url';
 import { createPortal } from 'react-dom';
 import { ArrowUp, CalendarClock, CreditCard, IdCard, Loader2, SquarePen, User, X } from 'lucide-react-nw';
 
@@ -160,13 +161,14 @@ const SUGGESTIONS = [
 ];
 
 function Message({ message, photo, initials }: { message: TraxMessage; photo: string | null; initials: string | null }) {
+  const shown = useSignedPhoto(photo);
   const user = message.role === 'user';
   return (
     <div className={cn('flex gap-3 py-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-200', user ? 'flex-row-reverse' : 'flex-row')}>
       {user ? (
-        photo ? (
+        shown ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={photo} alt="" className="size-7 shrink-0 rounded-full object-cover shadow-sm" />
+          <img src={shown} alt="" className="size-7 shrink-0 rounded-full object-cover shadow-sm" />
         ) : (
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-pv-primary/10 text-[11px] font-semibold text-pv-primary">
             {initials ?? <User className="size-3.5" />}

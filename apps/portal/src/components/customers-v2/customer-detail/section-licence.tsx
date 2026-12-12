@@ -11,6 +11,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, Check, FileText, Plus, Trash2 } from "lucide-react";
+import { openDocument } from "@/lib/document-url";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui-v2/button";
@@ -26,6 +27,7 @@ export function SectionLicence({ c, set, onJump, canEdit }: SectionProps) {
   const deleteGig = useDeleteGigDriverImage();
   const exp = expiryOf(c.licence.expiry);
 
+  // A reference only: the bucket is private, so it is signed where it is shown or opened.
   const publicUrl = (path: string | null) =>
     path ? supabase.storage.from("gig-driver-images").getPublicUrl(path).data.publicUrl : null;
 
@@ -201,7 +203,7 @@ export function SectionLicence({ c, set, onJump, canEdit }: SectionProps) {
                         className="aspect-[4/3] w-full"
                         src={url}
                         caption={g.file_name}
-                        onClick={() => url && window.open(url, "_blank")}
+                        onClick={() => void openDocument(url)}
                       />
                       {canEdit && (
                         <Button

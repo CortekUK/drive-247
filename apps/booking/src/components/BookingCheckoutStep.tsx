@@ -28,7 +28,7 @@ import { isEnquiryBasedTenant } from "@/config/tenant-config";
 import { formatCurrency } from "@/lib/format-utils";
 import { InvoiceDialog } from "@/components/InvoiceDialog";
 import { AuthPromptDialog } from "@/components/booking/AuthPromptDialog";
-import { createInvoiceWithFallback, Invoice } from "@/lib/invoiceUtils";
+import { createLocalInvoice, Invoice } from "@/lib/invoiceUtils";
 import InstallmentSelector, { InstallmentOption, InstallmentConfig } from "@/components/InstallmentSelector";
 import { useDeliveryLocations } from "@/hooks/useDeliveryLocations";
 import CheckoutProgressOverlay from "@/components/CheckoutProgressOverlay";
@@ -823,6 +823,18 @@ export default function BookingCheckoutStep({
     }
   };
 
+  // feat-024 privacy: the checkout's writes go through the booking site's server.
+  const bookingApi = async (action: string, payload: Record<string, unknown>): Promise<any> => {
+    const res = await fetch("/api/booking/checkout", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action, ...payload }),
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(body?.error || `Checkout failed (${res.status})`);
+    return body;
+  };
+
   // Actual payment processing - called after auth check
   const proceedWithPayment = async () => {
     if (typeof window !== 'undefined' && (window as any).gtag) {
@@ -840,250 +852,22 @@ export default function BookingCheckoutStep({
     console.log('Verification Session ID:', formData.verificationSessionId);
 
     try {
-      // Step 1: Find existing customer by email for this tenant first, then globally
-      console.log('Checking for existing customer by email...');
-
-      // Helper for empty `{}` errors that supabase-js sometimes produces — surfaces
-      // the actual message/code/details/hint so failures aren't silent.
-      const describeErr = (e: any) => {
-        if (!e) return 'unknown error';
-        const parts = [e.message, e.code, e.details, e.hint].filter(Boolean);
-        return parts.length > 0 ? parts.join(' · ') : (typeof e === 'object' ? JSON.stringify(e) : String(e));
-      };
-
-      // Normalize the email — the DB stores it lowercased; mismatched casing was
-      // letting the lookup miss and the INSERT then trip the (email, tenant_id)
-      // unique index, which surfaced as a hard-to-debug `{}` error.
-      const normalizedEmail = (formData.customerEmail || '').trim().toLowerCase();
-
-      let existingCustomer = null;
-
-      // First: check within this tenant (matches the unique constraint)
-      if (tenant?.id) {
-        const { data: tenantCustomer } = await supabase
-          .from("customers")
-          .select("*")
-          .ilike("email", normalizedEmail)
-          .eq("tenant_id", tenant.id)
-          .maybeSingle();
-        existingCustomer = tenantCustomer;
-      }
-
-      // Fallback: check globally (for customers without tenant_id)
-      if (!existingCustomer) {
-        const { data: globalCustomer } = await supabase
-          .from("customers")
-          .select("*")
-          .ilike("email", normalizedEmail)
-          .is("tenant_id", null)
-          .maybeSingle();
-        existingCustomer = globalCustomer;
-      }
-
-      let customer;
-      // Timestamp the SMS opt-in once so customer + rental records agree.
+      // Step 1: find or create the customer. feat-024 privacy: this runs on the booking
+      // site's server (app/api/booking/checkout); the browser can no longer read or write
+      // customers directly. The pass it returns is what every later step must show.
       const smsConsentAt = smsConsent ? new Date().toISOString() : null;
+      const { customerId, pass } = await bookingApi("customer", {
+        email: formData.customerEmail,
+        name: formData.customerName,
+        phone: formData.customerPhone,
+        smsConsent,
+      });
+      const customer = { id: customerId as string };
 
-      if (existingCustomer) {
-        // Customer exists - update their details and optionally assign to tenant
-        console.log('Found existing customer, updating...', existingCustomer.id);
-
-        const updateData: Record<string, unknown> = {
-          name: formData.customerName,
-          phone: formData.customerPhone,
-          status: "Active",
-        };
-
-        // Also update tenant_id if not already set
-        if (tenant?.id && !existingCustomer.tenant_id) {
-          updateData.tenant_id = tenant.id;
-        }
-
-        // Record SMS opt-in if they checked it (never clear an existing consent).
-        if (smsConsent) {
-          updateData.sms_consent = true;
-          updateData.sms_consent_at = smsConsentAt;
-        }
-
-        const { data: updatedCustomer, error: updateError } = await supabase
-          .from("customers")
-          .update(updateData)
-          .eq("id", existingCustomer.id)
-          .select()
-          .single();
-
-        if (updateError) {
-          console.error('Customer update error:', describeErr(updateError), updateError);
-          throw new Error(`Customer update failed: ${describeErr(updateError)}`);
-        }
-        customer = updatedCustomer;
-      } else {
-        // No existing customer - create new one
-        console.log('Creating new customer...');
-
-        const customerData: Record<string, unknown> = {
-          name: formData.customerName,
-          email: normalizedEmail,
-          phone: formData.customerPhone,
-          type: "Individual",
-          customer_type: "Individual",
-          status: "Active",
-          is_blocked: false,
-          sms_consent: smsConsent,
-          sms_consent_at: smsConsentAt,
-        };
-
-        if (tenant?.id) {
-          customerData.tenant_id = tenant.id;
-        }
-
-        const { data: newCustomer, error: createError } = await supabase
-          .from("customers")
-          .insert(customerData as any)
-          .select()
-          .single();
-
-        if (createError) {
-          // 23505 = unique_violation on (email, tenant_id). Could happen if the
-          // SELECT above was blocked by RLS or raced with a concurrent insert.
-          // Recover by selecting the row that already exists.
-          const code = (createError as any)?.code;
-          const msg = (createError as any)?.message || '';
-          const looksLikeDup = code === '23505' || /duplicate key|unique constraint|already exists/i.test(msg);
-          if (looksLikeDup) {
-            console.warn('Customer already exists — re-fetching by email/tenant', describeErr(createError));
-            const { data: refound } = await supabase
-              .from("customers")
-              .select("*")
-              .ilike("email", normalizedEmail)
-              .eq("tenant_id", tenant?.id ?? '')
-              .maybeSingle();
-            if (refound) {
-              customer = refound;
-            } else {
-              console.error('Customer create error (no recovery):', describeErr(createError), createError);
-              throw new Error(`Customer create failed: ${describeErr(createError)}`);
-            }
-          } else {
-            console.error('Customer create error:', describeErr(createError), createError);
-            throw new Error(`Customer create failed: ${describeErr(createError)}`);
-          }
-        } else {
-          customer = newCustomer;
-        }
-      }
-
-      console.log('Customer ready:', customer.id);
-
-      // Step 1.5: Link verification to customer if verification was completed
+      // Step 1.5: attach a finished ID check to this customer.
       if (formData.verificationSessionId) {
-        console.log('Linking verification to customer:', formData.verificationSessionId);
-        console.log('Customer ID to link:', customer.id);
-
-        // Query the verification record by session_id first (primary method)
-        // If not found, fallback to querying by id for backward compatibility
-        let verification: {
-          id: string;
-          session_id: string | null;
-          customer_id: string | null;
-          review_result: string | null;
-          [key: string]: unknown;
-        } | null = null;
-        let verificationQueryError: unknown = null;
-
-        // Try session_id first
-        const { data: sessionData, error: sessionError } = await supabase
-          .from('identity_verifications')
-          .select('*')
-          .eq('session_id', formData.verificationSessionId)
-          .maybeSingle();
-
-        if (sessionData) {
-          verification = sessionData;
-          console.log('Found verification by session_id');
-        } else {
-          // Fallback: try querying by id (for older verifications without session_id)
-          console.log('No match by session_id, trying by id...');
-          const { data: idData, error: idError } = await supabase
-            .from('identity_verifications')
-            .select('*')
-            .eq('id', formData.verificationSessionId)
-            .maybeSingle();
-
-          if (idData) {
-            verification = idData;
-            console.log('Found verification by id (fallback)');
-          } else {
-            verificationQueryError = sessionError || idError;
-          }
-        }
-
-        console.log('Query result - verification:', verification);
-        console.log('Query result - error:', verificationQueryError);
-
-        if (!verificationQueryError && verification) {
-          console.log('Found verification record:', {
-            id: verification.id,
-            session_id: verification.session_id,
-            current_customer_id: verification.customer_id,
-            review_result: verification.review_result
-          });
-
-          // Update verification to link it to the customer and set tenant_id
-          const updateData: { customer_id: string; tenant_id?: string } = { customer_id: customer.id };
-          if (tenant?.id) {
-            updateData.tenant_id = tenant.id;
-          }
-
-          const { data: updateResult, error: verificationUpdateError } = await supabase
-            .from('identity_verifications')
-            .update(updateData)
-            .eq('id', verification.id)
-            .select();
-
-          console.log('Update result - data:', updateResult);
-          console.log('Update result - error:', verificationUpdateError);
-
-          if (verificationUpdateError) {
-            console.error('Failed to link verification to customer:', verificationUpdateError);
-          } else {
-            console.log('Successfully linked verification to customer');
-            console.log('Updated verification record:', updateResult);
-
-            // Verify the update by querying again
-            const { data: verifyUpdate } = await supabase
-              .from('identity_verifications')
-              .select('id, session_id, customer_id, review_result')
-              .eq('id', verification.id)
-              .single();
-
-            console.log('Verification after update:', verifyUpdate);
-
-            // Update customer's identity_verification_status based on verification result
-            let verificationStatus = 'pending';
-            if (verification.review_result === 'GREEN') {
-              verificationStatus = 'verified';
-            } else if (verification.review_result === 'RED') {
-              verificationStatus = 'rejected';
-            }
-
-            const { error: customerStatusError } = await supabase
-              .from('customers')
-              .update({ identity_verification_status: verificationStatus })
-              .eq('id', customer.id);
-
-            if (customerStatusError) {
-              console.error('Failed to update customer verification status:', customerStatusError);
-            } else {
-              console.log('Updated customer verification status to:', verificationStatus);
-            }
-          }
-        } else {
-          console.log('Verification not found or still pending');
-          console.log('Error details:', verificationQueryError);
-        }
-      } else {
-        console.log('No verification session ID in formData');
+        await bookingApi("link-verification", { pass, sessionId: formData.verificationSessionId })
+          .catch((e) => console.error("Failed to link verification to customer:", e));
       }
 
       setCheckoutProgress(2); // Step 2: Securing your vehicle
@@ -1132,99 +916,35 @@ export default function BookingCheckoutStep({
         rentalData.tenant_id = tenant.id;
       }
 
-      // Pre-insert overlap guard: mirrors the DB trigger check_rental_overlap.
-      // Catches races + date-change-after-vehicle-selection and gives a clear
-      // message instead of the raw Postgres trigger exception.
-      if (rentalData.vehicle_id && tenant?.id) {
-        const { data: conflicting } = await supabase
-          .from("rentals")
-          .select("id")
-          .eq("vehicle_id", rentalData.vehicle_id)
-          .eq("tenant_id", tenant.id)
-          .not("status", "in", "(Cancelled,Rejected,Closed)")
-          .lte("start_date", rentalData.end_date)
-          .or(`end_date.gte.${rentalData.start_date},end_date.is.null`)
-          .limit(1);
+      // The server checks the car is this company's and still bookable, checks for a clash,
+      // and writes the rental for the customer in the pass (never one named by the browser).
+      const { rentalId } = await bookingApi("rental", { pass, rental: rentalData });
+      const rental = { id: rentalId as string };
 
-        if (conflicting && conflicting.length > 0) {
-          throw new Error(
-            "This vehicle is no longer available for the selected dates. Please go back and choose different dates or a different vehicle."
-          );
-        }
-      }
-
-      // Pause guard: the operator may have taken this vehicle off the road
-      // after the customer picked it. The widget's vehicle list filters paused
-      // cars, but the selection is persisted to localStorage and survives a tab
-      // close, so a returning customer can submit against a stale choice.
-      if (rentalData.vehicle_id) {
-        const { data: pausedRow, error: pausedError } = await supabase
-          .from("vehicles")
-          .select(VEHICLE_BOOKABLE_COLUMNS)
-          .eq("id", rentalData.vehicle_id)
-          .maybeSingle();
-
-        if (pausedError) throw pausedError;
-        if (!isVehicleBookable(pausedRow)) {
-          throw new Error(
-            "This vehicle is no longer available for the selected dates. Please go back and choose different dates or a different vehicle."
-          );
-        }
-      }
-
-      const { data: rental, error: rentalError } = await supabase
-        .from("rentals")
-        .insert(rentalData)
-        .select()
-        .single();
-
-      if (rentalError) {
-        // Translate raw trigger exception into friendly copy.
-        if (/vehicle rental overlap/i.test(rentalError.message || "")) {
-          throw new Error(
-            "This vehicle was just booked for the selected dates. Please go back and choose different dates or a different vehicle."
-          );
-        }
-        throw rentalError;
-      }
-
-      // Insert ledger entry for the unlimited-mileage upgrade so payments and P&L pick it up.
-      // Non-fatal — booking completes even if this fails; the rental row carries the data.
+      // The unlimited-mileage charge, so payments and P&L pick it up. Non-fatal, as before.
       if (unlimitedMileageEffective && unlimitedMileageTotal > 0) {
-        const { error: umLedgerError } = await supabase.from("ledger_entries").insert({
-          customer_id: customer.id,
-          rental_id: rental.id,
-          vehicle_id: selectedVehicle.id,
-          tenant_id: tenant?.id,
-          entry_date: formData.pickupDate,
-          due_date: formData.pickupDate,
-          type: "Charge",
-          category: "Unlimited Mileage",
+        await bookingApi("ledger-unlimited", {
+          pass,
+          rentalId: rental.id,
+          entryDate: formData.pickupDate,
           amount: unlimitedMileageTotal,
-          remaining_amount: unlimitedMileageTotal,
           reference: `Unlimited mileage (${unlimitedOption.tier} tier): ${fmt(unlimitedMileageTotal)} flat`,
-        });
-        if (umLedgerError) {
-          console.error("Failed to insert Unlimited Mileage ledger entry:", umLedgerError);
-        }
+        }).catch((e) => console.error("Failed to insert Unlimited Mileage ledger entry:", e));
       }
 
-      // Save selected extras to rental_extras_selections
+      // Selected extras. Non-fatal, as before.
       if (Object.keys(selectedExtras).length > 0) {
-        const extrasInserts = Object.entries(selectedExtras).map(([extraId, qty]) => {
+        const rows = Object.entries(selectedExtras).map(([extraId, qty]) => {
           const extra = extras.find((e: any) => e.id === extraId);
           return {
-            rental_id: rental.id,
             extra_id: extraId,
             quantity: qty,
             price_at_booking: extra?.price || 0,
             billing_type_at_booking: extra?.billing_type || 'per_trip',
           };
         });
-        const { error: extrasError } = await supabase.from("rental_extras_selections").insert(extrasInserts);
-        if (extrasError) {
-          console.error("Failed to save rental extras:", extrasError);
-        }
+        await bookingApi("extras", { pass, rentalId: rental.id, rows })
+          .catch((e) => console.error("Failed to save rental extras:", e));
       }
 
       setCheckoutProgress(3); // Step 3: Processing insurance
@@ -1259,7 +979,7 @@ export default function BookingCheckoutStep({
         // in sync, because generate_first_charge_for_rental falls back to
         // monthly_amount when no DB invoice exists and would re-bill the
         // failed premium onto the customer's ledger.
-        await supabase.from('rentals').update({ monthly_amount: grandTotalCharged }).eq('id', rental.id);
+        await bookingApi("set-amount", { pass, rentalId: rental.id, amount: grandTotalCharged });
       }
 
       setCheckoutProgress(4); // Step 4: Generating invoice
@@ -1268,7 +988,7 @@ export default function BookingCheckoutStep({
       const promoDiscount = calculatePromoDiscount();
       const discountedVehicleTotal = calculateDiscountedVehicleTotal();
 
-      const invoice = await createInvoiceWithFallback({
+      const invoiceInput = {
         rental_id: rental.id,
         customer_id: customer.id,
         vehicle_id: selectedVehicle.id,
@@ -1288,15 +1008,30 @@ export default function BookingCheckoutStep({
         discount_amount: promoDiscount,
         promo_code: promoDetails?.code || null,
         tenant_id: tenant?.id,
-      });
+      };
+      // Written by the server; a failure falls back to a local invoice for display, as before.
+      const invoice = await bookingApi("invoice", {
+        pass,
+        rentalId: rental.id,
+        invoice: {
+          ...invoiceInput,
+          invoice_date: format(invoiceInput.invoice_date, "yyyy-MM-dd"),
+          due_date: invoiceInput.due_date ? format(invoiceInput.due_date, "yyyy-MM-dd") : null,
+        },
+      })
+        .then((r) => r.invoice as Invoice)
+        .catch((e) => {
+          console.warn("Database invoice creation failed, using local invoice:", e);
+          return createLocalInvoice(invoiceInput);
+        });
 
       console.log('Invoice ready:', invoice.invoice_number);
 
       // Step 5b: Generate charges split by category (uses invoice breakdown created above)
       console.log('Generating category charges for rental:', rental.id);
-      const { error: chargeError } = await supabase.rpc("generate_first_charge_for_rental", {
-        rental_id_param: rental.id
-      });
+      const chargeError = await bookingApi("charges", { pass, rentalId: rental.id })
+        .then(() => null)
+        .catch((e) => e);
 
       if (chargeError) {
         console.error('Failed to generate charges:', chargeError);
@@ -1355,218 +1090,31 @@ export default function BookingCheckoutStep({
         bonzahPolicyId: createdBonzahPolicyId,
       });
 
-      // Link any existing insurance documents to this rental
-      // Insurance is uploaded before rental creation with a temp customer,
-      // so we need to update both customer_id and rental_id
+      // Attach the insurance documents uploaded before the rental existed. The server checks
+      // each one is this customer's (or a temporary checkout customer's) before moving it.
       try {
-        // Get pending insurance files from Zustand store (stored during upload)
         const pendingFiles = pendingInsuranceFiles || [];
-
-        // Legacy: Check localStorage for old-style pending docs (for backwards compatibility)
         const pendingDocs = typeof window !== 'undefined'
           ? JSON.parse(localStorage.getItem('pending_insurance_docs') || '[]')
           : [];
-
-        console.log('Found pending insurance docs:', pendingDocs.length, 'pending files:', pendingFiles.length);
-
-        // Handle old-style pending docs (already created in DB, need linking)
-        if (pendingDocs.length > 0) {
-          // Update each pending document with real customer_id and rental_id
-          for (const doc of pendingDocs) {
-            console.log(`Linking document ${doc.document_id} to customer ${customer.id} and rental ${rental.id}`);
-
-            const { error: linkError } = await supabase
-              .from('customer_documents')
-              .update({
-                customer_id: customer.id,
-                rental_id: rental.id
-              })
-              .eq('id', doc.document_id);
-
-            if (linkError) {
-              console.warn(`Could not link document ${doc.document_id}:`, linkError);
-            } else {
-              console.log(`Document ${doc.document_id} linked successfully`);
-            }
-
-            // Optionally delete the temp customer (cleanup)
-            if (doc.temp_customer_id && doc.temp_customer_id !== customer.id) {
-              await supabase
-                .from('customers')
-                .delete()
-                .eq('id', doc.temp_customer_id)
-                .like('email', 'pending-%@temp.booking')
-                .then(({ error }) => {
-                  if (error) {
-                    console.warn('Could not cleanup temp customer:', error);
-                  } else {
-                    console.log('Temp customer cleaned up');
-                  }
-                });
-            }
-          }
-
-          // Clear legacy pending docs from localStorage
-          localStorage.removeItem('pending_insurance_docs');
-          console.log('Legacy insurance documents linked to rental and cleaned up');
-        }
-
-        // Handle new-style pending files (only uploaded to storage, need DB insert)
-        if (pendingFiles.length > 0) {
-          // Deduplicate files by file_path
-          const uniqueFiles = Array.from(
-            new Map(pendingFiles.map((file: any) => [file.file_path, file])).values()
-          ) as any[];
-
-          console.log(`Processing ${uniqueFiles.length} unique insurance files`);
-
-          for (const fileInfo of uniqueFiles) {
-            // Check if a document with the same filename already exists for this customer
-            // The unique constraint is on (tenant_id, customer_id, document_type, file_name) where rental_id IS NULL
-            const { data: existingDoc } = await supabase
-              .from('customer_documents')
-              .select('id')
-              .eq('customer_id', customer.id)
-              .eq('document_type', 'Insurance Certificate')
-              .eq('file_name', fileInfo.file_name)
-              .is('rental_id', null)
-              .maybeSingle();
-
-            let insertedDoc: any = null;
-            let docError: any = null;
-
-            if (existingDoc) {
-              // Update existing document record (allows re-uploading same document)
-              console.log('Updating existing document:', fileInfo.file_name);
-              const { data, error } = await supabase
-                .from('customer_documents')
-                .update({
-                  rental_id: rental.id,
-                  file_url: fileInfo.file_path,
-                  file_size: fileInfo.file_size,
-                  mime_type: fileInfo.mime_type,
-                  ai_scan_status: 'pending',
-                  uploaded_at: fileInfo.uploaded_at,
-                  status: 'Pending',
-                })
-                .eq('id', existingDoc.id)
-                .select('id, file_url')
-                .single();
-              insertedDoc = data;
-              docError = error;
-            } else {
-              // Insert new document record
-              const docInsertData: any = {
-                customer_id: customer.id,
-                rental_id: rental.id,
-                document_type: 'Insurance Certificate',
-                document_name: fileInfo.file_name,
-                file_url: fileInfo.file_path,
-                file_name: fileInfo.file_name,
-                file_size: fileInfo.file_size,
-                mime_type: fileInfo.mime_type,
-                ai_scan_status: 'pending',
-                uploaded_at: fileInfo.uploaded_at,
-                status: 'Pending', // Required field with CHECK constraint
-              };
-
-              if (tenant?.id) {
-                docInsertData.tenant_id = tenant.id;
-              }
-
-              console.log('Inserting document:', JSON.stringify(docInsertData));
-
-              const { data, error } = await supabase
-                .from('customer_documents')
-                .insert(docInsertData)
-                .select('id, file_url')
-                .single();
-              insertedDoc = data;
-              docError = error;
-            }
-
-            if (docError) {
-              console.error('Failed to link insurance document:', docError?.message || docError?.code || JSON.stringify(docError));
-            } else {
-              console.log('Insurance document created/updated for customer:', customer.id);
-
-              // Trigger AI scanning
-              if (insertedDoc?.id) {
-                supabase.functions.invoke('scan-insurance-document', {
-                  body: {
-                    documentId: insertedDoc.id,
-                    fileUrl: insertedDoc.file_url
-                  }
-                }).then(({ error }) => {
-                  if (error) console.error('AI scan failed:', error);
-                }).catch(e => console.error('AI scan error:', e));
-              }
-            }
-          }
-
-          // Clear pending files from Zustand store
-          clearPendingInsuranceFiles();
-          console.log('Insurance files processed and cleaned up');
-        }
-
-        // Handle reused existing document (selected from dropdown, not in pendingFiles)
-        if (uploadedDocumentId && uploadedDocumentId !== 'pending' && pendingDocs.length === 0 && pendingFiles.length === 0) {
-          console.log(`Linking reused existing document ${uploadedDocumentId} to rental ${rental.id}`);
-          const { error: linkError } = await supabase
-            .from('customer_documents')
-            .update({ rental_id: rental.id })
-            .eq('id', uploadedDocumentId);
-
-          if (linkError) {
-            console.warn('Could not link reused document:', linkError);
-          } else {
-            console.log('Reused document linked to rental');
-          }
-        }
-
-        if (pendingDocs.length === 0 && pendingFiles.length === 0 && !uploadedDocumentId) {
-          console.log('ℹNo pending insurance documents to link');
+        const reusedDocumentId =
+          uploadedDocumentId && uploadedDocumentId !== 'pending' && pendingDocs.length === 0 && pendingFiles.length === 0
+            ? uploadedDocumentId
+            : null;
+        if (pendingDocs.length > 0 || pendingFiles.length > 0 || reusedDocumentId) {
+          await bookingApi("documents", { pass, rentalId: rental.id, pendingDocs, pendingFiles, reusedDocumentId });
+          if (pendingDocs.length > 0) localStorage.removeItem('pending_insurance_docs');
+          if (pendingFiles.length > 0) clearPendingInsuranceFiles();
         }
       } catch (linkErr) {
         console.warn('Error linking insurance documents:', linkErr);
       }
 
-      // Handle gig driver data
-      const isGigDriver = (bookingContext as any)?.isGigDriver === true;
-      if (isGigDriver) {
+      // Gig driver: mark the customer and attach their proof pictures.
+      if ((bookingContext as any)?.isGigDriver === true) {
         try {
-          // Set is_gig_driver on customer
-          await supabase
-            .from('customers')
-            .update({ is_gig_driver: true } as any)
-            .eq('id', customer.id);
-
-          // Link pending gig driver images
-          const uniqueGigFiles = Array.from(
-            new Map((pendingGigDriverFiles || []).map((file: any) => [file.file_path, file])).values()
-          ) as any[];
-
-          for (const fileInfo of uniqueGigFiles) {
-            const finalPath = `${tenant?.id}/${customer.id}/${fileInfo.file_name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
-            const { error: moveError } = await supabase.storage
-              .from('gig-driver-images')
-              .move(fileInfo.file_path, finalPath);
-
-            const imagePath = moveError ? fileInfo.file_path : finalPath;
-
-            await (supabase as any)
-              .from('gig_driver_images')
-              .insert({
-                customer_id: customer.id,
-                tenant_id: tenant?.id,
-                image_url: imagePath,
-                file_name: fileInfo.file_name,
-                file_size: fileInfo.file_size,
-              });
-          }
-
+          await bookingApi("gig", { pass, rentalId: rental.id, files: pendingGigDriverFiles || [] });
           clearPendingGigDriverFiles();
-          console.log('Gig driver data processed');
         } catch (gigErr) {
           console.warn('Error processing gig driver data:', gigErr);
         }

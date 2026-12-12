@@ -108,9 +108,7 @@ const About = () => {
 
       // Get total bookings/rentals for this tenant
       const { count: rentalsCount } = await supabase
-        .from("rentals")
-        .select("*", { count: "exact", head: true })
-        .eq("tenant_id", tenant.id);
+        .rpc("public_vehicle_rentals", { p_tenant_id: tenant.id }, { count: 'exact', head: true });
 
       // Count this tenant's road-ready vehicles.
       // `is_active` does not exist on `vehicles` — that filter made this query

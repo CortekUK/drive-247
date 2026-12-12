@@ -151,9 +151,8 @@ export function useVehicleAvailability(
 
       const [openRentals, blocks] = await Promise.all([
         supabase
-          .from('rentals')
+          .rpc('public_vehicle_rentals', { p_tenant_id: tenant.id })
           .select('vehicle_id, start_date, pickup_time, end_date, return_time, status')
-          .eq('tenant_id', tenant.id)
           .not('status', 'in', RELEASED_RENTAL_STATUSES)
           .not('vehicle_id', 'is', null),
         supabase
@@ -232,9 +231,8 @@ export function useVehicleAvailability(
         const scanFrom = shiftDays(reqStart, -bufferDays);
 
         const { data: completed, error: completedError } = await supabase
-          .from('rentals')
+          .rpc('public_vehicle_rentals', { p_tenant_id: tenant.id })
           .select('vehicle_id, end_date, return_time')
-          .eq('tenant_id', tenant.id)
           .eq('status', 'Completed')
           .not('vehicle_id', 'is', null)
           .gte('end_date', scanFrom)
@@ -417,9 +415,8 @@ export function useVehicleBookedDates(
 
       const [rentals, blocks] = await Promise.all([
         supabase
-          .from('rentals')
+          .rpc('public_vehicle_rentals', { p_tenant_id: tenant.id })
           .select('id, start_date, pickup_time, end_date, return_time, status')
-          .eq('tenant_id', tenant.id)
           .eq('vehicle_id', id)
           .in('status', [...OPEN_RENTAL_STATUSES]),
         supabase

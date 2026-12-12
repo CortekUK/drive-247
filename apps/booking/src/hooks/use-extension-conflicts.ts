@@ -26,10 +26,8 @@ export function useExtensionConflicts({
     queryKey: ['extension-conflicts-rentals', tenant?.id, vehicleId, extensionStart, extensionEnd, excludeRentalId],
     queryFn: async () => {
       let query = supabase
-        .from('rentals')
-        .select('id', { count: 'exact', head: true })
+        .rpc('public_vehicle_rentals', { p_tenant_id: tenant!.id }, { count: 'exact', head: true })
         .eq('vehicle_id', vehicleId!)
-        .eq('tenant_id', tenant!.id)
         .in('status', ['Active', 'Pending'])
         .lte('start_date', extensionEnd)
         .gte('end_date', extensionStart);
@@ -53,10 +51,9 @@ export function useExtensionConflicts({
       if (bufferMinutes <= 0) return 0;
 
       const { data, error } = await supabase
-        .from('rentals')
+        .rpc('public_vehicle_rentals', { p_tenant_id: tenant!.id })
         .select('id, start_date')
         .eq('vehicle_id', vehicleId!)
-        .eq('tenant_id', tenant!.id)
         .in('status', ['Active', 'Pending'])
         .gt('start_date', extensionEnd);
 

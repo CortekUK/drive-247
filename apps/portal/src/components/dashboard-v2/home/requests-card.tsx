@@ -20,6 +20,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { useSignedPhoto } from "@/lib/document-url";
 import { useRouter, useSearchParams } from 'next/navigation';
 import { differenceInCalendarDays, format, formatDistanceToNowStrict, parseISO } from 'date-fns';
 import { ArrowRight, Check, X } from 'lucide-react';
@@ -79,11 +80,12 @@ function colourFor(key: string): string {
 /** Their own photo, or their first initial on a colour. */
 function Avatar({ r, size = 36 }: { r: CustomerRequest; size?: number }) {
   const [failed, setFailed] = useState(false);
-  if (r.photoUrl && !failed) {
+  const photo = useSignedPhoto(r.photoUrl);
+  if (photo && !failed) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={r.photoUrl}
+        src={photo}
         alt=""
         loading="lazy"
         onError={() => setFailed(true)}

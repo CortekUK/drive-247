@@ -1,0 +1,88 @@
+# feat-024 · Who can read customer data · the plan
+
+Ghulam, 12 Dec 2026: "Nobody can see anyone else's data. Company A sees A's data, company B
+sees B's. If that isn't true, it is wrong." He asked Hamza to define what is needed.
+
+## Where it stands (staging, 12 Dec)
+
+377 tables. 149 are open in some way:
+
+| | Tables |
+|---|---|
+| Row security switched off | 60 |
+| Row security on, but a rule lets anyone in, no login | 22 |
+| Row security on, but any logged-in person gets in (a renter of another company too) | 67 |
+
+The open rules sit beside correct ones (staff limited to their own company, a renter to their
+own records), and Postgres lets a request through if any one rule allows it. So the fix is
+mostly to remove the open rules, once nothing depends on them.
+
+What depends on them is the public booking site. Its three checkouts (old site and custom
+site, Northwind v1, Northwind v2), the booking result pages, the ID check pages and a new
+renter's first login all read and write these tables from the visitor's browser with no login.
+
+## Phase 1 · core customer data (this pull request)
+
+**Tables:** customers, rentals, payments, invoices, ledger_entries, identity_verifications,
+customer_users, rental_extras_selections, and the two blocklists the checkout reads
+(blocked_identities, global_blacklist).
+
+**After phase 1:**
+
+1. A visitor with no login reads and writes none of these tables directly.
+2. A logged-in renter reads and changes only their own rows.
+3. A company's staff read and change only their own company's rows; the super admin all.
+4. The booking site's public pages do what they do today, through the booking site's own
+   server, which sets the company from the site address (never from the browser), allows only
+   the specific reads and writes a booking needs, and returns only the columns the page uses.
+5. Car availability comes from a database function that returns booked date ranges, with no
+   customer in them.
+6. The three customer buckets (customer-documents, customer-photos, gig-driver-images) are
+   private; pages show files through short-lived signed links.
+
+**How it is proved:** feat-024 evals 01.1–01.6 and 02.9, plus a booking made through every
+checkout on ray2, the result pages, an ID check from a phone, and a new renter signing up.
+
+## Later phases (not in this pull request)
+
+- **Phase 2 · money and documents:** fines, fine files, insurance policies and documents,
+  installment plans, agreements, handover photos and key handovers.
+- **Phase 3 · messages and notifications:** chat messages, customer notifications, email and
+  reminder logs, contact requests.
+- **Phase 4 · company setup:** promo codes, pickup and delivery locations, extras, CMS pages,
+  templates, settings, manager permissions, subscriptions.
+- **Phase 5 · leftovers:** the `_backfill_*`, `_recover_*`, `zz_*` copy tables (drop or lock).
+
+Each phase: list the open rules, find what depends on them, move that to the server, remove
+the rules, prove it.
+
+## Order of release (phase 1)
+
+Closing the tables breaks any booking site still running the old code: new bookings, renter
+signup and the result pages stop working there. So the order is fixed, on staging and again on
+production:
+
+1. `20261212100000_public_vehicle_rentals.sql` and `20261212105000_customer_data_helpers.sql`.
+   They only add functions. Both are on staging since 12 Dec.
+2. The edge functions `process-ai-verification` and `trax-id-rescan-v2`, one at a time.
+   They work with the files open or private.
+3. The booking site and portal of this branch.
+4. `20261212110000_close_customer_data.sql`, once every site on that database has step 3.
+   On staging that means `staging`, `ray1`, `ray2` and `ray3`.
+
+To undo step 4: `ROLLBACK_20261212110000_close_customer_data.sql.txt`. It was written from
+staging's rules; take a fresh copy from production before closing production.
+
+**Tested on 12 Dec without keeping the change** (run on staging inside a transaction that was
+undone, with a second company's customer, booking, payment, charge and ID check added):
+staff saw only their company's rows, a renter only their own, a visitor none, the super admin
+all; the same for photos and gig proofs. The undo file put every rule back exactly.
+
+## Found on the way, for a later phase
+
+- The checkout server accepts the price of extras, the booking amount and the unlimited mileage
+  charge from the browser, as the old checkout did. The server should work them out.
+- A renter can change any column of their own customer row, such as blocked or ID status.
+- `approve_payment`, `block_customer` and similar functions are closed to visitors, but still
+  run for any login, without checking the company.
+- `user_can_access_rental` trusts a company id the user can edit on their own login.

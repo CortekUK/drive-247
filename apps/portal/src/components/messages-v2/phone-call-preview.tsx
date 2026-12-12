@@ -17,6 +17,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { useSignedPhoto } from "@/lib/document-url";
 import {
   Grid3x3, Mic, MicOff, Pause, Phone, UserPlus, Video, Volume2,
 } from "lucide-react";
@@ -98,6 +99,7 @@ export function PhoneCallPreview({
   phone: string;
   avatarUrl?: string | null;
 }) {
+  const photo = useSignedPhoto(avatarUrl);
   const [stage, setStage] = useState<Stage>("calling");
   const [seconds, setSeconds] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -183,9 +185,9 @@ export function PhoneCallPreview({
               <div className="flex flex-col items-center px-6 pt-8 text-center">
                 {!keypad && (
                   <div className="mb-4 h-[84px] w-[84px] overflow-hidden rounded-full bg-white/15 ring-1 ring-white/10">
-                    {avatarUrl ? (
+                    {photo ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+                      <img src={photo} alt="" className="h-full w-full object-cover" />
                     ) : (
                       <span className="flex h-full w-full items-center justify-center text-[30px] font-medium text-white/90">
                         {initials(name)}

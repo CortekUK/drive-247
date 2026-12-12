@@ -2,13 +2,29 @@
 
 import { useCallback, useRef, useState } from "react";
 
-import { createBooking } from "@nw/lib/booking/create-booking";
 import type {
   CreateBookingFailure,
   CreateBookingParams,
   CreateBookingResult,
   CreatedBooking,
 } from "@nw/lib/booking/types";
+
+/**
+ * feat-024 privacy: the write runs on the booking site's server (app/api/booking/create).
+ * The browser no longer has direct access to customers, rentals or the ledger.
+ */
+async function createBooking(params: CreateBookingParams): Promise<CreateBookingResult> {
+  const res = await fetch("/api/booking/create", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body || typeof body.ok !== "boolean") {
+    throw new Error(`booking server answered ${res.status}: ${body?.error ?? "no body"}`);
+  }
+  return body as CreateBookingResult;
+}
 
 /**
  * Commit the booking, and say honestly what is happening while it commits.

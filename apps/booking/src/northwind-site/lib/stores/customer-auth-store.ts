@@ -1,5 +1,6 @@
 "use client";
 
+import { isEmailBlocked, linkCustomerAccount } from "@/lib/booking-server";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import type { Session, User } from "@supabase/supabase-js";
 import { create } from "zustand";
@@ -317,67 +318,14 @@ async function fetchMembership(
   };
 }
 
-/**
- * Blocked across operators. An entry that has been whitelisted does not count —
- * that flag is how an operator reverses a block.
- */
-async function isGloballyBlacklisted(email: string): Promise<boolean> {
-  const address = email.trim().toLowerCase();
-  if (address === "") return false;
-
-  const { data, error } = await supabase
-    .from("global_blacklist")
-    .select("id, is_whitelisted")
-    .eq("email", address)
-    .maybeSingle();
-
-  if (error) {
-    console.error("[customer-auth] global_blacklist check failed", error.message);
-    // Fail OPEN. This is a courtesy message, and RLS is what actually stops a
-    // blocked customer doing anything — locking everybody out because one
-    // advisory query failed would be the worse bug.
-    return false;
-  }
-
-  return data !== null && !data.is_whitelisted;
-}
-
-/** Blocked by THIS operator, by email. */
-async function isIdentityBlocked(
-  tenantId: string,
-  email: string,
-): Promise<boolean> {
-  const address = email.trim().toLowerCase();
-  if (address === "") return false;
-
-  const { data, error } = await supabase
-    .from("blocked_identities")
-    .select("id")
-    .eq("tenant_id", tenantId)
-    .eq("identity_number", address)
-    .eq("is_active", true)
-    .in("identity_type", ["license", "id_card", "passport", "email"])
-    .maybeSingle();
-
-  if (error) {
-    console.error("[customer-auth] blocked_identities check failed", error.message);
-    return false;
-  }
-
-  return data !== null;
-}
-
 const BLOCKED_MESSAGE =
   "This account has been blocked. Please contact support if you think that is a mistake.";
 
 /**
- * Both block checks in one call. Returns the customer-facing reason, or null.
- *
- * Run in parallel: they hit different tables and a sign-in already costs three
- * serial round-trips.
+ * Is this person blocked here? Returns the customer-facing reason, or null. The company and
+ * platform blocklists are read by the booking site's server (feat-024 privacy).
  */
 async function findBlockReason(
-  tenantId: string,
   email: string,
   profile: CustomerProfile,
 ): Promise<string | null> {
@@ -388,12 +336,7 @@ async function findBlockReason(
     return BLOCKED_MESSAGE;
   }
 
-  const [globally, locally] = await Promise.all([
-    isGloballyBlacklisted(email),
-    isIdentityBlocked(tenantId, email),
-  ]);
-
-  return globally || locally ? BLOCKED_MESSAGE : null;
+  return (await isEmailBlocked(email)) ? BLOCKED_MESSAGE : null;
 }
 
 /**
@@ -699,7 +642,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
           guest, or was added by staff, and is now claiming the account. Their
           `customers` row exists; only the link is missing.
         */
-        membership = await linkExistingCustomer(data.user.id, tenant.id, address);
+        membership = await linkExistingCustomer(data.user.id, tenant.id, data.session.access_token);
       }
 
       if (!membership) {
@@ -713,9 +656,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
         );
       }
 
-      const blockReason = await findBlockReason(
-        tenant.id,
-        address,
+      const blockReason = await findBlockReason(address,
         membership.customer,
       );
 
@@ -750,11 +691,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
       // Refuse before creating anything. v1 does the same, and the ordering
       // matters: an auth user created for a blocked address is an orphan that
       // has to be reclaimed later.
-      const [globally, locally] = await Promise.all([
-        isGloballyBlacklisted(address),
-        isIdentityBlocked(tenant.id, address),
-      ]);
-      if (globally || locally) {
+      if (await isEmailBlocked(address)) {
         return fail("account-blocked", BLOCKED_MESSAGE);
       }
 
@@ -897,7 +834,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
         return fail("unexpected", UNEXPECTED_MESSAGE);
       }
 
-      const blockReason = await findBlockReason(tenant.id, (user.email ?? "").toLowerCase(), membership.customer);
+      const blockReason = await findBlockReason((user.email ?? "").toLowerCase(), membership.customer);
       if (blockReason) {
         await supabase.auth.signOut();
         await clearBookingDraft();
@@ -1019,41 +956,10 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
 async function linkExistingCustomer(
   authUserId: string,
   tenantId: string,
-  email: string,
+  accessToken: string,
 ): Promise<CustomerMembership | null> {
-  const { data: existing, error: lookupError } = await supabase
-    .from("customers")
-    .select("id")
-    .eq("tenant_id", tenantId)
-    .eq("email", email)
-    .maybeSingle();
-
-  if (lookupError) {
-    console.error("[customer-auth] Customer lookup failed", lookupError.message);
-    return null;
-  }
-
-  if (!existing) return null;
-
-  const { error: linkError } = await supabase.from("customer_users").insert({
-    auth_user_id: authUserId,
-    customer_id: existing.id,
-    tenant_id: tenantId,
-  });
-
-  if (linkError) {
-    // 23505 is `customer_users_auth_user_tenant_unique`: a concurrent sign-in
-    // (a second tab) created the link first. That is the outcome we wanted, so
-    // read it back rather than failing.
-    if (linkError.code !== "23505") {
-      console.error("[customer-auth] Auto-link failed", {
-        message: linkError.message,
-        code: linkError.code,
-        details: linkError.details,
-      });
-      return null;
-    }
-  }
+  // The server matches on the CONFIRMED email in the session, at this site's company only.
+  if (!(await linkCustomerAccount(accessToken))) return null;
 
   return fetchMembership(authUserId, tenantId);
 }

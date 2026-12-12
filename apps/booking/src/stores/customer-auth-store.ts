@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { isGloballyBlacklisted, isIdentityBlocked } from '@/lib/tenantQueries';
+import { isEmailBlocked, linkCustomerAccount } from "@/lib/booking-server";
 
 export interface CustomerData {
   id: string;
@@ -167,16 +167,8 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => ({
       set({ loading: true });
 
       // Check if email is blocked before creating auth user
-      const globalCheck = await isGloballyBlacklisted(email);
-      if (globalCheck.isBlacklisted) {
+      if (await isEmailBlocked(email)) {
         return { error: { message: 'Your account has been blocked. Please contact support.' }, isBlocked: true };
-      }
-
-      if (options.tenantId) {
-        const identityCheck = await isIdentityBlocked(options.tenantId, email);
-        if (identityCheck.isBlocked) {
-          return { error: { message: 'Your account has been blocked. Please contact support.' }, isBlocked: true };
-        }
       }
 
       // Create the auth user
@@ -347,30 +339,8 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => ({
         let customerUser = await fetchCustomerUser(data.user, tenantId);
 
         if (!customerUser && tenantId) {
-          // Auto-create customer record after email verification
-          const displayName = data.user.user_metadata?.name || email.split('@')[0];
-
-          const { data: newCustomer } = await supabase
-            .from('customers')
-            .insert({
-              email,
-              name: displayName,
-              tenant_id: tenantId,
-              type: 'Individual',
-              status: 'Active',
-            })
-            .select('id')
-            .single();
-
-          if (newCustomer) {
-            await supabase
-              .from('customer_users')
-              .insert({
-                auth_user_id: data.user.id,
-                customer_id: newCustomer.id,
-                tenant_id: tenantId,
-              });
-
+          // Connect their customer record, creating it when there is none (booking server).
+          if (data.session && (await linkCustomerAccount(data.session.access_token, true))) {
             customerUser = await fetchCustomerUser(data.user, tenantId);
           }
         }
@@ -430,34 +400,9 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => ({
 
         if (!customerUser) {
           // User exists in auth but no customer_users link for this tenant
-          // Check if there's a customer record with their email for this tenant that we can link
-          let customerQuery = supabase
-            .from('customers')
-            .select('id, tenant_id')
-            .eq('email', email);
-
-          if (effectiveTenantId) {
-            customerQuery = customerQuery.eq('tenant_id', effectiveTenantId);
-          }
-
-          const { data: existingCustomer } = await customerQuery.maybeSingle();
-
-          if (existingCustomer) {
-            // Create the missing customer_users link
-            const { error: linkError } = await supabase
-              .from('customer_users')
-              .insert({
-                auth_user_id: data.user.id,
-                customer_id: existingCustomer.id,
-                tenant_id: existingCustomer.tenant_id,
-              });
-
-            if (!linkError) {
-              // Fetch the newly created customer user
-              customerUser = await fetchCustomerUser(data.user, effectiveTenantId);
-            } else {
-              console.error('Error auto-linking customer user:', linkError);
-            }
+          // If this company holds a customer record for their email, connect it (booking server).
+          if (data.session && (await linkCustomerAccount(data.session.access_token))) {
+            customerUser = await fetchCustomerUser(data.user, effectiveTenantId);
           }
 
           if (!customerUser) {
@@ -474,20 +419,10 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => ({
           return { error: { message: 'Your account has been blocked. Please contact support.' }, isBlocked: true };
         }
 
-        // Check global blacklist
-        const globalCheck = await isGloballyBlacklisted(email);
-        if (globalCheck.isBlacklisted) {
+        // Platform and company blocklists
+        if (await isEmailBlocked(email)) {
           await supabase.auth.signOut();
           return { error: { message: 'Your account has been blocked. Please contact support.' }, isBlocked: true };
-        }
-
-        // Check email in blocked_identities (tenant-level)
-        if (effectiveTenantId) {
-          const identityCheck = await isIdentityBlocked(effectiveTenantId, email);
-          if (identityCheck.isBlocked) {
-            await supabase.auth.signOut();
-            return { error: { message: 'Your account has been blocked. Please contact support.' }, isBlocked: true };
-          }
         }
 
         set({
@@ -619,8 +554,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => ({
 
             // Check global blacklist
             if (session.user.email) {
-              const globalCheck = await isGloballyBlacklisted(session.user.email);
-              if (globalCheck.isBlacklisted) {
+              if (await isEmailBlocked(session.user.email)) {
                 console.log('Globally blacklisted customer session detected, signing out');
                 await supabase.auth.signOut();
                 set({ user: null, session: null, customerUser: null, loading: false });

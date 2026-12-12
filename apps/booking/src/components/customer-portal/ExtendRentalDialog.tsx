@@ -110,16 +110,13 @@ export function ExtendRentalDialog({ open, onOpenChange, rental }: ExtendRentalD
 
     try {
       // Update rental with extension request
-      const { error: updateError } = await supabase
-        .from('rentals')
-        .update({
-          is_extended: true,
-          previous_end_date: newEndDate,
-        })
-        .eq('id', rental.id);
+      const { data: saved, error: updateError } = await supabase.rpc('customer_set_extension_request', {
+        p_rental_id: rental.id,
+        p_new_end_date: newEndDate,
+      });
 
-      if (updateError) {
-        throw new Error(`Failed to submit extension request: ${updateError.message}`);
+      if (updateError || !saved) {
+        throw new Error(`Failed to submit extension request${updateError ? `: ${updateError.message}` : ''}`);
       }
 
       // Create notification for admin

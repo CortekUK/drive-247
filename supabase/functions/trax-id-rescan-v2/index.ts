@@ -28,6 +28,7 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { corsHeaders, jsonResponse, errorResponse } from "../_shared/cors.ts";
+import { signedDocumentUrl } from "../_shared/document-storage.ts";
 
 async function callFn(name: string, body: unknown) {
   const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/${name}`, {
@@ -82,9 +83,10 @@ Deno.serve(async (req) => {
       return errorResponse("CheckMyDriver checks cannot be re-scanned by Trax", 400);
     }
 
-    const front = v.document_front_url;
-    const back = v.document_back_url || undefined;
-    const selfie = v.selfie_image_url || v.face_image_url;
+    // feat-024: the bucket is private, so the checks read short-lived signed links.
+    const front = await signedDocumentUrl(supabase, v.document_front_url);
+    const back = (await signedDocumentUrl(supabase, v.document_back_url)) || undefined;
+    const selfie = await signedDocumentUrl(supabase, v.selfie_image_url || v.face_image_url);
     if (!front || !selfie) return errorResponse("There are no documents on file to scan again", 400);
 
     /* ── the customer's name, before the triggers can touch it ────────── */

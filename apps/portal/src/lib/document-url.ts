@@ -40,6 +40,18 @@ export function toDocumentPath(value: string | null | undefined): string | null 
   return value.replace(/^\/+/, "").replace(/^customer-documents\//, "");
 }
 
+/** Every bucket that holds a person's files. All private: opened through signed links only (feat-024). */
+const PRIVATE_FILE = /\/storage\/v1\/object\/(?:public\/|sign\/|authenticated\/)?(customer-documents|customer-photos|gig-driver-images)\/([^?]+)/;
+
+/** Which private file a stored reference means, or null for any other address. A bare path is a customer document. */
+export function toPrivateFile(value: string | null | undefined): { bucket: string; path: string } | null {
+  if (!value) return null;
+  const m = value.match(PRIVATE_FILE);
+  if (m) return { bucket: m[1], path: decodeURIComponent(m[2]) };
+  const path = toDocumentPath(value);
+  return path ? { bucket: DOCUMENT_BUCKET, path } : null;
+}
+
 /**
  * A short-lived link for a stored document reference. Returns the value unchanged
  * when it is not a customer-documents file, and null when signing is refused.
@@ -49,11 +61,11 @@ export async function signedDocumentUrl(
   options: { expiresIn?: number; download?: string | boolean } = {}
 ): Promise<string | null> {
   if (!value) return null;
-  const path = toDocumentPath(value);
-  if (!path) return value;
+  const file = toPrivateFile(value);
+  if (!file) return value;
   const { data, error } = await supabase.storage
-    .from(DOCUMENT_BUCKET)
-    .createSignedUrl(path, options.expiresIn ?? SIGNED_DOCUMENT_SECONDS, options.download ? { download: options.download } : undefined);
+    .from(file.bucket)
+    .createSignedUrl(file.path, options.expiresIn ?? SIGNED_DOCUMENT_SECONDS, options.download ? { download: options.download } : undefined);
   if (error || !data?.signedUrl) return null;
   return data.signedUrl;
 }
@@ -73,6 +85,13 @@ export function useSignedDocumentUrl(value: string | null | undefined): string |
     refetchInterval: (SIGNED_DOCUMENT_SECONDS - 60) * 1000,
   });
   return data ?? null;
+}
+
+/** A profile photo for an <img>: signed when it is a customer's photo, any other address as it is. */
+export function useSignedPhoto(value: string | null | undefined): string | undefined {
+  const isPrivate = !!value && value.includes("/customer-photos/");
+  const signed = useSignedDocumentUrl(isPrivate ? value : null);
+  return (isPrivate ? signed : value) ?? undefined;
 }
 
 /**

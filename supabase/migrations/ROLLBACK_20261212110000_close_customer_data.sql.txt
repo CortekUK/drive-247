@@ -1,0 +1,397 @@
+-- Undo of 20261212110000_close_customer_data.sql. NOT a migration: it opens customer data again.
+-- Written from staging's own rules on 12 Dec 2026, just before the change. Production's names can
+-- differ: take a fresh copy there before applying.
+
+begin;
+
+do $$
+declare p record;
+begin
+  for p in select schemaname, tablename, policyname from pg_policies where policyname like 'f024\_%' and permissive = 'PERMISSIVE' loop
+    execute format('drop policy %I on %I.%I', p.policyname, p.schemaname, p.tablename);
+  end loop;
+end $$;
+
+create policy "Anon can check blocked identities" on public.blocked_identities for SELECT to anon
+  using (true);
+create policy "Users can delete their tenant blocked identities" on public.blocked_identities for DELETE to authenticated
+  using ((tenant_id IN ( SELECT au.tenant_id
+   FROM app_users au
+  WHERE (au.auth_user_id = auth.uid()))));
+create policy "Users can insert blocked identities for their tenant" on public.blocked_identities for INSERT to authenticated
+  with check ((tenant_id IN ( SELECT au.tenant_id
+   FROM app_users au
+  WHERE (au.auth_user_id = auth.uid()))));
+create policy "Users can update their tenant blocked identities" on public.blocked_identities for UPDATE to authenticated
+  using ((tenant_id IN ( SELECT au.tenant_id
+   FROM app_users au
+  WHERE (au.auth_user_id = auth.uid()))))
+  with check ((tenant_id IN ( SELECT au.tenant_id
+   FROM app_users au
+  WHERE (au.auth_user_id = auth.uid()))));
+create policy "Users can view blocked identities for their tenant or super adm" on public.blocked_identities for SELECT to authenticated
+  using (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "Customers can read own customer_user link" on public.customer_users for SELECT to public
+  using ((auth.uid() = auth_user_id));
+create policy "Customers can update own customer_user link" on public.customer_users for UPDATE to public
+  using ((auth.uid() = auth_user_id));
+create policy "Service role can insert customer_users" on public.customer_users for INSERT to public
+  with check (true);
+create policy "Allow all operations for all users" on public.customers for ALL to public
+  using (true)
+  with check (true);
+create policy "Allow full access for authenticated users" on public.customers for ALL to authenticated
+  using (true)
+  with check (true);
+create policy "Allow public insert on customers" on public.customers for INSERT to public
+  with check (true);
+create policy "Allow public read on customers" on public.customers for SELECT to public
+  using (true);
+create policy "Allow public update on customers" on public.customers for UPDATE to public
+  using (true)
+  with check (true);
+create policy "Customers can update own profile" on public.customers for UPDATE to public
+  using ((EXISTS ( SELECT 1
+   FROM customer_users cu
+  WHERE ((cu.customer_id = customers.id) AND (cu.auth_user_id = auth.uid())))))
+  with check ((EXISTS ( SELECT 1
+   FROM customer_users cu
+  WHERE ((cu.customer_id = customers.id) AND (cu.auth_user_id = auth.uid())))));
+create policy "Users can delete customers for their tenant or super admin" on public.customers for DELETE to authenticated
+  using (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "Users can insert customers for their tenant or super admin" on public.customers for INSERT to authenticated
+  with check (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "Users can update customers for their tenant or super admin" on public.customers for UPDATE to authenticated
+  using (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "Users can view customers for their tenant or super admin" on public.customers for SELECT to authenticated
+  using (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "allow_all_delete" on public.customers for DELETE to public
+  using ((auth.uid() IS NOT NULL));
+create policy "allow_all_insert" on public.customers for INSERT to public
+  with check ((auth.uid() IS NOT NULL));
+create policy "allow_all_select" on public.customers for SELECT to public
+  using ((auth.uid() IS NOT NULL));
+create policy "allow_all_update" on public.customers for UPDATE to public
+  using ((auth.uid() IS NOT NULL));
+create policy "tenant_isolation_customers" on public.customers for ALL to public
+  using (((tenant_id = get_user_tenant_id()) OR is_super_admin()))
+  with check (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "Anon can insert gig driver images" on public.gig_driver_images for INSERT to anon
+  with check (true);
+create policy "Anon can view gig driver images" on public.gig_driver_images for SELECT to anon
+  using (true);
+create policy "Anonymous users can view global blacklist" on public.global_blacklist for SELECT to anon
+  using (true);
+create policy "Authenticated users can view global blacklist" on public.global_blacklist for SELECT to authenticated
+  using (true);
+create policy "Super admins can manage global blacklist" on public.global_blacklist for ALL to public
+  using (is_super_admin())
+  with check (is_super_admin());
+create policy "Allow all for authenticated" on public.identity_verifications for ALL to authenticated
+  using (true)
+  with check (true);
+create policy "Allow all for authenticated users" on public.identity_verifications for ALL to authenticated
+  using (true)
+  with check (true);
+create policy "Allow anon to create verifications for booking" on public.identity_verifications for INSERT to anon
+  with check (((status = 'pending'::text) AND (customer_id IS NULL)));
+create policy "Allow anon to link verification to customer" on public.identity_verifications for UPDATE to anon
+  using ((customer_id IS NULL))
+  with check ((customer_id IS NOT NULL));
+create policy "Allow anon to read verifications for booking" on public.identity_verifications for SELECT to anon
+  using (true);
+create policy "Allow anon to update verification step" on public.identity_verifications for UPDATE to anon
+  using ((status <> 'completed'::text))
+  with check ((status <> 'completed'::text));
+create policy "Allow anon users read access" on public.identity_verifications for SELECT to anon
+  using (true);
+create policy "Allow authenticated users full access" on public.identity_verifications for ALL to authenticated
+  using (true)
+  with check (true);
+create policy "Allow service role full access" on public.identity_verifications for ALL to service_role
+  using (true)
+  with check (true);
+create policy "Customers can read own verifications" on public.identity_verifications for SELECT to public
+  using ((EXISTS ( SELECT 1
+   FROM customer_users cu
+  WHERE ((cu.customer_id = identity_verifications.customer_id) AND (cu.auth_user_id = auth.uid())))));
+create policy "Allow authenticated users to manage invoices" on public.invoices for ALL to authenticated
+  using (true)
+  with check (true);
+create policy "Allow authenticated users to view invoices" on public.invoices for SELECT to authenticated
+  using (true);
+create policy "Allow public insert on invoices" on public.invoices for INSERT to public
+  with check (true);
+create policy "Allow public select on invoices" on public.invoices for SELECT to public
+  using (true);
+create policy "Allow public to create invoices" on public.invoices for INSERT to public
+  with check (true);
+create policy "Allow public to view invoices" on public.invoices for SELECT to public
+  using (true);
+create policy "Allow public update on invoices" on public.invoices for UPDATE to public
+  using (true)
+  with check (true);
+create policy "tenant_isolation_invoices" on public.invoices for ALL to public
+  using (((tenant_id = get_user_tenant_id()) OR is_super_admin()))
+  with check (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "ledger_entries_open_as_before" on public.ledger_entries for ALL to public
+  using (true)
+  with check (true);
+create policy "Allow all operations for app users" on public.payment_applications for ALL to public
+  using (true)
+  with check (true);
+create policy "Allow all operations for app users" on public.payments for ALL to public
+  using (true)
+  with check (true);
+create policy "Users can delete payments for their tenant or super admin" on public.payments for DELETE to authenticated
+  using (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "Users can insert payments for their tenant or super admin" on public.payments for INSERT to authenticated
+  with check (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "Users can update payments for their tenant or super admin" on public.payments for UPDATE to authenticated
+  using (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "Users can view payments for their tenant or super admin" on public.payments for SELECT to authenticated
+  using (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "allow_all_delete" on public.payments for DELETE to public
+  using ((auth.uid() IS NOT NULL));
+create policy "allow_all_insert" on public.payments for INSERT to public
+  with check ((auth.uid() IS NOT NULL));
+create policy "allow_all_select" on public.payments for SELECT to public
+  using ((auth.uid() IS NOT NULL));
+create policy "allow_all_update" on public.payments for UPDATE to public
+  using ((auth.uid() IS NOT NULL));
+create policy "tenant_isolation_payments" on public.payments for ALL to public
+  using (((tenant_id = get_user_tenant_id()) OR is_super_admin()))
+  with check (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "Public read rental extras selections" on public.rental_extras_selections for SELECT to public
+  using (true);
+create policy "Tenant users manage own rental selections" on public.rental_extras_selections for ALL to public
+  using (((rental_id IN ( SELECT r.id
+   FROM rentals r
+  WHERE (r.tenant_id = get_user_tenant_id()))) OR is_super_admin()))
+  with check (((rental_id IN ( SELECT r.id
+   FROM rentals r
+  WHERE (r.tenant_id = get_user_tenant_id()))) OR is_super_admin()));
+create policy "allow_authenticated_insert_extras_selections" on public.rental_extras_selections for INSERT to public
+  with check ((auth.uid() IS NOT NULL));
+create policy "Allow all operations for app users" on public.rentals for ALL to public
+  using (true)
+  with check (true);
+create policy "Customers can read own rentals" on public.rentals for SELECT to public
+  using ((EXISTS ( SELECT 1
+   FROM customer_users cu
+  WHERE ((cu.customer_id = rentals.customer_id) AND (cu.auth_user_id = auth.uid())))));
+create policy "Users can delete rentals for their tenant or super admin" on public.rentals for DELETE to authenticated
+  using (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "Users can insert rentals for their tenant or super admin" on public.rentals for INSERT to authenticated
+  with check (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "Users can update rentals for their tenant or super admin" on public.rentals for UPDATE to authenticated
+  using (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "Users can view rentals for their tenant or super admin" on public.rentals for SELECT to authenticated
+  using (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "allow_all_delete" on public.rentals for DELETE to public
+  using ((auth.uid() IS NOT NULL));
+create policy "allow_all_insert" on public.rentals for INSERT to public
+  with check ((auth.uid() IS NOT NULL));
+create policy "allow_all_select" on public.rentals for SELECT to public
+  using ((auth.uid() IS NOT NULL));
+create policy "allow_all_update" on public.rentals for UPDATE to public
+  using ((auth.uid() IS NOT NULL));
+create policy "tenant_isolation_rentals" on public.rentals for ALL to public
+  using (((tenant_id = get_user_tenant_id()) OR is_super_admin()))
+  with check (((tenant_id = get_user_tenant_id()) OR is_super_admin()));
+create policy "Allow public deletes from gig-driver-images" on storage.objects for DELETE to public
+  using ((bucket_id = 'gig-driver-images'::text));
+create policy "Allow public reads from gig-driver-images" on storage.objects for SELECT to public
+  using ((bucket_id = 'gig-driver-images'::text));
+create policy "Allow public uploads to gig-driver-images" on storage.objects for INSERT to public
+  with check ((bucket_id = 'gig-driver-images'::text));
+create policy "Customers can delete own profile photos" on storage.objects for DELETE to public
+  using (((bucket_id = 'customer-photos'::text) AND (auth.role() = 'authenticated'::text)));
+create policy "Customers can update own profile photos" on storage.objects for UPDATE to public
+  using (((bucket_id = 'customer-photos'::text) AND (auth.role() = 'authenticated'::text)));
+create policy "Customers can upload own profile photos" on storage.objects for INSERT to public
+  with check (((bucket_id = 'customer-photos'::text) AND (auth.role() = 'authenticated'::text)));
+create policy "Public read access for customer photos" on storage.objects for SELECT to public
+  using ((bucket_id = 'customer-photos'::text));
+
+alter table public.blocked_identities disable row level security;
+alter table public.customer_users disable row level security;
+alter table public.global_blacklist disable row level security;
+alter table public.identity_verifications disable row level security;
+alter table public.rental_extras_selections disable row level security;
+alter table public.rentals disable row level security;
+
+alter view public.v_customer_credit reset (security_invoker);
+grant all on public.v_customer_credit to anon;
+alter view public.v_rental_credit reset (security_invoker);
+grant all on public.v_rental_credit to anon;
+alter view public.v_payment_remaining reset (security_invoker);
+grant all on public.v_payment_remaining to anon;
+alter view public.v_global_blacklist_details reset (security_invoker);
+grant all on public.v_global_blacklist_details to anon;
+alter view public.view_owner_revenue reset (security_invoker);
+grant all on public.view_owner_revenue to anon;
+alter view public.view_payments_export reset (security_invoker);
+grant all on public.view_payments_export to anon;
+alter view public.view_rentals_export reset (security_invoker);
+grant all on public.view_rentals_export to anon;
+alter view public.view_fines_export reset (security_invoker);
+grant all on public.view_fines_export to anon;
+alter view public.view_pl_by_vehicle reset (security_invoker);
+grant all on public.view_pl_by_vehicle to anon;
+alter view public.view_pl_consolidated reset (security_invoker);
+grant all on public.view_pl_consolidated to anon;
+alter view public.vehicle_pnl_rollup reset (security_invoker);
+grant all on public.vehicle_pnl_rollup to anon;
+alter view public.view_aging_receivables reset (security_invoker);
+grant all on public.view_aging_receivables to anon;
+alter view public.view_customer_statements reset (security_invoker);
+grant all on public.view_customer_statements to anon;
+alter view public.rental_extension_totals reset (security_invoker);
+grant all on public.rental_extension_totals to anon;
+
+alter function add_credits(uuid,numeric,credit_transaction_type,text,text,uuid,text,uuid,boolean) security definer;
+grant execute on function add_credits(uuid,numeric,credit_transaction_type,text,text,uuid,text,uuid,boolean) to anon;
+grant execute on function add_credits(uuid,numeric,credit_transaction_type,text,text,uuid,text,uuid,boolean) to authenticated;
+alter function add_credits(uuid,numeric,credit_transaction_type,text,text,uuid,text,uuid) security definer;
+grant execute on function add_credits(uuid,numeric,credit_transaction_type,text,text,uuid,text,uuid) to anon;
+grant execute on function add_credits(uuid,numeric,credit_transaction_type,text,text,uuid,text,uuid) to authenticated;
+alter function apply_payment_fully(uuid) security definer;
+grant execute on function apply_payment_fully(uuid) to anon;
+grant execute on function apply_payment_fully(uuid) to authenticated;
+alter function apply_payment(uuid) security definer;
+grant execute on function apply_payment(uuid) to anon;
+grant execute on function apply_payment(uuid) to authenticated;
+alter function approve_booking_payment(uuid,uuid) security definer;
+grant execute on function approve_booking_payment(uuid,uuid) to anon;
+grant execute on function approve_booking_payment(uuid,uuid) to authenticated;
+alter function approve_payment(uuid,uuid) security definer;
+grant execute on function approve_payment(uuid,uuid) to anon;
+grant execute on function approve_payment(uuid,uuid) to authenticated;
+alter function backfill_payment_rental_ids() security definer;
+grant execute on function backfill_payment_rental_ids() to anon;
+grant execute on function backfill_payment_rental_ids() to authenticated;
+alter function block_customer(uuid,text,uuid) security definer;
+grant execute on function block_customer(uuid,text,uuid) to anon;
+grant execute on function block_customer(uuid,text,uuid) to authenticated;
+alter function cancel_installment_plan(uuid,text) security definer;
+grant execute on function cancel_installment_plan(uuid,text) to anon;
+grant execute on function cancel_installment_plan(uuid,text) to authenticated;
+alter function check_and_update_global_blacklist(text) security definer;
+grant execute on function check_and_update_global_blacklist(text) to anon;
+grant execute on function check_and_update_global_blacklist(text) to authenticated;
+alter function create_installment_plan(uuid,uuid,uuid,text,numeric,integer,numeric,text,date) security definer;
+grant execute on function create_installment_plan(uuid,uuid,uuid,text,numeric,integer,numeric,text,date) to anon;
+grant execute on function create_installment_plan(uuid,uuid,uuid,text,numeric,integer,numeric,text,date) to authenticated;
+alter function create_installment_plan(uuid,uuid,uuid,text,numeric,numeric,integer,date,text,text) security definer;
+grant execute on function create_installment_plan(uuid,uuid,uuid,text,numeric,numeric,integer,date,text,text) to anon;
+grant execute on function create_installment_plan(uuid,uuid,uuid,text,numeric,numeric,integer,date,text,text) to authenticated;
+alter function deduct_credits(uuid,text,text,uuid,text,boolean) security definer;
+grant execute on function deduct_credits(uuid,text,text,uuid,text,boolean) to anon;
+grant execute on function deduct_credits(uuid,text,text,uuid,text,boolean) to authenticated;
+alter function dispose_vehicle(uuid,date,numeric,text,text) security definer;
+grant execute on function dispose_vehicle(uuid,date,numeric,text,text) to anon;
+grant execute on function dispose_vehicle(uuid,date,numeric,text,text) to authenticated;
+alter function finalize_rental_extension(uuid,uuid) security definer;
+grant execute on function finalize_rental_extension(uuid,uuid) to anon;
+grant execute on function finalize_rental_extension(uuid,uuid) to authenticated;
+alter function fine_void_charge(uuid) security definer;
+grant execute on function fine_void_charge(uuid) to anon;
+grant execute on function fine_void_charge(uuid) to authenticated;
+alter function generate_daily_reminders() security definer;
+grant execute on function generate_daily_reminders() to anon;
+grant execute on function generate_daily_reminders() to authenticated;
+alter function generate_monthly_charges(uuid) security definer;
+grant execute on function generate_monthly_charges(uuid) to anon;
+grant execute on function generate_monthly_charges(uuid) to authenticated;
+alter function get_customer_balance_with_status(uuid) security definer;
+grant execute on function get_customer_balance_with_status(uuid) to anon;
+grant execute on function get_customer_balance_with_status(uuid) to authenticated;
+alter function get_customer_credit(uuid) security definer;
+grant execute on function get_customer_credit(uuid) to anon;
+grant execute on function get_customer_credit(uuid) to authenticated;
+alter function get_customer_net_position(uuid) security definer;
+grant execute on function get_customer_net_position(uuid) to anon;
+grant execute on function get_customer_net_position(uuid) to authenticated;
+alter function get_customer_rag_context(uuid,uuid) security definer;
+grant execute on function get_customer_rag_context(uuid,uuid) to anon;
+grant execute on function get_customer_rag_context(uuid,uuid) to authenticated;
+alter function get_customer_rag_context(uuid) security definer;
+grant execute on function get_customer_rag_context(uuid) to anon;
+grant execute on function get_customer_rag_context(uuid) to authenticated;
+alter function get_customer_statement(uuid,date,date) security definer;
+grant execute on function get_customer_statement(uuid,date,date) to anon;
+grant execute on function get_customer_statement(uuid,date,date) to authenticated;
+alter function get_expiring_bookings() security definer;
+grant execute on function get_expiring_bookings() to anon;
+grant execute on function get_expiring_bookings() to authenticated;
+alter function get_installments_for_reminder() security definer;
+grant execute on function get_installments_for_reminder() to anon;
+grant execute on function get_installments_for_reminder() to authenticated;
+alter function get_payment_remaining(uuid) security definer;
+grant execute on function get_payment_remaining(uuid) to anon;
+grant execute on function get_payment_remaining(uuid) to authenticated;
+alter function get_pending_bookings_count() security definer;
+grant execute on function get_pending_bookings_count() to anon;
+grant execute on function get_pending_bookings_count() to authenticated;
+alter function get_pending_charges_for_reminders() security definer;
+grant execute on function get_pending_charges_for_reminders() to anon;
+grant execute on function get_pending_charges_for_reminders() to authenticated;
+alter function get_pending_payments_count() security definer;
+grant execute on function get_pending_payments_count() to anon;
+grant execute on function get_pending_payments_count() to authenticated;
+alter function get_pending_rental_requests(uuid) security definer;
+grant execute on function get_pending_rental_requests(uuid) to anon;
+grant execute on function get_pending_rental_requests(uuid) to authenticated;
+alter function get_rag_metrics(uuid) security definer;
+grant execute on function get_rag_metrics(uuid) to anon;
+grant execute on function get_rag_metrics(uuid) to authenticated;
+alter function get_refunds_due_today() security definer;
+grant execute on function get_refunds_due_today() to anon;
+grant execute on function get_refunds_due_today() to authenticated;
+alter function get_rental_credit(uuid) security definer;
+grant execute on function get_rental_credit(uuid) to anon;
+grant execute on function get_rental_credit(uuid) to authenticated;
+alter function increment_payg_reminder_count(uuid,timestamp with time zone) security definer;
+grant execute on function increment_payg_reminder_count(uuid,timestamp with time zone) to anon;
+grant execute on function increment_payg_reminder_count(uuid,timestamp with time zone) to authenticated;
+alter function installment_settle_invoice(uuid,uuid) security definer;
+grant execute on function installment_settle_invoice(uuid,uuid) to anon;
+grant execute on function installment_settle_invoice(uuid,uuid) to authenticated;
+alter function payment_auto_apply_due_credit() security invoker;
+grant execute on function payment_auto_apply_due_credit() to anon;
+grant execute on function payment_auto_apply_due_credit() to authenticated;
+alter function process_payment_transaction(uuid,uuid,uuid,uuid,numeric,text,date) security definer;
+grant execute on function process_payment_transaction(uuid,uuid,uuid,uuid,numeric,text,date) to anon;
+grant execute on function process_payment_transaction(uuid,uuid,uuid,uuid,numeric,text,date) to authenticated;
+alter function process_payment_transaction(uuid) security invoker;
+grant execute on function process_payment_transaction(uuid) to anon;
+grant execute on function process_payment_transaction(uuid) to authenticated;
+alter function recalculate_vehicle_pl(uuid) security definer;
+grant execute on function recalculate_vehicle_pl(uuid) to anon;
+grant execute on function recalculate_vehicle_pl(uuid) to authenticated;
+alter function reject_booking_payment(uuid,uuid,text) security definer;
+grant execute on function reject_booking_payment(uuid,uuid,text) to anon;
+grant execute on function reject_booking_payment(uuid,uuid,text) to authenticated;
+alter function reject_payment(uuid,uuid,text) security definer;
+grant execute on function reject_payment(uuid,uuid,text) to anon;
+grant execute on function reject_payment(uuid,uuid,text) to authenticated;
+alter function swap_rental_vehicle(uuid,uuid,text,date,date) security definer;
+grant execute on function swap_rental_vehicle(uuid,uuid,text,date,date) to anon;
+grant execute on function swap_rental_vehicle(uuid,uuid,text,date,date) to authenticated;
+alter function trax_price_suggest(uuid,text,text,text,integer) security definer;
+grant execute on function trax_price_suggest(uuid,text,text,text,integer) to anon;
+grant execute on function trax_price_suggest(uuid,text,text,text,integer) to authenticated;
+alter function unblock_customer(uuid) security definer;
+grant execute on function unblock_customer(uuid) to anon;
+grant execute on function unblock_customer(uuid) to authenticated;
+alter function update_customer_balance(uuid) security definer;
+grant execute on function update_customer_balance(uuid) to anon;
+grant execute on function update_customer_balance(uuid) to authenticated;
+alter function update_refund_status(uuid,text,text,text) security definer;
+grant execute on function update_refund_status(uuid,text,text,text) to anon;
+grant execute on function update_refund_status(uuid,text,text,text) to authenticated;
+
+update storage.buckets set public = true where id in ('customer-documents', 'customer-photos', 'gig-driver-images');
+
+commit;

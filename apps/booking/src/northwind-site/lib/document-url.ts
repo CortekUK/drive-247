@@ -11,7 +11,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 
-import { DOCUMENT_BUCKET, SIGNED_DOCUMENT_SECONDS, toDocumentPath } from "@/lib/document-path";
+import { DOCUMENT_BUCKET, SIGNED_DOCUMENT_SECONDS, toDocumentPath, toPrivateFile } from "@/lib/document-path";
 import { supabase } from "@nw/integrations/supabase/client";
 
 export { DOCUMENT_BUCKET, SIGNED_DOCUMENT_SECONDS, toDocumentPath };
@@ -21,12 +21,12 @@ export async function signedDocumentUrl(
   options: { expiresIn?: number; download?: string | boolean } = {},
 ): Promise<string | null> {
   if (!value) return null;
-  const path = toDocumentPath(value);
-  if (!path) return value;
+  const file = toPrivateFile(value);
+  if (!file) return value;
   const { data, error } = await supabase.storage
-    .from(DOCUMENT_BUCKET)
+    .from(file.bucket)
     .createSignedUrl(
-      path,
+      file.path,
       options.expiresIn ?? SIGNED_DOCUMENT_SECONDS,
       options.download ? { download: options.download } : undefined,
     );
@@ -50,6 +50,13 @@ export function useSignedDocumentUrl(value: string | null | undefined): string |
     refetchInterval: (SIGNED_DOCUMENT_SECONDS - 60) * 1000,
   });
   return data ?? null;
+}
+
+/** A profile photo for an <img>: signed when it is a customer's photo, any other address as it is. */
+export function useSignedPhoto(value: string | null | undefined): string | undefined {
+  const isPrivate = !!value && value.includes("/customer-photos/");
+  const signed = useSignedDocumentUrl(isPrivate ? value : null);
+  return (isPrivate ? signed : value) ?? undefined;
 }
 
 /**

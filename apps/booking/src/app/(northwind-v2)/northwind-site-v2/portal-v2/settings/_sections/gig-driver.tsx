@@ -127,7 +127,7 @@ function DocumentTile({ document, isDeleting, onDelete }: { document: GigDriverD
   const onPdfError = useCallback(() => setFailed(true), []);
 
   const pdf = isPdf(document);
-  const src = attempt === 0 ? document.url : `${document.url}?retry=${attempt}`;
+  const src = attempt === 0 ? document.url : `${document.url}&retry=${attempt}`;
   const meta = [pdf ? 'PDF' : null, formatTimestamp(document.uploadedAt), formatBytes(document.fileSize)].filter(Boolean).join(' · ');
 
   return (

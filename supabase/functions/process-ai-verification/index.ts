@@ -1,5 +1,6 @@
 // @ts-nocheck - This is a Deno Edge Function, not Node.js TypeScript
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { signedDocumentUrl } from '../_shared/document-storage.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { driverNameMatchesDocument, isDocumentExpired } from '../_shared/secondary-driver-rules.ts';
 
@@ -179,12 +180,16 @@ serve(async (req) => {
     const selfieUrl = getStoragePublicUrl(supabaseClient, bucket, selfiePath);
 
     console.log('Processing AI verification for session:', sessionId);
-    console.log('Document front URL:', documentFrontUrl);
-    console.log('Selfie URL:', selfieUrl);
+
+    // feat-024: the bucket is private, so the checks read short-lived signed links. What is
+    // stored on the row stays the plain reference; every screen signs it when it is shown.
+    const frontLink = (await signedDocumentUrl(supabaseClient, documentFrontUrl)) ?? documentFrontUrl;
+    const backLink = (await signedDocumentUrl(supabaseClient, documentBackUrl)) ?? undefined;
+    const selfieLink = (await signedDocumentUrl(supabaseClient, selfieUrl)) ?? selfieUrl;
 
     // Step 1: OCR extraction
     console.log('Step 1: Running OCR extraction...');
-    const ocrResult = await callOCR(documentFrontUrl, documentBackUrl);
+    const ocrResult = await callOCR(frontLink, backLink);
 
     if (!ocrResult.ok) {
       console.error('OCR failed:', ocrResult.error);
@@ -222,7 +227,7 @@ serve(async (req) => {
 
     // Step 2: Face matching
     console.log('Step 2: Running face matching...');
-    const faceResult = await callFaceMatch(documentFrontUrl, selfieUrl);
+    const faceResult = await callFaceMatch(frontLink, selfieLink);
 
     if (!faceResult.ok) {
       const faceErrorDetail = faceResult.detail || faceResult.error || 'Unknown error';

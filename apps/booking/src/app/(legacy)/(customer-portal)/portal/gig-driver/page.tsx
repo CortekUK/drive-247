@@ -23,7 +23,8 @@ import { Briefcase, Plus, Trash2, ExternalLink, ImageIcon, Loader2 } from 'lucid
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { BlurredImage } from '@/components/ui/blurred-image';
+import { SignedBlurredImage } from '@/components/signed-document-image';
+import { openDocument } from '@/lib/document-url';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png'];
@@ -105,6 +106,7 @@ export default function GigDriverPage() {
     }
   };
 
+  // A reference only: the bucket is private, so it is signed where it is shown or opened.
   const getPublicUrl = (path: string) => {
     const { data } = supabase.storage.from('gig-driver-images').getPublicUrl(path);
     return data.publicUrl;
@@ -162,7 +164,7 @@ export default function GigDriverPage() {
           {images.map((image) => (
             <Card key={image.id} className="overflow-hidden group">
               <div className="aspect-square relative bg-muted overflow-hidden">
-                <BlurredImage
+                <SignedBlurredImage
                   src={getPublicUrl(image.image_url)}
                   alt={image.file_name}
                   label="View"
@@ -172,7 +174,7 @@ export default function GigDriverPage() {
                     size="sm"
                     variant="secondary"
                     className="h-7 w-7 p-0"
-                    onClick={(e) => { e.stopPropagation(); window.open(getPublicUrl(image.image_url), '_blank'); }}
+                    onClick={(e) => { e.stopPropagation(); void openDocument(getPublicUrl(image.image_url)); }}
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Button>

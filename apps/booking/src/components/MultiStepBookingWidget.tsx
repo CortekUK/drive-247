@@ -41,6 +41,7 @@ import { useWorkingHours, getWorkingHoursForDate } from "@/hooks/useWorkingHours
 import { trackBookingProgress, takeResumedBooking, clearResumeParam, isUpcomingIsoDate, type BookingStage } from "@/lib/abandoned-booking-tracker";
 import { isInsuranceExemptTenant, isBonzahSellable } from "@/config/tenant-config";
 import { canCustomerBook } from "@/lib/tenantQueries";
+import { fetchVerification } from "@/lib/booking-server";
 import { sanitizeName, sanitizeEmail, sanitizePhone, sanitizeLocation, sanitizeTextArea, isInputSafe } from "@/lib/sanitize";
 import { formatVerificationProvider } from "@/lib/verification-provider";
 import { useCustomerAuthStore } from "@/stores/customer-auth-store";
@@ -62,7 +63,7 @@ import { getMileageTier, getTierMileage, calculateTotalMileageAllowance, isUnlim
 import { useDynamicPricing } from "@/hooks/use-dynamic-pricing";
 import { calculateRentalPriceBreakdown, parseDateString as parseDateStringSafe } from "@/lib/calculate-rental-price";
 import { parseDateOnly } from "@/lib/date-utils";
-import { SignedBlurredImage } from "@/components/signed-document-image";
+import { BlurredImage } from "@/components/ui/blurred-image";
 import { calcExtrasTotal } from "@/lib/calculate-extras-total";
 import { clampToBonzahStart, bonzahRentalHasStarted, bonzahOriginalBlockedReason, BONZAH_MIN_MINUTES_BEFORE_PICKUP } from "@/lib/bonzah-dates";
 import {
@@ -1061,9 +1062,8 @@ const MultiStepBookingWidget = ({
     // Load recently completed rentals for buffer time checking
     if (tenant?.buffer_time_minutes && tenant.buffer_time_minutes > 0) {
       const { data: rentalsData } = await supabase
-        .from("rentals")
+        .rpc("public_vehicle_rentals", { p_tenant_id: tenant.id })
         .select("id, vehicle_id, start_date, end_date, pickup_time, return_time")
-        .eq("tenant_id", tenant.id)
         .eq("status", "Completed")
         .not("vehicle_id", "is", null);
 
@@ -1078,9 +1078,8 @@ const MultiStepBookingWidget = ({
     // Cancelled/Rejected/Closed/Completed is "live" (pending, active, upcoming).
     // A NULL end_date is an open-ended/PAYG rental — it blocks from start onward.
     const { data: liveRentals } = await supabase
-      .from("rentals")
+      .rpc("public_vehicle_rentals", { p_tenant_id: tenant.id })
       .select("vehicle_id, start_date, end_date, status")
-      .eq("tenant_id", tenant.id)
       .not("status", "in", "(Cancelled,Rejected,Closed,Completed)")
       .not("vehicle_id", "is", null);
 
@@ -1098,53 +1097,10 @@ const MultiStepBookingWidget = ({
     setBlockedDateRanges((blockRows as { vehicle_id: string | null; start_date: string; end_date: string }[]) || []);
   };
 
-  // Check verification status by reading the identity_verifications row for this session
+  // How far this session's ID check is (booking server; by session only, never by email).
   const checkVerificationStatus = async (sessionId: string) => {
     try {
-      console.log('Checking verification status for session:', sessionId);
-
-      // STEP 1: Try database query first
-      let { data, error } = await supabase
-        .from('identity_verifications')
-        .select('review_result, status, review_status, first_name, last_name, document_number, date_of_birth, external_user_id, document_front_url, document_back_url, selfie_image_url')
-        .eq('session_id', sessionId)
-        .maybeSingle();
-
-      if (error) {
-        console.error('Database error:', error);
-      }
-
-      // Try email fallback if no data found by session_id
-      if (!data && formData.customerEmail) {
-        console.log('Trying email-based fallback in database...');
-        const emailResult = await supabase
-          .from('identity_verifications')
-          .select('review_result, status, review_status, first_name, last_name, document_number, date_of_birth, external_user_id, document_front_url, document_back_url, selfie_image_url')
-          .ilike('external_user_id', `%${formData.customerEmail}%`)
-          .order('created_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        if (emailResult.data) {
-          console.log('Found record via email fallback!');
-          data = emailResult.data;
-        }
-      }
-
-      // If database has approved result, return it
-      if (data?.review_result === 'GREEN' || data?.review_result === 'RED') {
-        console.log('Database record found with result:', data.review_result);
-        return data;
-      }
-
-      // Return database data if available
-      if (data) {
-        console.log('Returning database record (pending):', data);
-        return data;
-      }
-
-      console.log('⏳ No verification record found in database');
-      return null;
+      return await fetchVerification(sessionId);
     } catch (error) {
       console.error('Error checking verification:', error);
       return null;
@@ -6254,8 +6210,7 @@ const MultiStepBookingWidget = ({
                               <div className="flex flex-col items-center">
                                 <div className={`w-full aspect-[3/4] rounded-md overflow-hidden border bg-muted/30 ${verificationImages.document_front_url ? 'border-green-500/30' : 'border-muted'}`}>
                                   {verificationImages.document_front_url ? (
-                                    // QA I4.13: signed link (bucket going private)
-                                    <SignedBlurredImage
+                                    <BlurredImage
                                       src={verificationImages.document_front_url}
                                       alt="ID Front"
                                     />
@@ -6272,8 +6227,7 @@ const MultiStepBookingWidget = ({
                               <div className="flex flex-col items-center">
                                 <div className={`w-full aspect-[3/4] rounded-md overflow-hidden border bg-muted/30 ${verificationImages.document_back_url ? 'border-green-500/30' : 'border-muted'}`}>
                                   {verificationImages.document_back_url ? (
-                                    // QA I4.13: signed link (bucket going private)
-                                    <SignedBlurredImage
+                                    <BlurredImage
                                       src={verificationImages.document_back_url}
                                       alt="ID Back"
                                     />
@@ -6290,8 +6244,7 @@ const MultiStepBookingWidget = ({
                               <div className="flex flex-col items-center">
                                 <div className={`w-full aspect-[3/4] rounded-md overflow-hidden border bg-muted/30 ${verificationImages.selfie_image_url ? 'border-green-500/30' : 'border-muted'}`}>
                                   {verificationImages.selfie_image_url ? (
-                                    // QA I4.13: signed link (bucket going private)
-                                    <SignedBlurredImage
+                                    <BlurredImage
                                       src={verificationImages.selfie_image_url}
                                       alt="Selfie"
                                     />

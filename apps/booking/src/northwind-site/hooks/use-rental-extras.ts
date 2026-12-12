@@ -167,22 +167,17 @@ export function useRentalExtras(
 
       if (capped.length > 0 && rangeStart && rangeEnd) {
         const { data: selections, error: stockError } = await supabase
-          .from('rental_extras_selections')
-          // `!inner` turns the embed into a filter: only selections whose rental
-          // survives every `rentals.*` condition below come back.
-          .select('extra_id, quantity, rentals!inner ( tenant_id, status, start_date, end_date )')
+          .rpc('public_extras_in_use', { p_tenant_id: tenant.id })
+          .select('extra_id, quantity')
           .in(
             'extra_id',
             capped.map((row) => row.id),
           )
-          .eq('rentals.tenant_id', tenant.id)
-          .not('rentals.status', 'in', RELEASED_RENTAL_STATUSES)
-          .lte('rentals.start_date', rangeEnd)
+          .not('status', 'in', RELEASED_RENTAL_STATUSES)
+          .lte('start_date', rangeEnd)
           // A NULL end_date is an open-ended / PAYG rental: it holds its extras
           // from start_date onward, so it must not be treated as already over.
-          .or(`end_date.is.null,end_date.gte.${rangeStart}`, {
-            referencedTable: 'rentals',
-          })
+          .or(`end_date.is.null,end_date.gte.${rangeStart}`)
           .overrideTypes<{ extra_id: string; quantity: number }[], { merge: false }>();
 
         if (stockError) {
