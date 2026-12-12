@@ -537,6 +537,10 @@ async function handleCheckoutCompleted(
     subscription_plan: resolvedPlanName,
     stripe_subscription_customer_id: subscription.customer as string,
   };
+  // feat-021: subscribing with a card takes the booking site off "Opening soon".
+  if (card && ["active", "trialing", "past_due"].includes(subscription.status)) {
+    tenantUpdate.booking_site_held = false;
+  }
   if (isUaeMigration) {
     tenantUpdate.subscription_account = "uae";
     migrationPaymentCaptured = true;
@@ -1114,6 +1118,10 @@ async function handleSubscriptionUpdated(
   // or canceled subscription never drags the pointer backwards.
   if (["active", "trialing", "past_due"].includes(patch.status)) {
     goLiveUpdate.stripe_subscription_customer_id = subscription.customer as string;
+    // feat-021: a card takes the booking site off "Opening soon" however it was
+    // added. platform-card does it for our own form; a card saved on Stripe's
+    // billing page only ever reaches us here.
+    if (card) goLiveUpdate.booking_site_held = false;
   }
   if (patch.status === "active") {
     const { data: currentTenant } = await supabase

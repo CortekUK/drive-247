@@ -10,6 +10,7 @@ const EDITOR = src("apps/portal/src/components/cms-v2/cms-visual-editor.tsx");
 const PAGE_EDITOR = src("apps/portal/src/components/cms-v2/cms-page-editor.tsx");
 const SIDEBAR = src("apps/portal/src/components/shared/layout/app-sidebar-v2.tsx");
 const FN = src("supabase/functions/platform-card/index.ts");
+const WEBHOOK = src("supabase/functions/subscription-webhook/index.ts");
 
 describe("04 the site on hold, and Publish", () => {
   it("04.1 a held site shows Opening soon on every page, not indexed", () => {
@@ -37,6 +38,12 @@ describe("04 the site on hold, and Publish", () => {
 
   it("04.4 adding the card lifts the hold", () => {
     expect(FN).toContain('await supabase.from("tenants").update({ booking_site_held: false }).eq("id", tenantId);');
+  });
+
+  it("04.7 a card added on Stripe's page lifts it too, and only on a live subscription with a card", () => {
+    expect(WEBHOOK).toMatch(/if \(\["active", "trialing", "past_due"\]\.includes\(patch\.status\)\) \{(?:(?!\n  \}).)*if \(card\) goLiveUpdate\.booking_site_held = false;/s);
+    expect(WEBHOOK).toMatch(/if \(card && \["active", "trialing", "past_due"\]\.includes\(subscription\.status\)\) \{\s*tenantUpdate\.booking_site_held = false;/);
+    expect(FN).toMatch(/if \(hasCard\) \{(?:(?!hasCard: true).)*booking_site_held: false/s);
   });
 
   it("04.5 no hold: Publish exactly as before", () => {
