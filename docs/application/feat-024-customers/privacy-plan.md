@@ -112,6 +112,7 @@ it again after the tables are closed.
 | Staff could save an expense on another company's car | Refused |
 | Ops and view-only staff could change a car's weekend and holiday prices outside the screen | Refused, the same people as the normal rates |
 | View-only staff could add expenses outside the screen | Refused |
+| Any staff member could set a car's price for one day | Refused, the same people as the normal rates; the Extras & surcharges screen is locked for ops |
 | Invite sign-up copied the licence number and birth date from a failed or unfinished check | Only from a passed one |
 | The older ID check copied a blocked licence onto the customer, and every result onto an extra driver | Only from a passed one |
 | Agreements printed the number a failed check read | The last passed check only |
@@ -122,3 +123,8 @@ create-boldsign-document. On production they go together with that migration.
 
 Open: any staff member can change the company-wide holiday surcharge (`tenant_holidays`). Ghulam to say
 whether that is admin only. The database accepts a car with a purchase cost of 0; only the forms refuse it.
+
+`20261212130000_car_day_prices.sql` (the single-day price) is on staging since 12 Dec, with its own ROLLBACK file.
+
+Found, not fixed: new companies have no expense categories and their Expenses page is hidden, so they cannot
+save a car expense.

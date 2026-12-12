@@ -940,7 +940,8 @@ export function VehicleDetailV2({ vehicleId }: { vehicleId: string }) {
               onClearDayPrice={(date) => {
                 clearPrices([date]).catch(() => {});
               }}
-              readOnly={readOnly}
+              readOnly={pricesReadOnly}
+              pricesNote={!readOnly && pricesReadOnly ? "Only an admin can change this car's prices." : undefined}
             />
           )}
 

@@ -82,6 +82,7 @@ export function AddonsTab({
   onSetDayPrice,
   onClearDayPrice,
   readOnly,
+  pricesNote,
 }: {
   vehicleId: string;
   dailyRate: number;
@@ -99,6 +100,8 @@ export function AddonsTab({
   onSetDayPrice: (date: string, price: number) => void;
   onClearDayPrice: (date: string) => void;
   readOnly: boolean;
+  /** Set for staff who can edit the car but not its prices (ops). */
+  pricesNote?: string;
 }) {
   const fmt = useFmt();
   const [dayDraft, setDayDraft] = useState({ date: "", price: "" });
@@ -140,7 +143,7 @@ export function AddonsTab({
   }, [holidays]);
 
   return (
-    <Panel title="Extras & surcharges" description="Everything charged on top of the base rate.">
+    <Panel title="Extras & surcharges" description={pricesNote ?? "Everything charged on top of the base rate."}>
       {/* ── extras ──────────────────────────────────────────────────────── */}
       <Section
         title="Extras"
