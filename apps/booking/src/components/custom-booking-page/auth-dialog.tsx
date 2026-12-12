@@ -152,7 +152,7 @@ export function CbpAuthDialog({
         const message = result.error.message || "";
         if (result.isBlocked) {
           setFormError("This account has been blocked. Please contact us.");
-        } else if (message.toLowerCase().includes("already")) {
+        } else if (message.toLowerCase().includes("already exists")) {
           setFormError("An account with this email already exists — sign in instead.");
           loginForm.setValue("email", data.email);
           setMode("login");

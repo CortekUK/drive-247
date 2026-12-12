@@ -1,3 +1,4 @@
+import { sessionProvesEmail } from "@/lib/server/email-proof";
 import { json, serverDb, tenantFromRequest } from "@/lib/server/public-booking";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,9 @@ export const dynamic = "force-dynamic";
  *            the record when `create` is set (straight after they proved their email)
  *
  * `link` takes the person and their email from their session, never from the body, and only a
- * CONFIRMED email counts: otherwise signing up with someone's address would open their record.
+ * PROVED email counts (a code from the inbox, Google or Apple). A password sign-up marks an
+ * address as confirmed without emailing it, so signing up with someone's address would
+ * otherwise open their record.
  * The browser used to write these rows itself, so anyone signed in could link to any customer.
  */
 
@@ -49,6 +52,7 @@ export async function POST(req: Request) {
     const { data: linked } = await db
       .from("customer_users").select("id").eq("auth_user_id", user.id).eq("tenant_id", tenant.id).maybeSingle();
     if (linked) return json({ linked: true });
+    if (!sessionProvesEmail(token)) return json({ linked: false });
 
     const find = async () =>
       (await db.from("customers").select("id").eq("tenant_id", tenant.id).ilike("email", like(email)).limit(1)).data?.[0] ?? null;

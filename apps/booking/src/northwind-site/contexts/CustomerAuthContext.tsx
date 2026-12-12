@@ -42,6 +42,10 @@ export interface CustomerAuthContextValue {
   isAuthenticated: boolean;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signUp: (input: SignUpInput) => Promise<AuthResult>;
+  /** Another sign-up code, after `signUp` answered `code-required`. */
+  sendSignUpCode: (email: string) => Promise<AuthResult>;
+  /** Finish a `code-required` sign-up. */
+  confirmSignUp: (email: string, code: string, password: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
   /** Step 1 of a password reset: email a six-digit code. */
   resetPassword: (email: string) => Promise<AuthResult>;
@@ -79,6 +83,8 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   const setTenant = useCustomerAuthStore((state) => state.setTenant);
   const signIn = useCustomerAuthStore((state) => state.signIn);
   const signUp = useCustomerAuthStore((state) => state.signUp);
+  const sendSignUpCode = useCustomerAuthStore((state) => state.sendSignUpCode);
+  const confirmSignUp = useCustomerAuthStore((state) => state.confirmSignUp);
   const signOut = useCustomerAuthStore((state) => state.signOut);
   const resetPassword = useCustomerAuthStore((state) => state.resetPassword);
   const confirmPasswordReset = useCustomerAuthStore(
@@ -123,6 +129,8 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: user !== null && membership !== null,
       signIn,
       signUp,
+      sendSignUpCode,
+      confirmSignUp,
       signOut,
       resetPassword,
       confirmPasswordReset,
@@ -137,6 +145,8 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     membershipResolved,
     signIn,
     signUp,
+    sendSignUpCode,
+    confirmSignUp,
     signOut,
     resetPassword,
     confirmPasswordReset,
@@ -176,6 +186,14 @@ const EMPTY_CUSTOMER_AUTH: CustomerAuthContextValue = {
       kind: "unexpected",
       message: "Sign-up is unavailable on this page.",
     },
+  }),
+  sendSignUpCode: async () => ({
+    ok: false,
+    failure: { kind: "unexpected", message: "Sign-up is unavailable on this page." },
+  }),
+  confirmSignUp: async () => ({
+    ok: false,
+    failure: { kind: "unexpected", message: "Sign-up is unavailable on this page." },
   }),
   signOut: async () => {},
   resetPassword: async () => ({

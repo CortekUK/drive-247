@@ -134,7 +134,6 @@ export function AuthPromptDialog({
     setIsLoading(true);
     try {
       const result = await signUp(data.email, data.password, {
-        customerId,
         tenantId: tenant?.id,
         customerName: data.name,
         customerPhone,
@@ -147,7 +146,7 @@ export function AuthPromptDialog({
           setShowBlockedDialog(true);
           return;
         }
-        if (error.message?.includes('already')) {
+        if (error.message?.includes('already exists')) {
           toast.error('An account with this email already exists. Please log in instead.');
           setMode('login');
           loginForm.setValue('email', data.email);

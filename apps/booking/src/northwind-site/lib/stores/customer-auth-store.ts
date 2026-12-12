@@ -194,6 +194,8 @@ export type AuthFailureKind =
   | "account-blocked"
   /** Sign-up: a usable account for this site already exists. */
   | "email-taken"
+  /** Sign-up: this site already knows the email. A code was sent; finish with `confirmSignUp`. */
+  | "code-required"
   | "weak-password"
   /** Password reset: the six-digit code was wrong or has expired. */
   | "invalid-code"
@@ -391,6 +393,10 @@ interface CustomerAuthState {
   setTenant: (tenant: TenantIdentity | null) => void;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signUp: (input: SignUpInput) => Promise<AuthResult>;
+  /** Email (another) sign-up code, after `signUp` answered `code-required`. */
+  sendSignUpCode: (email: string) => Promise<AuthResult>;
+  /** Finish a `code-required` sign-up: check the code, join their record, set the password. */
+  confirmSignUp: (email: string, code: string, password: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
   /** Step 1 of a password reset: email a six-digit code. */
   resetPassword: (email: string) => Promise<AuthResult>;
@@ -736,6 +742,13 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
         return fail("unexpected", UNEXPECTED_MESSAGE);
       }
 
+      // This company already holds a customer with this email (a guest booking, an
+      // invite, one staff added). Their record opens only with a code from the inbox.
+      if ((data as { code_required?: unknown } | null)?.code_required === true) {
+        const sent = await get().sendSignUpCode(address);
+        return sent.ok ? fail("code-required", "Enter the code we sent you.") : sent;
+      }
+
       // A 2xx with no `success` is not a shape this function produces; treating
       // it as a win would leave the customer on a portal with no account.
       if (
@@ -763,6 +776,88 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
         );
       }
 
+      return { ok: true };
+    },
+
+    sendSignUpCode: async (email) => {
+      // Supabase's own single-use code. `?otp=1` asks custom-auth-email for six
+      // digits instead of a link, as `resetPassword` does.
+      const { error } = await supabase.auth.signInWithOtp({
+        email: email.trim().toLowerCase(),
+        options: {
+          shouldCreateUser: false,
+          emailRedirectTo: `${otpRedirectOrigin(get().tenant?.slug)}/?otp=1`,
+        },
+      });
+      if (!error) return { ok: true };
+      // Asked again within a minute: the code already in the inbox still works.
+      if (error.code === "over_email_send_rate_limit" && /\d+ seconds?/.test(error.message)) return { ok: true };
+      console.error("[customer-auth] sign-up code not sent", error.message);
+      return fail(
+        "network",
+        error.status === 429
+          ? "Too many codes were requested. Please wait a few minutes and try again."
+          : "We could not send the code. Please try again in a moment.",
+      );
+    },
+
+    confirmSignUp: async (email, code, password) => {
+      const { tenant } = get();
+      if (!tenant) return fail("no-tenant", NO_TENANT_MESSAGE);
+
+      // The code signs them in, and that session proves the email is theirs: only
+      // such a session may be joined to an existing customer (the server checks).
+      const { data, error } = await supabase.auth.verifyOtp({
+        type: "email",
+        email: email.trim().toLowerCase(),
+        token: code.trim(),
+      });
+      if (error || !data.session || !data.user) {
+        return fail("invalid-code", "That code is not right, or it has expired. Check it, or send another.");
+      }
+
+      const leave = async (result: AuthResult): Promise<AuthResult> => {
+        await supabase.auth.signOut({ scope: "local" });
+        membershipToken += 1;
+        set({ ...SIGNED_OUT, membershipResolved: true });
+        return result;
+      };
+
+      // Before the join, so nobody ends up with an account they cannot sign in to.
+      const { error: passwordError } = await supabase.auth.updateUser({ password });
+      if (passwordError && passwordError.code !== "same_password") {
+        console.error("[customer-auth] sign-up password not set", passwordError.message);
+        return leave(
+          passwordError.code === "weak_password"
+            ? fail("weak-password", passwordError.message)
+            : fail("unexpected", UNEXPECTED_MESSAGE),
+        );
+      }
+
+      const membership =
+        (await fetchMembership(data.user.id, tenant.id)) ??
+        (await linkExistingCustomer(data.user.id, tenant.id, data.session.access_token));
+      if (!membership) {
+        return leave(
+          fail("unexpected", `We could not open your account. Please contact ${tenant.name}.`),
+        );
+      }
+
+      const blockReason = await findBlockReason(email.trim().toLowerCase(), membership.customer);
+      if (blockReason) {
+        await clearBookingDraft();
+        return leave(fail("account-blocked", blockReason));
+      }
+
+      membershipToken += 1;
+      const { data: now } = await supabase.auth.getSession();
+      set({
+        user: data.user,
+        session: now.session ?? data.session,
+        membership,
+        sessionResolved: true,
+        membershipResolved: true,
+      });
       return { ok: true };
     },
 
@@ -958,7 +1053,7 @@ async function linkExistingCustomer(
   tenantId: string,
   accessToken: string,
 ): Promise<CustomerMembership | null> {
-  // The server matches on the CONFIRMED email in the session, at this site's company only.
+  // The server matches on the PROVED email in the session, at this site's company only.
   if (!(await linkCustomerAccount(accessToken))) return null;
 
   return fetchMembership(authUserId, tenantId);

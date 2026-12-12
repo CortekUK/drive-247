@@ -7,6 +7,9 @@
  * and signs the customer in), the same field rules from v1's validation.ts,
  * the same sanitised `?next=` carried across the login hop. On success the
  * customer goes straight on to `next` (the portal, when there is none).
+ *
+ * An email this company already knows (a guest booking, an invite) is asked for
+ * a code from the inbox first: the account would open that person's record.
  */
 
 import Link from 'next/link';
@@ -38,6 +41,7 @@ import {
 import { AuthSplitShell, authLinkInk, useAuthHref } from './auth-split-shell';
 import { ContinueWithGoogle } from './google-sign-in';
 import { PolicyConsentLine } from './policy-consent-line';
+import { SignupCodeV2 } from './signup-code-v2';
 
 interface FieldErrors {
   name?: string;
@@ -66,6 +70,7 @@ export function SignupV2() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<AuthFailure | null>(null);
   const [pending, setPending] = useState(false);
+  const [needsCode, setNeedsCode] = useState(false);
 
   const company = tenant?.company_name ?? tenant?.app_name ?? null;
   const ink = authLinkInk(tenant);
@@ -93,6 +98,12 @@ export function SignupV2() {
 
     const result = await signUp({ name, email, password, phone });
 
+    if (!result.ok && result.failure.kind === 'code-required') {
+      setPending(false);
+      setNeedsCode(true);
+      return;
+    }
+
     if (!result.ok) {
       setFailure(result.failure);
       setPending(false);
@@ -113,6 +124,19 @@ export function SignupV2() {
       Sign in
     </Link>
   );
+
+  if (needsCode) {
+    return (
+      <SignupCodeV2
+        email={email}
+        password={password}
+        company={company}
+        ink={ink}
+        onDone={goNext}
+        onBack={() => setNeedsCode(false)}
+      />
+    );
+  }
 
   return (
     <AuthSplitShell>

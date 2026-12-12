@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { isEmailBlocked, linkCustomerAccount } from "@/lib/booking-server";
+import { otpRedirectOrigin } from "@nw/lib/otp-redirect";
 
 export interface CustomerData {
   id: string;
@@ -52,7 +53,6 @@ interface CustomerAuthState {
     email: string,
     password: string,
     options?: {
-      customerId?: string;
       tenantId?: string;
       customerName?: string;
       customerPhone?: string;
@@ -135,6 +135,28 @@ const fetchCustomerUser = async (authUser: User, tenantId?: string): Promise<Cus
   }
 };
 
+/**
+ * Email the six-digit sign-up code: Supabase's own single-use code. `?otp=1` asks
+ * custom-auth-email for digits instead of a link.
+ */
+const sendEmailCode = async (email: string, tenantId: string): Promise<{ error: { message: string } | null }> => {
+  const { data: tenant } = await supabase.from('tenants').select('slug').eq('id', tenantId).maybeSingle();
+  const { error } = await supabase.auth.signInWithOtp({
+    email: email.trim().toLowerCase(),
+    options: { shouldCreateUser: false, emailRedirectTo: `${otpRedirectOrigin(tenant?.slug)}/?otp=1` },
+  });
+  // Asked again within a minute: the code already in the inbox still works.
+  if (!error || (error.code === 'over_email_send_rate_limit' && /\d+ seconds?/.test(error.message))) return { error: null };
+  console.error('Sign-up code not sent:', error.message);
+  return {
+    error: {
+      message: error.status === 429
+        ? 'Too many codes were requested. Please wait a few minutes and try again.'
+        : 'We could not send the code. Please try again in a moment.',
+    },
+  };
+};
+
 export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => ({
   user: null,
   session: null,
@@ -171,128 +193,30 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => ({
         return { error: { message: 'Your account has been blocked. Please contact support.' }, isBlocked: true };
       }
 
-      // Create the auth user
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            tenant_id: options.tenantId || undefined,
-            tenant_slug: (typeof window !== 'undefined'
-              ? (() => {
-                  const host = window.location.hostname.split(':')[0];
-                  const parts = host.split('.');
-                  if (parts.length >= 2 && parts[parts.length - 1] === 'localhost' && parts[0] !== 'localhost') {
-                    return parts[0];
-                  }
-                  if (parts.length >= 3) {
-                    const sub = parts[0];
-                    const reserved = ['www', 'admin', 'portal', 'api', 'app'];
-                    return reserved.includes(sub) ? undefined : sub;
-                  }
-                  return undefined;
-                })()
-              : undefined),
-            name: options.customerName || email.split('@')[0],
-          },
-          emailRedirectTo: typeof window !== 'undefined'
-            ? `${window.location.origin}/auth/callback`
-            : undefined,
-        }
+      if (!options.tenantId) {
+        return { error: { message: 'We could not identify this site. Please reload and try again.' } };
+      }
+
+      // The server creates the login, and the customer when this company does not know the email
+      // yet. An email it does know (a guest booking, an invite) is joined only after the code.
+      const { error: fnError } = await supabase.functions.invoke('customer-signup', {
+        body: {
+          email,
+          password,
+          tenant_id: options.tenantId,
+          customer_name: options.customerName || undefined,
+          customer_phone: options.customerPhone || undefined,
+        },
       });
 
-      if (authError) {
-        // With email auto-confirm enabled, supabase.auth.signUp returns a
-        // "User already registered" error for an existing email instead of the
-        // empty-identities response. That email may be an ORPHAN (auth user with
-        // no customer record for this tenant) which previously trapped the user in
-        // a signup<->login loop. Route it through customer-signup, which self-heals
-        // the orphan (creates the customer + link, resets the password), then send
-        // the OTP — exactly like the cross-tenant path below.
-        const authMsg = (authError.message || '').toLowerCase();
-        const alreadyRegistered =
-          authMsg.includes('already registered') ||
-          authMsg.includes('already been registered') ||
-          authMsg.includes('user already exists');
-
-        if (alreadyRegistered && options.tenantId) {
-          const { data: signupResult, error: fnError } = await supabase.functions.invoke('customer-signup', {
-            body: {
-              email,
-              password,
-              customer_id: options.customerId || undefined,
-              tenant_id: options.tenantId,
-              customer_name: options.customerName || undefined,
-              customer_phone: options.customerPhone || undefined,
-            },
-          });
-
-          if (fnError) {
-            return { error: { message: fnError.message || 'Failed to create account' } };
-          }
-          if (signupResult?.error) {
-            return { error: { message: signupResult.error } };
-          }
-
-          await supabase.functions.invoke('send-verification-otp', {
-            body: { email, tenant_id: options.tenantId },
-          });
-
-          return { error: null, data: { user: null, session: null, needsOTPVerification: true, email } };
-        }
-
-        console.error('Sign up error:', authError);
-        return { error: authError };
+      if (fnError) {
+        console.error('Sign up error:', fnError);
+        const reported = await (fnError as { context?: Response }).context?.json?.().catch(() => null);
+        return { error: { message: reported?.error || 'Failed to create account' } };
       }
 
-      if (!authData.user) {
-        return { error: { message: 'Failed to create user account' } };
-      }
-
-      // Check if email already exists on another tenant
-      if (!authData.user.identities || authData.user.identities.length === 0) {
-        // Auth user exists — use edge function for cross-tenant signup
-        console.log('Email exists on another tenant, using cross-tenant signup');
-        const { data: signupResult, error: fnError } = await supabase.functions.invoke('customer-signup', {
-          body: {
-            email,
-            password,
-            customer_id: options.customerId || undefined,
-            tenant_id: options.tenantId || undefined,
-            customer_name: options.customerName || undefined,
-            customer_phone: options.customerPhone || undefined,
-          },
-        });
-
-        if (fnError) {
-          console.error('Cross-tenant signup error:', fnError);
-          return { error: { message: fnError.message || 'Failed to create account' } };
-        }
-
-        if (signupResult?.error) {
-          return { error: { message: signupResult.error } };
-        }
-
-        // Send OTP for verification
-        if (options.tenantId) {
-          await supabase.functions.invoke('send-verification-otp', {
-            body: { email, tenant_id: options.tenantId },
-          });
-        }
-
-        return { error: null, data: { user: null, session: null, needsOTPVerification: true, email } };
-      }
-
-      // New user created — send OTP verification email
-      if (options.tenantId) {
-        const { error: otpError } = await supabase.functions.invoke('send-verification-otp', {
-          body: { email, tenant_id: options.tenantId },
-        });
-
-        if (otpError) {
-          console.error('Failed to send OTP:', otpError);
-        }
-      }
+      const { error: codeError } = await sendEmailCode(email, options.tenantId);
+      if (codeError) return { error: codeError };
 
       return { error: null, data: { user: null, session: null, needsOTPVerification: true, email } };
     } catch (error) {
@@ -309,40 +233,37 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => ({
     try {
       set({ loading: true });
 
-      // Verify the OTP via edge function
-      const { data: verifyResult, error: fnError } = await supabase.functions.invoke('verify-otp', {
-        body: { email, code, tenant_id: tenantId },
+      // The code signs them in, and that session proves the email is theirs: only such a
+      // session may be joined to an existing customer (the booking server checks).
+      const { data, error: codeError } = await supabase.auth.verifyOtp({
+        type: 'email',
+        email: email.trim().toLowerCase(),
+        token: code,
       });
 
-      if (fnError) {
-        console.error('OTP verification error:', fnError);
-        return { error: { message: fnError.message || 'Failed to verify code' } };
+      if (codeError || !data.session || !data.user) {
+        return { error: { message: 'Invalid or expired code' } };
       }
 
-      if (!verifyResult?.verified) {
-        return { error: { message: verifyResult?.error || 'Invalid or expired code' } };
+      // The password they chose, before the join. On a brand-new account it is set already.
+      const { error: passwordError } = await supabase.auth.updateUser({ password });
+      if (passwordError && passwordError.code !== 'same_password') {
+        console.error('Could not set the password:', passwordError);
+        await supabase.auth.signOut({ scope: 'local' });
+        return { error: { message: passwordError.message || 'Failed to sign in' } };
       }
 
-      // OTP verified — sign in with password
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      if (signInError) {
-        console.error('Sign in after OTP error:', signInError);
-        return { error: { message: signInError.message || 'Failed to sign in' } };
-      }
-
-      if (data.user) {
-        // Check for existing customer user or auto-create
+      {
         let customerUser = await fetchCustomerUser(data.user, tenantId);
 
-        if (!customerUser && tenantId) {
-          // Connect their customer record, creating it when there is none (booking server).
-          if (data.session && (await linkCustomerAccount(data.session.access_token, true))) {
-            customerUser = await fetchCustomerUser(data.user, tenantId);
-          }
+        // Connect their customer record, creating it when there is none (booking server).
+        if (!customerUser && (await linkCustomerAccount(data.session.access_token, true))) {
+          customerUser = await fetchCustomerUser(data.user, tenantId);
+        }
+
+        if (!customerUser) {
+          await supabase.auth.signOut({ scope: 'local' });
+          return { error: { message: 'We could not open your account. Please contact us.' } };
         }
 
         set({
@@ -365,15 +286,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => ({
 
   resendOTP: async (email, tenantId) => {
     try {
-      const { error } = await supabase.functions.invoke('send-verification-otp', {
-        body: { email, tenant_id: tenantId },
-      });
-
-      if (error) {
-        return { error: { message: error.message || 'Failed to resend code' } };
-      }
-
-      return { error: null };
+      return await sendEmailCode(email, tenantId);
     } catch (error) {
       return { error: { message: 'An unexpected error occurred' } };
     }

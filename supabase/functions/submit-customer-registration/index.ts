@@ -191,6 +191,8 @@ Deno.serve(async (req) => {
           const customerSync: Record<string, unknown> = {
             identity_verification_status: verificationStatus,
           };
+          // The newer status too: the Customers list reads that one.
+          if (verificationStatus === 'verified') customerSync.verification_status = 'verified';
           // feat-024 R15 (Ghulam, 12 Dec): licence details only from a PASSED check.
           // A failed or needs-review check gives the customer its verdict and nothing else.
           if (verificationStatus === 'verified') {

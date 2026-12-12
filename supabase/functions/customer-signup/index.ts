@@ -8,8 +8,7 @@ const corsHeaders = {
 interface CustomerSignupRequest {
   email: string;
   password: string;
-  customer_id?: string;  // Optional: link to existing customer from booking
-  tenant_id?: string;    // Tenant for multi-tenancy
+  tenant_id?: string;    // The company being joined (required)
   customer_name?: string;
   customer_phone?: string;
 }
@@ -32,7 +31,6 @@ Deno.serve(async (req) => {
     const {
       email,
       password,
-      customer_id,
       tenant_id,
       customer_name,
       customer_phone
@@ -42,6 +40,13 @@ Deno.serve(async (req) => {
     if (!email || !password) {
       return new Response(
         JSON.stringify({ error: 'Email and password are required' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (!tenant_id) {
+      return new Response(
+        JSON.stringify({ error: 'We could not tell which company this is for. Please reload the page.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -67,6 +72,19 @@ Deno.serve(async (req) => {
       existingAuthUser = users.find((u: any) => (u.email ?? '').toLowerCase() === wanted) ?? null;
       if (users.length < 1000) break;
     }
+
+    // feat-024 privacy: does this company already hold a customer with this email (a guest
+    // booking, an invite, one staff added)? Their record may be opened only by someone who
+    // proves the email is theirs, so nothing is joined here: see `code_required` below.
+    // Case-blind: "Pat@Example.com" typed by staff is the same person (QA sheet C13.5).
+    const { data: sameEmail, error: sameEmailError } = await supabaseAdmin
+      .from('customers')
+      .select('id')
+      .eq('tenant_id', tenant_id)
+      .ilike('email', wanted.replace(/[\\%_]/g, (c: string) => '\\' + c))
+      .limit(1);
+    if (sameEmailError) throw sameEmailError;
+    const customerExists = (sameEmail ?? []).length > 0;
 
     let authUserId = '';
 
@@ -116,6 +134,30 @@ Deno.serve(async (req) => {
           );
         }
       }
+    }
+
+    if (customerExists) {
+      // The login must exist for a code to be sent to it. Its password is random: the one typed
+      // here is set by the page only after the code is entered. An existing login is not touched.
+      if (!existingAuthUser) {
+        const { error: createError } = await supabaseAdmin.auth.admin.createUser({
+          email: wanted,
+          password: crypto.randomUUID() + crypto.randomUUID().toUpperCase(),
+          email_confirm: true,
+          user_metadata: { name: customer_name || wanted.split('@')[0], type: 'customer' },
+        });
+        if (createError) {
+          console.error('Failed to create auth user for a code:', createError);
+          return new Response(
+            JSON.stringify({ error: 'Failed to create account' }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+      }
+      return new Response(
+        JSON.stringify({ code_required: true }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
     if (existingAuthUser && !authUserId) {
@@ -168,71 +210,32 @@ Deno.serve(async (req) => {
       authUserId = authData.user.id;
     }
 
-    let finalCustomerId = customer_id;
+    // Always a new record: an email this company already knows never gets this far.
+    const { data: newCustomer, error: customerError } = await supabaseAdmin
+      .from('customers')
+      .insert({
+        email,
+        name: customer_name || email.split('@')[0],
+        phone: customer_phone || null,
+        tenant_id,
+        type: 'Individual',
+        status: 'Active',
+      })
+      .select()
+      .single();
 
-    // If no existing customer_id provided, reuse an existing customer for this
-    // email+tenant if present (another orphan shape), else create a new one.
-    if (!finalCustomerId) {
-      // Case-blind: a record staff typed as "Pat@Example.com" is the same person
-      // as a sign-up for "pat@example.com" (QA sheet C13.5).
-      let existingCustomerQuery = supabaseAdmin
-        .from('customers')
-        .select('id')
-        .ilike('email', wanted.replace(/[\\%_]/g, (c: string) => '\\' + c))
-        .limit(1);
-      if (tenant_id) existingCustomerQuery = existingCustomerQuery.eq('tenant_id', tenant_id);
-      const { data: existingRows } = await existingCustomerQuery;
-      const existingCustomer = existingRows?.[0] ?? null;
-
-      if (existingCustomer) {
-        finalCustomerId = existingCustomer.id;
-        console.log('Reusing existing customer for tenant:', finalCustomerId);
-      } else {
-        const { data: newCustomer, error: customerError } = await supabaseAdmin
-          .from('customers')
-          .insert({
-            email,
-            name: customer_name || email.split('@')[0],
-            phone: customer_phone || null,
-            tenant_id: tenant_id || null,
-            type: 'Individual',
-            status: 'Active',
-          })
-          .select()
-          .single();
-
-        if (customerError) {
-          console.error('Failed to create customer record:', customerError);
-          // Clean up only a freshly-created auth user, never a reclaimed orphan
-          if (!existingAuthUser) await supabaseAdmin.auth.admin.deleteUser(authUserId);
-          return new Response(
-            JSON.stringify({ error: 'Failed to create customer profile' }),
-            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          );
-        }
-
-        finalCustomerId = newCustomer.id;
-        console.log('Created new customer:', finalCustomerId);
-      }
-    } else {
-      // Verify the customer exists and belongs to the tenant
-      const { data: existingCustomer, error: fetchError } = await supabaseAdmin
-        .from('customers')
-        .select('id, tenant_id')
-        .eq('id', customer_id)
-        .single();
-
-      if (fetchError || !existingCustomer) {
-        console.error('Customer not found:', fetchError);
-        if (!existingAuthUser) await supabaseAdmin.auth.admin.deleteUser(authUserId);
-        return new Response(
-          JSON.stringify({ error: 'Customer record not found' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
-      }
-
-      console.log('Linking to existing customer:', finalCustomerId);
+    if (customerError) {
+      console.error('Failed to create customer record:', customerError);
+      // Clean up only a freshly-created auth user, never a reclaimed orphan
+      if (!existingAuthUser) await supabaseAdmin.auth.admin.deleteUser(authUserId);
+      return new Response(
+        JSON.stringify({ error: 'Failed to create customer profile' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
+
+    const finalCustomerId = newCustomer.id;
+    console.log('Created new customer:', finalCustomerId);
 
     // Create the customer_users link
     const { data: customerUser, error: linkError } = await supabaseAdmin

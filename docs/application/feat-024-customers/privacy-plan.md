@@ -138,3 +138,24 @@ no login. `20261212160000_close_reports.sql` closes 13 of them to visitors, on s
 own ROLLBACK file. Profit is now limited to the company. The customer, payment and rental reports still answer
 any login, renters included, until `20261212110000` closes the tables behind them. `rental_extension_totals`
 waits for that file too, because the booking site reads it.
+
+## Sign-up opened an existing customer's record
+
+Anyone could sign up with a guest's or invited customer's email, choose a password, and open that person's
+record. No code was asked. Proved four ways on 12 Dec: the sign-up itself, another customer's id sent with
+it, signing up at a second company then signing in at the first, and the Google join with a password login.
+
+Now a login is joined to an existing customer only when the session proves the email (a code from the inbox,
+Google or Apple). Sign-up asks for a six-digit code when the company already knows the email; a brand-new
+person signs up as before. The typed password is set only after the code, which also ends any session a
+stranger had. Invite sign-up with a passed check now fills both verified columns.
+
+Changed: `customer-signup`, `customer-google-link`, `submit-customer-registration`, the booking server's
+`account` route, the sign-up pages. **Tested on localhost only; nothing deployed.** The function and the pages
+go together: an older page shows "Something went wrong" to a person whose email the company already knows.
+
+Still open:
+- A signed-in browser can write `customer_users` itself (proved), which gets round all of this. The sites on
+  `main` still do that write, so the lock has to wait for this code to be released, with the customer tables.
+- Someone who signs up first with an email nobody has used is never asked for a code. If its owner later
+  books as a guest, that booking lands in the stranger's account. Asking everyone for a code closes it.
