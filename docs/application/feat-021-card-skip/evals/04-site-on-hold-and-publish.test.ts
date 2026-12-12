@@ -46,6 +46,12 @@ describe("04 the site on hold, and Publish", () => {
     expect(FN).toMatch(/if \(hasCard\) \{(?:(?!hasCard: true).)*booking_site_held: false/s);
   });
 
+  it("04.7 a card added under Wallet (customer.updated) is listened for and lifts it", () => {
+    expect(src("supabase/functions/_shared/subscription-webhook-events.ts")).toContain('"customer.updated"');
+    expect(WEBHOOK).toContain("await handleCustomerUpdated(stripe, supabase, event.data.object);");
+    expect(WEBHOOK).toMatch(/async function handleCustomerUpdated\([\s\S]*?if \(!card\) return;[\s\S]*?update\(\{ booking_site_held: false \}\)/);
+  });
+
   it("04.5 no hold: Publish exactly as before", () => {
     expect(HOOK).toContain("if (!held) return true;");
   });

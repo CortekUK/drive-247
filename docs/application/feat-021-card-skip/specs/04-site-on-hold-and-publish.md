@@ -12,7 +12,7 @@ What the public sees on a skipper's booking site, how the owner previews it, and
 - **04.2** The owner sees the real site with their private link `?preview=<token>` (checked by `booking_preview_ok()`; the token itself is never readable with the public key). The link sets a cookie for the rest of the visit. The portal's visual editor (`?cms-edit=1`) keeps working.
 - **04.3** In the portal, **Publish** (the visual editor's main button, which reads "Publish your site" while the site is held; a page's "Publish" bar; the sidebar's page switch) first opens the card form: "Add a card to go live. No charge until [date]." After the card is added, the publish goes ahead in the same click. Closing the form publishes nothing.
 - **04.4** Adding the card from anywhere (banner, an email, Publish) lifts the hold (`platform-card` `finish`); the public site shows the real pages within a minute.
-- **04.7** A card added any other way lifts the hold too: Stripe's own billing page or a new subscription (`subscription-webhook`, when Stripe reports a live subscription with a card), and opening the card form when a card is already on file (`platform-card` `start`).
+- **04.7** A card added any other way lifts the hold too: Stripe's own billing page or a new subscription (`subscription-webhook`, when Stripe reports a live subscription with a card, or a new default card on its customer, which is all it reports for a card added under Wallet), and opening the card form when a card is already on file (`platform-card` `start`).
 - **04.5** A company with no hold publishes exactly as before.
 - **04.6** A booking site running before the database change keeps working (the middleware reads without the column if it is missing).
 
