@@ -279,6 +279,37 @@ async function extrasCharges(sb: Sb, rentalId: string): Promise<Row[]> {
   return data ?? [];
 }
 
+/**
+ * Back from paying for extras? Record it now, the same way recover-pending-stripe-payments
+ * does a minute later, so the page never asks again for money already taken. The status
+ * check in the update and an idempotent allocation make it safe beside the webhook and that job.
+ */
+export async function settleExtras(sb: Sb, tenant: Row, rentalId: string): Promise<void> {
+  try {
+    const waiting = (await paymentsFor(sb, rentalId, 'Extras')).filter((row) => row.status === 'Pending' && row.stripe_checkout_session_id);
+    if (!waiting.length) return;
+    const { stripe, options } = stripeFor(tenant);
+    for (const row of waiting) {
+      const session = await stripe.checkout.sessions.retrieve(row.stripe_checkout_session_id, undefined, options);
+      if (session.payment_status !== 'paid') continue;
+      const now = new Date().toISOString();
+      const { error } = await sb.from('payments').update({
+        status: 'Completed',
+        capture_status: 'captured',
+        stripe_payment_intent_id: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id ?? null,
+        paid_at: now,
+        updated_at: now,
+      }).eq('id', row.id).eq('status', 'Pending');
+      if (error) throw error;
+      const { error: applyError } = await sb.rpc('payment_apply_fifo_v2', { p_id: row.id });
+      if (applyError) throw applyError;
+    }
+  } catch (cause) {
+    // The page still loads; the every-minute job records the payment instead.
+    console.error('[simple-booking] extras payment not recorded yet on', rentalId, cause instanceof Error ? cause.message : '');
+  }
+}
+
 /** What is owed for extras now, and how much of it the customer may still take off. */
 export async function extrasOwed(sb: Sb, rentalId: string) {
   const charges = await extrasCharges(sb, rentalId);

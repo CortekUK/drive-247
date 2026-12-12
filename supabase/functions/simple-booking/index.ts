@@ -32,7 +32,7 @@ import {
 import { getBonzahSellability } from '../_shared/bonzah-client.ts';
 import { getTenantNotificationRecipient, sendResendEmail } from '../_shared/resend-service.ts';
 import { bookingVerificationState, startFromBooking } from '../_shared/verification/booking.ts';
-import { addExtras, buyCover, extrasOwed, payExtras, removeExtras, settleCover, type Outcome } from './addons.ts';
+import { addExtras, buyCover, extrasOwed, payExtras, removeExtras, settleCover, settleExtras, type Outcome } from './addons.ts';
 
 const SIMPLE_BOOKING_SLUGS: readonly string[] = ['northwind'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -224,6 +224,7 @@ async function stepsFor(sb: Sb, tenant: Row, rental: Row, customer: Row) {
   const policyStatus = String(policy?.status ?? '').toLowerCase();
   let protection: StepState = 'todo';
   const coverPaid = await settleCover(sb, tenant, rental, policyStatus === 'active');
+  await settleExtras(sb, tenant, rental.id);
   if (policyStatus === 'active' || insurance === 'verified' || insurance === 'bonzah') protection = 'done';
   else if (coverPaid || insurance === 'uploaded') protection = 'checking';
   else if (insurance === 'rejected') protection = 'failed';
