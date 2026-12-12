@@ -104,7 +104,8 @@ export function BookingStepsCard({ rental }: { rental: CustomerRentalDetail }) {
               <p className={cn('text-[15px] font-medium', step.state === 'locked' ? 'text-pv-muted-fg' : 'text-pv-fg')}>{STEP_NAMES[step.key]}</p>
               <span className="ml-auto text-[13px] text-pv-muted-fg">{stateWords(step.key, step.state, status.coverPaid)}</span>
             </div>
-            {step.key === next ? (
+            {/* A card waits for nothing: it can be added before the other steps. */}
+            {step.key === next || (step.key === 'card' && step.state === 'todo') ? (
               <div className="mt-3.5 sm:pl-[42px]">
                 {step.key === 'id' ? (
                   <IdStep tenantId={tenant!.id} rentalId={rental.id} failed={step.state === 'failed'} onStarted={refresh} />
