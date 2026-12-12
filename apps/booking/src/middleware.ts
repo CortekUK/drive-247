@@ -294,7 +294,7 @@ async function readTenantGetsV2Site(tenantSlug: string): Promise<boolean> {
         .eq('slug', tenantSlug)
         .abortSignal(AbortSignal.timeout(V2_SITE_TIMEOUT_MS))
         .maybeSingle();
-    const base = 'portal_experience, payment_provider, booking_v2_enabled, custom_site_eligible';
+    const base = 'portal_experience, booking_v2_enabled, custom_site_eligible';
     let { data, error } = await read(`${base}, booking_site_held`);
     // feat-021: a database without booking_site_held yet (code ahead of the
     // migration) must not take the v2 site down: read without it, nothing held.
