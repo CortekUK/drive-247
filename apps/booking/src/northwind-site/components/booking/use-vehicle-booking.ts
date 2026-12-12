@@ -34,6 +34,7 @@ import {
 import { toQuoteVehicle } from "@nw/lib/quote/quote-vehicle";
 import type { PickupLocation, UnavailableReason } from "@nw/lib/vehicles/types";
 import { isSellableOnline } from "@nw/lib/vehicles/sellable";
+import { readDraft } from "@nw/site-v2/book-simple/paid-stash";
 
 import {
   describeOutstanding,
@@ -47,7 +48,7 @@ import {
   trackBookingProgress,
   type BookingStage,
 } from "@/lib/abandoned-booking-tracker";
-import { deriveBookingRules, resolveDeliveryModes } from "./booking-rules";
+import { deriveBookingRules, forStaff, resolveDeliveryModes } from "./booking-rules";
 import { carPickupArrangement } from "./car-pickup-arrangement";
 import {
   readPaymentReturn,
@@ -61,7 +62,8 @@ import {
   resolveBrowserTimezone,
   todayIso,
 } from "./time-utils";
-import { firstLegalPickup, firstLegalReturnDay, firstLegalReturnSlot } from "./trip-window";
+import { useStaffBooking } from "./staff-booking";
+import { firstLegalPickup, firstLegalReturnDay, firstLegalReturnSlot, pickupFloor } from "./trip-window";
 import { calendarDaysBetween } from "./promo-rules";
 import { useDurationDiscount } from "./use-duration-discount";
 import { usePromoCode } from "./use-promo-code";
@@ -182,11 +184,23 @@ export type PrepareCheckoutResult =
  */
 export function useVehicleBooking(vehicleId: string, options: { simple?: boolean; hasOwnDraft?: boolean } = {}) {
   const { simple = false, hasOwnDraft = false } = options;
+  const staff = useStaffBooking();
+  const isStaff = staff !== null;
   const hydrated = useHydrateBookingStore();
   const { tenant, isLoading: tenantLoading, error: tenantError } = useTenant();
   const { formatCurrency } = useTenantBranding();
 
-  const form = useBookingStore();
+  const stored = useBookingStore();
+  const picked = staff?.customer ?? null;
+  // Staff pick the customer. Who it is stays on this screen: it is never put in
+  // the store, which the browser keeps.
+  const form = useMemo(
+    () =>
+      isStaff
+        ? { ...stored, customerName: picked?.name ?? "", customerEmail: picked?.email ?? "", customerPhone: picked?.phone ?? "", smsConsent: false }
+        : stored,
+    [isStaff, stored, picked],
+  );
   const { vehicle, isLoading: vehicleLoading, notFound, isError, refetch } =
     useVehicle(vehicleId);
 
@@ -211,7 +225,7 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
   const pickupLocations = carArrangement?.pickupLocations ?? tenantPickupLocations;
   const returnLocations = carArrangement?.returnLocations ?? tenantReturnLocations;
 
-  const rules = useMemo(() => deriveBookingRules(tenant), [tenant]);
+  const rules = useMemo(() => (isStaff ? forStaff(deriveBookingRules(tenant)) : deriveBookingRules(tenant)), [tenant, isStaff]);
   const modes = useMemo(
     () => carArrangement?.modes ?? resolveDeliveryModes(tenant, tenantPickupLocations),
     [carArrangement, tenant, tenantPickupLocations],
@@ -335,7 +349,7 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
       preferredSlot,
     } = firstLegalPickup(rules);
 
-    if (!isIsoDate(state.pickupDate) || state.pickupDate < firstPickup) {
+    if (!isIsoDate(state.pickupDate) || state.pickupDate < pickupFloor(rules)) {
       patch.pickupDate = firstPickup;
     }
     const pickupDate = patch.pickupDate ?? state.pickupDate;
@@ -369,7 +383,7 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
    * the seeding. A browser that already holds this booking keeps its own copy.
    */
   useEffect(() => {
-    if (!hydrated || !tenant?.id) return;
+    if (!hydrated || !tenant?.id || isStaff) return;
     let cancelled = false;
     void takeResumedBooking(tenant.id).then((resumed) => {
       if (cancelled || !resumed) return;
@@ -402,7 +416,7 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
     };
     // `form` is a fresh object on every store write (see the seeding above).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, tenant?.id, vehicleId]);
+  }, [hydrated, tenant?.id, vehicleId, isStaff]);
 
   /* ── a signed-in customer ───────────────────────────────────────────────
    * Sheet C12.1: a customer who was logged in still got an empty "Your
@@ -705,8 +719,9 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
         unavailableReason,
         now: new Date(),
         simple,
+        pickedCustomerId: isStaff ? (picked?.id ?? null) : undefined,
       }),
-    [form, rules, modes, vehicle, bookedDates.isRangeAvailable, unavailableReason, simple, hasOwnDraft, booking.state.status],
+    [isStaff, picked, form, rules, modes, vehicle, bookedDates.isRangeAvailable, unavailableReason, simple, hasOwnDraft, booking.state.status],
   );
 
   /**
@@ -1166,7 +1181,7 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
     setCheckoutMessage(null);
     if (!validation.isComplete) return { ok: false, kind: "incomplete", message: null };
     if (hardBlockReason !== null) return { ok: false, kind: "failed", message: hardBlockReason };
-    if (!tenant || !vehicle || !quote.ready) return { ok: false, kind: "incomplete", message: null };
+    if (!tenant || !vehicle || !quote.ready || (isStaff && !picked)) return { ok: false, kind: "incomplete", message: null };
 
     const result = await createBooking({
       tenantId: tenant.id,
@@ -1179,6 +1194,7 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
       returnLocation: bookingLegs.return,
       promoCode: quote.promoDiscount > 0 ? (appliedPromo?.code ?? null) : null,
       simple: true,
+      staff: picked ? { customerId: picked.id, draftId: readDraft()?.rentalId ?? null } : undefined,
     });
     if (result === null) return { ok: false, kind: "busy", message: null };
     if (!result.ok) {
@@ -1190,7 +1206,7 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
     return request === null
       ? { ok: false, kind: "failed", message: "We could not work out the price. Nothing has been charged. Please try again." }
       : { ok: true, request, rentalNumber: result.booking.rentalNumber };
-  }, [validation.isComplete, hardBlockReason, tenant, vehicle, quote, createBooking, form, mode, billableExtras, bookingLegs, appliedPromo, requestFor]);
+  }, [validation.isComplete, hardBlockReason, tenant, vehicle, quote, createBooking, form, mode, billableExtras, bookingLegs, appliedPromo, requestFor, isStaff, picked]);
 
   /* ── abandoned-booking tracking ───────────────────────────────────────────
    * Reports how far the renter got (debounced, fire-and-forget) so Drive 247
@@ -1199,7 +1215,8 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
   const trackedRentalId =
     booking.state.status === "ready" ? booking.state.booking.rentalId : null;
   useEffect(() => {
-    if (!hydrated || !tenant?.id || !vehicle) return;
+    // Only a customer can leave a booking half done.
+    if (!hydrated || !tenant?.id || !vehicle || isStaff) return;
     const stage: BookingStage =
       paidHandoff !== null
         ? "completed"
@@ -1231,6 +1248,7 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
     return () => window.clearTimeout(timer);
   }, [
     hydrated,
+    isStaff,
     tenant?.id,
     vehicle,
     paidHandoff,

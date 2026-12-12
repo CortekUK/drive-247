@@ -10,9 +10,10 @@ import { cn } from "@nw/lib/utils";
 
 import { TextField } from "../book/steps/flow-fields";
 import { FLOW_COLUMN, PRIMARY_BUTTON, QUIET_LINK } from "../book/steps/step-shell";
-import { changeBookingEmail, fetchBookingSteps, nextStep, sendBookingCode, type BookingStepKey } from "./api";
+import { changeBookingEmail, fetchBookingSteps, nextStep, sendBookingCode } from "./api";
 import { CodeEntry } from "./code-entry";
 import type { PaidBooking } from "./paid-stash";
+import { STEP_NAMES } from "./step-marks";
 
 /** Screen 2 after the money moved: the payment line stays, the email code comes next. */
 export function CodeScreen({ paid, onEmail, onSignedIn }: {
@@ -134,12 +135,6 @@ export function CodeScreen({ paid, onEmail, onSignedIn }: {
     </div>
   );
 }
-
-export const STEP_NAMES: Record<BookingStepKey, string> = {
-  id: "ID verification",
-  protection: "Protection",
-  agreement: "Agreement",
-};
 
 /** Screen 3: what is done, what is left, and the one button that opens their rental. */
 export function StepsScreen({ paid, onGo, opening }: { paid: PaidBooking; onGo: () => void; opening: boolean }) {

@@ -1,0 +1,15 @@
+/**
+ * New Rental draws the booking site's own screens. They are written for that
+ * site's Tailwind 4; this is what they need on top of this app's Tailwind 3.
+ * Their colours are in tailwind.config.ts. Nothing else here uses these names.
+ */
+@import "../../../booking/src/northwind-site/styles/booking-motion.css";
+@import "../../../booking/src/northwind-site/styles/pv-names.css";
+
+/* Centred with `translate`, as Tailwind 4 does it: the opening animation sets
+   `transform`, which would pull the dialog off centre while it runs. */
+.v2-theme [data-slot="dialog-content"].bg-pv-card {
+  --tw-translate-x: 0;
+  --tw-translate-y: 0;
+  translate: -50% -50%;
+}

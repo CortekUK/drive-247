@@ -8,6 +8,7 @@ import { ChevronDown, Loader2, Lock } from "lucide-react-nw";
 
 import { describePromoDiscount } from "@nw/components/booking/booking-form-logic";
 import { clearReturnStash, readPaymentReturn, stashForReturn } from "@nw/components/booking/payment-panel-logic";
+import { useStaffBooking } from "@nw/components/booking/staff-booking";
 import { formatClockLabel } from "@nw/components/booking/time-utils";
 import { useVehicleBooking, type VehicleBooking } from "@nw/components/booking/use-vehicle-booking";
 import { Input } from "@nw/components/ui/input";
@@ -184,6 +185,7 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
   const stripe = useStripe();
   const elements = useElements();
   const { form, rules, quote, formProps, vehicle, formatCurrency, tenant } = booking;
+  const staff = useStaffBooking();
   const signedIn = useCustomerAuthStore((s) => s.membership?.customer.email ?? null);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -192,7 +194,7 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
   const [cardReady, setCardReady] = useState(false);
   const [tried, setTried] = useState(false);
   const total = formatCurrency(quote.grandTotal);
-  const typo = signedIn ? null : suggestEmail(form.customerEmail);
+  const typo = signedIn || staff ? null : suggestEmail(form.customerEmail);
   const agreed = form.agreeTerms && form.agreeCharges;
 
   const setRunning = (next: boolean) => {
@@ -293,13 +295,17 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
 
   return (
     <div className="mx-auto w-full max-w-[54rem]">
-      <h1 className="pr-12 text-[24px] font-medium tracking-[-0.03em] text-pv-fg sm:text-[28px]">Your details and payment</h1>
+      <h1 className="pr-12 text-[24px] font-medium tracking-[-0.03em] text-pv-fg sm:text-[28px]">
+        {staff ? "Customer and payment" : "Your details and payment"}
+      </h1>
       <div className="mt-5 grid gap-7 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-10">
         <div className="lg:order-2">
           <TripSummary booking={booking} placeLabel={placeLabel} onChange={busy ? undefined : onBack} />
         </div>
 
         <div className="space-y-5 lg:order-1" onBlur={booking.handleFormBlur}>
+          {staff ? staff.details(formProps.errorFor("customerEmail")) : (
+          <>
           <TextField
             id="customer-email"
             label="Email"
@@ -340,6 +346,8 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
               error={formProps.errorFor("customerPhone")}
             />
           </div>
+          </>
+          )}
 
           <div className="relative min-h-[150px]">
             <PaymentElement
@@ -365,12 +373,13 @@ function PayForm({ booking, setup, placeLabel, startError, onBack, onPaid, onBus
               error={tried && !agreed ? "Please tick this to go on." : undefined}
             >
               I&apos;m {rules.minimumAge} or older. I agree to the{" "}
-              <a href="/terms" target="_blank" rel="noreferrer" className="text-pv-primary underline underline-offset-2">
+              <a href={staff?.termsUrl ?? "/terms"} target="_blank" rel="noreferrer" className="text-pv-primary underline underline-offset-2">
                 rental terms and cancellation policy
               </a>
               , and I authorise charges after the rental for fuel, extra mileage, tolls, fines or damage, as in the rental agreement.
             </CheckboxRow>
-            {rules.smsConsentRequired ? (
+            {/* Only the customer can agree to be texted. */}
+            {rules.smsConsentRequired && !staff ? (
               <CheckboxRow id="sms-consent" checked={form.smsConsent} onChange={(checked) => form.set("smsConsent", checked)} optional>
                 Text me booking updates. Message and data rates may apply; reply STOP to opt out.
               </CheckboxRow>

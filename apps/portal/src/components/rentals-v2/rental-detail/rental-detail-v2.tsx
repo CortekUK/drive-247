@@ -71,6 +71,7 @@ import { RightRail, rentalRailTabs } from "./right-rail";
 import { ContextColumn, DOCK_CLEARANCE, RecordDock, RecordDockNav, contextTabPanels, useWiderThan } from "@/components/ui-v2/record-dock";
 import { EmptyHint, Panel } from "./_kit";
 import { useDiscardUntouchedDraftOnLeave } from "../rental-drafts";
+import { StepsLeft } from "../new-rental/steps-left";
 
 /**
  * Which component draws which stage.
@@ -262,6 +263,9 @@ export function RentalDetailV2() {
           <p className="mb-2 shrink-0 rounded-2xl bg-muted px-4 py-2 text-xs text-muted-foreground">
             View only. Your role can see this rental but not change it.
           </p>
+        )}
+        {!isLoading && !extension && !periodView && !overview && (
+          <StepsLeft rentalId={detail.rental.id} stage={stage} onStage={onStage} />
         )}
         <fieldset disabled={readOnly} className="contents">
         {extension ? (

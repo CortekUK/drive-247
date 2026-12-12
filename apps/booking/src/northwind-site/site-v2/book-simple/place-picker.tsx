@@ -54,7 +54,7 @@ export function PlacePicker({ places, placeId, onPlace }: {
       </SelectPrimitive.Trigger>
       <SelectContent
         collisionPadding={12}
-        className="w-(--radix-select-trigger-width) rounded-2xl border-pv-fg/[0.09] bg-pv-card text-pv-fg shadow-lg"
+        className="w-[var(--radix-select-trigger-width)] rounded-2xl border-pv-fg/[0.09] bg-pv-card text-pv-fg shadow-lg"
       >
         {places.map((p) => (
           <SelectItem

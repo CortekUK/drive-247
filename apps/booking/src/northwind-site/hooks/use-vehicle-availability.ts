@@ -18,6 +18,7 @@ import {
   type Interval,
   type TimedTrip,
 } from '@nw/lib/vehicles/availability-time';
+import { useStaffBooking } from '@nw/components/booking/staff-booking';
 import { isClockTime } from '@nw/components/booking/time-utils';
 
 /* ══════════════════════════ the occupancy rule ══════════════════════════
@@ -127,6 +128,9 @@ export function useVehicleAvailability(
   const { tenant, isLoading: tenantLoading } = useTenant();
   const { startDate = null, endDate = null, pickupTime = null, dropoffTime = null, enabled = true } = options;
 
+  // Staff are not stopped by the dates they blocked themselves.
+  const staff = useStaffBooking() !== null;
+
   // A half-filled picker must not be treated as a one-day window.
   const hasRange = !!startDate && !!endDate;
   // Date columns are timezone-agnostic 'YYYY-MM-DD'; strip any time part rather
@@ -143,7 +147,7 @@ export function useVehicleAvailability(
   const isFiltering = enabled && !!tenant && !!reqStart && !!reqEnd;
 
   const query = useQuery({
-    queryKey: ['vehicle-availability', tenant?.id, reqStart, reqEnd, reqPickupTime, reqDropoffTime, bufferMinutes, timezone],
+    queryKey: ['vehicle-availability', tenant?.id, reqStart, reqEnd, reqPickupTime, reqDropoffTime, bufferMinutes, timezone, staff],
     queryFn: async (): Promise<AvailabilitySnapshot> => {
       if (!tenant?.id || !reqStart || !reqEnd) return EMPTY_SNAPSHOT;
 
@@ -211,7 +215,7 @@ export function useVehicleAvailability(
 
       // ── 2. manual blocks ──
       let tenantWideBlock = false;
-      for (const block of blocks.data ?? []) {
+      for (const block of staff ? [] : (blocks.data ?? [])) {
         if (!block.vehicle_id) {
           tenantWideBlock = true;
           continue;
@@ -407,9 +411,10 @@ export function useVehicleBookedDates(
   const id = typeof vehicleId === 'string' ? vehicleId.trim() : '';
   const timezone = tenant?.timezone ?? FALLBACK_OPERATOR_TIMEZONE;
   const bufferMinutes = tenant?.buffer_time_minutes ?? 0;
+  const staff = useStaffBooking() !== null;
 
   const query = useQuery({
-    queryKey: ['vehicle-booked-dates', tenant?.id, id, timezone],
+    queryKey: ['vehicle-booked-dates', tenant?.id, id, timezone, staff],
     queryFn: async (): Promise<OccupiedRange[]> => {
       if (!tenant?.id || !id) return [];
 
@@ -471,7 +476,7 @@ export function useVehicleBookedDates(
         });
       }
 
-      for (const block of blocks.data ?? []) {
+      for (const block of staff ? [] : (blocks.data ?? [])) {
         ranges.push({
           startDate: block.start_date,
           endDate: block.end_date,

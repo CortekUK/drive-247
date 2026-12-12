@@ -6,9 +6,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react-nw";
 
+import { useStaffBooking } from "@nw/components/booking/staff-booking";
 import { useVehicles } from "@nw/hooks/use-vehicles";
 import { supabase } from "@nw/integrations/supabase/client";
 import { useBookingStore, useHydrateBookingStore } from "@nw/lib/stores/booking-store";
+import { cn } from "@nw/lib/utils";
 
 import { deliveryLegsFor, useWhereSetup } from "../book/steps/where-step";
 import { useBookingFlow, type DeliveryLegs } from "../book/use-booking-flow";
@@ -18,6 +20,8 @@ import { emailProved } from "./email-proof";
 import { readBooking, readDraft, writeBooking, writeDraft, type PaidBooking } from "./paid-stash";
 import { PayScreen, PaySkeleton } from "./pay-screen";
 
+const CLOSE =
+  "absolute right-4 top-4 z-30 grid size-10 cursor-pointer place-items-center rounded-full text-pv-muted-fg transition-colors duration-200 hover:bg-pv-fg/[0.05] hover:text-pv-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/25 sm:right-8 sm:top-5";
 const NO_ADDRESS = "The company will confirm the address";
 
 /**
@@ -30,10 +34,14 @@ const NO_ADDRESS = "The company will confirm the address";
  *
  * It runs on the same trip, price, booking and payment code as the five-screen
  * flow in `../book`, which every other company keeps.
+ *
+ * The portal's New Rental is this same page with staff around it
+ * (`staff-booking.tsx`): a change made here shows in both places.
  */
 export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const staff = useStaffBooking();
   const searchParams = useSearchParams();
   const hydrated = useHydrateBookingStore();
   const where = useWhereSetup();
@@ -105,7 +113,7 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
     [placeId, where],
   );
   const flow = useBookingFlow({ deliveryFor, simple: true });
-  const { chooseCar, restored } = flow;
+  const { chooseCar, replaceTrip, restored } = flow;
 
   /* ── the screen ──────────────────────────────────────────────────────── */
 
@@ -186,6 +194,7 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
 
   /* ── after the payment ───────────────────────────────────────────────── */
 
+  const [opening, setOpening] = useState(false);
   const keepPaid = useCallback((next: PaidBooking) => {
     writeBooking("paid", next);
     writeBooking("pending", null);
@@ -195,15 +204,24 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
 
   const handlePaid = useCallback(
     (next: PaidBooking) => {
+      if (staff) {
+        // Staff are signed in already: straight to the rental.
+        writeBooking("pending", null);
+        writeDraft(null);
+        setOpening(true);
+        replaceTrip(null);
+        chooseCar(null);
+        staff.onPaid(next.rentalId);
+        return;
+      }
       // Already signed in with a code, Google or Apple: nothing to prove again.
       keepPaid({ ...next, confirmed: emailProved(next.email) });
       window.history.replaceState(null, "", `${window.location.pathname}?step=pay`);
       window.scrollTo(0, 0);
     },
-    [keepPaid],
+    [keepPaid, staff, replaceTrip, chooseCar],
   );
 
-  const [opening, setOpening] = useState(false);
   const openRental = () => {
     if (!paid) return;
     setOpening(true);
@@ -216,16 +234,17 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
   const ready = hydrated && loaded && restored && placesReady;
 
   return (
-    <div className="relative flex min-h-dvh flex-col">
-      <Link
-        href="/"
-        aria-label="Close and go to the home page"
-        title="Close"
-        className="absolute right-4 top-4 z-30 grid size-10 place-items-center rounded-full text-pv-muted-fg transition-colors duration-200 hover:bg-pv-fg/[0.05] hover:text-pv-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/25 sm:right-8 sm:top-5"
-      >
-        <X aria-hidden className="size-5" strokeWidth={1.75} />
-      </Link>
-      {!ready ? (
+    <div className={cn("relative flex flex-col", staff ? "min-h-full flex-1" : "min-h-dvh")}>
+      {staff ? (
+        <button type="button" onClick={staff.onClose} aria-label="Close and go to rentals" title="Close" className={CLOSE}>
+          <X aria-hidden className="size-5" strokeWidth={1.75} />
+        </button>
+      ) : (
+        <Link href="/" aria-label="Close and go to the home page" title="Close" className={CLOSE}>
+          <X aria-hidden className="size-5" strokeWidth={1.75} />
+        </Link>
+      )}
+      {!ready || (staff && opening) ? (
         <main className="flex-1 px-5 pt-16 sm:px-8">
           <PaySkeleton />
         </main>

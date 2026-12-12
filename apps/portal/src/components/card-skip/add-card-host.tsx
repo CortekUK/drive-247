@@ -17,7 +17,10 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { loadStripe, type Stripe as StripeJs } from "@stripe/stripe-js";
+// `/pure`: Stripe's script loads when a card form asks for it, not on every page.
+// An early load that failed left every later card form waiting for it.
+import { loadStripe } from "@stripe/stripe-js/pure";
+import type { Stripe as StripeJs } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
