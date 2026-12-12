@@ -52,6 +52,34 @@ export async function resolveStaffSender(
 }
 
 /**
+ * May this staff member SEND (not only read)? The portal's `canEdit("messages")`:
+ * viewers never, managers only with editor access to Messages, everyone else yes.
+ * The database applies the same rule to in-app messages (chat_staff_can_send).
+ */
+export async function maySendMessages(
+  db: Db,
+  user: { id: string; role: string; is_super_admin?: boolean | null },
+): Promise<{ ok: true } | Denied> {
+  const denied: Denied = { ok: false, status: 403, message: 'Your role can read messages but not send them' };
+  if (user.is_super_admin || ['head_admin', 'admin', 'ops'].includes(user.role)) return { ok: true };
+  if (user.role !== 'manager') return denied;
+  const { data, error } = await db
+    .from('manager_permissions')
+    .select('id')
+    .eq('app_user_id', user.id)
+    .eq('tab_key', 'messages')
+    .eq('access_level', 'editor')
+    .limit(1);
+  if (error) return { ok: false, status: 500, message: 'Could not verify access' };
+  return data?.length ? { ok: true } : denied;
+}
+
+/** "Company <address>", safe for a mail header whatever the company is called. */
+export function fromHeader(name: string, address: string): string {
+  return `"${name.replace(/["\\<>\s]+/g, ' ').trim()}" <${address}>`;
+}
+
+/**
  * The customer and their conversation, both inside `tenantId`, and the
  * conversation really belonging to that customer.
  */

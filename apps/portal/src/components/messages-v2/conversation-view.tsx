@@ -393,12 +393,13 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
      conversation they were attached in. */
   const bulk = useBulkSelect();
   const { canEdit } = useManagerPermissions();
-  const canBulk = !!bulk && chatMode && !disabled[mode] && canEdit("messages");
+  const mayMessage = canEdit("messages");
+  const canBulk = !!bulk && chatMode && !disabled[mode] && mayMessage;
   const ghostStyle = replies.find((r) => r.text === ghost.current)?.style;
 
   async function handleSend() {
     const text = body.trim();
-    if (disabled[mode] || mode === "call") return;
+    if (!mayMessage || disabled[mode] || mode === "call") return;
     /* An email needs both. The backend will happily send an empty body under a
        subject, and that is not a thing anybody meant to do. */
     if (mode === "email") {
@@ -650,7 +651,12 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
             makes the column width independent of the composer mode: Email
             swaps a one-line box for a subject + body and grows DOWNWARDS, and
             the thread above never moves a pixel sideways. */}
-        <div className="mx-auto w-full max-w-5xl space-y-3">
+        {!mayMessage && (
+          <p className="mx-auto w-full max-w-5xl rounded-2xl bg-muted px-4 py-3 text-[13px] text-muted-foreground">
+            View only. Your role can read these messages but not send them.
+          </p>
+        )}
+        <div className={mayMessage ? "mx-auto w-full max-w-5xl space-y-3" : "hidden"}>
           {/* ONE raised surface: what you write on top, how it is sent along
               its bottom edge — the channel, attachments and the send action
               live inside the box rather than as a separate strip above it. */}

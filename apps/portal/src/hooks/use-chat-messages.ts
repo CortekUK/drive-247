@@ -26,7 +26,7 @@ const PAGE_SIZE = 25;
 
 export function useChatMessages(channelId: string | null, customerId: string | null) {
   const { tenant } = useTenant();
-  const { onNewMessage, onMessagesRead, joinRoom, leaveRoom, markRead } = useSocket();
+  const { onNewMessage, onMessageUpdated, onMessagesRead, joinRoom, leaveRoom, markRead } = useSocket();
   const queryClient = useQueryClient();
   const hasJoinedRoom = useRef(false);
 
@@ -147,6 +147,26 @@ export function useChatMessages(channelId: string | null, customerId: string | n
       }
     });
 
+    /* A text can fail, or its picture finish arriving, after it is on screen. */
+    const unsubUpdated = onMessageUpdated((payload) => {
+      if (payload.channelId !== channelId) return;
+      queryClient.setQueryData(
+        ['chat-messages', tenant?.id, channelId],
+        (oldData: typeof data) => {
+          if (!oldData) return oldData;
+          const pages = oldData.pages.map((page) => ({
+            ...page,
+            messages: page.messages.map((msg) =>
+              msg.id === payload.id
+                ? { ...msg, external_status: payload.externalStatus, metadata: payload.metadata ?? msg.metadata }
+                : msg
+            ),
+          }));
+          return { ...oldData, pages };
+        }
+      );
+    });
+
     const unsubRead = onMessagesRead((payload) => {
       if (payload.channelId !== channelId) return;
 
@@ -178,9 +198,10 @@ export function useChatMessages(channelId: string | null, customerId: string | n
 
     return () => {
       unsubMessage();
+      unsubUpdated();
       unsubRead();
     };
-  }, [channelId, onNewMessage, onMessagesRead, queryClient, tenant?.id, markRead]);
+  }, [channelId, onNewMessage, onMessageUpdated, onMessagesRead, queryClient, tenant?.id, markRead]);
 
   // Mark messages as read when channel is opened
   useEffect(() => {

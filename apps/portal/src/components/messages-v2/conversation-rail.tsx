@@ -303,37 +303,10 @@ export function ConversationRail({
       {/* The one scroll region in this column. The search header above is a
           sibling, not a wrapper, so it stays put without `sticky`. */}
       <div className={`min-h-0 flex-1 overflow-y-auto no-scrollbar ${NO_SCROLLBAR}`}>
-        {!isLoading && filtered.length === 0 ? (
-          <div className="px-6 py-16 text-center">
-            <p className="text-[13px] font-medium">
-              {query ? "No matches" : "No conversations yet"}
-            </p>
-            <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
-              {query
-                ? "Try another name, email address, or word."
-                : "Conversations appear here as soon as somebody writes."}
-            </p>
-          </div>
-        ) : (
-          <AutoSkeleton loading={isLoading} className="space-y-0.5 px-2">
-            {filtered.map((c) => (
-              <Row
-                key={c.id}
-                channel={c}
-                mock={isLoading ? null : decorationFor(c.id)}
-                selected={!isLoading && c.id === selectedId}
-                picking={picking && !isLoading}
-                checked={!!bulk?.selected.has(c.customer_id)}
-                onPick={() => bulk?.toggle(c.customer_id)}
-              />
-            ))}
-          </AutoSkeleton>
-        )}
-
-        {/* Rendered outside the empty/loaded branch above, so an operator whose only
-            contact is from unrecognised numbers still sees something. */}
+        {/* First in the list, and outside the empty/loaded branch below: under a long
+            list of conversations a new number's text was never noticed. */}
         {!query && !picking && unknownThreads.length > 0 && (
-          <div className="mt-2">
+          <div className="mb-2">
             <div className="px-4 pb-1 pt-3">
               <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                 Unknown numbers
@@ -372,6 +345,33 @@ export function ConversationRail({
               ))}
             </div>
           </div>
+        )}
+
+        {!isLoading && filtered.length === 0 ? (
+          <div className="px-6 py-16 text-center">
+            <p className="text-[13px] font-medium">
+              {query ? "No matches" : "No conversations yet"}
+            </p>
+            <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
+              {query
+                ? "Try another name, email address, or word."
+                : "Conversations appear here as soon as somebody writes."}
+            </p>
+          </div>
+        ) : (
+          <AutoSkeleton loading={isLoading} className="space-y-0.5 px-2">
+            {filtered.map((c) => (
+              <Row
+                key={c.id}
+                channel={c}
+                mock={isLoading ? null : decorationFor(c.id)}
+                selected={!isLoading && c.id === selectedId}
+                picking={picking && !isLoading}
+                checked={!!bulk?.selected.has(c.customer_id)}
+                onPick={() => bulk?.toggle(c.customer_id)}
+              />
+            ))}
+          </AutoSkeleton>
         )}
       </div>
 

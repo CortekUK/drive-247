@@ -29,6 +29,15 @@ interface NewMessagePayload {
   externalStatus?: string;
 }
 
+/** A message already on screen changed: its delivery status, or its files arrived. */
+interface MessageUpdatedPayload {
+  id: number;
+  channelId: string;
+  externalStatus: string | null;
+  /** Undefined when the change did not carry it. */
+  metadata?: Record<string, unknown>;
+}
+
 interface TypingPayload {
   customerId: string;
   userType: 'tenant' | 'customer';
@@ -84,6 +93,7 @@ interface RealtimeChatContextType {
   sendBulkMessage: (customerIds: string[], content: string) => void;
   onNewMessage: (callback: (payload: NewMessagePayload) => void) => () => void;
   onTyping: (callback: (payload: TypingPayload) => void) => () => void;
+  onMessageUpdated: (callback: (payload: MessageUpdatedPayload) => void) => () => void;
   onMessagesRead: (callback: (payload: MessagesReadPayload) => void) => () => void;
   onUnreadCount: (callback: (payload: UnreadCountPayload) => void) => () => void;
   onPresenceUpdate: (callback: (payload: PresencePayload) => void) => () => void;
@@ -103,6 +113,7 @@ export function RealtimeChatProvider({ children }: { children: React.ReactNode }
   // Event listener refs
   const messageListenersRef = useRef<Set<(payload: NewMessagePayload) => void>>(new Set());
   const typingListenersRef = useRef<Set<(payload: TypingPayload) => void>>(new Set());
+  const updatedListenersRef = useRef<Set<(payload: MessageUpdatedPayload) => void>>(new Set());
   const readListenersRef = useRef<Set<(payload: MessagesReadPayload) => void>>(new Set());
   const unreadListenersRef = useRef<Set<(payload: UnreadCountPayload) => void>>(new Set());
   const presenceListenersRef = useRef<Set<(payload: PresencePayload) => void>>(new Set());
@@ -188,7 +199,6 @@ export function RealtimeChatProvider({ children }: { children: React.ReactNode }
           event: 'UPDATE',
           schema: 'public',
           table: 'chat_channel_messages',
-          filter: `is_read=eq.true`,
         },
         async (payload) => {
           // Verify this message belongs to our tenant
@@ -199,6 +209,16 @@ export function RealtimeChatProvider({ children }: { children: React.ReactNode }
             .single();
 
           if (channel?.tenant_id !== tenant.id) return;
+
+          const updatedPayload: MessageUpdatedPayload = {
+            id: payload.new.id,
+            channelId: payload.new.channel_id,
+            externalStatus: payload.new.external_status ?? null,
+            metadata: payload.new.metadata ?? undefined,
+          };
+          updatedListenersRef.current.forEach((listener) => listener(updatedPayload));
+
+          if (!payload.new.is_read) return;
 
           // Determine reader type based on who sent the message
           // If message is from tenant and now read, customer read it
@@ -604,6 +624,13 @@ export function RealtimeChatProvider({ children }: { children: React.ReactNode }
     };
   }, []);
 
+  const onMessageUpdated = useCallback((callback: (payload: MessageUpdatedPayload) => void) => {
+    updatedListenersRef.current.add(callback);
+    return () => {
+      updatedListenersRef.current.delete(callback);
+    };
+  }, []);
+
   const onMessagesRead = useCallback((callback: (payload: MessagesReadPayload) => void) => {
     readListenersRef.current.add(callback);
     return () => {
@@ -647,6 +674,7 @@ export function RealtimeChatProvider({ children }: { children: React.ReactNode }
         sendBulkMessage,
         onNewMessage,
         onTyping,
+        onMessageUpdated,
         onMessagesRead,
         onUnreadCount,
         onPresenceUpdate,
@@ -674,6 +702,7 @@ export function useRealtimeChat() {
       sendBulkMessage: () => {},
       onNewMessage: () => () => {},
       onTyping: () => () => {},
+      onMessageUpdated: () => () => {},
       onMessagesRead: () => () => {},
       onUnreadCount: () => () => {},
       onPresenceUpdate: () => () => {},

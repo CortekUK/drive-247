@@ -164,7 +164,11 @@ export function useChatChannels() {
       return (data || []) as UnknownSmsThread[];
     },
     enabled: !!tenant,
-    staleTime: 30000,
+    staleTime: 10000,
+    // This table sends no live updates, so a text from a new number would stay
+    // hidden until a page refresh.
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   // Refetch unknown threads on new messages too
