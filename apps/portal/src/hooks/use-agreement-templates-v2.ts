@@ -21,8 +21,10 @@ import type { AgreementTemplateCategoryV2, AgreementTemplateStatusV2, AgreementT
  * could drift from it.
  *
  * What this hook deliberately does NOT do, unlike the v1 screens:
- *  - write on read. The v1 chooser seeds rows on mount, which has already
- *    displaced a tenant's seeded contract once.
+ *  - write over anything on read. The v1 chooser seeds rows on mount, which
+ *    has already displaced a tenant's seeded contract once. Here
+ *    `createStarterDefault` gives a company its ready-made agreement only when
+ *    it has no template of any kind, so there is nothing to displace.
  *  - deactivate across categories. `useAgreementTemplates().setActive` in
  *    hooks/use-agreement-templates.ts deactivates EVERY template of the tenant;
  *    `setDefault` here touches one category only.
@@ -217,6 +219,37 @@ export function useAgreementTemplateMutationsV2() {
     [requireTenant, invalidate],
   );
 
+  /**
+   * The ready-made agreement of a company that has no template at all, as v1
+   * gives one: saved, active, and the default, so it is what rentals send.
+   * Does nothing when any template exists; when two people open the page at
+   * once the unique index keeps one, and the loser simply reads it.
+   */
+  const createStarterDefault = useCallback(
+    async (input: { name: string; content: string }): Promise<void> => {
+      const tid = requireTenant();
+      const { data: existing, error: readError } = await supabase
+        .from('agreement_templates')
+        .select('id')
+        .eq('tenant_id', tid)
+        .limit(1);
+      if (readError) throw readError;
+      if (!existing || existing.length === 0) {
+        const { error } = await supabase.from('agreement_templates').insert({
+          tenant_id: tid,
+          template_name: input.name,
+          template_content: input.content,
+          template_category: 'standard',
+          is_active: true,
+          template_status: 'active',
+        });
+        if (error && error.code !== UNIQUE_VIOLATION) throw error;
+      }
+      await invalidate();
+    },
+    [requireTenant, invalidate],
+  );
+
   /** Rename and/or rewrite one template of this tenant. */
   const update = useCallback(
     async (id: string, patch: { name?: string; content?: string }): Promise<void> => {
@@ -383,5 +416,5 @@ export function useAgreementTemplateMutationsV2() {
     [requireTenant, invalidate],
   );
 
-  return { create, update, setDefault, remove, setStatus };
+  return { create, createStarterDefault, update, setDefault, remove, setStatus };
 }
