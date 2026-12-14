@@ -61,6 +61,7 @@ import type { DistanceUnit } from "@/lib/format-utils";
 import { getMileageTier, getTierMileage, calculateTotalMileageAllowance, isUnlimitedMileage, getUnlimitedMileageOption } from "@/lib/mileage-utils";
 import { useDynamicPricing } from "@/hooks/use-dynamic-pricing";
 import { calculateRentalPriceBreakdown, parseDateString as parseDateStringSafe } from "@/lib/calculate-rental-price";
+import { percentagePromoDiscount, readHolidayValue } from "@/lib/holiday-promo";
 import { parseDateOnly } from "@/lib/date-utils";
 import { SignedBlurredImage } from "@/components/signed-document-image";
 import { calcExtrasTotal } from "@/lib/calculate-extras-total";
@@ -489,6 +490,7 @@ const MultiStepBookingWidget = ({
     code: string;
     type: "percentage" | "fixed_amount";
     value: number;
+    holidayValue?: number | null;
     id: string;
     // "manual" = customer typed the code; "duration" = auto-applied by rental length.
     // Duration discounts apply to fixed rentals only.
@@ -1412,7 +1414,7 @@ const MultiStepBookingWidget = ({
         // If basePrice <= value, we don't apply it here (or treat as 0).
         // We will handle the UI error display in the vehicle card loop.
       } else if (promoDetails.type === "percentage") {
-        discountAmount = (basePrice * promoDetails.value) / 100;
+        discountAmount = percentagePromoDiscount(basePrice, promoDetails, dayBreakdown);
         discountedRentalPrice = Math.max(0, basePrice - discountAmount);
       }
     }
@@ -1468,7 +1470,7 @@ const MultiStepBookingWidget = ({
         return;
       }
 
-      const promoData = data as { code: string; type: string; value: number; expires_at: string | null; id: string; max_users?: number; min_duration_days?: number | null };
+      const promoData = data as { code: string; type: string; value: number; expires_at: string | null; id: string; max_users?: number; min_duration_days?: number | null; holiday_value?: number | null };
 
       // Duration codes apply automatically by trip length — they must NOT be claimable
       // by typing the code (that would let a short rental grab a higher tier).
@@ -1502,6 +1504,7 @@ const MultiStepBookingWidget = ({
         code: promoData.code,
         type: (promoData.type === 'value' ? 'fixed_amount' : 'percentage') as "percentage" | "fixed_amount", // Map DB type to internal type
         value: promoData.value,
+        holidayValue: readHolidayValue(promoData),
         id: promoData.id,
         source: "manual" as const,
       };
@@ -1583,6 +1586,7 @@ const MultiStepBookingWidget = ({
           code: best.code,
           type: best.type === "value" ? "fixed_amount" : "percentage",
           value: Number(best.value) || 0,
+          holidayValue: readHolidayValue(best),
           id: best.id,
           source: "duration",
           minDurationDays: best.min_duration_days,
@@ -2825,7 +2829,7 @@ const MultiStepBookingWidget = ({
           promoErrorMsg = "Promo code cannot be applied on this vehicle price";
         }
       } else if (promoDetails.type === 'percentage') {
-        const discount = (estimation.total * promoDetails.value) / 100;
+        const discount = percentagePromoDiscount(estimation.total, promoDetails, estimation.dayBreakdown);
         displayPrice = estimation.total - discount;
         hasDiscount = true;
       }
@@ -4824,7 +4828,7 @@ const MultiStepBookingWidget = ({
                               hasDiscount = true;
                             }
                           } else if (promoDetails.type === 'percentage') {
-                            const discount = (displayPrice * promoDetails.value) / 100;
+                            const discount = percentagePromoDiscount(displayPrice, promoDetails, estimatedBooking.dayBreakdown);
                             displayPrice = displayPrice - discount;
                             hasDiscount = true;
                           }

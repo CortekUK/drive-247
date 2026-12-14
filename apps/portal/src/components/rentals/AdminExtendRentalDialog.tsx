@@ -28,6 +28,7 @@ import { useVehicleBookedDates } from '@/hooks/use-vehicle-booked-dates';
 import { RentalDateRangePicker } from '@/components/shared/forms/rental-date-picker';
 import { format } from 'date-fns';
 import { formatCurrency, getCurrencySymbol } from '@/lib/format-utils';
+import { percentageOffLabel, percentagePromoDiscount, readHolidayValue } from '@/lib/holiday-promo';
 import { useQuery } from '@tanstack/react-query';
 import { calculateTotalMileageAllowance, getMileageTier, isUnlimitedMileage } from '@/lib/mileage-utils';
 import { useRentalSettings } from '@/hooks/use-rental-settings';
@@ -136,6 +137,7 @@ export function AdminExtendRentalDialog({
     code: string;
     type: 'percentage' | 'fixed_amount';
     value: number;
+    holidayValue?: number | null;
     id: string;
   } | null>(null);
 
@@ -144,7 +146,7 @@ export function AdminExtendRentalDialog({
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('promocodes')
-        .select('id, code, type, value, expires_at, min_duration_days')
+        .select('*')
         .eq('tenant_id', tenant!.id)
         .order('code', { ascending: true });
       if (error) throw error;
@@ -190,6 +192,7 @@ export function AdminExtendRentalDialog({
         code: data.code,
         type: data.type === 'value' ? 'fixed_amount' : 'percentage',
         value: data.value,
+        holidayValue: readHolidayValue(data),
         id: data.id,
       });
     } catch (err) {
@@ -205,7 +208,7 @@ export function AdminExtendRentalDialog({
     if (promoDetails.type === 'fixed_amount') {
       return rentalAmount > promoDetails.value ? promoDetails.value : 0;
     }
-    return Math.round((rentalAmount * promoDetails.value) / 100 * 100) / 100;
+    return Math.round(percentagePromoDiscount(rentalAmount, promoDetails, dayBreakdown) * 100) / 100;
   };
 
   // Fetch original Bonzah policy to pre-fill coverage options
@@ -1170,7 +1173,7 @@ export function AdminExtendRentalDialog({
                                     <span className="font-medium">{promo.code}</span>
                                     <span className="text-xs text-muted-foreground">
                                       {promo.type === 'percentage'
-                                        ? `${promo.value}% off`
+                                        ? percentageOffLabel({ value: promo.value, holidayValue: readHolidayValue(promo) })
                                         : `${formatCurrency(promo.value, tenant?.currency_code || 'USD')} off`}
                                       {promo.expires_at && ` · Expires ${format(new Date(promo.expires_at), 'MMM d, yyyy')}`}
                                     </span>
@@ -1212,7 +1215,7 @@ export function AdminExtendRentalDialog({
                   {promoDetails && extensionDiscount > 0 && (
                     <p className="text-xs text-emerald-600 font-medium">
                       {promoDetails.type === 'percentage'
-                        ? `${promoDetails.value}% off`
+                        ? percentageOffLabel(promoDetails)
                         : `${currencySymbol}${promoDetails.value.toFixed(2)} off`}
                       {' '}— saving {currencySymbol}{extensionDiscount.toFixed(2)} on this extension
                     </p>

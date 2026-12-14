@@ -26,6 +26,7 @@ import { useBookingStore } from "@/stores/booking-store";
 import { format } from "date-fns";
 import { isEnquiryBasedTenant } from "@/config/tenant-config";
 import { formatCurrency } from "@/lib/format-utils";
+import { percentageOffLabel, percentagePromoDiscount } from "@/lib/holiday-promo";
 import { InvoiceDialog } from "@/components/InvoiceDialog";
 import { AuthPromptDialog } from "@/components/booking/AuthPromptDialog";
 import { createInvoiceWithFallback, Invoice } from "@/lib/invoiceUtils";
@@ -36,6 +37,7 @@ interface PromoDetails {
   code: string;
   type: "percentage" | "fixed_amount";
   value: number;
+  holidayValue?: number | null;
   id: string;
   // "duration" = auto-applied by rental length; "manual" = typed by the customer.
   source?: "manual" | "duration";
@@ -188,7 +190,7 @@ export default function BookingCheckoutStep({
       return Math.min(promoDetails.value, vehicleTotal);
     } else if (promoDetails.type === 'percentage') {
       // Percentage discount
-      return (vehicleTotal * promoDetails.value) / 100;
+      return percentagePromoDiscount(vehicleTotal, promoDetails, dayBreakdown);
     }
     return 0;
   };
@@ -1874,7 +1876,7 @@ export default function BookingCheckoutStep({
                       <span>
                         {promoDetails.source === 'duration' ? 'Long-rental discount' : `Promo (${promoDetails.code})`}
                         <span className="text-xs ml-1">
-                          ({promoDetails.type === 'percentage' ? `${promoDetails.value}%` : fmt(promoDetails.value)} off)
+                          ({promoDetails.type === 'percentage' ? percentageOffLabel(promoDetails) : `${fmt(promoDetails.value)} off`})
                         </span>
                       </span>
                       <span className="font-medium">-{fmt(calculatePromoDiscount())}</span>
@@ -2074,8 +2076,8 @@ export default function BookingCheckoutStep({
                 <p className="text-xs text-green-600 font-medium flex items-center gap-1">
                   <Check className="w-3 h-3" />
                   {promoDetails.source === 'duration'
-                    ? `${promoDetails.value}% long-rental discount applied automatically`
-                    : promoDetails.type === 'percentage' ? `${promoDetails.value}% off` : `${fmt(promoDetails.value)} off`}
+                    ? `Long-rental discount applied automatically: ${promoDetails.type === 'percentage' ? percentageOffLabel(promoDetails) : `${fmt(promoDetails.value)} off`}`
+                    : promoDetails.type === 'percentage' ? percentageOffLabel(promoDetails) : `${fmt(promoDetails.value)} off`}
                 </p>
               )}
             </div>

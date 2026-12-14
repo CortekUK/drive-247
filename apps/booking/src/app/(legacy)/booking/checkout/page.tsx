@@ -21,6 +21,7 @@ import { useBookingStore } from "@/stores/booking-store";
 import { formatCurrency as formatCurrencyUtil } from "@/lib/format-utils";
 import { useDynamicPricing } from "@/hooks/use-dynamic-pricing";
 import { calculateRentalPriceBreakdown, parseDateString } from "@/lib/calculate-rental-price";
+import { percentagePromoDiscount } from "@/lib/holiday-promo";
 import { getUnlimitedMileageOption } from "@/lib/mileage-utils";
 import { vehiclePublicColumns } from "@/lib/vehicle-identity";
 import { Infinity as InfinityIcon } from "lucide-react";
@@ -98,7 +99,7 @@ const BookingCheckoutContent = () => {
   const [addUnlimitedMileage, setAddUnlimitedMileage] = useState(false);
 
   // Promo code state — read from localStorage (set by MultiStepBookingWidget)
-  const [promoDetails, setPromoDetails] = useState<{ code: string; type: 'percentage' | 'fixed_amount'; value: number } | null>(null);
+  const [promoDetails, setPromoDetails] = useState<{ code: string; type: 'percentage' | 'fixed_amount'; value: number; holidayValue?: number | null } | null>(null);
   useEffect(() => {
     try {
       const savedCode = localStorage.getItem('appliedPromoCode');
@@ -229,7 +230,7 @@ const BookingCheckoutContent = () => {
       if (promoDetails.type === 'fixed_amount') {
         discountAmount = Math.min(promoDetails.value, vehiclePrice);
       } else if (promoDetails.type === 'percentage') {
-        discountAmount = (vehiclePrice * promoDetails.value) / 100;
+        discountAmount = percentagePromoDiscount(vehiclePrice, promoDetails, calculateVehiclePriceResult().dayBreakdown);
       }
     }
     const discountedVehiclePrice = vehiclePrice - discountAmount;

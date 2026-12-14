@@ -10,6 +10,7 @@ import {
   type VehicleDailyPrice,
   type DayBreakdown,
 } from '@/lib/calculate-extension-price';
+import { isHolidayDay, readHolidayValue } from '@/lib/holiday-promo';
 
 interface UseExtensionPricingParams {
   vehicleId?: string;
@@ -89,7 +90,7 @@ export function useExtensionPricing({
     queryFn: async () => {
       const { data } = await (supabase as any)
         .from('promocodes')
-        .select('type, value')
+        .select('*')
         .eq('tenant_id', tenant!.id)
         .eq('code', promoCode!)
         .maybeSingle();
@@ -106,6 +107,12 @@ export function useExtensionPricing({
     if (!Number.isFinite(pct) || pct <= 0 || pct >= 100) return 1;
     return 1 - pct / 100;
   })();
+
+  // Holiday days may carry their own, lower percentage (promocodes.holiday_value).
+  const holidayValue = readHolidayValue(promo);
+  const holidayFactor = contractFactor === 1 || holidayValue === null || holidayValue >= 100
+    ? contractFactor
+    : 1 - holidayValue / 100;
 
   // Fetch vehicle rates (all tiers) + tenant weekend config in one query
   const { data: pricingData, isLoading: loadingPricing } = useQuery({
@@ -202,25 +209,32 @@ export function useExtensionPricing({
       ? effectiveDailyRate
       : Math.round(effectiveDailyRate * contractFactor * 100) / 100;
 
-    const priceResult = calculateExtensionPrice(
+    const priceAt = (dailyRate: number) => calculateExtensionPrice(
       currentEndDate,
       newEndDate,
-      contractedDailyRate,
+      dailyRate,
       pricingData?.weekendConfig,
       dynamicData?.holidays,
       dynamicData?.overrides,
       vehicleId,
       dynamicData?.dailyPrices, // Turo-style per-day manual prices apply to extensions too
     );
+    const priceResult = priceAt(contractedDailyRate);
+    let { totalCost: extensionCost, dayBreakdown } = priceResult;
+    if (holidayFactor !== contractFactor) {
+      const holidayDays = priceAt(Math.round(effectiveDailyRate * holidayFactor * 100) / 100).dayBreakdown;
+      dayBreakdown = dayBreakdown.map((day, i) => (isHolidayDay(day) ? holidayDays[i] : day));
+      extensionCost = Math.round(dayBreakdown.reduce((sum, day) => sum + day.effectiveRate, 0) * 100) / 100;
+    }
 
     return {
-      extensionCost: priceResult.totalCost,
+      extensionCost,
       extensionDays: priceResult.days,
       dailyRate: contractedDailyRate,
-      dayBreakdown: priceResult.dayBreakdown,
+      dayBreakdown,
       hasSurcharges: priceResult.hasSurcharges,
     };
-  }, [pricingData, dynamicData, currentEndDate, newEndDate, vehicleId, rentalPeriodType, contractFactor]);
+  }, [pricingData, dynamicData, currentEndDate, newEndDate, vehicleId, rentalPeriodType, contractFactor, holidayFactor]);
 
   return {
     ...result,

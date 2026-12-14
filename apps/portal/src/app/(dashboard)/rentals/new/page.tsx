@@ -77,6 +77,7 @@ import { useVehiclePricingOverrides } from "@/hooks/use-vehicle-pricing-override
 import { useVehicleDailyPrices } from "@/hooks/use-vehicle-daily-prices";
 import { TraxPriceSuggestion } from "@/components/trax/trax-price-suggestion";
 import { calculateRentalPriceBreakdown, type DayBreakdown } from "@/lib/calculate-rental-price";
+import { percentageOffLabel, percentagePromoDiscount, readHolidayValue } from "@/lib/holiday-promo";
 import { calcExtrasTotal, extraLineTotal } from "@/lib/calculate-extras-total";
 import { useAuditLog } from "@/hooks/use-audit-log";
 import { useVehicleBookedDates } from "@/hooks/use-vehicle-booked-dates";
@@ -480,6 +481,7 @@ const CreateRental = () => {
         code: data.code,
         type: data.type === 'value' ? 'fixed_amount' : 'percentage',
         value: data.value,
+        holidayValue: readHolidayValue(data),
         id: data.id,
         // Typed by the agent: `useDurationPromo` leaves this alone.
         source: 'manual',
@@ -487,7 +489,7 @@ const CreateRental = () => {
       toast({
         title: "Promo code applied!",
         description: data.type === 'percentage'
-          ? `${data.value}% discount will be applied`
+          ? percentageOffLabel({ value: data.value, holidayValue: readHolidayValue(data) })
           : `${formatCurrency(data.value, tenant?.currency_code || 'USD')} discount will be applied`,
       });
 
@@ -508,7 +510,7 @@ const CreateRental = () => {
       return rentalAmount > promoDetails.value ? promoDetails.value : 0;
     } else {
       // Percentage discount
-      return (rentalAmount * promoDetails.value) / 100;
+      return percentagePromoDiscount(rentalAmount, promoDetails, rentalBreakdown?.dayBreakdown ?? []);
     }
   };
 
@@ -1212,7 +1214,7 @@ const CreateRental = () => {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("promocodes")
-        .select("id, code, type, value, expires_at, min_duration_days")
+        .select("*")
         .eq("tenant_id", tenant!.id)
         .order("code", { ascending: true });
       if (error) throw error;
@@ -1280,11 +1282,11 @@ const CreateRental = () => {
 
   // Compute total from per-period rate × duration, applying weekend/holiday surcharges
   // and vehicle pricing overrides on the daily tier via the shared pricing helper.
-  useEffect(() => {
-    if (perPeriodRate === null || !selectedVehicleId || !vehicles || !watchedStartDate || !watchedEndDate) return;
+  const rentalBreakdown = useMemo(() => {
+    if (perPeriodRate === null || !selectedVehicleId || !vehicles || !watchedStartDate || !watchedEndDate) return null;
 
     const vehicle = vehicles.find(v => v.id === selectedVehicleId);
-    if (!vehicle) return;
+    if (!vehicle) return null;
 
     const days = Math.max(1, differenceInDays(watchedEndDate, watchedStartDate));
     const weeklyRent = vehicle.weekly_rent || 0;
@@ -1305,7 +1307,7 @@ const CreateRental = () => {
       weekly_rent: tier === 'weekly' ? perPeriodRate : weeklyRent,
       monthly_rent: tier === 'monthly' ? perPeriodRate : monthlyRent,
     };
-    const breakdown = calculateRentalPriceBreakdown(
+    return calculateRentalPriceBreakdown(
       format(watchedStartDate, 'yyyy-MM-dd'),
       format(watchedEndDate, 'yyyy-MM-dd'),
       ratesForTier,
@@ -1321,13 +1323,16 @@ const CreateRental = () => {
       false, // stackSurcharges is also resolved from weekendConfig.stack_surcharges
       vehicleDailyPrices, // Turo-style per-day manual prices (ignored when isAutoExtend)
     );
-    const amount = breakdown.rentalPrice;
-
-    if (amount !== watchedMonthlyAmount) {
-      form.setValue("monthly_amount", amount, { shouldValidate: true });
-    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [perPeriodRate, selectedVehicleId, watchedStartDate?.getTime(), watchedEndDate?.getTime(), vehicles, weekendPricingSettings, tenantHolidays, vehiclePricingOverrides, vehicleDailyPrices, isAutoExtend]);
+  }, [perPeriodRate, selectedVehicleId, watchedStartDate?.getTime(), watchedEndDate?.getTime(), vehicles, weekendPricingSettings, tenantHolidays, vehiclePricingOverrides, vehicleDailyPrices, isAutoExtend, mtd]);
+
+  useEffect(() => {
+    if (rentalBreakdown && rentalBreakdown.rentalPrice !== watchedMonthlyAmount) {
+      form.setValue("monthly_amount", rentalBreakdown.rentalPrice, { shouldValidate: true });
+    }
+  // Only when the calculated price changes, as before.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rentalBreakdown]);
 
   // Note: End date is no longer auto-calculated from period type since period type
   // is now auto-determined from the date range. The admin picks both start and end dates manually.
@@ -4176,7 +4181,7 @@ const CreateRental = () => {
                                               <span className="font-medium">{promo.code}</span>
                                               <span className="text-xs text-muted-foreground">
                                                 {promo.type === 'percentage'
-                                                  ? `${promo.value}% off`
+                                                  ? percentageOffLabel({ value: promo.value, holidayValue: readHolidayValue(promo) })
                                                   : `${formatCurrency(promo.value, tenant?.currency_code || 'USD')} off`}
                                                 {promo.expires_at && ` · Expires ${format(new Date(promo.expires_at), "MMM d, yyyy")}`}
                                               </span>
@@ -4219,7 +4224,7 @@ const CreateRental = () => {
                             {promoDetails && (
                               <p className="text-sm text-green-600 font-medium flex items-center gap-1">
                                 <Check className="w-4 h-4" />
-                                Code applied: {promoDetails.type === 'percentage' ? `${promoDetails.value}% off` : `${formatCurrency(promoDetails.value, tenant?.currency_code || 'USD')} off`}
+                                Code applied: {promoDetails.type === 'percentage' ? percentageOffLabel(promoDetails) : `${formatCurrency(promoDetails.value, tenant?.currency_code || 'USD')} off`}
                               </p>
                             )}
                             <FormMessage />
@@ -4246,7 +4251,7 @@ const CreateRental = () => {
                                   <span className="font-medium">{formatCurrency(rentalAmount, currency)}</span>
                                 </div>
                                 <div className="flex items-center justify-between text-sm text-green-600">
-                                  <span>Promo Discount ({promoDetails?.type === 'percentage' ? `${promoDetails.value}%` : 'fixed'})</span>
+                                  <span>Promo Discount ({promoDetails?.type === 'percentage' ? percentageOffLabel(promoDetails) : 'fixed'})</span>
                                   <span className="font-medium">-{formatCurrency(discountAmt, currency)}</span>
                                 </div>
                               </>

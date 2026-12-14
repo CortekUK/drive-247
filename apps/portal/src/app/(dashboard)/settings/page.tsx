@@ -1942,6 +1942,7 @@ const Settings = () => {
     max_users: '',
     min_duration_days: '',
     max_duration_days: '',
+    holiday_value: '',
   });
   const [promoCodeError, setPromoCodeError] = useState('');
   const [editPromoCodeError, setEditPromoCodeError] = useState('');
@@ -2030,6 +2031,16 @@ const Settings = () => {
     }
   }, [promoForm.code, promoCodes]);
 
+  // Holiday discount: blank = the same discount every day, 0 = none on holidays.
+  const holidayValueToSave = (promo: { type: string; holiday_value?: string | number | null }) =>
+    promo.type === 'percentage' && String(promo.holiday_value ?? '').trim() !== '' ? Number(promo.holiday_value) : null;
+  const holidayValueError = (promo: { type: string; value: string | number; holiday_value?: string | number | null }) => {
+    const value = holidayValueToSave(promo);
+    if (value === null) return '';
+    if (!Number.isFinite(value)) return 'Enter a number, such as 10.';
+    return value > Number(promo.value) ? 'The holiday discount must not be higher than the normal discount.' : '';
+  };
+
   // Create Promo Code Mutation
   const createPromoMutation = useMutation({
     mutationFn: async (newPromo: typeof promoForm) => {
@@ -2049,7 +2060,9 @@ const Settings = () => {
           min_duration_days: parseInt(newPromo.min_duration_days) || null,
           // NULL = no ceiling, i.e. the original "min or more".
           max_duration_days: parseInt(newPromo.max_duration_days) || null,
-          tenant_id: tenant.id
+          tenant_id: tenant.id,
+          // Newer than the generated types.
+          ...({ holiday_value: holidayValueToSave(newPromo) } as any),
         })
         .select();
 
@@ -2074,6 +2087,7 @@ const Settings = () => {
         max_users: '',
         min_duration_days: '',
         max_duration_days: '',
+        holiday_value: '',
       });
       // generatePromoCode(); // useEffect will trigger this
       refetchPromos();
@@ -2103,6 +2117,10 @@ const Settings = () => {
         description: "Promo code must be unique",
         variant: "destructive",
       });
+      return;
+    }
+    if (holidayValueError(promoForm)) {
+      toast({ title: "Validation Error", description: holidayValueError(promoForm), variant: "destructive" });
       return;
     }
     createPromoMutation.mutate(promoForm);
@@ -2170,9 +2188,9 @@ const Settings = () => {
 
   // Effect to trigger regeneration on edit field changes
   useEffect(() => {
-    // v2 (northwind): opening Edit must not rewrite a code customers already
-    // hold. The code is regenerated only once the name or discount changes.
-    if (v2Chrome && editingPromo) {
+    // Opening Edit must not rewrite a code customers already hold. The code is
+    // regenerated only once the name or discount changes.
+    if (editingPromo) {
       const savedPromo: any = promoCodes?.find((p: any) => p.id === editingPromo.id);
       if (savedPromo && savedPromo.name === editingPromo.name && String(savedPromo.value) === String(editingPromo.value)) return;
     }
@@ -2203,6 +2221,7 @@ const Settings = () => {
           max_duration_days: parseInt(updatedPromo.max_duration_days) || null,
           // Newer than the generated types.
           ...(typeof updatedPromo.show_on_site === 'boolean' ? ({ show_on_site: updatedPromo.show_on_site } as any) : {}),
+          ...(v2Chrome ? {} : ({ holiday_value: holidayValueToSave(updatedPromo) } as any)),
         })
         .eq('id', updatedPromo.id)
         .eq('tenant_id', tenant.id)
@@ -2305,6 +2324,10 @@ const Settings = () => {
         description: "Promo code must be unique",
         variant: "destructive",
       });
+      return;
+    }
+    if (!v2Chrome && holidayValueError(editingPromo)) {
+      toast({ title: "Validation Error", description: holidayValueError(editingPromo), variant: "destructive" });
       return;
     }
     updatePromoMutation.mutate(editingPromo);
@@ -2690,6 +2713,23 @@ const Settings = () => {
                       {editPromoFieldErrorV2(editPromoIssuesV2.value)}
                     </div>
                   </div>
+
+                  {!v2Chrome && editingPromo.type === 'percentage' && (
+                    <div className="space-y-2">
+                      <Label htmlFor="edit_holiday_value">Discount on holidays (%) <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                      <Input
+                        id="edit_holiday_value"
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="leave blank for the same discount"
+                        value={editingPromo.holiday_value ?? ''}
+                        onChange={(e) => setEditingPromo({ ...editingPromo, holiday_value: e.target.value.replace(/[^0-9.]/g, '') })}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        For days that fall on your holidays in Pricing Rules. Enter 0 for no discount on holidays.
+                      </p>
+                    </div>
+                  )}
 
                   <div className="space-y-2">
                     <PromoUi.Label htmlFor="edit_min_duration">Auto-apply for rentals of N+ days <span className="text-muted-foreground font-normal">(optional)</span></PromoUi.Label>
@@ -6467,6 +6507,27 @@ const Settings = () => {
                 </div>
               </div>
 
+              {!v2Chrome && promoForm.type === 'percentage' && (
+                <div className="space-y-2">
+                  <Label htmlFor="promo_holiday_value">Discount on holidays (%) <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                  <Input
+                    id="promo_holiday_value"
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="leave blank for the same discount"
+                    className="max-w-md"
+                    value={promoForm.holiday_value}
+                    onChange={(e) => {
+                      const rawValue = e.target.value.replace(/[^0-9.]/g, '');
+                      setPromoForm(prev => ({ ...prev, holiday_value: rawValue }));
+                    }}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    For days that fall on your holidays in Pricing Rules. Enter 0 for no discount on holidays.
+                  </p>
+                </div>
+              )}
+
               {/* Promo Code Value */}
               <div className="space-y-2">
                 <Label htmlFor="promo_code_value">Promo Code</Label>
@@ -6613,6 +6674,11 @@ const Settings = () => {
                               <td className="p-3 capitalize">{promo.type}</td>
                               <td className="p-3">
                                 {promo.type === 'percentage' ? `${promo.value}%` : formatCurrency(Number(promo.value), tenant?.currency_code || 'USD')}
+                                {promo.type === 'percentage' && promo.holiday_value != null && (
+                                  <span className="block text-xs text-muted-foreground whitespace-nowrap">
+                                    {Number(promo.holiday_value) === 0 ? 'None on holidays' : `${promo.holiday_value}% on holidays`}
+                                  </span>
+                                )}
                               </td>
                               <td className="p-3 text-muted-foreground">{promo.created_at}</td>
                               <td className="p-3 text-muted-foreground">{promo.expires_at}</td>

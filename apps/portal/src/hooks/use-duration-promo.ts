@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { supabaseUntyped } from "@/integrations/supabase/client";
+import { readHolidayValue } from "@/lib/holiday-promo";
 
 /**
  * Long-rental discounts, applied where the staff create a booking.
@@ -31,6 +32,8 @@ export interface AppliedPromo {
   code: string;
   type: "percentage" | "fixed_amount";
   value: number;
+  /** Percent off on holiday days; null/absent = same as `value`. */
+  holidayValue?: number | null;
   id: string;
   /**
    * How it got here. A code the agent typed is `manual` and always wins — this
@@ -65,6 +68,7 @@ interface TierRow {
   code: string;
   type: string;
   value: number | string;
+  holiday_value?: number | string | null;
   expires_at: string | null;
   min_duration_days: number | null;
   /**
@@ -80,7 +84,7 @@ interface TierRow {
 
 /** Columns the tier query wants, and the set it falls back to. */
 const TIER_COLUMNS =
-  "id, code, type, value, expires_at, min_duration_days, max_duration_days, max_users";
+  "id, code, type, value, holiday_value, expires_at, min_duration_days, max_duration_days, max_users";
 const TIER_COLUMNS_LEGACY =
   "id, code, type, value, expires_at, min_duration_days, max_users";
 
@@ -215,6 +219,7 @@ export function useDurationPromo({
         // percentage. Same mapping both create screens already use.
         type: best.type === "value" ? "fixed_amount" : "percentage",
         value: Number(best.value) || 0,
+        holidayValue: readHolidayValue(best),
         source: "duration",
       });
     };
