@@ -1,5 +1,5 @@
 // Cover and extras bought from the rental's own page (feat-025), each with its
-// own Stripe checkout page.
+// own checkout page: Stripe's, or our own /checkout page for a company on Square.
 //
 // WHY NOT create-checkout-session: it stamps the rental id as the session's
 // `client_reference_id`, and an unpaid session expires after a day, at which
@@ -43,13 +43,17 @@ function stripeFor(tenant: Row) {
   return { account, mode, connect, stripe: getStripeClientForAccount(account, mode), options: connect ? { stripeAccount: connect } : undefined };
 }
 
-const captured = (payment: Row) => payment.capture_status === 'captured' && payment.status !== 'Refunded';
+const onSquare = (row: Row) => row.payment_provider === 'square';
+const SQUARE_IN = ['Completed', 'Applied', 'Partial', 'Credit'];
+
+const captured = (payment: Row) =>
+  (payment.capture_status === 'captured' || (onSquare(payment) && SQUARE_IN.includes(payment.status))) && payment.status !== 'Refunded';
 
 /** The customer's own cover or extras payments on this rental (staff payment links are left alone). */
 async function paymentsFor(sb: Sb, rentalId: string, category: 'Insurance' | 'Extras'): Promise<Row[]> {
   const { data, error } = await sb
     .from('payments')
-    .select('id, amount, remaining_amount, status, capture_status, stripe_checkout_session_id')
+    .select('id, amount, remaining_amount, status, capture_status, stripe_checkout_session_id, payment_provider, paid_at')
     .eq('rental_id', rentalId)
     .eq('booking_source', 'website')
     .contains('target_categories', JSON.stringify([category]));
@@ -59,9 +63,20 @@ async function paymentsFor(sb: Sb, rentalId: string, category: 'Insurance' | 'Ex
 
 /** Close any checkout page still open for this, so the same thing cannot be paid twice. */
 async function closeOpenCheckouts(sb: Sb, tenant: Row, rentalId: string, category: 'Insurance' | 'Extras'): Promise<'clear' | 'paid'> {
+  const rows = (await paymentsFor(sb, rentalId, category)).filter((row) => row.status === 'Pending');
+  // Square charges on our own page in one step, so a Pending row is an unpaid one.
+  // Closed, not deleted: the page refuses a closed row, and a charge that is being
+  // made this second can still find it.
+  const square = rows.filter(onSquare).map((row) => row.id);
+  if (square.length) {
+    const { error } = await sb.from('payments').update({ status: 'Reversed', remaining_amount: 0, updated_at: new Date().toISOString() })
+      .in('id', square).eq('status', 'Pending').is('square_payment_id', null);
+    if (error) throw error;
+  }
+  const open = rows.filter((row) => !onSquare(row) && row.stripe_checkout_session_id);
+  if (!open.length) return 'clear';
   const { stripe, options } = stripeFor(tenant);
-  for (const row of await paymentsFor(sb, rentalId, category)) {
-    if (row.status !== 'Pending' || !row.stripe_checkout_session_id) continue;
+  for (const row of open) {
     const session = await stripe.checkout.sessions.retrieve(row.stripe_checkout_session_id, undefined, options);
     if (session.status === 'complete') return 'paid';
     if (session.status === 'open') await stripe.checkout.sessions.expire(session.id, undefined, options);
@@ -74,6 +89,7 @@ async function openCheckout(sb: Sb, a: {
   tenant: Row; rental: Row; customer: Row; origin: string; amount: number; category: 'Insurance' | 'Extras'; label: string; metadata?: Row;
 }): Promise<string> {
   const { tenant, rental, customer, amount } = a;
+  if (onSquare(tenant)) return await openSquareCheckout(sb, a);
   const { account, mode, connect, stripe, options } = stripeFor(tenant);
   const { data: ids } = await sb.from('customers').select(CUSTOMER_ACCOUNT_COLUMNS).eq('id', customer.id).maybeSingle();
   const stripeCustomer = ids
@@ -129,6 +145,32 @@ async function openCheckout(sb: Sb, a: {
     throw error ?? new Error('Stripe returned no checkout address');
   }
   return session.url;
+}
+
+/**
+ * The same on Square: a Pending payment for this amount, paid on our own
+ * /checkout page with Square's card fields, which comes back to the rental. The
+ * page is charged what this row says, whatever the browser asks for.
+ */
+async function openSquareCheckout(sb: Sb, a: { tenant: Row; rental: Row; customer: Row; origin: string; amount: number; category: 'Insurance' | 'Extras' }): Promise<string> {
+  const { data, error } = await sb.from('payments').insert({
+    rental_id: a.rental.id,
+    customer_id: a.customer.id,
+    vehicle_id: a.rental.vehicle_id,
+    tenant_id: a.tenant.id,
+    amount: a.amount,
+    remaining_amount: a.amount,
+    payment_date: today(),
+    method: 'Card',
+    payment_type: 'Payment',
+    payment_provider: 'square',
+    status: 'Pending',
+    verification_status: 'pending',
+    target_categories: [a.category],
+    booking_source: 'website',
+  }).select('id').single();
+  if (error) throw error;
+  return `${a.origin}/checkout/${data.id}?rental=${a.rental.id}`;
 }
 
 /** A charge on the rental's bill. One row per day and kind is allowed, so a taken day moves to the next. */
@@ -245,6 +287,25 @@ export async function buyCover(sb: Sb, tenant: Row, rental: Row, customer: Row, 
 }
 
 /**
+ * Cover that is paid for but was never asked of the insurer. On Stripe the
+ * webhook does that; if its message never came, or on Square, where nothing
+ * does, the first look at the booking does it instead. Taking the quote out of
+ * "quoted" is the claim: of two looks at the same moment, only one goes on.
+ */
+async function issueCover(sb: Sb, rentalId: string, payment: Row): Promise<void> {
+  if (!onSquare(payment) && Date.now() - Date.parse(payment.paid_at ?? new Date().toISOString()) < 3 * 60_000) return;
+  const { data: quoted } = await sb.from('bonzah_insurance_policies').select('id').eq('rental_id', rentalId).eq('status', 'quoted')
+    .order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (!quoted) return;
+  const { data: claimed, error } = await sb.from('bonzah_insurance_policies').update({ status: 'payment_pending' })
+    .eq('id', quoted.id).eq('status', 'quoted').select('id');
+  if (error) throw error;
+  if (!claimed?.length) return;
+  const issued = await callFunction('bonzah-confirm-payment', { policy_record_id: quoted.id, stripe_payment_intent_id: payment.id });
+  if (!issued.ok) console.error('[simple-booking] cover paid but not issued on', rentalId, issued.data.error ?? '');
+}
+
+/**
  * Has cover been paid for here, and if the policy is out, is it on the bill?
  * Safe to run on every read: the charge has one possible date, so two reads at
  * once cannot write it twice.
@@ -252,6 +313,7 @@ export async function buyCover(sb: Sb, tenant: Row, rental: Row, customer: Row, 
 export async function settleCover(sb: Sb, tenant: Row, rental: Row, policyActive: boolean): Promise<boolean> {
   const paid = (await paymentsFor(sb, rental.id, 'Insurance')).filter(captured);
   if (!paid.length) return false;
+  if (!policyActive) await issueCover(sb, rental.id, paid[0]);
   const open = paid.find((payment) => Number(payment.remaining_amount) > 0);
   if (!policyActive || !open) return true;
   const { data: charge } = await sb.from('ledger_entries').select('id').eq('rental_id', rental.id).eq('type', 'Charge').eq('category', 'Insurance').limit(1);

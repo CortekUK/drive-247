@@ -51,7 +51,6 @@ import { PayButton } from '@nw/portal-v2/pay/pay-provider';
 import { RecordDock, useBelow } from '@nw/portal-v2/record-dock';
 import { PaidBar } from '@nw/portal-v2/paid-bar';
 
-import { isSimpleBookingTenant } from '@nw/site-v2/book-simple/tenants';
 
 import { BookingStepsCard } from './booking-steps-card';
 import { SecondaryDriverCard } from './secondary-driver-card';
@@ -389,8 +388,8 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
         <MoneyLine rental={rental} />
       )}
 
-      {/* Northwind's simple booking finishes here, step by step (feat-025). */}
-      {isSimpleBookingTenant(tenant?.slug) && rental.lifecycle !== 'cancelled' && rental.lifecycle !== 'completed' ? (
+      {/* A booking finishes here, step by step (feat-025). */}
+      {rental.lifecycle !== 'cancelled' && rental.lifecycle !== 'completed' ? (
         <BookingStepsCard rental={rental} />
       ) : (
         <DocumentsPanel rental={rental} />

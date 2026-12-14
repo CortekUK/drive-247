@@ -707,6 +707,8 @@ export async function createSquareCardPayment(
     sourceId: string;
     /** Square's own anti-fraud signal from the SDK. Pass it through when present. */
     verificationToken?: string;
+    /** Where Square sends its own receipt, and what it weighs when it checks for fraud. */
+    buyerEmail?: string;
     reference: { paymentId: string };
     note?: string;
     paymentRow?: Record<string, unknown>;
@@ -851,6 +853,7 @@ export async function createSquareCardPayment(
       body: {
         source_id: spec.sourceId,
         ...(spec.verificationToken ? { verification_token: spec.verificationToken } : {}),
+        ...(spec.buyerEmail ? { buyer_email_address: spec.buyerEmail.slice(0, 255) } : {}),
         amount_money: { amount: spec.amountCents, currency },
         location_id: conn.locationId,
         autocomplete: true,

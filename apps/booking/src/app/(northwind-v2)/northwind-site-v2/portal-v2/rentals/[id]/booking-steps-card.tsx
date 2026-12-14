@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * What is left before pickup, on the rental's own page (feat-025, Northwind
- * only): ID, then protection, then the agreement (and a card, when it was paid
+ * What is left before pickup, on the rental's own page (feat-025):
+ * ID, then protection, then the agreement (and a card, when it was paid
  * with Klarna), one at a time, with asking to
  * cancel and messaging the company beside them.
  *

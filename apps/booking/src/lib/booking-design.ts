@@ -145,11 +145,8 @@ export type BookingDesignRoute =
 /**
  * Does this tenant's row put them on the v2 booking site?
  *
- * Two kinds of v2-portal tenant stay on the site they have:
- *   - Square: v2 checkout only takes Stripe cards. `create-booking-payment-intent`
- *     refuses a Square tenant after the rental is saved, so a customer could not
- *     pay and the abandoned booking would hold the car.
- *   - A custom site switched on in Super Admin: that site is theirs by choice.
+ * Every v2-portal tenant does, and every company that takes its payments with
+ * Square, whichever portal it is on. The one exception is a custom site switched on in Super Admin: theirs by choice.
  */
 export function tenantGetsV2Site(
   row:
@@ -162,8 +159,7 @@ export function tenantGetsV2Site(
     | null
     | undefined,
 ): boolean {
-  if (row?.portal_experience !== 'v2') return false;
-  if (row.payment_provider === 'square') return false;
+  if (row?.portal_experience !== 'v2' && row?.payment_provider !== 'square') return false;
   return !(row.booking_v2_enabled && row.custom_site_eligible);
 }
 

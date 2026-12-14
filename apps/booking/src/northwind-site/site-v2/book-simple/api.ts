@@ -9,7 +9,7 @@ import { supabase } from "@nw/integrations/supabase/client";
 
 /** The calls the simple booking (feat-025) makes. Every answer is a value, never a throw. */
 
-export type CallResult<T> = ({ ok: true } & T) | { ok: false; code: string; message: string; missing?: string[] };
+export type CallResult<T> = ({ ok: true } & T) | { ok: false; code: string; message: string; missing?: string[]; /** False when the server knows no money moved. */ charged?: boolean };
 
 const GENERIC = "Something went wrong. Please try again.";
 
@@ -33,11 +33,24 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<C
       : typeof detail.error === "string" && detail.error !== ""
         ? detail.error
         : GENERIC,
+    ...(typeof detail.charged === "boolean" ? { charged: detail.charged } : {}),
     ...(Array.isArray(detail.missing) ? { missing: detail.missing as string[] } : {}),
   };
 }
 
-export interface CardSetup {
+/** What the card step needs, by who takes this company's payments. */
+export type CardSetup = StripeSetup | SquareSetup;
+
+export interface SquareSetup {
+  provider: "square";
+  applicationId: string;
+  locationId: string;
+  mode: "test" | "live";
+  currency: string;
+}
+
+export interface StripeSetup {
+  provider: "stripe";
   publishableKey: string;
   connectAccountId: string | null;
   currency: string;
@@ -136,6 +149,16 @@ export const requestCancellation = (tenantId: string, rentalId: string, refund: 
 /** The existing payment function: it works the amount out itself from the booking's charges. */
 export const createPayment = (request: BookingPaymentRequest) =>
   invoke<BookingPaymentIntentResponse>("create-booking-payment-intent", request as unknown as Record<string, unknown>);
+
+/**
+ * The same function for a company on Square, which charges at once: `sourceId` is
+ * the one-use token Square's form made of the card.
+ */
+export const paySquare = (request: BookingPaymentRequest, square: { sourceId: string }) =>
+  invoke<{ rentalNumber: string | null; documentsToken: string | null; settling: boolean }>("create-booking-payment-intent", {
+    ...(request as unknown as Record<string, unknown>),
+    square,
+  });
 
 /** The next thing to do, in the one order the steps can be done in. */
 export function nextStep(steps: BookingSteps["steps"]): BookingStepKey | null {

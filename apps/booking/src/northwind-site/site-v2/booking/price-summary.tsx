@@ -9,6 +9,7 @@ import {
   showsRentalGroups,
 } from "@nw/components/booking/price-lines";
 import type { PriceSummaryProps } from "@nw/components/booking/price-summary";
+import { useTenant } from "@nw/contexts/TenantContext";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
 import { cn } from "@nw/lib/utils";
 
@@ -32,6 +33,8 @@ export function PriceSummary({
   className,
 }: PriceSummaryProps) {
   const { formatCurrency, distanceLabel } = useTenantBranding();
+  // Square takes a payment and keeps no card, so there is nothing to hold it on.
+  const holdsCard = useTenant().tenant?.payment_provider !== "square";
 
   if (!quote.ready) {
     return (
@@ -145,8 +148,9 @@ export function PriceSummary({
 
         {!quote.depositIsCharged && quote.depositHeldAmount > 0 ? (
           <Note>
-            A refundable {formatCurrency(quote.depositHeldAmount)} security deposit is held on your card at
-            pickup. It is not charged, and the hold is released after you return the car.
+            {holdsCard
+              ? `A refundable ${formatCurrency(quote.depositHeldAmount)} security deposit is held on your card at pickup. It is not charged, and the hold is released after you return the car.`
+              : `A refundable ${formatCurrency(quote.depositHeldAmount)} security deposit is arranged with the company at pickup. It is not part of this payment.`}
           </Note>
         ) : null}
       </div>

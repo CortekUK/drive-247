@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { BookingFlowPage, BookingFlowSkeleton } from "@nw/site-v2/book/booking-flow-page";
+import { BookingFlowSkeleton } from "@nw/site-v2/book/booking-flow-page";
 import { SimpleBookingPage } from "@nw/site-v2/book-simple/simple-booking-page";
-import { isSimpleBookingTenant } from "@nw/site-v2/book-simple/tenants";
-import { getTenantSlug, loadSiteContact, loadVehicleSeo, resolveTenant } from "@nw/lib/cms/server";
+import { loadSiteContact, loadVehicleSeo, resolveTenant } from "@nw/lib/cms/server";
 import { vehicleSeoDefaults } from "@nw/lib/seo-text";
 
 /**
@@ -67,7 +66,7 @@ export default async function VehicleBookingRouteV2({
   params: Promise<{ vehicleId: string }>;
 }) {
   const { vehicleId } = await params;
-  const [seo, slug] = await Promise.all([seoFor(vehicleId), getTenantSlug()]);
+  const seo = await seoFor(vehicleId);
   const jsonLd = seo
     ? {
         "@context": "https://schema.org",
@@ -95,7 +94,7 @@ export default async function VehicleBookingRouteV2({
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       )}
       <Suspense fallback={<BookingFlowSkeleton />}>
-        {isSimpleBookingTenant(slug) ? <SimpleBookingPage presetVehicleId={vehicleId} /> : <BookingFlowPage presetVehicleId={vehicleId} />}
+        <SimpleBookingPage presetVehicleId={vehicleId} />
       </Suspense>
     </>
   );

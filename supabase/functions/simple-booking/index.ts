@@ -1,7 +1,8 @@
 // simple-booking — the server side of the simple booking flow (feat-025).
 //
-// Northwind only, until Ghulam says otherwise: every action refuses any other
-// company, so deploying this changes nothing for anyone else.
+// For every company on the v2 booking site (`onV2Site`); any other is "not found".
+// A company takes its money through Stripe or through Square, and only the
+// payment steps differ: the card form, and where cover and extras are paid.
 //
 //   card-setup      { tenant_slug }            what the card form needs before a booking exists
 //   send-code       { token }                  6-digit code to the email on a paid booking
@@ -37,7 +38,6 @@ import { getTenantNotificationRecipient, sendResendEmail } from '../_shared/rese
 import { bookingVerificationState, startFromBooking } from '../_shared/verification/booking.ts';
 import { addExtras, buyCover, extrasOwed, payExtras, removeExtras, settleCover, settleExtras, type Outcome } from './addons.ts';
 
-const SIMPLE_BOOKING_SLUGS: readonly string[] = ['northwind'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DEAD = new Set(['cancelled', 'rejected']);
@@ -59,11 +59,20 @@ const likeExact = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
 const escapeHtml = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/**
+ * Is this company on the v2 booking site? The same rule the site itself goes by
+ * (`tenantGetsV2Site` in apps/booking/src/lib/booking-design.ts): every v2 portal
+ * and every company on Square, except one with a custom site of its own.
+ */
+const onV2Site = (tenant: Row): boolean =>
+  tenant.slug === 'northwind'
+  || ((tenant.portal_experience === 'v2' || tenant.payment_provider === 'square') && !(tenant.booking_v2_enabled && tenant.custom_site_eligible));
+
 /** The company, when the simple booking is on for it. */
 async function tenantBy(sb: Sb, column: 'id' | 'slug', value: string): Promise<Row | null> {
   const { data, error } = await sb.from('tenants').select('*').eq(column, value).maybeSingle();
   if (error) throw error;
-  return data && SIMPLE_BOOKING_SLUGS.includes(String(data.slug)) ? data : null;
+  return data && onV2Site(data) ? data : null;
 }
 
 /** The booking a documents token opens, with its customer. Null when the link is dead. */
@@ -96,6 +105,19 @@ function codeOrigin(slug: string, req: Request): string {
     // no usable origin
   }
   return `https://${slug}.drive-247.com`;
+}
+
+/** The company's own site, for coming back to after paying. Its own domain when that is where they are. */
+function siteOrigin(tenant: Row, req: Request): string {
+  const own = text(tenant.custom_booking_domain).toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  try {
+    const url = new URL(req.headers.get('origin') ?? '');
+    const host = url.hostname.toLowerCase();
+    if (own && url.protocol === 'https:' && host.replace(/^www\./, '') === own.replace(/^www\./, '')) return url.origin;
+  } catch {
+    // no usable origin
+  }
+  return codeOrigin(tenant.slug, req);
 }
 
 /** Make sure the address can sign in, then email it a six-digit code. */
@@ -249,7 +271,7 @@ async function stepsFor(sb: Sb, tenant: Row, rental: Row, customer: Row) {
     bookingVerificationState(sb, tenant.slug, customer.id),
     sb.from('rental_agreements').select('id, document_status, agreement_type, created_at').eq('rental_id', rental.id).order('created_at', { ascending: false }),
     sb.from('bonzah_insurance_policies').select('id, status, policy_no, premium_amount').eq('rental_id', rental.id).order('created_at', { ascending: false }),
-    sb.from('booking_document_links').select('id, token, expires_at').eq('rental_id', rental.id).maybeSingle(),
+    sb.from('booking_document_links').select('id, token, expires_at, identity_status').eq('rental_id', rental.id).maybeSingle(),
     sb.from('rental_extras').select('id', { count: 'exact', head: true }).eq('tenant_id', tenant.id).eq('is_active', true),
     cardStep(sb, tenant, rental, customer),
   ]);
@@ -267,6 +289,13 @@ async function stepsFor(sb: Sb, tenant: Row, rental: Row, customer: Row) {
   if ((standing === 'verified' || (!verification.enabled && VERIFIED.has(String(customer.identity_verification_status ?? '')))) && !licenceEndsFirst) id = 'done';
   else if (standing === 'under_review') id = 'checking';
   else if (standing === 'failed') id = 'failed';
+  else if (!verification.enabled && !licenceEndsFirst) {
+    // Companies still on the first ID check: its answer is on the customer, and
+    // "sent, not read yet" is on the booking's own link.
+    const answer = String(customer.identity_verification_status ?? '').toLowerCase();
+    if (answer === 'rejected' || answer === 'failed') id = 'failed';
+    else if (answer === 'review' || answer === 'in_review' || link?.identity_status === 'submitted') id = 'checking';
+  }
 
   // Protection. Their own document, or cover bought here.
   const insurance = String(rental.insurance_status ?? '').toLowerCase();
@@ -365,7 +394,7 @@ async function requestCancel(sb: Sb, tenant: Row, rental: Row, customer: Row, bo
 async function changeRental(sb: Sb, tenant: Row, rental: Row, customer: Row, body: Row, req: Request): Promise<Response> {
   const steps = await stepsFor(sb, tenant, rental, customer);
   if (steps.cancelled || !steps.paid) return refuse(409, 'not_active', 'This booking cannot be changed.');
-  const origin = codeOrigin(tenant.slug, req);
+  const origin = siteOrigin(tenant, req);
   let outcome: Outcome;
   if (body.action === 'buy-cover') {
     if (hasStarted(rental, tenant)) return refuse(409, 'started', 'This rental has already started, so cover can no longer be added.');
@@ -406,12 +435,33 @@ Deno.serve(async (req: Request) => {
       case 'card-setup': {
         const tenant = await tenantBy(sb, 'slug', text(body.tenant_slug));
         if (!tenant) return NOT_FOUND();
-        const provider = tenant.payment_provider === 'square' ? 'square' : 'stripe';
-        if (provider !== 'stripe') return refuse(409, 'provider_not_stripe', 'Card payment is not available here.');
+        if (tenant.payment_provider === 'square') {
+          // Both ids are public by design; the function that reads them never
+          // touches the company's Square key.
+          const answer = await fetch(`${url}/functions/v1/get-square-config`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+            body: JSON.stringify({ tenantId: tenant.id }),
+          });
+          const square = await answer.json().catch(() => ({}));
+          if (!answer.ok || !square.applicationId || !square.locationId) {
+            console.error('[simple-booking] Square not ready for', tenant.slug, answer.status, square.error ?? '');
+            return refuse(503, 'not_set_up', 'This company cannot take card payments online yet. Please contact them to book.');
+          }
+          return reply({
+            ok: true,
+            provider: 'square',
+            applicationId: square.applicationId,
+            locationId: square.locationId,
+            mode: square.mode === 'live' ? 'live' : 'test',
+            currency: String(square.currency ?? 'USD').toLowerCase(),
+          });
+        }
+        const provider = 'stripe';
         const account = getChargePlatformAccount(tenant);
         const mode = tenant.stripe_mode === 'live' ? 'live' : 'test';
         const publishableKey = getPublishableKeyForAccount(account, mode);
-        if (!publishableKey) return refuse(503, 'not_set_up', 'Card payment is not set up here yet.');
+        if (!publishableKey) return refuse(503, 'not_set_up', 'This company cannot take card payments online yet. Please contact them to book.');
         const rules = paymentRules(klarnaSwitchedOn(tenant));
         return reply({
           ok: true,
@@ -471,6 +521,11 @@ Deno.serve(async (req: Request) => {
             tenantId: tenant.id, tenantSlug: tenant.slug, customDomain: tenant.custom_booking_domain ?? null, customerId: customer.id, req,
           });
           if (started.ok) return reply({ ok: true, link: started.link });
+          if (started.error === 'not_enabled') {
+            // Not on the new ID check yet: the booking's own documents page runs the first one.
+            const { data: own } = await sb.from('booking_document_links').select('token').eq('rental_id', rental.id).maybeSingle();
+            if (own?.token) return reply({ ok: true, link: `${siteOrigin(tenant, req)}/booking/documents/${own.token}` });
+          }
           return refuse(started.status, started.error,
             started.error === 'too_many' ? 'Too many checks were started in the last hour. Try again later.' : 'We could not start the check. Try again in a minute.');
         }

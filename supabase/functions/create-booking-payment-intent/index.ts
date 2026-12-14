@@ -63,6 +63,9 @@ import { getCustomerIdForAccount, setCustomerIdForAccount, CUSTOMER_ACCOUNT_COLU
 import { formatCurrency } from '../_shared/format-utils.ts'
 import { buildDocumentsUrl, deriveBookingOrigin } from '../_shared/booking-origin.ts'
 import { klarnaOffered, methodPaidWith, paymentRules } from '../_shared/klarna.ts'
+import { tryProviderCheckout } from '../_shared/payments/checkout.ts'
+import { resolvePaymentProvider } from '../_shared/payments/resolve.ts'
+import { createSquareCardPayment } from '../_shared/payments/square-adapter.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -210,14 +213,6 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
     return jsonError('This rental does not belong to that company.', 403, { code: 'tenant_mismatch' })
   }
 
-  if (tenant.payment_provider === 'square') {
-    return jsonError(
-      'This company takes payments through Square, not Stripe. Please contact them to pay.',
-      409,
-      { code: 'provider_not_stripe' },
-    )
-  }
-
   const companyName = tenant.company_name || 'Drive 247'
   const currencyCode = (tenant.currency_code || 'USD').toLowerCase()
   const stripeMode: StripeMode = (tenant.stripe_mode as StripeMode) || 'test'
@@ -227,6 +222,12 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
   const { amount: amountDue, chargeCount } = await resolveAmountDue(supabase, rentalId, targets)
 
   if (chargeCount === 0 || !Number.isFinite(amountDue) || amountDue <= 0) {
+    // Square charges inside this very request, so an answer that got lost on the
+    // way back leaves a customer who has paid pressing Pay again. Tell them so.
+    if (body.square?.sourceId) {
+      const paid = await squareAlreadyPaid(supabase, rentalRow, tenant, customerEmail)
+      if (paid) return paid
+    }
     return jsonError(
       'There is nothing left to pay on this booking.',
       409,
@@ -275,6 +276,63 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
   const depositNoticeText = shouldShowDepositNotice
     ? `After payment, a ${formatCurrency(depositHoldAmount, currencyCode.toUpperCase())} security deposit hold (not a charge) will be authorised on the same card. Released when your rental ends.`
     : null
+
+  // ---- Durable documents link (QA I2, 2026-11-14) --------------------------
+  // The payment screen told customers "we are sending the link to your email"
+  // and no link existed. A new booking now gets one booking_document_links row
+  // (UNIQUE rental_id, 7 days, slides on use), and the panel routes the customer
+  // straight to /booking/documents/<token> after paying. Same shape as the
+  // staging build (haseeb/staging/booking-side). The tenant is the RENTAL's
+  // (loaded from it above), so a token can never point into another company.
+  // Never fails the payment.
+  let documentsToken: string | null = null
+  let documentsUrl: string | null = null
+  if (isNewBooking) {
+    try {
+      const token = `${crypto.randomUUID()}-${Date.now().toString(36)}`
+      const nowIso = new Date().toISOString()
+      const ttl = 7 * 24 * 60 * 60 * 1000
+      await supabase.from('booking_document_links').upsert(
+        { tenant_id: rentalRow.tenant_id, rental_id: rentalId, token, expires_at: new Date(Date.now() + ttl).toISOString(), updated_at: nowIso },
+        { onConflict: 'rental_id', ignoreDuplicates: true },
+      )
+      const { data: link } = await supabase
+        .from('booking_document_links')
+        .select('token, expires_at')
+        .eq('rental_id', rentalId)
+        .maybeSingle()
+      if (link?.expires_at && new Date(link.expires_at).getTime() <= Date.now()) {
+        await supabase.from('booking_document_links')
+          .update({ expires_at: new Date(Date.now() + ttl).toISOString(), updated_at: nowIso })
+          .eq('rental_id', rentalId)
+      }
+      documentsToken = link?.token ?? null
+      documentsUrl = documentsToken ? buildDocumentsUrl(deriveBookingOrigin(slug || tenant.slug || null, req), documentsToken) : null
+    } catch (linkErr) {
+      console.error('Documents link minting failed, continuing without it:', linkErr)
+    }
+  }
+
+  // ---- Square ---------------------------------------------------------------
+  // Same server-computed amount, taken by Square instead of Stripe. The seam
+  // writes the Pending payments row and the Square order; the customer then pays
+  // on our own /checkout/<paymentId> page (Square's card fields), exactly as on
+  // the original booking site. square-webhook settles it.
+  if (tenant.payment_provider === 'square') {
+    // The booking page has already turned the card into a one-use
+    // token with Square's own form: take the money now.
+    if (typeof body.square?.sourceId === 'string' && body.square.sourceId !== '' && isNewBooking && !targets) {
+      return await chargeSquare(supabase, {
+        rentalRow, tenant, amountDue, currencyCode, documentsToken, documentsUrl,
+        sourceId: body.square.sourceId,
+        email: typeof customerEmail === 'string' ? customerEmail.trim() : '',
+      })
+    }
+    return await mintSquare(supabase, {
+      req, body, rentalRow, tenant, slug, targets, extensionId, source,
+      amountDue, currencyCode, holdDeposit, documentsToken, documentsUrl,
+    })
+  }
 
   // ---- Stripe account / mode ---------------------------------------------
   const platformAccount: PlatformAccount = getChargePlatformAccount(tenant)
@@ -333,42 +391,6 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
   if (extensionId) metadata.extension_id = String(extensionId)
   if (holdDeposit) metadata.place_deposit_hold = 'true'
   metadata.method_rules = rules.id
-
-  // ---- Durable documents link (QA I2, 2026-11-14) --------------------------
-  // The payment screen told customers "we are sending the link to your email"
-  // and no link existed. A new booking now gets one booking_document_links row
-  // (UNIQUE rental_id, 7 days, slides on use), and the panel routes the customer
-  // straight to /booking/documents/<token> after paying. Same shape as the
-  // staging build (haseeb/staging/booking-side). The tenant is the RENTAL's
-  // (loaded from it above), so a token can never point into another company.
-  // Never fails the payment.
-  let documentsToken: string | null = null
-  let documentsUrl: string | null = null
-  if (isNewBooking) {
-    try {
-      const token = `${crypto.randomUUID()}-${Date.now().toString(36)}`
-      const nowIso = new Date().toISOString()
-      const ttl = 7 * 24 * 60 * 60 * 1000
-      await supabase.from('booking_document_links').upsert(
-        { tenant_id: rentalRow.tenant_id, rental_id: rentalId, token, expires_at: new Date(Date.now() + ttl).toISOString(), updated_at: nowIso },
-        { onConflict: 'rental_id', ignoreDuplicates: true },
-      )
-      const { data: link } = await supabase
-        .from('booking_document_links')
-        .select('token, expires_at')
-        .eq('rental_id', rentalId)
-        .maybeSingle()
-      if (link?.expires_at && new Date(link.expires_at).getTime() <= Date.now()) {
-        await supabase.from('booking_document_links')
-          .update({ expires_at: new Date(Date.now() + ttl).toISOString(), updated_at: nowIso })
-          .eq('rental_id', rentalId)
-      }
-      documentsToken = link?.token ?? null
-      documentsUrl = documentsToken ? buildDocumentsUrl(deriveBookingOrigin(slug || tenant.slug || null, req), documentsToken) : null
-    } catch (linkErr) {
-      console.error('Documents link minting failed, continuing without it:', linkErr)
-    }
-  }
 
   const respond = (clientSecret: string | null, paymentIntentId: string, reused: boolean) =>
     jsonOk({
@@ -546,6 +568,244 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
   }
 
   return respond(paymentIntent.client_secret, paymentIntent.id, false)
+}
+
+/* ──────────────────────────────── square ───────────────────────────────── */
+
+async function mintSquare(
+  supabase: SupabaseClient,
+  ctx: {
+    req: Request
+    body: Record<string, any>
+    rentalRow: Record<string, any>
+    tenant: TenantRow
+    slug: string | null
+    targets: string[] | null
+    extensionId: unknown
+    source: unknown
+    amountDue: number
+    currencyCode: string
+    holdDeposit: boolean
+    documentsToken: string | null
+    documentsUrl: string | null
+  },
+): Promise<Response> {
+  const { rentalRow, tenant, targets, extensionId, source, amountDue, currencyCode } = ctx
+
+  // The link's key is (rental, currency, amount). Counting what this rental has
+  // already paid keeps a second, real payment of the same amount from being
+  // refused as "already settled", while a double click still gets one link.
+  const { count: paidBefore } = await supabase
+    .from('payments')
+    .select('id', { count: 'exact', head: true })
+    .eq('rental_id', rentalRow.id)
+    .eq('payment_provider', 'square')
+    .neq('status', 'Pending')
+
+  const routed = await tryProviderCheckout(supabase as any, tenant.id, {
+    amountCents: Math.round(amountDue * 100),
+    currency: currencyCode,
+    description: `Rental ${rentalRow.rental_number ?? ''}`.trim(),
+    redirectUrl: `${deriveBookingOrigin(ctx.slug || (tenant as any).slug || null, ctx.req)}/portal`,
+    reference: { paymentId: rentalRow.id },
+    idempotencyScope: `site-${paidBefore ?? 0}`,
+    // Square cannot hold a card for later. Only a held deposit would need it.
+    requiresStoredCredential: ctx.holdDeposit,
+    paymentRow: {
+      rental_id: rentalRow.id,
+      customer_id: rentalRow.customer_id,
+      vehicle_id: rentalRow.vehicle_id,
+      tenant_id: rentalRow.tenant_id,
+      amount: amountDue,
+      remaining_amount: amountDue,
+      payment_date: new Date().toISOString().split('T')[0],
+      method: 'Card',
+      payment_type: 'Payment',
+      verification_status: 'pending',
+      booking_source: source === 'portal' ? 'admin' : 'website',
+      ...(targets ? { target_categories: targets } : {}),
+      ...(extensionId ? { extension_id: extensionId } : {}),
+    },
+  })
+
+  const paymentId = (routed.body as any)?.paymentId
+  if (!routed.handled || routed.error || routed.skipped || !paymentId) {
+    console.error('Square checkout not started:', rentalRow.id, routed.reason, JSON.stringify(routed.body ?? {}))
+    return jsonError(
+      'We could not start the card payment. Nothing has been charged. Please contact the company to pay.',
+      409,
+      { code: routed.reason ?? 'square_checkout_failed' },
+    )
+  }
+
+  return jsonOk({
+    provider: 'square',
+    paymentId,
+    rentalId: rentalRow.id,
+    rentalNumber: rentalRow.rental_number ?? null,
+    amount: amountDue,
+    currency: currencyCode,
+    companyName: tenant.company_name || 'Drive 247',
+    documentsToken: ctx.documentsToken,
+    documentsUrl: ctx.documentsUrl,
+  })
+}
+
+/** What the booking page is told once Square has the money. */
+function squarePaidReply(a: {
+  rentalRow: Record<string, any>
+  tenant: TenantRow
+  paymentId: unknown
+  amount: number
+  settling: boolean
+  documentsToken: string | null
+  documentsUrl: string | null
+}): Response {
+  return jsonOk({
+    provider: 'square',
+    paid: true,
+    settling: a.settling,
+    paymentId: a.paymentId ?? null,
+    rentalId: a.rentalRow.id,
+    rentalNumber: a.rentalRow.rental_number ?? null,
+    amount: a.amount,
+    currency: (a.tenant.currency_code || 'USD').toLowerCase(),
+    companyName: a.tenant.company_name || 'Drive 247',
+    documentsToken: a.documentsToken,
+    documentsUrl: a.documentsUrl,
+  })
+}
+
+/** This booking's own Square payment, when it is already in. Only for the person whose booking it is. */
+async function squareAlreadyPaid(
+  supabase: SupabaseClient,
+  rentalRow: Record<string, any>,
+  tenant: TenantRow,
+  email: unknown,
+): Promise<Response | null> {
+  if (tenant.payment_provider !== 'square' || typeof email !== 'string') return null
+  const [{ data: payment }, { data: customer }, { data: link }] = await Promise.all([
+    supabase.from('payments').select('id, amount').eq('rental_id', rentalRow.id).eq('payment_provider', 'square')
+      .not('square_payment_id', 'is', null).in('status', ['Applied', 'Completed', 'Credit', 'Partial']).limit(1).maybeSingle(),
+    supabase.from('customers').select('email').eq('id', rentalRow.customer_id).maybeSingle(),
+    supabase.from('booking_document_links').select('token').eq('rental_id', rentalRow.id).maybeSingle(),
+  ])
+  if (!payment || String(customer?.email ?? '').toLowerCase() !== email.trim().toLowerCase()) return null
+  return squarePaidReply({
+    rentalRow, tenant, paymentId: payment.id, amount: Number(payment.amount), settling: false,
+    documentsToken: link?.token ?? null, documentsUrl: null,
+  })
+}
+
+/** Square's reasons, in the customer's words. Every one of these means no money moved. */
+const SQUARE_DECLINES: Record<string, string> = {
+  INSUFFICIENT_FUNDS: 'Your card does not have enough money for this.',
+  CVV_FAILURE: "The security code doesn't match your card.",
+  ADDRESS_VERIFICATION_FAILURE: "The postcode or ZIP doesn't match your card.",
+  INVALID_EXPIRATION: "The expiry date isn't right.",
+  CARD_EXPIRED: 'That card has expired.',
+  INVALID_CARD: "That card number isn't right.",
+  TRANSACTION_LIMIT: 'The amount is over the limit on your card.',
+  CARD_DECLINED_VERIFICATION_REQUIRED: 'Your bank needs to check it is you.',
+}
+
+/**
+ * Charge a new booking through Square, on the booking page itself. The amount is
+ * the one worked out above; the browser only sends the token. The shared seam
+ * writes the payments row before it calls Square and moves it to Completed after.
+ */
+async function chargeSquare(
+  supabase: SupabaseClient,
+  a: {
+    rentalRow: Record<string, any>
+    tenant: TenantRow
+    amountDue: number
+    currencyCode: string
+    documentsToken: string | null
+    documentsUrl: string | null
+    sourceId: string
+    email: string
+  },
+): Promise<Response> {
+  const { rentalRow, tenant, amountDue } = a
+
+  // A charge for this booking that is still on its way (two tabs, a page that
+  // was reloaded): never start a second one beside it.
+  const { data: running } = await supabase
+    .from('payments').select('id').eq('rental_id', rentalRow.id).eq('payment_provider', 'square').eq('status', 'Pending')
+    .is('square_payment_link_id', null).gte('created_at', new Date(Date.now() - 60_000).toISOString()).limit(1).maybeSingle()
+  if (running) {
+    return jsonError('A payment for this booking is already going through. Wait a minute, then try again.', 409, { code: 'in_progress' })
+  }
+
+  const routed = await createSquareCardPayment(supabase as any, await resolvePaymentProvider(supabase as any, tenant.id), {
+    amountCents: Math.round(amountDue * 100),
+    currency: a.currencyCode,
+    sourceId: a.sourceId,
+    buyerEmail: a.email || undefined,
+    reference: { paymentId: rentalRow.id },
+    paymentRow: {
+      rental_id: rentalRow.id,
+      customer_id: rentalRow.customer_id,
+      vehicle_id: rentalRow.vehicle_id,
+      tenant_id: rentalRow.tenant_id,
+      amount: amountDue,
+      remaining_amount: amountDue,
+      payment_date: new Date().toISOString().split('T')[0],
+      method: 'Card',
+      payment_type: 'Payment',
+      verification_status: 'pending',
+      booking_source: 'website',
+    },
+  })
+
+  const result = (routed.body ?? {}) as Record<string, any>
+  if (routed.error || routed.skipped || !result.squarePaymentId) {
+    console.error('Square booking payment not taken:', rentalRow.id, routed.reason, result.code ?? '')
+    // Square said no (4xx): nothing was taken. Anything else is not known.
+    const refused = routed.skipped || (routed.httpStatus ?? 500) < 500
+    if (!refused) {
+      return jsonError(
+        'We could not confirm the payment. Check your email for a receipt before you try again.', 502, { code: 'unsure' },
+      )
+    }
+    const declined = routed.reason === 'square_card_payment_failed'
+    return jsonError(
+      declined
+        ? `${SQUARE_DECLINES[result.code] ?? 'Your card was declined.'} Try another card.`
+        : 'The company cannot take this payment right now. Please contact them.',
+      declined ? 402 : 409,
+      { code: declined ? 'declined' : (routed.reason ?? 'square_failed'), charged: false },
+    )
+  }
+
+  const settled = result.status === 'Completed'
+  if (settled) await finishSquareBooking(supabase, rentalRow.id, String(result.paymentId), amountDue)
+  return squarePaidReply({
+    rentalRow, tenant, paymentId: result.paymentId, amount: amountDue, settling: !settled,
+    documentsToken: a.documentsToken, documentsUrl: a.documentsUrl,
+  })
+}
+
+/**
+ * What `settlePayment` does for Stripe once the money is in: the payment lands on
+ * the charges, the rental reads as paid, and the customer gets the "booking
+ * received" email. The money HAS moved, so nothing here may turn into a failure.
+ */
+async function finishSquareBooking(supabase: SupabaseClient, rentalId: string, paymentId: string, amount: number) {
+  const nowIso = new Date().toISOString()
+  try {
+    await supabase.from('payments').update({ capture_status: 'captured', updated_at: nowIso }).eq('id', paymentId)
+    const { error: fifoError } = await supabase.rpc('payment_apply_fifo_v2', { p_id: paymentId })
+    if (fifoError) console.error('[square] payment_apply_fifo_v2 failed:', fifoError)
+    const { amount: stillOwed } = await resolveAmountDue(supabase, rentalId)
+    if (stillOwed <= 0.005) {
+      await supabase.from('rentals').update({ payment_status: 'fulfilled', updated_at: nowIso }).eq('id', rentalId)
+    }
+  } catch (err) {
+    console.error('[square] paid, but the booking was not brought up to date:', rentalId, err)
+  }
+  await sendBookingReceived(supabase, rentalId, paymentId, amount)
 }
 
 /* ──────────────────────────────── settle ───────────────────────────────── */

@@ -18,7 +18,8 @@ import { CodeScreen, StepsScreen } from "./after-pay";
 import { ChooseScreen, type PlaceOption } from "./choose-screen";
 import { emailProved } from "./email-proof";
 import { readBooking, readDraft, writeBooking, writeDraft, type PaidBooking } from "./paid-stash";
-import { PayScreen, PaySkeleton } from "./pay-screen";
+import { PaySkeleton } from "./pay-form";
+import { PayScreen } from "./pay-screen";
 
 const CLOSE =
   "absolute right-4 top-4 z-30 grid size-10 cursor-pointer place-items-center rounded-full text-pv-muted-fg transition-colors duration-200 hover:bg-pv-fg/[0.05] hover:text-pv-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/25 sm:right-8 sm:top-5";
@@ -32,8 +33,8 @@ const NO_ADDRESS = "The company will confirm the address";
  *   /booking?step=pay     details and card; the code and the list follow on the
  *                         same screen once it is paid
  *
- * It runs on the same trip, price, booking and payment code as the five-screen
- * flow in `../book`, which every other company keeps.
+ * Every company on this site books here, whoever takes its payments. It runs on
+ * the same trip, price and booking code as the older five-screen flow in `../book`.
  *
  * The portal's New Rental is this same page with staff around it
  * (`staff-booking.tsx`): a change made here shows in both places.

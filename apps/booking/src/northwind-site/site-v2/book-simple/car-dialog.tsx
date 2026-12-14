@@ -55,7 +55,7 @@ export function CarDialog({ car, tripLabel, selected, hasDates, minimumAge, onSe
                     value={
                       car.quote.chargedSecurityDeposit > 0
                         ? `${formatCurrency(car.quote.chargedSecurityDeposit)}, charged and refunded after`
-                        : `${formatCurrency(car.quote.depositHeldAmount)}, held and released`
+                        : `${formatCurrency(car.quote.depositHeldAmount)}, ${tenant?.payment_provider === "square" ? "refundable, at pickup" : "held and released"}`
                     }
                   />
                 ) : null}
