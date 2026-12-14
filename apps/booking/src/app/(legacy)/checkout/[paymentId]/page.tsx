@@ -24,7 +24,7 @@ import { CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { SquareCardForm } from "@/components/payments/SquareCardForm";
-import { afterSquarePayment } from "@/lib/square-checkout";
+import { afterSquarePayment } from "@nw/lib/square/square-checkout";
 
 interface PaymentRequest {
   paymentId: string;

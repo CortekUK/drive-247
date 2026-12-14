@@ -5,7 +5,7 @@ import { FunctionsHttpError, FunctionsRelayError } from "@supabase/supabase-js";
 
 import { supabase } from "@nw/integrations/supabase/client";
 import type { DeliveryOption } from "@nw/lib/stores/booking-store";
-import { goToSquareCheckout, squareCheckoutPath } from "@/lib/square-checkout";
+import { goToSquareCheckout, squareCheckoutPath } from "@nw/lib/square/square-checkout";
 
 /**
  * Asking the server to mint a PaymentIntent for this booking.

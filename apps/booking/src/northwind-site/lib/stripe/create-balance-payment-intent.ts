@@ -2,7 +2,7 @@ import { FunctionsHttpError, FunctionsRelayError } from "@supabase/supabase-js";
 
 import { supabase } from "@nw/integrations/supabase/client";
 import type { BookingPaymentIntentResponse } from "@nw/hooks/use-payment-intent";
-import { goToSquareCheckout, squareCheckoutPath } from "@/lib/square-checkout";
+import { goToSquareCheckout, squareCheckoutPath } from "@nw/lib/square/square-checkout";
 
 /**
  * Minting a PaymentIntent to SETTLE AN EXISTING BOOKING'S BALANCE.
