@@ -268,7 +268,7 @@ async function cardStep(sb: Sb, tenant: Row, rental: Row, customer: Row): Promis
 
 async function stepsFor(sb: Sb, tenant: Row, rental: Row, customer: Row) {
   const [verification, { data: agreements }, { data: policies }, { data: link }, { count: extrasCount }, card] = await Promise.all([
-    bookingVerificationState(sb, tenant.slug, customer.id),
+    bookingVerificationState(sb, tenant, customer.id),
     sb.from('rental_agreements').select('id, document_status, agreement_type, created_at').eq('rental_id', rental.id).order('created_at', { ascending: false }),
     sb.from('bonzah_insurance_policies').select('id, status, policy_no, premium_amount').eq('rental_id', rental.id).order('created_at', { ascending: false }),
     sb.from('booking_document_links').select('id, token, expires_at, identity_status').eq('rental_id', rental.id).maybeSingle(),
@@ -518,7 +518,8 @@ Deno.serve(async (req: Request) => {
         }
         if (body.action === 'start-id') {
           const started = await startFromBooking(sb, {
-            tenantId: tenant.id, tenantSlug: tenant.slug, customDomain: tenant.custom_booking_domain ?? null, customerId: customer.id, req,
+            tenantId: tenant.id, tenantSlug: tenant.slug, portalExperience: tenant.portal_experience ?? null,
+            customDomain: tenant.custom_booking_domain ?? null, customerId: customer.id, req,
           });
           if (started.ok) return reply({ ok: true, link: started.link });
           if (started.error === 'not_enabled') {

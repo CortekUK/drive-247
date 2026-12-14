@@ -150,7 +150,9 @@ export function VerifyDialogV2({ open, onOpenChange, customerId, customerName }:
               })}
             </div>
             <p className="text-xs text-muted-foreground">
-              Premium checks are added to your next subscription bill. You are only charged for a check the customer finishes.
+              {ctx.services.some((s) => s.kind === "premium")
+                ? "Premium checks are added to your next subscription bill. You are only charged for a check the customer finishes."
+                : "This check is free. Nothing is added to your bill."}
             </p>
             <div className="flex items-center justify-between gap-3">
               <span className="font-medium">For {first}: {total?.label ?? "Free"}</span>

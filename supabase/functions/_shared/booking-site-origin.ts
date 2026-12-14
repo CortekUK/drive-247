@@ -7,6 +7,8 @@
 //   https://<slug>.portal.staging.drive-247.com  -> https://<slug>.staging.drive-247.com
 //   https://<slug>.portal.ray2.drive-247.com     -> https://<slug>.ray2.drive-247.com
 //   http://<slug>.portal.localhost:4002          -> http://<slug>.localhost:3000
+//   the booking site itself, same shapes without `.portal`
+//                                                -> that same address
 //   anything else (no Origin, another slug, another host, http on a real
 //   domain)                                      -> https://<slug>.drive-247.com
 //
@@ -29,10 +31,10 @@ export function bookingSiteOrigin(origin: string | null | undefined, tenantSlug:
   const host = url.hostname.toLowerCase();
   const esc = slug.replace(/-/g, "\\-");
 
-  const real = new RegExp(`^${esc}\\.portal\\.((?:staging|ray\\d{1,2})\\.)?drive-247\\.com$`).exec(host);
+  const real = new RegExp(`^${esc}\\.(?:portal\\.)?((?:staging|ray\\d{1,2})\\.)?drive-247\\.com$`).exec(host);
   if (real && url.protocol === "https:") return `https://${slug}.${real[1] ?? ""}drive-247.com`;
 
-  if (new RegExp(`^${esc}\\.portal\\.localhost$`).test(host) && (url.protocol === "http:" || url.protocol === "https:")) {
+  if (new RegExp(`^${esc}\\.(?:portal\\.)?localhost$`).test(host) && (url.protocol === "http:" || url.protocol === "https:")) {
     return `http://${slug}.localhost:${LOCAL_BOOKING_PORT}`;
   }
   return live;

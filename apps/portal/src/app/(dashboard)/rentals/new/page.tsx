@@ -3085,7 +3085,7 @@ const CreateRental = () => {
                             <Alert variant="destructive"><XCircle className="h-4 w-4" /><AlertDescription>Customer must complete identity verification before rental can be created.</AlertDescription></Alert>
                           )}
                           <Button type="button" onClick={handleCreateVerification} disabled={creatingVerification} className="w-full">
-                            {creatingVerification ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />Creating Session...</>) : (<><Shield className="h-4 w-4 mr-2" />Start Verification</>)}
+                            {creatingVerification ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />Creating Session...</>) : (<><Shield className="h-4 w-4 mr-2" />Start Verification (free)</>)}
                           </Button>
                         </div>
                       )}

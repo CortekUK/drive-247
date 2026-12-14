@@ -55,6 +55,8 @@ interface Session {
   qrUrl: string;
   expiresAt: string;
   documentType: DocumentChoice;
+  /** The link runs Didit: the check happens there, so there is nothing to upload here. */
+  didit: boolean;
 }
 
 const DOC_NAME: Record<DocumentChoice, string> = { drivers_license: 'driving licence', id_card: 'ID card' };
@@ -165,7 +167,7 @@ export function VerificationSettings() {
       if (invokeError || !data?.ok) {
         throw new Error((data as { error?: string } | null)?.error ?? 'We could not start your check. Please try again.');
       }
-      setSession({ sessionId: data.sessionId, qrUrl: data.qrUrl, expiresAt: data.expiresAt, documentType });
+      setSession({ sessionId: data.sessionId, qrUrl: data.qrUrl, expiresAt: data.expiresAt, documentType: data.didit ? 'drivers_license' : documentType, didit: data.didit === true });
       setMode('capture');
       void refetch();
     } catch (cause) {
@@ -442,6 +444,14 @@ function Capture({
     return Number.isNaN(at.getTime()) ? null : at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   })();
   const phoneActive = (row?.verification_step ?? 'init') !== 'init';
+  // Same page, opened here instead of on the phone.
+  const hereUrl = (() => {
+    try {
+      return `${window.location.origin}${new URL(session.qrUrl).pathname}`;
+    } catch {
+      return session.qrUrl;
+    }
+  })();
 
   return (
     <section aria-label={`Verify with your ${name}`} className="flex flex-col gap-6">
@@ -463,6 +473,19 @@ function Capture({
           </div>
         </div>
 
+        {session.didit ? (
+          <div className="flex flex-col items-start gap-4 rounded-2xl border border-pv-border bg-pv-card p-5">
+            <div>
+              <h2 className="text-[15px] font-semibold text-pv-fg">Or do it on this device</h2>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-pv-muted-fg">
+                You need a camera and your {name}. It opens in a new tab, and this page updates by itself when you finish.
+              </p>
+            </div>
+            <a href={hereUrl} target="_blank" rel="noopener noreferrer" className={PV_BUTTON_SM}>
+              Check my {name}
+            </a>
+          </div>
+        ) : (
         <div className={cn('flex flex-col gap-4 rounded-2xl border border-pv-border bg-pv-card p-5', phoneActive && 'opacity-60')}>
           <div>
             <h2 className="text-[15px] font-semibold text-pv-fg">Or upload from this device</h2>
@@ -520,6 +543,7 @@ function Capture({
             </button>
           </div>
         </div>
+        )}
       </div>
 
       <div>

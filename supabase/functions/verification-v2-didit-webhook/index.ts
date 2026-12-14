@@ -9,6 +9,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { getDecision, verifyWebhook } from "../_shared/verification/didit.ts";
+import { legacyWebhook } from "../_shared/verification/legacy.ts";
 import { addEvent, finishStandard, OPEN } from "../_shared/verification/store.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,7 +21,10 @@ async function handle(parsed: any): Promise<void> {
   if (!UUID.test(ourId)) return;
   const { data: session } = await sb.from("verification_sessions")
     .select("id, tenant_id, status, didit_session_id").eq("id", ourId).maybeSingle();
-  if (!session) return;
+  if (!session) {
+    await legacyWebhook(sb, ourId, String(parsed?.session_id ?? ""), String(parsed?.status ?? ""));
+    return;
+  }
   if (session.didit_session_id && session.didit_session_id !== parsed.session_id) return; // not this session's check
   if (!OPEN.includes(session.status)) return; // finished, replaced or cancelled: nothing changes (07.9)
 

@@ -1,10 +1,21 @@
 // feat-003: who may do what (spec 03.11 to 03.16). Pure, so the portal's copy and Vitest agree.
 
-/** Companies the module is switched on for (spec 03.16). One list, like integration-billing/gate.ts. */
+/**
+ * Companies on this module (spec 03.16): the list, plus every company on the v2 portal, which is the same
+ * rule the portal's own gate uses (lib/v2.ts). Companies on the v1 portal get Didit through their existing
+ * links instead: see legacy.ts.
+ */
 export const VERIFICATION_TENANTS = ["northwind"];
 
-export function isVerificationEnabled(tenantSlug: string | null | undefined): boolean {
-  return !!tenantSlug && VERIFICATION_TENANTS.includes(tenantSlug.toLowerCase());
+export function isVerificationEnabled(tenantSlug: string | null | undefined, portalExperience?: string | null): boolean {
+  return !!tenantSlug && (portalExperience === "v2" || VERIFICATION_TENANTS.includes(tenantSlug.toLowerCase()));
+}
+
+/** Companies that may buy the paid checks. The free licence and selfie check is for everyone. */
+export const PREMIUM_TENANTS = ["northwind"];
+
+export function isPremiumEnabled(tenantSlug: string | null | undefined): boolean {
+  return !!tenantSlug && PREMIUM_TENANTS.includes(tenantSlug.toLowerCase());
 }
 
 export type Role = "head_admin" | "admin" | "manager" | "ops" | "viewer" | string;

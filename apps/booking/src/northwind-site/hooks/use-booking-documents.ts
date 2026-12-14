@@ -117,7 +117,7 @@ export interface BookingDocumentsSession {
    */
   identityStatus: string | null;
   /**
-   * feat-003 (Northwind only): the identity step is the Didit check instead of the photo step.
+   * feat-003 (companies on the v2 portal): the identity step is the Didit check instead of the photo step.
    * `enabled: false` (or a server too old to send it) keeps today's photo step.
    */
   verificationV2: {
@@ -1005,7 +1005,7 @@ const IDENTITY_UNAVAILABLE_COPY =
  * pressing Start, going back and pressing it again costs nothing.
  */
 /**
- * feat-003 (Northwind only): start the renter's Didit check from this page. Returns the /id/<token>
+ * feat-003 (companies on the v2 portal): start the renter's Didit check from this page. Returns the /id/<token>
  * link on this booking site; the page sends the renter there.
  */
 export function useStartBookingVerificationV2() {
