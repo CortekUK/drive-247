@@ -61,12 +61,12 @@ const escapeHtml = (value: string) =>
 
 /**
  * Is this company on the v2 booking site? The same rule the site itself goes by
- * (`tenantGetsV2Site` in apps/booking/src/lib/booking-design.ts): every v2 portal
- * and every company on Square, except one with a custom site of its own.
+ * (`tenantGetsV2Site` in apps/booking/src/lib/booking-design.ts): every v2 portal,
+ * except a company with a custom site of its own.
  */
 const onV2Site = (tenant: Row): boolean =>
   tenant.slug === 'northwind'
-  || ((tenant.portal_experience === 'v2' || tenant.payment_provider === 'square') && !(tenant.booking_v2_enabled && tenant.custom_site_eligible));
+  || (tenant.portal_experience === 'v2' && !(tenant.booking_v2_enabled && tenant.custom_site_eligible));
 
 /** The company, when the simple booking is on for it. */
 async function tenantBy(sb: Sb, column: 'id' | 'slug', value: string): Promise<Row | null> {

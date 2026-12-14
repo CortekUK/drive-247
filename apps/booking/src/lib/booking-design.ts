@@ -145,8 +145,9 @@ export type BookingDesignRoute =
 /**
  * Does this tenant's row put them on the v2 booking site?
  *
- * Every v2-portal tenant does, and every company that takes its payments with
- * Square, whichever portal it is on. The one exception is a custom site switched on in Super Admin: theirs by choice.
+ * Every v2-portal tenant does, whether Stripe or Square takes its payments. A
+ * company on the v1 portal keeps the v1 booking site. The one exception is a
+ * custom site switched on in Super Admin: theirs by choice.
  */
 export function tenantGetsV2Site(
   row:
@@ -159,7 +160,7 @@ export function tenantGetsV2Site(
     | null
     | undefined,
 ): boolean {
-  if (row?.portal_experience !== 'v2' && row?.payment_provider !== 'square') return false;
+  if (row?.portal_experience !== 'v2') return false;
   return !(row.booking_v2_enabled && row.custom_site_eligible);
 }
 
