@@ -202,6 +202,9 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => ({
                 })()
               : undefined),
             name: options.customerName || email.split('@')[0],
+            // The customer record is only made once the emailed code is
+            // accepted (verifyOTP), so the phone travels with the login.
+            ...(options.customerPhone ? { customer_phone: options.customerPhone } : {}),
           },
           emailRedirectTo: typeof window !== 'undefined'
             ? `${window.location.origin}/auth/callback`
@@ -355,6 +358,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => ({
             .insert({
               email,
               name: displayName,
+              phone: data.user.user_metadata?.customer_phone || null,
               tenant_id: tenantId,
               type: 'Individual',
               status: 'Active',

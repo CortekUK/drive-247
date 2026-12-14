@@ -6509,6 +6509,7 @@ const MultiStepBookingWidget = ({
       open={showAuthDialog}
       onOpenChange={setShowAuthDialog}
       prefillEmail={formData.customerEmail}
+      customerPhone={formData.customerPhone}
       stayInBookingAfterVerify={stayInBookingAfterVerify}
       onSkip={() => {
         setShowAuthDialog(false);

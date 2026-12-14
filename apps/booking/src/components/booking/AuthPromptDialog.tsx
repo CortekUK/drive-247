@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PhoneInput } from '@/components/ui/phone-input';
 import {
   signupSchema,
   loginSchema,
@@ -22,6 +23,7 @@ import {
 import { useCustomerAuthStore } from '@/stores/customer-auth-store';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
+import { requiresPhoneAtSignup } from '@/config/tenant-config';
 import {
   Check,
   Eye,
@@ -111,6 +113,21 @@ export function AuthPromptDialog({
 
   const { signUp, signIn, verifyOTP, resendOTP, resetPassword } = useCustomerAuthStore();
   const { tenant } = useTenant();
+  const phoneRequired = requiresPhoneAtSignup(tenant?.id);
+  // null = untouched, so a number already typed into the booking form shows here.
+  const [typedPhone, setTypedPhone] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const signupPhone = typedPhone ?? customerPhone ?? '';
+
+  /** Why this phone number cannot be used, or null. */
+  const checkSignupPhone = (): string | null => {
+    if (!phoneRequired) return null;
+    const digits = signupPhone.replace(/\D/g, '');
+    if (!digits) return 'Phone number is required';
+    // +1 numbers are 1 + 10 digits; elsewhere the shortest is about 9 in all.
+    const ok = signupPhone.startsWith('+1') ? digits.length === 11 : digits.length >= 9 && digits.length <= 15;
+    return ok ? null : 'Please enter a valid phone number';
+  };
 
   const signupForm = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
@@ -131,13 +148,16 @@ export function AuthPromptDialog({
   });
 
   const handleSignup = async (data: SignupFormData) => {
+    const phoneProblem = checkSignupPhone();
+    setPhoneError(phoneProblem);
+    if (phoneProblem) return;
     setIsLoading(true);
     try {
       const result = await signUp(data.email, data.password, {
         customerId,
         tenantId: tenant?.id,
         customerName: data.name,
-        customerPhone,
+        customerPhone: signupPhone.replace(/[^\d+]/g, '') || undefined,
       });
       const { error, data: signupData } = result;
 
@@ -480,6 +500,8 @@ export function AuthPromptDialog({
     setTimeout(() => {
       setMode('prompt');
       signupForm.reset();
+      setTypedPhone(null);
+      setPhoneError(null);
       loginForm.reset();
       setOtpValues(['', '', '', '', '', '']);
       setSignupPassword('');
@@ -493,6 +515,8 @@ export function AuthPromptDialog({
       setTimeout(() => {
         setMode('prompt');
         signupForm.reset();
+        setTypedPhone(null);
+        setPhoneError(null);
         loginForm.reset();
         setOtpValues(['', '', '', '', '', '']);
         setSignupPassword('');
@@ -565,7 +589,7 @@ export function AuthPromptDialog({
         </DialogDescription>
       </DialogHeader>
 
-      <form onSubmit={signupForm.handleSubmit(handleSignup)} className="space-y-4 py-4">
+      <form onSubmit={signupForm.handleSubmit(handleSignup, () => setPhoneError(checkSignupPhone()))} className="space-y-4 py-4">
         <div className="space-y-2">
           <Label htmlFor="signup-name">Full Name</Label>
           <Input
@@ -598,6 +622,24 @@ export function AuthPromptDialog({
           )}
         </div>
 
+        {phoneRequired && (
+          <div className="space-y-2">
+            <Label htmlFor="signup-phone">Phone Number</Label>
+            <PhoneInput
+              id="signup-phone"
+              value={signupPhone}
+              defaultCountry="US"
+              onChange={(value) => {
+                setTypedPhone(value);
+                setPhoneError(null);
+              }}
+              error={!!phoneError}
+              autoComplete="tel-national"
+            />
+            {phoneError && <p className="text-xs text-destructive">{phoneError}</p>}
+          </div>
+        )}
+
         <div className="space-y-2">
           <Label htmlFor="signup-password">Password</Label>
           <div className="relative">
@@ -622,8 +664,8 @@ export function AuthPromptDialog({
             </p>
           )}
           <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-            <span className={signupForm.watch('password')?.length >= 8 ? 'text-green-600' : ''}>
-              <Check className="h-3 w-3 inline mr-1" />8+ chars
+            <span className={signupForm.watch('password')?.length >= 12 ? 'text-green-600' : ''}>
+              <Check className="h-3 w-3 inline mr-1" />12+ chars
             </span>
             <span className={/[A-Z]/.test(signupForm.watch('password') || '') ? 'text-green-600' : ''}>
               <Check className="h-3 w-3 inline mr-1" />Uppercase
