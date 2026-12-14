@@ -183,8 +183,10 @@ async function answer(
       console.warn(`[telnyx-voice] outbound call with no staff record (${callSid}); refused`);
       return texml(say('This phone is not allowed to place calls.'));
     }
+    // answerOnBridge: the staff member hears ringing, and the portal shows it, until
+    // the customer picks up. Without it the portal says "connected" straight away.
     return texml(
-      `${consentSay}<Dial callerId="${escapeXml(tenant.twilio_phone_number)}"${recordAttrs}><Number statusCallback="${escapeXml(fn({ step: 'status' }))}">${escapeXml(dest)}</Number></Dial>`,
+      `${consentSay}<Dial answerOnBridge="true" callerId="${escapeXml(tenant.twilio_phone_number)}"${recordAttrs}><Number statusCallback="${escapeXml(fn({ step: 'status' }))}">${escapeXml(dest)}</Number></Dial>`,
     );
   }
 

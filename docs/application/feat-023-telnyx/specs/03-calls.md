@@ -35,6 +35,7 @@ so a staff member's browser phone is dialled as `<Sip>sip:{their credential}@sip
 - **03.8** Call status updates the call's log (status, duration, end time). A completed call adds one "Inbound/Outbound voice call - 2m 5s" message to the thread, even if Telnyx reports it twice.
 - **03.9** With recording on, callers hear "This call may be recorded…". The recording is copied to storage, then transcribed and summarised exactly as on v1.
 - **03.10** `ring-me` rings the caller's own browser phone. `test-forward-call` (only with `confirm: true`) rings the forwarding phone with the test whisper. `preview-forward-call` shows what would ring, with the company token masked.
+- **03.13** On a call out, the portal shows ringing until the customer picks up, then connected; the timer and the logged duration start there. With recording on, the recording notice still answers the staff side first, so the portal shows connected early.
 - **03.12** Browser phones can be rung by their SIP address from the company's own Telnyx account only (`sip_uri_calling_preference: internal`). `get-token` switches this on for a company set up before 13 Dec 2026.
 - **03.11** Every `telnyx-voice` request without the company's token is refused (403).
 
@@ -57,5 +58,5 @@ These are documented by Telnyx but not yet seen working with a real account. The
 
 | Statement | Proved by |
 |---|---|
-| 03.1–03.10, 03.12 | `evals/03-calls.test.ts` (rules and source) |
+| 03.1–03.10, 03.12, 03.13 | `evals/03-calls.test.ts` (rules and source) |
 | 03.11 | `evals/05-staging.mjs` |

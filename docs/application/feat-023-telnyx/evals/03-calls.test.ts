@@ -88,9 +88,10 @@ describe("03 calls through Telnyx", () => {
     expect(outboundDestination(cust, biz, biz)).toBeNull();
     expect(outboundDestination("anonymous", biz, biz)).toBeNull();
     expect(o).toContain("This phone is not allowed to place calls.");
-    expect(o).toContain('<Dial callerId="${escapeXml(tenant.twilio_phone_number)}"');
+    expect(o).toContain('<Dial answerOnBridge="true" callerId="${escapeXml(tenant.twilio_phone_number)}"');
     expect(c).toMatch(/direction: 'outbound',\s+status: 'initiated',/);
     expect(numberFromSipUri("sip:+14155550142@d247x.sip.telnyx.com")).toBe("+14155550142");
+    // 03.13: ringing until the customer picks up is the answerOnBridge above.
     expect(sipUser("sip:gencredXyZ@sip.telnyx.com")).toBe("gencredXyZ");
   });
 
