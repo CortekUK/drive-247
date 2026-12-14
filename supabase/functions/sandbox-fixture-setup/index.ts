@@ -13,7 +13,7 @@ import {
  * Mints the Stripe TEST objects the money fixtures need (customer, saved card,
  * requires_capture deposit hold) **on the exact account the charge paths use**,
  * by resolving the tenant's Stripe context with the SAME _shared helpers as
- * process-installment-payment / auto-extend-rentals / refresh-deposit-holds.
+ * auto-extend-rentals / refresh-deposit-holds.
  * This removes all guessing about platform (uk/uae) + shared Connect routing.
  *
  * Guards: only operates on the SANDBOX_TEST_TENANT_ID tenant, and refuses

@@ -9,6 +9,8 @@ import "@/global.css";
 // Scoped v2 design tokens. Inert unless <body> carries `v2-theme`, which is
 // decided per-tenant below — so importing it changes nothing for v1 tenants.
 import "@/styles/v2-theme.css";
+// What the booking site's screens need when New Rental draws them here.
+import "@/styles/booking-flow.css";
 // Auto skeleton rules: scoped to [data-auto-skeleton], inert for any page that
 // does not wrap a region in <AutoSkeleton>.
 import "@/styles/auto-skeleton.css";

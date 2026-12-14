@@ -11,6 +11,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { sendCharge } from "../_shared/verification/billing.ts";
 import { getSubscriptionStripeClientForAccount } from "../_shared/subscription-stripe.ts";
 import { deleteSession, getDecision } from "../_shared/verification/didit.ts";
+import { sweepLegacy } from "../_shared/verification/legacy.ts";
 import { pollPremium, startPremiumChecks } from "../_shared/verification/premium.ts";
 import { isConfigured as rentidConfigured } from "../_shared/verification/rentid.ts";
 import { addEvent, finishStandard, OPEN, setCustomerStatus } from "../_shared/verification/store.ts";
@@ -58,6 +59,9 @@ Deno.serve(async (req) => {
       }
     });
   }
+
+  // The same for the checks behind /verify/<token> links.
+  await safe(async () => { done.decisions += await sweepLegacy(sb, safe); });
 
   // 1. Expire.
   const { data: stale } = await sb.from("verification_sessions")

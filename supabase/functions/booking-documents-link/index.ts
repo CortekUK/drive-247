@@ -1163,7 +1163,7 @@ Deno.serve(async (req) => {
     // ---- 3. The tenant, for branding --------------------------------------
     const { data: tenantRow } = await supabase
       .from('tenants')
-      .select('slug, company_name, logo_url, custom_booking_domain')
+      .select('slug, company_name, logo_url, custom_booking_domain, portal_experience')
       .eq('id', rental.tenant_id)
       .maybeSingle();
     const tenantSlug: string | null = (tenantRow?.slug as string | null) ?? null;
@@ -1204,13 +1204,14 @@ Deno.serve(async (req) => {
     }
 
     /*
-      feat-003 (Northwind only): the Didit check, started by the renter from this page. It returns the
+      feat-003 (companies on the v2 portal): the Didit check, started by the renter from this page. It returns the
       /id/<token> link on this booking site; the check itself runs there and in Didit. Refused with
       not_enabled for every other company, whose page keeps the photo step above.
     */
     if (action === 'start-verification-v2') {
       const r = await startFromBooking(supabase, {
         tenantId: rental.tenant_id, tenantSlug: tenantSlug ?? '',
+        portalExperience: (tenantRow?.portal_experience as string | null) ?? null,
         customDomain: (tenantRow?.custom_booking_domain as string | null) ?? null,
         customerId: rental.customer_id, req,
       });
@@ -1304,7 +1305,7 @@ Deno.serve(async (req) => {
       return { name: d.file_name, uploadedAt: d.uploaded_at ?? d.created_at, result, message };
     });
 
-    const verificationV2 = await bookingVerificationState(supabase, tenantSlug, rental.customer_id);
+    const verificationV2 = await bookingVerificationState(supabase, tenantRow, rental.customer_id);
 
     return jsonResponse({
       ok: true,
@@ -1340,7 +1341,7 @@ Deno.serve(async (req) => {
         ? identityStatusFromV2(verificationV2.standing)
         : link.identity_status,
       /*
-        feat-003 (Northwind only): the identity step is the Didit check. `enabled: false` for every other
+        feat-003 (companies on the v2 portal): the identity step is the Didit check. `enabled: false` for every other
         company, whose page is unchanged.
       */
       verificationV2,

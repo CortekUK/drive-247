@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * feat-003 (Northwind only): the documents page's identity step as the Didit check.
+ * feat-003 (companies on the v2 portal): the documents page's identity step as the Didit check.
  *
  * In place of photographing the licence here, the renter presses one button and goes to our own check
  * page (/id/<token>) on this booking site: who is asking, the consent, then Didit, then back here. The

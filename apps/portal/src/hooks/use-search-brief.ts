@@ -172,7 +172,7 @@ export const useSearchBrief = (result: SearchResult | null) => {
       if (kind === "rental") {
         const { data: r, error } = await supabase
           .from("rentals")
-          .select("rental_number, status, approval_status, document_status, start_date, end_date, is_pay_as_you_go, customers!rentals_customer_id_fkey(name), vehicles!rentals_vehicle_id_fkey(reg, make, model)")
+          .select("rental_number, status, approval_status, document_status, start_date, end_date, customers!rentals_customer_id_fkey(name), vehicles!rentals_vehicle_id_fkey(reg, make, model)")
           .eq("tenant_id", tenantId)
           .eq("id", id!)
           .maybeSingle();
@@ -193,11 +193,8 @@ export const useSearchBrief = (result: SearchResult | null) => {
         if (r.document_status && AGREEMENT[r.document_status] && r.status !== "Cancelled") lines.push(AGREEMENT[r.document_status]);
 
         if (showMoney) {
-          if (r.is_pay_as_you_go) lines.push("It is pay-as-you-go, so the balance grows day by day.");
-          else {
-            const owed = await rentalOutstanding(tenantId, id!);
-            lines.push(owed > 0.005 ? `${money(owed)} is due on it now.` : "Nothing is owed on it right now.");
-          }
+          const owed = await rentalOutstanding(tenantId, id!);
+          lines.push(owed > 0.005 ? `${money(owed)} is due on it now.` : "Nothing is owed on it right now.");
         }
 
         return { kind, lines, question: `Walk me through ${r.rental_number ? `rental ${r.rental_number}` : `${who}'s rental`}: payments, agreement and anything that needs my attention.`, suggestions: SUGGESTIONS.rental };

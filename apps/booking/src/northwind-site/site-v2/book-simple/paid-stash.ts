@@ -1,0 +1,67 @@
+"use client";
+
+/**
+ * What this tab knows about a booking being paid for (feat-025).
+ *
+ * `pending` is written just before the card is charged, so a trip to the bank's
+ * own page and back still knows which booking it was. `paid` is written once the
+ * money moved: while it is there, /booking shows the code screen and never a
+ * card form, whatever the address says. It proves nothing to the server.
+ */
+export interface PaidBooking {
+  rentalId: string;
+  rentalNumber: string | null;
+  /** Opens this one booking: what the code and "wrong email" are asked for with. */
+  token: string | null;
+  email: string;
+  vehicleName: string;
+  amountLabel: string;
+  /** Taken, but the bank has not settled it yet. */
+  settling: boolean;
+  /** The code was right: only the list is left to show. */
+  confirmed: boolean;
+}
+
+const KEYS = { pending: "drive247.simple-booking.pending", paid: "drive247.simple-booking.paid" } as const;
+const DRAFT_KEY = "drive247.simple-booking.draft";
+
+export function readBooking(kind: keyof typeof KEYS): PaidBooking | null {
+  try {
+    const raw = window.sessionStorage.getItem(KEYS[kind]);
+    const parsed = raw ? (JSON.parse(raw) as Partial<PaidBooking>) : null;
+    return parsed && typeof parsed.rentalId === "string" && typeof parsed.email === "string" ? (parsed as PaidBooking) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeBooking(kind: keyof typeof KEYS, value: PaidBooking | null) {
+  try {
+    if (value === null) window.sessionStorage.removeItem(KEYS[kind]);
+    else window.sessionStorage.setItem(KEYS[kind], JSON.stringify(value));
+  } catch {
+    // Storage blocked: the screens still work, a reload just forgets.
+  }
+}
+
+/** The unpaid booking this tab made: it holds the car for this customer, not against them. */
+export function readDraft(): { rentalId: string; vehicleId: string } | null {
+  try {
+    const raw = window.sessionStorage.getItem(DRAFT_KEY);
+    const parsed = raw ? (JSON.parse(raw) as { rentalId?: unknown; vehicleId?: unknown }) : null;
+    return parsed && typeof parsed.rentalId === "string" && typeof parsed.vehicleId === "string"
+      ? { rentalId: parsed.rentalId, vehicleId: parsed.vehicleId }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeDraft(value: { rentalId: string; vehicleId: string } | null) {
+  try {
+    if (value === null) window.sessionStorage.removeItem(DRAFT_KEY);
+    else window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(value));
+  } catch {
+    // As above.
+  }
+}

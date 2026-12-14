@@ -126,14 +126,12 @@ export function useTodayOperations() {
       const cutoff = windowStart.toISOString().slice(0, 10);
 
       /**
-       * PAYG and auto-extending rentals are excluded from "late" on purpose.
-       * Both legitimately run past `end_date` — PAYG accrues until it is closed,
-       * and an auto-renewing rental sits a few days past its date between
-       * charges. Neither is a car someone failed to bring back, and calling them
-       * late would be wrong on every single one.
+       * Auto-extending rentals are excluded from "late" on purpose: one
+       * legitimately sits a few days past `end_date` between charges. It is not
+       * a car someone failed to bring back, and calling it late would be wrong.
        */
       const notRolling = () =>
-        base().eq('is_pay_as_you_go', false).eq('auto_extend_enabled', false);
+        base().eq('auto_extend_enabled', false);
 
       const [pickups, returns, overdue, stale] = await Promise.all([
         base().eq('start_date', today).order('pickup_time', { ascending: true }),
@@ -148,7 +146,6 @@ export function useTodayOperations() {
           .select('id', { count: 'exact', head: true })
           .eq('tenant_id', tenant!.id)
           .in('status', LIVE)
-          .eq('is_pay_as_you_go', false)
           .eq('auto_extend_enabled', false)
           .lt('end_date', cutoff),
       ]);

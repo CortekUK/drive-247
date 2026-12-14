@@ -94,11 +94,6 @@ export interface BookingFormState {
   /** extraId -> quantity. Absent id or 0 both mean "not selected". */
   selectedExtras: Record<string, number>;
   addUnlimitedMileage: boolean;
-  /**
-   * The customer ASKS to pay in installments; an admin builds the plan
-   * afterwards. There is deliberately no plan selector in the customer flow.
-   */
-  wantsInstallments: boolean;
 
   // ── Consent ────────────────────────────────────────────────────────────
   /** Rental terms & conditions. */
@@ -158,7 +153,6 @@ const INITIAL: BookingFormState = {
   promoCode: "",
   selectedExtras: {},
   addUnlimitedMileage: false,
-  wantsInstallments: false,
 
   agreeTerms: false,
   agreeCharges: false,
@@ -227,7 +221,6 @@ function toFormState(raw: unknown): BookingFormState {
     promoCode: str(p.promoCode, ""),
     selectedExtras: extrasRecord(p.selectedExtras),
     addUnlimitedMileage: bool(p.addUnlimitedMileage, false),
-    wantsInstallments: bool(p.wantsInstallments, false),
 
     // Consent is NEVER persisted and NEVER restored. A tick that survives a
     // reload is a tick nobody made in this session, and these are the record
@@ -261,7 +254,6 @@ function pickFormState(state: BookingStore): BookingFormState {
     promoCode: state.promoCode,
     selectedExtras: state.selectedExtras,
     addUnlimitedMileage: state.addUnlimitedMileage,
-    wantsInstallments: state.wantsInstallments,
     // Consent is not written either — see `toFormState`. Keeping a stale
     // "agreed" flag in a store we then refuse to trust is a record of consent
     // nobody gave, sitting in a place anything on the origin can read.

@@ -176,12 +176,11 @@ const RANK: Record<AlertBarVariant, number> = { red: 0, yellow: 1, grey: 2 };
 export function useActionItems(): { items: AlertBarItem[]; isLoading: boolean } {
   const { formatCurrency } = useTenantBranding();
   const { isIdentityVerified, isLoading: customerLoading } = useCustomer();
-  const { payableBalances, activePlans, isLoading } = useCustomerPayments();
+  const { payableBalances, isLoading } = useCustomerPayments();
 
   const items: AlertBarItem[] = [];
 
   for (const row of payableBalances) {
-    if (row.blockedReason !== null) continue;
     const car = row.rental?.vehicle?.displayName ?? row.rental?.reference ?? 'your booking';
     items.push({
       key: `pay-${row.rentalId}`,
@@ -189,21 +188,6 @@ export function useActionItems(): { items: AlertBarItem[]; isLoading: boolean } 
       title: `${formatCurrency(row.amount)} ${row.isOverdue ? 'overdue' : 'due'} on the ${car}`,
       description: row.nextDueDate ? `${row.isOverdue ? 'Was due' : 'Due'} ${formatDate(row.nextDueDate)}` : undefined,
       action: { label: 'Pay now', payRentalId: row.rentalId },
-    });
-  }
-
-  // A plan collects its own instalments; it needs the customer only when one is late.
-  for (const plan of activePlans) {
-    const late = plan.installments.filter((i) => i.state === 'overdue' || i.state === 'failed');
-    if (late.length === 0) continue;
-    const first = late[0];
-    const car = plan.rental?.vehicle?.displayName ?? plan.rental?.reference ?? 'your booking';
-    items.push({
-      key: `plan-${plan.id}`,
-      variant: 'red',
-      title: `Instalment ${first.number} of ${plan.count} on the ${car} ${first.state === 'failed' ? 'failed' : 'is overdue'}`,
-      description: `${formatCurrency(first.amount)}, due ${formatDate(first.dueDate)}. Check the card on file`,
-      action: { label: 'Update card', href: '/portal/payments?section=cards' },
     });
   }
 

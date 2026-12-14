@@ -163,7 +163,7 @@ Deno.test("correlation: the FULL reference reaches payment_note — no 40-char t
   // THE REGRESSION. `payment_note` was clamped with capabilities.maxReferenceIdChars
   // (40), which belongs to ORDER.reference_id. This reference is 48 chars, so the
   // old code shipped a truncated id that still parsed as an id.
-  const longReference = "rental-22222222-2222-2222-2222-222222222222-payg";
+  const longReference = "rental-22222222-2222-2222-2222-222222222222-fine";
   assertEquals(longReference.length, 48, "the fixture must exceed the old 40-char clamp");
 
   const body = await checkoutBody({ ...BASE_SPEC, reference: { paymentId: longReference } });
@@ -197,7 +197,7 @@ Deno.test("correlation: order_id is returned as the column the caller must persi
 });
 
 Deno.test("correlation: the returned referenceId is the full value, never a truncation", async () => {
-  const longReference = "rental-22222222-2222-2222-2222-222222222222-payg";
+  const longReference = "rental-22222222-2222-2222-2222-222222222222-fine";
   const cap = captureFetch();
   try {
     const out = await createSquareCheckout(
@@ -255,14 +255,14 @@ Deno.test("idempotency: currency CASE is not a difference", async () => {
 });
 
 Deno.test("idempotency: idempotencyScope separates two charges that share reference AND amount", async () => {
-  // The residual collision the amount cannot break: two identical weekly PAYG
+  // The residual collision the amount cannot break: two identical weekly
   // collections on one rental. Reachable because create-checkout-session passes a
   // RENTAL id as reference.paymentId.
-  const first = await idempotencyKeyFor({ ...BASE_SPEC, idempotencyScope: "accrual-1" });
-  const second = await idempotencyKeyFor({ ...BASE_SPEC, idempotencyScope: "accrual-2" });
+  const first = await idempotencyKeyFor({ ...BASE_SPEC, idempotencyScope: "payment-1" });
+  const second = await idempotencyKeyFor({ ...BASE_SPEC, idempotencyScope: "payment-2" });
   assertNotEquals(first, second, "a row-unique scope must break the collision");
 
-  const retryOfFirst = await idempotencyKeyFor({ ...BASE_SPEC, idempotencyScope: "accrual-1" });
+  const retryOfFirst = await idempotencyKeyFor({ ...BASE_SPEC, idempotencyScope: "payment-1" });
   assertEquals(first, retryOfFirst, "a scoped retry still de-duplicates");
 });
 

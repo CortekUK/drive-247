@@ -14,7 +14,6 @@ import {
   CalendarPlus,
   DollarSign,
   Loader2,
-  ExternalLink,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -54,17 +53,6 @@ interface Rental {
   deposit_hold_status?: string | null;
   status?: string | null;
   approval_status?: string | null;
-  has_installment_plan?: boolean | null;
-  // PAYG fields — present on PAYG rentals, null/false otherwise.
-  is_pay_as_you_go?: boolean | null;
-  payg_start_ts?: string | null;
-  payg_next_accrual_at?: string | null;
-  payg_last_reminder_sent_at?: string | null;
-  payg_reminder_count?: number | null;
-  payg_reminder_interval_days?: number | null;
-  payg_paused?: boolean | null;
-  payg_closed_at?: string | null;
-  payg_accrual_day_count?: number | null;
 }
 
 interface PaymentBreakdownProps {
@@ -278,9 +266,8 @@ const EXT_CATEGORIES = [
 export default function PaymentBreakdown({ rental, customerEmail, customerName }: PaymentBreakdownProps) {
   const { tenant } = useTenant();
   const currencyCode = tenant?.currency_code || 'USD';
-  const isPayg = rental?.is_pay_as_you_go === true;
 
-  const { data: rawInvoice } = useRentalInvoice(rental.id);
+  const { data: invoice } = useRentalInvoice(rental.id);
   const { data: rentalCharges } = useRentalCharges(rental.id);
   const { data: paymentBreakdown } = useRentalPaymentBreakdown(rental.id);
   const { data: refundBreakdown } = useRentalRefundBreakdown(rental.id);
@@ -336,52 +323,6 @@ export default function PaymentBreakdown({ rental, customerEmail, customerName }
   const [selectedOriginal, setSelectedOriginal] = useState<Set<string>>(new Set());
   // Map of extension number → selected categories
   const [selectedExt, setSelectedExt] = useState<Record<number, Set<string>>>({});
-
-  // PAYG rentals have no upfront invoice — synthesise an invoice-shaped object
-  // from ledger_entries so the Payment Breakdown card can render. Regular rentals
-  // keep using the real invoice row untouched.
-  const invoice = useMemo(() => {
-    if (rawInvoice) return rawInvoice;
-    if (!isPayg) return null;
-
-    const sumBy = (cat: string) =>
-      (rentalCharges || [])
-        .filter((c) => c.category === cat)
-        .reduce((sum, c) => sum + Number(c.amount || 0), 0);
-
-    const rentalFee = sumBy('Rental');
-    const taxAmount = sumBy('Tax');
-    const serviceFee = sumBy('Service Fee');
-    const insurancePremium = sumBy('Insurance');
-    const deliveryFee = sumBy('Delivery Fee');
-    const extrasTotal = sumBy('Extras');
-
-    return {
-      id: 'payg-synthetic',
-      rentalFee,
-      taxAmount,
-      serviceFee,
-      securityDeposit: 0,
-      insurancePremium,
-      deliveryFee,
-      extrasTotal,
-      totalAmount: rentalFee + taxAmount + serviceFee + insurancePremium + deliveryFee + extrasTotal,
-      status: rental?.payg_closed_at ? 'closed' : 'active',
-    } as NonNullable<typeof rawInvoice>;
-  }, [rawInvoice, isPayg, rentalCharges, rental?.payg_closed_at]);
-
-  // PAYG-accrued categories (Rental always; Tax if tenant taxes; Service Fee only
-  // when the tenant uses percentage-based fees since fixed-amount service fees
-  // are a one-off upfront charge, not accrued daily).
-  const paygCategories = useMemo(() => {
-    if (!isPayg) return [] as string[];
-    const cats: string[] = ['Rental'];
-    if ((Number(tenant?.tax_percentage) || 0) > 0) cats.push('Tax');
-    if (tenant?.service_fee_type === 'percentage' && (Number(tenant?.service_fee_value) || 0) > 0) {
-      cats.push('Service Fee');
-    }
-    return cats;
-  }, [isPayg, tenant?.tax_percentage, tenant?.service_fee_type, tenant?.service_fee_value]);
 
   // categoryRemainingAmounts — from ledger
   const categoryRemainingAmounts = useMemo<Record<string, number>>(() => {
@@ -443,7 +384,6 @@ export default function PaymentBreakdown({ rental, customerEmail, customerName }
     totalAmount: number,
     targetCategories: string[],
     extensionId?: string | null,
-    paygAccrualId?: string | null,
   ) => {
     if (!tenant?.id || totalAmount <= 0) return;
     setIsProcessing(true);
@@ -457,7 +397,6 @@ export default function PaymentBreakdown({ rental, customerEmail, customerName }
           source: 'booking',
           targetCategories,
           ...(extensionId ? { extensionId } : {}),
-          ...(paygAccrualId ? { paygAccrualId } : {}),
           successUrl: `${window.location.origin}/booking-success?session_id={CHECKOUT_SESSION_ID}&rental_id=${rental.id}&type=invoice`,
           cancelUrl: `${window.location.origin}/portal/bookings/${rental.id}`,
         },
@@ -592,35 +531,12 @@ export default function PaymentBreakdown({ rental, customerEmail, customerName }
     });
   }
 
-  // PAYG rentals: strip PAYG-accrued categories from this fixed-charges breakdown
-  // (they live in the PaygSection rendered separately, above this component).
-  if (isPayg) {
-    for (let i = originalRows.length - 1; i >= 0; i--) {
-      if (paygCategories.includes(originalRows[i].category)) {
-        originalRows.splice(i, 1);
-      }
-    }
-  }
-
   const renderTable = (
     rows: Row[],
     selected: Set<string>,
     setSelected: (s: Set<string>) => void,
     extensionId?: string | null,
-    sectionIsPayg: boolean = false,
   ) => {
-    // For PAYG sections (the Original Rental table on a PAYG rental): sort PAYG
-    // categories to the top so the blue-tinted rows form one contiguous group,
-    // matching the admin portal's layout.
-    const orderedRows = sectionIsPayg
-      ? [...rows].sort((a, b) => {
-          const aPayg = paygCategories.includes(a.category);
-          const bPayg = paygCategories.includes(b.category);
-          if (aPayg && !bPayg) return -1;
-          if (!aPayg && bPayg) return 1;
-          return 0;
-        })
-      : rows;
     // A row is selectable (= customer can pay for it) when it has an amount
     // and is not already fully paid. "Fully paid" means a ledger charge
     // exists AND its remaining is 0. When no charge exists yet (fresh rental,
@@ -635,7 +551,7 @@ export default function PaymentBreakdown({ rental, customerEmail, customerName }
       });
     };
 
-    const selectable = orderedRows
+    const selectable = rows
       .filter((r) => {
         if (r.amount <= 0) return false;
         if (r.category === 'Security Deposit') return false; // handled via Pre-Auth Hold, not this pay flow
@@ -662,7 +578,7 @@ export default function PaymentBreakdown({ rental, customerEmail, customerName }
 
     const selectedTotal =
       Math.round(
-        orderedRows
+        rows
           .filter((r) => selected.has(r.category))
           .reduce((sum, r) => sum + amountToPay(r.category, r.amount), 0) * 100
       ) / 100;
@@ -702,22 +618,7 @@ export default function PaymentBreakdown({ rental, customerEmail, customerName }
             </TableRow>
           </TableHeader>
           <TableBody>
-            {orderedRows.map(({ label, category, amount, detail, icon: Icon, color, bg }, idx) => {
-              // PAYG grouping: spot the transition from PAYG block to non-PAYG rows
-              // so we can drop an indigo divider between them. Matches the admin layout.
-              const thisIsPayg = sectionIsPayg && paygCategories.includes(category);
-              const prevRow = idx > 0 ? orderedRows[idx - 1] : null;
-              const prevIsPayg = sectionIsPayg && prevRow && paygCategories.includes(prevRow.category);
-              const isFirstNonPaygAfterPayg = sectionIsPayg && !thisIsPayg && prevIsPayg;
-              // PAYG rows are filtered out of this breakdown (handled in PaygSection),
-              // so no click handler is needed here.
-              const rowOnClick = undefined;
-              // Mode badge: PAYG > Installments > Regular.
-              const rowMode: 'PAYG' | 'Installments' | 'Regular' = thisIsPayg
-                ? 'PAYG'
-                : (!thisIsPayg && rental.has_installment_plan && ['Rental', 'Tax', 'Extras'].includes(category))
-                  ? 'Installments'
-                  : 'Regular';
+            {rows.map(({ label, category, amount, detail, icon: Icon, color, bg }) => {
               const applied = amount > 0;
               // Scope by extension_id when rendering an extension table so two
               // extensions with the same "Extension Rental" category don't
@@ -757,8 +658,7 @@ export default function PaymentBreakdown({ rental, customerEmail, customerName }
               return (
                 <Fragment key={category}>
                 <TableRow
-                  className={`${(!applied && !showHoldState) && !thisIsPayg ? 'opacity-40' : ''} ${rowOnClick ? 'cursor-pointer hover:bg-muted/30' : ''} ${thisIsPayg ? 'bg-indigo-50 dark:bg-indigo-950/20' : ''} ${isFirstNonPaygAfterPayg ? 'border-t-4 border-t-indigo-200 dark:border-t-indigo-800/60' : ''}`}
-                  onClick={rowOnClick}
+                  className={!applied && !showHoldState ? 'opacity-40' : ''}
                 >
                   {selectable.length > 0 && (
                     <TableCell className="pl-6 w-10" onClick={(e) => e.stopPropagation()}>
@@ -783,7 +683,6 @@ export default function PaymentBreakdown({ rental, customerEmail, customerName }
                       <div>
                         <p className="text-sm font-medium flex items-center gap-1.5">
                           {label}
-                          {rowOnClick && <ExternalLink className="h-3 w-3 text-muted-foreground" />}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {applied || showHoldState ? detail : 'Not applied'}
@@ -799,15 +698,9 @@ export default function PaymentBreakdown({ rental, customerEmail, customerName }
                   <TableCell>
                     <Badge
                       variant="outline"
-                      className={
-                        rowMode === 'PAYG'
-                          ? 'text-indigo-600 border-indigo-300 bg-indigo-100 dark:text-indigo-400 dark:border-indigo-700 dark:bg-indigo-950/30 text-[11px]'
-                          : rowMode === 'Installments'
-                            ? 'text-violet-600 border-violet-300 bg-violet-100 dark:text-violet-400 dark:border-violet-700 dark:bg-violet-950/30 text-[11px]'
-                            : 'text-muted-foreground border-muted-foreground/20 text-[11px]'
-                      }
+                      className="text-muted-foreground border-muted-foreground/20 text-[11px]"
                     >
-                      {rowMode}
+                      Regular
                     </Badge>
                   </TableCell>
                   <TableCell className="text-center">
@@ -996,11 +889,6 @@ export default function PaymentBreakdown({ rental, customerEmail, customerName }
 
   const hasExtensions = extensionGroups.length > 0;
 
-  // For pure PAYG rentals with no extras/fines/excess mileage and no extensions,
-  // the fixed-charges breakdown has nothing left to render — hide the card entirely.
-  const hasNonZeroOriginalRow = originalRows.some((r) => r.amount > 0);
-  if (isPayg && !hasExtensions && !hasNonZeroOriginalRow) return null;
-
   if (!hasExtensions) {
     return (
       <Card className={isProcessing ? 'opacity-50 pointer-events-none' : ''}>
@@ -1008,7 +896,7 @@ export default function PaymentBreakdown({ rental, customerEmail, customerName }
           <CardTitle className="text-base font-medium">Payment Breakdown</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          {renderTable(originalRows, selectedOriginal, setSelectedOriginal, undefined, isPayg)}
+          {renderTable(originalRows, selectedOriginal, setSelectedOriginal)}
         </CardContent>
       </Card>
     );
@@ -1034,7 +922,7 @@ export default function PaymentBreakdown({ rental, customerEmail, customerName }
               </div>
             </AccordionTrigger>
             <AccordionContent className="px-0 pb-0">
-              {renderTable(originalRows, selectedOriginal, setSelectedOriginal, undefined, isPayg)}
+              {renderTable(originalRows, selectedOriginal, setSelectedOriginal)}
             </AccordionContent>
           </AccordionItem>
 

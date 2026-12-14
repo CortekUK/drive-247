@@ -261,7 +261,7 @@ export function StartVerificationDialog({
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                The customer will receive a public link valid for 3 hours to verify their {docLabel.toLowerCase()}.
+                The customer will receive a public link valid for 3 hours to verify their {docLabel.toLowerCase()}. This check is free.
               </p>
             </div>
 

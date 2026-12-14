@@ -117,7 +117,6 @@ export const ORIGINAL_ONLY_SEGMENTS: readonly string[] = [
   'booking-success',
   'checkout',
   'offer',
-  'pay',
   // 'register' (customer invite links) moved to the new design for northwind
   // on Oct 2 2026 — (northwind)/northwind-site/register/[token]. Every other
   // tenant never reads this list and keeps (legacy)/register.
@@ -146,11 +145,9 @@ export type BookingDesignRoute =
 /**
  * Does this tenant's row put them on the v2 booking site?
  *
- * Two kinds of v2-portal tenant stay on the site they have:
- *   - Square: v2 checkout only takes Stripe cards. `create-booking-payment-intent`
- *     refuses a Square tenant after the rental is saved, so a customer could not
- *     pay and the abandoned booking would hold the car.
- *   - A custom site switched on in Super Admin: that site is theirs by choice.
+ * Every v2-portal tenant does, whether Stripe or Square takes its payments. A
+ * company on the v1 portal keeps the v1 booking site. The one exception is a
+ * custom site switched on in Super Admin: theirs by choice.
  */
 export function tenantGetsV2Site(
   row:
@@ -164,7 +161,6 @@ export function tenantGetsV2Site(
     | undefined,
 ): boolean {
   if (row?.portal_experience !== 'v2') return false;
-  if (row.payment_provider === 'square') return false;
   return !(row.booking_v2_enabled && row.custom_site_eligible);
 }
 

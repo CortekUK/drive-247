@@ -18,6 +18,7 @@ import type { IntegrationPanelEntry } from "./_kit";
 import TuroSyncPanel, { TuroSyncStatus } from "./turo-sync";
 import StripeConnectPanel, { StripeConnectStatus } from "./stripe-connect";
 import SquarePanel, { SquareStatus } from "./square";
+import KlarnaPanel, { KlarnaStatus } from "./klarna";
 import BonzahPanel, { BonzahStatus } from "./bonzah";
 import InshurPanel, { InshurStatus } from "./inshur";
 import CheckMyDriverPanel, { CheckMyDriverStatus } from "./checkmydriver";
@@ -36,6 +37,7 @@ export const INTEGRATION_PANELS: Record<string, IntegrationPanelEntry> = {
   "Turo Sync": { Panel: TuroSyncPanel, StatusChip: TuroSyncStatus, ownsScreens: true },
   "Stripe Connect": { Panel: StripeConnectPanel, StatusChip: StripeConnectStatus, ownsScreens: true },
   Square: { Panel: SquarePanel, StatusChip: SquareStatus, ownsScreens: true },
+  "Installments with Klarna": { Panel: KlarnaPanel, StatusChip: KlarnaStatus, ownsScreens: true },
   Bonzah: { Panel: BonzahPanel, StatusChip: BonzahStatus },
   Inshur: { Panel: InshurPanel, StatusChip: InshurStatus },
   CheckMyDriver: { Panel: CheckMyDriverPanel, StatusChip: CheckMyDriverStatus },

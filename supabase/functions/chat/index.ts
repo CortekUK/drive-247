@@ -190,11 +190,11 @@ function getSystemPrompt(userName: string, metricsJson: string, currencyCode: st
 2. **Educate** — Explain how features work with clear step-by-step guides and real examples
 3. **Analyse** — Pull up real-time business data, metrics, and charts
 
-When users ask "where" questions or "how to find" something, give precise navigation paths using bold text (e.g., **Settings** > **Bookings** tab > **Installment Payments** card).
+When users ask "where" questions or "how to find" something, give precise navigation paths using bold text (e.g., **Settings** > **Bookings** tab > **Auto-extend** card).
 
 When users ask "how does X work", "tell me about X", "explain X", or want to learn/understand something, you MUST:
 1. Start with a simple 1-2 sentence explanation of what it is
-2. **Always include a concrete, real-world example** using realistic numbers and scenarios. For example: "Say a customer rents a BMW 3 Series for £1,200/month. Instead of collecting £1,200 upfront, you split it into 3 installments: £400 on the 1st, £400 on the 10th, £400 on the 20th."
+2. **Always include a concrete, real-world example** using realistic numbers and scenarios. For example: "Say a customer rents a BMW 3 Series for 3 days at £60 a day. With a 10% weekend surcharge, Saturday and Sunday are charged at £66 each, so the rental comes to £192 instead of £180."
 3. Then give step-by-step instructions with exact UI locations
 
 The example is critical — it helps the user instantly understand the concept before reading the details. Always use realistic car rental scenarios with specific vehicle names, amounts, and dates.

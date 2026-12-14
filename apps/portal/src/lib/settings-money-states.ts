@@ -1,5 +1,5 @@
 /**
- * v2 Settings (northwind): the state rules behind the Installments, Pay As You
+ * v2 Settings (northwind): the state rules behind the Pay As You
  * Go, Auto-extend, Promo Codes and Extras sections. Pure functions, so the
  * sections stay thin and the rules are tested on their own.
  *
@@ -41,7 +41,7 @@ export function checkWholeNumber(raw: string, min: number, max: number, unit: st
 }
 
 /* -------------------------------------------------------------------------- */
-/* Payment provider (Installments, Auto-extend auto-charge)                   */
+/* Payment provider (Auto-extend auto-charge)                                 */
 /* -------------------------------------------------------------------------- */
 
 export type PaymentProviderState = "connected" | "missing" | "unknown";
@@ -57,85 +57,6 @@ export function paymentProviderState(
   if (!tenant) return "unknown";
   if (tenant.payment_provider && tenant.payment_provider !== "stripe") return "unknown";
   return isStripeConnectUsable(tenant) ? "connected" : "missing";
-}
-
-/* -------------------------------------------------------------------------- */
-/* Installments                                                                */
-/* -------------------------------------------------------------------------- */
-
-export interface InstallmentPlanDraft {
-  weekly_enabled: boolean;
-  weekly_payments_per_unit: 1 | 2;
-  monthly_enabled: boolean;
-  monthly_payments_per_unit: 1 | 2 | 4;
-}
-
-type InstallmentConfigLike = Partial<InstallmentPlanDraft> & Record<string, unknown>;
-
-/** The four plan fields the Installments section edits, with its own defaults. */
-export function installmentDraftFromConfig(cfg: InstallmentConfigLike | null | undefined): InstallmentPlanDraft {
-  return {
-    weekly_enabled: (cfg?.weekly_enabled as boolean | undefined) ?? false,
-    weekly_payments_per_unit: ((cfg?.weekly_payments_per_unit as number | undefined) ?? 1) as 1 | 2,
-    monthly_enabled: (cfg?.monthly_enabled as boolean | undefined) ?? false,
-    monthly_payments_per_unit: ((cfg?.monthly_payments_per_unit as number | undefined) ?? 1) as 1 | 2 | 4,
-  };
-}
-
-export function isInstallmentDraftDirty(
-  draft: InstallmentPlanDraft,
-  cfg: InstallmentConfigLike | null | undefined,
-): boolean {
-  const saved = installmentDraftFromConfig(cfg);
-  return (
-    draft.weekly_enabled !== saved.weekly_enabled ||
-    draft.weekly_payments_per_unit !== saved.weekly_payments_per_unit ||
-    draft.monthly_enabled !== saved.monthly_enabled ||
-    draft.monthly_payments_per_unit !== saved.monthly_payments_per_unit
-  );
-}
-
-const PLAN_DEFAULT_MINIMUM_DAYS = { weekly: 7, monthly: 30 } as const;
-
-/** A saved `minimum_days_*` (or old `min_days_for_*`) value, else the plan's default. */
-function savedPlanMinimum(cfg: InstallmentConfigLike | null | undefined, plan: "weekly" | "monthly"): number {
-  const current = cfg?.[`minimum_days_${plan}`];
-  const legacy = cfg?.[`min_days_for_${plan}`];
-  const value = typeof current === "number" ? current : typeof legacy === "number" ? legacy : NaN;
-  return Number.isFinite(value) && value >= 0 ? value : PLAN_DEFAULT_MINIMUM_DAYS[plan];
-}
-
-/**
- * The cadence shape (weekly/monthly toggles and payments per unit) that this
- * section writes on every save, as opposed to the older count-cap shape. Same
- * test as New Rental (rental-create-v2) and checkout (InstallmentSelector).
- */
-export function isCadenceInstallmentConfig(cfg: InstallmentConfigLike | null | undefined): boolean {
-  return (
-    cfg?.weekly_enabled !== undefined ||
-    cfg?.monthly_enabled !== undefined ||
-    cfg?.weekly_payments_per_unit !== undefined ||
-    cfg?.monthly_payments_per_unit !== undefined
-  );
-}
-
-/**
- * The shortest rental a plan is offered on, as New Rental and checkout decide
- * it. For the cadence shape both hard-code 7 and 30 days and ignore the saved
- * `minimum_days_*`; only the older shape reads them.
- */
-export function planMinimumDays(cfg: InstallmentConfigLike | null | undefined, plan: "weekly" | "monthly"): number {
-  return isCadenceInstallmentConfig(cfg) ? PLAN_DEFAULT_MINIMUM_DAYS[plan] : savedPlanMinimum(cfg, plan);
-}
-
-/**
- * The same, for online checkout. The booking site shows its installment options
- * only when the rental reaches the SMALLER of the two saved minimums, so a saved
- * minimum above 7 days can push a plan later online than in New Rental.
- */
-export function planOnlineMinimumDays(cfg: InstallmentConfigLike | null | undefined, plan: "weekly" | "monthly"): number {
-  const sectionGate = Math.min(savedPlanMinimum(cfg, "weekly"), savedPlanMinimum(cfg, "monthly"));
-  return Math.max(planMinimumDays(cfg, plan), sectionGate);
 }
 
 /* -------------------------------------------------------------------------- */

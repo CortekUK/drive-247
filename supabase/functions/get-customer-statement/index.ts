@@ -164,7 +164,7 @@ Deno.serve(async (req) => {
           vehicle: {
             make: (sample?.vehicle_make as string) ?? null,
             model: (sample?.vehicle_model as string) ?? null,
-            // Serves the customer's account + PAYG statement PDFs. Staff call
+            // Serves the customer's account statement PDF. Staff call
             // this too, so it is gated on the flag rather than blanked outright.
             reg: hidePlate ? null : ((sample?.vehicle_reg as string) ?? null),
           },

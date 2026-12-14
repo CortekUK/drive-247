@@ -97,7 +97,7 @@ export function PayProvider({ children }: { children: React.ReactNode }) {
 
   const payableFor = useCallback(
     (rentalId: string | null | undefined) =>
-      rentalId ? (payableBalances.find((row) => row.rentalId === rentalId && row.blockedReason === null) ?? null) : null,
+      rentalId ? (payableBalances.find((row) => row.rentalId === rentalId) ?? null) : null,
     [payableBalances],
   );
 
@@ -124,7 +124,7 @@ export function PayProvider({ children }: { children: React.ReactNode }) {
 
   const pay = useCallback(
     (rentalId: string) => {
-      const target = payableBalances.find((row) => row.rentalId === rentalId && row.blockedReason === null);
+      const target = payableBalances.find((row) => row.rentalId === rentalId);
       if (!target || tenant === null || customerId === null || minting !== null) return;
       setMinting(rentalId);
       void createBalancePaymentIntent({

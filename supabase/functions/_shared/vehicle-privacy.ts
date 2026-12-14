@@ -3,8 +3,7 @@
  *
  * The client had one chokepoint and the server had none, which is why the plate
  * kept reappearing in edge functions: `_shared/email-template-service.ts` covers
- * the ~17 functions that render through it, but three PAYG senders are FORKS of
- * that renderer with the guard absent, and several others compose the plate into
+ * the ~17 functions that render through it, but several others compose the plate into
  * a `vehicleName` string that a `vehicle_reg` guard is structurally blind to.
  *
  * Use `hidePlateForTenant()` wherever a vehicle string is COMPOSED, not where it

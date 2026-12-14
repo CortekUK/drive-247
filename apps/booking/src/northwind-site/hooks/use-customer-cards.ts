@@ -6,8 +6,8 @@
  *
  * The function resolves WHICH customer from the caller's JWT, so nothing here
  * sends a customer id; the tenant id only says which site's account to use.
- * The cards live on the tenant's charge account (the one its bookings and
- * instalment plans charge), which is why a card added here is the card used.
+ * The cards live on the tenant's charge account (the one its bookings
+ * charge), which is why a card added here is the card used.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';

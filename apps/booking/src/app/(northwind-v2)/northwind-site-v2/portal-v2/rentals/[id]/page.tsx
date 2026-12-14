@@ -15,7 +15,7 @@
  * takes no actions on money or the contract — no cancel, no extend, no re-pay,
  * no document signing. The one write is the secondary driver card, which
  * touches neither. That is deliberate. v1's equivalent is ~1,466 lines because it also owns the
- * extension checkout, the installment schedule, the BoldSign envelope and the
+ * extension checkout, the BoldSign envelope and the
  * cancellation request; each of those is a WRITE against money or a contract
  * and none can be bolted on safely as a side-effect of a detail view.
  *
@@ -49,8 +49,10 @@ import { Card, CardAction, CardHeader, CardTitle } from '@portal-v2-shared/card'
 import { AlertStripe } from '@nw/portal-v2/alert-bar';
 import { PayButton } from '@nw/portal-v2/pay/pay-provider';
 import { RecordDock, useBelow } from '@nw/portal-v2/record-dock';
-import { InstalmentTrack, PaidBar } from '@nw/portal-v2/instalment-track';
+import { PaidBar } from '@nw/portal-v2/paid-bar';
 
+
+import { BookingStepsCard } from './booking-steps-card';
 import { SecondaryDriverCard } from './secondary-driver-card';
 import { receivedCents, toCents } from '@/lib/customer-rules';
 import { useQuery } from '@tanstack/react-query';
@@ -92,8 +94,8 @@ function useAfterRentalCharges(rentalId: string) {
 /**
  * feat-024 04.5 (QA R13): everything this rental has been charged, in cents,
  * from its ledger. The bar reads "paid of" this, so it agrees with the owed
- * line above (charged − paid = owed). A pay-as-you-go rental used to show one
- * day's rate as its total ("$406.80 paid of $45.00").
+ * line above (charged − paid = owed). A rental billed day by day used to show
+ * one day's rate as its total ("$406.80 paid of $45.00").
  */
 function useRentalChargedCents(rentalId: string) {
   return useQuery({
@@ -195,8 +197,8 @@ function BackLink() {
  * status line below says the same thing.
  *
  * The Booked / Paid / Picked up / Returned rail that sat under this is gone:
- * payment and pickup happen in no fixed order (a car goes out on an
- * instalment plan before it is paid off), so the rail drew ticks after an
+ * payment and pickup happen in no fixed order (a car can go
+ * out before it is paid off), so the rail drew ticks after an
  * unticked step, and the chips already say where the rental is.
  */
 function RentalHeader({ rental }: { rental: CustomerRentalDetail }) {
@@ -236,15 +238,13 @@ function useRentalMoney(rental: CustomerRentalDetail): {
   amount: number;
   overdue: boolean;
   dueDate: string | null;
-  action: 'pay' | 'plan';
 } | null {
-  const { payableBalances, activePlans, isLoading } = useCustomerPayments();
+  const { payableBalances, isLoading } = useCustomerPayments();
   if (rental.lifecycle === 'cancelled' || isLoading) return null;
 
   const row = payableBalances.find((candidate) => candidate.rentalId === rental.id);
   if (row) {
-    const onPlan = row.blockedReason !== null || activePlans.some((plan) => plan.rentalId === rental.id);
-    return { amount: row.amount, overdue: row.isOverdue, dueDate: row.nextDueDate, action: onPlan ? 'plan' : 'pay' };
+    return { amount: row.amount, overdue: row.isOverdue, dueDate: row.nextDueDate };
   }
   return null;
 }
@@ -252,7 +252,7 @@ function useRentalMoney(rental: CustomerRentalDetail): {
 /**
  * This rental's money, as an alert stripe (alert-bar.tsx): the amount, and Pay
  * right there — the customer pays every rental here, including ones the
- * operator created. A plan-collected balance says so instead.
+ * operator created.
  */
 function MoneyLine({ rental }: { rental: CustomerRentalDetail }) {
   const { formatCurrency } = useTenantBranding();
@@ -269,8 +269,8 @@ function MoneyLine({ rental }: { rental: CustomerRentalDetail }) {
         key: 'money',
         variant: money.overdue ? 'red' : 'yellow',
         title,
-        description: money.action === 'pay' ? 'Pay it by card now' : 'Your instalment plan collects it from your card on each due date',
-        action: money.action === 'pay' ? { label: 'Pay now', payRentalId: rental.id } : undefined,
+        description: 'Pay it by card now',
+        action: { label: 'Pay now', payRentalId: rental.id },
       }}
     />
   );
@@ -388,7 +388,12 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
         <MoneyLine rental={rental} />
       )}
 
-      <DocumentsPanel rental={rental} />
+      {/* A booking finishes here, step by step (feat-025). */}
+      {rental.lifecycle !== 'cancelled' && rental.lifecycle !== 'completed' ? (
+        <BookingStepsCard rental={rental} />
+      ) : (
+        <DocumentsPanel rental={rental} />
+      )}
 
       {/*
         Two columns that end level: the car and when & where on the left, the
@@ -552,7 +557,7 @@ function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetai
   const { formatCurrency } = useTenantBranding();
   const { data: after = [] } = useAfterRentalCharges(rental.id);
   const afterTotal = Math.round(after.reduce((s, c) => s + c.amount, 0) * 100) / 100;
-  // feat-024 (QA R13): with no itemised invoice (pay-as-you-go), show what the
+  // feat-024 (QA R13): with no itemised invoice, show what the
   // ledger has charged so far, so this card and the Payment bar agree.
   const { data: charged } = useRentalChargedCents(rental.id);
   if (!rental.breakdown.fromInvoice && charged && charged.total > 0) {
@@ -638,19 +643,16 @@ function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetai
 
 
 /**
- * The payment, drawn: on an instalment plan, the plan's instalments as the
- * segmented bar with each one's amount, date and state; otherwise one bar of
- * what has been paid of the total. Beside it the invoice facts. Status is not
+ * The payment, drawn: one bar of what has been paid of the total. Beside it the invoice facts. Status is not
  * repeated: it is the header chip or the alert above.
  */
 function PaymentCard({ rental }: { rental: CustomerRentalDetail }) {
-  const { activePlans, payments, isLoading } = useCustomerPayments();
+  const { payments, isLoading } = useCustomerPayments();
   const { data: after = [] } = useAfterRentalCharges(rental.id);
   const { data: charged } = useRentalChargedCents(rental.id);
   const chargedCents = charged?.total ?? 0;
   if (isLoading || rental.lifecycle === 'cancelled') return null;
 
-  const plan = activePlans.find((candidate) => candidate.rentalId === rental.id) ?? null;
   // The whole bill: the booking plus anything charged after it (QA R16.3/R16.5).
   const total =
     chargedCents > 0
@@ -668,6 +670,9 @@ function PaymentCard({ rental }: { rental: CustomerRentalDetail }) {
       ),
     ) / 100;
 
+  // Klarna only ever pays the whole bill, so this is the one line about it.
+  const withKlarna = paid > 0 && paid >= total && payments.some((p) => p.rentalId === rental.id && p.method === 'Klarna' && p.state === 'received');
+
   const facts = [
     { label: 'Invoice', value: rental.breakdown.invoiceNumber },
     { label: 'Issued', value: formatDate(rental.breakdown.invoiceDate) },
@@ -676,21 +681,11 @@ function PaymentCard({ rental }: { rental: CustomerRentalDetail }) {
   ].filter((fact): fact is { label: string; value: string } => typeof fact.value === 'string' && fact.value !== '');
 
   return (
-    <DetailCard
-      title={plan ? 'Payment · instalment plan' : 'Payment'}
-      action={
-        plan ? (
-          <span className="text-[13px] text-pv-muted-fg">
-            <span className="font-semibold text-pv-fg">
-              {plan.paidCount} of {plan.count}
-            </span>{' '}
-            paid · {plan.planTypeLabel.toLowerCase()}
-          </span>
-        ) : null
-      }
-    >
+    <DetailCard title="Payment">
       <div className="grid gap-6 px-6 py-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0">{plan ? <InstalmentTrack plan={plan} /> : <PaidBar paid={paid} total={total} />}</div>
+        <div className="min-w-0"><PaidBar paid={paid} total={total} />
+          {withKlarna ? <p className="mt-3 text-sm text-pv-muted-fg">Paid in full with Klarna</p> : null}
+        </div>
         {facts.length > 0 ? (
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 lg:border-l lg:border-pv-border lg:pl-6">
             {facts.map((fact) => (

@@ -15,6 +15,20 @@ export const isInsuranceExemptTenant = (tenantId: string | undefined | null): bo
   return tenantId === KEDIC_TENANT_ID;
 };
 
+// Luxurious Car Rentals - asked for a phone number from everyone who signs up
+export const LUXURIOUS_TENANT_ID = 'fec4dbfd-31a1-43d4-a9e6-2830a5438b0a';
+
+/**
+ * Companies whose "Create account" window must collect a phone number.
+ *
+ * The booking form itself already requires a phone and an email for everyone;
+ * this is for people who make an account and leave before they reach it.
+ */
+export const requiresPhoneAtSignup = (tenantId: string | undefined | null): boolean => {
+  if (!tenantId) return false;
+  return tenantId === LUXURIOUS_TENANT_ID;
+};
+
 /**
  * Whether a customer may be OFFERED a Bonzah policy.
  *

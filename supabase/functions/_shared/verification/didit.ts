@@ -12,6 +12,11 @@ export interface DiditSession {
 
 export class DiditUnavailable extends Error {}
 
+/** Is Didit set up on this server? When it is not, the booking site keeps its own photo step. */
+export function isConfigured(): boolean {
+  return !!Deno.env.get("DIDIT_API_KEY") && !!Deno.env.get("DIDIT_WORKFLOW_ID");
+}
+
 function apiKey(): string {
   const key = Deno.env.get("DIDIT_API_KEY");
   if (!key) throw new DiditUnavailable("Didit is not set up on this server");

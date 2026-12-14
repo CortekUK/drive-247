@@ -38,6 +38,7 @@ import {
   getSampleData,
   replaceVariables,
 } from '@/lib/template-variables';
+import { stripUnresolvedPlaceholders } from '@/lib/unresolved-placeholders';
 import { toast } from '@/hooks/use-toast';
 import { TipTapEditor } from '@/components/settings/tiptap-editor';
 import { useTenant } from '@/contexts/TenantContext';
@@ -57,7 +58,8 @@ export default function EditAgreementTemplatePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const templateType = (searchParams.get('type') as TemplateType) || 'default';
-  const templateCategory = (searchParams.get('category') as TemplateCategory) || 'standard';
+  const categoryParam = searchParams.get('category');
+  const templateCategory: TemplateCategory = categoryParam === 'extension' ? categoryParam : 'standard';
 
   const {
     defaultTemplate,
@@ -90,11 +92,9 @@ export default function EditAgreementTemplatePage() {
   const templateName = templateType === 'default' ? DEFAULT_TEMPLATE_NAME : CUSTOM_TEMPLATE_NAME;
   const isDefault = templateType === 'default';
   const categoryLabel =
-    templateCategory === 'payg'
-      ? 'Pay As You Go'
-      : templateCategory === 'extension'
-        ? 'Extension'
-        : 'Standard';
+    templateCategory === 'extension'
+      ? 'Extension'
+      : 'Standard';
 
   const defaultContentForCategory = getDefaultTemplateForCategory(templateCategory);
 
@@ -179,7 +179,8 @@ export default function EditAgreementTemplatePage() {
   const isBonzahTenant = tenant?.integration_bonzah === true;
   // Preview mirrors what a charged-deposit tenant will actually sign.
   const isChargedDepositTenant = (tenant as any)?.deposit_charge_enabled === true;
-  const previewContent = replaceVariables(
+  // Anything nothing fills in goes out blank, so it shows blank here too.
+  const previewContent = stripUnresolvedPlaceholders(replaceVariables(
     injectAgreementClauses(templateContent, {
       hasMileage: false,
       hasTerms: false,
@@ -193,7 +194,7 @@ export default function EditAgreementTemplatePage() {
       hasHandoverTimes: true,
     }),
     { ...sampleData, bonzah_insurance_addendum: isBonzahTenant ? BONZAH_INSURANCE_ADDENDUM_HTML : '', deposit_terms_clause: isChargedDepositTenant ? DEPOSIT_CLAUSE_SAMPLE : '' },
-  )
+  )).html
     .replace(
       /\{\{@sig1\}\}/g,
       '<span style="display:inline-block;border:2px dashed #6366f1;border-radius:6px;padding:8px 24px;color:#6366f1;font-size:12px;font-weight:600;background:#eef2ff;">Signature</span>'
@@ -248,22 +249,14 @@ export default function EditAgreementTemplatePage() {
             <p className="text-sm text-muted-foreground">
               {isDefault
                 ? `Customize the ${
-                    templateCategory === 'installment'
-                      ? 'installment plan'
-                      : templateCategory === 'payg'
-                        ? 'pay-as-you-go'
-                        : templateCategory === 'extension'
-                          ? 'extension'
-                          : 'standard rental'
+                    templateCategory === 'extension'
+                      ? 'extension'
+                      : 'standard rental'
                   } agreement template`
                 : `Create your own custom ${
-                    templateCategory === 'installment'
-                      ? 'installment plan'
-                      : templateCategory === 'payg'
-                        ? 'pay-as-you-go'
-                        : templateCategory === 'extension'
-                          ? 'extension'
-                          : 'rental'
+                    templateCategory === 'extension'
+                      ? 'extension'
+                      : 'rental'
                   } agreement`}
             </p>
           </div>

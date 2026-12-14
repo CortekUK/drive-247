@@ -6,12 +6,16 @@
  * renter's first name, what will be checked and the state of the session.
  *
  * Actions: open, consent, start-didit.
+ *
+ * It also answers for the first check's links (/verify/<token>), which every company on the v1 portal and
+ * every second driver still gets: see _shared/verification/legacy.ts.
  */
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { CONSENT_VERSION, licenceStatusConsentLine, PREMIUM_CONSENT, standardConsent } from "../_shared/verification/consent.ts";
 import { createSession, DiditUnavailable } from "../_shared/verification/didit.ts";
+import { legacyAction, legacyByToken } from "../_shared/verification/legacy.ts";
 import { addEvent, OPEN, setCustomerStatus } from "../_shared/verification/store.ts";
 
 type Sb = SupabaseClient;
@@ -160,7 +164,12 @@ Deno.serve(async (req) => {
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const body = await req.json().catch(() => ({}));
     const s = await sessionFor(sb, body.token);
-    if (!s) return fail(404, "unknown");
+    if (!s) {
+      const row = await legacyByToken(sb, body.token);
+      if (!row) return fail(404, "unknown");
+      const r = await legacyAction(sb, row, body, req);
+      return jsonResponse(r.data, r.status);
+    }
     if (!(await withinLimit(sb, s))) return fail(429, "too_many");
     switch (body.action) {
       case "open": return await open(sb, s);

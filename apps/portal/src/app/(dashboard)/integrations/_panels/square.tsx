@@ -716,8 +716,8 @@ function ChooseSquare({
             <li className="flex gap-2">
               <span aria-hidden="true">•</span>
               <span>
-                Instalment plans, auto-extend charging and pay-as-you-go reminders are switched off, because
-                Square cannot store a card to charge later.
+                Auto-extend charging is switched off, because Square cannot store a card to
+                charge later.
               </span>
             </li>
           </ul>
@@ -808,7 +808,7 @@ function ChooseSquare({
                   now on will be paid through Square. This locks immediately and cannot be reversed.
                 </p>
                 <p>
-                  Instalments, auto-extend charging, saved-card charges and deposit holds are switched
+                  Auto-extend charging, saved-card charges and deposit holds are switched
                   off. Stripe Connect will no longer be offered on this account.
                 </p>
               </div>

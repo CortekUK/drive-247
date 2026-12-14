@@ -13,8 +13,7 @@
 // permission is W5 and does not exist yet. See the TODO at the charge step — the
 // UI copy currently carries this, and copy is not a control.
 //
-// Shape is cloned from process-installment-payment/index.ts (the reference
-// off-session charge already in production):
+// The off-session charge:
 //   paymentIntents.create({ amount, currency, customer, payment_method,
 //                           off_session: true, confirm: true })
 //
@@ -44,8 +43,7 @@
 //    The UI branches on this code.
 //
 //  * Settlement is apply-payment's job, not ours. apply-payment already runs
-//    FIFO allocation, PAYG settle, installment self-heal and auto-extend
-//    finalize. We insert the payments row exactly as the manual Record-Payment
+//    FIFO allocation and auto-extend finalize. We insert the payments row exactly as the manual Record-Payment
 //    path does and hand off, so this path settles identically. Calling the
 //    settle RPCs here as well would double-settle against the portal callers
 //    that settle on the 'recorded' callback.
@@ -722,7 +720,7 @@ Deno.serve(async (req) => {
 
   const warnings: string[] = [];
 
-  // Allocation, PAYG settle, installment self-heal and auto-extend finalize all
+  // Allocation and auto-extend finalize both
   // live inside apply-payment — the same call the manual Record-Payment path
   // makes. A failure here leaves an unallocated (but recorded) payment, which is
   // recoverable; it must never delete the row.

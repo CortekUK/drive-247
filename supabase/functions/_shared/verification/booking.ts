@@ -1,9 +1,10 @@
 // feat-003: the Didit check started by the renter from the booking site's documents page
-// (/booking/documents/<token>, after payment). Northwind only, like the rest of the module.
+// (/booking/documents/<token>, after payment). Every company on the v2 portal.
 // The documents link's token is the credential; the company and customer come from its rental.
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { deriveBookingOrigin } from "../booking-origin.ts";
+import { isConfigured } from "./didit.ts";
 import { newToken, renterUrl } from "./link.ts";
 import { isVerificationEnabled } from "./permissions.ts";
 import { verificationStanding } from "./standing.ts";
@@ -36,8 +37,10 @@ export function bookingOriginFromSite(slug: string, customDomain: string | null,
  * What the documents page needs to know (spec 06, booking site; spec 13). `standing` is the shared rule:
  * "verified" (licence valid today) skips the check; an expired or unknown expiry asks for it again.
  */
-export async function bookingVerificationState(sb: Sb, tenantSlug: string | null, customerId: string | null) {
-  if (!isVerificationEnabled(tenantSlug) || !customerId) return { enabled: false as const, status: null, standing: null, reason: null };
+export async function bookingVerificationState(
+  sb: Sb, tenant: { slug?: string | null; portal_experience?: string | null } | null, customerId: string | null,
+) {
+  if (!isVerificationEnabled(tenant?.slug, tenant?.portal_experience) || !isConfigured() || !customerId) return { enabled: false as const, status: null, standing: null, reason: null };
   const { data } = await sb.from("customers").select("verification_status, licence_expiry_date").eq("id", customerId).maybeSingle();
   const status = (data?.verification_status as string | null) ?? "not_verified";
   const answer = verificationStanding(status, data?.licence_expiry_date as string | null);
@@ -60,9 +63,9 @@ export function identityStatusFromV2(standing: string | null): "submitted" | "re
  * No premium checks: those are a staff decision. A check already running is reused, not replaced.
  */
 export async function startFromBooking(sb: Sb, a: {
-  tenantId: string; tenantSlug: string; customDomain: string | null; customerId: string; req: Request;
+  tenantId: string; tenantSlug: string; portalExperience: string | null; customDomain: string | null; customerId: string; req: Request;
 }): Promise<{ ok: true; link: string; reused: boolean } | { ok: false; status: number; error: string }> {
-  if (!isVerificationEnabled(a.tenantSlug)) return { ok: false, status: 403, error: "not_enabled" };
+  if (!isVerificationEnabled(a.tenantSlug, a.portalExperience) || !isConfigured()) return { ok: false, status: 403, error: "not_enabled" };
 
   const { data: open } = await sb.from("verification_sessions").select("id, token, booking_origin, expires_at, status")
     .eq("customer_id", a.customerId).in("status", OPEN).maybeSingle();

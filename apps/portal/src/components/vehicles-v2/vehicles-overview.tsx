@@ -50,7 +50,7 @@ import { parseLocalDate } from "@/lib/date-utils";
  *     says. This is the first difference: Insights clips at end_date and drops
  *     a null one. But an Active rental past its end date is a car that has not
  *     come back (overdue, or auto-extend renewing weekly), and a null end date
- *     is pay-as-you-go or ongoing; all of those cars are out.
+ *     is an ongoing one; all of those cars are out.
  *   - TODAY'S count is the cars out right now: every Active rental, and no
  *     Closed one (its car is back, even if it was returned this morning). This
  *     is the second difference, and it is what makes the headline equal the
@@ -83,8 +83,7 @@ import { parseLocalDate } from "@/lib/date-utils";
  *     headline's "+ 1 disposed" names that one).
  *   - Closing a rental from its key return keeps the booked end_date, so a car
  *     returned early still counts on the days between the return and that date.
- *     (The Close Rental dialog and pay-as-you-go finalising do write the real
- *     end date.)
+ *     (The Close Rental dialog does write the real end date.)
  *   - `rentals.vehicle_id` holds the car after any swap, so days before a swap
  *     count against the new car. The fleet total is unaffected.
  *

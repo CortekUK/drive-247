@@ -180,8 +180,6 @@ export const V1_SETTINGS_TABS: readonly { value: string; label: string; section:
   { value: "pricing", label: "Pricing Rules", section: "Pricing & Money", description: "Weekend, holiday and monthly pricing.", keywords: "custom pricing dynamic seasonal weekend holiday surcharge monthly" },
   { value: "fees", label: "Fees & Tax", section: "Pricing & Money", description: "Tax and fees added to the rental price.", keywords: "tax vat service fee fees" },
   { value: "preauth", label: "Deposit", section: "Pricing & Money", description: "The refundable security deposit.", keywords: "security deposit hold pre-authorisation preauth" },
-  { value: "installments", label: "Installments", section: "Pricing & Money", description: "Weekly or monthly payment plans.", keywords: "installment instalment split payment plan" },
-  { value: "payg", label: "Pay As You Go", section: "Pricing & Money", description: "Bill long rentals day by day.", keywords: "payg pay as you go daily billing" },
   { value: "promos", label: "Promo Codes", section: "Pricing & Money", description: "Discount codes and automatic discounts.", keywords: "promo promotion discount coupon voucher code" },
   { value: "extras", label: "Extras", section: "Pricing & Money", description: "Add-ons customers can buy with a rental.", keywords: "extras add-ons addons child seat gps" },
   { value: "payments", label: "Payments", section: "Pricing & Money", description: "Your payment processor: Stripe or Square.", keywords: "stripe square connect payment processor payouts card" },

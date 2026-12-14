@@ -121,9 +121,8 @@ export interface QuotePromo {
   type: 'percentage' | 'fixed_amount';
   value: number;
   /**
-   * 'duration' codes are auto-applied by rental length and are a
-   * fixed-pay-in-full perk only — selecting an installment plan withdraws them.
-   * 'manual' codes survive an installment plan.
+   * 'duration' codes are auto-applied by rental length; 'manual' codes are
+   * typed by the customer.
    */
   source?: 'manual' | 'duration';
   minDurationDays?: number;
@@ -162,8 +161,6 @@ export interface QuoteInput {
   selectedExtras: Record<string, number>;
 
   promo: QuotePromo | null;
-  /** Withdraws a `source: 'duration'` promo — see `QuotePromo`. */
-  installmentPlanSelected: boolean;
 
   pickupDelivery: QuoteDeliverySelection;
   returnDelivery: QuoteDeliverySelection;
@@ -294,8 +291,6 @@ export interface QuoteResult {
   // ── 1. Vehicle total, and 2. the promo that reduces it ────────────────────
   vehicleTotal: number;
   promoDiscount: number;
-  /** Set when a promo exists but contributed nothing, so the UI can explain why. */
-  promoBlockedReason: 'installment-plan' | null;
   /** `vehicleTotal - promoDiscount`. The base for tax and % service fee. */
   discountedVehicleTotal: number;
 

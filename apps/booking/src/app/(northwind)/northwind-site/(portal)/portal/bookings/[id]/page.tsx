@@ -9,7 +9,7 @@
  * takes no actions on money or the contract — no cancel, no extend, no re-pay,
  * no document signing. The one write is the secondary driver panel, which
  * touches neither. That is deliberate. v1's equivalent is ~1,466 lines because it also owns the
- * extension checkout, the installment schedule, the BoldSign envelope and the
+ * extension checkout, the BoldSign envelope and the
  * cancellation request; each of those is a WRITE against money or a contract
  * and none can be bolted on safely as a side-effect of a detail view. See the
  * handoff notes for the exact list left out.

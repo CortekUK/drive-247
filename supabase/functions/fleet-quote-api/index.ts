@@ -179,7 +179,7 @@ Deno.serve(async (req) => {
   // field-for-field. The column lists are NOT cosmetic: buildFleetQuote reads
   // is_disposed and available_daily/weekly/monthly to decide whether a vehicle is
   // quotable at all, security_deposit to price the hold, and pickup_time /
-  // return_time / payg_closed_at to decide whether a rental blocks the window.
+  // return_time to decide whether a rental blocks the window.
   // Dropping any of them silently changes the answer versus the operator's screen.
   const bufferMinutes = Math.max(0, Number(tenant.buffer_time_minutes) || 0);
   const bufferDays = Math.ceil(bufferMinutes / 1_440) + 1;
@@ -191,7 +191,7 @@ Deno.serve(async (req) => {
       .select("id, reg, make, model, year, category, status, is_disposed, available_daily, available_weekly, available_monthly, daily_rent, weekly_rent, monthly_rent, security_deposit, photo_url")
       .eq("tenant_id", tenantId),
     supabase.from("rentals")
-      .select("id, vehicle_id, start_date, end_date, pickup_time, return_time, status, is_pay_as_you_go, payg_closed_at")
+      .select("id, vehicle_id, start_date, end_date, pickup_time, return_time, status")
       .eq("tenant_id", tenantId)
       .in("status", HOLDING_STATUSES)
       .lte("start_date", holdingCeiling),
@@ -199,7 +199,7 @@ Deno.serve(async (req) => {
     // Skipped entirely when the tenant sets no buffer, exactly as the portal does.
     bufferMinutes > 0
       ? supabase.from("rentals")
-          .select("id, vehicle_id, start_date, end_date, pickup_time, return_time, status, is_pay_as_you_go, payg_closed_at")
+          .select("id, vehicle_id, start_date, end_date, pickup_time, return_time, status")
           .eq("tenant_id", tenantId)
           .in("status", ["Completed", "completed", "Closed", "closed"])
           .not("end_date", "is", null)

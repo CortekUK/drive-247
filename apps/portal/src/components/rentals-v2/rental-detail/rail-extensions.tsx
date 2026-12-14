@@ -818,7 +818,6 @@ export function RailExtensions({
 
   /* ── the two ways a rental gets extended ────────────────────────────── */
 
-  const isPayg = !!rental.is_pay_as_you_go;
   /**
    * A customer has ASKED to extend, and nobody has answered yet.
    *
@@ -842,8 +841,7 @@ export function RailExtensions({
     !!rental.is_extended &&
     !!rental.previous_end_date &&
     !!rental.end_date &&
-    String(rental.previous_end_date).slice(0, 10) > String(rental.end_date).slice(0, 10) &&
-    !isPayg;
+    String(rental.previous_end_date).slice(0, 10) > String(rental.end_date).slice(0, 10);
 
   /** The shape both v1 dialogs want. Every field is off the real row. */
   const dialogRental = useMemo(
@@ -853,7 +851,6 @@ export function RailExtensions({
       end_date: rental.end_date ?? "",
       previous_end_date: rental.previous_end_date ?? null,
       original_end_date: rental.original_end_date ?? null,
-      has_installment_plan: !!rental.has_installment_plan,
       bonzah_policy_id: rental.bonzah_policy_id ?? null,
       rental_period_type: rental.rental_period_type,
       customer_id: rental.customer_id ?? undefined,
@@ -937,12 +934,6 @@ export function RailExtensions({
           <Button
             className="w-full"
             onClick={() => setExtendOpen(true)}
-            disabled={isPayg}
-            title={
-              isPayg
-                ? "A pay-as-you-go rental is not extended — it accrues each day until it is closed."
-                : undefined
-            }
           >
             Extend this rental
           </Button>
@@ -970,16 +961,14 @@ export function RailExtensions({
 
       {/* v1's dialogs, mounted as they stand. Both refetch the rental on close
           so the stack redraws with the period that was just added. */}
-      {!isPayg && (
-        <AdminExtendRentalDialog
-          open={extendOpen}
-          onOpenChange={(o) => {
-            setExtendOpen(o);
-            if (!o) refetch();
-          }}
-          rental={dialogRental}
-        />
-      )}
+      <AdminExtendRentalDialog
+        open={extendOpen}
+        onOpenChange={(o) => {
+          setExtendOpen(o);
+          if (!o) refetch();
+        }}
+        rental={dialogRental}
+      />
       {pendingRequest && (
         <ExtensionRequestDialog
           open={requestOpen}

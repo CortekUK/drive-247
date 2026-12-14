@@ -147,7 +147,7 @@ function isStillOut(row: TimedRentalRow, todayIso: string): boolean {
 }
 
 /**
- * When a rental holds the car, as an instant range. Open-ended (PAYG) and
+ * When a rental holds the car, as an instant range. Open-ended and
  * overdue-but-still-out rentals hold it indefinitely.
  */
 export function rentalInterval(row: TimedRentalRow, timeZone: string, todayIso: string): Interval | null {

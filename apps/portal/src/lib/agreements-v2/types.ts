@@ -21,7 +21,7 @@ export type AgreementKindV2 = 'rental' | 'individual';
 /** What the list shows. `toStatusV2` (./status.ts) maps the raw column to it. */
 export type AgreementStatusV2 = 'signed' | 'pending' | 'failed';
 
-export type AgreementTemplateCategoryV2 = 'standard' | 'payg' | 'extension' | 'installment';
+export type AgreementTemplateCategoryV2 = 'standard' | 'extension';
 
 /**
  * `agreement_templates.template_status` (ops/agreement_templates_status_v2.sql).

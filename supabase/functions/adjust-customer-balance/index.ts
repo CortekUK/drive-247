@@ -5,13 +5,13 @@ import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
  * adjust-customer-balance
  * ------------------------------------------------------------------
  * Lets an operator "edit" a customer's balance WITHOUT ever overwriting the
- * derived balance number (which is computed live from ledger_entries +
- * payg_accruals). Instead it posts a single auditable Adjustment ledger row:
+ * derived balance number (which is computed live from
+ * ledger_entries). Instead it posts a single auditable Adjustment ledger row:
  *
  *   - direction 'increase' → a positive Charge (customer owes more)
  *   - direction 'decrease' → a negative Charge (a credit note / write-off)
  *
- * Because balance is `sum(Charge.remaining_amount) + open PAYG`, this entry
+ * Because balance is `sum(Charge.remaining_amount)`, this entry
  * flows straight into every balance view and stays perfectly in sync. The
  * FIFO allocator ignores negative-remaining rows (`remaining_amount > 0`), so
  * a decrease never gets "paid" by a stray credit. A positive adjustment, like

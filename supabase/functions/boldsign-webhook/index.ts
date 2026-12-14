@@ -252,9 +252,8 @@ async function handleBoldSignWebhook(supabaseClient: ReturnType<typeof createCli
         // marks the key handover complete via the rental detail page, which
         // is what `use-key-handover.ts → markKeyHanded("giving")` (and the
         // `syncStatusToActive` useEffect in rentals/[id]/page.tsx) are wired
-        // to do. Activating on signed-only caused PAYG rentals to start
-        // accruing daily charges before the customer had the car — billing
-        // the customer for days they didn't possess the vehicle.
+        // to do. Activating on signed-only would call the car
+        // out before the customer had it.
 
         // Download signed doc if not already done via agreement path
         if (!agreementId) {

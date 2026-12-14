@@ -188,12 +188,6 @@ export function CheckoutSteps({
 
           <PromoField booking={booking} />
 
-          {rules.installmentsEnabled ? (
-            <CheckboxRow id="wants-installments" checked={form.wantsInstallments} onChange={(checked) => form.set("wantsInstallments", checked)}>
-              I&apos;d like to pay in installments. The team will set up the plan after the booking is confirmed.
-            </CheckboxRow>
-          ) : null}
-
           <div className="space-y-3" onBlur={booking.handleFormBlur}>
             <CheckboxRow
               id="agree-terms"

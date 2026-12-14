@@ -4,66 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { formatCurrency } from "@/lib/format-utils";
 
-// PAYG rentals: source of truth for outstanding is payg_accruals (the rental
-// detail page's Balance Due tile uses exactly this — sum of dayTotal on rows
-// with invoice_status='open'). Fixed-term rentals: source of truth is
-// ledger_entries.remaining_amount on Charges.
-//
-// These two sources point at the SAME money for an unpaid PAYG day: an open
-// accrual *and* a Charge row with non-zero remaining_amount both exist. Summing
-// them double-counts (used to show $223 against $111 actual owed). Callers
-// must keep the two sources disjoint by rental type — see fetchPaygRentalIds.
-async function fetchPaygOutstandingForCustomer(
-  customerId: string,
-  tenantId: string,
-  excludedRentalIds: Set<string>,
-): Promise<number> {
-  const { data, error } = await supabase
-    .from("payg_accruals")
-    .select("rental_id, daily_rate, tax_amount, service_fee_amount, rentals!inner(customer_id, payg_closed_at)")
-    .eq("tenant_id", tenantId)
-    .eq("rentals.customer_id", customerId)
-    .eq("invoice_status", "open")
-    .is("rentals.payg_closed_at", null);
-
-  if (error) {
-    console.error("Error fetching PAYG outstanding:", error);
-    return 0;
-  }
-
-  let total = 0;
-  (data as any[])?.forEach(a => {
-    if (a.rental_id && excludedRentalIds.has(a.rental_id)) return;
-    total += Number(a.daily_rate || 0) + Number(a.tax_amount || 0) + Number(a.service_fee_amount || 0);
-  });
-  return total;
-}
-
-// Return the set of rental IDs flagged is_pay_as_you_go for this customer.
-// Used to exclude their ledger Charge rows from outstanding sums so the
-// authoritative payg_accruals figure isn't double-counted.
-async function fetchPaygRentalIds(
-  customerId: string,
-  tenantId: string,
-): Promise<Set<string>> {
-  const { data, error } = await supabase
-    .from("rentals")
-    .select("id")
-    .eq("tenant_id", tenantId)
-    .eq("customer_id", customerId)
-    .eq("is_pay_as_you_go", true);
-
-  if (error) {
-    console.error("Error fetching PAYG rental IDs:", error);
-    return new Set();
-  }
-  return new Set((data || []).map(r => r.id));
-}
-
 // Single source of truth: Customer balance calculation from ledger_entries
-// Uses remaining_amount on charges which is already maintained by the payment system,
-// PLUS open PAYG accrual day-totals so PAYG-only customers don't show as "Settled"
-// when they have unpaid rolling invoices.
+// Uses remaining_amount on charges which is already maintained by the payment system.
 export const useCustomerBalance = (customerId: string | undefined) => {
   const { tenant } = useTenant();
 
@@ -86,8 +28,6 @@ export const useCustomerBalance = (customerId: string | undefined) => {
       if (rentalsError) throw rentalsError;
       const excludedRentalIds = new Set(excludedRentals?.map(r => r.id) || []);
 
-      const paygRentalIds = await fetchPaygRentalIds(customerId, tenant.id);
-
       // Get all charge entries for this customer
       const { data, error } = await supabase
         .from("ledger_entries")
@@ -99,11 +39,9 @@ export const useCustomerBalance = (customerId: string | undefined) => {
       if (error) throw error;
 
       // Sum remaining_amount for charges that are currently due, excluding
-      // cancelled/rejected rentals AND PAYG rentals (PAYG outstanding comes
-      // from payg_accruals — counting both double-charges open PAYG days).
-      const ledgerBalance = data.reduce((sum, entry) => {
+      // cancelled/rejected rentals.
+      return data.reduce((sum, entry) => {
         if (entry.rental_id && excludedRentalIds.has(entry.rental_id)) return sum;
-        if (entry.rental_id && paygRentalIds.has(entry.rental_id)) return sum;
         // For rental charges, only include if currently due (due_date <= today)
         if (entry.category === 'Rental' && entry.due_date && parseLocalDate(entry.due_date) > new Date()) {
           return sum;
@@ -112,13 +50,6 @@ export const useCustomerBalance = (customerId: string | undefined) => {
         return sum + (entry.remaining_amount || 0);
       }, 0);
 
-      const paygBalance = await fetchPaygOutstandingForCustomer(
-        customerId,
-        tenant.id,
-        excludedRentalIds,
-      );
-
-      return ledgerBalance + paygBalance;
     },
     enabled: !!tenant && !!customerId,
   });
@@ -145,8 +76,6 @@ export const useCustomerBalanceWithStatus = (customerId: string | undefined) => 
 
       if (rentalsError) throw rentalsError;
       const excludedRentalIds = new Set(excludedRentals?.map(r => r.id) || []);
-
-      const paygRentalIds = await fetchPaygRentalIds(customerId, tenant.id);
 
       // Get all entries for this customer
       const { data: ledgerData, error: ledgerError } = await supabase
@@ -178,11 +107,6 @@ export const useCustomerBalanceWithStatus = (customerId: string | undefined) => 
           if (entry.rental_id && excludedRentalIds.has(entry.rental_id)) return;
 
           totalCharges += entry.amount;
-
-          // Skip ledger contribution from PAYG rentals — payg_accruals is the
-          // authoritative source for those and gets added separately below.
-          // Including both sums the same open day twice.
-          if (entry.rental_id && paygRentalIds.has(entry.rental_id)) return;
 
           // For rental charges, only include remaining if currently due
           if (entry.category === 'Rental' && entry.due_date && parseLocalDate(entry.due_date) > new Date()) {
@@ -218,17 +142,6 @@ export const useCustomerBalanceWithStatus = (customerId: string | undefined) => 
         if (payment.capture_status === 'requires_capture') return;
         availableCredit += (payment.remaining_amount || 0);
       });
-
-      // Add PAYG outstanding from open accruals (the ledger doesn't reflect this
-      // for PAYG rentals because the auto-allocate trigger drains remaining_amount
-      // before any real customer payment lands).
-      const paygOutstanding = await fetchPaygOutstandingForCustomer(
-        customerId,
-        tenant.id,
-        excludedRentalIds,
-      );
-      outstandingDebt += paygOutstanding;
-      totalCharges += paygOutstanding;
 
       // Net balance: positive = debt, negative = credit
       const netBalance = outstandingDebt - availableCredit;
@@ -288,12 +201,6 @@ export const useRentalBalance = (rentalId: string | undefined, customerId: strin
 };
 
 // Rental charges and payments breakdown.
-// For PAYG rentals, ledger.remaining_amount goes to 0 the moment the auto-
-// allocate trigger drains older Partial/Credit payments into the new Charge,
-// even though the corresponding payg_accruals row is still 'open'. So we
-// supplement the ledger sum with the PAYG accrual day-totals for any rows
-// whose invoice_status is still 'open' on this rental.
-//
 // For extensions, the rental page reads outstanding from `rental_extension_totals`
 // because some extension charges (e.g. Bonzah insurance) don't always have a
 // ledger entry yet. We mirror that here so the Add Payment dialog's
@@ -309,22 +216,14 @@ export const useRentalChargesAndPayments = (rentalId: string | undefined) => {
       if (!tenant) throw new Error("No tenant context available");
       if (!rentalId) return { charges: 0, payments: 0, outstanding: 0 };
 
-      const [ledgerRes, rentalRes] = await Promise.all([
-        supabase
-          .from("ledger_entries")
-          .select("type, amount, remaining_amount, category")
-          .eq("tenant_id", tenant.id)
-          .eq("rental_id", rentalId),
-        supabase
-          .from("rentals")
-          .select("is_pay_as_you_go")
-          .eq("id", rentalId)
-          .maybeSingle(),
-      ]);
+      const { data: ledgerData, error: ledgerError } = await supabase
+        .from("ledger_entries")
+        .select("type, amount, remaining_amount, category")
+        .eq("tenant_id", tenant.id)
+        .eq("rental_id", rentalId);
 
-      if (ledgerRes.error) throw ledgerRes.error;
-      const data = ledgerRes.data || [];
-      const isPayg = !!(rentalRes.data as any)?.is_pay_as_you_go;
+      if (ledgerError) throw ledgerError;
+      const data = ledgerData || [];
 
       const isExtensionCategory = (cat: string | null | undefined) =>
         typeof cat === 'string' && cat.startsWith('Extension');
@@ -337,28 +236,9 @@ export const useRentalChargesAndPayments = (rentalId: string | undefined) => {
         .filter(entry => entry.type === 'Payment')
         .reduce((sum, entry) => sum + entry.amount, 0));
 
-      // For PAYG rentals, ignore ledger Charge.remaining — payg_accruals below
-      // is authoritative and both sources track the same open days. Summing
-      // them double-counts (e.g. days 8+9 showing $223 instead of $111).
-      const ledgerOutstanding = isPayg
-        ? 0
-        : data
-            .filter(entry => entry.type === 'Charge' && !isExtensionCategory(entry.category))
-            .reduce((sum, entry) => sum + entry.remaining_amount, 0);
-
-      // Add open PAYG accrual day-totals for this rental, if any.
-      const { data: paygOpen } = await supabase
-        .from("payg_accruals")
-        .select("daily_rate, tax_amount, service_fee_amount")
-        .eq("tenant_id", tenant.id)
-        .eq("rental_id", rentalId)
-        .eq("invoice_status", "open");
-
-      const paygOutstanding = (paygOpen ?? []).reduce(
-        (sum: number, a: any) =>
-          sum + Number(a.daily_rate || 0) + Number(a.tax_amount || 0) + Number(a.service_fee_amount || 0),
-        0,
-      );
+      const ledgerOutstanding = data
+        .filter(entry => entry.type === 'Charge' && !isExtensionCategory(entry.category))
+        .reduce((sum, entry) => sum + entry.remaining_amount, 0);
 
       // Add extension outstanding from the authoritative view. The rental page
       // uses this same source for its Balance Due tile — we mirror it here so
@@ -401,9 +281,9 @@ export const useRentalChargesAndPayments = (rentalId: string | undefined) => {
       );
 
       return {
-        charges: charges + paygOutstanding + extensionCharges,
+        charges: charges + extensionCharges,
         payments,
-        outstanding: ledgerOutstanding + paygOutstanding + extensionOutstanding,
+        outstanding: ledgerOutstanding + extensionOutstanding,
       };
     },
     enabled: !!tenant && !!rentalId,

@@ -384,18 +384,7 @@ Deno.serve(async (req) => {
     // Saved cards are platform-scoped: Stripe customer + payment-method ids
     // created on the UK platform do not exist on the UAE platform. Any flow
     // that charges a saved card off-session must therefore finish on UK before
-    // the tenant flips — active installment plans and auto-extend rentals are
-    // exactly those flows.
-    const activeInstallmentPlansProbe = await safeCount(
-      supabase
-        .from("installment_plans")
-        .select("id", { count: "exact", head: true })
-        .eq("tenant_id", tenantId)
-        .in("status", ["active", "pending"]),
-      "active installment plans"
-    );
-    const activeInstallmentPlans = activeInstallmentPlansProbe.count;
-
+    // the tenant flips — auto-extend rentals are exactly that flow.
     const activeAutoExtendRentalsProbe = await safeCount(
       supabase
         .from("rentals")
@@ -462,7 +451,7 @@ Deno.serve(async (req) => {
     // hard as a non-zero one. Before this, each of these was destructured
     // without an error check, so a transient PostgREST failure read as zero and
     // handed the operator a green flip gate while live authorisations,
-    // uncaptured payments or running installment plans sat on the UK account.
+    // uncaptured payments sat on the UK account.
     if (ukHoldError) {
       ownBlocked = true;
       ownReasons.push(
@@ -507,17 +496,6 @@ Deno.serve(async (req) => {
       ownWarning = true;
       ownReasons.push(
         `${scheduledRefunds} scheduled refund(s) pending on UK payments — they will still process on the UK account; keep it open until they complete.`
-      );
-    }
-    if (activeInstallmentPlansProbe.error) {
-      ownBlocked = true;
-      ownReasons.push(
-        `Could not count active installment plans (${activeInstallmentPlansProbe.error}) — UNKNOWN, so blocking rather than assuming zero.`
-      );
-    } else if ((activeInstallmentPlans ?? 0) > 0) {
-      ownBlocked = true;
-      ownReasons.push(
-        `${activeInstallmentPlans} active/pending installment plan(s) charge a saved card on the UK platform — remaining installments cannot be charged after flipping. Let plans finish (or settle them) before switching.`
       );
     }
     if (activeAutoExtendRentalsProbe.error) {
@@ -616,8 +594,6 @@ Deno.serve(async (req) => {
           uncapturedUkPaymentsUnknown: uncapturedUkPaymentsProbe.error !== null,
           scheduledRefunds: scheduledRefunds ?? 0,
           scheduledRefundsUnknown: scheduledRefundsProbe.error !== null,
-          activeInstallmentPlans: activeInstallmentPlans ?? 0,
-          activeInstallmentPlansUnknown: activeInstallmentPlansProbe.error !== null,
           activeAutoExtendRentals: activeAutoExtendRentals ?? 0,
           activeAutoExtendRentalsUnknown: activeAutoExtendRentalsProbe.error !== null,
           expressBalance,

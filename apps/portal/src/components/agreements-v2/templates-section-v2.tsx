@@ -9,7 +9,7 @@
  * me": every template is the operator's own. "Create your template" is the
  * first card; a small category label appears only on the templates a rental
  * uses for something other than a standard agreement (extension, Pay As You
- * Go, installment).
+ * Go).
  *
  * DEFAULT IS `is_active`, and the section says what that means in one line:
  * the default template is the one sent from rentals. That is true by
@@ -117,12 +117,13 @@ export const TEMPLATES_SECTION_DESCRIPTION = "Your default template is the one s
 /** What "Create your template" names the new row (the hook suffixes " (2)"… when taken). */
 export const NEW_TEMPLATE_NAME = "Untitled agreement";
 
+/** The ready-made agreement a company with no template is given. Also the title a recipient sees. */
+const STARTER_TEMPLATE_NAME = "Rental agreement";
+
 /** Where a category's default template goes out, as /api/esign picks it. */
 export const DEFAULT_SENT_FOR: Record<AgreementTemplateCategoryV2, string> = {
   standard: "sent from rentals",
   extension: "sent when a rental is extended",
-  payg: "sent for Pay As You Go rentals",
-  installment: "sent for rentals on an installment plan",
 };
 
 /* -------------------------------------------------------------------------- */
@@ -661,12 +662,31 @@ export function AgreementTemplatesSectionV2({
   const canEdit = canEditSettings("templates");
 
   const { templates, isLoading: templatesLoading, error, refetch } = useAgreementTemplatesV2();
-  const { create, update, setDefault, remove, setStatus } = useAgreementTemplateMutationsV2();
+  const { create, createStarterDefault, update, setDefault, remove, setStatus } = useAgreementTemplateMutationsV2();
   const previewData = useTemplatePreviewDataV2();
 
   // The query waits for the tenant, and a waiting query is not "loading" to
   // React Query: without a tenant there is no answer yet.
-  const loading = templatesLoading || !tenant?.id;
+  const listLoading = templatesLoading || !tenant?.id;
+
+  // A company with no template gets the ready-made rental agreement, saved and
+  // default, as v1 did. Tried once per visit: if it fails, the empty state
+  // below still offers "Create your template".
+  const [starterTried, setStarterTried] = useState(false);
+  const starterRunning = useRef(false);
+  const needsStarter =
+    !listLoading && !error && templates.length === 0 && !starterTried && (permissionsLoading || canEdit);
+  useEffect(() => {
+    if (!needsStarter || permissionsLoading || starterRunning.current) return;
+    starterRunning.current = true;
+    createStarterDefault({ name: STARTER_TEMPLATE_NAME, content: starterContentV2([]) })
+      .catch((e) => console.warn("Agreements v2: could not add the ready-made agreement", e))
+      .finally(() => {
+        starterRunning.current = false;
+        setStarterTried(true);
+      });
+  }, [needsStarter, permissionsLoading, createStarterDefault]);
+  const loading = listLoading || needsStarter;
 
   const headingId = useId();
   const rootRef = useRef<HTMLElement>(null);

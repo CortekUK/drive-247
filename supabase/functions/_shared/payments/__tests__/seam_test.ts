@@ -97,7 +97,7 @@ Deno.test("capabilities: country gate refuses unknown country for a constrained 
 // Idempotency — truncation would silently double-charge
 // ---------------------------------------------------------------------------
 Deno.test("idempotency: long keys sharing a prefix do NOT collide after clamping", async () => {
-  const base = "rental-3f9a1c2e-8b7d-4e5f-9a1b-2c3d4e5f6a7b-installment-";
+  const base = "rental-3f9a1c2e-8b7d-4e5f-9a1b-2c3d4e5f6a7b-accrual-";
   const a = await squareIdempotencyKey(base + "1");
   const b = await squareIdempotencyKey(base + "2");
   assert(a.length <= SQUARE_IDEMPOTENCY_MAX, `key too long: ${a.length}`);

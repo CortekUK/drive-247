@@ -76,7 +76,6 @@ const SQUARE_COUNTRIES: ReadonlyArray<{ code: string; name: string }> = [
 ];
 
 const SQUARE_LIMITS = [
-  "Instalment plans — a card cannot be stored for later charges",
   "Auto-extend auto-charge — renters must open a link each time",
   "Charging a saved card from the portal",
   "Deposit authorisation holds — deposits are taken as a real charge and refunded",
@@ -190,7 +189,7 @@ export function PaymentProviderChoice({ canEdit = true }: { canEdit?: boolean })
           payment_provider_locked_at: new Date().toISOString(),
           // ---- SQUARE INVARIANTS -------------------------------------------
           //
-          // The admin's create-company path forces these four at birth. This
+          // The admin's create-company path forces these at birth. This
           // path did not, and the gap was not theoretical: a tenant who switched
           // here kept deposit_charge_enabled = false, which means "hold the
           // deposit as an authorisation". Square cannot hold. So
@@ -207,9 +206,7 @@ export function PaymentProviderChoice({ canEdit = true }: { canEdit?: boolean })
           ...(choice === "square"
             ? {
                 deposit_charge_enabled: true,
-                installments_enabled: false,
                 auto_extend_enabled: false,
-                payg_auto_reminders_enabled: false,
               }
             : {}),
         })
@@ -295,7 +292,7 @@ export function PaymentProviderChoice({ canEdit = true }: { canEdit?: boolean })
               {choice === "stripe" && <CheckCircle2 className="ml-auto h-4 w-4 text-primary" />}
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              Every feature is available: instalments, saved cards, auto-extend and
+              Every feature is available: saved cards, auto-extend and
               deposit holds.
             </p>
           </button>

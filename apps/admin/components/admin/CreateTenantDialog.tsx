@@ -145,7 +145,7 @@ export default function CreateTenantDialog({ open, onOpenChange, onCreated }: Cr
           // feature that charges a stored credential with nobody present is
           // switched off for these tenants at birth. Doing it here — instead of
           // relying on a guard at money time — is what keeps an operator from
-          // enabling installments in settings and discovering at the first
+          // enabling auto-extend in settings and discovering at the first
           // charge that Square never had the card.
           //
           // deposit_charge_enabled=true is the counterpart: with holds
@@ -153,9 +153,7 @@ export default function CreateTenantDialog({ open, onOpenChange, onCreated }: Cr
           ...(providerSelection.paymentProvider === 'square'
             ? {
                 deposit_charge_enabled: true,
-                installments_enabled: false,
                 auto_extend_enabled: false,
-                payg_auto_reminders_enabled: false,
               }
             : {}),
         }])

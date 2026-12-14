@@ -63,6 +63,20 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Settling a row that already exists: what is owed is on the row. The figure
+    // the browser sends only proves the customer was shown the same one, or a
+    // bill could be closed by paying a cent of it.
+    let amount = amountNum;
+    if (paymentId) {
+      const { data: owed } = await supabase
+        .from("payments").select("amount").eq("id", String(paymentId)).eq("tenant_id", tenantId).maybeSingle();
+      if (!owed || !(Number(owed.amount) > 0)) return errorResponse("square_payment_row_not_found", 404);
+      amount = Number(owed.amount);
+      if (Math.abs(amount - amountNum) > 0.01) {
+        return errorResponse("The amount has changed. Nothing has been charged. Reload the page and try again.", 409);
+      }
+    }
+
     const { data: tenant } = await supabase
       .from("tenants")
       .select("currency_code")
@@ -84,7 +98,7 @@ Deno.serve(async (req) => {
     }
 
     const routed = await createSquareCardPayment(supabase, resolution, {
-      amountCents: Math.round(amountNum * 100),
+      amountCents: Math.round(amount * 100),
       currency: String(tenant?.currency_code ?? "USD").toLowerCase(),
       sourceId: String(sourceId),
       verificationToken: verificationToken ? String(verificationToken) : undefined,

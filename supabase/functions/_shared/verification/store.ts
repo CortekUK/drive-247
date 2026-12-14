@@ -37,6 +37,19 @@ export async function setCustomerStatus(sb: Sb, customerId: string, sessionId: s
   if (error) throw new Error(`customer status: ${error.message}`);
 }
 
+/**
+ * A licence number is unique across the whole platform, so somebody who already rents from another company
+ * makes the update fail. The verdict and the rest are saved without the number; it stays on the check.
+ */
+export async function saveCustomer(sb: Sb, customerId: string, values: Record<string, unknown>): Promise<void> {
+  const { error } = await sb.from("customers").update(values).eq("id", customerId);
+  if (!error) return;
+  if (!("license_number" in values)) throw new Error(`customer: ${error.message}`);
+  const { license_number: _number, ...rest } = values;
+  const { error: again } = await sb.from("customers").update(rest).eq("id", customerId);
+  if (again) throw new Error(`customer: ${again.message}`);
+}
+
 export async function audit(sb: Sb, a: { tenantId: string; actorId: string | null; isSuperAdmin?: boolean; action: string; entityId: string; details?: Record<string, unknown> }): Promise<void> {
   const { error } = await sb.from("audit_logs").insert({
     tenant_id: a.tenantId,
@@ -51,18 +64,28 @@ export async function audit(sb: Sb, a: { tenantId: string; actorId: string | nul
   if (error) console.error("[verification] audit insert failed", error.message);
 }
 
+/** One of Didit's short-lived images, or null when it is missing or cannot be fetched. */
+export async function photoBytes(url: string | null): Promise<{ bytes: ArrayBuffer; type: string } | null> {
+  if (!url) return null;
+  try {
+    const res = await fetch(url);
+    return res.ok ? { bytes: await res.arrayBuffer(), type: res.headers.get("content-type") ?? "image/jpeg" } : null;
+  } catch (e) {
+    console.error("[verification] photo fetch failed", String(e));
+    return null;
+  }
+}
+
 /** Copy Didit's short-lived images into our private bucket (spec 07.28, 12.2). Returns the storage paths. */
 async function copyPhotos(sb: Sb, base: string, images: Record<string, string | null>): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const [name, url] of Object.entries(images)) {
-    if (!url) continue;
+    const photo = await photoBytes(url);
+    if (!photo) continue;
     try {
-      const res = await fetch(url);
-      if (!res.ok) continue;
-      const type = res.headers.get("content-type") ?? "image/jpeg";
-      const ext = type.includes("png") ? "png" : "jpg";
+      const ext = photo.type.includes("png") ? "png" : "jpg";
       const path = `${base}/${name}.${ext}`;
-      const { error } = await sb.storage.from(PHOTO_BUCKET).upload(path, await res.arrayBuffer(), { contentType: type, upsert: true });
+      const { error } = await sb.storage.from(PHOTO_BUCKET).upload(path, photo.bytes, { contentType: photo.type, upsert: true });
       if (!error) out[name] = path;
       else console.error("[verification] photo upload failed", name, error.message);
     } catch (e) {
@@ -73,7 +96,7 @@ async function copyPhotos(sb: Sb, base: string, images: Record<string, string | 
 }
 
 /** Map Didit's same-face links to other customers of THIS company (spec 07.19). */
-async function sameFaceNames(sb: Sb, decision: any, tenantId: string, customerId: string): Promise<string[]> {
+export async function sameFaceNames(sb: Sb, decision: any, tenantId: string, customerId: string): Promise<string[]> {
   // Didit: linked_records.same_face = { count, best_match } (a list is also accepted, to be safe).
   const sf = decision?.linked_records?.same_face;
   const rows = Array.isArray(sf) ? sf : sf?.count ? [sf.best_match, ...(Array.isArray(sf.matches) ? sf.matches : [])] : [];
@@ -137,7 +160,7 @@ export async function finishStandard(sb: Sb, sessionId: string, decision: any, p
   const d = result.details;
   const readSomething = !!(d.first_name || d.last_name || d.document_number || d.date_of_birth || d.expiry);
   if (status !== "failed" && readSomething) {
-    await sb.from("customers").update({
+    const values: Record<string, unknown> = {
       ...(d.date_of_birth ? { date_of_birth: d.date_of_birth } : {}),
       ...(d.document_number ? { license_number: d.document_number } : {}),
       ...(d.region ? { license_state: d.region } : {}),
@@ -153,7 +176,9 @@ export async function finishStandard(sb: Sb, sessionId: string, decision: any, p
       ...(d.address?.zip ? { address_zip: d.address.zip } : {}),
       identity_details_source: "verified",
       verification_warning: null,
-    }).eq("id", session.customer_id);
+    };
+    // The verdict below is still written when these details are not.
+    await saveCustomer(sb, session.customer_id, values).catch((e) => console.error("[verification]", String(e)));
   }
   if (blockedReason) {
     await sb.from("customers").update({ is_blocked: true, blocked_reason: blockedReason, blocked_at: now }).eq("id", session.customer_id);

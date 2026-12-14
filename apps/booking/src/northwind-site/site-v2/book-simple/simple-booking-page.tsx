@@ -1,0 +1,289 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react-nw";
+
+import { useStaffBooking } from "@nw/components/booking/staff-booking";
+import { useVehicles } from "@nw/hooks/use-vehicles";
+import { supabase } from "@nw/integrations/supabase/client";
+import { useBookingStore, useHydrateBookingStore } from "@nw/lib/stores/booking-store";
+import { cn } from "@nw/lib/utils";
+
+import { deliveryLegsFor, useWhereSetup } from "../book/steps/where-step";
+import { useBookingFlow, type DeliveryLegs } from "../book/use-booking-flow";
+import { CodeScreen, StepsScreen } from "./after-pay";
+import { ChooseScreen, type PlaceOption } from "./choose-screen";
+import { emailProved } from "./email-proof";
+import { readBooking, readDraft, writeBooking, writeDraft, type PaidBooking } from "./paid-stash";
+import { PaySkeleton } from "./pay-form";
+import { PayScreen } from "./pay-screen";
+
+const CLOSE =
+  "absolute right-4 top-4 z-30 grid size-10 cursor-pointer place-items-center rounded-full text-pv-muted-fg transition-colors duration-200 hover:bg-pv-fg/[0.05] hover:text-pv-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/25 sm:right-8 sm:top-5";
+const NO_ADDRESS = "The company will confirm the address";
+
+/**
+ * The simple booking (feat-025, Northwind only): choose, pay, confirm the
+ * email, then finish the rest on the rental's own page in the portal.
+ *
+ *   /booking              place, dates and car
+ *   /booking?step=pay     details and card; the code and the list follow on the
+ *                         same screen once it is paid
+ *
+ * Every company on this site books here, whoever takes its payments. It runs on
+ * the same trip, price and booking code as the older five-screen flow in `../book`.
+ *
+ * The portal's New Rental is this same page with staff around it
+ * (`staff-booking.tsx`): a change made here shows in both places.
+ */
+export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: string }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const staff = useStaffBooking();
+  const searchParams = useSearchParams();
+  const hydrated = useHydrateBookingStore();
+  const where = useWhereSetup();
+  const pickupLocationId = useBookingStore((s) => s.pickupLocationId);
+  const deliveryOption = useBookingStore((s) => s.deliveryOption);
+
+  /* ── the place: pickup only, returned to the same one ────────────────── */
+
+  const places = useMemo<PlaceOption[]>(() => {
+    const own = where.rules.fixedPickupAddress;
+    const points: PlaceOption[] = where.modes.location
+      ? where.pickupLocations.map((l) => ({ id: l.id, label: l.name, address: l.address, fee: l.deliveryFee * 2 }))
+      : [];
+    return where.modes.fixed && own ? [{ id: null, label: own, address: own, fee: 0 }, ...points] : points;
+  }, [where]);
+  /*
+    Nothing chosen yet: the car they came for decides, else the first place that
+    has any cars. A company can keep every car at its branches and none at its
+    own address, and opening on an empty list would look like a closed shop.
+  */
+  const fleet = useVehicles();
+  const firstPlace = useMemo(() => {
+    const wanted = fleet.vehicles.find((v) => v.id === presetVehicleId)?.pickupLocationId;
+    const choice =
+      places.find((p) => p.id !== null && p.id === wanted) ??
+      places.find((p) => fleet.vehicles.some((v) => !v.pickupLocationId || v.pickupLocationId === p.id)) ??
+      places[0];
+    return choice?.id ?? null;
+  }, [fleet.vehicles, places, presetVehicleId]);
+  const chosenPlace =
+    deliveryOption === "fixed" ? places.find((p) => p.id === null) : places.find((p) => p.id !== null && p.id === pickupLocationId);
+  const placeId = chosenPlace ? chosenPlace.id : firstPlace;
+  const placesReady = !where.loading && !fleet.isLoading;
+  const placeLabel = places.find((p) => p.id === placeId)?.label ?? NO_ADDRESS;
+
+  const setPlace = useCallback((id: string | null) => {
+    useBookingStore.getState().patch({
+      deliveryOption: id === null ? "fixed" : "location",
+      pickupLocationId: id,
+      returnLocationId: null,
+      sameAsPickup: true,
+    });
+  }, []);
+  // Hold what is on screen in the store, which is what the booking is written from.
+  useEffect(() => {
+    if (!hydrated || !placesReady) return;
+    const s = useBookingStore.getState();
+    const wanted = placeId === null ? "fixed" : "location";
+    if (s.deliveryOption !== wanted || (placeId !== null && s.pickupLocationId !== placeId) || !s.sameAsPickup) setPlace(placeId);
+    // Nothing else is sold before payment here.
+    if (Object.keys(s.selectedExtras).length > 0 || s.addUnlimitedMileage) {
+      s.patch({ selectedExtras: {}, addUnlimitedMileage: false });
+    }
+  }, [hydrated, placesReady, placeId, setPlace]);
+
+  const deliveryFor = useCallback<DeliveryLegs>(
+    (vehicle) =>
+      deliveryLegsFor(
+        vehicle,
+        {
+          ...useBookingStore.getState(),
+          deliveryOption: placeId === null ? "fixed" : "location",
+          pickupLocationId: placeId,
+          returnLocationId: null,
+          sameAsPickup: true,
+        },
+        where,
+      ),
+    [placeId, where],
+  );
+  const flow = useBookingFlow({ deliveryFor, simple: true });
+  const { chooseCar, replaceTrip, restored } = flow;
+
+  /* ── the screen ──────────────────────────────────────────────────────── */
+
+  const [paid, setPaid] = useState<PaidBooking | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    setPaid(readBooking("paid"));
+    setLoaded(true);
+  }, []);
+
+  // Read once: the address changes under us, and these say how they arrived.
+  const [arrivedToPay] = useState(
+    () => !!searchParams && ["payment_intent", "redirect_status", "resume"].some((key) => searchParams.has(key)),
+  );
+  const requested = searchParams?.get("step") ?? null;
+  // "extras" and "code" are kept so old and shared links still land somewhere sensible.
+  const wantsPay = requested === null ? arrivedToPay : ["pay", "extras", "code"].includes(requested);
+  const payVehicle = arrivedToPay && presetVehicleId ? presetVehicleId : flow.vehicleId;
+  const canPay = payVehicle !== null && (flow.tripTouched || arrivedToPay);
+
+  // While a card may be being charged the screen stays, even on the browser's Back.
+  const [paying, setPaying] = useState(false);
+  const step: "choose" | "pay" = payVehicle !== null && (paying || (wantsPay && canPay)) ? "pay" : "choose";
+
+  const go = useCallback((next: "choose" | "pay") => {
+    window.history.pushState(null, "", next === "pay" ? `${window.location.pathname}?step=pay` : window.location.pathname);
+    window.scrollTo(0, 0);
+  }, []);
+
+  // Straight from a car's own page: that car is already picked.
+  const presetDone = useRef(false);
+  useEffect(() => {
+    if (!presetVehicleId || !restored || presetDone.current) return;
+    if (!placesReady) return;
+    presetDone.current = true;
+    chooseCar(presetVehicleId);
+    // Open where that car is kept, whatever place an earlier visit left behind.
+    setPlace(firstPlace);
+  }, [presetVehicleId, restored, chooseCar, placesReady, firstPlace, setPlace]);
+
+  const toPayment = () => {
+    if (!flow.vehicleId) return;
+    const s = useBookingStore.getState();
+    s.startVehicle(flow.vehicleId);
+    s.patch({
+      pickupDate: flow.trip.pickupDate,
+      pickupTime: flow.trip.pickupTime,
+      dropoffDate: flow.trip.dropoffDate,
+      dropoffTime: flow.trip.dropoffTime,
+    });
+    go("pay");
+  };
+
+  // Leaving the card screen with an unpaid booking made by a failed try: let
+  // the car go, so it is free again for them and for everybody else.
+  const released = useRef(false);
+  useEffect(() => {
+    if (step === "pay") {
+      released.current = false;
+      return;
+    }
+    if (!loaded || paid || released.current) return;
+    released.current = true;
+    const draft = readDraft();
+    if (!draft) return;
+    void supabase
+      .from("rentals")
+      .update({ status: "Cancelled", cancellation_reason: "customer_requested" })
+      .eq("id", draft.rentalId)
+      .eq("status", "Pending")
+      .eq("payment_status", "pending")
+      .then(({ error }) => {
+        if (error) return;
+        writeDraft(null);
+        void queryClient.invalidateQueries();
+      });
+  }, [step, loaded, paid, queryClient]);
+
+  /* ── after the payment ───────────────────────────────────────────────── */
+
+  const [opening, setOpening] = useState(false);
+  const keepPaid = useCallback((next: PaidBooking) => {
+    writeBooking("paid", next);
+    writeBooking("pending", null);
+    writeDraft(null);
+    setPaid(next);
+  }, []);
+
+  const handlePaid = useCallback(
+    (next: PaidBooking) => {
+      if (staff) {
+        // Staff are signed in already: straight to the rental.
+        writeBooking("pending", null);
+        writeDraft(null);
+        setOpening(true);
+        replaceTrip(null);
+        chooseCar(null);
+        staff.onPaid(next.rentalId);
+        return;
+      }
+      // Already signed in with a code, Google or Apple: nothing to prove again.
+      keepPaid({ ...next, confirmed: emailProved(next.email) });
+      window.history.replaceState(null, "", `${window.location.pathname}?step=pay`);
+      window.scrollTo(0, 0);
+    },
+    [keepPaid, staff, replaceTrip, chooseCar],
+  );
+
+  const openRental = () => {
+    if (!paid) return;
+    setOpening(true);
+    writeBooking("paid", null);
+    flow.replaceTrip(null);
+    flow.chooseCar(null);
+    router.push(`/portal/rentals/${paid.rentalId}`);
+  };
+
+  const ready = hydrated && loaded && restored && placesReady;
+
+  return (
+    <div className={cn("relative flex flex-col", staff ? "min-h-full flex-1" : "min-h-dvh")}>
+      {staff ? (
+        <button type="button" onClick={staff.onClose} aria-label="Close and go to rentals" title="Close" className={CLOSE}>
+          <X aria-hidden className="size-5" strokeWidth={1.75} />
+        </button>
+      ) : (
+        <Link href="/" aria-label="Close and go to the home page" title="Close" className={CLOSE}>
+          <X aria-hidden className="size-5" strokeWidth={1.75} />
+        </Link>
+      )}
+      {!ready || (staff && opening) ? (
+        <main className="flex-1 px-5 pt-16 sm:px-8">
+          <PaySkeleton />
+        </main>
+      ) : paid ? (
+        <main className="flex flex-1 flex-col px-5 pb-10 pt-16 sm:px-8 sm:pt-20">
+          <div className="my-auto w-full">
+            {paid.confirmed ? (
+              <StepsScreen paid={paid} onGo={openRental} opening={opening} />
+            ) : (
+              <CodeScreen
+                paid={paid}
+                onEmail={(email) => {
+                  useBookingStore.getState().set("customerEmail", email);
+                  keepPaid({ ...paid, email });
+                }}
+                onSignedIn={() => keepPaid({ ...paid, confirmed: true })}
+              />
+            )}
+          </div>
+        </main>
+      ) : step === "pay" && payVehicle ? (
+        <main className="flex-1 px-5 pb-10 pt-6 sm:px-8 sm:pt-8">
+          <PayScreen vehicleId={payVehicle} placeLabel={placeLabel} onBack={() => go("choose")} onPaid={handlePaid} onBusyChange={setPaying} />
+        </main>
+      ) : (
+        <main className="flex flex-1 flex-col pt-4">
+          <ChooseScreen
+            flow={flow}
+            places={places}
+            placeId={placeId}
+            onPlace={setPlace}
+            vehicleId={flow.vehicleId}
+            onSelect={chooseCar}
+            presetVehicleId={presetVehicleId}
+            onContinue={toPayment}
+          />
+        </main>
+      )}
+    </div>
+  );
+}

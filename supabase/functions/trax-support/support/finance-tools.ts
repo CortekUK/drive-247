@@ -155,10 +155,6 @@ export const FINANCE_TOOLS=Object.freeze({get_rental_payment_summary:getRentalPa
  * - paid is what was actually ALLOCATED to those charges (payment_applications),
  *   which is why an uncaptured hold cannot appear as money received: nothing is
  *   allocated from it.
- *
- * Pay-as-you-go rentals are refused rather than approximated: their outstanding
- * lives in payg_accruals, which this reader does not fetch, and summing the ledger
- * for them double-counts the same day (use-customer-balance.ts:7-15).
  */
 const DEPOSIT_CATEGORY = 'Security Deposit';
 

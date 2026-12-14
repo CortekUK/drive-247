@@ -41,7 +41,7 @@ async function sendEmailInline(to: string, subject: string, html: string, slug: 
 }
 
 // ---------------------------------------------------------------------------
-// Stripe context (mirrors send-payg-reminders / place-deposit-hold resolution)
+// Stripe context (mirrors place-deposit-hold resolution)
 // ---------------------------------------------------------------------------
 interface StripeContext {
   stripe: Stripe;

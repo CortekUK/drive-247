@@ -45,7 +45,7 @@ export function useTimelineData(scope: TimelineScope, start: string, end: string
       if (!tenant?.id) throw new Error("No tenant context");
       const rentalQuery = () => {
         let q = sb.from("rentals")
-          .select(`id,rental_number,start_date,end_date,original_end_date,pickup_time,return_time,status,payment_mode,is_pay_as_you_go,auto_extend_enabled,auto_extend_status,customers!rentals_customer_id_fkey(id,name),vehicles!rentals_vehicle_id_fkey(${VEHICLE_COLUMNS})`)
+          .select(`id,rental_number,start_date,end_date,original_end_date,pickup_time,return_time,status,payment_mode,auto_extend_enabled,auto_extend_status,customers!rentals_customer_id_fkey(id,name),vehicles!rentals_vehicle_id_fkey(${VEHICLE_COLUMNS})`)
           .eq("tenant_id", tenant.id).order("id");
         if (scope.kind === "all") q = q.lte("start_date", end).or(`end_date.gte.${start},end_date.is.null`);
         else q = q.eq(scope.kind === "rental" ? "id" : `${scope.kind}_id`, scope.id);
@@ -73,7 +73,7 @@ export function useTimelineData(scope: TimelineScope, start: string, end: string
         bookings: rentals.filter(r => r.customers || r.vehicles).map(r => ({
           id: r.id, rentalId: r.id, number: r.rental_number || "Unnumbered rental", start: r.start_date, end: r.end_date,
           pickupTime: r.pickup_time, returnTime: r.return_time, originalEnd: r.original_end_date,
-          paymentMode: r.payment_mode, isPayAsYouGo: r.is_pay_as_you_go === true, autoExtendEnabled: r.auto_extend_enabled === true,
+          paymentMode: r.payment_mode, autoExtendEnabled: r.auto_extend_enabled === true,
           status: shownStatus(r),
           customer: { id: r.customers?.id ?? "", name: r.customers?.name || "Customer unavailable" }, vehicle: vehicle(r.vehicles, hideRegistration),
         })),

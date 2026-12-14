@@ -5,6 +5,7 @@ import { FunctionsHttpError, FunctionsRelayError } from "@supabase/supabase-js";
 
 import { supabase } from "@nw/integrations/supabase/client";
 import type { DeliveryOption } from "@nw/lib/stores/booking-store";
+import { goToSquareCheckout, squareCheckoutPath } from "@nw/lib/square/square-checkout";
 
 /**
  * Asking the server to mint a PaymentIntent for this booking.
@@ -70,7 +71,6 @@ export interface BookingPaymentIntentRequest {
     /** extraId -> quantity, already clamped to what is bookable. */
     selectedExtras: Record<string, number>;
     addUnlimitedMileage: boolean;
-    wantsInstallments: boolean;
     /** The APPLIED code, not what is sitting in the input. */
     promoCode: string | null;
   };
@@ -108,6 +108,8 @@ export interface BookingPaymentIntentResponse {
   /** Minor units, what will actually be taken. Optional: display only. */
   amount: number | null;
   currency: string | null;
+  /** How the payment was set up. A form drawn under other rules must not confirm it. */
+  methodRules?: string;
 
   /**
    * ── THE DOCUMENT-UPLOAD HANDOFF ──────────────────────────────────────────
@@ -433,6 +435,14 @@ export function usePaymentIntent(): UsePaymentIntentResult {
           detail,
         },
       });
+      return;
+    }
+
+    // A Square company: the card is entered on our /checkout page. The state stays
+    // on "creating" so the panel keeps its spinner while the browser leaves.
+    const squarePath = squareCheckoutPath(data);
+    if (squarePath !== null) {
+      goToSquareCheckout(squarePath);
       return;
     }
 

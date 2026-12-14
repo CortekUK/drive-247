@@ -23,11 +23,10 @@ import { useSettings } from '@/stores/settings-store';
  *  - car out / car back   rentals.start_date|end_date + pickup_time|return_time,
  *                          done when rental_key_handovers has the giving /
  *                          receiving row (or the rental is Closed, for a return)
- *  - payment reminders    auto_extension_reminders, payg_reminder_log
+ *  - payment reminders    auto_extension_reminders
  *  - return reminders     rentals.return_reminder_sent_at
  *  - extension charges    rentals.auto_extend_next_charge_at / _last_charge_at
  *  - lockbox codes        rentals.lockbox_sent_at
- *  - installments         scheduled_installments.due_date
  *
  * TENANT ISOLATION: RLS is OFF on `rentals` and most of these tables
  * (V2_PLAN §5). EVERY query below carries `.eq('tenant_id', tenant.id)`, and
@@ -40,7 +39,6 @@ export type DayEventKind =
   | 'payment_reminder'
   | 'return_reminder'
   | 'extension_charge'
-  | 'installment'
   | 'lockbox';
 
 export type DayEventState = 'done' | 'missed' | 'upcoming';
@@ -190,8 +188,6 @@ export function useDayTimeline() {
         chargesDue,
         chargesTaken,
         autoExtReminders,
-        paygReminders,
-        installments,
       ] = await Promise.all([
         rentals().eq('start_date', today).neq('status', 'Cancelled'),
         rentals().eq('end_date', today).neq('status', 'Cancelled'),
@@ -226,17 +222,6 @@ export function useDayTimeline() {
           .eq('tenant_id', tenantId)
           .gte('created_at', from)
           .lt('created_at', to),
-        (supabase as any)
-          .from('payg_reminder_log')
-          .select('id, rental_id, success, channel, sent_at')
-          .eq('tenant_id', tenantId)
-          .gte('sent_at', from)
-          .lt('sent_at', to),
-        (supabase as any)
-          .from('scheduled_installments')
-          .select('id, rental_id, status, amount, paid_at, last_attempted_at')
-          .eq('tenant_id', tenantId)
-          .eq('due_date', today),
       ]);
 
       // The two car movements are the backbone of the day; if they fail, the
@@ -353,18 +338,8 @@ export function useDayTimeline() {
       }
 
       // ── Reminder logs carry only a rental id; resolve names in one query ─────
-      const reminderRows: { row: any; source: 'autoext' | 'payg' }[] = [
-        ...((autoExtReminders.data || []) as any[]).map((row) => ({ row, source: 'autoext' as const })),
-        ...((paygReminders.data || []) as any[]).map((row) => ({ row, source: 'payg' as const })),
-      ];
-      const installmentRows = (installments.data || []) as any[];
-      const lookupIds = [
-        ...new Set(
-          [...reminderRows.map((r) => r.row.rental_id), ...installmentRows.map((r) => r.rental_id)].filter(
-            Boolean
-          )
-        ),
-      ];
+      const reminderRows = (autoExtReminders.data || []) as any[];
+      const lookupIds = [...new Set(reminderRows.map((r) => r.rental_id).filter(Boolean))];
       const subjects = new Map<string, string>();
       if (lookupIds.length) {
         const { data } = await supabase
@@ -375,32 +350,17 @@ export function useDayTimeline() {
         for (const r of (data || []) as any[]) subjects.set(r.id, subjectOf(r));
       }
 
-      for (const { row, source } of reminderRows) {
-        const failed = source === 'payg' ? row.success === false : row.status === 'failed';
+      for (const row of reminderRows) {
+        const failed = row.status === 'failed';
         const channel = row.channel ? ` by ${String(row.channel).toLowerCase() === 'sms' ? 'SMS' : row.channel}` : '';
         events.push({
-          id: `payment-reminder-${source}-${row.id}`,
+          id: `payment-reminder-autoext-${row.id}`,
           kind: 'payment_reminder',
           at: minutesOf(row.sent_at || row.created_at),
           title: 'Payment reminder',
           subject: subjects.get(row.rental_id) || 'Customer',
           state: failed ? 'missed' : 'done',
           note: failed ? 'Failed to send' : `Sent${channel}`,
-          rentalId: row.rental_id ?? null,
-        });
-      }
-
-      for (const row of installmentRows) {
-        const paid = row.status === 'paid';
-        const failed = row.status === 'failed';
-        events.push({
-          id: `installment-${row.id}`,
-          kind: 'installment',
-          at: minutesOf(paid ? row.paid_at : failed ? row.last_attempted_at : null),
-          title: 'Installment',
-          subject: subjects.get(row.rental_id) || 'Customer',
-          state: paid ? 'done' : failed ? 'missed' : 'upcoming',
-          note: paid ? 'Collected' : failed ? 'Payment failed' : 'Due today',
           rentalId: row.rental_id ?? null,
         });
       }

@@ -15,8 +15,7 @@
  * recording that a dialog opened.
  *
  * So an "audit feed" here would have been a thin, misleading list presented as
- * the rental's history. What this tab does instead is what
- * `hooks/use-payg-timeline.ts` does for its own domain: it merges the
+ * the rental's history. What this tab does instead: it merges the
  * per-rental rows that genuinely record events, each of which carries a real
  * stored timestamp, and sorts them. Nothing is inferred, and nothing is
  * rendered that a row did not assert.

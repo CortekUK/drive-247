@@ -8,7 +8,7 @@ export type TimelineVehicle = { id: string; reg: string; make: string; model: st
 export type TimelineBooking = {
   id: string; rentalId: string; number: string; start: string; end: string | null;
   pickupTime?: string | null; returnTime?: string | null; status: string; originalEnd?: string | null;
-  paymentMode?: string | null; isPayAsYouGo?: boolean; autoExtendEnabled?: boolean;
+  paymentMode?: string | null; autoExtendEnabled?: boolean;
   customer: { id: string; name: string }; vehicle: TimelineVehicle;
   segment?: string; preview?: boolean; note?: string; amount?: number | null;
   /** A stored extension begins at the prior return boundary, not a new booking. */

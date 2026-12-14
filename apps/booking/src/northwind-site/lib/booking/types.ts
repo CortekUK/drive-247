@@ -50,6 +50,14 @@ export interface CreateBookingParams {
   returnLocation: BookingLocationLeg;
   /** The code that took money off this booking (typed or automatic), written to `rentals.promo_code`. */
   promoCode?: string | null;
+  /** The simple booking (feat-025): saves the times, and an empty phone keeps the one on file. */
+  simple?: boolean;
+  /**
+   * Staff booking for a customer they picked. The booking goes on that customer's
+   * record, which is not rewritten, and the only unpaid booking it may reuse or
+   * replace is the one this tab made: staff can have others open for them.
+   */
+  staff?: { customerId: string; draftId: string | null };
 }
 
 /* ─────────────────────────────── the outcome ─────────────────────────────── */

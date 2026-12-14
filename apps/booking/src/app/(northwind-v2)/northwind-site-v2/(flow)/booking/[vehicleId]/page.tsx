@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { BookingFlowPage, BookingFlowSkeleton } from "@nw/site-v2/book/booking-flow-page";
+import { BookingFlowSkeleton } from "@nw/site-v2/book/booking-flow-page";
+import { SimpleBookingPage } from "@nw/site-v2/book-simple/simple-booking-page";
 import { loadSiteContact, loadVehicleSeo, resolveTenant } from "@nw/lib/cms/server";
 import { vehicleSeoDefaults } from "@nw/lib/seo-text";
 
@@ -93,7 +94,7 @@ export default async function VehicleBookingRouteV2({
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       )}
       <Suspense fallback={<BookingFlowSkeleton />}>
-        <BookingFlowPage presetVehicleId={vehicleId} />
+        <SimpleBookingPage presetVehicleId={vehicleId} />
       </Suspense>
     </>
   );

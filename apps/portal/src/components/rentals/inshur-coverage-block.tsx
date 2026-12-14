@@ -468,15 +468,15 @@ export function InshurCoverageBlock({ rentalId, rental, canEdit }: InshurCoverag
   );
 
   const mode = inshur.mode;
-  const isPayg = rental?.is_pay_as_you_go === true;
+  const hasNoEndDate = !!rental && !rental.end_date;
   const rentalStatus: string | undefined = rental?.status;
   const vin = vehicle?.vin || current?.vin || null;
   const reg = vehicle?.reg || rental?.vehicles?.reg || 'This vehicle';
 
   /** Why INSHUR can never apply to this rental. Null when it could. */
   const notApplicableReason: string | null = useMemo(() => {
-    if (isPayg) {
-      return 'Pay-as-you-go rentals have no fixed end date. INSHUR needs an exact start and end time for every rental period, so cover has to be arranged another way.';
+    if (hasNoEndDate) {
+      return 'This rental has no end date. INSHUR needs an exact start and end time for every rental period, so cover has to be arranged another way.';
     }
     if (rentalStatus === 'Cancelled' || rentalStatus === 'Rejected') {
       return `This rental was ${String(rentalStatus).toLowerCase()}, so there is nothing to insure.`;
@@ -485,7 +485,7 @@ export function InshurCoverageBlock({ rentalId, rental, canEdit }: InshurCoverag
       return `${reg} has no VIN on record. INSHUR identifies vehicles by VIN only — add the 17-character number on the vehicle page.`;
     }
     return null;
-  }, [isPayg, rentalStatus, vin, reg]);
+  }, [hasNoEndDate, rentalStatus, vin, reg]);
 
   const coverHasStarted = useMemo(() => {
     // No window on record means only End is safe — ABI rejects a cancel once the

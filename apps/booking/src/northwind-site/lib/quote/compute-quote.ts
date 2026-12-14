@@ -175,27 +175,18 @@ function resolveLeg(
  * A fixed-amount code is capped at the vehicle total so a large code can never
  * push the rental negative and start eating the tax or the deposit.
  */
-function computePromoDiscount(
-  input: Pick<QuoteInput, 'promo' | 'installmentPlanSelected'>,
-  vehicleTotal: number,
-): { discount: number; blockedReason: 'installment-plan' | null } {
+function computePromoDiscount(input: Pick<QuoteInput, 'promo'>, vehicleTotal: number): number {
   const { promo } = input;
-  if (!promo) return { discount: 0, blockedReason: null };
-
-  // Duration discounts are a fixed-pay-in-full perk. Choosing an installment
-  // plan withdraws them; manual codes survive.
-  if (promo.source === 'duration' && input.installmentPlanSelected) {
-    return { discount: 0, blockedReason: 'installment-plan' };
-  }
+  if (!promo) return 0;
 
   const value = num(promo.value);
   if (promo.type === 'fixed_amount') {
-    return { discount: Math.min(value, vehicleTotal), blockedReason: null };
+    return Math.min(value, vehicleTotal);
   }
   if (promo.type === 'percentage') {
-    return { discount: (vehicleTotal * value) / 100, blockedReason: null };
+    return (vehicleTotal * value) / 100;
   }
-  return { discount: 0, blockedReason: null };
+  return 0;
 }
 
 /**
@@ -465,7 +456,6 @@ export const EMPTY_QUOTE: QuoteResult = {
   hideBreakdown: false,
   vehicleTotal: 0,
   promoDiscount: 0,
-  promoBlockedReason: null,
   discountedVehicleTotal: 0,
   pickupDelivery: { fee: 0, blocked: false, tiered: false },
   returnDelivery: { fee: 0, blocked: false, tiered: false },
@@ -502,7 +492,6 @@ export const QUOTE_INPUT_DEFAULTS = {
   extras: [],
   selectedExtras: {},
   promo: null,
-  installmentPlanSelected: false,
   pickupDelivery: { mode: 'none' },
   returnDelivery: { mode: 'none' },
   addUnlimitedMileage: false,
@@ -555,11 +544,7 @@ export function computeQuote(input: QuoteInput): QuoteResult {
   const vehicleTotal = priced.rentalPrice;
 
   // ── 2. Promo (vehicle total only) ─────────────────────────────────────────
-  const { discount: rawPromoDiscount, blockedReason: promoBlockedReason } = computePromoDiscount(
-    input,
-    vehicleTotal,
-  );
-  const promoDiscount = toCents(rawPromoDiscount);
+  const promoDiscount = toCents(computePromoDiscount(input, vehicleTotal));
   const discountedVehicleTotal = toCents(vehicleTotal - promoDiscount);
 
   // ── 3. Delivery ───────────────────────────────────────────────────────────
@@ -622,7 +607,6 @@ export function computeQuote(input: QuoteInput): QuoteResult {
 
     vehicleTotal,
     promoDiscount,
-    promoBlockedReason,
     discountedVehicleTotal,
 
     pickupDelivery,

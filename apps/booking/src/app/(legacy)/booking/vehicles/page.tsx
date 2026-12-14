@@ -177,7 +177,7 @@ const BookingVehiclesContent = () => {
       // Hide vehicles whose LIVE rental (pending/active/upcoming) OVERLAPS the
       // requested window. A car booked for other dates stays bookable — this
       // mirrors the blocked_dates overlap check below and the checkout guard.
-      // NULL end_date (open-ended/PAYG) blocks from its start_date onward.
+      // NULL end_date (open-ended) blocks from its start_date onward.
       if (tenant?.id && pickupDate && returnDate) {
         const rentReqStart = pickupDate.split("T")[0];
         const rentReqEnd = returnDate.split("T")[0];

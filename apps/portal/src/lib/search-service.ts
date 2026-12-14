@@ -862,7 +862,7 @@ export const searchService = {
         }),
         extra('agreementTemplates', 'agreementTemplates', async () => {
           const { data } = await scoped(
-            supabase.from("agreement_templates").select("id, template_name, template_category, is_active").or(anyField(["template_name", "template_category"], terms))
+            supabase.from("agreement_templates").select("id, template_name, template_category, is_active").in("template_category", ["standard", "extension"]).or(anyField(["template_name", "template_category"], terms))
           ).limit(10);
           return (data || []).map((t: any) => ({
             id: t.id,

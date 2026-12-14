@@ -44,7 +44,7 @@ export const useVehicleBookedDates = (vehicleId: string | undefined, excludeRent
         .eq("tenant_id", tenant.id)
         .in("status", ["Pending", "Active", "Upcoming", "Confirmed", "Started"]);
       // NOTE: deliberately NO `.not("end_date","is",null)`. Open-ended rentals
-      // (PAYG / rolling monthly) have a NULL end_date, and filtering them out
+      // (rolling monthly, or no return date agreed) have a NULL end_date, and filtering them out
       // here made an occupied vehicle render as completely free on every date —
       // the operator-reported bug. The booking app already handles these via
       // resolveEndDate(); this hook now matches it.
@@ -88,15 +88,15 @@ export const useVehicleBookedDates = (vehicleId: string | undefined, excludeRent
     return "upcoming"; // Confirmed, Upcoming
   };
 
-  // PAYG rentals have NULL end_date. Cap the rendered range at start + 365
+  // Open-ended rentals have NULL end_date. Cap the rendered range at start + 365
   // days so the calendar shows the vehicle as booked far enough out to be
   // unmistakable, without trying to paint every date until the year 9999.
-  const PAYG_HORIZON_DAYS = 365;
+  const OPEN_ENDED_HORIZON_DAYS = 365;
 
   /**
    * The date a rental stops occupying the vehicle, and whether that end is real
    * or synthetic. Two cases produce a synthetic (open-ended) end:
-   *   1. end_date IS NULL — a PAYG / rolling rental with no scheduled return.
+   *   1. end_date IS NULL — a rolling rental with no scheduled return.
    *   2. an Active rental whose end_date is already in the past — the car is
    *      physically still out (a paused auto-extend, or simply not closed yet).
    * Both must keep painting the calendar forward, or the operator sees a car as
@@ -113,14 +113,14 @@ export const useVehicleBookedDates = (vehicleId: string | undefined, excludeRent
       t.setHours(0, 0, 0, 0);
       if (getOccupancyType(rental.status) === "active" && end < t) {
         const horizon = new Date(t);
-        horizon.setDate(horizon.getDate() + PAYG_HORIZON_DAYS);
+        horizon.setDate(horizon.getDate() + OPEN_ENDED_HORIZON_DAYS);
         return { end: horizon, isOpenEnded: true };
       }
       return { end, isOpenEnded: false };
     }
     const [sy, sm, sd] = rental.start_date.split("-").map(Number);
     const horizon = new Date(sy, sm - 1, sd);
-    horizon.setDate(horizon.getDate() + PAYG_HORIZON_DAYS);
+    horizon.setDate(horizon.getDate() + OPEN_ENDED_HORIZON_DAYS);
     return { end: horizon, isOpenEnded: true };
   };
 

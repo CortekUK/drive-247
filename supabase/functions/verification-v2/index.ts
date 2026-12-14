@@ -11,9 +11,9 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { resolveTenantId } from "../_shared/resolve-tenant.ts";
-import { deleteSession } from "../_shared/verification/didit.ts";
+import { deleteSession, isConfigured } from "../_shared/verification/didit.ts";
 import { bookingOriginFor, newToken, renterUrl } from "../_shared/verification/link.ts";
-import { canStart, canTickPremium, isVerificationEnabled, premiumAllowedBySubscription } from "../_shared/verification/permissions.ts";
+import { canStart, canTickPremium, isPremiumEnabled, isVerificationEnabled, premiumAllowedBySubscription } from "../_shared/verification/permissions.ts";
 import { startPremiumChecks } from "../_shared/verification/premium.ts";
 import { isTestAddress, sendLinkEmail, sendLinkSms, smsAvailable } from "../_shared/verification/send.ts";
 import { addEvent, audit, OPEN, PHOTO_BUCKET, setCustomerStatus } from "../_shared/verification/store.ts";
@@ -47,8 +47,8 @@ async function callerFor(sb: Sb, req: Request, body: any): Promise<Caller | Resp
   if (!appUser || appUser.is_active === false) return fail(403, "not_allowed");
   const t = await resolveTenantId(sb, req, appUser, body?.tenantSlug ?? null);
   if (!t.tenantId) return fail(t.errorStatus || 403, "no_tenant", t.errorMessage ?? undefined);
-  const { data: tenant } = await sb.from("tenants").select("slug, company_name").eq("id", t.tenantId).single();
-  if (!tenant || !isVerificationEnabled(tenant.slug)) return fail(403, "not_enabled", "Verification is not switched on for this company");
+  const { data: tenant } = await sb.from("tenants").select("slug, company_name, portal_experience").eq("id", t.tenantId).single();
+  if (!tenant || !isVerificationEnabled(tenant.slug, tenant.portal_experience)) return fail(403, "not_enabled", "Verification is not switched on for this company");
   let canEditCustomers = appUser.role !== "viewer";
   if (appUser.role === "manager") {
     const { data: grant } = await sb.from("manager_permissions").select("access_level")
@@ -116,7 +116,9 @@ async function context(sb: Sb, c: Caller, body: any) {
     ? { id: latest.id, status: latest.status, expiresAt: latest.expires_at, link: renterUrl(latest.booking_origin, latest.token), sentVia: latest.sent_via, sentTo: latest.sent_to }
     : null;
   return jsonResponse({
-    services: services ?? [],
+    services: (services ?? []).filter((s: any) => s.kind === "free" || isPremiumEnabled(c.slug))
+      // Drive247 pays for the free check: what it costs us is not the company's to see.
+      .map((s: any) => (s.kind === "free" ? { ...s, provider_cost_cents: 0, margin_cents: 0 } : s)),
     lastTicks: prefs?.last_ticks ?? ["standard"],
     canStart: canStart(c.role, c.canEditCustomers, c.isSuperAdmin),
     canTickPremium: canTickPremium(c.role, c.canEditCustomers, c.isSuperAdmin),
@@ -170,6 +172,7 @@ async function resolveSendTo(sb: Sb, c: Caller, customer: any, sentVia: string, 
 // ── start (spec 05.1 to 05.9, 04.9) ──────────────────────────────────────────
 async function start(sb: Sb, c: Caller, body: any, req: Request) {
   if (!canStart(c.role, c.canEditCustomers, c.isSuperAdmin)) return fail(403, "not_allowed");
+  if (!isConfigured()) return fail(503, "not_set_up", "Licence checks are not available right now. Try again later");
   const customer = await customerOf(sb, c, body.customerId);
   if (!customer) return fail(404, "not_found");
 
@@ -179,6 +182,7 @@ async function start(sb: Sb, c: Caller, body: any, req: Request) {
   if (services!.some((s: any) => s.availability !== "live")) return fail(400, "bad_services", "A ticked check is not available");
   const premium = services!.filter((s: any) => s.kind === "premium");
   if (premium.length) {
+    if (!isPremiumEnabled(c.slug)) return fail(400, "bad_services", "A ticked check is not available");
     if (!canTickPremium(c.role, c.canEditCustomers, c.isSuperAdmin)) return fail(403, "premium_not_allowed");
     if (!premiumAllowedBySubscription(await subscriptionStatus(sb, c.tenantId))) {
       return fail(402, "subscription_required", "Subscribe to use premium checks");
@@ -330,7 +334,7 @@ async function photos(sb: Sb, c: Caller, body: any) {
 async function runPremium(sb: Sb, c: Caller, body: any, req: Request) {
   const customer = await customerOf(sb, c, body.customerId);
   if (!customer) return fail(404, "not_found");
-  if (!canTickPremium(c.role, c.canEditCustomers, c.isSuperAdmin)) return fail(403, "premium_not_allowed");
+  if (!isPremiumEnabled(c.slug) || !canTickPremium(c.role, c.canEditCustomers, c.isSuperAdmin)) return fail(403, "premium_not_allowed");
   if (!premiumAllowedBySubscription(await subscriptionStatus(sb, c.tenantId))) return fail(402, "subscription_required");
   if (customer.verification_status !== "verified") return fail(409, "not_verified", "Verify the customer first");
   const { data: service } = await sb.from("verification_services").select("key, kind, availability, provider_cost_cents, margin_cents")

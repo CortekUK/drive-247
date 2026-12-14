@@ -284,7 +284,7 @@ async function processOne(
         // returns null once the rental is finalised (closed/cancelled/completed)
         // so no new lines get appended — but a payment arriving after the rental
         // closes is the normal case, not an edge case: final settlement, a late
-        // installment, a deposit shortfall. Without the fallback every one of
+        // charge, a deposit shortfall. Without the fallback every one of
         // those failed with "No open invoice", retried on the transient
         // schedule, and dead-lettered — leaving Xero showing an unpaid invoice
         // for a rental the customer had in fact paid in full.
