@@ -19,7 +19,7 @@ Every problem with its before and after pictures: open `report/index.html`.
 - **Why by hand:** PRD story 1, a real phone.
 - **Do:** open Messages. From your phone app, text Northwind.
 - **You should see:** the text under Hamza App Test within seconds, green, with no refresh.
-- **Seen:** 15 Dec, imitated text to a test customer: yes. ![Green SMS](report/img/after-sms-bubble.jpg)
+- **Seen:** 15 Dec 12:33 AM, a real text "Hello" from the phone app was saved in the chat. ![Green SMS](report/img/after-sms-bubble.jpg)
 - [ ] Checked
 
 ### 2. An unknown number is linked, then texts again
@@ -40,14 +40,14 @@ Every problem with its before and after pictures: open `report/index.html`.
 - **Why by hand:** PRD story 5. No eval sends a real text.
 - **Do:** open Hamza App Test, choose SMS, send "test".
 - **You should see:** it arrives on the phone app from +1 512 543 9684.
-- **Seen:** two texts on 14 Dec show delivered by Telnyx. Not repeated since the server update of that evening.
+- **Seen:** 15 Dec 12:34 AM, a real text from the portal shows delivered by Telnyx, after the server update.
 - [ ] Checked
 
 ### 5. A text that cannot be sent says why
-- **Why by hand:** spec 04.2, a screen. **Needs the 15 Dec fixes on ray2.**
+- **Why by hand:** spec 04.2, a screen.
 - **Do:** give a test customer the phone +1 555 555 0161 and send them an SMS.
 - **You should see:** "The text could not be sent." and the reason. No mention of Twilio. Your words still in the box.
-- **Seen:** before the fix: ![Blames Twilio](report/img/before-failure-notice.jpg) The words were kept.
+- **Seen:** before the fix: ![Blames Twilio](report/img/before-failure-notice.jpg) After, on ray2, 15 Dec: "The text could not be sent. Invalid destination number", words kept. ![Real reason](report/img/after-failure-notice.jpg)
 - [ ] Checked
 
 ### 6. The email as received
@@ -86,10 +86,10 @@ Every problem with its before and after pictures: open `report/index.html`.
 - [ ] Checked
 
 ### 11. The reply box after a call
-- **Why by hand:** spec 04.1, a screen. **Needs the 15 Dec fixes on ray2.**
+- **Why by hand:** spec 04.1, a screen.
 - **Do:** right after item 9, reload Messages and open the same chat.
 - **You should see:** SMS already selected under the message box.
-- **Seen:** before the fix, nothing was selected: ![No channel](report/img/before-no-channel.jpg)
+- **Seen:** before the fix, nothing was selected: ![No channel](report/img/before-no-channel.jpg) After, on ray2, 15 Dec, with an imitated call: SMS selected. ![SMS selected](report/img/after-reply-box.jpg)
 - [ ] Checked
 
 ### 12. Call forwarding

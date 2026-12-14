@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 const at = (p) => new URL(p, import.meta.url);
 const pic = (f, alt) => `<img src="data:image/jpeg;base64,${readFileSync(at(`img/${f}`)).toString("base64")}" alt="${alt}">`;
-const LIVE = "Fixed, on ray2", NEXT = "Fixed, not on ray2 yet", DB = "Fixed, on staging";
+const LIVE = "Fixed, on ray2", DB = "Fixed, on staging";
 // [area, title, before text, before pic, after text, after pic, status]
 const R = [
   ["SMS", "Texts disappeared after a number was linked", "The linked number's next text went into a hidden thread. Test result: “HIDDEN unknown thread”.", , "It lands in the customer's chat. Here “Hello…” came before linking and “Friday 10am…” after.", "after-linked-and-pictures.jpg", LIVE],
@@ -17,9 +17,9 @@ const R = [
   ["Calls", "The website did not ring", "A customer's call never reached the portal.", , "It rings. Confirmed with real calls on 14 December.", , LIVE],
   ["Calls", "Calling out rang our own staff", "The call went to Northwind's browsers, not to the customer. Once the customer was dialled, the portal said “Connected” while their phone was still ringing.", , "The customer's phone rings, and the portal says “Ringing” until they answer.", "after-ringing.jpg", LIVE],
   ["Calls", "Calls had the wrong label", "These three were calls from the customer.", "before-call-labels.jpg", "Incoming and outgoing are right.", "after-call-labels.jpg", LIVE],
-  ["Reply box", "After a call, the reply went to the wrong place", "No channel was selected, and the reply was quietly sent in-app. A customer on the phone never saw it.", "before-no-channel.jpg", "The box starts on SMS. Proved by eval 04.1; picture to follow once it is on ray2.", , NEXT],
-  ["Reply box", "A failed text blamed Twilio", "The wrong company, and no reason.", "before-failure-notice.jpg", "It gives the real reason, and keeps what was typed. Picture to follow.", , NEXT],
-  ["Old portal", "The chat's SMS button still had the Twilio logo", "Same red logo, on the old portal's message box.", , "Green phone icon, as everywhere else.", , NEXT],
+  ["Reply box", "After a call, the reply went to the wrong place", "No channel was selected, and the reply was quietly sent in-app. A customer on the phone never saw it.", "before-no-channel.jpg", "The box starts on SMS.", "after-reply-box.jpg", LIVE],
+  ["Reply box", "A failed text blamed Twilio", "The wrong company, and no reason.", "before-failure-notice.jpg", "It gives the real reason, and keeps what was typed.", "after-failure-notice.jpg", LIVE],
+  ["Old portal", "The chat's SMS button still had the Twilio logo", "Same red logo, on the old portal's message box.", , "Green phone icon, as everywhere else. Not seen on screen: Northwind uses the new portal.", , LIVE],
 ];
 const side = (k, text, img, title) => `<div class="side"><p class="k ${k}">${k}</p><p>${text}</p>${img ? pic(img, `${k}: ${title}`) : ""}</div>`;
 const html = `<title>Messages QA Report</title>
@@ -40,8 +40,8 @@ img{display:block;max-width:100%;max-height:460px;border:1px solid var(--line);b
 </style>
 <main><h1>Messages: what was wrong, and what is fixed</h1>
 <p>In-app messages, SMS, email and calls on the Northwind test company. Tested 12 to 15 December 2026 by Hamza with Claude.</p>
-<p>${R.length} problems found and fixed. ${R.filter((r) => r[6] === NEXT).length} of them were found on 15 December and still have to go to ray2. All 25 rules pass their automatic check on staging. “Before” pictures were taken when each problem was found; some have none, mostly because the problem was on the server and nothing showed on screen.</p>
-${R.map(([area, t, b, bp, a, ap, st], i) => `<section class="item"><div class="top"><h2>${i + 1}. ${area}: ${t}</h2><span class="st${st === NEXT ? " next" : ""}">${st}</span></div><div class="two">${side("before", b, bp, t)}${side("after", a, ap, t)}</div></section>`).join("\n")}
+<p>${R.length} problems found and fixed. The fixes are on ray2 and staging’s server. All 25 rules pass their automatic check on staging. “Before” pictures were taken when each problem was found; some have none, mostly because the problem was on the server and nothing showed on screen.</p>
+${R.map(([area, t, b, bp, a, ap, st], i) => `<section class="item"><div class="top"><h2>${i + 1}. ${area}: ${t}</h2><span class="st">${st}</span></div><div class="two">${side("before", b, bp, t)}${side("after", a, ap, t)}</div></section>`).join("\n")}
 <h3>Not fixed, for Ghulam to decide</h3>
 <ul><li>A customer cannot answer an email into Messages. It was never built; the email says not to reply.</li>
 <li>Staff cannot read an unknown number's texts until they link it to a customer.</li></ul>
