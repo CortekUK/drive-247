@@ -5,6 +5,7 @@ import { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from './TenantContext';
 import { useAuthStore } from '@/stores/auth-store';
+import { sendFailureMessage } from '@/lib/function-error';
 
 export type MessageChannel = 'in_app' | 'sms' | 'email' | 'voice';
 
@@ -438,13 +439,7 @@ export function RealtimeChatProvider({ children }: { children: React.ReactNode }
 
           if (error) {
             console.error(`[RealtimeChat] ${channel} send error:`, error);
-            return {
-              ok: false,
-              error:
-                channel === 'sms'
-                  ? 'The message could not be sent by SMS. Check the number and your Twilio settings.'
-                  : 'The email could not be sent. Check your email settings and try again.',
-            };
+            return { ok: false, error: await sendFailureMessage(error, channel) };
           }
 
           // Manually emit the new message to listeners so the UI updates immediately

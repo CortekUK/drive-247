@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Loader2, ChevronDown, MessageCircle, Send, ArrowLeft, Mail, Phone as PhoneIcon, Check, X, Pencil } from 'lucide-react';
+import { Loader2, ChevronDown, MessageCircle, Send, ArrowLeft, Mail, Smartphone, Phone as PhoneIcon, Check, X, Pencil } from 'lucide-react';
 import { useChatMessages, type ChatMessage } from '@/hooks/use-chat-messages';
 import { ChatMessageBubble, DateSeparator } from './ChatMessageBubble';
 import { CustomerChatInput } from './CustomerChatInput';
@@ -15,20 +15,10 @@ import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { startingReplyChannel } from '@/lib/reply-channel';
 import { formatDistanceToNow } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
-
-/* ── Brand SVG Icons ─────────────────────────────────────── */
-
-function TwilioIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 30 30" className={className} fill="currentColor">
-      <path d="M15 0C6.716 0 0 6.716 0 15c0 8.284 6.716 15 15 15 8.284 0 15-6.716 15-15 0-8.284-6.716-15-15-15zm0 26.25c-6.213 0-11.25-5.037-11.25-11.25S8.787 3.75 15 3.75 26.25 8.787 26.25 15 21.213 26.25 15 26.25zm6.036-14.786a2.536 2.536 0 1 1-5.072 0 2.536 2.536 0 0 1 5.072 0zm0 7.072a2.536 2.536 0 1 1-5.072 0 2.536 2.536 0 0 1 5.072 0zm-7.072 0a2.536 2.536 0 1 1-5.072 0 2.536 2.536 0 0 1 5.072 0zm0-7.072a2.536 2.536 0 1 1-5.072 0 2.536 2.536 0 0 1 5.072 0z" />
-    </svg>
-  );
-}
-
 
 /* ── Channel Configuration ───────────────────────────────── */
 
@@ -59,13 +49,13 @@ const CHANNELS: ChannelConfig[] = [
   {
     key: 'sms',
     label: 'SMS',
-    icon: <TwilioIcon className="h-4 w-4" />,
-    color: 'text-[#F22F46]',
-    bgActive: 'bg-[#F22F46]/10 border-[#F22F46]/30',
-    bgHover: 'hover:bg-[#F22F46]/5',
-    ringColor: 'ring-[#F22F46]/20',
-    sendBg: 'bg-[#F22F46]',
-    sendHover: 'hover:bg-[#d91a32]',
+    icon: <Smartphone className="h-4 w-4" />,
+    color: 'text-emerald-600',
+    bgActive: 'bg-emerald-500/10 border-emerald-500/30',
+    bgHover: 'hover:bg-emerald-500/5',
+    ringColor: 'ring-emerald-500/20',
+    sendBg: 'bg-emerald-600',
+    sendHover: 'hover:bg-emerald-700',
   },
   {
     key: 'email',
@@ -129,6 +119,7 @@ export function ChatWindow({
   lastChannel = 'in_app',
   smsEnabled = false,
 }: ChatWindowProps) {
+  const replyChannel = startingReplyChannel(lastChannel, smsEnabled && !!customerPhone);
   const { messages, isLoading, loadMore, hasMore, isLoadingMore } = useChatMessages(channelId, customerId);
   const { onTyping, onPresenceUpdate } = useSocket();
   const { appUser } = useAuthStore();
@@ -139,7 +130,7 @@ export function ChatWindow({
   const [isCustomerOnline, setIsCustomerOnline] = useState(false);
   const [customerLastSeen, setCustomerLastSeen] = useState<string | null>(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
-  const [activeChannel, setActiveChannel] = useState<MessageChannel | 'call'>(lastChannel);
+  const [activeChannel, setActiveChannel] = useState<MessageChannel | 'call'>(replyChannel);
   const voiceCall = useSharedVoiceCall();
 
   // Phone number management for SMS
@@ -156,7 +147,7 @@ export function ChatWindow({
 
   useEffect(() => { if (!savedPhone) setPhone(customerPhone || ''); }, [customerPhone]);
   useEffect(() => { if (!savedEmail) setEmail(customerEmail || ''); }, [customerEmail]);
-  useEffect(() => { setActiveChannel(lastChannel); }, [lastChannel]);
+  useEffect(() => { setActiveChannel(replyChannel); }, [replyChannel]);
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {

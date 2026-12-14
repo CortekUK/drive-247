@@ -59,6 +59,7 @@ import { useChatMessages, type ChatMessage } from "@/hooks/use-chat-messages";
 import { useSocket, type MessageChannel } from "@/contexts/RealtimeChatContext";
 import { useSharedVoiceCall } from "@/hooks/use-shared-voice-call";
 import { useTwilioVoice } from "@/hooks/use-twilio-voice";
+import { startingReplyChannel } from "@/lib/reply-channel";
 import { useV2 } from "@/lib/v2-context";
 import type { BookingReference } from "@/components/chat/BookingPicker";
 import { TimelineItem } from "@/components/messages-v2/timeline-item";
@@ -325,8 +326,8 @@ function RailConversation({ customer }: { customer: RailCustomer }) {
     seeded.current = true;
     const start = contactOverride.channel || convo?.lastChannel;
     // Calling is the header's button here, not a composer channel.
-    if (start && start !== "call" && start !== "voice") setMode(start);
-  }, [convoLoading, convo?.lastChannel, contactOverride.channel]);
+    if (start && start !== "call") setMode(startingReplyChannel(start, !!phone));
+  }, [convoLoading, convo?.lastChannel, contactOverride.channel, phone]);
   useEffect(() => {
     const c = contactOverride.channel;
     if (c && c !== "call") setMode(c);

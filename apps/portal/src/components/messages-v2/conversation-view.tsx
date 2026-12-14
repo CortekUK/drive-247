@@ -56,6 +56,8 @@ import { mockMessages } from "@/components/messages-v2/mock-conversation";
 import { readMessagesScenario, subscribeDevOverrides } from "@/lib/dev-overrides";
 import { useSharedVoiceCall } from "@/hooks/use-shared-voice-call";
 import { useTwilioVoice } from "@/hooks/use-twilio-voice";
+import { sendFailureMessage } from "@/lib/function-error";
+import { startingReplyChannel } from "@/lib/reply-channel";
 import { PhoneCallPreview } from "@/components/messages-v2/phone-call-preview";
 import { CallRecordCard, useCallRecords } from "@/components/messages-v2/call-record";
 import { useV2 } from "@/lib/v2-context";
@@ -270,7 +272,7 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
   const { sendMessage, markRead, joinRoom, onNewMessage } = useSocket();
   const { toast } = useToast();
 
-  const [mode, setMode] = useState<Mode>(contactOverride.channel || channel.last_channel || "in_app");
+  const [mode, setMode] = useState<Mode>(contactOverride.channel || startingReplyChannel(channel.last_channel, !!phone));
   /* A "usual channel" chosen for this chat in the right rail's edit dialog
      switches the composer to it straight away. */
   useEffect(() => {
@@ -456,15 +458,14 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
             metadata: Object.keys(metadata).length ? metadata : undefined,
           },
         });
-        if (error || data?.success === false) throw new Error(data?.error || error?.message);
+        if (error || data?.success === false) {
+          throw new Error(await sendFailureMessage(error ?? new Error(data?.error), mode as "sms" | "email"));
+        }
         if (mode === "email") toast({ title: "Email sent", description: `Sent to ${overrideTo}.` });
       } catch (e) {
         setBody(held.body); setSubject(held.subject);
         setBooking(held.booking); setFiles(held.files);
-        setSendError(
-          `The ${mode === "sms" ? "text" : "email"} to ${overrideTo} could not be sent.` +
-            (e instanceof Error && e.message ? ` ${e.message}` : ""),
-        );
+        setSendError(e instanceof Error && e.message ? e.message : "The message could not be sent. Try again.");
       } finally {
         setSending(false);
       }

@@ -32,6 +32,7 @@ feature's folder.
 | 022 | Vehicles | Planned | How a company adds, prices, lists, changes, retires and removes its cars, and how cars tie into bookings. |
 | 023 | Texts and calls through Telnyx | Planned | Every company texts and calls through its own Telnyx account. A company still on Twilio keeps it until it connects Telnyx; new connections are Telnyx only. |
 | 024 | Customers | Being built | Staff keep a record of every renter, and each renter has an account to see rentals, pay, sign and manage their details; a full QA pass and its fixes. |
+| 028 | Messages: in-app, SMS, email and calls | Being built | Staff talk to each customer in one place by in-app message, text, email or call, and nothing a customer sends is lost; a QA pass and its fixes. |
 
 ## feat-001 · Account creation and the account
 
@@ -1255,3 +1256,52 @@ Every booking, payment and agreement hangs off a customer. On 10 December 2026 t
 - The QA report for feat-024 is ticked on ray2.
 - A request with no login to the customers, rentals or payments tables, or to the agreement view, returns nothing.
 - Each booking has one captured payment in Stripe.
+
+## feat-028 · Messages: in-app, SMS, email and calls
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-028-messages`
+
+### In one line
+Staff talk to each customer in one place, by in-app message, text, email or phone call, and nothing a customer sends is lost. This is a QA pass on what already exists, with the fixes it found.
+
+### Why we have it
+On 12 December 2026 Ghulam asked us to make sure texts, calls and call forwarding really work for a customer in the US, and that all four ways of talking work in both directions. Testing found texts that disappeared, calls that rang the wrong people, and staff who should only look being able to send. This section says how Messages should behave, so each fix can be proved. Connecting Telnyx itself is feat-023.
+
+### Who it is for
+- **A company's staff**, who answer customers in the portal.
+- **A renter**, who texts, calls, or writes from their account on the company's website.
+- **Someone new**, who texts the company before they are a customer.
+
+### What happens
+1. **A renter texts the company.** It appears in that renter's chat within seconds, in green with a phone icon, without refreshing the page.
+2. **Someone unknown texts.** Their number appears by itself at the top of Messages under Unknown numbers. Staff press Link and choose the customer. The texts move into that customer's chat, and every later text from that number goes there too.
+3. **Staff text a renter on a different number, just once.** When the renter answers from that number, the answer lands in the same chat.
+4. **A renter texts a picture.** The picture is kept privately and staff can open it. If it cannot be loaded, the chat says so and asks staff to have it sent again.
+5. **Staff send a text.** The chat shows when it fails. If it is refused straight away, a notice says why, and what they typed is still in the box.
+6. **Staff send an email.** It comes from the company's name, and symbols such as < or & arrive as typed.
+7. **Staff and a renter write in-app.** Each sees the other's messages in their own chat. A renter cannot write in anyone else's chat.
+8. **Someone who may only look opens Messages.** They can read everything. In place of the message box it says "View only", and sending is refused by any other way in.
+9. **A renter calls.** The portal rings for staff who are signed in. The chat then shows "Incoming call" with its length.
+10. **Staff call a renter.** The renter's phone rings and shows the company's number. The portal says "Ringing" until the renter picks up. The chat then shows "Outgoing call".
+11. **Staff reply after a phone call.** The reply box starts on SMS, because the renter is on their phone.
+12. **Call forwarding is on.** A call to the company also rings the forwarding phone.
+
+### The rules
+- A text is never dropped. It is in a customer's chat or under Unknown numbers.
+- The same text arriving twice is shown once.
+- "Delivered" and "Failed" are final. A late "sent" never changes them.
+- Ops, admins, head admins and managers with edit access to Messages can send. Viewers, and managers with view access or none, cannot.
+- Staff of one company never see or write in another company's chats.
+- A texted picture is private to the company. A visitor, or staff of another company, cannot open it.
+- The reply box starts on the way the last message came. After a call it starts on SMS if the renter has a phone number.
+
+### What it does not do
+- A renter cannot answer an email into Messages. The email asks them not to reply. Ghulam has not decided whether to build this.
+- Staff cannot read an unknown number's texts until they link it. They see the number and how many there are. Not decided.
+- It does not register a company's texts with US phone companies (10DLC). Until that is done, US phone companies may block texts.
+- Bulk messages, AI suggestions and call transcripts are checked separately.
+
+### How we know it is working
+- `npm run eval -- feat-028` proves the rules above on staging.
+- The QA report for feat-028 is ticked on ray2.
+- A text from a linked number appears in its customer's chat.
