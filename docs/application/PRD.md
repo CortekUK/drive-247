@@ -1372,6 +1372,10 @@ On 12 December 2026 Ghulam asked us to make sure texts, calls and call forwardin
 10. **Staff call a renter.** The renter's phone rings and shows the company's number. The portal says "Ringing" until the renter picks up. The chat then shows "Outgoing call".
 11. **Staff reply after a phone call.** The reply box starts on SMS, because the renter is on their phone.
 12. **Call forwarding is on.** A call to the company also rings the forwarding phone.
+13. **A renter answers an email.** They press Reply in their inbox. The answer appears in their chat in Messages with its subject, without the old email underneath. If someone else answers from another address, the chat says who.
+14. **Staff look at an unknown number.** They click the number and read its texts and voicemails before deciding who it is. Only staff who may send can link it.
+15. **A call was recorded, or a renter left a voicemail.** The chat shows "Voicemail" or the call, with a player, a short summary, the things to do and the full transcript.
+16. **Staff send one message to many renters.** If some cannot get it, a notice names them and says why.
 
 ### The rules
 - A text is never dropped. It is in a customer's chat or under Unknown numbers.
@@ -1381,10 +1385,14 @@ On 12 December 2026 Ghulam asked us to make sure texts, calls and call forwardin
 - Staff of one company never see or write in another company's chats.
 - A texted picture is private to the company. A visitor, or staff of another company, cannot open it.
 - The reply box starts on the way the last message came. After a call it starts on SMS if the renter has a phone number.
+- An email answer only reaches the chat it was sent from; an address that was not made by us is ignored.
+- Reply suggestions are only for staff who may send.
+- A renter's chat counts and shows only in-app messages; texts and emails reach their phone and inbox.
 
 ### What it does not do
-- A renter cannot answer an email into Messages. The email asks them not to reply. Ghulam has not decided whether to build this.
-- Staff cannot read an unknown number's texts until they link it. They see the number and how many there are. Not decided.
+- Email answers only start once the company's email service is set to receive them (a one-time setting for Ghulam). Until then emails still ask the renter not to reply.
+- It does not alert staff on their desktop when a new message arrives.
+- It does not keep its own list of renters who texted STOP; the phone company refuses those texts.
 - It does not register a company's texts with US phone companies (10DLC). Until that is done, US phone companies may block texts.
 - Bulk messages, AI suggestions and call transcripts are checked separately.
 

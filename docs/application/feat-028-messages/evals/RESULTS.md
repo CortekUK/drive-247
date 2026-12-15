@@ -1,8 +1,8 @@
 # Eval results · feat-028-messages
 
-**PASS** · 25/25 statements proved · 40 checks · 2026-12-14 20:20 UTC
+**PASS** · 32/32 statements proved · 53 checks · 2026-12-15 13:10 UTC
 
-Run on staging by `npm run eval -- feat-028`, at commit `da5ed5a45` on `hamza/feat-023/messaging-tests` (with uncommitted changes).
+Run on staging by `npm run eval -- feat-028`, at commit `76b202d4e` on `hamza/feat-023/messaging-tests` (with uncommitted changes).
 This file is written by the command. Do not edit it by hand.
 
 | Statement | Result | Checks | Eval |
@@ -32,3 +32,10 @@ This file is written by the command. Do not edit it by hand.
 | 04.4 | pass | 1 | `04-messages-screen.test.ts` |
 | 04.5 | pass | 1 | `04-messages-screen.test.ts` |
 | 04.6 | pass | 1 | `04-messages-screen.test.ts` |
+| 05.1 | pass | 2 | `05-replies.test.ts` |
+| 05.2 | pass | 1 | `05-replies.test.ts` |
+| 05.3 | pass | 6 | `05-replies.test.ts` |
+| 05.5 | pass | 1 | `05-replies.mjs` |
+| 05.6 | pass | 1 | `05-replies.mjs` |
+| 05.9 | pass | 1 | `05-replies.mjs` |
+| 05.10 | pass | 1 | `05-replies.mjs` |

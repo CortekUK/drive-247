@@ -1,13 +1,13 @@
 # QA report · feat-028 · Messages: in-app, SMS, email and calls
 
-**Checked by:** Hamza · **Status:** 0 of 15 ticked · **Evals:** 25/25 proved (`evals/RESULTS.md`)
+**Checked by:** Hamza · **Status:** 0 of 20 ticked · **Evals:** 32/32 proved (`evals/RESULTS.md`)
 
 Every problem with its before and after pictures: open `report/index.html`.
 "Seen" is what happened when Claude ran the item. **A box is ticked only when Hamza confirms it in his own words.**
 
 | Part | Where | Ticked |
 |---|---|---|
-| 1. Full check | https://northwind.portal.ray2.drive-247.com/messages | 0 of 12 |
+| 1. Full check | https://northwind.portal.ray2.drive-247.com/messages | 0 of 17 |
 | 2. Staging look | https://northwind.portal.staging.drive-247.com/messages | 0 of 2 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -99,6 +99,46 @@ Every problem with its before and after pictures: open `report/index.html`.
 - **Seen:** 14 Dec 7:59 PM: a Pakistani SIM called, the app rang and connected for 5 seconds. No portal was signed in, so both ringing together was not seen. Forwarding is off again.
 - [ ] Checked
 
+### 16. A customer answers an email (once replies are set up)
+
+- **Why by hand:** spec 05.1, a real inbox. Needs Ghulam's Resend receiving domain and secrets first.
+- **Do:** 1. On ray2 Messages, send an email to a test customer with address hamza.shafique12123+<n>@gmail.com. 2. In Gmail, press Reply, write "Yes, 10am works" and send.
+- **You should see:** the email's footer says "You can reply to this email." Within a minute the chat shows an Email card "From <customer>", subject "Re: …", text "Yes, 10am works", without the old email under it.
+- **How to be sure:** reply a second time from a different address: the card says "From <that address>".
+- [ ] Checked
+
+### 17. Reading an unknown number
+
+- **Why by hand:** spec 05.6, a screen.
+- **Do:** 1. Text the Northwind number from a phone not saved as a customer. 2. On ray2 Messages, click that number's row under Unknown numbers (not the Link button).
+- **You should see:** a window with the texts, newest last, any voicemail with a player, and "Link to a customer".
+- **How to be sure:** log in as a viewer: the window opens but there is no Link button.
+- [ ] Checked
+
+### 18. A recorded call and a voicemail
+
+- **Why by hand:** spec 05.7 and 05.8, real audio.
+- **Do:** 1. Turn on call recording for northwind on staging. 2. Call the Northwind number from your phone, talk for 20 seconds. 3. Call again and leave a voicemail.
+- **You should see:** the call has a player, a summary and "Show transcript" with what was said. The voicemail says "Voicemail" (not "Outgoing call") and plays.
+- **How to be sure:** play both; the words match the transcript.
+- [ ] Checked
+
+### 19. The renter's unread badge
+
+- **Why by hand:** spec 05.11, the booking site.
+- **Do:** 1. Log in as a renter on northwind.ray2.drive-247.com. 2. From the portal, send that customer an SMS, then an in-app message.
+- **You should see:** the renter's chat badge goes up by 1 (the in-app one), and the SMS never appears in the chat.
+- **How to be sure:** open the chat: the badge clears.
+- [ ] Checked
+
+### 20. A bulk send where some fail
+
+- **Why by hand:** spec 05.12, a notice on screen.
+- **Do:** write a message, choose SMS, press Bulk, tick a customer with a phone and one without, Send.
+- **You should see:** "Partly sent · 1 sent, 1 could not be sent. Not sent to: <name> (Customer has no phone number on file)."
+- **How to be sure:** try ticking another row while it sends: nothing changes.
+- [ ] Checked
+
 ## Part 2 · Staging look
 
 ### 13. Messages loads, with a text in green
@@ -121,14 +161,17 @@ Every problem with its before and after pictures: open `report/index.html`.
 ## What the evals are weak on
 - Telnyx is imitated. No eval sends a real text, email or call (items 1–6, 9, 10).
 - 04.3–04.6 read the code, not the screen (items 1, 2, 8, 10).
+- Email replies were proved by replaying them into the function on a laptop against staging (12/12), not through Resend (item 16).
 - `npm run eval -- feat-023` gives 34/35. 04.6 fails because it compares with a branch point from before the Telnyx merge; it failed the same way before this work.
 
 ## For the relay
 - **Migration:** `20261212170000_chat_send_rights.sql` (on staging since 14 Dec).
-- **Functions, one at a time:** `telnyx-messaging-webhook`, `send-sms-message`, `send-conversation-message-v2`, `send-email-message`, `manage-telnyx-voice`, `telnyx-voice` (all on staging).
+- **Functions, one at a time:** `telnyx-messaging-webhook`, `send-sms-message`, `send-conversation-message-v2`, `send-email-message`, `manage-telnyx-voice`, `telnyx-voice`, `messages-inbound-email` (new), `trax-reply-suggest`, `ai-suggest-next-action` (all on staging).
+- **Settings for email replies (Ghulam):** a Resend receiving domain pointing at `messages-inbound-email`, and secrets `MESSAGES_REPLY_DOMAIN` and `RESEND_INBOUND_WEBHOOK_SECRET` on staging and production. Without them emails keep the "do not reply" footer.
 - **Functions and screens must go out together:** the old screens cannot place calls with the new `telnyx-voice`.
 
 ## Not built, for Ghulam to decide
-- A customer answering an email into Messages.
-- Staff reading an unknown number's texts before linking it.
+- Built after Ghulam's yes (15 Dec): email replies and reading unknown numbers (items 16, 17).
+- A desktop alert when a new message arrives.
+- Texts to customers who answered STOP are refused by Telnyx, not by us.
 - A US mobile will need 10DLC registration before texts are reliable (Haris).

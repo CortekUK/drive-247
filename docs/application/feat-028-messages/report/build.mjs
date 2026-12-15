@@ -20,6 +20,14 @@ const R = [
   ["Reply box", "After a call, the reply went to the wrong place", "No channel was selected, and the reply was quietly sent in-app. A customer on the phone never saw it.", "before-no-channel.jpg", "The box starts on SMS.", "after-reply-box.jpg", LIVE],
   ["Reply box", "A failed text blamed Twilio", "The wrong company, and no reason.", "before-failure-notice.jpg", "It gives the real reason, and keeps what was typed.", "after-failure-notice.jpg", LIVE],
   ["Old portal", "The chat's SMS button still had the Twilio logo", "Same red logo, on the old portal's message box.", , "Green phone icon, as everywhere else. Not seen on screen: Northwind uses the new portal.", , LIVE],
+  ["Email", "Customers could not answer our emails (Ghulam: yes)", "Every email said “Please do not reply”, and an answer went nowhere.", , "Each email carries a reply address signed for its chat; the answer lands in the chat with its subject, quoted text cut off. Turned on once Ghulam sets up the Resend receiving domain and two secrets.", "after-voicemail-email.jpg", DB],
+  ["Unknown numbers", "Staff could not read an unknown number (Ghulam: yes)", "The row showed only a count and a Link button.", "before-unknown-at-bottom.jpg", "Click the row: the texts and voicemails open, with “Link to a customer”.", "after-unknown-read.jpg", LIVE],
+  ["Calls", "Recordings never played, and the transcript was a demo", "Every recording said “Recording unavailable”. The transcript card was made-up text, not the real one.", , "The real recording plays (a one-hour private link), with the summary, action items and transcript.", "after-call-transcript.jpg", LIVE],
+  ["Calls", "A voicemail said “Outgoing call”", "Voicemails looked like calls we made.", , "It says “Voicemail” and plays.", "after-voicemail-email.jpg", LIVE],
+  ["Safety", "Anyone could read a lead's AI suggestion", "With only the website's public key and no login, staging answered 200 with the lead's stage and draft.", , "No login: 401. Another company's staff: 404. Proved by eval 05.10.", , DB],
+  ["Safety", "Viewers got AI reply suggestions", "Someone who cannot send still got suggestions and used up AI calls.", , "Refused (403) and not asked for. Eval 05.9.", , DB],
+  ["Renter", "The renter's unread badge never cleared", "Texts and emails staff sent counted as unread in the renter's chat, where they never appear; they also flashed into the chat until a reload.", , "Only in-app messages count and appear.", , LIVE],
+  ["Bulk", "A partly failed bulk send did not say who", "Only “3 could not be sent”, and ticks made during the send were dropped.", , "It names who did not get it and why; the list is locked while it sends.", , LIVE],
 ];
 const side = (k, text, img, title) => `<div class="side"><p class="k ${k}">${k}</p><p>${text}</p>${img ? pic(img, `${k}: ${title}`) : ""}</div>`;
 const html = `<title>Messages QA Report</title>
