@@ -109,6 +109,9 @@ export function RealtimeChatProvider({ children }: { children: React.ReactNode }
 
   // Track active subscriptions
   const channelsRef = useRef<Map<string, RealtimeChannel>>(new Map());
+  // Rooms being joined right now. joinRoom awaits before it stores the channel, so a second
+  // call in that gap got Supabase's already-joined channel back and threw on .on('presence').
+  const joiningRef = useRef<Set<string>>(new Set());
   const tenantChannelRef = useRef<RealtimeChannel | null>(null);
 
   // Event listener refs
@@ -267,10 +270,12 @@ export function RealtimeChatProvider({ children }: { children: React.ReactNode }
       if (!tenant || !appUser) return;
 
       const channelKey = `chat:${customerId}`;
-      if (channelsRef.current.has(channelKey)) {
-        // Already subscribed
+      if (channelsRef.current.has(channelKey) || joiningRef.current.has(channelKey)) {
+        // Already subscribed, or being subscribed
         return;
       }
+      joiningRef.current.add(channelKey);
+      try {
 
       const channelId = await getOrCreateChannel(customerId);
       if (!channelId) return;
@@ -378,6 +383,9 @@ export function RealtimeChatProvider({ children }: { children: React.ReactNode }
       channelsRef.current.set(`${channelKey}:typing`, typingChannel);
 
       console.log(`[RealtimeChat] Joined room for customer ${customerId}`);
+      } finally {
+        joiningRef.current.delete(channelKey);
+      }
     },
     [tenant, appUser, getOrCreateChannel]
   );

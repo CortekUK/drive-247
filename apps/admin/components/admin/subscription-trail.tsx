@@ -47,7 +47,7 @@ export function InvoiceStatusBadge({ invoice }: { invoice: TrailInvoice }) {
       ? <Badge variant="destructive">Payment failed</Badge>
       : <Badge variant="warning">Not yet due</Badge>;
   }
-  if (invoice.status === 'uncollectible') return <Badge variant="destructive">Written off</Badge>;
+  if (invoice.status === 'uncollectible') return <Badge variant="destructive">Failed · still owed</Badge>;
   if (invoice.status === 'void') return <Badge variant="secondary">Voided</Badge>;
   if (invoice.status === 'draft') return <Badge variant="secondary">Draft</Badge>;
   return <Badge variant="secondary" className="capitalize">{invoice.status}</Badge>;
