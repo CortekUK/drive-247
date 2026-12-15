@@ -47,7 +47,9 @@ export function useCallMedia(meta: CallMeta) {
         audio = data?.signedUrl ?? null;
       }
       const actions = Array.isArray(log?.ai_action_items) ? (log!.ai_action_items as unknown[]).map(String) : [];
-      return { audio, hadRecording: !!url, transcript: log?.transcript ?? null, summary: log?.ai_summary ?? null, actions };
+      // _shared/call-transcript.ts stores this marker when speech-to-text fails.
+      const failed = (log?.transcript ?? "").trim() === "[Transcription failed]";
+      return { audio, hadRecording: !!url, transcriptFailed: failed, transcript: failed ? null : log?.transcript ?? null, summary: log?.ai_summary ?? null, actions };
     },
   });
 }
@@ -56,7 +58,7 @@ export function CallMedia({ meta }: { meta: CallMeta }) {
   const { data, isLoading } = useCallMedia(meta);
   const [open, setOpen] = useState(false);
   if (isLoading || !data) return null;
-  const { audio, hadRecording, transcript, summary, actions } = data;
+  const { audio, hadRecording, transcript, transcriptFailed, summary, actions } = data;
   if (!audio && !hadRecording && !transcript && !summary) return null;
   return (
     <div className="mx-auto mt-2 w-full max-w-[min(32rem,90%)] rounded-2xl bg-muted/60 px-4 py-3 text-[12px]">
@@ -75,6 +77,9 @@ export function CallMedia({ meta }: { meta: CallMeta }) {
         <ul className="mt-1.5 list-disc pl-6 text-foreground/80">
           {actions.map((a, i) => <li key={i}>{a}</li>)}
         </ul>
+      )}
+      {transcriptFailed && !transcript && (
+        <p className="mt-2 text-muted-foreground">No transcript: it could not be made for this call.</p>
       )}
       {transcript && (
         <>
