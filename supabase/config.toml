@@ -626,3 +626,6 @@ verify_jwt = false
 # feat-021: the emails' "Add card" button (a hashed token in the link).
 [functions.card-link]
 verify_jwt = false
+
+[functions.messages-inbound-email]
+verify_jwt = false

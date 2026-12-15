@@ -9,8 +9,8 @@
 //   ring-me         ring the caller's own browser phone (was twilio-voice-test-v2)
 //   ringing-caller  the real caller of the newest ringing call (browser phones
 //                   see the business number when "show business line" is on)
-//   log-outbound    record a call placed straight from the browser (only used
-//                   when TELNYX_OUTBOUND_ROUTE=direct; see get-status)
+//   log-outbound    record a call the staff member is about to place. telnyx-voice
+//                   dials out only for a call recorded here (see claimOutbound)
 //
 // What `setup` builds on the company's own Telnyx account (Telnyx bills them):
 //   outbound voice profile  → lets calls go out to US/CA/GB numbers
@@ -27,6 +27,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts';
 import {
+  allowBrowserRinging,
   createTelephonyCredential,
   deleteQuietly,
   ensureCredentialConnection,
@@ -43,7 +44,7 @@ import {
   TelnyxError,
 } from '../_shared/telnyx-client.ts';
 import { ensureWebhookToken, getTelnyxSecrets } from '../_shared/telnyx-secrets.ts';
-import { commsProvider } from '../_shared/telnyx-pure.ts';
+import { commsProvider, PENDING_CALL } from '../_shared/telnyx-pure.ts';
 
 const CALL_ROLES = ['head_admin', 'admin', 'manager', 'ops'];
 const STAFF_ACTIONS = new Set(['get-token', 'get-status', 'ring-me', 'ringing-caller', 'log-outbound']);
@@ -176,6 +177,12 @@ Deno.serve(async (req) => {
       case 'get-token': {
         if (!tenant.twilio_voice_enabled || !tenant.telnyx_credential_connection_id || !apiKey) {
           return errorResponse('Voice is not enabled for this tenant. Run setup first.', 400);
+        }
+        try {
+          await allowBrowserRinging(apiKey, tenant.telnyx_credential_connection_id);
+        } catch (e) {
+          // Calls out still work without it, so never refuse the login for this.
+          console.error('[manage-telnyx-voice] could not allow browser ringing:', e instanceof Error ? e.message : e);
         }
         let cred = await ensureCredential();
         let jwt: string;
@@ -404,8 +411,10 @@ Deno.serve(async (req) => {
 
       case 'log-outbound': {
         const to = normalizeE164(String(params.to || ''));
-        const callId = String(params.callId || '').slice(0, 120);
+        // pending: the call goes through the TeXML app, which puts its real id on this row.
+        const callId = params.pending === true ? `${PENDING_CALL}${crypto.randomUUID()}` : String(params.callId || '').slice(0, 120);
         if (!to || !callId) return errorResponse('to and callId are required');
+        if (!tenant.twilio_voice_enabled || !tenant.twilio_phone_number) return errorResponse('Calling is not on.', 400);
         const digits = to.replace('+', '');
         const { data: cust } = await supabase
           .from('customers')

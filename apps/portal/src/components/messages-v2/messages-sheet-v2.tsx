@@ -55,53 +55,22 @@ function relativeTime(iso: string | null | undefined): string | null {
   }
 }
 
-/* ── mock previews ───────────────────────────────────────────────────────────
-   northwind's conversations are synthetic and carry no messages, so every row
-   read "No messages yet" and the sheet could not be judged. A conversation with
-   no real last message borrows one of these, by position, so the list reads
-   like a working inbox. A REAL preview always wins: the moment a thread has
-   traffic, its own message and time replace the mock. Delete this block when
-   the canary has real conversations. Writes nothing. */
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-
-const MOCK_LINES: { preview: string; ago: number; unread: number }[] = [
-  { preview: "Running about 20 minutes late for pickup, is that okay?", ago: 12 * MINUTE, unread: 2 },
-  { preview: "Here's the fuel receipt from this morning.", ago: 48 * MINUTE, unread: 1 },
-  { preview: "Perfect, see you at 6pm for the return.", ago: 3 * HOUR, unread: 0 },
-  { preview: "Can I extend the rental until Sunday?", ago: DAY + 2 * HOUR, unread: 1 },
-  { preview: "Thanks, the deposit came through.", ago: DAY + 5 * HOUR, unread: 0 },
-  { preview: "Do you allow a second driver on the agreement?", ago: 3 * DAY, unread: 0 },
-  { preview: "Car's back in the lot, keys are in the lockbox.", ago: 6 * DAY, unread: 0 },
-  { preview: "Is the Tesla available next weekend?", ago: 11 * DAY, unread: 0 },
-  { preview: "Got the invoice, all looks good.", ago: 19 * DAY, unread: 0 },
-];
+const DAY = 24 * 60 * 60_000;
 
 interface Item {
   channel: ChatChannel;
-  preview: string;
+  /** Null until the conversation has its first message. */
+  preview: string | null;
   at: Date;
   unread: number;
 }
 
-function toItem(channel: ChatChannel, index: number, now: number): Item {
-  if (channel.last_message_preview) {
-    return {
-      channel,
-      preview: channel.last_message_preview,
-      at: new Date(channel.last_message_at ?? channel.created_at),
-      unread: channel.unread_count,
-    };
-  }
-  const line = MOCK_LINES[index % MOCK_LINES.length];
-  /* Rows past the pool step a further week back each lap, so nothing ties. */
-  const lap = Math.floor(index / MOCK_LINES.length);
+function toItem(channel: ChatChannel): Item {
   return {
     channel,
-    preview: line.preview,
-    at: new Date(now - line.ago - lap * 7 * DAY),
-    unread: line.unread,
+    preview: channel.last_message_preview || null,
+    at: new Date(channel.last_message_at ?? channel.created_at),
+    unread: channel.unread_count,
   };
 }
 
@@ -123,7 +92,8 @@ function bucketOf(d: Date): Bucket {
 function Row({ item, onOpen }: { item: Item; onOpen: () => void }) {
   const { channel, preview } = item;
   const unread = item.unread > 0;
-  const when = Number.isNaN(item.at.getTime()) ? null : relativeTime(item.at.toISOString());
+  /* A conversation nobody has written in has no time to show. */
+  const when = !preview || Number.isNaN(item.at.getTime()) ? null : relativeTime(item.at.toISOString());
 
   return (
     <Link
@@ -149,8 +119,8 @@ function Row({ item, onOpen }: { item: Item; onOpen: () => void }) {
           {when && <span className="shrink-0 text-[11px] text-muted-foreground/70">{when}</span>}
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-3">
-          <p className={`truncate text-[12px] ${unread ? "text-foreground/80" : "text-muted-foreground"}`}>
-            {preview}
+          <p className={`truncate text-[12px] ${unread ? "text-foreground/80" : "text-muted-foreground"} ${preview ? "" : "italic"}`}>
+            {preview ?? "No messages yet"}
           </p>
           {unread && (
             <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold leading-none text-primary-foreground">
@@ -173,11 +143,10 @@ function Panel({ onClose }: { onClose: () => void }) {
      keys its cache on the tenant. Nothing here queries Supabase directly. */
   const { channels = [], isLoading } = useChatChannels();
 
-  /* Newest first, by the time the row actually SHOWS — real or mock — so the
+  /* Newest first, by the time the row actually SHOWS, so the
      order and the day headings can never disagree. */
-  const now = Date.now();
   const items = channels
-    .map((c, i) => toItem(c, i, now))
+    .map(toItem)
     .sort((a, b) => (b.at.getTime() || 0) - (a.at.getTime() || 0));
   const unreadThreads = items.filter((i) => i.unread > 0).length;
 

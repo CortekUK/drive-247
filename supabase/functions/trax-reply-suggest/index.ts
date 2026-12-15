@@ -25,6 +25,7 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
+import { maySendMessages } from "../_shared/conversation-ownership.ts";
 import { chatCompletion, type ToolDefinition } from "../_shared/openai.ts";
 import { withPhoenix } from "../_shared/phoenix.ts";
 
@@ -91,10 +92,13 @@ Deno.serve(withPhoenix("trax-reply-suggest", async (req) => {
 
     const { data: appUser } = await db
       .from("app_users")
-      .select("tenant_id, is_super_admin, is_active, name")
+      .select("id, role, tenant_id, is_super_admin, is_active, name")
       .eq("auth_user_id", auth.user.id)
       .maybeSingle();
     if (!appUser || appUser.is_active === false) return errorResponse("Not allowed", 403);
+    // feat-028: suggestions are for people who may reply; a viewer gets none (and spends no AI).
+    const allowed = await maySendMessages(db, appUser);
+    if (!allowed.ok) return errorResponse(allowed.message, allowed.status);
 
     /* ── the conversation, scoped to the caller's tenant ───────────────── */
     let channelQuery = db

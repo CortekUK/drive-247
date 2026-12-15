@@ -45,6 +45,26 @@ export function numberFromSipUri(uri: string): string | null {
   return /^\+?\d{7,15}$/.test(digits) ? normalizeE164(digits) : null;
 }
 
+/** Marks a call_logs row for a call staff are placing, until Telnyx tells us its id. */
+export const PENDING_CALL = 'pending:';
+
+/**
+ * The number a browser phone is calling, or null when this is a customer calling in.
+ * Telnyx sends either form (seen 12 Dec 2026: both ends as plain numbers):
+ *   To "sip:+1…@<company>.sip.telnyx.com"
+ *   From <business number>, To <customer's number>
+ * A real incoming call always has the business number as To.
+ */
+export function outboundDestination(from: string, to: string, business: string): string | null {
+  const viaSip = numberFromSipUri(to);
+  if (viaSip) return viaSip;
+  if (/^sips?:/i.test(to.trim())) return null;
+  const dest = normalizeE164(to);
+  const line = normalizeE164(business);
+  if (!dest || !line || dest === line || !/^\+\d{7,15}$/.test(dest)) return null;
+  return normalizeE164(from) === line ? dest : null;
+}
+
 /** sip:gencredABC@sip.telnyx.com → gencredABC */
 export function sipUser(uri: string): string | null {
   const m = /^sips?:([^@;]+)@/i.exec(uri.trim());

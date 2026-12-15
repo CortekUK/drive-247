@@ -76,12 +76,24 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
     );
 
+    // feat-028: only staff of the lead's company (or a super admin) may ask. Before,
+    // anyone with the public key and a lead id read the lead's name, stage and draft.
+    const { data: auth } = await supabase.auth.getUser((req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, ""));
+    if (!auth?.user) return errorResponse("Not signed in", 401);
+    const { data: caller } = await supabase
+      .from("app_users")
+      .select("tenant_id, is_super_admin, is_active")
+      .eq("auth_user_id", auth.user.id)
+      .maybeSingle();
+    if (!caller || caller.is_active === false) return errorResponse("Not allowed", 403);
+
     const { data: lead, error: leadErr } = await supabase
       .from("leads")
       .select("id, tenant_id, full_name, stage, stage_updated_at, last_activity_at, score_band, lead_score, application_data, vehicle_class, start_date, end_date")
       .eq("id", body.leadId)
       .maybeSingle();
     if (leadErr || !lead) return errorResponse("Lead not found", 404);
+    if (!caller.is_super_admin && String(caller.tenant_id) !== String(lead.tenant_id)) return errorResponse("Lead not found", 404);
     // feat-005 D14 (found live 1 Dec, G8): a paid AI or verification call is
     // refused for a company past its grace window or without a subscription.
     { const gate = await requireActiveSubscription(supabase, String(lead.tenant_id)); if (gate) return gate; }

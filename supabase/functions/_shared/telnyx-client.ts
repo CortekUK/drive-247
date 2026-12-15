@@ -354,6 +354,7 @@ export async function ensureCredentialConnection(
     try {
       await telnyx(apiKey, `/credential_connections/${existingId}`, 'PATCH', {
         active: true,
+        sip_uri_calling_preference: 'internal',
         outbound: { outbound_voice_profile_id: outboundVoiceProfileId },
       });
       return existingId;
@@ -367,10 +368,17 @@ export async function ensureCredentialConnection(
     active: true,
     user_name: `d247${rand.slice(0, 20)}`,
     password: rand + rand.slice(0, 8),
-    sip_uri_calling_preference: 'disabled',
+    // An incoming call reaches a browser phone by its SIP address. 'disabled' blocks
+    // that, so nothing rings; 'internal' allows it from this Telnyx account only.
+    sip_uri_calling_preference: 'internal',
     outbound: { outbound_voice_profile_id: outboundVoiceProfileId },
   });
   return String(created?.data?.id);
+}
+
+/** Lets incoming calls ring browser phones on a connection made before 13 Dec 2026, when this was off. */
+export async function allowBrowserRinging(apiKey: string, connectionId: string) {
+  await telnyx(apiKey, `/credential_connections/${connectionId}`, 'PATCH', { sip_uri_calling_preference: 'internal' });
 }
 
 /** Routes the number's calls to the TeXML application (null = stop routing). */

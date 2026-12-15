@@ -241,6 +241,13 @@ export function useTelnyxVoiceCall(active = true) {
         const d = digits(phoneNumber);
         const e164 = !phoneNumber.trim().startsWith('+') && d.length === 10 ? `+1${d}` : `+${d}`;
         const viaTexml = info.outboundRoute === 'texml' && !!info.sipDomain;
+        if (viaTexml) {
+          // The server dials out only for a call a signed-in staff member recorded first.
+          const { error } = await supabase.functions.invoke('manage-telnyx-voice', {
+            body: { action: 'log-outbound', tenantId: tenant?.id, to: e164, pending: true },
+          });
+          if (error) throw error;
+        }
         const call = client.newCall({
           destinationNumber: viaTexml ? `sip:${e164}@${info.sipDomain}` : e164,
           callerNumber: info.callerNumber ?? undefined,

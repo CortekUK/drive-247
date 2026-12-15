@@ -1,7 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts';
 import { getTenantTwilioCredentials, sendTenantSMS, normalizePhoneNumber } from '../_shared/twilio-sms-client.ts';
-import { resolveStaffSender, loadOwnedConversation, loadOwnedUnknownThread } from '../_shared/conversation-ownership.ts';
+import { catchUpSmsStatus } from '../_shared/sms-delivery.ts';
+import { resolveStaffSender, maySendMessages, loadOwnedConversation, loadOwnedUnknownThread } from '../_shared/conversation-ownership.ts';
 
 Deno.serve(async (req) => {
   const corsResponse = handleCors(req);
@@ -33,6 +34,8 @@ Deno.serve(async (req) => {
     const sender = await resolveStaffSender(supabase, user.id, bodyTenantId);
     if (!sender.ok) return errorResponse(sender.message, sender.status);
     const { appUser, tenantId } = sender;
+    const allowed = await maySendMessages(supabase, appUser);
+    if (!allowed.ok) return errorResponse(allowed.message, allowed.status);
 
     // Get Twilio credentials
     const creds = await getTenantTwilioCredentials(supabase, tenantId);
@@ -80,6 +83,7 @@ Deno.serve(async (req) => {
         console.error('[send-sms-message] DB insert error:', insertError);
         return errorResponse('SMS sent but failed to save to database');
       }
+      await catchUpSmsStatus(supabase, smsResult.messageId);
 
       // Update channel's last_message_at and last_channel
       await supabase
@@ -131,6 +135,7 @@ Deno.serve(async (req) => {
             external_id: smsResult.messageId,
             external_status: 'queued',
           });
+        await catchUpSmsStatus(supabase, smsResult.messageId);
 
         // Update thread timestamp
         await supabase

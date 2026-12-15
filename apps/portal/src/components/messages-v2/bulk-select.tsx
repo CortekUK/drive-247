@@ -19,6 +19,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useSocket, type MessageChannel } from "@/contexts/RealtimeChatContext";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
 type BulkMode = Extract<MessageChannel, "in_app" | "sms">;
 
@@ -62,16 +63,19 @@ export function BulkSelectProvider({ children }: { children: React.ReactNode }) 
     setSelected(new Set());
   }, [sending]);
 
+  // feat-028: the list is fixed once sending starts; a tick made then was silently dropped.
   const toggle = useCallback((id: string) => {
+    if (sending) return;
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-  }, []);
+  }, [sending]);
 
   const setMany = useCallback((ids: string[], on: boolean) => {
+    if (sending) return;
     setSelected((prev) => {
       const next = new Set(prev);
       for (const id of ids) {
@@ -80,32 +84,41 @@ export function BulkSelectProvider({ children }: { children: React.ReactNode }) 
       }
       return next;
     });
-  }, []);
+  }, [sending]);
 
   const send = useCallback(async () => {
     const ids = Array.from(selected);
     if (!ids.length || !text.trim() || sending) return;
     setSending(true);
-    let failed = 0;
+    const failures: { id: string; reason: string }[] = [];
     /* One at a time: the transport creates a channel on first contact, and
        firing them all at once is how two copies of the same new channel get
        made. A bulk send is dozens, not thousands — sequential is fine. */
     for (const id of ids) {
       try {
         const result = await sendMessage(id, text.trim(), { bulk: true }, mode);
-        if (result && result.ok === false) failed += 1;
-      } catch {
-        failed += 1;
+        if (result && result.ok === false) failures.push({ id, reason: String(result.error ?? "") });
+      } catch (e) {
+        failures.push({ id, reason: e instanceof Error ? e.message : "" });
       }
     }
     setSending(false);
+    const failed = failures.length;
     const sent = ids.length - failed;
+    // feat-028: say WHO did not get it, and why, instead of only a count.
+    let who = "";
+    if (failed) {
+      const { data } = await supabase.from("customers").select("id, name").in("id", failures.map((x) => x.id));
+      const nameOf = new Map((data ?? []).map((c: { id: string; name: string | null }) => [c.id, c.name || "A customer"]));
+      const shown = failures.slice(0, 5).map((x) => `${nameOf.get(x.id) ?? "A customer"}${x.reason ? ` (${x.reason})` : ""}`);
+      who = ` Not sent to: ${shown.join("; ")}${failed > 5 ? `, and ${failed - 5} more` : ""}.`;
+    }
     if (failed === 0) {
       toast({ title: "Message sent", description: `Sent to ${sent} customer${sent === 1 ? "" : "s"}.` });
     } else {
       toast({
         title: sent ? "Partly sent" : "Not sent",
-        description: `${sent} sent, ${failed} could not be sent. Their threads show which.`,
+        description: `${sent} sent, ${failed} could not be sent.${who}`,
         variant: sent ? undefined : "destructive",
       });
     }

@@ -132,6 +132,7 @@ export function CustomerRealtimeChatProvider({ children }: { children: React.Rea
         .select('*', { count: 'exact', head: true })
         .eq('channel_id', channelId)
         .eq('sender_type', 'tenant')
+        .eq('channel', 'in_app') // feat-028: texts and emails are not in this chat, so they never get read
         .eq('is_read', false);
 
       unreadListenersRef.current.forEach((listener) =>
@@ -150,6 +151,8 @@ export function CustomerRealtimeChatProvider({ children }: { children: React.Rea
             filter: `channel_id=eq.${channelId}`,
           },
           (payload) => {
+            // feat-028: a text or email staff sent is not part of this chat; it vanished on reload.
+            if (payload.new.channel && payload.new.channel !== 'in_app') return;
             const newMessage: NewMessagePayload = {
               id: payload.new.id,
               channelId: payload.new.channel_id,
