@@ -1,6 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts';
-import { resolveStaffSender, loadOwnedConversation } from '../_shared/conversation-ownership.ts';
+import { replySetup } from '../_shared/email-reply.ts';
+import { resolveStaffSender, maySendMessages, fromHeader, loadOwnedConversation } from '../_shared/conversation-ownership.ts';
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 Deno.serve(async (req) => {
   const corsResponse = handleCors(req);
@@ -34,6 +38,8 @@ Deno.serve(async (req) => {
     const sender = await resolveStaffSender(supabase, user.id, bodyTenantId);
     if (!sender.ok) return errorResponse(sender.message, sender.status);
     const { appUser, tenantId } = sender;
+    const allowed = await maySendMessages(supabase, appUser);
+    if (!allowed.ok) return errorResponse(allowed.message, allowed.status);
 
     const owned = await loadOwnedConversation<{ email: string | null; name: string | null }>(
       supabase, tenantId, customerId, channelId, 'email, name',
@@ -48,12 +54,14 @@ Deno.serve(async (req) => {
     // Get tenant info for sender details
     const { data: tenant } = await supabase
       .from('tenants')
-      .select('company_name, email_from')
+      .select('company_name') // tenants has no email_from: asking for it fails the whole read
       .eq('id', tenantId)
       .single();
 
-    const fromEmail = tenant?.email_from || 'noreply@drive-247.com';
+    const fromEmail = 'noreply@drive-247.com';
     const fromName = tenant?.company_name || 'Drive 247';
+    // feat-028: the customer can answer; the reply lands back in this chat (messages-inbound-email).
+    const reply = await replySetup(channelId, fromName, (k) => Deno.env.get(k));
 
     // Send email via Resend
     const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
@@ -68,8 +76,9 @@ Deno.serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: `${fromName} <${fromEmail}>`,
+        from: fromHeader(fromName, fromEmail),
         to: [customer.email],
+        ...(reply.replyTo ? { reply_to: reply.replyTo } : {}),
         /* The composer's subject when it sent one. The fallback is the old
            hardcoded line, so nothing that omits it changes. Trimmed and length
            capped because this goes straight into a mail header. */
@@ -78,9 +87,9 @@ Deno.serve(async (req) => {
             ? subject.trim().slice(0, 200)
             : `Message from ${fromName}`,
         html: `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
-          <p style="font-size: 15px; line-height: 1.6; color: #333;">${content.replace(/\n/g, '<br/>')}</p>
+          <p style="font-size: 15px; line-height: 1.6; color: #333;">${escapeHtml(content).replace(/\n/g, '<br/>')}</p>
           <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;" />
-          <p style="font-size: 12px; color: #999;">This message was sent from ${fromName}. Please do not reply directly to this email.</p>
+          <p style="font-size: 12px; color: #999;">${escapeHtml(reply.footer)}</p>
         </div>`,
         text: content,
       }),

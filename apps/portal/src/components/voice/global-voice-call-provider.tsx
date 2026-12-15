@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { useVoiceCall } from '@/hooks/use-voice-call';
+import { publishVoiceCall } from '@/hooks/use-shared-voice-call';
 import { VoiceCallBar } from '@/components/chat/VoiceCallBar';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
@@ -17,6 +18,15 @@ import { useTenant } from '@/contexts/TenantContext';
 export function GlobalVoiceCallProvider() {
   const voiceCall = useVoiceCall();
   const { tenant } = useTenant();
+
+  // Share this one phone with every screen that has a call button.
+  useEffect(() => {
+    publishVoiceCall(voiceCall);
+  }, [voiceCall]);
+  useEffect(() => () => publishVoiceCall(null), []);
+
+  // Who the call is with, in either direction.
+  const otherNumber = voiceCall.incomingCall?.from ?? voiceCall.callerNumber;
   const [callerName, setCallerName] = useState<string | null>(null);
   const notificationRef = useRef<Notification | null>(null);
 
@@ -27,14 +37,14 @@ export function GlobalVoiceCallProvider() {
     }
   }, []);
 
-  // Look up customer name when an incoming call arrives
+  // Look up the customer's name for the call box
   useEffect(() => {
-    if (!voiceCall.incomingCall?.from || !tenant?.id) {
+    if (!otherNumber || !tenant?.id) {
       setCallerName(null);
       return;
     }
 
-    const phone = voiceCall.incomingCall.from;
+    const phone = otherNumber;
     const normalized = (phone.startsWith('+') ? phone : `+${phone}`).replace(/[^+\d]/g, '');
     const digitsOnly = normalized.replace('+', '');
 
@@ -85,7 +95,7 @@ export function GlobalVoiceCallProvider() {
     }
 
     lookupCustomer();
-  }, [voiceCall.incomingCall?.from, tenant?.id]);
+  }, [otherNumber, tenant?.id]);
 
   // Show browser notification for incoming calls (works when tab is not focused)
   useEffect(() => {

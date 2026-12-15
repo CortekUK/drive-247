@@ -157,7 +157,7 @@ function insertBeforeSignature(template: string, block: string): string {
   // Every way a template signals "the renter signs here".
   //
   // "Renter Signature" / "Signed by Renter" are NOT redundant with "Customer
-  // Signature": the seeded installment template signs off with
+  // Signature": some seeded templates sign off with
   //   Signed by Renter:   ______   {{customer_name}}
   // and says "Customer" nowhere, so 8 production tenants matched nothing.
   const markers = [
@@ -241,7 +241,7 @@ function injectDepositClause(template: string): string {
  * It is its OWN table, never rows appended to the document's last table. The
  * PDF renderer sets every column width to CONTENT_W / (max cells in any row of
  * that table), so 2-cell rows landing in a table that has a 3-cell row anywhere
- * — the installment schedule has one — shrink every column to 165pt, and the
+ * shrink every column to 165pt, and the
  * renderer then truncates the overflow one character at a time with no ellipsis.
  * A silently chopped timestamp on a document an insurer reads is worse than no
  * timestamp at all.

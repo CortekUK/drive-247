@@ -40,7 +40,6 @@ import {
   Settings as SettingsIcon,
   Users,
   CalendarPlus,
-  FilePlus2,
   Link2,
 } from "lucide-react";
 import { TeachingEmptyState } from "@/components/empty-states/teaching-empty-state";
@@ -147,7 +146,7 @@ export function RentalsTeachingEmptyState({
 export function AgreementsTeachingEmptyState({
   onSendAgreement,
   onGoToRentals,
-  onCreateTemplate,
+  onManageTemplates,
 }: {
   /**
    * Agreements v2 (`AgreementsPageV2`): send one straight from this page.
@@ -156,8 +155,8 @@ export function AgreementsTeachingEmptyState({
   onSendAgreement?: () => void;
   /** The v1 list, where every row is a rental's agreement: go send one from a rental. */
   onGoToRentals?: () => void;
-  /** Agreements v2: open "create a template". Omitted without the templates grant. */
-  onCreateTemplate?: () => void;
+  /** Agreements v2: open the list of templates, the ready-made one included. Omitted without the templates grant. */
+  onManageTemplates?: () => void;
 }) {
   return (
     <TeachingEmptyState
@@ -187,12 +186,12 @@ export function AgreementsTeachingEmptyState({
             : undefined
       }
       secondaryAction={
-        onCreateTemplate
+        onManageTemplates
           ? {
-              label: "Create a template",
-              hint: "Write the agreement once. Every rental fills in its own details.",
-              onClick: onCreateTemplate,
-              icon: FilePlus2,
+              label: "Agreement templates",
+              hint: "See and edit your rental agreement. Every rental fills in its own details.",
+              onClick: onManageTemplates,
+              icon: FileText,
             }
           : undefined
       }

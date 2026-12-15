@@ -70,32 +70,19 @@ import { cardCls, listCls, Pill, Section } from "./_kit";
    The route's own choice, mirrored
    ══════════════════════════════════════════════════════════════════════════ */
 
-export type RentalAgreementTypeV2 = "original" | "extension" | "payg" | "installment";
+export type RentalAgreementTypeV2 = "original" | "extension";
 
 /**
  * The template category `/api/esign` sends for (route.ts `templateCategory`):
- * an explicit extension / installment / payg type wins; otherwise installment
- * when the rental is flagged for a plan AND an active or pending plan exists,
- * pay-as-you-go when the rental is PAYG, else standard.
+ * extension for an extension, else standard.
  */
-export function rentalTemplateCategoryV2(input: {
-  agreementType?: RentalAgreementTypeV2;
-  hasInstallmentPlan: boolean;
-  hasLiveInstallmentPlan: boolean;
-  isPayAsYouGo: boolean;
-}): AgreementTemplateCategoryV2 {
-  if (input.agreementType === "extension") return "extension";
-  if (input.agreementType === "installment") return "installment";
-  if (input.agreementType === "payg") return "payg";
-  if (input.hasInstallmentPlan && input.hasLiveInstallmentPlan) return "installment";
-  return input.isPayAsYouGo ? "payg" : "standard";
+export function rentalTemplateCategoryV2(agreementType?: RentalAgreementTypeV2): AgreementTemplateCategoryV2 {
+  return agreementType === "extension" ? "extension" : "standard";
 }
 
 /** The banner `/api/esign` draws across the top of the PDF, word for word. */
 export function agreementBannerV2(agreementType?: RentalAgreementTypeV2, extensionNumber?: number): string {
   if (agreementType === "extension" && extensionNumber) return `EXTENSION AGREEMENT #${extensionNumber}`;
-  if (agreementType === "payg") return "PAYG RENTAL AGREEMENT";
-  if (agreementType === "installment") return "INSTALLMENT RENTAL AGREEMENT";
   return "ORIGINAL RENTAL AGREEMENT";
 }
 
@@ -127,30 +114,7 @@ export function useRentalTemplateChoiceV2(rental: RentalRow, enabled: boolean) {
   // Active templates only: a draft or archived one is never picked for a rental.
   const { usableTemplates: templates, isLoading: templatesLoading, error } = useAgreementTemplatesV2();
 
-  // The route reads the plan only when the rental is flagged for one, and only
-  // an active or pending plan counts.
-  const planQuery = useQuery({
-    queryKey: ["rental-live-installment-plan-v2", rental.id, tenant?.id],
-    queryFn: async () => {
-      const { data, error: planError } = await supabase
-        .from("installment_plans")
-        .select("id")
-        .eq("rental_id", rental.id)
-        .eq("tenant_id", tenant!.id)
-        .in("status", ["active", "pending"])
-        .limit(1);
-      if (planError) throw planError;
-      return (data ?? []).length > 0;
-    },
-    enabled: enabled && !!tenant?.id && !!rental.has_installment_plan,
-  });
-
-  const category = rentalTemplateCategoryV2({
-    agreementType: "original",
-    hasInstallmentPlan: !!rental.has_installment_plan,
-    hasLiveInstallmentPlan: planQuery.data === true,
-    isPayAsYouGo: !!rental.is_pay_as_you_go,
-  });
+  const category = rentalTemplateCategoryV2("original");
 
   const routeChoice = useMemo(() => defaultTemplateFor(templates, category), [templates, category]);
 
@@ -161,7 +125,7 @@ export function useRentalTemplateChoiceV2(rental: RentalRow, enabled: boolean) {
   const picked = pickedId ? (pickable.find((t) => t.id === pickedId) ?? null) : null;
   const selected = picked ?? routeChoice;
   const reset = useCallback(() => setPickedId(null), []);
-  const ready = !templatesLoading && !planQuery.isLoading && !error && !planQuery.error;
+  const ready = !templatesLoading && !error;
 
   return {
     templates,
@@ -171,12 +135,12 @@ export function useRentalTemplateChoiceV2(rental: RentalRow, enabled: boolean) {
     routeChoice,
     selected,
     /**
-     * Until both reads settle, the route's choice is not known, so nothing can
+     * Until the read settles, the route's choice is not known, so nothing can
      * be picked: a pick compared against the wrong default would be sent as
      * "no change" and the route would send its own.
      */
     ready,
-    error: error ?? planQuery.error ?? null,
+    error: error ?? null,
     pick: setPickedId,
     reset,
     templateIdToSend:
@@ -317,8 +281,6 @@ export function renderRentalAgreementPreviewV2(
 
 const CATEGORY_NOUN: Record<AgreementTemplateCategoryV2, string> = {
   standard: "rentals",
-  payg: "Pay As You Go rentals",
-  installment: "rentals on an installment plan",
   extension: "extensions",
 };
 

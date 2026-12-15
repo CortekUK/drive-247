@@ -27,7 +27,7 @@ async function navigation(r:OperationalResult,env:OperationalContext,target:stri
 }
 function needPermission(env:OperationalContext,key:string) { if(!canView(env.auth,key))throw new SupportError('restricted','Your permissions do not allow this record check.',403); }
 function rentalData(row:RentalRecord) {
-  return {id:row.id,number:label(row.rental_number),status:label(row.status),vehicleId:row.vehicle_id,startDate:row.start_date,endDate:row.end_date,payAsYouGo:row.is_pay_as_you_go,paygClosedAt:row.payg_closed_at};
+  return {id:row.id,number:label(row.rental_number),status:label(row.status),vehicleId:row.vehicle_id,startDate:row.start_date,endDate:row.end_date};
 }
 
 async function returnEvidence(r:OperationalResult,env:OperationalContext,row:RentalRecord,blocking:boolean) {
@@ -37,9 +37,9 @@ async function returnEvidence(r:OperationalResult,env:OperationalContext,row:Ren
   r.checks.push(`return_receiving:${row.id}`);
   const received=rows.find(h=>h.handed_at);
   const open=!['Closed','Completed','Cancelled','Rejected'].includes(row.status??'');
-  if(received && open || row.payg_closed_at && open) {
-    const refs=[ref]; if(received)refs.push(source(r,'rental_key_handovers',received.id,'Receiving handover'));
-    finding(r,'return_conflict',`Rental ${label(row.rental_number)} remains ${label(row.status)} but ${received?'receiving is recorded':'pay-as-you-go closure is recorded'}. Records conflict; review the rental before repeating any return action.`,refs,false);
+  if(received && open) {
+    const refs=[ref,source(r,'rental_key_handovers',received.id,'Receiving handover')];
+    finding(r,'return_conflict',`Rental ${label(row.rental_number)} remains ${label(row.status)} but receiving is recorded. Records conflict; review the rental before repeating any return action.`,refs,false);
   } else if(open && !received && rows.length<3) {
     finding(r,'return_not_recorded',`Rental ${label(row.rental_number)} remains ${label(row.status)}. Receiving completion is not recorded. This does not establish whether the vehicle physically returned.`,[ref],false);
     // Pending/Upcoming/Confirmed need review, not an assertion that a return is due.

@@ -209,7 +209,6 @@ export function RentalsListV2() {
       // They are parsed here rather than in the v1 page because v1's own bar
       // offers the same three controls, and parsing them there would start
       // narrowing the list for tenants whose rows must not move.
-      paymentType: (searchParams.get("paymentType") as "payg" | "regular" | null) || undefined,
       extensionRequested: searchParams.get("extensionRequested") === "true" || undefined,
       cancellationRequested:
         searchParams.get("cancellationRequested") === "true" || undefined,
@@ -476,7 +475,6 @@ export function RentalsListV2() {
       amount: formatCurrency(Number(rental.billed_total ?? rental.total_amount) || 0, tenant?.currency_code || "USD"),
       start: rental.start_date,
       end: rental.end_date,
-      ongoing: rental.is_pay_as_you_go,
       status: rental.computed_status,
       tint:
         flag === "cancelling"
@@ -502,10 +500,9 @@ export function RentalsListV2() {
             Insurance quoted
           </span>
         ) : undefined,
-      // PAYG and auto-extend are facts about how the rental bills, not states
-      // competing with it: one quiet, uncoloured chip each.
+      // Auto-extend is a fact about how the rental bills, not a state
+      // competing with it: a quiet, uncoloured chip.
       meta: [
-        rental.is_pay_as_you_go && "PAYG",
         (rental as any).auto_extend_enabled && "Auto-extend",
         (rental as any).auto_extend_status === "paused" && "Paused",
       ].filter((chip): chip is string => typeof chip === "string"),

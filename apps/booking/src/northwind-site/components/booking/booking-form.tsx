@@ -66,7 +66,7 @@ import type { BookingField } from "./validation";
  * both columns.
  *
  * It renders only what the tenant has switched on. Extras, the unlimited-mileage
- * upgrade, installments, SMS consent and the delivery chooser each disappear
+ * upgrade, SMS consent and the delivery chooser each disappear
  * entirely rather than appearing disabled — a control a customer cannot use is
  * worse than no control at all, and every one of them is genuinely optional
  * configuration.
@@ -485,7 +485,7 @@ export function BookingForm({
         </Section>
       ) : null}
 
-      {/* ── Mileage upgrade & installments ───────────────────────────── */}
+      {/* ── Mileage upgrade ───────────────────────────── */}
       {showOptions ? (
         <Section title="Options" action={<OptionalTag />}>
           {quote.unlimitedMileage.available ? (
@@ -502,17 +502,6 @@ export function BookingForm({
                 rental. Drive as far as you like with no excess charge.
               </CheckboxRow>
             </div>
-          ) : null}
-
-          {rules.installmentsEnabled ? (
-            <CheckboxRow
-              id="wants-installments"
-              checked={form.wantsInstallments}
-              onChange={(checked) => form.set("wantsInstallments", checked)}
-            >
-              I would like to pay in installments. A member of the team will set
-              up your schedule after the booking is confirmed.
-            </CheckboxRow>
           ) : null}
         </Section>
       ) : null}

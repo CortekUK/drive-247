@@ -245,10 +245,10 @@ export function hasRealOrgSettings(settings: { org_id?: string } | null | undefi
 /**
  * `useRentalSettings` shows DEFAULT_RENTAL_SETTINGS until the tenant row
  * arrives. Every real result (the read and every save) carries
- * `_paygMigrationReady`; the placeholder never does.
+ * `_loadedFromDatabase`; the placeholder never does.
  */
 export function hasRealRentalSettings(settings: object | null | undefined): boolean {
-  return !!settings && Object.prototype.hasOwnProperty.call(settings, "_paygMigrationReady");
+  return !!settings && Object.prototype.hasOwnProperty.call(settings, "_loadedFromDatabase");
 }
 
 export interface GeneralSaveValues {

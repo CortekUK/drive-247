@@ -241,12 +241,13 @@ export type Allocation = { chargeId: string; amountCents: number };
  * means manual.
  */
 export type Proof =
-  | { source: "card"; intentId: string; provider: string | null }
+  | { source: "card"; intentId: string; provider: string | null; klarna: boolean }
   | {
       source: "link";
       sessionId: string;
       intentId: string | null;
       provider: string | null;
+      klarna: boolean;
       /** From `useRentalPaymentLinks`, which resolves expiry and supersession. */
       state: string | null;
     }
@@ -395,6 +396,7 @@ export const methodWord = (method: string | null | undefined) => {
 /** Where money came from — the line an operator reads before deciding to trust it. */
 export const provenance = (p: Payment) => {
   const pr = p.proof;
+  if (pr.source !== "manual" && pr.klarna) return "Klarna";
   if (pr.source === "card") return "Card on file";
   if (pr.source === "link") return "Payment link";
   const m = methodWord(pr.method);
@@ -582,12 +584,14 @@ function proofOf(row: Row, linkState: string | null): Proof {
   const session = row.stripe_checkout_session_id ?? row.square_payment_link_id ?? null;
   const intent = row.stripe_payment_intent_id ?? row.square_payment_id ?? null;
   const provider = row.payment_provider ?? null;
+  // Read from Stripe when it was paid, never typed (`_shared/klarna.ts`).
+  const klarna = row.method === "Klarna";
 
   if (session) {
-    return { source: "link", sessionId: String(session), intentId: intent ? String(intent) : null, provider, state: linkState };
+    return { source: "link", sessionId: String(session), intentId: intent ? String(intent) : null, provider, klarna, state: linkState };
   }
   if (intent) {
-    return { source: "card", intentId: String(intent), provider };
+    return { source: "card", intentId: String(intent), provider, klarna };
   }
   return { source: "manual", method: row.method ?? null, reference: row.booking_source ?? null };
 }

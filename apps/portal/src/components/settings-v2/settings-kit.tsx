@@ -474,7 +474,7 @@ export const SETTINGS_PANEL_FLUSH = "border-0 bg-transparent p-0";
  * apart against the 32px between one row's content and the next, so the
  * grouping reads on spacing alone. Where a divider was carrying something
  * spacing cannot — a row that BELONGS to the row above it — the owning page
- * indents the child instead (locations-v2's `SubRow`, the installment plans).
+ * indents the child instead (locations-v2's `SubRow`).
  */
 export function SettingsPanel({
   title,

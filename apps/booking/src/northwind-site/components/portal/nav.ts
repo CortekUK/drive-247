@@ -71,7 +71,7 @@ export const PORTAL_NAV: readonly PortalNavItem[] = [
     href: '/portal/payments',
     label: 'Payments',
     icon: CreditCard,
-    hint: 'Invoices, receipts and instalments',
+    hint: 'Invoices and receipts',
     built: true,
   },
   {

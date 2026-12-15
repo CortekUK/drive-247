@@ -7,6 +7,7 @@ import {
   calculateRentalPriceBreakdown,
   type DayBreakdown,
 } from '@/lib/calculate-rental-price';
+import { isHolidayDay, readHolidayValue } from '@/lib/holiday-promo';
 
 interface UseExtensionPricingParams {
   vehicleId?: string;
@@ -72,7 +73,7 @@ export function useExtensionPricing({
     queryFn: async () => {
       const { data } = await (supabase as any)
         .from('promocodes')
-        .select('type, value')
+        .select('*')
         .eq('tenant_id', tenant!.id)
         .eq('code', promoCode!)
         .maybeSingle();
@@ -88,6 +89,12 @@ export function useExtensionPricing({
     if (!Number.isFinite(pct) || pct <= 0 || pct >= 100) return 1;
     return 1 - pct / 100;
   })();
+
+  // Holiday days may carry their own, lower percentage (promocodes.holiday_value).
+  const holidayValue = readHolidayValue(promo);
+  const holidayFactor = contractFactor === 1 || holidayValue === null || holidayValue >= 100
+    ? contractFactor
+    : 1 - holidayValue / 100;
   const { holidays, vehicleOverrides, dailyPrices, isLoading: loadingDynamic } = useDynamicPricing(vehicleId);
 
   // Fetch vehicle rates (all tiers)
@@ -131,10 +138,10 @@ export function useExtensionPricing({
       : Math.round(effectiveRate * contractFactor * 100) / 100;
 
     // Use calculateRentalPriceBreakdown with the contracted rate as the daily rate
-    const priceResult = calculateRentalPriceBreakdown(
+    const priceAt = (dailyRate: number) => calculateRentalPriceBreakdown(
       currentEndDate,
       newEndDate,
-      { daily_rent: contractedRate, weekly_rent: 0, monthly_rent: 0 },
+      { daily_rent: dailyRate, weekly_rent: 0, monthly_rent: 0 },
       weekendConfig,
       holidays,
       vehicleOverrides,
@@ -144,15 +151,22 @@ export function useExtensionPricing({
       false, // stackSurcharges resolved from weekendConfig
       dailyPrices, // Turo-style per-day manual prices apply to extensions too
     );
+    const priceResult = priceAt(contractedRate);
+    let { rentalPrice: extensionCost, dayBreakdown } = priceResult;
+    if (holidayFactor !== contractFactor) {
+      const holidayDays = priceAt(Math.round(effectiveRate * holidayFactor * 100) / 100).dayBreakdown;
+      dayBreakdown = dayBreakdown.map((day, i) => (isHolidayDay(day) ? holidayDays[i] : day));
+      extensionCost = Math.round(dayBreakdown.reduce((sum, day) => sum + day.effectiveRate, 0) * 100) / 100;
+    }
 
     return {
-      extensionCost: priceResult.rentalPrice,
+      extensionCost,
       extensionDays: priceResult.rentalDays,
       dailyRate: contractedRate,
-      dayBreakdown: priceResult.dayBreakdown,
-      hasSurcharges: priceResult.dayBreakdown.some(d => d.type !== 'regular'),
+      dayBreakdown,
+      hasSurcharges: dayBreakdown.some(d => d.type !== 'regular'),
     };
-  }, [vehicleData, currentEndDate, newEndDate, weekendConfig, holidays, vehicleOverrides, dailyPrices, vehicleId, rentalPeriodType, contractFactor]);
+  }, [vehicleData, currentEndDate, newEndDate, weekendConfig, holidays, vehicleOverrides, dailyPrices, vehicleId, rentalPeriodType, contractFactor, holidayFactor]);
 
   return {
     ...result,

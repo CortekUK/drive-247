@@ -134,7 +134,7 @@ function getDayRate(
   if (dailyPriceMap) {
     const manual = dailyPriceMap[dateStr];
     if (manual != null) {
-      return { date: dateStr, dayOfWeek, type: 'manual', baseRate, surchargePercent: 0, effectiveRate: manual, appliedSurcharges: [] };
+      return { date: dateStr, dayOfWeek, type: 'manual', holidayName: findMatchingHoliday(date, holidays, vehicleId)?.name, baseRate, surchargePercent: 0, effectiveRate: manual, appliedSurcharges: [] };
     }
   }
 

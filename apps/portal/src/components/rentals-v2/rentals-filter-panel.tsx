@@ -1,7 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
-import { Activity, CalendarIcon, CreditCard, Inbox, ShieldCheck } from "lucide-react";
+import { Activity, CalendarIcon, Inbox, ShieldCheck } from "lucide-react";
 import { RentalFilters } from "@/hooks/use-enhanced-rentals";
 import { Button } from "@/components/ui-v2/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui-v2/popover";
@@ -30,12 +30,6 @@ const STATUS_OPTIONS = [
   { value: "cancelled", label: "Cancelled", color: "#dc2626" },
 ];
 
-const PAYMENT_OPTIONS = [
-  { value: "all", label: "All" },
-  { value: "regular", label: "Regular" },
-  { value: "payg", label: "Pay-as-you-go" },
-];
-
 /**
  * These three are every value `bonzah_insurance_policies.status` actually
  * holds. The previous filter bar offered a "Failed" chip, which matched no row
@@ -62,7 +56,6 @@ const normalizeDate = (date: Date | undefined) =>
 export function countActiveRentalFilters(filters: RentalFilters): number {
   return [
     filters.status && filters.status !== "all",
-    filters.paymentType,
     filters.bonzahStatus,
     filters.startDateFrom,
     filters.startDateTo,
@@ -95,7 +88,6 @@ export function RentalsFilterPanel({ filters, onChange, onClear, onClose }: Prop
     onChange({ ...filters, [key]: filters[key] ? undefined : true, page: 1 });
 
   const statusValue = filters.status || "all";
-  const paymentValue = filters.paymentType || "all";
   const insuranceValue = filters.bonzahStatus || "all";
   const hasDates = !!(filters.startDateFrom || filters.startDateTo);
 
@@ -142,24 +134,6 @@ export function RentalsFilterPanel({ filters, onChange, onClear, onClose }: Prop
               active={statusValue === o.value}
               color={o.color}
               onClick={() => set("status", o.value === "all" ? undefined : o.value)}
-            >
-              {o.label}
-            </FilterChip>
-          ))}
-        </div>
-      </FilterSection>
-
-      <FilterSection
-        icon={<CreditCard className="size-3.5 text-[#635bff]" />}
-        tint="bg-[#635bff]/10"
-        title="Payment"
-      >
-        <div className="flex flex-wrap gap-2">
-          {PAYMENT_OPTIONS.map((o) => (
-            <FilterChip
-              key={o.value}
-              active={paymentValue === o.value}
-              onClick={() => set("paymentType", o.value === "all" ? undefined : o.value)}
             >
               {o.label}
             </FilterChip>

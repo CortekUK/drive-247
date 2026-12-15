@@ -1,0 +1,4 @@
+-- Puts the old rule back: any active staff member of the company can send.
+alter policy chat_messages_staff_insert on public.chat_channel_messages
+  with check (public.chat_staff_can_access_channel(channel_id));
+drop function if exists public.chat_staff_can_send(uuid);

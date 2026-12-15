@@ -163,10 +163,6 @@ export interface Tenant {
   pickup_area_enabled: boolean | null;
   return_area_enabled: boolean | null;
 
-  // Installment settings
-  installments_enabled: boolean | null;
-  installment_config: Record<string, any> | null;
-
   // Lockbox settings
   lockbox_enabled: boolean | null;
 
@@ -195,9 +191,6 @@ export interface Tenant {
   custom_site_accent_color: string | null;
   /** Optional palette overrides for the custom site: soft / deep / surfaceDark. */
   custom_site_theme: Record<string, string> | null;
-
-  // PAYG upfront payment gate
-  payg_upfront_required: boolean | null;
 
   // Gig driver booking option (hide the "Are you a gig driver?" checkbox when false)
   gig_driver_enabled: boolean | null;
@@ -537,8 +530,6 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
           return_multiple_locations_enabled,
           pickup_area_enabled,
           return_area_enabled,
-          installments_enabled,
-          installment_config,
           lockbox_enabled,
           blog_enabled,
           monthly_tier_days,
@@ -551,7 +542,6 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
           enquiries_enabled,
           custom_site_accent_color,
           custom_site_theme,
-          payg_upfront_required,
           gig_driver_enabled,
           ga_measurement_id,
           customer_theme_mode,

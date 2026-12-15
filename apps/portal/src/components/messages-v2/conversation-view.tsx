@@ -51,12 +51,13 @@ import { Textarea } from "@/components/ui-v2/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useChatMessages, type ChatMessage } from "@/hooks/use-chat-messages";
 import { useSocket, type MessageChannel } from "@/contexts/RealtimeChatContext";
-import { VoiceCallBar } from "@/components/chat";
 import { TimelineItem } from "@/components/messages-v2/timeline-item";
 import { mockMessages } from "@/components/messages-v2/mock-conversation";
 import { readMessagesScenario, subscribeDevOverrides } from "@/lib/dev-overrides";
-import { useVoiceCall } from "@/hooks/use-voice-call";
+import { useSharedVoiceCall } from "@/hooks/use-shared-voice-call";
 import { useTwilioVoice } from "@/hooks/use-twilio-voice";
+import { sendFailureMessage } from "@/lib/function-error";
+import { startingReplyChannel } from "@/lib/reply-channel";
 import { PhoneCallPreview } from "@/components/messages-v2/phone-call-preview";
 import { CallRecordCard, useCallRecords } from "@/components/messages-v2/call-record";
 import { useV2 } from "@/lib/v2-context";
@@ -271,7 +272,7 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
   const { sendMessage, markRead, joinRoom, onNewMessage } = useSocket();
   const { toast } = useToast();
 
-  const [mode, setMode] = useState<Mode>(contactOverride.channel || channel.last_channel || "in_app");
+  const [mode, setMode] = useState<Mode>(contactOverride.channel || startingReplyChannel(channel.last_channel, !!phone));
   /* A "usual channel" chosen for this chat in the right rail's edit dialog
      switches the composer to it straight away. */
   useEffect(() => {
@@ -294,7 +295,7 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
   /* The real call integration, the same one ChatWindow drives: a Twilio Voice
      device in the browser with status, duration, mute and hold. Call mode does
      NOT send a message — it places a call. */
-  const voiceCall = useVoiceCall();
+  const voiceCall = useSharedVoiceCall();
   /* No Twilio Voice on this tenant (northwind has none): Start call opens the
      iPhone call preview instead of failing with "Voice is not enabled", so the
      flow can be shown end to end. A tenant with voice set up never sees it. */
@@ -372,12 +373,15 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
      operator types, sends, or switches to email or call. Tab takes the whole
      suggestion, even half-typed. */
   const chatMode = mode === "in_app" || mode === "sms";
+  const { canEdit } = useManagerPermissions();
+  const mayMessage = canEdit("messages");
   const lastMessage = isLoading ? null : messages[messages.length - 1] ?? null;
   const { replies } = useTraxReplies({
     channelId: channel.id,
     lastMessageId: lastMessage?.id ?? null,
     mode: mode === "sms" ? "sms" : "in_app",
-    enabled: chatMode && !isLoading,
+    // feat-028: no reply suggestions for someone who may not send.
+    enabled: chatMode && !isLoading && mayMessage,
     fallback: {
       messages: messages as SuggestInput["messages"],
       customerFirstName: name.split(" ")[0],
@@ -385,20 +389,19 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
     },
   });
   const suggestions = useMemo(() => replies.map((r) => r.text), [replies]);
-  const ghostOn = chatMode && !disabled[mode] && !sending && body === "" && suggestions.length > 0;
+  const ghostOn = chatMode && mayMessage && !disabled[mode] && !sending && body === "" && suggestions.length > 0;
   const ghost = useTraxGhost(suggestions, ghostOn);
 
   /* Bulk, in place: the text written here goes to whoever the operator ticks
      in the rail. Text only — files and booking cards stay with the one
      conversation they were attached in. */
   const bulk = useBulkSelect();
-  const { canEdit } = useManagerPermissions();
-  const canBulk = !!bulk && chatMode && !disabled[mode] && canEdit("messages");
+  const canBulk = !!bulk && chatMode && !disabled[mode] && mayMessage;
   const ghostStyle = replies.find((r) => r.text === ghost.current)?.style;
 
   async function handleSend() {
     const text = body.trim();
-    if (disabled[mode] || mode === "call") return;
+    if (!mayMessage || disabled[mode] || mode === "call") return;
     /* An email needs both. The backend will happily send an empty body under a
        subject, and that is not a thing anybody meant to do. */
     if (mode === "email") {
@@ -456,15 +459,14 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
             metadata: Object.keys(metadata).length ? metadata : undefined,
           },
         });
-        if (error || data?.success === false) throw new Error(data?.error || error?.message);
+        if (error || data?.success === false) {
+          throw new Error(await sendFailureMessage(error ?? new Error(data?.error), mode as "sms" | "email"));
+        }
         if (mode === "email") toast({ title: "Email sent", description: `Sent to ${overrideTo}.` });
       } catch (e) {
         setBody(held.body); setSubject(held.subject);
         setBooking(held.booking); setFiles(held.files);
-        setSendError(
-          `The ${mode === "sms" ? "text" : "email"} to ${overrideTo} could not be sent.` +
-            (e instanceof Error && e.message ? ` ${e.message}` : ""),
-        );
+        setSendError(e instanceof Error && e.message ? e.message : "The message could not be sent. Try again.");
       } finally {
         setSending(false);
       }
@@ -567,27 +569,8 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
         )}
       </header>
 
-      {/* ── the live call ──────────────────────────────────────────────────
-          Between the header and the history, exactly where ChatWindow puts it,
-          and only while a call exists. It owns mute, hold, accept, reject and
-          hangup — which is the reason Call mode drives useVoiceCall instead of
-          a tel: link that would hand all of that to the operating system. */}
-      {voiceCall.status !== "idle" && (
-        <VoiceCallBar
-          status={voiceCall.status}
-          duration={voiceCall.duration}
-          isMuted={voiceCall.isMuted}
-          isOnHold={voiceCall.isOnHold}
-          callerNumber={voiceCall.callerNumber}
-          callerName={voiceCall.incomingCall ? undefined : name}
-          incomingCall={voiceCall.incomingCall ? { from: voiceCall.incomingCall.from } : null}
-          onEndCall={voiceCall.endCall}
-          onToggleMute={voiceCall.toggleMute}
-          onToggleHold={voiceCall.toggleHold}
-          onAcceptCall={voiceCall.acceptCall}
-          onRejectCall={voiceCall.rejectCall}
-        />
-      )}
+      {/* The live call box is drawn once for the whole portal, by
+          GlobalVoiceCallProvider. Call mode below only starts the call. */}
 
       {/* ── history ────────────────────────────────────────────────────── */}
       {/* The ONLY scroll region in this column — the header above and the
@@ -650,7 +633,12 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
             makes the column width independent of the composer mode: Email
             swaps a one-line box for a subject + body and grows DOWNWARDS, and
             the thread above never moves a pixel sideways. */}
-        <div className="mx-auto w-full max-w-5xl space-y-3">
+        {!mayMessage && (
+          <p className="mx-auto w-full max-w-5xl rounded-2xl bg-muted px-4 py-3 text-[13px] text-muted-foreground">
+            View only. Your role can read these messages but not send them.
+          </p>
+        )}
+        <div className={mayMessage ? "mx-auto w-full max-w-5xl space-y-3" : "hidden"}>
           {/* ONE raised surface: what you write on top, how it is sent along
               its bottom edge — the channel, attachments and the send action
               live inside the box rather than as a separate strip above it. */}

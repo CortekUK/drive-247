@@ -251,7 +251,7 @@ Uses Supabase Realtime channels (replaced Socket.io):
 ### Edge Functions
 100+ Supabase Edge Functions in `supabase/functions/`. Major categories:
 - **Webhooks**: Stripe (`stripe-webhook-test`, `stripe-webhook-live`, `stripe-connect-webhook`), BoldSign (`boldsign-webhook`)
-- **Payments**: `create-checkout-session`, `create-preauth-checkout`, `capture-booking-payment`, `process-refund`, `schedule-refund`, installment handling
+- **Payments**: `create-checkout-session`, `create-preauth-checkout`, `capture-booking-payment`, `process-refund`, `schedule-refund`
 - **Stripe Connect**: `create-connected-account`, `get-connect-onboarding-link`, `sync-stripe-account`
 - **Notifications**: `aws-ses-email`, `aws-sns-sms`, `send-booking-email`, 15+ `notify-*` functions
 - **Verification**: `create-ai-verification-session`, `ai-document-ocr`, `ai-face-match`

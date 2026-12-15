@@ -97,7 +97,7 @@ export function deriveBookingFormModel({
     );
   }
 
-  const showOptions = quote.unlimitedMileage.available || rules.installmentsEnabled;
+  const showOptions = quote.unlimitedMileage.available;
 
   return {
     mode,

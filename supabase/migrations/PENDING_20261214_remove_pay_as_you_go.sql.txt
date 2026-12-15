@@ -1,0 +1,900 @@
+-- feat-027 · Remove pay as you go from the database.
+-- NOT A MIGRATION YET. The name ends in .sql.txt on purpose, so nothing runs it.
+--
+-- WHEN. Only after the code without pay as you go has been live for a day, and
+-- only when Ghulam has said yes to THIS step: it cannot be undone. The booking
+-- site used to read tenants.payg_upfront_required by name, and apply-payment
+-- read rentals.is_pay_as_you_go, so running this early breaks both.
+-- On staging, only after staging, ray1, ray2 and ray3 all have the code.
+--
+-- BEFORE RUNNING
+--   1. Close the demo rentals (staging R-NW22; production R-9e3437, R-ae9b94).
+--   2. Ask Ghulam what RevTek said about R-22530c and R-85f903. Nothing here
+--      changes or writes off what they owe.
+--   3. Save a copy: node docs/application/feat-027-remove-pay-as-you-go/save-a-copy.mjs <staging|prod> <folder outside git>
+--   4. `payments` and `ledger_entries` rows are not touched anywhere in this file.
+--
+-- The kept functions were copied from production on 2026-12-13 (staging was
+-- identical). If one has changed since, take it again instead of running this.
+-- update_rental_extras_v1 and get_tenant_value_summary are the same here as in
+-- PENDING_20261213_remove_installments.sql.txt: free of both features, so the
+-- two files can run in either order without one undoing the other.
+--
+-- THE ORDER INSIDE MATTERS. Postgres does not warn: tables before triggers
+-- breaks every payment, columns before functions breaks every new rental.
+
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+
+DO $guard$
+DECLARE v_open text;
+BEGIN
+  SELECT string_agg(t.slug || ' ' || r.rental_number, ', ') INTO v_open
+    FROM public.rentals r JOIN public.tenants t ON t.id = r.tenant_id
+   WHERE r.is_pay_as_you_go
+     AND lower(coalesce(r.status, '')) NOT IN ('closed', 'completed', 'cancelled', 'canceled', 'rejected');
+  IF v_open IS NOT NULL THEN
+    RAISE EXCEPTION 'Stop. Still open on pay as you go: %. Close the demo ones; ask Ghulam about a real company.', v_open;
+  END IF;
+  IF to_regclass('public.installment_plans') IS NULL THEN
+    RAISE NOTICE 'Installments are already removed.';
+  END IF;
+END
+$guard$;
+
+-- 1. The two jobs.
+SELECT cron.unschedule(jobid) FROM cron.job
+ WHERE jobname IN ('accrue-payg-charges', 'send-payg-reminders');
+
+-- 2. The three triggers that run on every company's payments and charges.
+DROP TRIGGER IF EXISTS auto_settle_payg_on_ledger_drain ON public.ledger_entries;
+DROP TRIGGER IF EXISTS settle_ghost_paid_payg_on_payment_insert ON public.payments;
+DROP TRIGGER IF EXISTS settle_ghost_paid_payg_on_payment_update ON public.payments;
+
+-- 3. Functions that stay, without their pay as you go part.
+CREATE OR REPLACE FUNCTION public.trigger_generate_rental_charges()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+BEGIN
+  PERFORM generate_rental_charges(NEW.id);
+  RETURN NEW;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.operator_change_rental_end_date(p_rental_id uuid, p_new_end_date date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_user public.app_users := public.operator_rental_editor();
+  v_rental public.rentals;
+  v_ext public.rental_extensions;
+  v_changed jsonb := '[]'::jsonb;
+begin
+  select * into v_rental from public.rentals where id = p_rental_id for update;
+  if v_rental.id is null or not (coalesce(v_user.is_super_admin, false) or v_user.tenant_id = v_rental.tenant_id) then
+    raise exception 'Rental not found';
+  end if;
+  if p_new_end_date is null or p_new_end_date <= v_rental.start_date then
+    raise exception 'The return date must be after the pickup date (%)', v_rental.start_date;
+  end if;
+  if p_new_end_date = v_rental.end_date then
+    return jsonb_build_object('end_date', p_new_end_date, 'extensions_changed', v_changed);
+  end if;
+
+  -- Earlier return: take extensions back from the latest down, so none still
+  -- claims days after the car came back. Dates only; money stays as it is.
+  for v_ext in
+    select * from public.rental_extensions
+     where rental_id = v_rental.id
+       and status not in ('cancelled', 'refunded')
+       and new_end_date > p_new_end_date
+     order by sequence_number desc
+     for update
+  loop
+    if v_ext.previous_end_date is not null and v_ext.previous_end_date >= p_new_end_date then
+      update public.rental_extensions
+         set status = 'cancelled', cancelled_at = now(), checkout_url = null
+       where id = v_ext.id;
+      v_changed := v_changed || jsonb_build_object('extension_number', v_ext.sequence_number, 'removed', true);
+    else
+      update public.rental_extensions
+         set new_end_date = p_new_end_date,
+             extension_days = p_new_end_date - v_ext.previous_end_date
+       where id = v_ext.id;
+      v_changed := v_changed || jsonb_build_object('extension_number', v_ext.sequence_number, 'now_ends', p_new_end_date);
+    end if;
+  end loop;
+
+  -- The overlap trigger still guards a later return on a live rental.
+  update public.rentals
+     set end_date = p_new_end_date,
+         previous_end_date = v_rental.end_date
+   where id = v_rental.id;
+
+  insert into public.audit_logs (actor_id, action, details, entity_type, entity_id, tenant_id, is_super_admin_action, activity_source)
+  values (
+    v_user.id,
+    'rental_end_date_changed',
+    jsonb_build_object(
+      'previous_end_date', v_rental.end_date,
+      'end_date', p_new_end_date,
+      'extensions_changed', v_changed,
+      'note', 'Dates only; charges and payments unchanged'
+    ),
+    'rental', v_rental.id, v_rental.tenant_id,
+    coalesce(v_user.is_super_admin, false),
+    case when coalesce(v_user.is_super_admin, false) then 'super_admin' else 'tenant_user' end
+  );
+
+  return jsonb_build_object('end_date', p_new_end_date, 'extensions_changed', v_changed);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.update_rental_terms_v2(p_rental_id uuid, p_terms jsonb DEFAULT '{}'::jsonb, p_dry_run boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_rental   record;
+  v_blocker  text;
+  v_invoice  record;
+  v_ids      uuid[];
+  v_start    date;
+  v_end      date;
+  v_subtotal numeric;
+  v_total    numeric;
+  v_has_inv  boolean;
+  v_deposit  numeric;
+  v_extras   numeric;
+  v_days     integer;
+BEGIN
+  SELECT * INTO v_rental FROM rentals WHERE id = p_rental_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'This rental does not exist.');
+  END IF;
+
+  -- Who is asking. Another tenant's rental reads as "does not exist".
+  IF NOT EXISTS (
+    SELECT 1 FROM app_users u
+     WHERE u.auth_user_id = auth.uid()
+       AND COALESCE(u.is_active, true)
+       AND (u.is_super_admin IS TRUE
+            OR (u.tenant_id = v_rental.tenant_id AND COALESCE(u.role, '') <> 'viewer'))
+  ) THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'This rental does not exist.');
+  END IF;
+
+  v_blocker := rental_edit_blocker_v2(p_rental_id);
+  IF v_blocker IS NOT NULL THEN
+    RETURN jsonb_build_object('ok', false, 'reason', v_blocker || ' Its dates, handover and price are fixed now.');
+  END IF;
+
+  IF p_dry_run THEN
+    RETURN jsonb_build_object('ok', true);
+  END IF;
+
+  -- ── the new terms ──────────────────────────────────────────────────────
+  v_start := COALESCE((p_terms->>'start_date')::date, v_rental.start_date);
+  v_end   := CASE WHEN p_terms ? 'end_date' THEN (p_terms->>'end_date')::date ELSE v_rental.end_date END;
+  IF v_end IS NOT NULL AND v_end <= v_start THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'The return has to be after the pickup.');
+  END IF;
+
+  -- The charges about to be replaced: the rental's first, un-extended ones.
+  SELECT array_agg(id) INTO v_ids
+    FROM ledger_entries
+   WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id
+     AND type = 'Charge' AND extension_id IS NULL
+     AND category IN ('Rental', 'Tax', 'Service Fee', 'Delivery Fee', 'Collection Fee', 'Extras');
+
+  IF EXISTS (
+    SELECT 1 FROM financial_events fe
+      JOIN financial_event_sync_state s ON s.financial_event_id = fe.id
+     WHERE fe.source_table = 'ledger_entries' AND fe.source_id = ANY (COALESCE(v_ids, '{}'))
+       AND (s.synced_at IS NOT NULL OR s.external_invoice_id IS NOT NULL)
+  ) THEN
+    RETURN jsonb_build_object('ok', false, 'reason',
+      'These charges are already in your accounting software, so they cannot be re-priced here.');
+  END IF;
+
+  BEGIN
+    UPDATE rentals SET
+      start_date            = v_start,
+      end_date              = v_end,
+      pickup_time           = CASE WHEN p_terms ? 'pickup_time' THEN NULLIF(p_terms->>'pickup_time', '')::time ELSE pickup_time END,
+      return_time           = CASE WHEN p_terms ? 'return_time' THEN NULLIF(p_terms->>'return_time', '')::time ELSE return_time END,
+      delivery_option       = CASE WHEN p_terms ? 'delivery_option' THEN p_terms->>'delivery_option' ELSE delivery_option END,
+      pickup_location       = CASE WHEN p_terms ? 'pickup_location' THEN NULLIF(p_terms->>'pickup_location', '') ELSE pickup_location END,
+      return_location       = CASE WHEN p_terms ? 'return_location' THEN NULLIF(p_terms->>'return_location', '') ELSE return_location END,
+      pickup_location_id    = CASE WHEN p_terms ? 'pickup_location_id' THEN NULLIF(p_terms->>'pickup_location_id', '')::uuid ELSE pickup_location_id END,
+      return_location_id    = CASE WHEN p_terms ? 'return_location_id' THEN NULLIF(p_terms->>'return_location_id', '')::uuid ELSE return_location_id END,
+      uses_delivery_service = CASE WHEN p_terms ? 'uses_delivery_service' THEN (p_terms->>'uses_delivery_service')::boolean ELSE uses_delivery_service END,
+      delivery_fee          = CASE WHEN p_terms ? 'delivery_fee' THEN NULLIF((p_terms->>'delivery_fee')::numeric, 0) ELSE delivery_fee END,
+      collection_fee        = CASE WHEN p_terms ? 'collection_fee' THEN NULLIF((p_terms->>'collection_fee')::numeric, 0) ELSE collection_fee END,
+      monthly_amount        = CASE WHEN p_terms ? 'monthly_amount' THEN (p_terms->>'monthly_amount')::numeric ELSE monthly_amount END,
+      -- QA P8.4/P8.8: the promo code or long-rental discount the portal priced with.
+      discount_applied      = CASE WHEN p_terms ? 'discount_applied' THEN COALESCE((p_terms->>'discount_applied')::numeric, 0) ELSE discount_applied END,
+      promo_code            = CASE WHEN p_terms ? 'promo_code' THEN NULLIF(p_terms->>'promo_code', '') ELSE promo_code END,
+      updated_at            = now()
+    WHERE id = p_rental_id AND tenant_id = v_rental.tenant_id;
+  EXCEPTION WHEN OTHERS THEN
+    -- prevent_rental_overlap raises when the car is booked for the new dates.
+    IF SQLERRM ILIKE '%overlap%' OR SQLERRM ILIKE '%already booked%' OR SQLERRM ILIKE '%conflict%' THEN
+      RETURN jsonb_build_object('ok', false, 'reason', 'The car is already booked for some of those dates.');
+    END IF;
+    RAISE;
+  END;
+
+  SELECT * INTO v_rental FROM rentals WHERE id = p_rental_id;
+
+  -- ── the invoice, rewritten to the new figures ─────────────────────────
+  SELECT * INTO v_invoice FROM invoices
+   WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id
+   ORDER BY created_at DESC LIMIT 1;
+  v_has_inv := FOUND;
+  -- Not re-priced (no monthly_amount): the rental price stays the invoice's.
+  -- Booking-site rentals keep the GRAND total in rentals.monthly_amount, so
+  -- reading it here turned a $150 rental into $185 plus tax and fee again.
+  v_subtotal := CASE
+    WHEN NOT (p_terms ? 'monthly_amount') AND v_has_inv AND v_invoice.rental_fee IS NOT NULL
+      THEN v_invoice.rental_fee
+    ELSE COALESCE(v_rental.monthly_amount, 0) - COALESCE(v_rental.discount_applied, 0)
+  END;
+  -- QA P8.10: a per-day extra follows the new length (Toll pass $5 x 6 days, not x 3),
+  -- worked out from the saved choices exactly as update_rental_extras_v2 does.
+  IF v_has_inv AND EXISTS (SELECT 1 FROM rental_extras_selections WHERE rental_id = p_rental_id) THEN
+    v_days := GREATEST(1, COALESCE(v_rental.end_date - v_rental.start_date, 1));
+    SELECT round(COALESCE(sum(s.quantity * s.price_at_booking
+                 * CASE WHEN s.billing_type_at_booking = 'per_day' THEN v_days ELSE 1 END), 0), 2)
+      INTO v_extras FROM rental_extras_selections s WHERE s.rental_id = p_rental_id;
+    UPDATE invoices SET extras_total = v_extras WHERE id = v_invoice.id;
+    v_invoice.extras_total := v_extras;
+  END IF;
+  -- QA P8.9: a portal rental's invoice carries the CHARGED deposit, as a booking
+  -- does (a held deposit is never in the total). Only filled when missing.
+  IF v_has_inv AND v_invoice.security_deposit IS NULL AND v_rental.source = 'portal' THEN
+    SELECT CASE WHEN COALESCE(t.security_deposit_enabled, true) AND COALESCE(t.deposit_charge_enabled, false)
+                THEN COALESCE(v_rental.deposit_amount_override, t.global_deposit_amount, 0) ELSE 0 END
+      INTO v_deposit FROM tenants t WHERE t.id = v_rental.tenant_id;
+    UPDATE invoices SET security_deposit = NULLIF(COALESCE(v_deposit, 0), 0) WHERE id = v_invoice.id;
+    v_invoice.security_deposit := NULLIF(COALESCE(v_deposit, 0), 0);
+  END IF;
+  IF v_has_inv THEN
+    v_total := v_subtotal
+             + COALESCE((p_terms->>'tax_amount')::numeric, v_invoice.tax_amount, 0)
+             + COALESCE((p_terms->>'service_fee')::numeric, v_invoice.service_fee, 0)
+             + COALESCE(v_invoice.insurance_premium, 0)
+             + COALESCE(v_rental.delivery_fee, 0)
+             + COALESCE(v_rental.collection_fee, 0)
+             + COALESCE(v_invoice.extras_total, 0)
+             + COALESCE(v_invoice.security_deposit, 0);
+    UPDATE invoices SET
+      subtotal     = v_subtotal,
+      rental_fee   = v_subtotal,
+      tax_amount   = COALESCE((p_terms->>'tax_amount')::numeric, tax_amount),
+      service_fee  = COALESCE((p_terms->>'service_fee')::numeric, service_fee),
+      delivery_fee = COALESCE(v_rental.delivery_fee, 0),
+      total_amount = v_total,
+      due_date     = v_start,
+      updated_at   = now()
+    WHERE id = v_invoice.id;
+  ELSE
+    -- A rental made in the portal has no invoice yet, and without one the
+    -- charges below fall back to a single Rental line: tax and the service
+    -- fee were never charged (QA R2.10). Raise the invoice from these terms.
+    PERFORM ensure_rental_invoice_v2(p_rental_id, (p_terms->>'tax_amount')::numeric, (p_terms->>'service_fee')::numeric);
+  END IF;
+
+  -- ── the charges: out with the old, regenerated from the invoice ───────
+  IF v_ids IS NOT NULL THEN
+    DELETE FROM reminder_events WHERE charge_id = ANY (v_ids);
+    DELETE FROM financial_events WHERE source_table = 'ledger_entries' AND source_id = ANY (v_ids);
+    DELETE FROM ledger_entries WHERE id = ANY (v_ids) AND tenant_id = v_rental.tenant_id;
+  END IF;
+  PERFORM generate_first_charge_for_rental(p_rental_id);
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'total', (SELECT COALESCE(sum(amount), 0) FROM ledger_entries
+               WHERE rental_id = p_rental_id AND type = 'Charge' AND extension_id IS NULL)
+  );
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.update_rental_extras_v1(p_rental_id uuid, p_selections jsonb DEFAULT '[]'::jsonb, p_dry_run boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_rental    record;
+  v_days      integer;
+  v_new       numeric := 0;
+  v_current   numeric := 0;
+  v_delta     numeric;
+  v_left      numeric;
+  v_take      numeric;
+  v_refund    numeric := 0;
+  v_ids       uuid[];
+  v_invoice   record;
+  v_has_invoice boolean := false;
+  v_old       jsonb;
+  s           jsonb;
+  e           record;
+  c           record;
+  q           integer;
+  v_price     numeric;
+  v_billing   text;
+BEGIN
+  SELECT * INTO v_rental FROM rentals WHERE id = p_rental_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'This rental does not exist.');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM app_users u
+     WHERE u.auth_user_id = auth.uid()
+       AND COALESCE(u.is_active, true)
+       AND (u.is_super_admin IS TRUE
+            OR (u.tenant_id = v_rental.tenant_id AND COALESCE(u.role, '') <> 'viewer'))
+  ) THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'This rental does not exist.');
+  END IF;
+
+  IF lower(COALESCE(v_rental.status, '')) IN ('closed', 'completed', 'cancelled', 'canceled', 'rejected') THEN
+    RETURN jsonb_build_object('ok', false, 'reason',
+      'This rental is ' || lower(v_rental.status) || ', so its add-ons can no longer be changed.');
+  END IF;
+  IF EXISTS (SELECT 1 FROM rental_key_handovers k WHERE k.rental_id = p_rental_id AND k.handed_at IS NOT NULL) THEN
+    RETURN jsonb_build_object('ok', false, 'reason',
+      'The car has already been handed over, so its add-ons can no longer be changed.');
+  END IF;
+
+  SELECT array_agg(id) INTO v_ids FROM ledger_entries
+   WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id
+     AND type = 'Charge' AND category = 'Extras' AND extension_id IS NULL;
+
+  IF EXISTS (
+    SELECT 1 FROM financial_events fe
+      JOIN financial_event_sync_state s2 ON s2.financial_event_id = fe.id
+     WHERE fe.source_table = 'ledger_entries' AND fe.source_id = ANY (COALESCE(v_ids, '{}'))
+       AND (s2.synced_at IS NOT NULL OR s2.external_invoice_id IS NOT NULL)
+  ) THEN
+    RETURN jsonb_build_object('ok', false, 'reason',
+      'The add-ons charge is already in your accounting software, so it cannot be changed here.');
+  END IF;
+
+  IF p_dry_run THEN
+    RETURN jsonb_build_object('ok', true);
+  END IF;
+
+  v_days := GREATEST(1, COALESCE(v_rental.end_date - v_rental.start_date, 1));
+
+  -- ── 1. the selections ──────────────────────────────────────────────────
+  SELECT COALESCE(jsonb_object_agg(extra_id::text,
+           jsonb_build_object('price', price_at_booking, 'billing', billing_type_at_booking)), '{}'::jsonb)
+    INTO v_old
+    FROM rental_extras_selections WHERE rental_id = p_rental_id;
+
+  DELETE FROM rental_extras_selections WHERE rental_id = p_rental_id;
+  FOR s IN SELECT * FROM jsonb_array_elements(COALESCE(p_selections, '[]'::jsonb)) LOOP
+    q := COALESCE((s->>'quantity')::integer, 0);
+    CONTINUE WHEN q <= 0;
+    SELECT id, price, billing_type, max_quantity, is_active INTO e
+      FROM rental_extras
+     WHERE id = (s->>'extra_id')::uuid AND tenant_id = v_rental.tenant_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'That add-on is not in your catalogue.';
+    END IF;
+    IF v_old ? e.id::text THEN
+      -- Already on the rental: keep what it was booked at.
+      v_price   := (v_old->e.id::text->>'price')::numeric;
+      v_billing := COALESCE(v_old->e.id::text->>'billing', e.billing_type, 'per_trip');
+    ELSE
+      IF e.is_active IS FALSE THEN
+        RAISE EXCEPTION 'That add-on is switched off in your catalogue.';
+      END IF;
+      v_price   := e.price;
+      v_billing := COALESCE(e.billing_type, 'per_trip');
+    END IF;
+    IF e.max_quantity IS NOT NULL AND q > e.max_quantity THEN q := e.max_quantity; END IF;
+    INSERT INTO rental_extras_selections (rental_id, extra_id, quantity, price_at_booking, billing_type_at_booking)
+    VALUES (p_rental_id, e.id, q, v_price, v_billing);
+    v_new := v_new + q * v_price * (CASE WHEN v_billing = 'per_day' THEN v_days ELSE 1 END);
+  END LOOP;
+  v_new := round(v_new, 2);
+
+  -- ── 2. the invoice ─────────────────────────────────────────────────────
+  SELECT * INTO v_invoice FROM invoices
+   WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id
+   ORDER BY created_at DESC LIMIT 1;
+  v_has_invoice := FOUND;
+  IF v_has_invoice THEN
+    UPDATE invoices SET
+      extras_total = v_new,
+      total_amount = COALESCE(total_amount, 0) - COALESCE(extras_total, 0) + v_new,
+      updated_at   = now()
+    WHERE id = v_invoice.id;
+  END IF;
+
+  -- ── 3. the Extras charge ───────────────────────────────────────────────
+  -- What the renter is currently billed for add-ons: charges less refunds.
+  SELECT COALESCE(SUM(amount), 0) INTO v_current FROM ledger_entries
+   WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id
+     AND category = 'Extras' AND extension_id IS NULL AND type IN ('Charge', 'Refund');
+  v_delta := round(v_new - v_current, 2);
+
+  IF v_delta > 0 THEN
+    SELECT id INTO c FROM ledger_entries
+     WHERE id = ANY (COALESCE(v_ids, '{}'))
+     ORDER BY created_at DESC LIMIT 1;
+    IF FOUND THEN
+      UPDATE ledger_entries
+         SET amount = amount + v_delta, remaining_amount = remaining_amount + v_delta
+       WHERE id = c.id;
+    ELSE
+      INSERT INTO ledger_entries(customer_id, rental_id, vehicle_id, entry_date, type, category,
+                                 amount, due_date, remaining_amount, tenant_id)
+      VALUES (v_rental.customer_id, p_rental_id, v_rental.vehicle_id, v_rental.start_date, 'Charge', 'Extras',
+              v_delta, v_rental.start_date, v_delta, v_rental.tenant_id);
+    END IF;
+
+  ELSIF v_delta < 0 THEN
+    v_left := -v_delta;
+    -- Take the removed add-ons off what is still unpaid, newest charge first.
+    FOR c IN
+      SELECT id, amount, remaining_amount FROM ledger_entries
+       WHERE id = ANY (COALESCE(v_ids, '{}')) AND remaining_amount > 0
+       ORDER BY created_at DESC
+    LOOP
+      EXIT WHEN v_left <= 0;
+      v_take := LEAST(c.remaining_amount, v_left);
+      IF v_take >= c.amount
+         AND NOT EXISTS (SELECT 1 FROM payment_applications pa WHERE pa.charge_entry_id = c.id) THEN
+        -- Wholly unpaid and wholly removed: drop the charge.
+        DELETE FROM reminder_events WHERE charge_id = c.id;
+        DELETE FROM financial_events WHERE source_table = 'ledger_entries' AND source_id = c.id;
+        DELETE FROM ledger_entries WHERE id = c.id;
+      ELSE
+        UPDATE ledger_entries
+           SET amount = amount - v_take, remaining_amount = remaining_amount - v_take
+         WHERE id = c.id;
+      END IF;
+      v_left := v_left - v_take;
+    END LOOP;
+    -- Whatever is left was already paid: it is owed back to the renter.
+    v_refund := round(GREATEST(v_left, 0), 2);
+  END IF;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'extras_total', v_new,
+    'previous_total', v_current,
+    'added_owed', GREATEST(v_delta, 0),
+    'refund_due', v_refund
+  );
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.update_rental_extras_v2(p_rental_id uuid, p_selections jsonb DEFAULT '[]'::jsonb, p_dry_run boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_rental  record;
+  v_blocker text;
+  v_days    integer;
+  v_total   numeric := 0;
+  v_ids     uuid[];
+  v_invoice record;
+  v_has_invoice boolean := false;
+  s         jsonb;
+  e         record;
+  q         integer;
+  v_price   numeric;
+  v_booked  jsonb;
+BEGIN
+  SELECT * INTO v_rental FROM rentals WHERE id = p_rental_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'This rental does not exist.');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM app_users u
+     WHERE u.auth_user_id = auth.uid()
+       AND COALESCE(u.is_active, true)
+       AND (u.is_super_admin IS TRUE
+            OR (u.tenant_id = v_rental.tenant_id AND COALESCE(u.role, '') <> 'viewer'))
+  ) THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'This rental does not exist.');
+  END IF;
+
+  v_blocker := rental_edit_blocker_v2(p_rental_id);
+  IF v_blocker IS NOT NULL THEN
+    RETURN jsonb_build_object('ok', false, 'reason', v_blocker || ' Its extras are fixed now.');
+  END IF;
+
+  IF p_dry_run THEN
+    RETURN jsonb_build_object('ok', true);
+  END IF;
+
+  v_days := GREATEST(1, COALESCE(v_rental.end_date - v_rental.start_date, 1));
+
+  -- ── 1. the selections, priced from the tenant's own catalogue ──────────
+  -- What each extra was booked at, so a per-car extra whose car price has
+  -- since been removed keeps its booked price instead of falling to 0.
+  SELECT COALESCE(jsonb_object_agg(extra_id::text, price_at_booking), '{}'::jsonb) INTO v_booked
+    FROM rental_extras_selections WHERE rental_id = p_rental_id;
+  DELETE FROM rental_extras_selections WHERE rental_id = p_rental_id;
+  FOR s IN SELECT * FROM jsonb_array_elements(COALESCE(p_selections, '[]'::jsonb)) LOOP
+    q := COALESCE((s->>'quantity')::integer, 0);
+    CONTINUE WHEN q <= 0;
+    SELECT id, name, price, pricing_type, billing_type, max_quantity, is_active INTO e
+      FROM rental_extras
+     WHERE id = (s->>'extra_id')::uuid AND tenant_id = v_rental.tenant_id;
+    IF NOT FOUND OR e.is_active IS FALSE THEN
+      RAISE EXCEPTION 'That extra is not in your catalogue.';
+    END IF;
+    IF e.max_quantity IS NOT NULL AND q > e.max_quantity THEN q := e.max_quantity; END IF;
+    -- A per-car extra costs its price for THIS rental's car (rental_extras.price
+    -- is a 0 placeholder for it), the way the booking site prices it.
+    v_price := e.price;
+    IF e.pricing_type = 'per_vehicle' THEN
+      SELECT vp.price INTO v_price FROM rental_extras_vehicle_pricing vp
+       WHERE vp.extra_id = e.id AND vp.vehicle_id = v_rental.vehicle_id;
+      IF NOT FOUND THEN
+        IF v_booked ? e.id::text THEN
+          v_price := (v_booked ->> e.id::text)::numeric;
+        ELSE
+          RAISE EXCEPTION '% has no price for this car. Set one in Settings, Extras.', e.name;
+        END IF;
+      END IF;
+    END IF;
+    INSERT INTO rental_extras_selections (rental_id, extra_id, quantity, price_at_booking, billing_type_at_booking)
+    VALUES (p_rental_id, e.id, q, v_price, COALESCE(e.billing_type, 'per_trip'));
+    v_total := v_total + q * v_price * (CASE WHEN e.billing_type = 'per_day' THEN v_days ELSE 1 END);
+  END LOOP;
+  v_total := round(v_total, 2);
+
+  -- ── 2. the invoice ─────────────────────────────────────────────────────
+  SELECT * INTO v_invoice FROM invoices
+   WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id
+   ORDER BY created_at DESC LIMIT 1;
+  v_has_invoice := FOUND;
+  IF NOT v_has_invoice THEN
+    -- No invoice yet (a rental made in the portal): without one the Extras
+    -- charge below was never raised, so an extra never reached the total
+    -- (QA R2.9). Raise the invoice, then carry on as if it had been there.
+    PERFORM ensure_rental_invoice_v2(p_rental_id);
+    SELECT * INTO v_invoice FROM invoices
+     WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id
+     ORDER BY created_at DESC LIMIT 1;
+    v_has_invoice := FOUND;
+  END IF;
+  IF v_has_invoice THEN
+    UPDATE invoices SET
+      extras_total = v_total,
+      total_amount = COALESCE(total_amount, 0) - COALESCE(extras_total, 0) + v_total,
+      updated_at   = now()
+    WHERE id = v_invoice.id;
+  END IF;
+
+  -- ── 3. the Extras charge, out with the old and raised again ───────────
+  SELECT array_agg(id) INTO v_ids FROM ledger_entries
+   WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id
+     AND type = 'Charge' AND category = 'Extras' AND extension_id IS NULL;
+  IF v_ids IS NOT NULL THEN
+    DELETE FROM reminder_events WHERE charge_id = ANY (v_ids);
+    DELETE FROM financial_events WHERE source_table = 'ledger_entries' AND source_id = ANY (v_ids);
+    DELETE FROM ledger_entries WHERE id = ANY (v_ids) AND tenant_id = v_rental.tenant_id;
+  END IF;
+  IF v_has_invoice THEN
+    PERFORM generate_first_charge_for_rental(p_rental_id);
+  END IF;
+
+  RETURN jsonb_build_object('ok', true, 'extras_total', v_total);
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.schedule_vehicle_maintenance(p_vehicle_id uuid, p_title text, p_start date, p_end date, p_reason_code text DEFAULT 'scheduled_service'::text, p_priority text DEFAULT 'medium'::text, p_category text DEFAULT NULL::text, p_service_type text DEFAULT NULL::text, p_vendor text DEFAULT NULL::text, p_notes text DEFAULT NULL::text, p_rule_id uuid DEFAULT NULL::uuid, p_force boolean DEFAULT false)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v vehicles%ROWTYPE;
+  v_actor uuid;
+  v_block uuid;
+  v_job uuid;
+  v_conflicts integer;
+  v_active integer;
+  v_today date;
+BEGIN
+  SELECT * INTO v FROM vehicles WHERE id = p_vehicle_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Vehicle not found'; END IF;
+
+  IF NOT (COALESCE(is_super_admin(), false)
+          OR COALESCE(get_user_tenant_id() = v.tenant_id, false)) THEN
+    RAISE EXCEPTION 'Not authorized to modify this vehicle';
+  END IF;
+
+  IF COALESCE(v.is_disposed,false) THEN
+    RAISE EXCEPTION 'Cannot schedule maintenance on a disposed vehicle';
+  END IF;
+
+  IF p_end < p_start THEN RAISE EXCEPTION 'End date must not precede start date'; END IF;
+
+  SELECT (now() AT TIME ZONE COALESCE(NULLIF(t.timezone,''),'UTC'))::date INTO v_today
+  FROM tenants t WHERE t.id = v.tenant_id;
+  v_today := COALESCE(v_today, CURRENT_DATE);
+
+  -- D8: v1 refuses to take an ACTIVELY RENTED vehicle off the road. There is no
+  -- pause, pro-rata credit or substitution clause for the 72 fixed-term open
+  -- rentals, and all three refund functions are cancellation-shaped. The operator
+  -- must use swap_rental_vehicle instead, which reassigns the customer to a car.
+  SELECT COUNT(*) INTO v_active FROM rentals r
+  WHERE r.vehicle_id = p_vehicle_id AND r.status = 'Active'
+    AND r.start_date <= p_end AND COALESCE(r.end_date,'9999-12-31'::date) >= p_start;
+
+  IF v_active > 0 THEN
+    RAISE EXCEPTION 'Vehicle has an active rental during this window. Swap the customer to another vehicle first.'
+      USING ERRCODE = '23P03';
+  END IF;
+
+  SELECT COUNT(*) INTO v_conflicts FROM preview_maintenance_conflicts(p_vehicle_id, p_start, p_end);
+  IF v_conflicts > 0 AND NOT p_force THEN
+    RAISE EXCEPTION 'This window conflicts with % existing booking(s). Resolve them or pass force.', v_conflicts
+      USING ERRCODE = '23P04';
+  END IF;
+
+  SELECT id INTO v_actor FROM app_users WHERE auth_user_id = auth.uid() LIMIT 1;
+
+  -- Structured reason only. blocked_dates is broadcast over realtime with RLS off,
+  -- so the narrative stays on the job row.
+  INSERT INTO blocked_dates (tenant_id, vehicle_id, start_date, end_date, reason, source_type, reason_code, created_by)
+  VALUES (v.tenant_id, p_vehicle_id, p_start, p_end, 'Maintenance', 'maintenance', p_reason_code, auth.uid())
+  RETURNING id INTO v_block;
+
+  INSERT INTO vehicle_maintenance_jobs
+    (tenant_id, vehicle_id, rule_id, title, category, priority, status, service_type,
+     vendor_name, scheduled_start, scheduled_end, blocked_date_id, reported_by, notes)
+  VALUES
+    (v.tenant_id, p_vehicle_id, p_rule_id, p_title, p_category, p_priority, 'scheduled', p_service_type,
+     p_vendor, p_start, p_end, v_block, v_actor, p_notes)
+  RETURNING id INTO v_job;
+
+  -- Only take it off the road if the window has actually started.
+  IF p_start <= v_today AND p_end >= v_today THEN
+    PERFORM set_vehicle_status(p_vehicle_id, 'Maintenance', 'Maintenance hold: ' || p_title,
+                               ARRAY['Available','Rented'], 'app');
+  END IF;
+
+  PERFORM evaluate_vehicle_health(p_vehicle_id);
+
+  RETURN json_build_object('job_id', v_job, 'blocked_date_id', v_block, 'conflicts', v_conflicts);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.complete_vehicle_maintenance_job(p_job_id uuid, p_service_date date DEFAULT NULL::date, p_mileage integer DEFAULT NULL::integer, p_cost numeric DEFAULT 0, p_description text DEFAULT NULL::text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  j vehicle_maintenance_jobs%ROWTYPE;
+  v_service uuid;
+  v_actor uuid;
+  v_still_blocked boolean;
+  v_today date;
+BEGIN
+  SELECT * INTO j FROM vehicle_maintenance_jobs WHERE id = p_job_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Job not found'; END IF;
+
+  IF NOT (COALESCE(is_super_admin(), false)
+          OR COALESCE(get_user_tenant_id() = j.tenant_id, false)) THEN
+    RAISE EXCEPTION 'Not authorized';
+  END IF;
+
+  IF j.status = 'completed' THEN
+    RETURN json_build_object('job_id', j.id, 'service_record_id', j.service_record_id, 'already', true);
+  END IF;
+
+  SELECT id INTO v_actor FROM app_users WHERE auth_user_id = auth.uid() LIMIT 1;
+
+  INSERT INTO service_records (vehicle_id, tenant_id, service_date, service_type, mileage, description, cost)
+  VALUES (j.vehicle_id, j.tenant_id, COALESCE(p_service_date, CURRENT_DATE),
+          COALESCE(j.service_type, j.category), p_mileage,
+          COALESCE(p_description, j.title), COALESCE(p_cost, 0))
+  RETURNING id INTO v_service;
+
+  -- The odometer entered at completion is a first-class observation.
+  IF p_mileage IS NOT NULL THEN
+    INSERT INTO vehicle_odometer_readings (tenant_id, vehicle_id, reading, observed_at, source, source_ref, recorded_by, note)
+    VALUES (j.tenant_id, j.vehicle_id, p_mileage, now(), 'service', v_service, v_actor, 'Recorded at job completion')
+    ON CONFLICT (source, source_ref) WHERE source_ref IS NOT NULL DO NOTHING;
+  END IF;
+
+  UPDATE vehicle_maintenance_jobs
+  SET status='completed', completed_at=now(), service_record_id=v_service
+  WHERE id = p_job_id;
+
+  -- Release only THIS job's own block. 59 overlapping pairs of blocks already exist
+  -- in production, so a vehicle can legitimately remain off road afterwards.
+  IF j.blocked_date_id IS NOT NULL THEN
+    DELETE FROM blocked_dates WHERE id = j.blocked_date_id AND tenant_id = j.tenant_id;
+  END IF;
+
+  SELECT (now() AT TIME ZONE COALESCE(NULLIF(t.timezone,''),'UTC'))::date INTO v_today
+  FROM tenants t WHERE t.id = j.tenant_id;
+  v_today := COALESCE(v_today, CURRENT_DATE);
+
+  SELECT EXISTS (
+    SELECT 1 FROM blocked_dates b
+    WHERE b.vehicle_id = j.vehicle_id AND b.source_type IN ('maintenance','swap')
+      AND b.start_date <= v_today AND b.end_date >= v_today
+  ) OR EXISTS (
+    SELECT 1 FROM vehicle_maintenance_jobs o
+    WHERE o.vehicle_id = j.vehicle_id AND o.id <> j.id
+      AND o.status NOT IN ('completed','cancelled')
+  ) INTO v_still_blocked;
+
+  IF NOT v_still_blocked THEN
+    PERFORM set_vehicle_status(
+      j.vehicle_id,
+      CASE WHEN EXISTS (SELECT 1 FROM rentals r WHERE r.vehicle_id=j.vehicle_id AND r.status='Active')
+           THEN 'Rented' ELSE 'Available' END,
+      'Maintenance job completed', ARRAY['Maintenance'], 'app');
+  END IF;
+
+  PERFORM evaluate_vehicle_health(j.vehicle_id);
+
+  RETURN json_build_object('job_id', j.id, 'service_record_id', v_service, 'still_blocked', v_still_blocked);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_tenant_value_summary(p_tenant_id uuid, p_from timestamp with time zone, p_to timestamp with time zone)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_bookings integer;
+  v_revenue numeric;
+  v_repeat integer;
+  v_messages integer;
+BEGIN
+  IF p_tenant_id IS NULL OR p_from IS NULL OR p_to IS NULL THEN
+    RAISE EXCEPTION 'tenant and range are required';
+  END IF;
+  IF NOT (public.is_super_admin() OR p_tenant_id = public.get_user_tenant_id()) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT count(*) INTO v_bookings
+  FROM rentals
+  WHERE tenant_id = p_tenant_id
+    AND created_at >= p_from AND created_at < p_to
+    AND coalesce(status, '') NOT IN ('Cancelled', 'Rejected');
+
+  SELECT coalesce(sum(amount - coalesce(refund_amount, 0)), 0) INTO v_revenue
+  FROM payments
+  WHERE tenant_id = p_tenant_id
+    AND status IN ('Applied', 'Completed', 'Partial', 'Credit', 'Partial Refund')
+    AND payment_date >= p_from::date AND payment_date < p_to::date;
+
+  SELECT count(*) INTO v_repeat
+  FROM (
+    SELECT DISTINCT r.customer_id
+    FROM rentals r
+    WHERE r.tenant_id = p_tenant_id
+      AND r.customer_id IS NOT NULL
+      AND r.created_at >= p_from AND r.created_at < p_to
+      AND coalesce(r.status, '') NOT IN ('Cancelled', 'Rejected')
+  ) booked
+  WHERE (
+    SELECT count(*) FROM rentals r2
+    WHERE r2.tenant_id = p_tenant_id
+      AND r2.customer_id = booked.customer_id
+      AND coalesce(r2.status, '') NOT IN ('Cancelled', 'Rejected')
+  ) > 1;
+
+  SELECT
+      (SELECT count(*) FROM customer_notifications
+        WHERE tenant_id = p_tenant_id AND created_at >= p_from AND created_at < p_to)
+    + (SELECT count(*) FROM auto_extension_reminders
+        WHERE tenant_id = p_tenant_id AND sent_at >= p_from AND sent_at < p_to AND coalesce(status, 'sent') IN ('sent', 'success', 'delivered'))
+    + (SELECT count(*) FROM lockbox_send_log
+        WHERE tenant_id = p_tenant_id AND created_at >= p_from AND created_at < p_to)
+    + (SELECT count(*) FROM chat_channel_messages m
+        JOIN chat_channels c ON c.id = m.channel_id
+        WHERE c.tenant_id = p_tenant_id AND m.sender_type = 'system'
+          AND m.created_at >= p_from AND m.created_at < p_to)
+  INTO v_messages;
+
+  RETURN jsonb_build_object(
+    'bookings', v_bookings,
+    'rental_revenue', v_revenue,
+    'repeat_customers', v_repeat,
+    'messages_sent', v_messages
+  );
+END;
+$function$;
+
+-- 4. Functions that only served pay as you go.
+DROP FUNCTION IF EXISTS public.trigger_payg_settle_on_ledger_drain();
+DROP FUNCTION IF EXISTS public.trigger_settle_ghost_paid_payg_accruals();
+DROP FUNCTION IF EXISTS public.payg_settle_invoice(uuid, uuid);
+DROP FUNCTION IF EXISTS public.increment_payg_reminder_count(uuid, timestamp with time zone);
+
+-- 5. The index on the ledger. The rows it covered stay as they are.
+DROP INDEX IF EXISTS public.ux_ledger_payg_charge_reference;
+
+-- 6. Tables, child first. No CASCADE: an unknown dependency must stop this.
+DROP TABLE IF EXISTS public.payg_reminder_log;
+DROP TABLE IF EXISTS public.payg_accruals;
+
+-- 7 and 8. Columns. Their own checks and indexes go with them.
+ALTER TABLE public.rentals
+  DROP COLUMN IF EXISTS is_pay_as_you_go,
+  DROP COLUMN IF EXISTS payg_reminder_interval_days,
+  DROP COLUMN IF EXISTS payg_start_ts,
+  DROP COLUMN IF EXISTS payg_last_accrual_at,
+  DROP COLUMN IF EXISTS payg_next_accrual_at,
+  DROP COLUMN IF EXISTS payg_accrual_day_count,
+  DROP COLUMN IF EXISTS payg_last_reminder_sent_at,
+  DROP COLUMN IF EXISTS payg_reminder_count,
+  DROP COLUMN IF EXISTS payg_paused,
+  DROP COLUMN IF EXISTS payg_paused_at,
+  DROP COLUMN IF EXISTS payg_closed_at,
+  DROP COLUMN IF EXISTS payg_max_duration_alerted,
+  DROP COLUMN IF EXISTS payg_auto_reminders_enabled;
+
+ALTER TABLE public.tenants
+  DROP COLUMN IF EXISTS pay_as_you_go_enabled,
+  DROP COLUMN IF EXISTS payg_reminder_interval_days,
+  DROP COLUMN IF EXISTS payg_grace_period_days,
+  DROP COLUMN IF EXISTS payg_max_reminders,
+  DROP COLUMN IF EXISTS payg_preauth_days,
+  DROP COLUMN IF EXISTS payg_max_duration_days,
+  DROP COLUMN IF EXISTS payg_auto_reminders_enabled,
+  DROP COLUMN IF EXISTS payg_accrual_window_seconds,
+  DROP COLUMN IF EXISTS payg_upfront_required;
+
+-- 9. Rows.
+DELETE FROM public.agreement_templates WHERE template_category = 'payg';
+DELETE FROM public.email_templates WHERE template_key = 'payg_reminder';
+DELETE FROM public.setup_checklist_items WHERE item_key = 'payg';
+
+-- 10. Nothing left behind, or none of it happens.
+DO $check$
+DECLARE v_left text;
+BEGIN
+  SELECT string_agg(x, ', ') INTO v_left FROM (
+    SELECT p.proname::text AS x FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname <> 'check_rental_overlap'
+       AND p.prosrc ~* 'payg|pay_as_you_go'
+    UNION ALL SELECT table_name || '.' || column_name FROM information_schema.columns
+     WHERE table_schema = 'public' AND column_name ~* 'payg|pay_as_you_go'
+    UNION ALL SELECT tgname::text FROM pg_trigger WHERE NOT tgisinternal AND tgname ~* 'payg'
+    UNION ALL SELECT jobname::text FROM cron.job WHERE jobname ~* 'payg'
+  ) s;
+  IF v_left IS NOT NULL THEN RAISE EXCEPTION 'Still mentions pay as you go: %', v_left; END IF;
+END
+$check$;
+
+COMMIT;
+
+-- AFTER: make the types again (four places, including
+-- apps/booking/src/northwind-site/integrations/supabase/), remove the two job
+-- entries from docs/environments/database/accepted-differences.json, then delete
+-- the 7 edge functions from Supabase.

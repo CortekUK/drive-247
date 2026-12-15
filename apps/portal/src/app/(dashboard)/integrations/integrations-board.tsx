@@ -34,6 +34,7 @@ import {
 } from "./_panels/_kit";
 import { DialogWidthContext, IntroFlow, ScreenPager, type IntroSpec } from "./_panels/_screens";
 import { INTEGRATION_INTROS } from "./_panels/_intros";
+import { KLARNA_SLUGS } from "./_panels/klarna";
 import { panelFor } from "./_panels/registry";
 import { partitionByPins, useIntegrationPins } from "./integration-pins";
 import {
@@ -67,6 +68,9 @@ const LOGO_TOKEN = "pk_EmodMTbiSPiHDa2fIPUo3w";
  * Turo is there"; its extension is on the Chrome Web Store.
  */
 const LIVE_ADD_ONS: ReadonlySet<string> = new Set(["turo_sync"]);
+
+/** Shown only to the companies in KLARNA_SLUGS (feat-026). */
+const KLARNA = "Installments with Klarna";
 
 const logoSrc = (domain: string) => `https://img.logo.dev/${domain}?token=${LOGO_TOKEN}&size=128&format=png`;
 
@@ -103,6 +107,7 @@ const integrations: Integration[] = [
   { name: "Turo Sync", category: "Fleet", description: "Bring your Turo trips in and import them to block their dates.", domain: "turo.com", wordmark: "Turo" },
   { name: "Stripe Connect", category: "Payments", description: "Accept booking payments, deposits & payouts.", domain: "stripe.com" },
   { name: "Square", category: "Payments", description: "Take booking payments through your Square account.", domain: "squareup.com" },
+  { name: KLARNA, category: "Payments", description: "Let customers split the cost. You get the full amount up front.", domain: "klarna.com" },
   { name: "Bonzah", category: "Insurance", description: "Per-rental insurance coverage at checkout.", localLogo: true },
   { name: "Inshur", category: "Insurance", description: "Fleet insurance for your vehicles between rentals.", domain: "inshur.com" },
   { name: "BoldSign", category: "Documents", description: "E-signature for rental agreements.", domain: "boldsign.com", free: true },
@@ -364,10 +369,11 @@ export function IntegrationsBoard() {
         }
       : entry;
   };
+  const hasKlarna = !!tenant && KLARNA_SLUGS.includes(tenant.slug);
   const visibleIntegrations = useMemo(
-    () => (billingOn ? integrations.filter((it) => !billingFor(it)?.isHidden) : integrations),
+    () => integrations.filter((it) => (it.name !== KLARNA || hasKlarna) && !(billingOn && billingFor(it)?.isHidden)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [billingOn, catalog, subscriptionsByKey],
+    [billingOn, catalog, subscriptionsByKey, hasKlarna],
   );
 
   const [selected, setSelected] = useState<Integration | null>(null);

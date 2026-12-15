@@ -33,3 +33,11 @@ export async function functionErrorMessage(
   if (own && own !== GENERIC_WRAPPER) return own;
   return fallback;
 }
+
+/** Why a text or email from Messages did not go, in the sending service's own words. */
+export async function sendFailureMessage(error: unknown, channel: "sms" | "email"): Promise<string> {
+  const what = channel === "sms" ? "The text could not be sent." : "The email could not be sent.";
+  const why = (await functionErrorMessage(error, "")).replace(/^(SMS|Email) send failed:\s*/i, "");
+  if (/not configured/i.test(why)) return `${what} ${channel === "sms" ? "Texting" : "Email"} is not set up yet.`;
+  return why ? `${what} ${why}` : `${what} Try again in a moment.`;
+}

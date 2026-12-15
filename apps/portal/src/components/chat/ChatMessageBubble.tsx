@@ -2,7 +2,7 @@
 
 import { cn } from '@/lib/utils';
 import { format, isToday, isYesterday } from 'date-fns';
-import { Check, CheckCheck, MessageSquare, Mail, AlertCircle, Phone as PhoneIcon, PhoneIncoming, PhoneOutgoing, Voicemail, Play, Pause, Sparkles } from 'lucide-react';
+import { Check, CheckCheck, MessageSquare, Mail, Smartphone, AlertCircle, Phone as PhoneIcon, PhoneIncoming, PhoneOutgoing, Voicemail, Play, Pause, Sparkles } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import type { ChatMessage, MessageChannel } from '@/hooks/use-chat-messages';
 import { BookingReferenceCard } from './BookingReferenceCard';
@@ -11,15 +11,6 @@ import type { BookingReference } from './BookingPicker';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useState, useRef } from 'react';
 import { CallTranscriptDialog } from './call-transcript-dialog';
-
-/* Brand icons for channel indicators */
-function TwilioIconSmall({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 30 30" className={className} fill="currentColor">
-      <path d="M15 0C6.716 0 0 6.716 0 15c0 8.284 6.716 15 15 15 8.284 0 15-6.716 15-15 0-8.284-6.716-15-15-15zm0 26.25c-6.213 0-11.25-5.037-11.25-11.25S8.787 3.75 15 3.75 26.25 8.787 26.25 15 21.213 26.25 15 26.25zm6.036-14.786a2.536 2.536 0 1 1-5.072 0 2.536 2.536 0 0 1 5.072 0zm0 7.072a2.536 2.536 0 1 1-5.072 0 2.536 2.536 0 0 1 5.072 0zm-7.072 0a2.536 2.536 0 1 1-5.072 0 2.536 2.536 0 0 1 5.072 0zm0-7.072a2.536 2.536 0 1 1-5.072 0 2.536 2.536 0 0 1 5.072 0z" />
-    </svg>
-  );
-}
 
 
 interface ChatMessageBubbleProps {
@@ -115,14 +106,14 @@ export function ChatMessageBubble({
             'px-4 py-2.5 shadow-sm transition-all',
             isOwnMessage
               ? message.channel === 'sms'
-                ? 'bg-[#F22F46]/15 text-foreground border border-[#F22F46]/25'
+                ? 'bg-emerald-500/15 text-foreground border border-emerald-500/25'
                 : message.channel === 'email'
                 ? 'bg-blue-500/15 text-foreground border border-blue-500/25'
                 : message.channel === 'voice'
                 ? 'bg-amber-500/15 text-foreground border border-amber-500/25'
                 : 'bg-indigo-500/15 text-foreground border border-indigo-500/25'
               : message.channel === 'sms'
-              ? 'bg-[#F22F46]/5 border border-[#F22F46]/15'
+              ? 'bg-emerald-500/5 border border-emerald-500/15'
               : message.channel === 'email'
               ? 'bg-blue-500/5 border border-blue-500/15'
               : message.channel === 'voice'
@@ -134,6 +125,13 @@ export function ChatMessageBubble({
           {/* Booking reference card */}
           {attachments.length > 0 && (
             <AttachmentList attachments={attachments} isOwnMessage={isOwnMessage} />
+          )}
+
+          {/* A picture texted in that could not be kept: say so, never a blank. */}
+          {Number((message.metadata as { media_missing?: number } | undefined)?.media_missing) > 0 && (
+            <p className="text-[12px] text-muted-foreground">
+              Some files could not be loaded. Ask the customer to send them again.
+            </p>
           )}
 
           {hasBookingReference && metadata?.booking && (
@@ -202,10 +200,10 @@ function ChannelIndicator({
       ownColor: 'text-indigo-500',
     },
     sms: {
-      icon: <TwilioIconSmall className="h-3 w-3" />,
+      icon: <Smartphone className="h-3 w-3" />,
       label: 'SMS',
-      color: 'text-[#F22F46]',
-      ownColor: 'text-[#F22F46]',
+      color: 'text-emerald-600',
+      ownColor: 'text-emerald-600',
     },
     email: {
       icon: <Mail className="h-3 w-3" />,

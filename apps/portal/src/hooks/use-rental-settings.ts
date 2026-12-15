@@ -3,30 +3,6 @@ import { supabase, supabaseUntyped } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { toast } from '@/hooks/use-toast';
 
-export type WhatGetsSplit = 'rental_only' | 'rental_tax' | 'rental_tax_extras';
-
-export interface InstallmentConfig {
-  minimum_days_weekly: number;
-  minimum_days_monthly: number;
-  minimum_days_semiweekly: number;
-  weekly_installments_limit: number;
-  monthly_installments_limit: number;
-  semiweekly_installments_limit: number;
-  limiting_amount_per_day_weekly: number;
-  limiting_amount_per_day_monthly: number;
-  limiting_amount_per_day_semiweekly: number;
-  charge_first_upfront: boolean;
-  what_gets_split: WhatGetsSplit;
-  grace_period_days: number;
-  max_retry_attempts: number;
-  retry_interval_days: number;
-  // Backward compat (old keys, read-only)
-  min_days_for_weekly?: number;
-  min_days_for_monthly?: number;
-  max_installments_weekly?: number;
-  max_installments_monthly?: number;
-}
-
 export interface RentalSettings {
   min_rental_days: number | null;
   min_rental_hours: number | null;
@@ -51,9 +27,6 @@ export interface RentalSettings {
   working_hours_open: string | null;
   working_hours_close: string | null;
   working_hours_always_open: boolean | null;
-  // Installment settings
-  installments_enabled: boolean | null;
-  installment_config: InstallmentConfig | null;
   // Booking lead time display unit
   booking_lead_time_unit: 'hours' | 'days' | null;
   // Lockbox settings
@@ -71,14 +44,6 @@ export interface RentalSettings {
   // Return reminder settings
   return_reminder_enabled: boolean | null;
   return_reminder_hours: number | null;
-  // Pay As You Go
-  pay_as_you_go_enabled: boolean | null;
-  payg_reminder_interval_days: number | null;
-  payg_grace_period_days: number | null;
-  payg_max_reminders: number | null;
-  payg_preauth_days: number | null;
-  payg_max_duration_days: number | null;
-  payg_upfront_required: boolean | null;
   // Auto-extension (prepaid rolling rentals)
   auto_extend_enabled: boolean | null;
   auto_extend_default_charge_mode: 'auto_charge' | 'pay_link' | null;
@@ -112,24 +77,6 @@ const DEFAULT_RENTAL_SETTINGS: RentalSettings = {
   working_hours_open: '09:00',
   working_hours_close: '17:00',
   working_hours_always_open: true,
-  // Installment defaults
-  installments_enabled: false,
-  installment_config: {
-    minimum_days_weekly: 7,
-    minimum_days_monthly: 30,
-    minimum_days_semiweekly: 7,
-    weekly_installments_limit: 4,
-    monthly_installments_limit: 6,
-    semiweekly_installments_limit: 8,
-    limiting_amount_per_day_weekly: 0,
-    limiting_amount_per_day_monthly: 0,
-    limiting_amount_per_day_semiweekly: 0,
-    charge_first_upfront: true,
-    what_gets_split: 'rental_only',
-    grace_period_days: 3,
-    max_retry_attempts: 3,
-    retry_interval_days: 1,
-  },
   // Booking lead time display unit
   booking_lead_time_unit: 'hours',
   // Lockbox defaults
@@ -147,14 +94,6 @@ const DEFAULT_RENTAL_SETTINGS: RentalSettings = {
   // Return reminder
   return_reminder_enabled: false,
   return_reminder_hours: 24,
-  // Pay As You Go
-  pay_as_you_go_enabled: false,
-  payg_reminder_interval_days: 4,
-  payg_grace_period_days: 2,
-  payg_max_reminders: 10,
-  payg_preauth_days: 2,
-  payg_max_duration_days: 90,
-  payg_upfront_required: false,
   // Auto-extension (prepaid rolling rentals)
   auto_extend_enabled: false,
   auto_extend_default_charge_mode: 'pay_link',
@@ -193,10 +132,8 @@ export const useRentalSettings = () => {
 
       console.log(`[RentalSettings] Fetching settings for tenant: ${tenant.id}`);
 
-      // Use SELECT * so the query works even before the PAYG migration is pushed.
-      // Missing PAYG columns simply won't be in the response — the ?? fallbacks in
-      // the sync effect handle defaults. After migration + type regen, can switch back
-      // to an explicit column list for type safety.
+      // SELECT * so a column this build does not know about cannot fail the read;
+      // the ?? fallbacks handle anything missing.
       const { data, error } = await supabaseUntyped
         .from('tenants')
         .select('*')
@@ -210,12 +147,10 @@ export const useRentalSettings = () => {
 
       console.log('[RentalSettings] Settings loaded:', data);
 
-      // Detect whether the PAYG migration has been pushed by checking if the raw
-      // DB row contains one of the new columns (before we spread defaults over it).
-      const paygMigrationReady = data != null && 'payg_reminder_interval_days' in data;
-
+      // `_loadedFromDatabase` marks a real row. The v2 settings pages wait for it, so
+      // a form never renders (and saves) the defaults above.
       // Map service_fee_amount to service_fee_value for backward compatibility
-      const result = { ...DEFAULT_RENTAL_SETTINGS, ...data, _paygMigrationReady: paygMigrationReady };
+      const result = { ...DEFAULT_RENTAL_SETTINGS, ...data, _loadedFromDatabase: true };
       if (result.service_fee_value === null || result.service_fee_value === undefined) {
         result.service_fee_value = result.service_fee_amount ?? 0;
       }
@@ -239,10 +174,7 @@ export const useRentalSettings = () => {
 
       console.log(`[RentalSettings] Updating settings for tenant ${tenant.id}:`, updates);
 
-      // SELECT * so updates work even before the PAYG migration is pushed.
-      // The update itself only sends keys that exist — unknown keys are silently
-      // ignored by PostgREST, so updating PAYG-only fields before the migration is
-      // harmless (they'll 400 only if the column truly doesn't exist, caught below).
+      // SELECT * so the saved row comes back whole.
       const { data, error } = await supabaseUntyped
         .from('tenants')
         .update(updates as any)
@@ -261,8 +193,7 @@ export const useRentalSettings = () => {
       }
 
       console.log('[RentalSettings] Settings updated:', data[0]);
-      const paygMigrationReady = data[0] != null && 'payg_reminder_interval_days' in data[0];
-      return { ...DEFAULT_RENTAL_SETTINGS, ...data[0], _paygMigrationReady: paygMigrationReady } as unknown as RentalSettings;
+      return { ...DEFAULT_RENTAL_SETTINGS, ...data[0], _loadedFromDatabase: true } as unknown as RentalSettings;
     },
     onSuccess: (data) => {
       // Update the cache with new data

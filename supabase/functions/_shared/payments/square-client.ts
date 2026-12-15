@@ -196,7 +196,7 @@ export const SQUARE_IDEMPOTENCY_MAX = 45;
  * Clamp a key to Square's limit WITHOUT losing uniqueness.
  *
  * Truncation alone would collide: our natural keys share long prefixes
- * (`rental-<uuid>-installment-<n>`), so two different operations can truncate to
+ * (`rental-<uuid>-accrual-<n>`), so two different operations can truncate to
  * the same 45 chars and Square would return the FIRST operation's result for the
  * second — a silent wrong-amount charge. So we keep a readable prefix and append
  * a hash of the full key.

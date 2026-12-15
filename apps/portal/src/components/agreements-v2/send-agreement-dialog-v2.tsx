@@ -58,6 +58,8 @@ import { useTenant } from "@/contexts/TenantContext";
 import { useIntegrationBilling, useCreditsRetired } from "@/lib/integration-billing/hooks";
 import { toast } from "@/hooks/use-toast";
 import { defaultTemplateFor, useAgreementTemplatesV2 } from "@/hooks/use-agreement-templates-v2";
+import { getDefaultTemplateForCategory } from "@/lib/default-agreement-template";
+import type { AgreementTemplateV2 } from "@/lib/agreements-v2/types";
 import { buildIndividualData, ensureSignatureTag, renderAgreementHtml } from "@/lib/agreements-v2/render";
 import { toStatusV2 } from "@/lib/agreements-v2/status";
 import {
@@ -97,6 +99,24 @@ const STEPS: ReadonlyArray<{ key: Step; label: string }> = [
 
 /** What the document is called when it does not come from a named template. */
 export const FALLBACK_TITLE = "Agreement";
+
+/**
+ * Offered when the company has no template it can send. A new company starts
+ * with none saved, and its rentals send this same built-in agreement, so the
+ * list is never empty. It is not a saved row: its id is never sent.
+ */
+export const BUILT_IN_TEMPLATE_ID = "built-in";
+const BUILT_IN_TEMPLATES: AgreementTemplateV2[] = [
+  {
+    id: BUILT_IN_TEMPLATE_ID,
+    name: "Rental agreement",
+    content: withSignaturesSectionV2(getDefaultTemplateForCategory("standard")),
+    category: "standard",
+    isDefault: true,
+    updatedAt: null,
+    status: "active",
+  },
+];
 
 export const MESSAGE_HELP = "Included in the email the recipient gets, and shown where they sign.";
 export const CC_HELP = "Enter one or more email addresses, separated by a comma.";
@@ -199,7 +219,10 @@ export function SendAgreementDialogV2({ open, onOpenChange, onSent }: SendAgreem
   const creditsRetired = useCreditsRetired();
   const company = useCompanyDetailsV2();
   // Active templates only: a draft or archived one is never sent.
-  const { usableTemplates: templates, isLoading: templatesLoading, error: templatesError, refetch: refetchTemplates } = useAgreementTemplatesV2();
+  const { usableTemplates, isLoading: templatesLoading, error: templatesError, refetch: refetchTemplates } = useAgreementTemplatesV2();
+  // Only once the list has really loaded empty: never in place of templates still loading or that failed to load.
+  const templates =
+    usableTemplates.length === 0 && tenant?.id && !templatesLoading && !templatesError ? BUILT_IN_TEMPLATES : usableTemplates;
 
   const [step, setStep] = useState<Step>("details");
   const [recipientName, setRecipientName] = useState("");
@@ -270,7 +293,8 @@ export function SendAgreementDialogV2({ open, onOpenChange, onSent }: SendAgreem
   const defaultTitle = isCustom ? FALLBACK_TITLE : selected?.name.trim() || FALLBACK_TITLE;
   const titleValue = titleEdited ? title : defaultTitle;
   const content = draft ? draft.content : selected?.content ?? "";
-  const templateIdForSend = draft ? draft.templateId : selected?.id ?? null;
+  const sourceTemplateId = draft ? draft.templateId : selected?.id ?? null;
+  const templateIdForSend = sourceTemplateId === BUILT_IN_TEMPLATE_ID ? null : sourceTemplateId;
   // Each signer field once (the send path defines each tag once, for signer
   // 1): a document with one twice can confuse the signing service, so Send is
   // refused, with why, until the operator edits it down to one.

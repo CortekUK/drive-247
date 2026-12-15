@@ -11,20 +11,16 @@
  * WHERE THE CARDS LIVE: on the tenant's charge account — the same platform
  * account + Connect account + per-account Stripe customer that
  * `update-payment-method` and the booking intents use — so a card added here
- * is the card the tenant's charges and instalments use.
+ * is the card the tenant's charges use.
  *
  * Body: { action: 'list' | 'setup' | 'set-default' | 'remove', tenantId, paymentMethodId? }
- *
- * 'set-default' also points the customer's active/overdue instalment plans at
- * the card, as update-payment-method's confirm does. 'remove' refuses the card
- * an active instalment plan collects from: the customer makes another card the
- * default first, so a plan is never left with no card.
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts';
 import { getPublishableKeyForAccount, getTenantChargeContext } from '../_shared/stripe-client.ts';
 import { CUSTOMER_ACCOUNT_COLUMNS, getCustomerIdForAccount, setCustomerIdForAccount } from '../_shared/customer-account.ts';
+import { klarnaPaidRentals } from '../_shared/klarna.ts';
 
 type Action = 'list' | 'setup' | 'set-default' | 'remove';
 
@@ -97,16 +93,6 @@ Deno.serve(async (req) => {
       return pm;
     };
 
-    const activePlans = async () => {
-      const { data } = await supabase
-        .from('installment_plans')
-        .select('id, stripe_payment_method_id')
-        .eq('customer_id', customer.id)
-        .eq('tenant_id', body.tenantId)
-        .in('status', ['active', 'overdue']);
-      return (data ?? []) as { id: string; stripe_payment_method_id: string | null }[];
-    };
-
     if (action === 'list') {
       const [list, stripeCustomer] = await Promise.all([
         stripe.paymentMethods.list({ customer: stripeCustomerId!, type: 'card', limit: 20 }, stripeOptions),
@@ -162,22 +148,12 @@ Deno.serve(async (req) => {
     if (action === 'set-default') {
       const pm = await ownCard(body.paymentMethodId);
       await stripe.customers.update(stripeCustomerId!, { invoice_settings: { default_payment_method: pm.id } }, stripeOptions);
-      const plans = await activePlans();
-      if (plans.length > 0) {
-        await supabase
-          .from('installment_plans')
-          .update({ stripe_payment_method_id: pm.id, updated_at: new Date().toISOString() })
-          .in('id', plans.map((p) => p.id));
-      }
-      return jsonResponse({ success: true, plansUpdated: plans.length });
+      await placeWaitingHolds(supabase, body.tenantId, customer.id);
+      return jsonResponse({ success: true });
     }
 
     // remove
     const pm = await ownCard(body.paymentMethodId);
-    const plans = await activePlans();
-    if (plans.some((p) => p.stripe_payment_method_id === pm.id)) {
-      return errorResponse('Your instalment plan collects from this card. Make another card the default first, then remove this one.', 409);
-    }
     await stripe.paymentMethods.detach(pm.id, stripeOptions);
     return jsonResponse({ success: true });
   } catch (err) {
@@ -186,6 +162,33 @@ Deno.serve(async (req) => {
     return errorResponse(err instanceof Error ? err.message : 'Something went wrong', 500);
   }
 });
+
+/**
+ * A rental paid with Klarna had no card to hold the deposit on. Now there is
+ * one. place-deposit-hold decides by itself whether a hold is due, and placing
+ * twice is refused there. A hold that fails must not fail adding the card.
+ */
+// deno-lint-ignore no-explicit-any
+async function placeWaitingHolds(supabase: any, tenantId: string, customerId: string) {
+  try {
+    const ids = await klarnaPaidRentals(supabase, { tenantId, customerId });
+    if (ids.length === 0) return;
+    const { data: rentals } = await supabase
+      .from('rentals').select('id, status').in('id', ids).is('deposit_hold_status', null);
+    const open = ((rentals ?? []) as { id: string; status: string | null }[])
+      .filter((r) => !['cancelled', 'rejected', 'completed', 'closed', 'ended', 'returned'].includes(String(r.status ?? '').toLowerCase()));
+    for (const rental of open) {
+      const res = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/place-deposit-hold`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}` },
+        body: JSON.stringify({ rentalId: rental.id, tenantId }),
+      });
+      if (!res.ok) console.error('customer-cards: deposit hold not placed', rental.id, res.status, await res.text());
+    }
+  } catch (err) {
+    console.error('customer-cards: could not place the waiting deposit hold:', err);
+  }
+}
 
 class HttpError extends Error {
   constructor(message: string, public status: number) {

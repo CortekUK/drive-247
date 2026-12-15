@@ -13,6 +13,8 @@ export const dynamic = "force-dynamic";
  *   confirm                 after Stripe: mark the rental paid, ONLY when the Stripe session in
  *                           the address is a payment recorded for this rental
  *   cancel                  remove an unpaid Pending rental after the visitor abandoned the card
+ *   release                 mark that same kind of rental Cancelled (customer_requested) instead of
+ *                           deleting it: the simple booking page, when the visitor leaves the card step
  *   latest-pending-session  the invoice-payment page's fallback when Stripe sent no session id
  *
  * The company is always the site's; a rental of another company is "not found".
@@ -147,6 +149,28 @@ export async function POST(req: Request) {
       .gte("created_at", since)
       .select("id");
     return json({ deleted: (data ?? []).length > 0 });
+  }
+
+  if (action === "release") {
+    // Same limits as cancel: unpaid, Pending, no payment taken, this company, made in the last day.
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { data: paid } = await db
+      .from("payments")
+      .select("id")
+      .eq("rental_id", rentalId)
+      .in("status", ["Applied", "Partial", "Completed", "Credit"])
+      .limit(1);
+    if (paid && paid.length > 0) return json({ released: false });
+    const { data } = await db
+      .from("rentals")
+      .update({ status: "Cancelled", cancellation_reason: "customer_requested" })
+      .eq("id", rentalId)
+      .eq("tenant_id", tenant.id)
+      .eq("status", "Pending")
+      .eq("payment_status", "pending")
+      .gte("created_at", since)
+      .select("id");
+    return json({ released: (data ?? []).length > 0 });
   }
 
   return json({ error: "unknown action" }, 400);

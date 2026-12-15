@@ -82,8 +82,6 @@ import { useAuditLog } from "@/hooks/use-audit-log";
 import { useVehicleBookedDates } from "@/hooks/use-vehicle-booked-dates";
 import { RentalProgressOverlay } from "@/components/rentals/rental-progress-overlay";
 import { getTimezonesByRegion, findTimezone } from "@/lib/timezones";
-import { InstallmentCalendar, type InstallmentCalendarItem } from "@/components/installments/InstallmentCalendar";
-import { PaygSchedulePreview } from "@/components/rentals/payg-schedule-preview";
 import {
   AdditionalDriversForm,
   validateAdditionalDrivers,
@@ -98,9 +96,8 @@ import { verificationStanding } from "@/lib/verification-v2/standing";
 import { CustomerList } from "@/components/rentals-v2/customer-step";
 import { VehicleList } from "@/components/rentals-v2/vehicle-step";
 
-// Base schema: end_date and return_location are optional at the schema level
-// because PAYG rentals don't have a fixed end date or a return location.
-// Regular-mode rentals enforce these in the submit handler via the isPayAsYouGo flag.
+// Base schema: end_date and return_location are optional at the schema level so
+// an empty field reads as "not picked yet". The submit handler requires both.
 const rentalSchema = z.object({
   customer_id: z.string().min(1, "Customer is required"),
   vehicle_id: z.string().min(1, "Vehicle is required"),
@@ -112,8 +109,8 @@ const rentalSchema = z.object({
   pickup_location: z.string().min(1, "Pickup location is required"),
   return_location: z.string().optional(),
   pickup_time: z.string().regex(/^\d{2}:\d{2}$/, "Pickup time is required"),
-  // return_time: optional for PAYG (open-ended). Accept empty string OR valid HH:MM.
-  // Regular mode enforces return_time in the submit handler.
+  // return_time: accept an empty string OR valid HH:MM here. The submit handler
+  // requires it.
   return_time: z.union([
     z.string().regex(/^\d{2}:\d{2}$/, "Return time is required"),
     z.literal(''),
@@ -156,7 +153,7 @@ const ID_WAIVER_AUDIT_ACTION = "rental_created_without_id_verification";
  * This file is a VERBATIM copy of `(dashboard)/rentals/new/page.tsx` as it
  * stands on `main`, plus a guided Booking Mode → Customer → Vehicle gate in
  * front of it. Nothing below the gate was changed: the same schema, the same
- * pricing/deposit/installment/insurance effects, the same submit handler, the
+ * pricing/deposit/insurance effects, the same submit handler, the
  * same post-creation payment + invoice dialogs and the same
  * `router.push('/rentals/{id}')`.
  *
@@ -250,8 +247,8 @@ export const RentalCreateV2 = () => {
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
 
   /**
-   * Guided intake gate. `bookingMode` mirrors the isPayAsYouGo/isAutoExtend
-   * pair the form has always used — it is the step's view of the same choice,
+   * Guided intake gate. `bookingMode` mirrors the isAutoExtend
+   * flag the form has always used — it is the step's view of the same choice,
    * not a second source of truth.
    */
   const [bookingMode, setBookingMode] = useState<BookingMode | null>(null);
@@ -305,19 +302,6 @@ export const RentalCreateV2 = () => {
   const [takeDeposit, setTakeDeposit] = useState<boolean | null>(null);
   const [depositAmountUnlocked, setDepositAmountUnlocked] = useState(false);
   const [depositEditConfirmOpen, setDepositEditConfirmOpen] = useState(false);
-
-  // Installment plan state
-  // semiweekly = 2× per week. The "monthly" type also covers monthly_payments_per_unit
-  // of 2× (~biweekly) and 4× (~weekly-via-monthly): the plan_type column stays
-  // 'monthly' but the cadence intervalDays comes from `monthly_payments_per_unit`.
-  type InstallmentPlanType = 'full' | 'weekly' | 'semiweekly' | 'monthly';
-  const [installmentPlanType, setInstallmentPlanType] = useState<InstallmentPlanType>('full');
-  const [installmentAmountOverride, setInstallmentAmountOverride] = useState<number | null>(null);
-
-  // Pay As You Go state
-  const [isPayAsYouGo, setIsPayAsYouGo] = useState(false);
-  // Per-rental reminder interval override. null = use tenant default.
-  const [paygReminderInterval, setPaygReminderInterval] = useState<number | null>(null);
 
   // Auto-extension state. An auto-extend rental is a REGULAR rental (real end_date)
   // that auto-renews each period and is charged UPFRONT — handled by the auto-extend cron.
@@ -687,8 +671,8 @@ export const RentalCreateV2 = () => {
    * automatically". Nothing here applied it. `useDurationPromo` is the other
    * half of that rule — see the hook for the report that found it missing.
    *
-   * Pay-in-full only, matching the booking site: an instalment plan withdraws
-   * it, and PAYG and auto-extend rentals have no fixed length to price off.
+   * Pay-in-full only, matching the booking site: auto-extend rentals
+   * have no fixed length to price off.
    */
   const promoRentalDays =
     watchedStartDate && watchedEndDate
@@ -698,10 +682,7 @@ export const RentalCreateV2 = () => {
   useDurationPromo({
     tenantId: tenant?.id,
     rentalDays: promoRentalDays,
-    payInFull:
-      !isPayAsYouGo &&
-      !isAutoExtend &&
-      (installmentPlanType === 'full' || !rentalSettings?.installments_enabled),
+    payInFull: !isAutoExtend,
     promo: promoDetails,
     setPromo: setPromoDetails,
   });
@@ -785,17 +766,6 @@ export const RentalCreateV2 = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchedStartDate?.getTime(), watchedEndDate?.getTime()]);
 
-  // PAYG billing only supports Weekly/Monthly. The auto-determine effect above (and
-  // the "Monthly" default) can leave rental_period_type = "Daily", and the PAYG period
-  // <Select> only *displays* a coerced "Weekly" without writing it back — so the form
-  // would submit "Daily" and fail validation ("PAYG must use Weekly or Monthly billing").
-  // Normalize the actual form value whenever PAYG is active and it's still "Daily".
-  useEffect(() => {
-    if (isPayAsYouGo && watchedRentalPeriodType === "Daily") {
-      form.setValue("rental_period_type", "Weekly", { shouldValidate: true });
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPayAsYouGo, watchedRentalPeriodType]);
   const watchedInsuranceStatus = form.watch("insurance_status");
   const watchedDriverAge = form.watch("driver_age");
 
@@ -1342,20 +1312,6 @@ export const RentalCreateV2 = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [perPeriodRate, selectedVehicleId, watchedStartDate?.getTime(), watchedEndDate?.getTime(), vehicles, weekendPricingSettings, tenantHolidays, vehiclePricingOverrides, vehicleDailyPrices, isAutoExtend]);
 
-  // PAYG: monthly_amount IS the per-period billing amount (Weekly or Monthly).
-  // The duration-based effect above never fires for PAYG (no end_date), so we
-  // mirror perPeriodRate into the form's monthly_amount here. Without this,
-  // submission would fail with the "valid rental amount" Zod error because
-  // monthly_amount would stay undefined.
-  useEffect(() => {
-    if (!isPayAsYouGo) return;
-    const next = perPeriodRate ?? undefined;
-    if (next !== watchedMonthlyAmount) {
-      form.setValue("monthly_amount", next as any, { shouldValidate: false });
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPayAsYouGo, perPeriodRate]);
-
   // Note: End date is no longer auto-calculated from period type since period type
   // is now auto-determined from the date range. The admin picks both start and end dates manually.
 
@@ -1722,46 +1678,33 @@ export const RentalCreateV2 = () => {
         throw new Error(addlDriversValidationError);
       }
 
-      // PAYG vs regular mode validation
-      // Regular rentals require end_date + return_location + return_time + pickup_time;
-      // PAYG just requires pickup_time (anchor for the daily accrual window).
+      // Every rental requires end_date + return_location + return_time + pickup_time.
       //
       // The Zod schema already requires pickup_time via regex(/^\d{2}:\d{2}$/), but
       // we re-check here as a belt-and-suspenders guard. A meaningful number of
-      // historical non-PAYG rentals (~26% of recent portal-created ones) have
+      // historical rentals (~26% of recent portal-created ones) have
       // pickup_time = NULL despite the schema, suggesting some submit path bypasses
       // the resolver. An explicit guard here means even if Zod is somehow skipped
       // the rental never lands in the DB without a pickup time — operators won't
       // get "I can't see the pickup time" support tickets the next morning.
-      if (!isPayAsYouGo) {
-        if (!data.end_date) {
-          throw new Error("End date is required");
-        }
-        const minEndDate = addDays(data.start_date, 1);
-        if (!(isAfter(data.end_date, minEndDate) || data.end_date.getTime() === minEndDate.getTime())) {
-          throw new Error("End date must be at least 1 day after start date");
-        }
-        if (!data.pickup_time || !/^\d{2}:\d{2}$/.test(data.pickup_time)) {
-          throw new Error("Pickup time is required");
-        }
-        if (!data.return_time || !/^\d{2}:\d{2}$/.test(data.return_time)) {
-          throw new Error("Return time is required");
-        }
-        if (!sameAsPickup && (!data.return_location || data.return_location.trim() === '')) {
-          throw new Error("Return location is required");
-        }
-      } else {
-        // PAYG: pickup_time is the accrual anchor and must be present
-        if (!data.pickup_time || !/^\d{2}:\d{2}$/.test(data.pickup_time)) {
-          throw new Error("Pickup time is required for Pay-As-You-Go rentals");
-        }
-        if (data.rental_period_type === "Daily") {
-          throw new Error("Pay-As-You-Go rentals must use Weekly or Monthly billing");
-        }
+      if (!data.end_date) {
+        throw new Error("End date is required");
+      }
+      const minEndDate = addDays(data.start_date, 1);
+      if (!(isAfter(data.end_date, minEndDate) || data.end_date.getTime() === minEndDate.getTime())) {
+        throw new Error("End date must be at least 1 day after start date");
+      }
+      if (!data.pickup_time || !/^\d{2}:\d{2}$/.test(data.pickup_time)) {
+        throw new Error("Pickup time is required");
+      }
+      if (!data.return_time || !/^\d{2}:\d{2}$/.test(data.return_time)) {
+        throw new Error("Return time is required");
+      }
+      if (!sameAsPickup && (!data.return_location || data.return_location.trim() === '')) {
+        throw new Error("Return location is required");
       }
 
       // Check for blocked dates (global and vehicle-specific) — fallback for local blocked dates state
-      // Use start_date as both bounds for PAYG so we only block the start-day, not an open-ended range.
       const blockCheckEnd = data.end_date ?? data.start_date;
       const blockCheck = checkBlockedDatesOverlap(data.start_date, blockCheckEnd, data.vehicle_id);
       if (blockCheck.blocked) {
@@ -1778,44 +1721,6 @@ export const RentalCreateV2 = () => {
 
       setCreationProgress(2); // Step 2: Creating rental record
 
-      // Compute PAYG accrual anchor: start_date + pickup_time in the tenant's timezone.
-      // R1 design: payg_next_accrual_at is the START timestamp of the day-window currently due
-      // to be accrued (NOT start_ts + 24h). So day 1 accrues at start_ts itself (1pm 10 Apr →
-      // $30). The cron loops while next_accrual_at <= now() and advances by 24h after each post.
-      // This gates day 1 on the rental becoming Active (cron only picks status='Active' rows).
-      //
-      // CLAMP TO NOW: if the admin enters a backdated start (yesterday's date / past pickup_time),
-      // we floor the anchor to the rental creation moment. Otherwise the cron's R2 catch-up loop
-      // would post one accrual per missed window since the historical start_ts — fine in 24h prod
-      // mode (a day or two of catch-up) but disastrous in 5-min test mode (hundreds of accruals
-      // for a rental that was just created). Customers should never be billed for time before the
-      // rental record existed; if back-billing is needed, admin records a manual charge instead.
-      let paygStartTs: string | null = null;
-      let paygNextAccrualAt: string | null = null;
-      if (isPayAsYouGo && data.pickup_time) {
-        const [hh, mm] = data.pickup_time.split(':').map(Number);
-        const tz = tenant?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-        // Build a date string in the tenant's timezone and convert to UTC
-        const dateStr = data.start_date instanceof Date
-          ? format(data.start_date, 'yyyy-MM-dd')
-          : String(data.start_date).split('T')[0];
-        const localStr = `${dateStr}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`;
-        // Use Intl to compute the UTC offset for the tenant's timezone at this date/time
-        const tentative = new Date(localStr + 'Z'); // treat as UTC first
-        const utcFmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        const parts = utcFmt.formatToParts(tentative);
-        const p = (type: string) => parts.find(p => p.type === type)?.value || '00';
-        const tzLocal = new Date(`${p('year')}-${p('month')}-${p('day')}T${p('hour')}:${p('minute')}:${p('second')}Z`);
-        const offsetMs = tzLocal.getTime() - tentative.getTime();
-        const computedAnchor = new Date(tentative.getTime() - offsetMs);
-        // Floor to "now" — backdated input never produces backdated accrual catch-up.
-        const nowMs = Date.now();
-        const anchor = new Date(Math.max(computedAnchor.getTime(), nowMs));
-        paygStartTs = anchor.toISOString();
-        // Day 1 is due at the (clamped) rental start time.
-        paygNextAccrualAt = anchor.toISOString();
-      }
-
       // Auto-extension: the first upfront charge is due when the first paid period
       // ends (the form's end_date). The cron renews from there each period.
       let autoExtendNextChargeAt: string | null = null;
@@ -1826,8 +1731,6 @@ export const RentalCreateV2 = () => {
         autoExtendNextChargeAt = periodEnd.toISOString();
       }
 
-      // For PAYG rentals we clear end_date + return fields and persist accrual metadata.
-      // Use supabaseUntyped because some PAYG columns are not yet in generated types.
       // Record the waiver ON THE RENTAL, not only in the audit log, so this
       // rental stays identifiable as unverified for its whole life — for
       // disputes, insurance questions and reporting — without anyone having to
@@ -1857,8 +1760,7 @@ export const RentalCreateV2 = () => {
         // format() = the picker's LOCAL calendar date. toISOString() shifted the
         // stored dates one day EARLIER for staff in UTC+ timezones (e.g. Manila).
         start_date: format(data.start_date, 'yyyy-MM-dd'),
-        // Regular: use form's end_date. PAYG: null (open-ended).
-        end_date: isPayAsYouGo ? null : (data.end_date ? format(data.end_date, 'yyyy-MM-dd') : null),
+        end_date: data.end_date ? format(data.end_date, 'yyyy-MM-dd') : null,
         rental_period_type: data.rental_period_type,
         monthly_amount: data.monthly_amount,
         status: "Pending",
@@ -1866,23 +1768,22 @@ export const RentalCreateV2 = () => {
         source: "portal",
         tenant_id: tenant?.id,
         pickup_location: data.pickup_location || null,
-        return_location: isPayAsYouGo ? null : (sameAsPickup ? data.pickup_location : data.return_location || null),
+        return_location: sameAsPickup ? data.pickup_location : data.return_location || null,
         pickup_location_id: pickupMethod === 'location' ? (pickupLocationId || null) : null,
-        return_location_id: isPayAsYouGo
-          ? null
-          : (!sameAsPickup && returnMethod === 'location' ? (returnLocationId || null) : (sameAsPickup && pickupMethod === 'location' ? (pickupLocationId || null) : null)),
+        return_location_id: !sameAsPickup && returnMethod === 'location'
+          ? (returnLocationId || null)
+          : (sameAsPickup && pickupMethod === 'location' ? (pickupLocationId || null) : null),
         pickup_time: data.pickup_time || null,
-        return_time: isPayAsYouGo ? null : (data.return_time || null),
+        return_time: data.return_time || null,
         driver_age_range: data.driver_age ? (data.driver_age < 25 ? 'under_25' : data.driver_age > 70 ? 'over_70' : '25_70') : null,
         promo_code: promoDetails?.code || null,
         discount_applied: discountAmount > 0 ? discountAmount : null,
-        // PAYG: Bonzah insurance is not offered per the product spec; force "pending" if PAYG.
-        insurance_status: isPayAsYouGo ? "pending" : (submitBonzahPremium > 0 ? "bonzah" : (data.insurance_status || "pending")),
-        insurance_premium: isPayAsYouGo ? null : (submitBonzahPremium > 0 ? submitBonzahPremium : null),
+        insurance_status: submitBonzahPremium > 0 ? "bonzah" : (data.insurance_status || "pending"),
+        insurance_premium: submitBonzahPremium > 0 ? submitBonzahPremium : null,
         renewed_from_rental_id: renewFromId || null,
         delivery_method: rentalSettings?.lockbox_enabled ? deliveryMethod : null,
         delivery_fee: effectiveDeliveryFee > 0 ? effectiveDeliveryFee : null,
-        collection_fee: isPayAsYouGo ? null : (effectiveCollectionFee > 0 ? effectiveCollectionFee : null),
+        collection_fee: effectiveCollectionFee > 0 ? effectiveCollectionFee : null,
         delivery_option: pickupMethod,
         daily_mileage_override: dailyMileageOverride,
         weekly_mileage_override: weeklyMileageOverride,
@@ -1899,8 +1800,6 @@ export const RentalCreateV2 = () => {
         unlimited_mileage_total: unlimitedMileageEnabled && unlimitedMileageFlat
           ? Number(unlimitedMileageFlat.toFixed(2))
           : null,
-        has_installment_plan: !isPayAsYouGo && !isAutoExtend && installmentPlanType !== 'full' && rentalSettings?.installments_enabled,
-        is_pay_as_you_go: isPayAsYouGo,
         // Auto-extension (regular rental that auto-renews + bills upfront each period).
         auto_extend_enabled: isAutoExtend,
         auto_extend_charge_mode: isAutoExtend ? autoExtendChargeMode : 'pay_link',
@@ -1913,14 +1812,6 @@ export const RentalCreateV2 = () => {
         // (which can change after this rental is signed). The agreement merge
         // variable {{is_gig_driver}} prefers this rental-level value.
         is_gig_driver: isGigDriver,
-        // PAYG accrual state (nullable — only set when PAYG)
-        payg_start_ts: paygStartTs,
-        payg_next_accrual_at: paygNextAccrualAt,
-        payg_accrual_day_count: 0,
-        payg_reminder_count: 0,
-        payg_paused: false,
-        // Per-rental reminder interval override (null = use tenant default)
-        payg_reminder_interval_days: isPayAsYouGo ? paygReminderInterval : null,
         // Per-rental security-deposit override. NULL keeps the tenant default
         // (tenants.global_deposit_amount); a numeric value overrides it for this
         // rental only and is honoured by place-deposit-hold + the Stripe / email
@@ -1933,12 +1824,12 @@ export const RentalCreateV2 = () => {
       };
 
       // Final-pass payload guard. The Zod schema and the submit-handler validation
-      // above both require pickup_time, but ~26% of recent non-PAYG portal rentals
+      // above both require pickup_time, but ~26% of recent portal rentals
       // still landed with pickup_time = NULL — so something is slipping past both
       // gates (likely a programmatic submit path or stale form state). Refusing
       // the insert here is the last line of defense before operators end up not
       // knowing what time their customer is supposed to arrive.
-      if (!isPayAsYouGo && !rentalInsertPayload.pickup_time) {
+      if (!rentalInsertPayload.pickup_time) {
         throw new Error("Pickup time is required");
       }
 
@@ -2336,7 +2227,7 @@ export const RentalCreateV2 = () => {
         // Don't throw - rental is already created, just log the error
       }
 
-      // Calculate pricing — shared by both invoice and installment plan creation
+      // Calculate pricing
       const discountedAmount = data.monthly_amount - discountAmount;
       const taxAmount = taxOverride !== null ? taxOverride : calculateTaxAmount(discountedAmount);
       const serviceFee = serviceFeeOverride !== null ? serviceFeeOverride : calculateServiceFee(discountedAmount);
@@ -2344,8 +2235,7 @@ export const RentalCreateV2 = () => {
         ? (depositOverride !== null ? depositOverride : calculateSecurityDeposit(data.vehicle_id))
         : 0;
       const insurancePremium = submitBonzahPremium > 0 && !bonzahNotBought ? submitBonzahPremium : 0;
-      // Per-day extras bill unit price × rental days; per-trip bill flat. PAYG (no
-      // end date) has no fixed length, so per-day extras fall back to a single day.
+      // Per-day extras bill unit price × rental days; per-trip bill flat.
       const extrasDays = data.end_date ? Math.max(1, differenceInDays(data.end_date, data.start_date)) : 1;
       const extrasTotal = calcExtrasTotal(selectedExtras, (activeExtras || []) as any[], extrasDays);
       // Two deposit models, chosen per tenant by tenants.deposit_charge_enabled.
@@ -2397,237 +2287,44 @@ export const RentalCreateV2 = () => {
       const chargedDeposit = depositChargedNow ? securityDeposit : 0;
       const totalAmount = discountedAmount + taxAmount + serviceFee + insurancePremium + effectiveDeliveryFee + effectiveCollectionFee + extrasTotal + chargedDeposit;
 
-      // Track if this is an installment rental (used for routing after creation)
-      const isInstallmentRental = installmentPlanType !== 'full' && rentalSettings?.installments_enabled;
-
       // Generate invoice — REQUIRED for payment breakdown to work.
-      // PAYG rentals skip the upfront invoice entirely: charges are accrued daily by the cron,
-      // not pre-billed. Creating an invoice here causes apply-payment to retroactively materialise
-      // Tax/Service Fee/Insurance/Delivery/Extras charges from the invoice, which then collide
-      // with daily accruals.
       const invoiceNotes = `Monthly rental fee for ${selectedVehicle?.make} ${selectedVehicle?.model} (${vehicleReg})`;
 
-      if (!isPayAsYouGo) {
-        const invoice = await createInvoice({
-          rental_id: rental.id,
-          customer_id: data.customer_id,
-          vehicle_id: data.vehicle_id,
-          invoice_date: data.start_date,
-          due_date: addMonths(data.start_date, 1),
-          subtotal: discountedAmount,
-          tax_amount: taxAmount,
-          service_fee: serviceFee,
-          // 0 on the hold path, the real amount on the charged path. See the
-          // depositIsCharged comment above — this drives the ledger Charge.
-          security_deposit: chargedDeposit,
-          insurance_premium: insurancePremium,
-          delivery_fee: effectiveDeliveryFee,
-          extras_total: extrasTotal,
-          total_amount: totalAmount,
-          notes: invoiceNotes,
-          tenant_id: tenant?.id,
-        });
+      const invoice = await createInvoice({
+        rental_id: rental.id,
+        customer_id: data.customer_id,
+        vehicle_id: data.vehicle_id,
+        invoice_date: data.start_date,
+        due_date: addMonths(data.start_date, 1),
+        subtotal: discountedAmount,
+        tax_amount: taxAmount,
+        service_fee: serviceFee,
+        // 0 on the hold path, the real amount on the charged path. See the
+        // depositIsCharged comment above — this drives the ledger Charge.
+        security_deposit: chargedDeposit,
+        insurance_premium: insurancePremium,
+        delivery_fee: effectiveDeliveryFee,
+        extras_total: extrasTotal,
+        total_amount: totalAmount,
+        notes: invoiceNotes,
+        tenant_id: tenant?.id,
+      });
 
-        // Add discount info to invoice for display
-        setGeneratedInvoice({
-          ...invoice,
-          discount_amount: discountAmount > 0 ? discountAmount : undefined,
-          promo_code: promoDetails?.code,
-        } as any);
-      }
+      // Add discount info to invoice for display
+      setGeneratedInvoice({
+        ...invoice,
+        discount_amount: discountAmount > 0 ? discountAmount : undefined,
+        promo_code: promoDetails?.code,
+      } as any);
 
       // Generate charges split by category (uses invoice breakdown created above).
-      // Skip for PAYG — the accrual cron handles daily charge generation instead.
-      if (!isPayAsYouGo) {
-        const { error: chargeError } = await supabase.rpc("generate_first_charge_for_rental", {
-          rental_id_param: rental.id
-        });
+      const { error: chargeError } = await supabase.rpc("generate_first_charge_for_rental", {
+        rental_id_param: rental.id
+      });
 
-        if (chargeError) {
-          console.error("Error generating charges:", chargeError);
-          // Don't throw - rental is already created, charges can be created manually
-        }
-      } else if (depositChargedNow && chargedDeposit > 0) {
-        // PAYG has no invoice and never calls generate_first_charge_for_rental,
-        // and apply-payment explicitly refuses to auto-create charges for PAYG
-        // rentals (the accrual cron is the sole writer of daily Rental/Tax/
-        // Service Fee). So nothing upstream will ever create the deposit Charge.
-        // Without this insert the deposit has nothing to allocate against and a
-        // payment for it silently becomes an unapplied Credit.
-        const depositDate = format(data.start_date, 'yyyy-MM-dd');
-        const { error: depositChargeError } = await supabase.from("ledger_entries").insert({
-          customer_id: data.customer_id,
-          rental_id: rental.id,
-          vehicle_id: data.vehicle_id,
-          tenant_id: tenant?.id,
-          entry_date: depositDate,
-          due_date: depositDate,
-          type: "Charge",
-          category: "Security Deposit",
-          amount: chargedDeposit,
-          remaining_amount: chargedDeposit,
-        });
-
-        if (depositChargeError) {
-          console.error("Error creating PAYG security deposit charge:", depositChargeError);
-          // Don't throw - rental exists; the deposit can be raised manually.
-        }
-      }
-
-      // Create installment plan if selected
-      if (installmentPlanType !== 'full' && rentalSettings?.installments_enabled && rentalSettings?.installment_config) {
-        try {
-          const instConfig = rentalSettings.installment_config;
-          const whatGetsSplit = instConfig.what_gets_split || 'rental_only';
-          const chargeFirst = instConfig.charge_first_upfront !== false;
-
-          let installableAmt = discountedAmount;
-          if (whatGetsSplit === 'rental_tax' || whatGetsSplit === 'rental_tax_extras') {
-            installableAmt += taxAmount;
-          }
-
-          const rentalDaysCalc = Math.max(1, differenceInDays(data.end_date, data.start_date));
-
-          // Cadence resolution mirrors the plan-builder so the saved plan, the
-          // schedule preview, and the calendar preview all agree. The new
-          // installment_config shape stores cadence as `{weekly|monthly}_payments_per_unit`
-          // (1× / 2× / 4×); the legacy shape stored a fixed count cap. We honor
-          // both — new shape wins when present.
-          const usingNewCadence =
-            (instConfig as any)?.weekly_enabled !== undefined ||
-            (instConfig as any)?.monthly_enabled !== undefined ||
-            (instConfig as any)?.weekly_payments_per_unit !== undefined ||
-            (instConfig as any)?.monthly_payments_per_unit !== undefined;
-
-          let unit: 'week' | 'month' = 'week';
-          let paymentsPerUnit = 1;
-          let intervalDays = 7;
-          let numInstallments = 1;
-          let dbPlanType: 'weekly' | 'semiweekly' | 'monthly' = 'weekly';
-
-          if (usingNewCadence) {
-            if (installmentPlanType === 'weekly' || installmentPlanType === 'semiweekly') {
-              unit = 'week';
-              paymentsPerUnit = installmentPlanType === 'semiweekly' ? 2 : 1;
-              dbPlanType = installmentPlanType;
-            } else if (installmentPlanType === 'monthly') {
-              unit = 'month';
-              paymentsPerUnit = ((instConfig as any).monthly_payments_per_unit ?? 1) as 1 | 2 | 4;
-              dbPlanType = 'monthly';
-            }
-            const span = unit === 'week' ? 7 : 30;
-            intervalDays = span / paymentsPerUnit;
-            numInstallments = Math.max(2, Math.ceil(rentalDaysCalc / intervalDays));
-          } else {
-            // Legacy fixed-count cap behavior preserved for unmigrated tenants.
-            if (installmentPlanType === 'weekly') {
-              unit = 'week';
-              paymentsPerUnit = 1;
-              intervalDays = 7;
-              dbPlanType = 'weekly';
-              numInstallments = (instConfig as any).weekly_installments_limit ?? (instConfig as any).max_installments_weekly ?? 4;
-            } else if (installmentPlanType === 'monthly') {
-              unit = 'month';
-              paymentsPerUnit = 1;
-              intervalDays = 30;
-              dbPlanType = 'monthly';
-              numInstallments = (instConfig as any).monthly_installments_limit ?? (instConfig as any).max_installments_monthly ?? 6;
-            } else if (installmentPlanType === 'semiweekly') {
-              // Customer somehow chose semiweekly on a legacy-config tenant —
-              // map it sensibly: 2× weekly = 3.5-day cadence.
-              unit = 'week';
-              paymentsPerUnit = 2;
-              intervalDays = 3.5;
-              dbPlanType = 'semiweekly';
-              numInstallments = Math.max(2, Math.ceil(rentalDaysCalc / intervalDays));
-            }
-          }
-
-          const autoInstAmt = Math.floor((installableAmt / numInstallments) * 100) / 100;
-          const effectiveInstAmt = installmentAmountOverride !== null ? installmentAmountOverride : autoInstAmt;
-          const firstAmt = chargeFirst ? effectiveInstAmt : 0;
-          const scheduledCount = chargeFirst ? numInstallments - 1 : numInstallments;
-
-          // First post-day-zero due date is one cadence interval after start.
-          const firstScheduledDate = addDays(data.start_date, Math.round(intervalDays));
-
-          // Create installment plan record
-          const { data: plan, error: planError } = await (supabase as any)
-            .from('installment_plans')
-            .insert({
-              rental_id: rental.id,
-              tenant_id: tenant?.id,
-              customer_id: data.customer_id,
-              plan_type: dbPlanType,
-              unit,
-              payments_per_unit: paymentsPerUnit,
-              total_installable_amount: installableAmt,
-              number_of_installments: numInstallments,
-              installment_amount: effectiveInstAmt,
-              upfront_amount: securityDeposit + serviceFee + (whatGetsSplit === 'rental_only' ? taxAmount : 0) + firstAmt,
-              upfront_paid: false,
-              status: 'pending',
-              paid_installments: 0,
-              total_paid: 0,
-              next_due_date: format(firstScheduledDate, 'yyyy-MM-dd'),
-              config: {
-                charge_first_upfront: chargeFirst,
-                what_gets_split: whatGetsSplit,
-                grace_period_days: (instConfig as any).grace_period_days ?? 3,
-                max_retry_attempts: (instConfig as any).max_retry_attempts ?? 3,
-                retry_interval_days: (instConfig as any).retry_interval_days ?? 1,
-              },
-            })
-            .select()
-            .single();
-
-          if (planError) {
-            console.error('Error creating installment plan:', planError);
-          } else if (plan) {
-            // Create scheduled installments. Slot offsets:
-            //   chargeFirst=true  → slot i is charged at start + i × interval
-            //                       (slot 0 = today's installment, charged with upfront)
-            //   chargeFirst=false → slot i is charged at start + (i+1) × interval
-            //                       (no slot lands on day zero; first payment is one
-            //                       interval after start)
-            const installments = Array.from({ length: numInstallments }, (_, i) => {
-              const isLast = i === numInstallments - 1;
-              const slotOffset = chargeFirst ? i : i + 1;
-              const dueDate = addDays(data.start_date, Math.round(intervalDays * slotOffset));
-              const lastAmt = Math.round((installableAmt - (effectiveInstAmt * (numInstallments - 1))) * 100) / 100;
-
-              return {
-                installment_plan_id: plan.id,
-                tenant_id: tenant?.id,
-                rental_id: rental.id,
-                customer_id: data.customer_id,
-                installment_number: i + 1,
-                amount: isLast ? lastAmt : effectiveInstAmt,
-                due_date: format(dueDate, 'yyyy-MM-dd'),
-                status: 'scheduled',
-                failure_count: 0,
-              };
-            });
-
-            const { error: schedError } = await (supabase as any)
-              .from('scheduled_installments')
-              .insert(installments);
-
-            if (schedError) {
-              console.error('Error creating scheduled installments:', schedError);
-            }
-
-            // Link plan to rental
-            await supabase
-              .from('rentals')
-              .update({ installment_plan_id: plan.id } as any)
-              .eq('id', rental.id);
-
-          }
-        } catch (installmentError) {
-          console.error('Error setting up installment plan:', installmentError);
-          // Non-fatal — rental is already created
-        }
+      if (chargeError) {
+        console.error("Error generating charges:", chargeError);
+        // Don't throw - rental is already created, charges can be created manually
       }
 
       setCreationProgress(6); // Step 6: Sending notifications
@@ -2751,29 +2448,8 @@ export const RentalCreateV2 = () => {
       await new Promise(resolve => setTimeout(resolve, 600));
       setCreationProgress(0);
 
-      // If installment plan was selected, skip payment/invoice dialogs — go straight to rental detail.
-      // PAYG also skips: there is no upfront amount to collect — charges accrue daily.
-      if (isInstallmentRental) {
-        const planLabel = installmentPlanType === 'weekly'
-          ? 'Weekly'
-          : installmentPlanType === 'semiweekly'
-            ? 'Twice-weekly'
-            : 'Monthly';
-        toast({
-          title: "Rental Created with Installment Plan",
-          description: `${planLabel} installment plan created for ${customerName} • ${vehicleReg}`,
-        });
-        router.push(`/rentals/${rental.id}`);
-      } else if (isPayAsYouGo) {
-        toast({
-          title: "Pay-As-You-Go Rental Created",
-          description: `Daily accrual will start from ${rental.start_date}. View the ledger on the rental detail page.`,
-        });
-        router.push(`/rentals/${rental.id}`);
-      } else {
-        // Show payment options dialog for full-payment rentals
-        setShowPaymentDialog(true);
-      }
+      // Show the payment options dialog
+      setShowPaymentDialog(true);
     } catch (error: any) {
       console.error("Error creating rental:", error);
       setCreationProgress(0);
@@ -2996,8 +2672,6 @@ export const RentalCreateV2 = () => {
     setWeeklyMileageOverride(null);
     setMonthlyMileageOverride(null);
     setExcessRateOverride(null);
-    setInstallmentPlanType('full');
-    setInstallmentAmountOverride(null);
     setDeliveryMethod('in_person');
     setLockboxCodeInput('');
     setPickupMethod('fixed');
@@ -3016,13 +2690,10 @@ export const RentalCreateV2 = () => {
     resetRentalForm();
   };
 
-  /** Modes this tenant has switched on. `installments` is a plan inside a
-      regular rental here, not a fourth mode, so it is never offered — selecting
-      it would put the grid in a state the submit handler has no concept of. */
+  /** Modes this tenant has switched on. */
   const availableBookingModes = useMemo(
     () => [
       'fixed' as const,
-      ...((rentalSettings as any)?.pay_as_you_go_enabled ? ['payg' as const] : []),
       ...((rentalSettings as any)?.auto_extend_enabled ? ['auto_extend' as const] : []),
     ],
     [rentalSettings]
@@ -3042,41 +2713,14 @@ export const RentalCreateV2 = () => {
     // The grid calls the standard mode "fixed"; this page has always called it
     // "regular", and the submit path keys off that name.
     const val = mode === 'fixed' ? 'regular' : mode;
-    setIsPayAsYouGo(val === 'payg');
     setIsAutoExtend(val === 'auto_extend');
     if (val === 'auto_extend') {
-      // Auto-extend bills per-period upfront — like PAYG it's Weekly/Monthly with an
-      // explicit per-period rate, but it's a REGULAR rental (keeps end_date + return).
-      setInstallmentPlanType('full');
-      setInstallmentAmountOverride(null);
+      // Auto-extend bills per-period upfront — Weekly/Monthly with an explicit
+      // per-period rate, but it's a REGULAR rental (keeps end_date + return).
       if (form.getValues('rental_period_type') === 'Daily') {
         form.setValue('rental_period_type', 'Weekly');
       }
       setAutoExtendChargeMode(((rentalSettings as any)?.auto_extend_default_charge_mode ?? 'pay_link') as 'auto_charge' | 'pay_link');
-    }
-    if (val === 'payg') {
-      setInstallmentPlanType('full');
-      setInstallmentAmountOverride(null);
-      form.setValue('promo_code', '');
-      setPromoDetails(null);
-      setPromoError(null);
-      form.setValue('end_date', undefined as any);
-      form.setValue('return_time', undefined as any);
-      form.setValue('return_location', '');
-      // PAYG is Weekly or Monthly only (per product spec — no daily rate).
-      // Default to Weekly; user can switch to Monthly in the period selector.
-      form.setValue('rental_period_type', 'Weekly');
-      // Clear the rate fields — user enters the per-period billing amount
-      // explicitly so they confirm the rate they're billing (no silent auto-fill
-      // from vehicle.daily_rent, which is a daily price not a weekly/monthly one).
-      setPerPeriodRate(null);
-      form.setValue('monthly_amount', undefined as any);
-      setBonzahCoverage({ cdw: false, rcli: false, sli: false, pai: false });
-      setBonzahPremium(0);
-      setSelectedExtras({});
-      setDeliveryFeeOverride(0);
-      setCollectionFeeOverride(0);
-      setInsuranceDocId(null);
     }
   };
 
@@ -3134,7 +2778,7 @@ export const RentalCreateV2 = () => {
           {/*
             `bookingMode` answers only "has the operator chosen yet?" (it gates
             Continue). WHICH mode is shown as chosen is derived from
-            isAutoExtend/isPayAsYouGo — the same pair the form's own Payment
+            isAutoExtend — the same flag the form's own Payment
             Mode control writes — so stepping back here after changing the mode
             inside the form shows what is actually set, not what was picked
             first. There is one source of truth and this is a view of it.
@@ -3144,9 +2788,7 @@ export const RentalCreateV2 = () => {
               bookingMode
                 ? isAutoExtend
                   ? 'auto_extend'
-                  : isPayAsYouGo
-                    ? 'payg'
-                    : 'fixed'
+                  : 'fixed'
                 : null
             }
             available={availableBookingModes}
@@ -3891,14 +3533,12 @@ export const RentalCreateV2 = () => {
                                             setUnlimitedMileageFlat(null);
                                             setLockboxCodeInput(vehicle.lockbox_code || '');
 
-                                            // Dates: PAYG never has a range, so leave them.
-                                            // Standard: preserve dates when they're still valid
+                                            // Dates: preserve them when they're still valid
                                             // for the new vehicle; show conflict dialog otherwise.
                                             // The previous behaviour (always wipe) forced the
                                             // operator to re-pick dates after every swap, which
                                             // also reset the period type and amount — annoying
                                             // when the operator just wanted to compare vehicles.
-                                            if (isPayAsYouGo) return;
                                             const start = form.getValues("start_date");
                                             const end = form.getValues("end_date");
                                             if (!start || !end) return; // nothing to preserve
@@ -4040,8 +3680,8 @@ export const RentalCreateV2 = () => {
                 />
               )}
 
-              {/* ── Payment Mode: Regular vs Pay As You Go vs Auto-Extend (positioned after Customer & Vehicle) ──────── */}
-              {((rentalSettings as any)?.pay_as_you_go_enabled || (rentalSettings as any)?.auto_extend_enabled) && selectedVehicleId && (
+              {/* ── Payment Mode: Regular vs Auto-Extend (positioned after Customer & Vehicle) ──────── */}
+              {(rentalSettings as any)?.auto_extend_enabled && selectedVehicleId && (
                 <div className="rounded-xl border bg-card shadow-sm">
                   <div className="flex items-center gap-1.5 px-6 py-3.5 border-b bg-primary/15 rounded-t-xl">
                     <div className="flex items-center justify-center h-7 w-7 rounded-md bg-primary/20 text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">
@@ -4051,63 +3691,27 @@ export const RentalCreateV2 = () => {
                   </div>
                   <div className="p-5 space-y-4">
                     <RadioGroup
-                      value={isAutoExtend ? 'auto_extend' : isPayAsYouGo ? 'payg' : 'regular'}
+                      value={isAutoExtend ? 'auto_extend' : 'regular'}
                       onValueChange={(val) => {
-                        setIsPayAsYouGo(val === 'payg');
                         setIsAutoExtend(val === 'auto_extend');
                         if (val === 'auto_extend') {
-                          // Auto-extend bills per-period upfront — like PAYG it's Weekly/Monthly with an
-                          // explicit per-period rate, but it's a REGULAR rental (keeps end_date + return).
-                          setInstallmentPlanType('full');
-                          setInstallmentAmountOverride(null);
+                          // Auto-extend bills per-period upfront — Weekly/Monthly with an explicit
+                          // per-period rate, but it's a REGULAR rental (keeps end_date + return).
                           if (form.getValues('rental_period_type') === 'Daily') {
                             form.setValue('rental_period_type', 'Weekly');
                           }
                           setAutoExtendChargeMode(((rentalSettings as any)?.auto_extend_default_charge_mode ?? 'pay_link') as 'auto_charge' | 'pay_link');
                         }
-                        if (val === 'payg') {
-                          setInstallmentPlanType('full');
-                          setInstallmentAmountOverride(null);
-                          form.setValue('promo_code', '');
-                          setPromoDetails(null);
-                          setPromoError(null);
-                          form.setValue('end_date', undefined as any);
-                          form.setValue('return_time', undefined as any);
-                          form.setValue('return_location', '');
-                          // PAYG is Weekly or Monthly only (per product spec — no daily rate).
-                          // Default to Weekly; user can switch to Monthly in the period selector.
-                          form.setValue('rental_period_type', 'Weekly');
-                          // Clear the rate fields — user enters the per-period billing amount
-                          // explicitly so they confirm the rate they're billing (no silent auto-fill
-                          // from vehicle.daily_rent, which is a daily price not a weekly/monthly one).
-                          setPerPeriodRate(null);
-                          form.setValue('monthly_amount', undefined as any);
-                          setBonzahCoverage({ cdw: false, rcli: false, sli: false, pai: false });
-                          setBonzahPremium(0);
-                          setSelectedExtras({});
-                          setDeliveryFeeOverride(0);
-                          setCollectionFeeOverride(0);
-                          setInsuranceDocId(null);
-                        }
                       }}
                       className="space-y-2"
                     >
-                      <label className={cn("flex items-center gap-3 rounded-lg border p-3 cursor-pointer transition-colors", !isPayAsYouGo ? "border-primary bg-primary/5" : "hover:border-primary/40 hover:bg-primary/5 dark:hover:border-[hsl(var(--v2-link,var(--primary))_/_0.4)] dark:hover:bg-[hsl(var(--v2-hover,var(--muted)))]")}>
+                      <label className={cn("flex items-center gap-3 rounded-lg border p-3 cursor-pointer transition-colors", !isAutoExtend ? "border-primary bg-primary/5" : "hover:border-primary/40 hover:bg-primary/5 dark:hover:border-[hsl(var(--v2-link,var(--primary))_/_0.4)] dark:hover:bg-[hsl(var(--v2-hover,var(--muted)))]")}>
                         <RadioGroupItem value="regular" />
                         <div>
                           <span className="text-sm font-medium">Regular</span>
-                          <p className="text-xs text-muted-foreground">Standard payment — pay upfront or via installments</p>
+                          <p className="text-xs text-muted-foreground">Standard payment — pay upfront</p>
                         </div>
                       </label>
-                      {(rentalSettings as any)?.pay_as_you_go_enabled && (
-                        <label className={cn("flex items-center gap-3 rounded-lg border p-3 cursor-pointer transition-colors", isPayAsYouGo ? "border-primary bg-primary/5" : "hover:border-primary/40 hover:bg-primary/5 dark:hover:border-[hsl(var(--v2-link,var(--primary))_/_0.4)] dark:hover:bg-[hsl(var(--v2-hover,var(--muted)))]")}>
-                          <RadioGroupItem value="payg" />
-                          <div>
-                            <span className="text-sm font-medium">Pay As You Go</span>
-                            <p className="text-xs text-muted-foreground">Rental amount, tax, and percentage-based service fees are paid incrementally (in arrears)</p>
-                          </div>
-                        </label>
-                      )}
                       {(rentalSettings as any)?.auto_extend_enabled && (
                         <label className={cn("flex items-center gap-3 rounded-lg border p-3 cursor-pointer transition-colors", isAutoExtend ? "border-primary bg-primary/5" : "hover:border-primary/40 hover:bg-primary/5 dark:hover:border-[hsl(var(--v2-link,var(--primary))_/_0.4)] dark:hover:bg-[hsl(var(--v2-hover,var(--muted)))]")}>
                           <RadioGroupItem value="auto_extend" />
@@ -4149,134 +3753,6 @@ export const RentalCreateV2 = () => {
                           Set <strong>Rental Period Type</strong> and the per-period <strong>rate</strong> below, and an <strong>end date</strong> one period out (e.g. +7 days for weekly). The system renews and charges from there.
                         </p>
                       </div>
-                    )}
-
-                    {isPayAsYouGo && (
-                      <div className="space-y-2">
-                        <Label className="text-sm font-medium">Reminder Interval (days)</Label>
-                        <Input
-                          type="number"
-                          min={1}
-                          max={365}
-                          placeholder={`Default: ${(rentalSettings as any)?.payg_reminder_interval_days ?? 4}`}
-                          value={paygReminderInterval ?? ''}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            if (val === '') {
-                              setPaygReminderInterval(null);
-                            } else {
-                              const n = parseInt(val);
-                              setPaygReminderInterval(isNaN(n) ? null : Math.max(1, Math.min(365, n)));
-                            }
-                          }}
-                        />
-                        <p className="text-xs text-muted-foreground">
-                          Leave empty to use the tenant default (
-                          {(rentalSettings as any)?.payg_reminder_interval_days ?? 4} days).
-                          Reminders fire after a {(rentalSettings as any)?.payg_grace_period_days ?? 2}-day grace period, then every N days while there is an outstanding balance.
-                        </p>
-                      </div>
-                    )}
-
-                    {isPayAsYouGo && (() => {
-                      const currency = tenant?.currency_code || 'USD';
-                      const rentalAmount = watchedMonthlyAmount || 0;
-                      const discountAmt = promoDetails ? calculateDiscount(rentalAmount) : 0;
-                      const discounted = rentalAmount - discountAmt;
-                      const tax = taxOverride !== null ? taxOverride : calculateTaxAmount(discounted);
-                      const serviceFee = serviceFeeOverride !== null ? serviceFeeOverride : calculateServiceFee(discounted);
-                      const deposit = depositOverride !== null ? depositOverride : calculateSecurityDeposit(form.getValues("vehicle_id"));
-                      const isServiceFeePercentage = rentalSettings?.service_fee_type === 'percentage';
-                      const isServiceFeeEnabled = rentalSettings?.service_fee_enabled && serviceFee > 0;
-
-                      const paygItems: { label: string; amount: number }[] = [
-                        { label: 'Rental Amount', amount: discounted },
-                      ];
-                      if (rentalSettings?.tax_enabled && tax > 0) {
-                        paygItems.push({ label: `Tax (${rentalSettings.tax_percentage}%)`, amount: tax });
-                      }
-                      if (isServiceFeeEnabled && isServiceFeePercentage) {
-                        paygItems.push({ label: `Service Fee (${rentalSettings?.service_fee_value}%)`, amount: serviceFee });
-                      }
-                      const paygTotal = paygItems.reduce((s, i) => s + i.amount, 0);
-
-                      const normalItems: { label: string; amount: number }[] = [];
-                      if (isServiceFeeEnabled && !isServiceFeePercentage) {
-                        normalItems.push({ label: 'Service Fee (fixed)', amount: serviceFee });
-                      }
-                      if (rentalSettings?.security_deposit_enabled && deposit > 0) {
-                        normalItems.push({ label: depositIsCharged ? 'Security Deposit' : 'Pre-Authorization', amount: deposit });
-                      }
-
-                      return (
-                        <div className="mt-3 rounded-lg border border-primary/25 dark:border-primary/30 bg-primary/5 dark:bg-primary/10 p-4 space-y-3">
-                          <div className="flex items-start gap-2">
-                            <Info className="h-4 w-4 text-primary dark:text-[hsl(var(--v2-link,var(--primary)))] mt-0.5 flex-shrink-0" />
-                            <div className="space-y-1">
-                              <p className="text-sm font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">How Pay As You Go works</p>
-                              <p className="text-xs text-muted-foreground">
-                                The customer pays the rental charges incrementally over time instead of upfront. You record each payment as it comes in from the rental detail page.
-                              </p>
-                            </div>
-                          </div>
-
-                          {discounted > 0 && (
-                            <div className="space-y-2 pt-2 border-t border-primary/20">
-                              <p className="text-xs font-semibold text-primary dark:text-[hsl(var(--v2-link,var(--primary)))] uppercase tracking-wider">Paid Incrementally (PAYG)</p>
-                              {paygItems.map(item => (
-                                <div key={item.label} className="flex justify-between text-sm">
-                                  <span className="text-muted-foreground">{item.label}</span>
-                                  <span className="font-medium">{formatCurrency(item.amount, currency)}</span>
-                                </div>
-                              ))}
-                              <div className="flex justify-between text-sm font-semibold border-t border-primary/20 pt-1.5">
-                                <span className="text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">PAYG Total</span>
-                                <span className="text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">{formatCurrency(paygTotal, currency)}</span>
-                              </div>
-
-                              {normalItems.length > 0 && (
-                                <>
-                                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider pt-2">Charged Separately</p>
-                                  {normalItems.map(item => (
-                                    <div key={item.label} className="flex justify-between text-sm">
-                                      <span className="text-muted-foreground">{item.label}</span>
-                                      <span className="font-medium">{formatCurrency(item.amount, currency)}</span>
-                                    </div>
-                                  ))}
-                                </>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
-
-                    {isPayAsYouGo && (
-                      <PaygSchedulePreview
-                        periodType={watchedRentalPeriodType}
-                        amount={watchedMonthlyAmount}
-                        startDate={watchedStartDate}
-                        currencyCode={tenant?.currency_code || 'USD'}
-                        tenantReminderIntervalDays={(rentalSettings as any)?.payg_reminder_interval_days ?? null}
-                        reminderIntervalOverride={paygReminderInterval}
-                        tenantGracePeriodDays={(rentalSettings as any)?.payg_grace_period_days ?? null}
-                        // Pricing config drives the "Daily breakdown" math.
-                        // Same source the accrue-payg-charges cron reads, so
-                        // the preview before submit matches what the cron will
-                        // actually bill once the rental starts accruing.
-                        taxEnabled={(rentalSettings as any)?.tax_enabled ?? null}
-                        taxPercentage={(rentalSettings as any)?.tax_percentage ?? null}
-                        serviceFeeEnabled={(rentalSettings as any)?.service_fee_enabled ?? null}
-                        serviceFeeType={(rentalSettings as any)?.service_fee_type ?? null}
-                        serviceFeeValue={(rentalSettings as any)?.service_fee_value ?? null}
-                        // Pre-create edit: save just mutates local state. The value
-                        // is persisted to rentals.payg_reminder_interval_days when
-                        // the form submits (via setPaygReminderInterval being
-                        // included in the rental insert payload).
-                        onSaveReminderInterval={async (newInterval) => {
-                          setPaygReminderInterval(newInterval);
-                        }}
-                      />
                     )}
                   </div>
                 </div>
@@ -4353,7 +3829,7 @@ export const RentalCreateV2 = () => {
                       control={form.control}
                       name="pickup_time"
                       render={({ field }) => (
-                        <FormItem className={isPayAsYouGo ? 'md:col-span-2' : ''}>
+                        <FormItem>
                           <FormLabel>Pickup Time <span className="text-red-500">*</span></FormLabel>
                           <FormControl>
                             <TimePicker
@@ -4367,7 +3843,7 @@ export const RentalCreateV2 = () => {
                         </FormItem>
                       )}
                     />
-                    {!isPayAsYouGo && <FormField
+                    <FormField
                       control={form.control}
                       name="return_time"
                       render={({ field }) => (
@@ -4384,53 +3860,29 @@ export const RentalCreateV2 = () => {
                           <FormMessage />
                         </FormItem>
                       )}
-                    />}
+                    />
                   </div>
 
                   {/* Rental Period Type
-                      Standard rentals: read-only, auto-determined from date range.
-                      PAYG rentals: editable selector limited to Weekly/Monthly (no Daily). */}
+                      Read-only, auto-determined from date range. */}
                   <div className="grid grid-cols-1 gap-4">
                     <FormField
                       control={form.control}
                       name="rental_period_type"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Rental Period Type{isPayAsYouGo && <span className="text-red-500"> *</span>}</FormLabel>
+                          <FormLabel>Rental Period Type</FormLabel>
                           <FormControl>
-                            {isPayAsYouGo ? (
-                              <Select
-                                value={field.value === "Daily" ? "Weekly" : field.value}
-                                onValueChange={(val) => {
-                                  field.onChange(val);
-                                  // Per-period rate is bound to the period unit. Switching
-                                  // Weekly ↔ Monthly invalidates the previously-entered rate,
-                                  // so clear both inputs and force the user to re-enter at
-                                  // the new period's value.
-                                  setPerPeriodRate(null);
-                                  form.setValue("monthly_amount", undefined as any);
-                                }}
-                              >
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select billing period" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="Weekly">Weekly</SelectItem>
-                                  <SelectItem value="Monthly">Monthly</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            ) : (
-                              <div className={cn(
-                                "flex h-10 w-full items-center rounded-md border border-input bg-muted/50 px-3 py-2 text-sm cursor-not-allowed",
-                              )}>
-                                <Badge variant="outline" className="font-medium">
-                                  {field.value}
-                                </Badge>
-                                <span className="ml-2 text-muted-foreground text-xs">
-                                  Auto-determined from date range
-                                </span>
-                              </div>
-                            )}
+                            <div className={cn(
+                              "flex h-10 w-full items-center rounded-md border border-input bg-muted/50 px-3 py-2 text-sm cursor-not-allowed",
+                            )}>
+                              <Badge variant="outline" className="font-medium">
+                                {field.value}
+                              </Badge>
+                              <span className="ml-2 text-muted-foreground text-xs">
+                                Auto-determined from date range
+                              </span>
+                            </div>
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -4514,16 +3966,14 @@ export const RentalCreateV2 = () => {
 
                           return (
                           <FormItem className="space-y-3">
-                          <div className={isPayAsYouGo ? "grid grid-cols-1 gap-4" : "grid grid-cols-2 gap-4"}>
+                          <div className="grid grid-cols-2 gap-4">
                             <FormItem className="min-w-0">
                               <FormLabel className="whitespace-nowrap">{rateLabel} <span className="text-red-500">*</span></FormLabel>
                               <FormControl>
                                 <CurrencyInput
                                   value={perPeriodRate ?? 0}
                                   onChange={(val: number) => setPerPeriodRate(val)}
-                                  placeholder={isPayAsYouGo
-                                    ? `Amount charged per ${periodType.toLowerCase()}`
-                                    : "Rate per period"}
+                                  placeholder="Rate per period"
                                   min={0.01}
                                   step={0.01}
                                   error={!!form.formState.errors.monthly_amount}
@@ -4532,9 +3982,7 @@ export const RentalCreateV2 = () => {
                                 />
                               </FormControl>
                               <FormDescription>
-                                {isPayAsYouGo
-                                  ? `Customer is billed this amount every ${periodType.toLowerCase().replace(/ly$/, '')} on a rolling basis.`
-                                  : "Auto-filled from vehicle rates."}
+                                Auto-filled from vehicle rates.
                               </FormDescription>
                               {selectedVehicleId && (
                                 <div className="mt-1.5">
@@ -4547,25 +3995,23 @@ export const RentalCreateV2 = () => {
                                 </div>
                               )}
                             </FormItem>
-                            {!isPayAsYouGo && (
-                              <div>
-                                <label className="text-sm font-medium leading-none">
-                                  Total Amount
-                                </label>
-                                <div className="mt-2">
-                                  <CurrencyInput
-                                    value={watchedMonthlyAmount || 0}
-                                    onChange={() => {}}
-                                    placeholder="Total amount"
-                                    currencySymbol={currencySymbol}
-                                    disabled={true}
-                                  />
-                                </div>
-                                <p className="text-[0.8rem] text-muted-foreground mt-1.5">
-                                  {rateLabel.toLowerCase()} &times; duration
-                                </p>
+                            <div>
+                              <label className="text-sm font-medium leading-none">
+                                Total Amount
+                              </label>
+                              <div className="mt-2">
+                                <CurrencyInput
+                                  value={watchedMonthlyAmount || 0}
+                                  onChange={() => {}}
+                                  placeholder="Total amount"
+                                  currencySymbol={currencySymbol}
+                                  disabled={true}
+                                />
                               </div>
-                            )}
+                              <p className="text-[0.8rem] text-muted-foreground mt-1.5">
+                                {rateLabel.toLowerCase()} &times; duration
+                              </p>
+                            </div>
                           </div>
                             <FormMessage />
                           </FormItem>
@@ -4736,8 +4182,8 @@ export const RentalCreateV2 = () => {
                         </div>
                       </div>
 
-                      {/* Promo Code (hidden for PAYG — R6: open-ended rentals can't meaningfully apply discounts) */}
-                      {!isPayAsYouGo && <FormField
+                      {/* Promo Code */}
+                      <FormField
                         control={form.control}
                         name="promo_code"
                         render={({ field }) => (
@@ -4834,7 +4280,7 @@ export const RentalCreateV2 = () => {
                             <FormMessage />
                           </FormItem>
                         )}
-                      />}
+                      />
 
                       {/* Fee breakdown */}
                       {hasFees && (
@@ -5057,407 +4503,6 @@ export const RentalCreateV2 = () => {
                 );
               })()}
 
-              {/* ── Installment Plan ──────────────────────────────── */}
-              {!isPayAsYouGo && (() => {
-                const installmentConfig = rentalSettings?.installment_config;
-                const installmentsEnabled = rentalSettings?.installments_enabled && installmentConfig;
-                if (!installmentsEnabled) return null;
-
-                if (!watchedStartDate || !watchedEndDate) return null;
-
-                const rentalDays = differenceInDays(watchedEndDate, watchedStartDate);
-                if (rentalDays < 1) return null;
-
-                // Calculate what gets split (same as booking side)
-                const rentalAmount = watchedMonthlyAmount || 0;
-                const discountAmt = promoDetails ? calculateDiscount(rentalAmount) : 0;
-                const discountedAmount = rentalAmount - discountAmt;
-                const autoTax = calculateTaxAmount(discountedAmount);
-                const autoServiceFee = calculateServiceFee(discountedAmount);
-                const autoDeposit = calculateSecurityDeposit(form.getValues("vehicle_id"));
-                const effectiveTax = taxOverride !== null ? taxOverride : autoTax;
-                const effectiveServiceFee = serviceFeeOverride !== null ? serviceFeeOverride : autoServiceFee;
-                const effectiveDeposit = (depositIsCharged && !isTakingDeposit)
-                  ? 0
-                  : (depositOverride !== null ? depositOverride : autoDeposit);
-
-                const whatGetsSplit = installmentConfig.what_gets_split || 'rental_only';
-                let installableAmount = discountedAmount;
-                let upfrontOnlyAmount = effectiveDeposit + effectiveServiceFee;
-
-                if (whatGetsSplit === 'rental_tax' || whatGetsSplit === 'rental_tax_extras') {
-                  installableAmount += effectiveTax;
-                } else {
-                  upfrontOnlyAmount += effectiveTax;
-                }
-
-                const chargeFirstUpfront = installmentConfig.charge_first_upfront !== false;
-                const currency = tenant?.currency_code || 'USD';
-
-                // Calculate installments helper
-                const calcInstallments = (total: number, count: number) => {
-                  const base = Math.floor((total / count) * 100) / 100;
-                  const last = Math.round((total - (base * (count - 1))) * 100) / 100;
-                  return { base, last };
-                };
-
-                // Detect the new cadence-based installment_config shape (the
-                // 20260427120000 redesign) vs the legacy `*_installments_limit`
-                // shape. The new shape stores cadence as ppu (1×/2×/4× per
-                // week/month) and derives the count from rental length; the
-                // legacy shape stored an explicit count cap. The redesign
-                // dropped the legacy fields from the typed InstallmentConfig,
-                // so we read both via an untyped alias.
-                const cfgAny = installmentConfig as any;
-                const usingNewCadenceShape =
-                  cfgAny?.weekly_enabled !== undefined ||
-                  cfgAny?.monthly_enabled !== undefined ||
-                  cfgAny?.weekly_payments_per_unit !== undefined ||
-                  cfgAny?.monthly_payments_per_unit !== undefined;
-
-                // Hoisted so the "why no plan?" reasons block can read them
-                // without re-deriving. New cadence shape uses hard 7/30-day
-                // minimums and no per-day rate gate; legacy reads from the
-                // saved settings.
-                let minDaysWeekly: number;
-                let minDaysMonthly: number;
-                let limitPerDayWeekly: number;
-                let limitPerDayMonthly: number;
-
-                // Build available plans
-                type PlanOption = {
-                  type: 'full' | 'weekly' | 'semiweekly' | 'monthly';
-                  count: number;
-                  amount: number;
-                  scheduled: number;
-                  firstAmount: number;
-                  upfrontTotal: number;
-                  label: string;
-                  // Cadence metadata used for both preview rendering and the
-                  // scheduled_installments insert at submit time.
-                  intervalDays: number;
-                  unit: 'week' | 'month';
-                  paymentsPerUnit: number;
-                };
-                const plans: PlanOption[] = [
-                  { type: 'full', count: 1, amount: installableAmount + upfrontOnlyAmount, scheduled: 0, firstAmount: installableAmount + upfrontOnlyAmount, upfrontTotal: installableAmount + upfrontOnlyAmount, label: 'Pay in Full', intervalDays: 0, unit: 'week', paymentsPerUnit: 1 }
-                ];
-
-                const perDayRate = rentalDays > 0 ? (installableAmount + upfrontOnlyAmount) / rentalDays : 0;
-
-                // Cadence-aware plan builder: count is derived from rental length
-                // and the chosen payments-per-unit so a 9-day rental at 2× weekly
-                // produces 3 payments (every 3.5 days) instead of the legacy
-                // hardcoded 4 weekly limit.
-                function pushCadencePlan(opts: {
-                  type: 'weekly' | 'semiweekly' | 'monthly';
-                  unit: 'week' | 'month';
-                  paymentsPerUnit: number;
-                  label: string;
-                }) {
-                  const span = opts.unit === 'week' ? 7 : 30;
-                  const intervalDays = span / opts.paymentsPerUnit;
-                  if (intervalDays <= 0) return;
-                  const count = Math.max(2, Math.ceil(rentalDays / intervalDays));
-                  const { base } = calcInstallments(installableAmount, count);
-                  const first = chargeFirstUpfront ? base : 0;
-                  const sched = chargeFirstUpfront ? count - 1 : count;
-                  plans.push({
-                    type: opts.type,
-                    count,
-                    amount: base,
-                    scheduled: sched,
-                    firstAmount: first,
-                    upfrontTotal: upfrontOnlyAmount + first,
-                    label: `${opts.label} (${count} payments)`,
-                    intervalDays,
-                    unit: opts.unit,
-                    paymentsPerUnit: opts.paymentsPerUnit,
-                  });
-                }
-
-                if (usingNewCadenceShape) {
-                  // Hard minimums match the InstallmentSettings UI hints
-                  // ("Available for rentals 7+/30+ days"); no per-day rate gate.
-                  minDaysWeekly = 7;
-                  minDaysMonthly = 30;
-                  limitPerDayWeekly = 0;
-                  limitPerDayMonthly = 0;
-
-                  const weeklyEnabled = cfgAny?.weekly_enabled === true;
-                  const monthlyEnabled = cfgAny?.monthly_enabled === true;
-                  const weeklyPpu = (cfgAny?.weekly_payments_per_unit ?? 1) as 1 | 2;
-                  const monthlyPpu = (cfgAny?.monthly_payments_per_unit ?? 1) as 1 | 2 | 4;
-
-                  if (weeklyEnabled && rentalDays >= 7) {
-                    if (weeklyPpu === 2) {
-                      pushCadencePlan({ type: 'semiweekly', unit: 'week', paymentsPerUnit: 2, label: 'Twice weekly' });
-                    } else {
-                      pushCadencePlan({ type: 'weekly', unit: 'week', paymentsPerUnit: 1, label: 'Weekly' });
-                    }
-                  }
-                  if (monthlyEnabled && rentalDays >= 30) {
-                    const monthlyLabel = monthlyPpu === 4
-                      ? 'Weekly via monthly'
-                      : monthlyPpu === 2
-                        ? 'Twice monthly'
-                        : 'Monthly';
-                    pushCadencePlan({ type: 'monthly', unit: 'month', paymentsPerUnit: monthlyPpu, label: monthlyLabel });
-                  }
-                } else {
-                  // Legacy fallback: original count-cap behavior for tenants who
-                  // haven't been migrated to the cadence model yet.
-                  minDaysWeekly = cfgAny.minimum_days_weekly ?? cfgAny.min_days_for_weekly ?? 7;
-                  const weeklyLimit = cfgAny.weekly_installments_limit ?? cfgAny.max_installments_weekly ?? 4;
-                  limitPerDayWeekly = cfgAny.limiting_amount_per_day_weekly ?? 0;
-
-                  if (rentalDays >= minDaysWeekly && (limitPerDayWeekly <= 0 || perDayRate >= limitPerDayWeekly) && weeklyLimit >= 2) {
-                    const { base } = calcInstallments(installableAmount, weeklyLimit);
-                    const first = chargeFirstUpfront ? base : 0;
-                    const sched = chargeFirstUpfront ? weeklyLimit - 1 : weeklyLimit;
-                    plans.push({ type: 'weekly', count: weeklyLimit, amount: base, scheduled: sched, firstAmount: first, upfrontTotal: upfrontOnlyAmount + first, label: `Weekly (${weeklyLimit} payments)`, intervalDays: 7, unit: 'week', paymentsPerUnit: 1 });
-                  }
-
-                  minDaysMonthly = cfgAny.minimum_days_monthly ?? cfgAny.min_days_for_monthly ?? 30;
-                  const monthlyLimit = cfgAny.monthly_installments_limit ?? cfgAny.max_installments_monthly ?? 6;
-                  limitPerDayMonthly = cfgAny.limiting_amount_per_day_monthly ?? 0;
-
-                  if (rentalDays >= minDaysMonthly && (limitPerDayMonthly <= 0 || perDayRate >= limitPerDayMonthly) && monthlyLimit >= 2) {
-                    const { base } = calcInstallments(installableAmount, monthlyLimit);
-                    const first = chargeFirstUpfront ? base : 0;
-                    const sched = chargeFirstUpfront ? monthlyLimit - 1 : monthlyLimit;
-                    plans.push({ type: 'monthly', count: monthlyLimit, amount: base, scheduled: sched, firstAmount: first, upfrontTotal: upfrontOnlyAmount + first, label: `Monthly (${monthlyLimit} payments)`, intervalDays: 30, unit: 'month', paymentsPerUnit: 1 });
-                  }
-                }
-
-                if (plans.length <= 1) {
-                  // Show reason why installment options aren't available
-                  const reasons: string[] = [];
-                  const minPerDay = Math.min(
-                    limitPerDayWeekly > 0 ? limitPerDayWeekly : Infinity,
-                    limitPerDayMonthly > 0 ? limitPerDayMonthly : Infinity
-                  );
-                  if (minPerDay !== Infinity && perDayRate < minPerDay) {
-                    reasons.push(`Minimum rate of ${formatCurrency(minPerDay, currency)}/day required (this rental is ${formatCurrency(Math.round(perDayRate * 100) / 100, currency)}/day)`);
-                  }
-                  const minDays = Math.min(minDaysWeekly, minDaysMonthly);
-                  if (rentalDays < minDays) {
-                    reasons.push(`Minimum ${minDays} ${minDays === 1 ? 'day' : 'days'} required (this rental is ${rentalDays} ${rentalDays === 1 ? 'day' : 'days'})`);
-                  }
-                  if (reasons.length > 0) {
-                    return (
-                      <div className="rounded-xl border bg-card shadow-sm">
-                        <div className="flex items-center gap-1.5 px-6 py-3.5 border-b bg-primary/15 rounded-t-xl">
-                          <div className="flex items-center justify-center h-7 w-7 rounded-md bg-primary/20 text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">
-                            <CreditCard className="h-4 w-4" />
-                          </div>
-                          <h2 className="font-extrabold text-xl text-foreground uppercase tracking-wider">Payment Plan</h2>
-                        </div>
-                        <div className="px-6 py-4">
-                          <p className="text-sm text-muted-foreground flex items-center gap-2">
-                            <Info className="h-4 w-4 flex-shrink-0" />
-                            Installment plans not available for this rental. {reasons.join('. ')}.
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  }
-                  return null;
-                }
-
-                const selectedPlan = plans.find(p => p.type === installmentPlanType) || plans[0];
-                const effectiveInstallmentAmount = installmentAmountOverride !== null ? installmentAmountOverride : selectedPlan.amount;
-
-                return (
-                  <div className="rounded-xl border bg-card shadow-sm">
-                    <div className="flex items-center gap-1.5 px-6 py-3.5 border-b bg-primary/15 rounded-t-xl">
-                      <div className="flex items-center justify-center h-7 w-7 rounded-md bg-primary/20 text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">
-                        <CreditCard className="h-4 w-4" />
-                      </div>
-                      <h2 className="font-extrabold text-xl text-foreground uppercase tracking-wider">Payment Plan</h2>
-                      <span className="ml-auto text-xs text-muted-foreground">Admin can adjust installment amounts per-rental.</span>
-                    </div>
-                    <div className="p-5 space-y-4">
-                      <RadioGroup
-                        value={installmentPlanType}
-                        onValueChange={(val) => {
-                          setInstallmentPlanType(val as InstallmentPlanType);
-                          setInstallmentAmountOverride(null); // reset override on plan change
-                        }}
-                        className="space-y-2"
-                      >
-                        {plans.map((plan) => {
-                          // "every X days" reads naturally for any cadence
-                          // (weekly = 7d, semiweekly = 3.5d, twice-monthly = 15d,
-                          // four-times-monthly = 7.5d). Round to keep it tidy.
-                          const intervalLabel = plan.intervalDays === 7
-                            ? '/week'
-                            : plan.intervalDays === 30
-                              ? '/month'
-                              : ` every ${Math.round(plan.intervalDays * 10) / 10} days`;
-                          return (
-                            <label
-                              key={plan.type}
-                              className={cn(
-                                "flex items-center gap-3 rounded-lg border p-3 cursor-pointer transition-colors",
-                                installmentPlanType === plan.type ? "border-primary bg-primary/5" : "hover:border-primary/40 hover:bg-primary/5 dark:hover:border-[hsl(var(--v2-link,var(--primary))_/_0.4)] dark:hover:bg-[hsl(var(--v2-hover,var(--muted)))]"
-                              )}
-                            >
-                              <RadioGroupItem value={plan.type} id={`plan-${plan.type}`} />
-                              <div className="flex-1 min-w-0">
-                                <span className="text-sm font-medium">{plan.label}</span>
-                                <p className="text-xs text-muted-foreground mt-0.5">
-                                  {plan.type === 'full'
-                                    ? `Pay ${formatCurrency(plan.upfrontTotal, currency)} now`
-                                    : chargeFirstUpfront
-                                      ? `Pay ${formatCurrency(plan.upfrontTotal, currency)} today, then ${formatCurrency(plan.amount, currency)}${intervalLabel} × ${plan.scheduled}`
-                                      : `Pay ${formatCurrency(upfrontOnlyAmount, currency)} today, then ${formatCurrency(plan.amount, currency)}${intervalLabel} × ${plan.scheduled}`
-                                  }
-                                </p>
-                              </div>
-                            </label>
-                          );
-                        })}
-                      </RadioGroup>
-
-                      {/* Installment amount override (only for weekly/monthly) */}
-                      {selectedPlan.type !== 'full' && (
-                        <div className="border-t pt-4 space-y-3">
-                          <div className="flex items-center justify-between gap-4">
-                            <div className="flex-1 min-w-0">
-                              <Label className="text-sm">Installment Amount</Label>
-                              <p className="text-xs text-muted-foreground mt-0.5">
-                                Auto: {formatCurrency(selectedPlan.amount, currency)} × {selectedPlan.count} installments
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <div className="w-36">
-                                <CurrencyInput
-                                  value={effectiveInstallmentAmount}
-                                  onChange={(val) => {
-                                    const numVal = typeof val === 'string' ? parseFloat(val) : val;
-                                    if (numVal === selectedPlan.amount || (isNaN(numVal) && selectedPlan.amount === 0)) {
-                                      setInstallmentAmountOverride(null);
-                                    } else {
-                                      setInstallmentAmountOverride(isNaN(numVal) ? 0 : numVal);
-                                    }
-                                  }}
-                                  placeholder="Amount"
-                                  min={0}
-                                  step={0.01}
-                                  currencySymbol={currencySymbol}
-                                />
-                              </div>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className={cn("text-xs px-2 h-8 w-14 shrink-0", installmentAmountOverride === null && "invisible")}
-                                onClick={() => setInstallmentAmountOverride(null)}
-                              >
-                                Reset
-                              </Button>
-                            </div>
-                          </div>
-
-                          {/* Schedule preview */}
-                          <div className="rounded-md bg-muted/50 p-3 text-xs space-y-1.5">
-                            <p className="font-medium text-sm mb-2">Payment Schedule</p>
-                            <div className="flex justify-between">
-                              <span className="text-muted-foreground">Today ({depositIsCharged ? 'deposit' : 'pre-auth'} + fees{chargeFirstUpfront ? ' + 1st installment' : ''})</span>
-                              <span className="font-medium">
-                                {formatCurrency(
-                                  chargeFirstUpfront ? upfrontOnlyAmount + effectiveInstallmentAmount : upfrontOnlyAmount,
-                                  currency
-                                )}
-                              </span>
-                            </div>
-                            {Array.from({ length: selectedPlan.scheduled }, (_, i) => {
-                              // Use cadence intervalDays so 2× weekly produces
-                              // 3.5-day gaps (not 7) and 4× monthly ~7.5-day gaps.
-                              // chargeFirstUpfront=true means slot 0 is today's
-                              // installment, so scheduled[0] sits at offset 1 ×
-                              // intervalDays; with =false slot 0 is the first
-                              // scheduled installment at the same offset.
-                              const offsetSlots = i + 1;
-                              const offsetDays = Math.round(selectedPlan.intervalDays * offsetSlots);
-                              const dueDate = addDays(watchedStartDate, offsetDays);
-                              const isLast = i === selectedPlan.scheduled - 1;
-                              // Last installment absorbs rounding difference
-                              const amt = isLast && installmentAmountOverride === null
-                                ? Math.round((installableAmount - (selectedPlan.amount * (selectedPlan.count - 1))) * 100) / 100
-                                : effectiveInstallmentAmount;
-                              // Payment-N labels work for every cadence; the
-                              // exact date next to it removes any ambiguity.
-                              const slotNumber = chargeFirstUpfront ? i + 2 : i + 1;
-                              return (
-                                <div key={i} className="flex justify-between">
-                                  <span className="text-muted-foreground">
-                                    Payment {slotNumber} — {format(dueDate, 'MMM d, yyyy')}
-                                  </span>
-                                  <span>{formatCurrency(amt, currency)}</span>
-                                </div>
-                              );
-                            })}
-                          </div>
-
-                          {installmentAmountOverride !== null && (
-                            <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md px-3 py-1.5">
-                              Custom installment amount — applies only to this rental.
-                            </p>
-                          )}
-
-                          {/* Visual calendar preview — same component as the rental detail + customer portal */}
-                          {(() => {
-                            const items: InstallmentCalendarItem[] = [];
-                            // Day-zero tile reflects what is actually collected today: the upfront
-                            // (pre-auth + fees) plus the 1st installment when charge_first_upfront
-                            // is on, OR upfront-only when off. Matches the "Today" line in the
-                            // Payment Schedule above so both views agree.
-                            const dayZeroAmount = chargeFirstUpfront
-                              ? upfrontOnlyAmount + effectiveInstallmentAmount
-                              : upfrontOnlyAmount;
-                            if (dayZeroAmount > 0) {
-                              items.push({
-                                number: 1,
-                                date: format(watchedStartDate, 'yyyy-MM-dd'),
-                                amount: dayZeroAmount,
-                                status: 'due_today',
-                              });
-                            }
-                            for (let i = 0; i < selectedPlan.scheduled; i++) {
-                              // Match the schedule preview above: i+1 slots ×
-                              // cadence intervalDays. Works for weekly (7d),
-                              // semiweekly (3.5d), monthly (30d), twice-monthly
-                              // (15d) and four-times-monthly (7.5d).
-                              const dueDate = addDays(watchedStartDate, Math.round(selectedPlan.intervalDays * (i + 1)));
-                              const isLast = i === selectedPlan.scheduled - 1;
-                              const amt = isLast && installmentAmountOverride === null
-                                ? Math.round((installableAmount - (selectedPlan.amount * (selectedPlan.count - 1))) * 100) / 100
-                                : effectiveInstallmentAmount;
-                              items.push({
-                                number: i + (chargeFirstUpfront ? 2 : 1),
-                                date: format(dueDate, 'yyyy-MM-dd'),
-                                amount: amt,
-                                status: 'scheduled',
-                              });
-                            }
-                            return (
-                              <InstallmentCalendar
-                                schedule={items}
-                                rentalStart={format(watchedStartDate, 'yyyy-MM-dd')}
-                                rentalEnd={watchedEndDate ? format(watchedEndDate, 'yyyy-MM-dd') : undefined}
-                                currencyCode={currency}
-                              />
-                            );
-                          })()}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })()}
-
               {/* ── Section 2c: Mileage Info ─────────────────────── */}
               {selectedVehicleId && watchedStartDate && watchedEndDate && (() => {
                 const vehicle = vehicles?.find((v: any) => v.id === selectedVehicleId);
@@ -5638,7 +4683,7 @@ export const RentalCreateV2 = () => {
               <div className="rounded-xl border bg-card shadow-sm">
                 <div className="flex items-center gap-1.5 px-6 py-3.5 border-b bg-primary/15 rounded-t-xl">
                   <span className="text-2xl font-extrabold text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">3.</span>
-                  <h2 className="font-extrabold text-xl text-foreground uppercase tracking-wider">{isPayAsYouGo ? 'Pickup' : 'Pickup & Return'}</h2>
+                  <h2 className="font-extrabold text-xl text-foreground uppercase tracking-wider">Pickup & Return</h2>
                 </div>
                 <div className="p-5 space-y-5">
                   <FormField control={form.control} name="pickup_location" render={({ field }) => (
@@ -5665,9 +4710,9 @@ export const RentalCreateV2 = () => {
                     </div>
                   )}
 
-                  {!isPayAsYouGo && <div className="border-t" />}
+                  <div className="border-t" />
 
-                  {!isPayAsYouGo && <FormField control={form.control} name="return_location" render={({ field }) => (
+                  <FormField control={form.control} name="return_location" render={({ field }) => (
                     <FormItem>
                       <div className="flex items-center justify-between">
                         <FormLabel>Return Location <span className="text-red-500">*</span></FormLabel>
@@ -5700,9 +4745,9 @@ export const RentalCreateV2 = () => {
                       )}
                       <FormMessage />
                     </FormItem>
-                  )} />}
+                  )} />
 
-                  {!isPayAsYouGo && !sameAsPickup && (returnIsCustom || (returnMethod !== 'fixed' && (collectionFee > 0 || collectionFeeOverride !== null))) && (
+                  {!sameAsPickup && (returnIsCustom || (returnMethod !== 'fixed' && (collectionFee > 0 || collectionFeeOverride !== null))) && (
                     <div className="flex items-center gap-3">
                       <Label className="text-sm text-muted-foreground whitespace-nowrap">Collection Fee</Label>
                       <CurrencyInput value={collectionFeeOverride !== null ? collectionFeeOverride : collectionFee} onChange={(val) => setCollectionFeeOverride(val)} currencySymbol={currencySymbol} className="w-32" />
@@ -5772,307 +4817,305 @@ export const RentalCreateV2 = () => {
                 </div>
               </div>
 
-              {/* ── Section 4: Insurance (hidden for PAYG — Bonzah not offered on PAYG rentals) ─── */}
-              {!isPayAsYouGo && (
-                <div className="rounded-xl border bg-card shadow-sm">
-                  <div className="flex items-center gap-1.5 px-6 py-3.5 border-b bg-primary/15 rounded-t-xl">
-                    <span className="text-2xl font-extrabold text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">4.</span>
-                    <h2 className="font-extrabold text-xl text-foreground uppercase tracking-wider">Insurance</h2>
-                  </div>
-                  <div className="p-5 space-y-5">
-                  {/* Customer's Uploaded Insurance Policies (non-expired only) */}
-                  {(() => {
-                    const activePolicies = selectedCustomerId && customerInsurance
-                      ? customerInsurance.filter(p => p.status !== "Expired")
-                      : [];
-                    if (!selectedCustomerId) return null;
-                    return (
-                      <div className="space-y-2">
-                        <p className="text-sm font-medium">Customer Insurance Policies</p>
-                        {activePolicies.length > 0 ? (
-                          <div className="rounded-lg border overflow-hidden">
-                            <table className="w-full text-xs">
-                              <thead>
-                                <tr className="bg-muted/50 border-b">
-                                  <th className="text-left font-medium text-muted-foreground px-3 py-2">Policy No.</th>
-                                  <th className="text-left font-medium text-muted-foreground px-3 py-2">Provider</th>
-                                  <th className="text-left font-medium text-muted-foreground px-3 py-2">Vehicle</th>
-                                  <th className="text-left font-medium text-muted-foreground px-3 py-2">Expiry</th>
-                                  <th className="text-left font-medium text-muted-foreground px-3 py-2">Status</th>
+              {/* ── Section 4: Insurance ─── */}
+              <div className="rounded-xl border bg-card shadow-sm">
+                <div className="flex items-center gap-1.5 px-6 py-3.5 border-b bg-primary/15 rounded-t-xl">
+                  <span className="text-2xl font-extrabold text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">4.</span>
+                  <h2 className="font-extrabold text-xl text-foreground uppercase tracking-wider">Insurance</h2>
+                </div>
+                <div className="p-5 space-y-5">
+                {/* Customer's Uploaded Insurance Policies (non-expired only) */}
+                {(() => {
+                  const activePolicies = selectedCustomerId && customerInsurance
+                    ? customerInsurance.filter(p => p.status !== "Expired")
+                    : [];
+                  if (!selectedCustomerId) return null;
+                  return (
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">Customer Insurance Policies</p>
+                      {activePolicies.length > 0 ? (
+                        <div className="rounded-lg border overflow-hidden">
+                          <table className="w-full text-xs">
+                            <thead>
+                              <tr className="bg-muted/50 border-b">
+                                <th className="text-left font-medium text-muted-foreground px-3 py-2">Policy No.</th>
+                                <th className="text-left font-medium text-muted-foreground px-3 py-2">Provider</th>
+                                <th className="text-left font-medium text-muted-foreground px-3 py-2">Vehicle</th>
+                                <th className="text-left font-medium text-muted-foreground px-3 py-2">Expiry</th>
+                                <th className="text-left font-medium text-muted-foreground px-3 py-2">Status</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {activePolicies.map((policy, idx) => (
+                                <tr key={policy.id} className={cn(idx < activePolicies.length - 1 && "border-b")}>
+                                  <td className="px-3 py-2 font-medium">{policy.policy_number}</td>
+                                  <td className="px-3 py-2 text-muted-foreground">{policy.provider || "—"}</td>
+                                  <td className="px-3 py-2 text-muted-foreground">
+                                    {policy.vehicles ? `${policy.vehicles.reg}` : "—"}
+                                  </td>
+                                  <td className="px-3 py-2 text-muted-foreground">
+                                    {policy.expiry_date ? format(parseISO(policy.expiry_date), "MMM dd, yyyy") : "—"}
+                                  </td>
+                                  <td className="px-3 py-2">
+                                    <Badge
+                                      variant="outline"
+                                      className={cn(
+                                        "text-[10px] px-1.5 py-0",
+                                        policy.status === "Active" && "border-emerald-500/30 text-emerald-600 dark:text-emerald-400",
+                                        policy.status === "Suspended" && "border-amber-500/30 text-amber-600 dark:text-amber-400"
+                                      )}
+                                    >
+                                      {policy.status}
+                                    </Badge>
+                                  </td>
                                 </tr>
-                              </thead>
-                              <tbody>
-                                {activePolicies.map((policy, idx) => (
-                                  <tr key={policy.id} className={cn(idx < activePolicies.length - 1 && "border-b")}>
-                                    <td className="px-3 py-2 font-medium">{policy.policy_number}</td>
-                                    <td className="px-3 py-2 text-muted-foreground">{policy.provider || "—"}</td>
-                                    <td className="px-3 py-2 text-muted-foreground">
-                                      {policy.vehicles ? `${policy.vehicles.reg}` : "—"}
-                                    </td>
-                                    <td className="px-3 py-2 text-muted-foreground">
-                                      {policy.expiry_date ? format(parseISO(policy.expiry_date), "MMM dd, yyyy") : "—"}
-                                    </td>
-                                    <td className="px-3 py-2">
-                                      <Badge
-                                        variant="outline"
-                                        className={cn(
-                                          "text-[10px] px-1.5 py-0",
-                                          policy.status === "Active" && "border-emerald-500/30 text-emerald-600 dark:text-emerald-400",
-                                          policy.status === "Suspended" && "border-amber-500/30 text-amber-600 dark:text-amber-400"
-                                        )}
-                                      >
-                                        {policy.status}
-                                      </Badge>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        ) : (
-                          <p className="text-xs text-muted-foreground">
-                            No active insurance policies on record for this customer.
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })()}
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          No active insurance policies on record for this customer.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
 
-                    {/* Existing Insurance Documents */}
-                    {selectedCustomerId && existingInsuranceDocs.length > 0 && (
-                      <div className="space-y-2.5">
-                        <div className="border-t" />
-                        <p className="text-sm font-medium">Existing Insurance Certificates</p>
-                        <div className="space-y-2">
-                          {existingInsuranceDocs.map((doc) => {
-                            const status = getDocumentStatus(doc.end_date);
-                            const isSelected = insuranceDocId === doc.id;
-                            return (
-                              <button
-                                key={doc.id}
-                                type="button"
-                                onClick={() => {
-                                  if (isSelected) {
-                                    setInsuranceDocId(null);
-                                    form.setValue("insurance_status", "pending");
-                                  } else {
-                                    setInsuranceDocId(doc.id);
-                                    form.setValue("insurance_status", "uploaded");
-                                  }
-                                }}
-                                className={cn(
-                                  "w-full text-left rounded-lg border p-3 transition-colors",
-                                  isSelected
-                                    ? "border-green-500 bg-green-50 dark:bg-green-950/20"
-                                    : "hover:bg-primary/5 dark:hover:bg-[hsl(var(--v2-hover,var(--muted)))]"
-                                )}
-                              >
-                                <div className="flex items-center justify-between gap-3">
-                                  <div className="flex items-center gap-3 min-w-0">
-                                    <div className={cn(
-                                      "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
-                                      isSelected
-                                        ? "border-green-500 bg-green-500 text-white"
-                                        : "border-muted-foreground/30"
-                                    )}>
-                                      {isSelected && <Check className="h-3 w-3" />}
-                                    </div>
-                                    <div className="min-w-0">
-                                      <p className="text-sm font-medium truncate">{doc.document_name}</p>
-                                      <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                                        {doc.insurance_provider && <span>{doc.insurance_provider}</span>}
-                                        {doc.insurance_provider && doc.policy_number && <span>·</span>}
-                                        {doc.policy_number && <span>{doc.policy_number}</span>}
-                                        {doc.end_date && (
-                                          <>
-                                            <span>·</span>
-                                            <span>Expires {format(parseISO(doc.end_date), "MMM dd, yyyy")}</span>
-                                          </>
-                                        )}
-                                      </div>
+                  {/* Existing Insurance Documents */}
+                  {selectedCustomerId && existingInsuranceDocs.length > 0 && (
+                    <div className="space-y-2.5">
+                      <div className="border-t" />
+                      <p className="text-sm font-medium">Existing Insurance Certificates</p>
+                      <div className="space-y-2">
+                        {existingInsuranceDocs.map((doc) => {
+                          const status = getDocumentStatus(doc.end_date);
+                          const isSelected = insuranceDocId === doc.id;
+                          return (
+                            <button
+                              key={doc.id}
+                              type="button"
+                              onClick={() => {
+                                if (isSelected) {
+                                  setInsuranceDocId(null);
+                                  form.setValue("insurance_status", "pending");
+                                } else {
+                                  setInsuranceDocId(doc.id);
+                                  form.setValue("insurance_status", "uploaded");
+                                }
+                              }}
+                              className={cn(
+                                "w-full text-left rounded-lg border p-3 transition-colors",
+                                isSelected
+                                  ? "border-green-500 bg-green-50 dark:bg-green-950/20"
+                                  : "hover:bg-primary/5 dark:hover:bg-[hsl(var(--v2-hover,var(--muted)))]"
+                              )}
+                            >
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <div className={cn(
+                                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
+                                    isSelected
+                                      ? "border-green-500 bg-green-500 text-white"
+                                      : "border-muted-foreground/30"
+                                  )}>
+                                    {isSelected && <Check className="h-3 w-3" />}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-sm font-medium truncate">{doc.document_name}</p>
+                                    <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
+                                      {doc.insurance_provider && <span>{doc.insurance_provider}</span>}
+                                      {doc.insurance_provider && doc.policy_number && <span>·</span>}
+                                      {doc.policy_number && <span>{doc.policy_number}</span>}
+                                      {doc.end_date && (
+                                        <>
+                                          <span>·</span>
+                                          <span>Expires {format(parseISO(doc.end_date), "MMM dd, yyyy")}</span>
+                                        </>
+                                      )}
                                     </div>
                                   </div>
-                                  <Badge
-                                    variant={status === 'Active' ? 'default' : 'secondary'}
-                                    className={cn(
-                                      "shrink-0",
-                                      status === 'Active' && "bg-green-100 text-green-700 hover:bg-green-100 dark:bg-green-900/30 dark:text-green-400",
-                                      status === 'Expires Soon' && "bg-amber-100 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-400"
-                                    )}
-                                  >
-                                    {status}
-                                  </Badge>
                                 </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <div className="relative">
-                          <div className="absolute inset-0 flex items-center">
-                            <span className="w-full border-t" />
-                          </div>
-                          <div className="relative flex justify-center text-xs uppercase">
-                            <span className="bg-card px-2 text-muted-foreground">or upload new</span>
-                          </div>
-                        </div>
+                                <Badge
+                                  variant={status === 'Active' ? 'default' : 'secondary'}
+                                  className={cn(
+                                    "shrink-0",
+                                    status === 'Active' && "bg-green-100 text-green-700 hover:bg-green-100 dark:bg-green-900/30 dark:text-green-400",
+                                    status === 'Expires Soon' && "bg-amber-100 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-400"
+                                  )}
+                                >
+                                  {status}
+                                </Badge>
+                              </div>
+                            </button>
+                          );
+                        })}
                       </div>
-                    )}
-
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                      <p className="text-sm text-muted-foreground">
-                        {selectedCustomerId
-                          ? "Upload customer\u2019s insurance certificate for verification"
-                          : "Select a customer first to upload insurance"}
-                      </p>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setShowInsuranceUpload(true)}
-                          disabled={!selectedCustomerId}
-                          className="whitespace-nowrap"
-                        >
-                          <Upload className="h-4 w-4 mr-2" />
-                          <span className="hidden sm:inline">{insuranceDocId ? "Certificate Uploaded" : "Upload Certificate"}</span>
-                          <span className="sm:hidden">{insuranceDocId ? "Uploaded" : "Upload"}</span>
-                        </Button>
-                        {insuranceDocId && (
-                          <span className="text-sm text-green-600 dark:text-green-400 whitespace-nowrap">Uploaded</span>
-                        )}
+                      <div className="relative">
+                        <div className="absolute inset-0 flex items-center">
+                          <span className="w-full border-t" />
+                        </div>
+                        <div className="relative flex justify-center text-xs uppercase">
+                          <span className="bg-card px-2 text-muted-foreground">or upload new</span>
+                        </div>
                       </div>
                     </div>
+                  )}
 
-                    {/* AI Insurance Scan Results */}
-                    {insuranceDocId && (
-                      <AIScanProgress documentId={insuranceDocId} />
-                    )}
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <p className="text-sm text-muted-foreground">
+                      {selectedCustomerId
+                        ? "Upload customer\u2019s insurance certificate for verification"
+                        : "Select a customer first to upload insurance"}
+                    </p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowInsuranceUpload(true)}
+                        disabled={!selectedCustomerId}
+                        className="whitespace-nowrap"
+                      >
+                        <Upload className="h-4 w-4 mr-2" />
+                        <span className="hidden sm:inline">{insuranceDocId ? "Certificate Uploaded" : "Upload Certificate"}</span>
+                        <span className="sm:hidden">{insuranceDocId ? "Uploaded" : "Upload"}</span>
+                      </Button>
+                      {insuranceDocId && (
+                        <span className="text-sm text-green-600 dark:text-green-400 whitespace-nowrap">Uploaded</span>
+                      )}
+                    </div>
+                  </div>
 
-                    {/* Bonzah Insurance — eligibility message shows as soon as vehicle is selected */}
-                    {!skipInsurance && selectedVehicleId && isBonzahEligibilityLoading && (
-                      <div className="flex items-center gap-2 py-3">
-                        <Loader2 className="h-4 w-4 animate-spin text-[#CC004A] dark:text-[#ff6b9a]" />
-                        <span className="text-sm text-muted-foreground">Checking Bonzah insurance eligibility...</span>
+                  {/* AI Insurance Scan Results */}
+                  {insuranceDocId && (
+                    <AIScanProgress documentId={insuranceDocId} />
+                  )}
+
+                  {/* Bonzah Insurance — eligibility message shows as soon as vehicle is selected */}
+                  {!skipInsurance && selectedVehicleId && isBonzahEligibilityLoading && (
+                    <div className="flex items-center gap-2 py-3">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#CC004A] dark:text-[#ff6b9a]" />
+                      <span className="text-sm text-muted-foreground">Checking Bonzah insurance eligibility...</span>
+                    </div>
+                  )}
+                  {!skipInsurance && selectedVehicleId && !isBonzahEligibilityLoading && !isBonzahEligible && (
+                    <div className="rounded-lg border border-[#CC004A]/30 bg-[#CC004A]/5 dark:bg-[#CC004A]/15 p-3 space-y-2">
+                      <div className="flex items-start gap-2">
+                        <img src="/bonzah-logo.svg" alt="Bonzah" className="h-4 w-auto mt-0.5 flex-shrink-0 dark:hidden" />
+                        <img src="/bonzah-logo-dark.svg" alt="Bonzah" className="h-4 w-auto mt-0.5 flex-shrink-0 hidden dark:block" />
+                        <p className="text-sm text-muted-foreground">
+                          <span className="font-medium">{eligibilityVehicle?.make} {eligibilityVehicle?.model}</span> is not covered by Bonzah&apos;s insurance program. This vehicle type is excluded from their coverage.
+                        </p>
                       </div>
-                    )}
-                    {!skipInsurance && selectedVehicleId && !isBonzahEligibilityLoading && !isBonzahEligible && (
-                      <div className="rounded-lg border border-[#CC004A]/30 bg-[#CC004A]/5 dark:bg-[#CC004A]/15 p-3 space-y-2">
-                        <div className="flex items-start gap-2">
-                          <img src="/bonzah-logo.svg" alt="Bonzah" className="h-4 w-auto mt-0.5 flex-shrink-0 dark:hidden" />
-                          <img src="/bonzah-logo-dark.svg" alt="Bonzah" className="h-4 w-auto mt-0.5 flex-shrink-0 hidden dark:block" />
-                          <p className="text-sm text-muted-foreground">
-                            <span className="font-medium">{eligibilityVehicle?.make} {eligibilityVehicle?.model}</span> is not covered by Bonzah&apos;s insurance program. This vehicle type is excluded from their coverage.
-                          </p>
-                        </div>
-                        <a
-                          href="https://bonzah.com/included-and-restricted-vehicle-types"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs text-[#CC004A]/70 dark:text-[#ff6b9a]/80 hover:text-[#CC004A] dark:hover:text-[#ff6b9a] underline ml-6"
-                        >
-                          View Bonzah vehicle restrictions
-                        </a>
-                      </div>
-                    )}
-                    {/* Bonzah coverage selector — requires dates */}
-                    {!skipInsurance && watchedStartDate && watchedEndDate && isBonzahEligible && !isBonzahEligibilityLoading && (
-                      <div className="space-y-4">
-                            {(() => {
-                              const startStr = watchedStartDate ? format(watchedStartDate, 'yyyy-MM-dd') : null;
-                              const endStr = watchedEndDate ? format(watchedEndDate, 'yyyy-MM-dd') : null;
-                              if (bonzahRentalStarted) return null;
-                              const effectiveStart = startStr ? clampToBonzahStart(startStr) : null;
-                              const warnings: string[] = [];
-                              if (startStr && effectiveStart && startStr < effectiveStart) {
-                                warnings.push(`Bonzah cannot backdate cover — coverage will begin ${new Date(effectiveStart + 'T00:00:00').toLocaleDateString('en-US')}, not ${new Date(startStr + 'T00:00:00').toLocaleDateString('en-US')}.`);
+                      <a
+                        href="https://bonzah.com/included-and-restricted-vehicle-types"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-[#CC004A]/70 dark:text-[#ff6b9a]/80 hover:text-[#CC004A] dark:hover:text-[#ff6b9a] underline ml-6"
+                      >
+                        View Bonzah vehicle restrictions
+                      </a>
+                    </div>
+                  )}
+                  {/* Bonzah coverage selector — requires dates */}
+                  {!skipInsurance && watchedStartDate && watchedEndDate && isBonzahEligible && !isBonzahEligibilityLoading && (
+                    <div className="space-y-4">
+                          {(() => {
+                            const startStr = watchedStartDate ? format(watchedStartDate, 'yyyy-MM-dd') : null;
+                            const endStr = watchedEndDate ? format(watchedEndDate, 'yyyy-MM-dd') : null;
+                            if (bonzahRentalStarted) return null;
+                            const effectiveStart = startStr ? clampToBonzahStart(startStr) : null;
+                            const warnings: string[] = [];
+                            if (startStr && effectiveStart && startStr < effectiveStart) {
+                              warnings.push(`Bonzah cannot backdate cover — coverage will begin ${new Date(effectiveStart + 'T00:00:00').toLocaleDateString('en-US')}, not ${new Date(startStr + 'T00:00:00').toLocaleDateString('en-US')}.`);
+                            }
+                            if (effectiveStart && endStr) {
+                              const s = new Date(effectiveStart + 'T00:00:00');
+                              const maxEnd = new Date(s);
+                              maxEnd.setDate(maxEnd.getDate() + 30);
+                              if (new Date(endStr + 'T00:00:00') > maxEnd) {
+                                const totalDays = Math.ceil((new Date(endStr + 'T00:00:00').getTime() - s.getTime()) / (1000 * 60 * 60 * 24));
+                                const policyCount = Math.ceil(totalDays / 30);
+                                warnings.push(`${policyCount} insurance policies will be created to cover the full rental (Bonzah max 30 days per policy).`);
                               }
-                              if (effectiveStart && endStr) {
-                                const s = new Date(effectiveStart + 'T00:00:00');
-                                const maxEnd = new Date(s);
-                                maxEnd.setDate(maxEnd.getDate() + 30);
-                                if (new Date(endStr + 'T00:00:00') > maxEnd) {
-                                  const totalDays = Math.ceil((new Date(endStr + 'T00:00:00').getTime() - s.getTime()) / (1000 * 60 * 60 * 24));
-                                  const policyCount = Math.ceil(totalDays / 30);
-                                  warnings.push(`${policyCount} insurance policies will be created to cover the full rental (Bonzah max 30 days per policy).`);
-                                }
-                              }
-                              if (warnings.length === 0) return null;
-                              return (
-                                <div className="space-y-1.5">
-                                  {warnings.map((w, i) => (
-                                    <p key={i} className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md px-3 py-1.5">
-                                      {w}
-                                    </p>
-                                  ))}
-                                </div>
-                              );
-                            })()}
-                            {(() => {
-                              // Zero-night window after the LA clamp (e.g. a rental
-                              // ending tomorrow booked today) — explain instead of
-                              // rendering a selector whose quote must fail.
-                              if (bonzahRentalStarted) {
-                                return (
-                                  <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md px-3 py-1.5">
-                                    {bonzahBlockedReason}
+                            }
+                            if (warnings.length === 0) return null;
+                            return (
+                              <div className="space-y-1.5">
+                                {warnings.map((w, i) => (
+                                  <p key={i} className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md px-3 py-1.5">
+                                    {w}
                                   </p>
-                                );
-                              }
-                              const clampedStart = watchedStartDate ? clampToBonzahStart(format(watchedStartDate, 'yyyy-MM-dd')) : null;
-                              const endStr = watchedEndDate ? format(watchedEndDate, 'yyyy-MM-dd') : null;
-                              if (clampedStart && endStr && endStr <= clampedStart) {
-                                return (
-                                  <BonzahAvailabilityNotice
-                                    windowStart={format(watchedStartDate!, 'yyyy-MM-dd')}
-                                    windowEnd={endStr}
-                                  />
-                                );
-                              }
+                                ))}
+                              </div>
+                            );
+                          })()}
+                          {(() => {
+                            // Zero-night window after the LA clamp (e.g. a rental
+                            // ending tomorrow booked today) — explain instead of
+                            // rendering a selector whose quote must fail.
+                            if (bonzahRentalStarted) {
                               return (
-                                <BonzahInsuranceSelector
-                                  key={bonzahKey}
-                                  tripStartDate={clampedStart}
-                                  tripEndDate={endStr}
-                                  pickupState={customerDetails?.address_state || "FL"}
-                                  onCoverageChange={(coverage, premium) => {
-                                    setBonzahCoverage(coverage);
-                                    setBonzahPremium(premium);
-                                  }}
-                                  onSkipInsurance={() => {
-                                    setBonzahCoverage({ cdw: false, rcli: false, sli: false, pai: false });
-                                    setBonzahPremium(0);
-                                  }}
-                                  initialCoverage={bonzahCoverage}
-                                  customerDetails={customerDetails}
+                                <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md px-3 py-1.5">
+                                  {bonzahBlockedReason}
+                                </p>
+                              );
+                            }
+                            const clampedStart = watchedStartDate ? clampToBonzahStart(format(watchedStartDate, 'yyyy-MM-dd')) : null;
+                            const endStr = watchedEndDate ? format(watchedEndDate, 'yyyy-MM-dd') : null;
+                            if (clampedStart && endStr && endStr <= clampedStart) {
+                              return (
+                                <BonzahAvailabilityNotice
+                                  windowStart={format(watchedStartDate!, 'yyyy-MM-dd')}
+                                  windowEnd={endStr}
                                 />
                               );
-                            })()}
-                            {bonzahPremium > 0 && (
-                              <div className="rounded-lg border border-blue-200 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800 p-3 space-y-2">
-                                <div className="flex items-start gap-2">
-                                  <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
-                                  <p className="text-sm text-muted-foreground">
-                                    Insurance premium: <span className="font-medium">${bonzahPremium.toFixed(2)}</span>.
-                                    {bonzahCdBalance != null && <> {bonzahMode === 'live' ? 'Bonzah Live Balance' : 'Allocated Balance'}: <span className="font-medium">${bonzahCdBalance.toFixed(2)}</span>.</>}
-                                    {' '}The policy will only activate if your Bonzah <strong>allocated {bonzahMode === 'live' ? 'live' : 'test'} balance</strong> is sufficient. If not, the policy will be quoted and you can retry after allocating more funds.
-                                  </p>
-                                </div>
-                                <a
-                                  href={bonzahPortalUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline ml-6"
-                                >
-                                  <ExternalLink className="h-3 w-3" />
-                                  Check Allocated Balance
-                                </a>
+                            }
+                            return (
+                              <BonzahInsuranceSelector
+                                key={bonzahKey}
+                                tripStartDate={clampedStart}
+                                tripEndDate={endStr}
+                                pickupState={customerDetails?.address_state || "FL"}
+                                onCoverageChange={(coverage, premium) => {
+                                  setBonzahCoverage(coverage);
+                                  setBonzahPremium(premium);
+                                }}
+                                onSkipInsurance={() => {
+                                  setBonzahCoverage({ cdw: false, rcli: false, sli: false, pai: false });
+                                  setBonzahPremium(0);
+                                }}
+                                initialCoverage={bonzahCoverage}
+                                customerDetails={customerDetails}
+                              />
+                            );
+                          })()}
+                          {bonzahPremium > 0 && (
+                            <div className="rounded-lg border border-blue-200 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800 p-3 space-y-2">
+                              <div className="flex items-start gap-2">
+                                <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+                                <p className="text-sm text-muted-foreground">
+                                  Insurance premium: <span className="font-medium">${bonzahPremium.toFixed(2)}</span>.
+                                  {bonzahCdBalance != null && <> {bonzahMode === 'live' ? 'Bonzah Live Balance' : 'Allocated Balance'}: <span className="font-medium">${bonzahCdBalance.toFixed(2)}</span>.</>}
+                                  {' '}The policy will only activate if your Bonzah <strong>allocated {bonzahMode === 'live' ? 'live' : 'test'} balance</strong> is sufficient. If not, the policy will be quoted and you can retry after allocating more funds.
+                                </p>
                               </div>
-                            )}
-                      </div>
-                    )}
-                  </div>
+                              <a
+                                href={bonzahPortalUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline ml-6"
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                                Check Allocated Balance
+                              </a>
+                            </div>
+                          )}
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
 
               {/* ── Section 5: Optional Extras ────────────────────── */}
               {activeExtras.length > 0 && (

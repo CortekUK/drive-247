@@ -330,8 +330,8 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
         {!draft && <span aria-hidden className="min-h-4 w-px flex-1 shrink-0 self-center bg-primary/25 dark:bg-[hsl(var(--v2-link,var(--primary))/0.35)]" />}
       </div>
 
-      {/* The one place a new period is added — manual extension, auto-renew,
-          pay as you go, installments or set dates. Not a plan, so it never
+      {/* The one place a new period is added — manual extension, auto-renew
+          or set dates. Not a plan, so it never
           counts toward Overview; hidden while one is being set up. */}
       {!draft && canWrite && (
         <div className="flex shrink-0 flex-col items-center pb-1">
@@ -344,7 +344,7 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
               <Plus className="size-4" />
               Add period
             </span>
-            <span className="text-[11.5px] text-muted-foreground">Extend, auto-renew, pay as you go or set dates.</span>
+            <span className="text-[11.5px] text-muted-foreground">Extend, auto-renew or set dates.</span>
           </button>
         </div>
       )}

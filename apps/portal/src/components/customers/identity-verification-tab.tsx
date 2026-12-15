@@ -224,7 +224,7 @@ export function IdentityVerificationTab({ customerId }: IdentityVerificationTabP
               Identity Verification
             </CardTitle>
             <CardDescription>
-              Verify customer identity using driver's license or ID card
+              Check the customer's driver's license and a selfie. Free.
             </CardDescription>
           </div>
           <Button onClick={handleCreateVerification} disabled={creating} size="sm">
@@ -247,7 +247,7 @@ export function IdentityVerificationTab({ customerId }: IdentityVerificationTabP
           <EmptyState
             icon={Shield}
             title="No verifications yet"
-            description="Start a verification session to verify this customer's identity using their driver's license or ID card."
+            description="Start a verification session to check this customer's driver's license and a selfie. It is free."
             /* EmptyState swapped its `action` ReactNode for `actionLabel` +
                `onAction` while this file was off main. Ported to the current
                contract; the only behaviour lost is the disabled-while-creating

@@ -144,7 +144,6 @@ export const RENTALS: Dataset = {
     VEHICLE_REF,
     CUSTOMER_REF,
     { name: 'rental_number', column: 'rental_number', kind: 'text', label: 'Rental number', filterable: true },
-    { name: 'pay_as_you_go', column: 'is_pay_as_you_go', kind: 'boolean', label: 'Pay as you go', groupable: true, filterable: true },
     { name: 'start_date', column: 'start_date', kind: 'date', label: 'Starts', filterable: true },
     { name: 'end_date', column: 'end_date', kind: 'date', label: 'Ends', filterable: true },
   ],

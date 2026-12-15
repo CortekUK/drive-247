@@ -89,10 +89,10 @@ export interface SquareCheckoutSpec {
    * The key is (reference, currency, amount). That correctly separates a
    * corrected amount from a true retry, but it CANNOT separate two genuinely
    * different charges that share a reference AND an amount — e.g. two identical
-   * weekly PAYG collections on one rental, which is reachable today only because
+   * weekly collections on one rental, which is reachable today only because
    * create-checkout-session passes a RENTAL id as `reference.paymentId`. A caller
-   * in that position must pass something row-unique here (the payments row id,
-   * the accrual id, the installment id). Callers that already pass a real
+   * in that position must pass something row-unique here (the payments row
+   * id). Callers that already pass a real
    * payments-row uuid need nothing: the collision is structurally impossible.
    */
   idempotencyScope?: string;
@@ -707,6 +707,8 @@ export async function createSquareCardPayment(
     sourceId: string;
     /** Square's own anti-fraud signal from the SDK. Pass it through when present. */
     verificationToken?: string;
+    /** Where Square sends its own receipt, and what it weighs when it checks for fraud. */
+    buyerEmail?: string;
     reference: { paymentId: string };
     note?: string;
     paymentRow?: Record<string, unknown>;
@@ -851,6 +853,7 @@ export async function createSquareCardPayment(
       body: {
         source_id: spec.sourceId,
         ...(spec.verificationToken ? { verification_token: spec.verificationToken } : {}),
+        ...(spec.buyerEmail ? { buyer_email_address: spec.buyerEmail.slice(0, 255) } : {}),
         amount_money: { amount: spec.amountCents, currency },
         location_id: conn.locationId,
         autocomplete: true,

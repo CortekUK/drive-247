@@ -1,17 +1,17 @@
 "use client";
 
 /**
- * v2 (northwind): the Pay As You Go and Auto-extension settings pages.
+ * v2 (northwind): the Auto-extension settings page.
  *
- * These were inline in `settings/page.tsx`. They moved here so every state has
- * an owner. Both are FORMS that save through the settings page's one save bar
- * (Sep 19 2026; they used to save each control the moment it changed):
+ * It was inline in `settings/page.tsx`. It moved here so every state has an
+ * owner. It is a FORM that saves through the settings page's one save bar
+ * (Sep 19 2026; it used to save each control the moment it changed):
  *
  * - DRAFT. Each control edits a draft. What differs from the saved row is the
  *   unsaved change; flipping a switch back, or typing the saved number again,
  *   is no change at all.
  * - SAVE BAR. While the draft holds a change the page is given this form's
- *   save and discard (`registerSave`, keys "payg" and "auto-extend"), so the
+ *   save and discard (`registerSave`, key "auto-extend"), so the
  *   bar's Save changes writes it, Reset puts it back, and leaving the page
  *   asks first ("Save your changes?"). The save writes ONLY the changed keys
  *   in one update, and rejects with what went wrong, so the bar and the leave
@@ -32,12 +32,12 @@
  *   unless it is edited. Each field widens for a long number instead of
  *   cutting digits off.
  *
- * The keys and values saved are exactly the ones the instant-save pages wrote.
+ * The keys and values saved are exactly the ones the instant-save page wrote.
  *
- * LAYOUT. Each panel carries its own `SettingsRowAlignProvider align="end"`:
+ * LAYOUT. The panel carries its own `SettingsRowAlignProvider align="end"`:
  * the label and its help take the row and the control sits at its end, the
- * house style for a v2 settings form (settings-kit.tsx). These two pages are
- * not in the settings page's `V2_PAGES_CONTROLS_AT_END`, so without this their
+ * house style for a v2 settings form (settings-kit.tsx). This page is
+ * not in the settings page's `V2_PAGES_CONTROLS_AT_END`, so without this its
  * switches sat in the middle of the row while every other settings page put
  * them at its end.
  */
@@ -193,120 +193,6 @@ function DraftSaveFooter({
   );
 }
 
-/** Only the keys whose draft value differs from the saved one. */
-function changedValues<T extends Record<string, unknown>>(values: T, saved: T): Partial<T> {
-  const out: Partial<T> = {};
-  for (const key of Object.keys(values) as (keyof T)[]) {
-    if (values[key] !== saved[key]) out[key] = values[key];
-  }
-  return out;
-}
-
-/* -------------------------------------------------------------------------- */
-/* Pay As You Go                                                               */
-/* -------------------------------------------------------------------------- */
-
-interface PaygValues extends Record<string, unknown> {
-  pay_as_you_go_enabled: boolean;
-  payg_upfront_required: boolean;
-  payg_auto_reminders_enabled: boolean;
-}
-
-function savedPayg(settings: unknown): PaygValues {
-  const saved = (settings ?? {}) as Record<string, unknown>;
-  return {
-    pay_as_you_go_enabled: (saved.pay_as_you_go_enabled as boolean | null | undefined) ?? false,
-    payg_upfront_required: (saved.payg_upfront_required as boolean | null | undefined) ?? false,
-    payg_auto_reminders_enabled: (saved.payg_auto_reminders_enabled as boolean | null | undefined) ?? true,
-  };
-}
-
-export function PayAsYouGoSettingsV2({
-  canEdit,
-  registerSave,
-}: {
-  canEdit: boolean;
-  /** The settings page's `registerV2SectionSave`: the page's save bar and leave dialog save this form. */
-  registerSave?: RegisterSectionSave;
-}) {
-  const api = useRentalSettings();
-  const [draft, setDraft] = useState<Partial<PaygValues>>({});
-
-  const saved = savedPayg(api.settings);
-  const values: PaygValues = { ...saved, ...draft };
-  const changes = changedValues(values, saved);
-  const isDirty = api.hasLoaded && Object.keys(changes).length > 0;
-  const save = useDraftSave(isDirty);
-  const busy = save.isPending;
-
-  const submit = () =>
-    save.run(async () => {
-      if (Object.keys(changes).length === 0) return;
-      await api.updateSettings(changes as never);
-      setDraft({});
-    });
-  const discard = () => setDraft({});
-  useRegisterLeaveSave(canEdit ? registerSave : undefined, "payg", isDirty && canEdit, submit, discard);
-
-  const gate = rentalSettingsGate(api, "pay as you go settings", 3);
-  if (gate.block) return gate.block;
-
-  const set = (key: keyof PaygValues) => (checked: boolean) => setDraft((prev) => ({ ...prev, [key]: checked }));
-
-  return (
-    <div className="space-y-4">
-      {gate.inlineError}
-      <SettingsReadOnlyFieldset readOnly={!canEdit}>
-        <SettingsRowAlignProvider align="end">
-          <SettingsPanel
-            footer={canEdit ? <DraftSaveFooter save={save} isDirty={isDirty} onSave={submit} onDiscard={discard} /> : undefined}
-          >
-            <SettingsRow
-              label="Pay as you go"
-              description="The rental, tax and percentage fees build up daily and are paid as the rental runs. Deposit, insurance and delivery are still paid upfront."
-            >
-              <Switch
-                checked={values.pay_as_you_go_enabled}
-                onCheckedChange={set("pay_as_you_go_enabled")}
-                disabled={!canEdit || busy}
-                aria-label="Enable Pay As You Go"
-              />
-            </SettingsRow>
-            {values.pay_as_you_go_enabled ? (
-              <>
-                <SettingsRow label="Take the first week or month upfront" description="The keys cannot be handed over until it is paid.">
-                  <Switch
-                    checked={values.payg_upfront_required}
-                    onCheckedChange={set("payg_upfront_required")}
-                    disabled={!canEdit || busy}
-                    aria-label="Require upfront payment"
-                  />
-                </SettingsRow>
-                <SettingsRow
-                  label="Daily reminder emails"
-                  description="Sent while the customer owes money. You can always send one by hand."
-                >
-                  <Switch
-                    checked={values.payg_auto_reminders_enabled}
-                    onCheckedChange={set("payg_auto_reminders_enabled")}
-                    disabled={!canEdit || busy}
-                    aria-label="Send automated reminders"
-                  />
-                </SettingsRow>
-              </>
-            ) : (
-              <SettingsRow
-                label="Off for new rentals"
-                description="Every rental is paid the usual way. Turn this on to offer pay as you go when you create a rental."
-              />
-            )}
-          </SettingsPanel>
-        </SettingsRowAlignProvider>
-      </SettingsReadOnlyFieldset>
-    </div>
-  );
-}
-
 /* -------------------------------------------------------------------------- */
 /* Auto-extension                                                              */
 /* -------------------------------------------------------------------------- */
@@ -417,7 +303,7 @@ export function AutoExtendSettingsV2({
           >
             <SettingsRow
               label="Auto-extension"
-              description="A rental renews each week or month and the customer pays before each new period. The opposite of pay as you go."
+              description="A rental renews each week or month and the customer pays before each new period."
             >
               <Switch
                 checked={enabled}

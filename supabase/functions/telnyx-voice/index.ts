@@ -37,7 +37,7 @@ import { authenticateTelnyxWebhook, parseParams } from '../_shared/telnyx-webhoo
 import { escapeXml, isAllowedRecordingUrl, normalizeE164, telnyxFnUrl } from '../_shared/telnyx-client.ts';
 import { getTelnyxSecrets } from '../_shared/telnyx-secrets.ts';
 import { transcribeAndSummarise } from '../_shared/call-transcript.ts';
-import { formatDuration, isTerminalStatus, numberFromSipUri, sameLine, sipUser } from '../_shared/telnyx-pure.ts';
+import { formatDuration, isTerminalStatus, outboundDestination, PENDING_CALL, sameLine, sipUser } from '../_shared/telnyx-pure.ts';
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -173,46 +173,20 @@ async function answer(
   const consentSay = tenant.call_recording_enabled ? say('This call may be recorded for quality and training purposes.') : '';
 
   // ── A staff member calling out from the browser ──────────────────────────
-  if (/^sips?:/i.test(to)) {
-    const dest = numberFromSipUri(to);
-    if (!dest) return texml(say('No phone number specified.'));
-    const user = sipUser(from);
-    let callerId: string | null = null;
-    if (user) {
-      const { data: cred } = await supabase
-        .from('telnyx_voice_credentials')
-        .select('app_user_id')
-        .eq('tenant_id', tenantId)
-        .eq('sip_username', user)
-        .maybeSingle();
-      callerId = cred?.app_user_id ?? null;
-    }
-    if (!callerId) {
-      // Only this company's own browser phones may call out on its number.
-      console.warn(`[telnyx-voice] outbound from unknown SIP user ${user ?? from}; refused`);
+  const dest = outboundDestination(from, to, tenant.twilio_phone_number);
+  if (!dest && /^sips?:/i.test(to)) return texml(say('No phone number specified.'));
+  if (dest) {
+    // The From of these calls is the business number, which anyone can fake, so it
+    // proves nothing. The signed-in portal records each call first; no record, no call.
+    const allowed = await claimOutbound(supabase, tenantId, callSid, from, dest, tenant.twilio_phone_number, isPreview);
+    if (!allowed) {
+      console.warn(`[telnyx-voice] outbound call with no staff record (${callSid}); refused`);
       return texml(say('This phone is not allowed to place calls.'));
     }
-    const customer = await matchCustomer(supabase, tenantId, dest);
-    const channelId = await channelFor(supabase, tenantId, customer.id);
-    if (!isPreview) {
-      const { error } = await supabase.from('call_logs').insert({
-        tenant_id: tenantId,
-        customer_id: customer.id,
-        channel_id: channelId,
-        caller_type: 'tenant',
-        caller_id: callerId,
-        direction: 'outbound',
-        status: 'initiated',
-        twilio_call_sid: callSid,
-        from_number: tenant.twilio_phone_number,
-        to_number: dest,
-        started_at: new Date().toISOString(),
-        provider: 'telnyx',
-      });
-      if (error) console.error('[telnyx-voice] outbound log failed:', error.message);
-    }
+    // answerOnBridge: the staff member hears ringing, and the portal shows it, until
+    // the customer picks up. Without it the portal says "connected" straight away.
     return texml(
-      `${consentSay}<Dial callerId="${escapeXml(tenant.twilio_phone_number)}"${recordAttrs}><Number statusCallback="${escapeXml(fn({ step: 'status' }))}">${escapeXml(dest)}</Number></Dial>`,
+      `${consentSay}<Dial answerOnBridge="true" callerId="${escapeXml(tenant.twilio_phone_number)}"${recordAttrs}><Number statusCallback="${escapeXml(fn({ step: 'status' }))}">${escapeXml(dest)}</Number></Dial>`,
     );
   }
 
@@ -302,6 +276,82 @@ async function answer(
   return texml(
     `${consentSay}<Dial${answerAttr}${callerIdAttr} timeout="30" action="${action}"${recordAttrs}>${sipLegs.join('')}${numberLegs.join('')}</Dial>${tail}`,
   );
+}
+
+/**
+ * True when a signed-in staff member of this company is placing this call.
+ * Either the portal recorded it in the last 2 minutes (log-outbound), and that
+ * record now takes the call's id so it works once; or the caller is one of the
+ * company's own browser phones.
+ */
+async function claimOutbound(
+  supabase: Any,
+  tenantId: string,
+  callSid: string,
+  from: string,
+  dest: string,
+  business: string,
+  isPreview: boolean,
+): Promise<boolean> {
+  // Telnyx asking again about a call already let through.
+  const { data: seen } = await supabase
+    .from('call_logs')
+    .select('id')
+    .eq('tenant_id', tenantId)
+    .eq('twilio_call_sid', callSid)
+    .eq('direction', 'outbound')
+    .limit(1);
+  if (callSid && seen?.length) return true;
+
+  const { data: pending } = await supabase
+    .from('call_logs')
+    .select('id, twilio_call_sid')
+    .eq('tenant_id', tenantId)
+    .eq('direction', 'outbound')
+    .eq('status', 'initiated')
+    .eq('to_number', dest)
+    .like('twilio_call_sid', `${PENDING_CALL}%`)
+    .gte('started_at', new Date(Date.now() - 120_000).toISOString())
+    .order('started_at', { ascending: false })
+    .limit(1);
+  if (callSid && pending?.length) {
+    const { data: claimed } = await supabase
+      .from('call_logs')
+      .update({ twilio_call_sid: callSid })
+      .eq('id', pending[0].id)
+      .eq('twilio_call_sid', pending[0].twilio_call_sid)
+      .select('id');
+    if (claimed?.length) return true;
+  }
+
+  const user = sipUser(from);
+  if (!user) return false;
+  const { data: cred } = await supabase
+    .from('telnyx_voice_credentials')
+    .select('app_user_id')
+    .eq('tenant_id', tenantId)
+    .eq('sip_username', user)
+    .maybeSingle();
+  if (!cred) return false;
+  if (!isPreview) {
+    const customer = await matchCustomer(supabase, tenantId, dest);
+    const { error } = await supabase.from('call_logs').insert({
+      tenant_id: tenantId,
+      customer_id: customer.id,
+      channel_id: await channelFor(supabase, tenantId, customer.id),
+      caller_type: 'tenant',
+      caller_id: cred.app_user_id,
+      direction: 'outbound',
+      status: 'initiated',
+      twilio_call_sid: callSid,
+      from_number: business,
+      to_number: dest,
+      started_at: new Date().toISOString(),
+      provider: 'telnyx',
+    });
+    if (error) console.error('[telnyx-voice] outbound log failed:', error.message);
+  }
+  return true;
 }
 
 function voicemailPrompt(tenant: Any, saveUrl: string): string {

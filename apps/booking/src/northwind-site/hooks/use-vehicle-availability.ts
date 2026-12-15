@@ -18,6 +18,7 @@ import {
   type Interval,
   type TimedTrip,
 } from '@nw/lib/vehicles/availability-time';
+import { useStaffBooking } from '@nw/components/booking/staff-booking';
 import { isClockTime } from '@nw/components/booking/time-utils';
 
 /* ══════════════════════════ the occupancy rule ══════════════════════════
@@ -127,6 +128,9 @@ export function useVehicleAvailability(
   const { tenant, isLoading: tenantLoading } = useTenant();
   const { startDate = null, endDate = null, pickupTime = null, dropoffTime = null, enabled = true } = options;
 
+  // Staff are not stopped by the dates they blocked themselves.
+  const staff = useStaffBooking() !== null;
+
   // A half-filled picker must not be treated as a one-day window.
   const hasRange = !!startDate && !!endDate;
   // Date columns are timezone-agnostic 'YYYY-MM-DD'; strip any time part rather
@@ -143,7 +147,7 @@ export function useVehicleAvailability(
   const isFiltering = enabled && !!tenant && !!reqStart && !!reqEnd;
 
   const query = useQuery({
-    queryKey: ['vehicle-availability', tenant?.id, reqStart, reqEnd, reqPickupTime, reqDropoffTime, bufferMinutes, timezone],
+    queryKey: ['vehicle-availability', tenant?.id, reqStart, reqEnd, reqPickupTime, reqDropoffTime, bufferMinutes, timezone, staff],
     queryFn: async (): Promise<AvailabilitySnapshot> => {
       if (!tenant?.id || !reqStart || !reqEnd) return EMPTY_SNAPSHOT;
 
@@ -210,7 +214,7 @@ export function useVehicleAvailability(
 
       // ── 2. manual blocks ──
       let tenantWideBlock = false;
-      for (const block of blocks.data ?? []) {
+      for (const block of staff ? [] : (blocks.data ?? [])) {
         if (!block.vehicle_id) {
           tenantWideBlock = true;
           continue;
@@ -341,7 +345,7 @@ export interface OccupiedRange {
   /** 'YYYY-MM-DD' — already resolved; open-ended ranges are capped. */
   endDate: string;
   type: OccupiedRangeType;
-  /** True when the real end is unknown (PAYG) or stale (overdue and still out). */
+  /** True when the real end is unknown (open-ended) or stale (overdue and still out). */
   isOpenEnded: boolean;
   /** Short reason, safe to show a customer ("Booked", "Unavailable"). */
   label: string;
@@ -392,7 +396,7 @@ function eachDayKey(start: string, end: string): string[] {
  * Two sources, both required: open rentals and `blocked_dates` (including
  * tenant-wide blocks, which have `vehicle_id IS NULL`).
  *
- * Open-ended rentals matter more than they look. A PAYG rental has a NULL
+ * Open-ended rentals matter more than they look. One has a NULL
  * end_date, and an Active rental whose end_date has gone stale is a car still
  * physically out. Both are painted forward to a 365-day horizon rather than
  * skipped — otherwise the picker offers dates that the checkout will refuse,
@@ -405,9 +409,10 @@ export function useVehicleBookedDates(
   const id = typeof vehicleId === 'string' ? vehicleId.trim() : '';
   const timezone = tenant?.timezone ?? FALLBACK_OPERATOR_TIMEZONE;
   const bufferMinutes = tenant?.buffer_time_minutes ?? 0;
+  const staff = useStaffBooking() !== null;
 
   const query = useQuery({
-    queryKey: ['vehicle-booked-dates', tenant?.id, id, timezone],
+    queryKey: ['vehicle-booked-dates', tenant?.id, id, timezone, staff],
     queryFn: async (): Promise<OccupiedRange[]> => {
       if (!tenant?.id || !id) return [];
 
@@ -450,7 +455,7 @@ export function useVehicleBookedDates(
 
       for (const rental of rentals.data ?? []) {
         const isOut = !!rental.status && OUT_NOW_STATUSES.has(rental.status);
-        // No end date at all (PAYG), or an overdue Active rental whose date has
+        // No end date at all, or an overdue Active rental whose date has
         // gone stale — either way the car has not come back.
         const isOpenEnded =
           rental.end_date === null || (isOut && rental.end_date < today);
@@ -468,7 +473,7 @@ export function useVehicleBookedDates(
         });
       }
 
-      for (const block of blocks.data ?? []) {
+      for (const block of staff ? [] : (blocks.data ?? [])) {
         ranges.push({
           startDate: block.start_date,
           endDate: block.end_date,

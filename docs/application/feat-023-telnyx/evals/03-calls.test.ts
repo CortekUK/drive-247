@@ -3,12 +3,13 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { formatDuration, numberFromSipUri, sameLine, sipUser } from "../../../../supabase/functions/_shared/telnyx-pure";
+import { formatDuration, numberFromSipUri, outboundDestination, sameLine, sipUser } from "../../../../supabase/functions/_shared/telnyx-pure";
 import { isAllowedRecordingUrl } from "../../../../supabase/functions/_shared/telnyx-client";
 
 const source = (p: string) => readFileSync(fileURLToPath(new URL(`../../../../${p}`, import.meta.url)), "utf8").replace(/\r\n/g, "\n");
 const VOICE = source("supabase/functions/telnyx-voice/index.ts");
 const MANAGE = source("supabase/functions/manage-telnyx-voice/index.ts");
+const CLIENT = source("supabase/functions/_shared/telnyx-client.ts");
 const between = (s: string, a: string, b: string) => s.slice(s.indexOf(a), s.indexOf(b, s.indexOf(a)));
 
 describe("03 calls through Telnyx", () => {
@@ -75,11 +76,22 @@ describe("03 calls through Telnyx", () => {
 
   it("03.7 calls out: only this company's browser phones, business number shown, logged", () => {
     const o = between(VOICE, "// ── A staff member calling out from the browser", "// ── A customer calling the business number");
-    expect(o).toContain(".eq('tenant_id', tenantId)\n        .eq('sip_username', user)");
+    expect(o).toContain("await claimOutbound(supabase, tenantId, callSid, from, dest, tenant.twilio_phone_number, isPreview)");
+    const c = between(VOICE, "async function claimOutbound(", "function voicemailPrompt(");
+    expect(c).toContain(".eq('tenant_id', tenantId)\n    .eq('sip_username', user)");
+    expect(c).toContain(".eq('to_number', dest)");
+    expect(c).toContain("Date.now() - 120_000");
+    expect(c).toContain(".eq('twilio_call_sid', pending[0].twilio_call_sid)");
+    const biz = "+15125439684", cust = "+19152950901";
+    expect(outboundDestination(biz, cust, biz)).toBe(cust);
+    expect(outboundDestination(biz, `sip:${cust}@d247x.sip.telnyx.com`, biz)).toBe(cust);
+    expect(outboundDestination(cust, biz, biz)).toBeNull();
+    expect(outboundDestination("anonymous", biz, biz)).toBeNull();
     expect(o).toContain("This phone is not allowed to place calls.");
-    expect(o).toContain('<Dial callerId="${escapeXml(tenant.twilio_phone_number)}"');
-    expect(o).toMatch(/direction: 'outbound',\s+status: 'initiated',/);
+    expect(o).toContain('<Dial answerOnBridge="true" callerId="${escapeXml(tenant.twilio_phone_number)}"');
+    expect(c).toMatch(/direction: 'outbound',\s+status: 'initiated',/);
     expect(numberFromSipUri("sip:+14155550142@d247x.sip.telnyx.com")).toBe("+14155550142");
+    // 03.13: ringing until the customer picks up is the answerOnBridge above.
     expect(sipUser("sip:gencredXyZ@sip.telnyx.com")).toBe("gencredXyZ");
   });
 
@@ -95,6 +107,11 @@ describe("03 calls through Telnyx", () => {
     expect(VOICE).toContain(' record="record-from-answer" recordingStatusCallback=');
     const r = VOICE.slice(VOICE.indexOf("async function recording("));
     expect(r).toContain("await transcribeAndSummarise(supabase, callLog, callSid, audio, durationSec);");
+  });
+
+  it("03.12 browser phones can be rung from the company's own Telnyx account", () => {
+    expect(CLIENT).not.toContain("sip_uri_calling_preference: 'disabled'");
+    expect(MANAGE).toContain("await allowBrowserRinging(apiKey, tenant.telnyx_credential_connection_id);");
   });
 
   it("03.10 ring-me, test-forward-call (confirm only) and preview with the token masked", () => {

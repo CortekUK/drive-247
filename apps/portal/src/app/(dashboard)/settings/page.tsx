@@ -74,8 +74,6 @@ import { TeslaFleetSettings } from '@/components/settings/tesla-fleet-settings';
 import { AVAILABLE_VARIABLES as LOCKBOX_VARIABLES, DEFAULT_LOCKBOX_EMAIL, DEFAULT_LOCKBOX_INSTRUCTIONS, DEFAULT_LOCKBOX_SMS, LockboxTemplatesSection } from '@/components/settings/lockbox-templates-section';
 import { LockboxTemplatesSectionV2 } from '@/components/settings-v2/lockbox-templates-v2';
 import { PricingRulesSettings } from '@/components/settings/pricing-rules-settings';
-import { InstallmentConfigDialog } from '@/components/settings/installment-config-dialog';
-import { InstallmentSettings } from '@/components/settings/InstallmentSettings';
 import { formatCurrency } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 import { deriveDark, isAutoDerivedDark } from '@/lib/brand-palette';
@@ -101,7 +99,7 @@ import { AgreementTemplateStatusV2, EmailTemplatesStatusV2 } from '@/components/
 import { MonthlyRateSectionV2, PricingRulesV2 } from '@/components/settings-v2/pricing-rules-v2';
 import { DepositSettingsV2, FeesSettingsV2 } from '@/components/settings-v2/fees-deposit-v2';
 import { useSettingsReadState, type RegisterSectionSave } from '@/components/settings-v2/pricing-money-parts';
-import { AutoExtendSettingsV2, PayAsYouGoSettingsV2 } from '@/components/settings-v2/payment-modes-v2';
+import { AutoExtendSettingsV2 } from '@/components/settings-v2/payment-modes-v2';
 import dynamic from 'next/dynamic';
 import { PromoCodesSectionV2 } from '@/components/settings-v2/promo-codes-section-v2';
 import { NewPromoCodeDialog } from '@/components/settings-v2/new-promo-code-dialog';
@@ -237,8 +235,8 @@ const MovedToWebsite = ({
  * Tabs an Integrations card owns are absent on purpose — the effect that sends
  * them to /integrations still runs — and `insurance` is here only because the
  * Bonzah card deep-links to its application wizard. Promo codes and Extras
- * sit under Pricing on the index, and Installments, Pay as you go and
- * Auto-extension under Payment plans (they were hidden for a while through
+ * sit under Pricing on the index, and Auto-extension under
+ * Payment plans (they were hidden for a while through
  * V2_HIDDEN_SETTINGS_PAGES, which is empty now).
  */
 const V2_SETTINGS_PAGES: Record<string, { section: string; title: string; description: string; permTab: string }> = {
@@ -257,8 +255,6 @@ const V2_SETTINGS_PAGES: Record<string, { section: string; title: string; descri
   pricing: { section: 'Pricing', title: 'Weekend and holiday pricing', description: 'Charge more for the weekend days and holidays a rental includes.', permTab: 'pricing' },
   promos: { section: 'Pricing', title: 'Promo codes', description: 'Codes customers type at checkout, or discounts that apply by themselves on long rentals.', permTab: 'promos' },
   extras: { section: 'Pricing', title: 'Extras', description: 'Add-ons customers can buy with a rental, such as a child seat or GPS.', permTab: 'extras' },
-  installments: { section: 'Payment plans', title: 'Installments', description: 'Let customers pay for a rental in weekly or monthly parts.', permTab: 'installments' },
-  payg: { section: 'Payment plans', title: 'Pay as you go', description: 'Bill long rentals day by day instead of all upfront.', permTab: 'payg' },
   'auto-extend': { section: 'Payment plans', title: 'Auto-extension', description: 'Rentals that renew each week or month and are billed in advance.', permTab: 'auto-extend' },
   notifications: { section: 'Notifications', title: 'Notifications', description: 'Every email, push and in-app message: when it is sent, what it says and who gets it.', permTab: 'notifications' },
   reminders: { section: 'Notifications', title: 'Team emails', description: 'Which emails your team receives.', permTab: 'reminders' },
@@ -279,15 +275,15 @@ const V2_SETTINGS_PAGES: Record<string, { section: string; title: string; descri
  * stay usable. Booking site and Optional modules disable each switch for a
  * viewer and keep Try again live. Weekend and holiday pricing does the same per
  * section (pricing-rules-v2), with Try again outside each fieldset.
- * Installments, Pay as you go and Auto-extension disable their own switches
- * (InstallmentSettings, payment-modes-v2); Promo codes and Extras render no
+ * Auto-extension disables its own switch
+ * (payment-modes-v2); Promo codes and Extras render no
  * write control at all for a viewer. Inside the fieldset a viewer could not
- * retry a failed read, copy a promo code, open an installment example or press
+ * retry a failed read, copy a promo code or press
  * "Show more" on a phone. Notifications disables its own switches, fields and
  * Send test, so a viewer can still open every notification and switch the
  * previews between Desktop / Phone and iPhone / Android.
  */
-const V2_PAGES_GATING_OWN_CONTROLS = new Set(['reminders', 'push', 'general', 'duration', 'lockbox', 'tax-and-deposit', 'booking-site', 'modules', 'locations', 'templates', 'pricing', 'installments', 'payg', 'auto-extend', 'promos', 'extras', 'notifications', 'install']);
+const V2_PAGES_GATING_OWN_CONTROLS = new Set(['reminders', 'push', 'general', 'duration', 'lockbox', 'tax-and-deposit', 'booking-site', 'modules', 'locations', 'templates', 'pricing', 'auto-extend', 'promos', 'extras', 'notifications', 'install']);
 
 /**
  * v2 pages whose forms save through ONE sticky bar at the end of the page
@@ -296,8 +292,8 @@ const V2_PAGES_GATING_OWN_CONTROLS = new Set(['reminders', 'push', 'general', 'd
  * SettingsPageSaveProvider no panel shows a Save of its own. Holiday pricing
  * and reminder rules stay per item (dialogs and cards), as do Locations'
  * delivery and collection locations (Locations registers the rest under
- * "locations"). Installments, Pay as you go and Auto-extension are forms too
- * and save here ("installments", "payg", "auto-extend"). Booking rules, Lockbox,
+ * "locations"). Auto-extension is a form too
+ * and saves here ("auto-extend"). Booking rules, Lockbox,
  * Tax and deposit and Booking site (its header and footer colours) left General
  * with their saves and keep a bar of their own; Tax and deposit saves its two
  * sections under "fees" and "preauth". General keeps the monthly rate it
@@ -307,7 +303,7 @@ const V2_PAGES_GATING_OWN_CONTROLS = new Set(['reminders', 'push', 'general', 'd
  * Optional modules' switches save as they flip. Notifications saves its drafts
  * ("notifications") and the email sender ("email-sender") here.
  */
-const V2_PAGES_WITH_SAVE_BAR = new Set(['general', 'duration', 'lockbox', 'tax-and-deposit', 'templates', 'pricing', 'locations', 'installments', 'payg', 'auto-extend', 'notifications']);
+const V2_PAGES_WITH_SAVE_BAR = new Set(['general', 'duration', 'lockbox', 'tax-and-deposit', 'templates', 'pricing', 'locations', 'auto-extend', 'notifications']);
 
 /**
  * v2 pages whose rows put their control at the END of the row (team lead
@@ -316,7 +312,7 @@ const V2_PAGES_WITH_SAVE_BAR = new Set(['general', 'duration', 'lockbox', 'tax-a
  * two template links sit where the return reminder above them does.
  *
  * Only rows declared HERE need listing. A v2 section that owns its own
- * `SettingsRowAlignProvider` (locations, pricing rules, pay as you go,
+ * `SettingsRowAlignProvider` (locations, pricing rules,
  * auto-extension, tax and deposit, the business-rules panels) reads the same
  * on any page, listed or not.
  */
@@ -516,7 +512,7 @@ const Settings = () => {
   const allSettingsTabs = [
     'general', 'locations', 'branding',
     'requirements', 'duration', 'lockbox',
-    'pricing', 'fees', 'preauth', 'installments', 'payg', 'auto-extend', 'promos', 'extras', 'payments', 'accounting',
+    'pricing', 'fees', 'preauth', 'auto-extend', 'promos', 'extras', 'payments', 'accounting',
     'reminders', 'push', 'templates',
     'messaging', 'insurance', 'inshur', 'esign', 'tesla', 'blacklist',
     'subscription',
@@ -526,7 +522,6 @@ const Settings = () => {
   const [isBackfilling, setIsBackfilling] = useState(false);
   const [showDataCleanupDialog, setShowDataCleanupDialog] = useState(false);
   const [resetGeneralDialogOpen, setResetGeneralDialogOpen] = useState(false);
-  const [installmentDialogOpen, setInstallmentDialogOpen] = useState(false);
   const [generalForm, setGeneralForm] = useState({
     currency_code: 'USD',
     distance_unit: 'miles' as 'km' | 'miles',
@@ -1051,20 +1046,6 @@ const Settings = () => {
     deposit_charge_enabled: boolean;
     deposit_mode: 'global' | 'per_vehicle';
     global_deposit_amount: number;
-    installments_enabled: boolean;
-    installment_config: {
-      minimum_days_weekly: number;
-      minimum_days_monthly: number;
-      weekly_installments_limit: number;
-      monthly_installments_limit: number;
-      limiting_amount_per_day_weekly: number;
-      limiting_amount_per_day_monthly: number;
-      charge_first_upfront: boolean;
-      what_gets_split: 'rental_only' | 'rental_tax' | 'rental_tax_extras';
-      grace_period_days: number;
-      max_retry_attempts: number;
-      retry_interval_days: number;
-    };
     booking_lead_time_value: number;
     booking_lead_time_unit: 'hours' | 'days';
     min_rental_days: number;
@@ -1079,14 +1060,6 @@ const Settings = () => {
     buffer_time_minutes: number;
     return_reminder_enabled: boolean;
     return_reminder_hours: number;
-    pay_as_you_go_enabled: boolean;
-    payg_auto_reminders_enabled: boolean;
-    payg_reminder_interval_days: number;
-    payg_grace_period_days: number;
-    payg_max_reminders: number;
-    payg_preauth_days: number;
-    payg_max_duration_days: number;
-    payg_upfront_required: boolean;
     auto_extend_enabled: boolean;
     auto_extend_default_charge_mode: 'auto_charge' | 'pay_link';
     auto_extend_default_lead_hours: number;
@@ -1105,33 +1078,6 @@ const Settings = () => {
     deposit_charge_enabled: false,
     deposit_mode: 'global' as 'global' | 'per_vehicle',
     global_deposit_amount: 0,
-    // Installment settings
-    installments_enabled: false,
-    installment_config: {
-      minimum_days_weekly: 7,
-      minimum_days_monthly: 30,
-      weekly_installments_limit: 4,
-      monthly_installments_limit: 6,
-      limiting_amount_per_day_weekly: 0,
-      limiting_amount_per_day_monthly: 0,
-      charge_first_upfront: true,
-      what_gets_split: 'rental_only' as 'rental_only' | 'rental_tax' | 'rental_tax_extras',
-      grace_period_days: 3,
-      max_retry_attempts: 3,
-      retry_interval_days: 1,
-    } as {
-      minimum_days_weekly: number;
-      minimum_days_monthly: number;
-      weekly_installments_limit: number;
-      monthly_installments_limit: number;
-      limiting_amount_per_day_weekly: number;
-      limiting_amount_per_day_monthly: number;
-      charge_first_upfront: boolean;
-      what_gets_split: 'rental_only' | 'rental_tax' | 'rental_tax_extras';
-      grace_period_days: number;
-      max_retry_attempts: number;
-      retry_interval_days: number;
-    },
     // Booking lead time
     booking_lead_time_value: 24,
     booking_lead_time_unit: 'hours' as 'hours' | 'days',
@@ -1153,15 +1099,6 @@ const Settings = () => {
     // Return reminder
     return_reminder_enabled: false,
     return_reminder_hours: 24,
-    // Pay As You Go
-    pay_as_you_go_enabled: false,
-    payg_auto_reminders_enabled: true,
-    payg_reminder_interval_days: 4,
-    payg_grace_period_days: 2,
-    payg_max_reminders: 10,
-    payg_preauth_days: 2,
-    payg_max_duration_days: 90,
-    payg_upfront_required: false,
     // Auto-extension
     auto_extend_enabled: false,
     auto_extend_default_charge_mode: 'pay_link',
@@ -1200,21 +1137,6 @@ const Settings = () => {
         deposit_charge_enabled: rentalSettings.deposit_charge_enabled ?? false,
         deposit_mode: rentalSettings.deposit_mode ?? 'global',
         global_deposit_amount: rentalSettings.global_deposit_amount ?? 0,
-        // Installment settings
-        installments_enabled: rentalSettings.installments_enabled ?? false,
-        installment_config: {
-          minimum_days_weekly: rentalSettings.installment_config?.minimum_days_weekly ?? rentalSettings.installment_config?.min_days_for_weekly ?? 7,
-          minimum_days_monthly: rentalSettings.installment_config?.minimum_days_monthly ?? rentalSettings.installment_config?.min_days_for_monthly ?? 30,
-          weekly_installments_limit: rentalSettings.installment_config?.weekly_installments_limit ?? rentalSettings.installment_config?.max_installments_weekly ?? 4,
-          monthly_installments_limit: rentalSettings.installment_config?.monthly_installments_limit ?? rentalSettings.installment_config?.max_installments_monthly ?? 6,
-          limiting_amount_per_day_weekly: rentalSettings.installment_config?.limiting_amount_per_day_weekly ?? 0,
-          limiting_amount_per_day_monthly: rentalSettings.installment_config?.limiting_amount_per_day_monthly ?? 0,
-          charge_first_upfront: rentalSettings.installment_config?.charge_first_upfront ?? true,
-          what_gets_split: rentalSettings.installment_config?.what_gets_split ?? 'rental_only',
-          grace_period_days: rentalSettings.installment_config?.grace_period_days ?? 3,
-          max_retry_attempts: rentalSettings.installment_config?.max_retry_attempts ?? 3,
-          retry_interval_days: rentalSettings.installment_config?.retry_interval_days ?? 1,
-        },
         // Booking lead time - convert stored hours back to display value based on unit
         booking_lead_time_unit: (rentalSettings.booking_lead_time_unit as 'hours' | 'days') ?? 'hours',
         booking_lead_time_value: (rentalSettings.booking_lead_time_unit === 'days' && rentalSettings.booking_lead_time_hours)
@@ -1238,15 +1160,6 @@ const Settings = () => {
         // Return reminder
         return_reminder_enabled: (rentalSettings as any).return_reminder_enabled ?? false,
         return_reminder_hours: (rentalSettings as any).return_reminder_hours ?? 24,
-        // Pay As You Go
-        pay_as_you_go_enabled: rentalSettings.pay_as_you_go_enabled ?? false,
-        payg_auto_reminders_enabled: (rentalSettings as any).payg_auto_reminders_enabled ?? true,
-        payg_reminder_interval_days: (rentalSettings as any).payg_reminder_interval_days ?? 4,
-        payg_grace_period_days: (rentalSettings as any).payg_grace_period_days ?? 2,
-        payg_max_reminders: (rentalSettings as any).payg_max_reminders ?? 10,
-        payg_preauth_days: (rentalSettings as any).payg_preauth_days ?? 2,
-        payg_max_duration_days: (rentalSettings as any).payg_max_duration_days ?? 90,
-        payg_upfront_required: (rentalSettings as any).payg_upfront_required ?? false,
         auto_extend_enabled: (rentalSettings as any).auto_extend_enabled ?? false,
         auto_extend_default_charge_mode: (rentalSettings as any).auto_extend_default_charge_mode ?? 'pay_link',
         auto_extend_default_lead_hours: (rentalSettings as any).auto_extend_default_lead_hours ?? 0,
@@ -1588,7 +1501,6 @@ const Settings = () => {
       rentalForm.service_fee_value !== (rs.service_fee_value ?? rs.service_fee_amount ?? 0) ||
       rentalForm.deposit_mode !== (rs.deposit_mode ?? 'global') ||
       rentalForm.global_deposit_amount !== (rs.global_deposit_amount ?? 0) ||
-      rentalForm.installments_enabled !== (rs.installments_enabled ?? false) ||
       rentalForm.lockbox_enabled !== (rs.lockbox_enabled ?? false) ||
       rentalForm.lockbox_code_length !== (rs.lockbox_code_length ?? null) ||
       rentalForm.min_rental_days !== (rs.min_rental_days ?? 0) ||
@@ -1613,7 +1525,6 @@ const Settings = () => {
     lockbox: rentalFormDirty,
     fees: rentalFormDirty,
     preauth: rentalFormDirty,
-    installments: rentalFormDirty,
     promos: rentalFormDirty,
     locations: locationsDirty,
     pricing: pricingDirty,
@@ -2031,6 +1942,7 @@ const Settings = () => {
     max_users: '',
     min_duration_days: '',
     max_duration_days: '',
+    holiday_value: '',
   });
   const [promoCodeError, setPromoCodeError] = useState('');
   const [editPromoCodeError, setEditPromoCodeError] = useState('');
@@ -2119,6 +2031,16 @@ const Settings = () => {
     }
   }, [promoForm.code, promoCodes]);
 
+  // Holiday discount: blank = the same discount every day, 0 = none on holidays.
+  const holidayValueToSave = (promo: { type: string; holiday_value?: string | number | null }) =>
+    promo.type === 'percentage' && String(promo.holiday_value ?? '').trim() !== '' ? Number(promo.holiday_value) : null;
+  const holidayValueError = (promo: { type: string; value: string | number; holiday_value?: string | number | null }) => {
+    const value = holidayValueToSave(promo);
+    if (value === null) return '';
+    if (!Number.isFinite(value)) return 'Enter a number, such as 10.';
+    return value > Number(promo.value) ? 'The holiday discount must not be higher than the normal discount.' : '';
+  };
+
   // Create Promo Code Mutation
   const createPromoMutation = useMutation({
     mutationFn: async (newPromo: typeof promoForm) => {
@@ -2138,7 +2060,9 @@ const Settings = () => {
           min_duration_days: parseInt(newPromo.min_duration_days) || null,
           // NULL = no ceiling, i.e. the original "min or more".
           max_duration_days: parseInt(newPromo.max_duration_days) || null,
-          tenant_id: tenant.id
+          tenant_id: tenant.id,
+          // Newer than the generated types.
+          ...({ holiday_value: holidayValueToSave(newPromo) } as any),
         })
         .select();
 
@@ -2163,6 +2087,7 @@ const Settings = () => {
         max_users: '',
         min_duration_days: '',
         max_duration_days: '',
+        holiday_value: '',
       });
       // generatePromoCode(); // useEffect will trigger this
       refetchPromos();
@@ -2192,6 +2117,10 @@ const Settings = () => {
         description: "Promo code must be unique",
         variant: "destructive",
       });
+      return;
+    }
+    if (holidayValueError(promoForm)) {
+      toast({ title: "Validation Error", description: holidayValueError(promoForm), variant: "destructive" });
       return;
     }
     createPromoMutation.mutate(promoForm);
@@ -2259,9 +2188,9 @@ const Settings = () => {
 
   // Effect to trigger regeneration on edit field changes
   useEffect(() => {
-    // v2 (northwind): opening Edit must not rewrite a code customers already
-    // hold. The code is regenerated only once the name or discount changes.
-    if (v2Chrome && editingPromo) {
+    // Opening Edit must not rewrite a code customers already hold. The code is
+    // regenerated only once the name or discount changes.
+    if (editingPromo) {
       const savedPromo: any = promoCodes?.find((p: any) => p.id === editingPromo.id);
       if (savedPromo && savedPromo.name === editingPromo.name && String(savedPromo.value) === String(editingPromo.value)) return;
     }
@@ -2292,6 +2221,7 @@ const Settings = () => {
           max_duration_days: parseInt(updatedPromo.max_duration_days) || null,
           // Newer than the generated types.
           ...(typeof updatedPromo.show_on_site === 'boolean' ? ({ show_on_site: updatedPromo.show_on_site } as any) : {}),
+          ...(v2Chrome ? {} : ({ holiday_value: holidayValueToSave(updatedPromo) } as any)),
         })
         .eq('id', updatedPromo.id)
         .eq('tenant_id', tenant.id)
@@ -2394,6 +2324,10 @@ const Settings = () => {
         description: "Promo code must be unique",
         variant: "destructive",
       });
+      return;
+    }
+    if (!v2Chrome && holidayValueError(editingPromo)) {
+      toast({ title: "Validation Error", description: holidayValueError(editingPromo), variant: "destructive" });
       return;
     }
     updatePromoMutation.mutate(editingPromo);
@@ -2780,6 +2714,23 @@ const Settings = () => {
                     </div>
                   </div>
 
+                  {!v2Chrome && editingPromo.type === 'percentage' && (
+                    <div className="space-y-2">
+                      <Label htmlFor="edit_holiday_value">Discount on holidays (%) <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                      <Input
+                        id="edit_holiday_value"
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="leave blank for the same discount"
+                        value={editingPromo.holiday_value ?? ''}
+                        onChange={(e) => setEditingPromo({ ...editingPromo, holiday_value: e.target.value.replace(/[^0-9.]/g, '') })}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        For days that fall on your holidays in Pricing Rules. Enter 0 for no discount on holidays.
+                      </p>
+                    </div>
+                  )}
+
                   <div className="space-y-2">
                     <PromoUi.Label htmlFor="edit_min_duration">Auto-apply for rentals of N+ days <span className="text-muted-foreground font-normal">(optional)</span></PromoUi.Label>
                     <PromoUi.Input
@@ -2795,7 +2746,7 @@ const Settings = () => {
                       }}
                     />
                     <p className="text-xs text-muted-foreground">
-                      Auto duration discounts apply to fixed rentals paid in full only — never to installment, pay-as-you-go, or auto-extension bookings.
+                      Auto duration discounts apply to fixed rentals paid in full only — never to auto-extension bookings.
                     </p>
                   </div>
 
@@ -3600,12 +3551,6 @@ const Settings = () => {
 
         // Forms: each registers its save and discard with the page, whose one
         // save bar (V2_PAGES_WITH_SAVE_BAR) and leave dialog save them.
-        case 'installments':
-          return <InstallmentSettings registerSave={registerV2SectionSave} />;
-
-        case 'payg':
-          return <PayAsYouGoSettingsV2 canEdit={canEditPage} registerSave={registerV2SectionSave} />;
-
         case 'auto-extend':
           return <AutoExtendSettingsV2 canEdit={canEditPage} registerSave={registerV2SectionSave} />;
 
@@ -3943,8 +3888,6 @@ const Settings = () => {
                 { value: 'pricing', icon: TrendingUp, label: 'Pricing' },
                 { value: 'fees', icon: Receipt, label: 'Fees & Tax' },
                 { value: 'preauth', icon: CreditCard, label: 'Deposit' },
-                { value: 'installments', icon: Banknote, label: 'Installments' },
-                { value: 'payg', icon: Clock, label: 'Pay As You Go' },
                 { value: 'auto-extend', icon: RefreshCw, label: 'Auto-Extend' },
                 { value: 'promos', icon: Zap, label: 'Promos' },
                 { value: 'extras', icon: Package, label: 'Extras' },
@@ -6329,147 +6272,6 @@ const Settings = () => {
 
         </TabsContent>
 
-        {/* Pay As You Go Tab */}
-        <TabsContent value="payg" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Clock className="h-5 w-5 text-primary" />
-                Pay As You Go
-              </CardTitle>
-              <CardDescription>
-                Allow customers to pay rental charges incrementally instead of upfront
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-start justify-between gap-3 p-4 border rounded-lg">
-                <div className="space-y-1 min-w-0">
-                  <h4 className="font-medium">Enable Pay As You Go</h4>
-                  <p className="text-sm text-muted-foreground">
-                    Rental amount, tax, and percentage-based service fees are paid incrementally
-                  </p>
-                </div>
-                <Switch
-                  className="shrink-0 mt-0.5"
-                  checked={rentalForm.pay_as_you_go_enabled ?? false}
-                  onCheckedChange={async (checked) => {
-                    setRentalForm(prev => ({ ...prev, pay_as_you_go_enabled: checked }));
-                    try {
-                      await updateRentalSettings({ pay_as_you_go_enabled: checked });
-                    } catch (error) {
-                      console.error('Failed to update PAYG toggle:', error);
-                    }
-                  }}
-                />
-              </div>
-
-              {rentalForm.pay_as_you_go_enabled && (
-                <div className="p-4 border rounded-lg bg-muted/30 space-y-2">
-                  <p className="text-sm font-medium">How it works</p>
-                  <ul className="text-sm text-muted-foreground space-y-1.5 list-disc list-inside">
-                    <li>When creating a rental, admins can choose <strong>Pay As You Go</strong> instead of regular payment</li>
-                    <li>Rental amount, tax, and percentage-based service fees are marked as PAYG charges and accrue daily</li>
-                    <li>Fixed-amount fees, the security deposit, insurance, and delivery charges are handled separately upfront</li>
-                    <li>Charges accrue automatically every 24 hours from the rental start time</li>
-                    <li>Payment reminders are sent automatically on the configured interval if the customer has an outstanding balance</li>
-                    <li>Payments are recorded manually from the rental detail page; installment plans are not available</li>
-                  </ul>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Upfront Payment toggle — gates key handover until first period (week/month) is paid. */}
-          {rentalForm.pay_as_you_go_enabled && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Clock className="h-5 w-5 text-primary" />
-                  Upfront Payment
-                </CardTitle>
-                <CardDescription>
-                  Collect the first rental period (week or month) before handing over keys. Daily PAYG charges automatically draw down from the upfront payment.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-start justify-between gap-3 p-4 border rounded-lg">
-                  <div className="space-y-1 min-w-0">
-                    <h4 className="font-medium">Require upfront payment</h4>
-                    <p className="text-sm text-muted-foreground">
-                      When on, PAYG rentals must have the first {`{week|month}`} paid before the "Confirm Collection" button unlocks.
-                    </p>
-                  </div>
-                  <Switch
-                    className="shrink-0 mt-0.5"
-                    checked={rentalForm.payg_upfront_required ?? false}
-                    onCheckedChange={async (checked) => {
-                      setRentalForm(prev => ({ ...prev, payg_upfront_required: checked }));
-                      try {
-                        await updateRentalSettings({ payg_upfront_required: checked } as any);
-                      } catch (error: any) {
-                        console.error('Failed to update PAYG upfront toggle:', error);
-                        toast({
-                          title: 'Save failed',
-                          description: error?.message || 'Could not update upfront setting',
-                          variant: 'destructive',
-                        });
-                      }
-                    }}
-                    disabled={isUpdatingRentalSettings}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* PAYG Reminder toggle — everything else is hardcoded (daily cadence, open-ended). */}
-          {rentalForm.pay_as_you_go_enabled && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Clock className="h-5 w-5 text-primary" />
-                  PAYG Reminders
-                </CardTitle>
-                <CardDescription>
-                  Reminders fire once every 24 hours from rental activation while there's an outstanding balance. Manual reminders can always be sent from the PAYG dialog regardless of this setting.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between gap-4 py-2">
-                  <div className="space-y-0.5">
-                    <Label>Send automated reminders</Label>
-                    <p className="text-xs text-muted-foreground">
-                      When on, customers with an outstanding balance get a daily reminder email.
-                    </p>
-                  </div>
-                  <Switch
-                    checked={rentalForm.payg_auto_reminders_enabled}
-                    onCheckedChange={async (checked) => {
-                      setRentalForm(prev => ({ ...prev, payg_auto_reminders_enabled: checked }));
-                      try {
-                        await updateRentalSettings({ payg_auto_reminders_enabled: checked } as any);
-                      } catch (error: any) {
-                        console.error('Failed to update PAYG reminders toggle:', error);
-                        toast({
-                          title: 'Save failed',
-                          description: error?.message || 'Could not update reminders setting',
-                          variant: 'destructive',
-                        });
-                      }
-                    }}
-                    disabled={isUpdatingRentalSettings}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </TabsContent>
-
-        {/* Installments Tab */}
-        <TabsContent value="installments" className="space-y-6">
-          <InstallmentSettings />
-        </TabsContent>
-
         {/* Auto-Extend Tab */}
         <TabsContent value="auto-extend" className="space-y-6">
           <Card>
@@ -6514,7 +6316,6 @@ const Settings = () => {
                     <li>Each period the customer is billed <strong>upfront</strong> — either auto-charged on their saved card, or emailed a pay-link</li>
                     <li>On payment the rental's end date rolls forward one period; the car keeps showing as rented</li>
                     <li>It keeps renewing until the rental is returned/closed (or an optional max-period cap is reached)</li>
-                    <li>This is the opposite of Pay As You Go, which bills in arrears after the period is used</li>
                   </ul>
                 </div>
               )}
@@ -6706,6 +6507,27 @@ const Settings = () => {
                 </div>
               </div>
 
+              {!v2Chrome && promoForm.type === 'percentage' && (
+                <div className="space-y-2">
+                  <Label htmlFor="promo_holiday_value">Discount on holidays (%) <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                  <Input
+                    id="promo_holiday_value"
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="leave blank for the same discount"
+                    className="max-w-md"
+                    value={promoForm.holiday_value}
+                    onChange={(e) => {
+                      const rawValue = e.target.value.replace(/[^0-9.]/g, '');
+                      setPromoForm(prev => ({ ...prev, holiday_value: rawValue }));
+                    }}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    For days that fall on your holidays in Pricing Rules. Enter 0 for no discount on holidays.
+                  </p>
+                </div>
+              )}
+
               {/* Promo Code Value */}
               <div className="space-y-2">
                 <Label htmlFor="promo_code_value">Promo Code</Label>
@@ -6756,7 +6578,7 @@ const Settings = () => {
                         </button>
                       </TooltipTrigger>
                       <TooltipContent className="max-w-xs text-xs leading-relaxed">
-                        Set a number of days to turn this into an automatic duration discount — it applies on its own when a customer&apos;s rental is at least that long (the highest matching tier wins), with no code to type. Applies to fixed rentals paid in full only — never to installment plans, pay-as-you-go, or auto-extension renewals. The Max Users limit still caps total redemptions; once a tier is used up it falls through to the next one down. Leave blank to keep it a normal code customers enter at checkout.
+                        Set a number of days to turn this into an automatic duration discount — it applies on its own when a customer&apos;s rental is at least that long (the highest matching tier wins), with no code to type. Applies to fixed rentals paid in full only — never to auto-extension renewals. The Max Users limit still caps total redemptions; once a tier is used up it falls through to the next one down. Leave blank to keep it a normal code customers enter at checkout.
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
@@ -6852,6 +6674,11 @@ const Settings = () => {
                               <td className="p-3 capitalize">{promo.type}</td>
                               <td className="p-3">
                                 {promo.type === 'percentage' ? `${promo.value}%` : formatCurrency(Number(promo.value), tenant?.currency_code || 'USD')}
+                                {promo.type === 'percentage' && promo.holiday_value != null && (
+                                  <span className="block text-xs text-muted-foreground whitespace-nowrap">
+                                    {Number(promo.holiday_value) === 0 ? 'None on holidays' : `${promo.holiday_value}% on holidays`}
+                                  </span>
+                                )}
                               </td>
                               <td className="p-3 text-muted-foreground">{promo.created_at}</td>
                               <td className="p-3 text-muted-foreground">{promo.expires_at}</td>
@@ -7223,7 +7050,6 @@ const Settings = () => {
                         <li>Tax: Disabled (0%)</li>
                         <li>Service Fee: Disabled</li>
                         <li>Deposit Mode: Global ($0)</li>
-                        <li>Installments: Disabled (defaults restored)</li>
                         <li>Booking Lead Time: 24 hours</li>
                         <li>Min Rental: 0 days, 1 hour</li>
                         <li>Max Rental: 90 days</li>
@@ -7248,20 +7074,6 @@ const Settings = () => {
                             service_fee_amount: 0,
                             deposit_mode: 'global' as const,
                             global_deposit_amount: 0,
-                            installments_enabled: false,
-                            installment_config: {
-                              minimum_days_weekly: 7,
-                              minimum_days_monthly: 30,
-                              weekly_installments_limit: 4,
-                              monthly_installments_limit: 6,
-                              limiting_amount_per_day_weekly: 0,
-                              limiting_amount_per_day_monthly: 0,
-                              charge_first_upfront: true,
-                              what_gets_split: 'rental_only' as const,
-                              grace_period_days: 3,
-                              max_retry_attempts: 3,
-                              retry_interval_days: 1,
-                            },
                             booking_lead_time_value: 24,
                             booking_lead_time_unit: 'hours' as const,
                             min_rental_days: 0,
@@ -7285,20 +7097,6 @@ const Settings = () => {
                             service_fee_value: 0,
                             deposit_mode: 'global',
                             global_deposit_amount: 0,
-                            installments_enabled: false,
-                            installment_config: {
-                              minimum_days_weekly: 7,
-                              minimum_days_monthly: 30,
-                              weekly_installments_limit: 4,
-                              monthly_installments_limit: 6,
-                              limiting_amount_per_day_weekly: 0,
-                              limiting_amount_per_day_monthly: 0,
-                              charge_first_upfront: true,
-                              what_gets_split: 'rental_only',
-                              grace_period_days: 3,
-                              max_retry_attempts: 3,
-                              retry_interval_days: 1,
-                            },
                             booking_lead_time_value: 24,
                             booking_lead_time_unit: 'hours',
                             min_rental_days: 0,
@@ -7314,13 +7112,6 @@ const Settings = () => {
                             buffer_time_minutes: 0,
                             return_reminder_enabled: false,
                             return_reminder_hours: 24,
-                            pay_as_you_go_enabled: false,
-                            payg_auto_reminders_enabled: true,
-                            payg_reminder_interval_days: 4,
-                            payg_grace_period_days: 2,
-                            payg_max_reminders: 10,
-                            payg_preauth_days: 2,
-                            payg_max_duration_days: 90,
                             // Same reasoning as the SEO columns on the Branding
                             // tab: once the blog switch lives in the Website
                             // section, "reset booking settings" must not reach

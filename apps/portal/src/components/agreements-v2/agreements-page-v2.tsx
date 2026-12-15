@@ -184,7 +184,7 @@ export function AgreementsPageV2() {
   // action. The templates stay reachable through `?view=templates`.
   const teachEmpty = isLean && noAgreements;
   // The templates live in "Manage agreement templates", a dialog; `?view=templates`
-  // (the redirect from Settings, and "Create your template") opens it.
+  // (the redirect from Settings, and "Agreement templates") opens it.
   const templatesOpen = searchParams.get("view") === "templates";
 
   usePageSearch(
@@ -209,14 +209,6 @@ export function AgreementsPageV2() {
   // `?view=templates` opens "Manage agreement templates"; with `new=1` the
   // section inside it starts a create as soon as it has loaded.
   const paramsKey = searchParams.toString();
-
-  /** "Create your template" (the teaching empty state): open the dialog on a new template. */
-  const openTemplateCreate = () => {
-    const params = new URLSearchParams(paramsKey);
-    params.set("view", "templates");
-    params.set("new", "1");
-    router.replace(`/agreements?${params.toString()}`, { scroll: false });
-  };
 
   const setTemplatesOpen = (open: boolean) => {
     const params = new URLSearchParams(paramsKey);
@@ -432,7 +424,7 @@ export function AgreementsPageV2() {
           <div data-tour="agreements-empty">
             <AgreementsTeachingEmptyState
               onSendAgreement={canSend ? () => setSendOpen(true) : undefined}
-              onCreateTemplate={canCreateTemplate ? openTemplateCreate : undefined}
+              onManageTemplates={canCreateTemplate ? () => setTemplatesOpen(true) : undefined}
             />
           </div>
         ) : visibleRows.length === 0 ? (

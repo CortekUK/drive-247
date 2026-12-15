@@ -118,22 +118,6 @@ async function applyPayment(supabase: any, paymentId: string, targetCategories?:
       depositIsCharged = t?.security_deposit_enabled !== false && t?.deposit_charge_enabled === true;
     }
 
-    // PAYG rentals must never have upfront ledger charges materialised from an invoice.
-    // Daily Rental/Tax/Service Fee charges are produced by accrue-payg-charges; if we
-    // pre-create them here, the cron's idempotency unique index (rental_id, accrual_day_index)
-    // will collide and accruals silently no-op, leaving the customer billed for the upfront
-    // total but never actually accruing daily.
-    let isPayg = false;
-    if (payment.rental_id) {
-      const { data: rentalRow } = await supabase
-        .from('rentals')
-        .select('is_pay_as_you_go')
-        .eq('id', payment.rental_id)
-        .single();
-      isPayg = !!rentalRow?.is_pay_as_you_go;
-      if (isPayg) console.log(`Payment ${paymentId} is for a PAYG rental — auto-create from invoice disabled.`);
-    }
-
     // For customer payments, all are treated as generic 'Payment' type
     // InitialFee payments are system-generated and handled separately
     const isCustomerPayment = payment.payment_type === 'Payment';
@@ -323,8 +307,7 @@ async function applyPayment(supabase: any, paymentId: string, targetCategories?:
 
         // Security Deposit intentionally excluded — deposits are now held on the
         // card via place-deposit-hold, never charged/allocated here.
-        // PAYG: skip fee auto-creation entirely; the accrual cron owns daily Tax/Service Fee.
-        const feeCategories = (skipFeeCharges || isPayg) ? [] : [
+        const feeCategories = skipFeeCharges ? [] : [
           { category: 'Service Fee', invoiceField: 'service_fee' },
           { category: 'Tax', invoiceField: 'tax_amount' },
           { category: 'Delivery Fee', invoiceField: 'delivery_fee' },
@@ -562,9 +545,7 @@ async function applyPayment(supabase: any, paymentId: string, targetCategories?:
           .order('id', { ascending: true });
 
         // Auto-create ledger charge from invoice if category has no existing charge.
-        // For PAYG rentals this is a no-op: the accrual cron is the sole writer of daily
-        // Rental/Tax/Service Fee charges, and there is no upfront invoice to materialise.
-        if ((!outstandingCharges || outstandingCharges.length === 0) && payment.rental_id && !isPayg) {
+        if ((!outstandingCharges || outstandingCharges.length === 0) && payment.rental_id) {
           // Security Deposit is present ONLY for charged-deposit tenants. Under
           // holds it is an authorisation and must never become a ledger charge.
           const invoiceCategoryMap: Record<string, string> = {
@@ -820,53 +801,6 @@ async function applyPayment(supabase: any, paymentId: string, targetCategories?:
         console.error('Payment update error:', paymentUpdateError);
       }
 
-      // PAYG: after FIFO has fully consumed the latest open invoice's ledger entries,
-      // flip the invoice_status to 'paid' (and supersede priors). Without this, the
-      // Stripe-webhook settlement RPC never runs for manual payments and the UI keeps
-      // showing "Not paid" even though the ledger is settled. Idempotent — the RPC
-      // has WHERE invoice_status='open' guards.
-      if (isPayg && payment.rental_id) {
-        try {
-          const { data: latestOpen } = await supabase
-            .from('payg_accruals')
-            .select('id, ledger_entry_ids')
-            .eq('rental_id', payment.rental_id)
-            .eq('invoice_status', 'open')
-            .order('accrual_day_index', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
-          if (latestOpen) {
-            const ids = (latestOpen.ledger_entry_ids ?? []) as string[];
-            let allPaid = ids.length > 0;
-            if (allPaid) {
-              const { data: les } = await supabase
-                .from('ledger_entries')
-                .select('id, remaining_amount')
-                .in('id', ids);
-              allPaid = (les ?? []).length > 0
-                && (les ?? []).every((le: any) => Number(le.remaining_amount || 0) <= 0);
-            }
-            if (allPaid) {
-              const { error: rpcErr } = await supabase.rpc('payg_settle_invoice', {
-                p_payment_id: paymentId,
-                p_accrual_id: latestOpen.id,
-              });
-              if (rpcErr) {
-                console.error('payg_settle_invoice error:', rpcErr.message ?? rpcErr);
-              } else {
-                console.log(`PAYG settled invoice ${latestOpen.id} via payment ${paymentId}`);
-              }
-            } else {
-              console.log(`PAYG payment partially covered latest invoice; not settling.`);
-            }
-          }
-        } catch (settleErr: any) {
-          // Settlement is best-effort. Payment itself already succeeded.
-          console.error('PAYG settlement check failed (non-fatal):', settleErr?.message ?? settleErr);
-        }
-      }
-
       // Auto-extension un-pause on the MANUAL / offline payment path.
       // The Stripe extension-checkout webhook already finalizes + un-pauses a
       // renewal when the customer pays the pay-link online. But staff who record
@@ -1027,79 +961,6 @@ serve(async (req) => {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
-    }
-
-    // Held-as-credit collections are intentionally unallocated — skip the
-    // installment self-heal so we don't settle a slot with money the operator
-    // hasn't decided how to apply yet.
-    if (holdAsCredit && result.status === 'Credit') {
-      return new Response(JSON.stringify(result), {
-        status: 201,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    // Installment self-heal — runs for payments that are intended to settle a
-    // Rental installment slot. The RPC is idempotent; re-applying for an
-    // already-paid slot is a no-op.
-    //
-    // CRITICAL GUARD: when a payment is category-targeted to fees only
-    // (Tax, Service Fee, Insurance, Delivery Fee, Collection Fee, Extras, etc.),
-    // we MUST NOT settle an installment slot with it. Doing so corrupts the
-    // installment plan (e.g. flips `upfront_paid=true` and stamps
-    // `upfront_payment_id` with a Tax payment id), and worse, leaves the user
-    // staring at "Tax: Not Paid" because the money went toward an installment
-    // settlement record while the actual Tax ledger entry stays untouched. The
-    // self-heal is only allowed when the payment is NOT category-targeted, or
-    // when its targets explicitly include 'Rental'.
-    try {
-      const { data: payment } = await supabase
-        .from('payments')
-        .select('id, rental_id, extension_id, target_categories')
-        .eq('id', paymentId)
-        .maybeSingle();
-      const targets: string[] | null = (payment as any)?.target_categories ?? null;
-      const isCategoryTargeted = Array.isArray(targets) && targets.length > 0;
-      const targetsIncludeRental = isCategoryTargeted && targets!.includes('Rental');
-      const allowSelfHeal = !isCategoryTargeted || targetsIncludeRental;
-      if (payment?.rental_id && !payment.extension_id && allowSelfHeal) {
-        const todayStr = new Date().toISOString().split('T')[0];
-        // Latest open overdue/due-today slot. installment_settle_invoice
-        // cumulatively supersedes earlier opens, so picking the highest
-        // installment_number gives PAYG-style "pay newest, earlier ones clear"
-        // behavior. Skips when nothing is due yet (future-only slots).
-        const { data: targetSlot } = await supabase
-          .from('scheduled_installments')
-          .select('id, installment_plan_id, installment_number')
-          .eq('rental_id', payment.rental_id)
-          .eq('invoice_status', 'open')
-          .lte('due_date', todayStr)
-          .order('installment_number', { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        if (targetSlot) {
-          const { error: settleErr } = await supabase.rpc('installment_settle_invoice', {
-            p_payment_id: payment.id,
-            p_installment_id: targetSlot.id,
-          });
-          if (settleErr) {
-            console.error('[APPLY-PAYMENT] installment_settle_invoice error:', settleErr);
-          } else {
-            console.log('[APPLY-PAYMENT] Installment settled (post-allocation):', targetSlot.id, 'slot', targetSlot.installment_number);
-            // Activate the plan if it was still pending; idempotent against
-            // already-active plans because we use neq('status','active').
-            await supabase
-              .from('installment_plans')
-              .update({ status: 'active', upfront_paid: true, upfront_payment_id: payment.id })
-              .eq('id', targetSlot.installment_plan_id)
-              .neq('status', 'active');
-          }
-        }
-      } else if (payment?.rental_id && isCategoryTargeted && !targetsIncludeRental) {
-        console.log(`[APPLY-PAYMENT] Skipping installment self-heal: payment ${paymentId} is targeted to non-Rental categories (${targets!.join(', ')}). Installment plan untouched.`);
-      }
-    } catch (instErr) {
-      console.error('[APPLY-PAYMENT] installment self-heal (non-fatal):', instErr);
     }
 
     return new Response(JSON.stringify(result), {

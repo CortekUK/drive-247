@@ -182,6 +182,8 @@ function getDayRate(
         date: dateStr,
         dayOfWeek,
         type: 'manual',
+        // The price is the operator's, but a promo's holiday discount still applies.
+        holidayName: findMatchingHoliday(date, holidays, vehicleId)?.name,
         baseRate,
         surchargePercent: 0,
         effectiveRate: manual,

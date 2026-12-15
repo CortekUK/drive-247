@@ -76,7 +76,7 @@ export function RentalRecordDownload({
           // a 400 for one unknown column, so naming it here would break this
           // download entirely. Nothing needs it: the record is rendered in the
           // operator's timezone by design (see resolveAgreementTimeZone).
-          "id, rental_number, start_date, end_date, original_end_date, previous_end_date, pickup_time, return_time, status, rental_period_type, pickup_location, return_location, is_pay_as_you_go, customers:customer_id(name, email, phone), vehicles:vehicle_id(reg, make, model, year)",
+          "id, rental_number, start_date, end_date, original_end_date, previous_end_date, pickup_time, return_time, status, rental_period_type, pickup_location, return_location, customers:customer_id(name, email, phone), vehicles:vehicle_id(reg, make, model, year)",
         )
         .eq("id", rentalId)
         .single();
@@ -234,9 +234,9 @@ export function RentalRecordDownload({
       }
       if (!facts.returnedAt) {
         note(
-          (rental as any).is_pay_as_you_go
-            ? "This is an open-ended (Pay As You Go) rental and no confirmed return time is recorded."
-            : "No confirmed return time is recorded for this rental. The scheduled return is shown above.",
+          (rental as any).end_date
+            ? "No confirmed return time is recorded for this rental. The scheduled return is shown above."
+            : "This rental has no end date and no confirmed return time is recorded.",
         );
       }
 
@@ -245,9 +245,9 @@ export function RentalRecordDownload({
       row("Start Date", formatDateOnly((rental as any).start_date));
       row(
         "End Date",
-        (rental as any).is_pay_as_you_go
-          ? "Open-ended (Pay As You Go)"
-          : formatDateOnly((rental as any).end_date),
+        (rental as any).end_date
+          ? formatDateOnly((rental as any).end_date)
+          : "No end date",
       );
       const originalEnd =
         (rental as any).original_end_date || (rental as any).previous_end_date;

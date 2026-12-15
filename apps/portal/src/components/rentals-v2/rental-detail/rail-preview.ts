@@ -99,7 +99,7 @@ export function previewNotifications(detail: RentalDetailV2): Notification[] {
   });
   return [
     n("reminder", 1.5, "rental_reminder", "Return due tomorrow", `${f.ref} · ${f.car} is due back tomorrow at 10:00 AM.`, false),
-    n("payment-2", 5, "payment_received", `Payment received · ${usd(Math.round(f.total / 2))}`, `${f.who} paid the second instalment on ${f.ref}.`, false),
+    n("payment-2", 5, "payment_received", `Payment received · ${usd(Math.round(f.total / 2))}`, `${f.who} paid the second half of ${f.ref}.`, false),
     n("started", 26, "rental_started", "Rental started", `${f.car} went out to ${f.who}.`, true),
     n("signed", 30, "signing_completed", "Agreement signed", `${f.who} signed the rental agreement for ${f.ref}.`, true),
     n("hold", 48, "deposit_hold_failure", "Deposit hold needs a retry", `The first ${usd(f.deposit)} hold on ${f.ref} was declined. It went through on the second attempt.`, true),

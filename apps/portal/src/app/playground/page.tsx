@@ -17,7 +17,7 @@ const DOORS = [
     icon: Repeat,
     title: "A simpler rental model",
     blurb:
-      "Extensions, auto extension, pay as you go and installments, drawn as one list of payments. Diagrams, plus three questions that build any rental.",
+      "Extensions, auto extension and daily billing, drawn as one list of payments. Diagrams, plus three questions that build any rental.",
     tag: "Proposal",
   },
   {

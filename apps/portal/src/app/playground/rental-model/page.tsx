@@ -7,8 +7,8 @@
  * hardcoded example of a $200-a-week car. It explains a proposal; nothing about
  * how rentals really work has changed.
  *
- * The argument: extensions, auto extension, pay as you go and installments are
- * not four models. They are one list of payments, filled in differently.
+ * The argument: extensions, auto extension and daily billing are
+ * not three models. They are one list of payments, filled in differently.
  */
 
 import { useState } from "react";
@@ -186,20 +186,20 @@ function Choice<T extends string>({
   );
 }
 
-/* ── diagram 1: four systems become one ─────────────────────────────────── */
+/* ── diagram 1: three systems become one ─────────────────────────────────── */
 
-const FOUR = ["Extensions", "Auto extension", "Pay as you go", "Installments"];
+const THREE = ["Extensions", "Auto extension", "Daily billing"];
 
 function Today() {
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <div>
-        <p className="mb-3 text-[13px] font-medium text-muted-foreground">Today: four systems</p>
+        <p className="mb-3 text-[13px] font-medium text-muted-foreground">Today: three systems</p>
         <div className="flex items-center gap-3">
           <span className="rounded-lg border border-border px-3 py-2 text-[13px] font-medium">Rental</span>
           <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
           <ul className="min-w-0 flex-1 space-y-1.5">
-            {FOUR.map((f) => (
+            {THREE.map((f) => (
               <li key={f} className="rounded-lg bg-muted px-3 py-1.5 text-[13px]">
                 {f}
                 <span className="block text-[11px] text-muted-foreground">its own code and rules</span>
@@ -249,18 +249,13 @@ const MODELS: { name: string; note: string; blocks: Block[]; timing?: Timing; op
     ],
   },
   {
-    name: "Installments",
-    note: "End date known, total split up.",
-    blocks: weekly(),
-  },
-  {
     name: "Auto extension",
     note: "No end date. Next payment added each week until the car comes back.",
     blocks: weekly(),
     open: true,
   },
   {
-    name: "Pay as you go",
+    name: "Daily billing",
     note: `About $${DAY} a day, charged after each day is used.`,
     blocks: daily(),
     timing: "after",
@@ -311,9 +306,9 @@ type Pays = "once" | "month" | "week" | "day";
 function matchFor(ends: Ends, pays: Pays, when: Timing): string {
   if (ends === "date") {
     if (pays === "once" || pays === "month") return when === "before" ? "Simple rental" : "A new option: pay at the end";
-    return when === "before" ? "Installments" : "A new option: split, paid after each part";
+    return when === "before" ? "A new option: split, paid in parts" : "A new option: split, paid after each part";
   }
-  if (pays === "day") return when === "after" ? "Pay as you go" : "A new option: rolling, paid daily in advance";
+  if (pays === "day") return when === "after" ? "Daily billing" : "A new option: rolling, paid daily in advance";
   return when === "before" ? "Auto extension" : "A new option: rolling, paid after each period";
 }
 

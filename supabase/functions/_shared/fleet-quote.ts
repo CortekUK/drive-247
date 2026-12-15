@@ -57,8 +57,6 @@ export interface FleetQuoteRental {
   pickup_time?: string | null;
   return_time?: string | null;
   status?: string | null;
-  is_pay_as_you_go?: boolean | null;
-  payg_closed_at?: string | null;
 }
 
 export interface FleetQuoteBlock {
@@ -202,9 +200,7 @@ export function rentalBlocksQuoteWindow(
 ): boolean {
   if (!rental.vehicle_id) return false;
   const status = (rental.status ?? "").trim().toLowerCase();
-  const paygClosedAt = rental.payg_closed_at ? Date.parse(rental.payg_closed_at) : Number.NaN;
-  const hasValidPaygClosure = Number.isFinite(paygClosedAt);
-  const isReturned = RETURNED_RENTAL_STATUSES.has(status) || hasValidPaygClosure;
+  const isReturned = RETURNED_RENTAL_STATUSES.has(status);
   if (!QUOTE_HOLDING_STATUSES.has(status) && !isReturned) return false;
 
   const requestStart = localDateTimeMs(config.startDate, config.pickupTime, config.timezone);
@@ -220,15 +216,13 @@ export function rentalBlocksQuoteWindow(
   // Returned rentals no longer occupy the vehicle, but their post-return
   // cleaning/turnaround window still does. Exact buffer boundaries are free.
   if (isReturned) {
-    const returnedAt = hasValidPaygClosure
-      ? paygClosedAt
-      : rental.end_date
-        ? localDateTimeMs(
-            rental.end_date,
-            rental.return_time?.slice(0, 5) || "23:59",
-            config.timezone,
-          )
-        : Number.NaN;
+    const returnedAt = rental.end_date
+      ? localDateTimeMs(
+          rental.end_date,
+          rental.return_time?.slice(0, 5) || "23:59",
+          config.timezone,
+        )
+      : Number.NaN;
     if (!Number.isFinite(returnedAt)) return false;
     return rentalStart < requestEnd && returnedAt + bufferMs > requestStart;
   }

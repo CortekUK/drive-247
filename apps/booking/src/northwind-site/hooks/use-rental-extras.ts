@@ -175,7 +175,7 @@ export function useRentalExtras(
           )
           .not('status', 'in', RELEASED_RENTAL_STATUSES)
           .lte('start_date', rangeEnd)
-          // A NULL end_date is an open-ended / PAYG rental: it holds its extras
+          // A NULL end_date is an open-ended rental: it holds its extras
           // from start_date onward, so it must not be treated as already over.
           .or(`end_date.is.null,end_date.gte.${rangeStart}`)
           .overrideTypes<{ extra_id: string; quantity: number }[], { merge: false }>();

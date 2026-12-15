@@ -14,7 +14,7 @@ import {
  *
  * A super admin authors these in apps/admin (Configuration → Setup Checklist).
  * `public.setup_checklist_items` is platform-wide, not per-tenant: the same
- * four features are hard for everybody, so there is no `tenant_id` here and no
+ * features are hard for everybody, so there is no `tenant_id` here and no
  * tenant filter to get wrong (V2_PLAN §5). It follows `feature_announcements`
  * and `first_run_questions` in that respect.
  *

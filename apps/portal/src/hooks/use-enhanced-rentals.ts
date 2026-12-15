@@ -31,7 +31,6 @@ export interface RentalFilters {
   depositHold?: string;
   extensionRequested?: boolean;
   cancellationRequested?: boolean;
-  paymentType?: 'payg' | 'regular';
 }
 
 export interface EnhancedRental {
@@ -64,7 +63,6 @@ export interface EnhancedRental {
   payment_mode?: string;
   created_at?: string;
   is_extended?: boolean;
-  is_pay_as_you_go?: boolean;
   auto_extend_enabled?: boolean;
   auto_extend_status?: string | null;
   previous_end_date?: string | null;
@@ -113,7 +111,6 @@ export const useEnhancedRentals = (filters: RentalFilters = {}) => {
     captureStatus,
     bonzahStatus,
     depositHold,
-    paymentType,
     extensionRequested,
     cancellationRequested
   } = filters;
@@ -138,7 +135,6 @@ export const useEnhancedRentals = (filters: RentalFilters = {}) => {
     captureStatus,
     bonzahStatus,
     depositHold,
-    paymentType,
     extensionRequested,
     cancellationRequested
   ];
@@ -166,7 +162,6 @@ export const useEnhancedRentals = (filters: RentalFilters = {}) => {
           payment_mode,
           created_at,
           is_extended,
-          is_pay_as_you_go,
           auto_extend_enabled,
           auto_extend_status,
           previous_end_date,
@@ -290,7 +285,6 @@ export const useEnhancedRentals = (filters: RentalFilters = {}) => {
             created_at: rental.created_at,
             payment_mode: rental.payment_mode,
             is_extended: rental.is_extended,
-            is_pay_as_you_go: rental.is_pay_as_you_go,
             auto_extend_enabled: rental.auto_extend_enabled,
             auto_extend_status: rental.auto_extend_status,
             previous_end_date: rental.previous_end_date,
@@ -310,13 +304,6 @@ export const useEnhancedRentals = (filters: RentalFilters = {}) => {
           // Apply payment mode filter
           if (paymentMode !== "all") {
             if (rental.payment_mode !== paymentMode) return false;
-          }
-
-          // Apply payment type filter (PAYG vs Regular)
-          if (filters.paymentType === 'payg') {
-            if (!rental.is_pay_as_you_go) return false;
-          } else if (filters.paymentType === 'regular') {
-            if (rental.is_pay_as_you_go) return false;
           }
 
           // Apply search filter (client-side for related fields)

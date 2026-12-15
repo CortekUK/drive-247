@@ -11,14 +11,12 @@ const corsHeaders = {
 
 interface UpdatePaymentMethodRequest {
   customerId: string
-  installmentPlanId?: string  // Optional - if provided, update specific plan
   tenantId?: string
   returnUrl: string           // URL to redirect after setup
 }
 
 interface ConfirmPaymentMethodRequest {
   customerId: string
-  installmentPlanId?: string
   paymentMethodId: string     // The new payment method ID from Stripe
   tenantId?: string
 }
@@ -120,7 +118,6 @@ serve(async (req) => {
         usage: 'off_session', // For recurring charges
         metadata: {
           customer_id: body.customerId,
-          installment_plan_id: body.installmentPlanId || '',
           tenant_id: tenantId || '',
           purpose: 'update_payment_method',
         },
@@ -209,40 +206,6 @@ serve(async (req) => {
         stripeOptions
       )
 
-      // Update specific installment plan if provided
-      if (body.installmentPlanId) {
-        await supabase
-          .from('installment_plans')
-          .update({
-            stripe_payment_method_id: body.paymentMethodId,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', body.installmentPlanId)
-          .eq('customer_id', body.customerId) // Security check
-
-        console.log('Updated installment plan:', body.installmentPlanId)
-      } else {
-        // Update all active installment plans for this customer
-        const { data: activePlans } = await supabase
-          .from('installment_plans')
-          .select('id')
-          .eq('customer_id', body.customerId)
-          .in('status', ['active', 'overdue'])
-
-        if (activePlans && activePlans.length > 0) {
-          const planIds = activePlans.map(p => p.id)
-          await supabase
-            .from('installment_plans')
-            .update({
-              stripe_payment_method_id: body.paymentMethodId,
-              updated_at: new Date().toISOString(),
-            })
-            .in('id', planIds)
-
-          console.log('Updated', planIds.length, 'active installment plans')
-        }
-      }
-
       // Get card details for response
       const card = paymentMethod.card
       const cardInfo = card ? {
@@ -264,81 +227,63 @@ serve(async (req) => {
     } else if (action === 'get-card') {
       // Get current card details
       const customerId = url.searchParams.get('customerId')
-      const installmentPlanId = url.searchParams.get('installmentPlanId')
 
       if (!customerId) {
         throw new Error('Customer ID required')
       }
 
-      // Get payment method ID from customer or plan
+      // Get payment method ID from the customer's default
       let paymentMethodId: string | null = null
       let tenantId: string | null = null
 
-      if (installmentPlanId) {
-        const { data: plan } = await supabase
-          .from('installment_plans')
-          .select('stripe_payment_method_id, tenant_id')
-          .eq('id', installmentPlanId)
-          .eq('customer_id', customerId)
-          .single()
+      const { data: customer } = await supabase
+        .from('customers')
+        .select(`${CUSTOMER_ACCOUNT_COLUMNS}, tenant_id`)
+        .eq('id', customerId)
+        .single()
 
-        if (plan) {
-          paymentMethodId = plan.stripe_payment_method_id
-          tenantId = plan.tenant_id
+      if (customer && (customer.stripe_customer_id || customer.stripe_customer_id_uk || customer.stripe_customer_id_uae)) {
+        tenantId = customer.tenant_id
+
+        let stripeMode: StripeMode = 'test'
+        let tenantData: any = null
+
+        if (tenantId) {
+          const { data: tenant } = await supabase
+            .from('tenants')
+            .select('stripe_mode, stripe_account_id, stripe_onboarding_complete, payment_model, own_stripe_account_id, own_stripe_test_account_id')
+            .eq('id', tenantId)
+            .single()
+
+          if (tenant) {
+            stripeMode = (tenant.stripe_mode as StripeMode) || 'test'
+            tenantData = tenant
+          }
         }
-      }
 
-      if (!paymentMethodId) {
-        // Try to get from customer's default
-        const { data: customer } = await supabase
-          .from('customers')
-          .select(`${CUSTOMER_ACCOUNT_COLUMNS}, tenant_id`)
-          .eq('id', customerId)
-          .single()
+        const platformAccount: PlatformAccount = tenantData ? getChargePlatformAccount(tenantData) : 'uk'
+        const stripe = getStripeClientForAccount(platformAccount, stripeMode)
+        const stripeAccountId = tenantData ? getConnectAccountId(tenantData) : null
+        const stripeOptions = stripeAccountId ? { stripeAccount: stripeAccountId } : undefined
 
-        if (customer && (customer.stripe_customer_id || customer.stripe_customer_id_uk || customer.stripe_customer_id_uae)) {
-          tenantId = customer.tenant_id
+        // Per-account customer id (validated live), self-healing from legacy.
+        const stripeCustomerId = await getCustomerIdForAccount({
+          supabase,
+          stripe,
+          account: platformAccount,
+          stripeAccount: stripeAccountId,
+          customerRowId: customerId,
+          customer,
+        })
 
-          let stripeMode: StripeMode = 'test'
-          let tenantData: any = null
+        if (stripeCustomerId) {
+          // Get customer's default payment method
+          const stripeCustomer = await stripe.customers.retrieve(
+            stripeCustomerId,
+            stripeOptions
+          ) as Stripe.Customer
 
-          if (tenantId) {
-            const { data: tenant } = await supabase
-              .from('tenants')
-              .select('stripe_mode, stripe_account_id, stripe_onboarding_complete, payment_model, own_stripe_account_id, own_stripe_test_account_id')
-              .eq('id', tenantId)
-              .single()
-
-            if (tenant) {
-              stripeMode = (tenant.stripe_mode as StripeMode) || 'test'
-              tenantData = tenant
-            }
-          }
-
-          const platformAccount: PlatformAccount = tenantData ? getChargePlatformAccount(tenantData) : 'uk'
-          const stripe = getStripeClientForAccount(platformAccount, stripeMode)
-          const stripeAccountId = tenantData ? getConnectAccountId(tenantData) : null
-          const stripeOptions = stripeAccountId ? { stripeAccount: stripeAccountId } : undefined
-
-          // Per-account customer id (validated live), self-healing from legacy.
-          const stripeCustomerId = await getCustomerIdForAccount({
-            supabase,
-            stripe,
-            account: platformAccount,
-            stripeAccount: stripeAccountId,
-            customerRowId: customerId,
-            customer,
-          })
-
-          if (stripeCustomerId) {
-            // Get customer's default payment method
-            const stripeCustomer = await stripe.customers.retrieve(
-              stripeCustomerId,
-              stripeOptions
-            ) as Stripe.Customer
-
-            paymentMethodId = stripeCustomer.invoice_settings?.default_payment_method as string || null
-          }
+          paymentMethodId = stripeCustomer.invoice_settings?.default_payment_method as string || null
         }
       }
 

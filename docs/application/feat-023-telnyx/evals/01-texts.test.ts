@@ -108,7 +108,8 @@ describe("01 texts through Telnyx", () => {
 
   it("01.5 sent/finalized set the status and add a log row marked telnyx", () => {
     expect(HOOK).toContain("eventType === 'message.sent' || eventType === 'message.finalized'");
-    expect(HOOK).toMatch(/\.from\('chat_channel_messages'\)\s+\.update\(\{ external_status: status \}\)/);
+    expect(HOOK).toContain("await applySmsStatus(");
+    expect(source("supabase/functions/_shared/sms-delivery.ts")).toContain("db.from(table).update({ external_status: status }).eq('external_id', externalId).or(replaces)");
     expect(HOOK).toContain("provider: 'telnyx',");
     expect(HOOK).toContain("error_code: err?.code ? String(err.code) : null,");
   });

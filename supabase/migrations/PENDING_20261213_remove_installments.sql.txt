@@ -1,0 +1,661 @@
+-- feat-026 · Remove our own installments from the database.
+-- NOT A MIGRATION YET. The name ends in .sql.txt on purpose, so nothing runs it.
+--
+-- WHEN. Only after the code without installments has been live for a day, and
+-- only when Ghulam has said yes to THIS step: the tables cannot be brought back.
+-- Both booking sites used to read tenants.installments_enabled and
+-- installment_config by name, so dropping them early breaks every booking site.
+-- On staging, only after every branch (ray1, ray2, ray3, staging) has the code.
+--
+-- BEFORE RUNNING
+--   1. Look again for a real company with a plan. Expect only drive-247 and
+--      northwind; the guard below stops on anyone else.
+--        select t.slug, p.status, count(*) from installment_plans p
+--        join tenants t on t.id = p.tenant_id group by 1, 2;
+--   2. Save a copy, OUTSIDE git, because it holds company data:
+--        select * from installment_plans;          select * from scheduled_installments;
+--        select * from installment_notifications;  select * from installment_payment_links;
+--        select * from agreement_templates where template_category = 'installment';
+--   3. `payments` and `ledger_entries` are not touched anywhere in this file.
+--
+-- The kept functions were copied from production on 2026-12-12 (staging was
+-- identical). If one has changed since, take it again instead of running this.
+
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+
+DO $guard$
+DECLARE v_who text;
+BEGIN
+  SELECT string_agg(DISTINCT t.slug, ', ') INTO v_who
+    FROM public.installment_plans p JOIN public.tenants t ON t.id = p.tenant_id
+   WHERE t.slug NOT IN ('drive-247', 'northwind');
+  IF v_who IS NOT NULL THEN
+    RAISE EXCEPTION 'Stop and ask Ghulam: % has an installment plan.', v_who;
+  END IF;
+END
+$guard$;
+
+-- 1. The two daily jobs.
+SELECT cron.unschedule(jobid) FROM cron.job
+ WHERE jobname IN ('process-installment-payments', 'mark-overdue-installments');
+
+-- 2. Functions that stay, without their installment part.
+CREATE OR REPLACE FUNCTION public.change_rental_customer_v2(p_rental_id uuid, p_new_customer_id uuid DEFAULT NULL::uuid, p_dry_run boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_rental   record;
+  v_customer record;
+  v_blocker  text;
+BEGIN
+  SELECT id, tenant_id, customer_id, status, insurance_status,
+         docusign_envelope_id, signed_document_id
+    INTO v_rental
+    FROM rentals WHERE id = p_rental_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'This rental does not exist.');
+  END IF;
+
+  -- Who is asking. Same "not found" answer for another tenant's rental: do not
+  -- confirm it exists.
+  IF NOT EXISTS (
+    SELECT 1 FROM app_users u
+     WHERE u.auth_user_id = auth.uid()
+       AND COALESCE(u.is_active, true)
+       AND (u.is_super_admin IS TRUE
+            OR (u.tenant_id = v_rental.tenant_id AND COALESCE(u.role, '') <> 'viewer'))
+  ) THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'This rental does not exist.');
+  END IF;
+
+  -- ── the guards, in stage order ──────────────────────────────────────────
+  v_blocker := CASE
+    WHEN lower(COALESCE(v_rental.status, '')) <> 'pending'
+      THEN 'Only a pending rental can change customer. This one is ' || COALESCE(v_rental.status, 'without a status') || '.'
+    WHEN v_rental.docusign_envelope_id IS NOT NULL OR v_rental.signed_document_id IS NOT NULL
+      OR EXISTS (SELECT 1 FROM rental_agreements a WHERE a.rental_id = p_rental_id
+                   AND (a.envelope_sent_at IS NOT NULL OR a.signed_document_id IS NOT NULL))
+      THEN 'The agreement has already gone out to this customer.'
+    WHEN lower(COALESCE(v_rental.insurance_status, 'pending')) <> 'pending'
+      OR EXISTS (SELECT 1 FROM bonzah_insurance_policies b WHERE b.rental_id = p_rental_id)
+      OR EXISTS (SELECT 1 FROM insurance_verifications i WHERE i.rental_id = p_rental_id)
+      OR EXISTS (SELECT 1 FROM rental_insurance_verifications ri WHERE ri.rental_id = p_rental_id)
+      THEN 'Insurance has already been set up for this customer.'
+    WHEN EXISTS (SELECT 1 FROM payments p WHERE p.rental_id = p_rental_id
+                   AND COALESCE(p.status, '') NOT IN ('Reversed', 'Refunded'))
+      OR EXISTS (SELECT 1 FROM rental_card_mandates m WHERE m.rental_id = p_rental_id)
+      THEN 'Money has already been taken or arranged against this customer.'
+    WHEN EXISTS (SELECT 1 FROM rental_key_handovers k WHERE k.rental_id = p_rental_id AND k.handed_at IS NOT NULL)
+      THEN 'The car has already been handed over.'
+    ELSE NULL
+  END;
+
+  IF v_blocker IS NOT NULL THEN
+    RETURN jsonb_build_object('ok', false, 'reason', v_blocker || ' Cancel and rebook to change who is renting.');
+  END IF;
+
+  IF p_dry_run THEN
+    RETURN jsonb_build_object('ok', true);
+  END IF;
+
+  -- ── the new customer ────────────────────────────────────────────────────
+  IF p_new_customer_id IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'Pick the customer to move this rental to.');
+  END IF;
+  SELECT id, tenant_id, name, is_blocked INTO v_customer
+    FROM customers WHERE id = p_new_customer_id AND tenant_id = v_rental.tenant_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'That customer was not found.');
+  END IF;
+  IF v_customer.is_blocked IS TRUE THEN
+    RETURN jsonb_build_object('ok', false, 'reason', v_customer.name || ' is blocked and cannot rent.');
+  END IF;
+  IF v_customer.id = v_rental.customer_id THEN
+    RETURN jsonb_build_object('ok', true, 'unchanged', true);
+  END IF;
+
+  -- ── the move — one transaction, every row scoped by rental AND tenant ──
+  UPDATE rentals          SET customer_id = p_new_customer_id WHERE id = p_rental_id AND tenant_id = v_rental.tenant_id;
+  UPDATE ledger_entries   SET customer_id = p_new_customer_id WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id;
+  UPDATE invoices         SET customer_id = p_new_customer_id WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id;
+  UPDATE pnl_entries      SET customer_id = p_new_customer_id WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id;
+  UPDATE financial_events SET customer_id = p_new_customer_id WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id;
+
+  RETURN jsonb_build_object('ok', true, 'customer_name', v_customer.name);
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.rental_edit_blocker_v2(p_rental_id uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v record;
+BEGIN
+  SELECT status, insurance_status, docusign_envelope_id, signed_document_id
+    INTO v FROM rentals WHERE id = p_rental_id;
+  IF NOT FOUND THEN RETURN 'This rental does not exist.'; END IF;
+
+  RETURN CASE
+    WHEN lower(COALESCE(v.status, '')) <> 'pending'
+      THEN 'Only a pending rental can be changed here. This one is ' || COALESCE(v.status, 'without a status') || '.'
+    WHEN v.docusign_envelope_id IS NOT NULL OR v.signed_document_id IS NOT NULL
+      OR EXISTS (SELECT 1 FROM rental_agreements a WHERE a.rental_id = p_rental_id
+                   AND (a.envelope_sent_at IS NOT NULL OR a.signed_document_id IS NOT NULL))
+      THEN 'The agreement has already gone out.'
+    WHEN lower(COALESCE(v.insurance_status, 'pending')) <> 'pending'
+      OR EXISTS (SELECT 1 FROM bonzah_insurance_policies b WHERE b.rental_id = p_rental_id)
+      OR EXISTS (SELECT 1 FROM insurance_verifications i WHERE i.rental_id = p_rental_id)
+      OR EXISTS (SELECT 1 FROM rental_insurance_verifications ri WHERE ri.rental_id = p_rental_id)
+      THEN 'Insurance has already been set up.'
+    WHEN EXISTS (SELECT 1 FROM payments p WHERE p.rental_id = p_rental_id
+                   AND COALESCE(p.status, '') NOT IN ('Reversed', 'Refunded')
+                   -- an unpaid embedded-card attempt (create-booking-payment-intent)
+                   AND NOT (p.status = 'Pending'
+                            AND p.capture_status = 'requires_capture'
+                            AND p.stripe_checkout_session_id IS NULL
+                            AND p.stripe_payment_intent_id IS NOT NULL))
+      OR EXISTS (SELECT 1 FROM rental_card_mandates m WHERE m.rental_id = p_rental_id)
+      THEN 'Money has already been taken or arranged.'
+    WHEN EXISTS (SELECT 1 FROM rental_key_handovers k WHERE k.rental_id = p_rental_id AND k.handed_at IS NOT NULL)
+      THEN 'The car has already been handed over.'
+    ELSE NULL
+  END;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.update_rental_extras_v1(p_rental_id uuid, p_selections jsonb DEFAULT '[]'::jsonb, p_dry_run boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_rental    record;
+  v_days      integer;
+  v_new       numeric := 0;
+  v_current   numeric := 0;
+  v_delta     numeric;
+  v_left      numeric;
+  v_take      numeric;
+  v_refund    numeric := 0;
+  v_ids       uuid[];
+  v_invoice   record;
+  v_has_invoice boolean := false;
+  v_old       jsonb;
+  s           jsonb;
+  e           record;
+  c           record;
+  q           integer;
+  v_price     numeric;
+  v_billing   text;
+BEGIN
+  SELECT * INTO v_rental FROM rentals WHERE id = p_rental_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'This rental does not exist.');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM app_users u
+     WHERE u.auth_user_id = auth.uid()
+       AND COALESCE(u.is_active, true)
+       AND (u.is_super_admin IS TRUE
+            OR (u.tenant_id = v_rental.tenant_id AND COALESCE(u.role, '') <> 'viewer'))
+  ) THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'This rental does not exist.');
+  END IF;
+
+  IF lower(COALESCE(v_rental.status, '')) IN ('closed', 'completed', 'cancelled', 'canceled', 'rejected') THEN
+    RETURN jsonb_build_object('ok', false, 'reason',
+      'This rental is ' || lower(v_rental.status) || ', so its add-ons can no longer be changed.');
+  END IF;
+  IF EXISTS (SELECT 1 FROM rental_key_handovers k WHERE k.rental_id = p_rental_id AND k.handed_at IS NOT NULL) THEN
+    RETURN jsonb_build_object('ok', false, 'reason',
+      'The car has already been handed over, so its add-ons can no longer be changed.');
+  END IF;
+
+  SELECT array_agg(id) INTO v_ids FROM ledger_entries
+   WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id
+     AND type = 'Charge' AND category = 'Extras' AND extension_id IS NULL;
+
+  IF EXISTS (
+    SELECT 1 FROM financial_events fe
+      JOIN financial_event_sync_state s2 ON s2.financial_event_id = fe.id
+     WHERE fe.source_table = 'ledger_entries' AND fe.source_id = ANY (COALESCE(v_ids, '{}'))
+       AND (s2.synced_at IS NOT NULL OR s2.external_invoice_id IS NOT NULL)
+  ) THEN
+    RETURN jsonb_build_object('ok', false, 'reason',
+      'The add-ons charge is already in your accounting software, so it cannot be changed here.');
+  END IF;
+
+  IF p_dry_run THEN
+    RETURN jsonb_build_object('ok', true);
+  END IF;
+
+  v_days := GREATEST(1, COALESCE(v_rental.end_date - v_rental.start_date, 1));
+
+  -- ── 1. the selections ──────────────────────────────────────────────────
+  SELECT COALESCE(jsonb_object_agg(extra_id::text,
+           jsonb_build_object('price', price_at_booking, 'billing', billing_type_at_booking)), '{}'::jsonb)
+    INTO v_old
+    FROM rental_extras_selections WHERE rental_id = p_rental_id;
+
+  DELETE FROM rental_extras_selections WHERE rental_id = p_rental_id;
+  FOR s IN SELECT * FROM jsonb_array_elements(COALESCE(p_selections, '[]'::jsonb)) LOOP
+    q := COALESCE((s->>'quantity')::integer, 0);
+    CONTINUE WHEN q <= 0;
+    SELECT id, price, billing_type, max_quantity, is_active INTO e
+      FROM rental_extras
+     WHERE id = (s->>'extra_id')::uuid AND tenant_id = v_rental.tenant_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'That add-on is not in your catalogue.';
+    END IF;
+    IF v_old ? e.id::text THEN
+      -- Already on the rental: keep what it was booked at.
+      v_price   := (v_old->e.id::text->>'price')::numeric;
+      v_billing := COALESCE(v_old->e.id::text->>'billing', e.billing_type, 'per_trip');
+    ELSE
+      IF e.is_active IS FALSE THEN
+        RAISE EXCEPTION 'That add-on is switched off in your catalogue.';
+      END IF;
+      v_price   := e.price;
+      v_billing := COALESCE(e.billing_type, 'per_trip');
+    END IF;
+    IF e.max_quantity IS NOT NULL AND q > e.max_quantity THEN q := e.max_quantity; END IF;
+    INSERT INTO rental_extras_selections (rental_id, extra_id, quantity, price_at_booking, billing_type_at_booking)
+    VALUES (p_rental_id, e.id, q, v_price, v_billing);
+    v_new := v_new + q * v_price * (CASE WHEN v_billing = 'per_day' THEN v_days ELSE 1 END);
+  END LOOP;
+  v_new := round(v_new, 2);
+
+  -- ── 2. the invoice ─────────────────────────────────────────────────────
+  SELECT * INTO v_invoice FROM invoices
+   WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id
+   ORDER BY created_at DESC LIMIT 1;
+  v_has_invoice := FOUND;
+  IF v_has_invoice THEN
+    UPDATE invoices SET
+      extras_total = v_new,
+      total_amount = COALESCE(total_amount, 0) - COALESCE(extras_total, 0) + v_new,
+      updated_at   = now()
+    WHERE id = v_invoice.id;
+  END IF;
+
+  -- ── 3. the Extras charge ───────────────────────────────────────────────
+  -- What the renter is currently billed for add-ons: charges less refunds.
+  SELECT COALESCE(SUM(amount), 0) INTO v_current FROM ledger_entries
+   WHERE rental_id = p_rental_id AND tenant_id = v_rental.tenant_id
+     AND category = 'Extras' AND extension_id IS NULL AND type IN ('Charge', 'Refund');
+  v_delta := round(v_new - v_current, 2);
+
+  IF v_delta > 0 THEN
+    SELECT id INTO c FROM ledger_entries
+     WHERE id = ANY (COALESCE(v_ids, '{}'))
+     ORDER BY created_at DESC LIMIT 1;
+    IF FOUND THEN
+      UPDATE ledger_entries
+         SET amount = amount + v_delta, remaining_amount = remaining_amount + v_delta
+       WHERE id = c.id;
+    ELSE
+      INSERT INTO ledger_entries(customer_id, rental_id, vehicle_id, entry_date, type, category,
+                                 amount, due_date, remaining_amount, tenant_id)
+      VALUES (v_rental.customer_id, p_rental_id, v_rental.vehicle_id, v_rental.start_date, 'Charge', 'Extras',
+              v_delta, v_rental.start_date, v_delta, v_rental.tenant_id);
+    END IF;
+
+  ELSIF v_delta < 0 THEN
+    v_left := -v_delta;
+    -- Take the removed add-ons off what is still unpaid, newest charge first.
+    FOR c IN
+      SELECT id, amount, remaining_amount FROM ledger_entries
+       WHERE id = ANY (COALESCE(v_ids, '{}')) AND remaining_amount > 0
+       ORDER BY created_at DESC
+    LOOP
+      EXIT WHEN v_left <= 0;
+      v_take := LEAST(c.remaining_amount, v_left);
+      IF v_take >= c.amount
+         AND NOT EXISTS (SELECT 1 FROM payment_applications pa WHERE pa.charge_entry_id = c.id) THEN
+        -- Wholly unpaid and wholly removed: drop the charge.
+        DELETE FROM reminder_events WHERE charge_id = c.id;
+        DELETE FROM financial_events WHERE source_table = 'ledger_entries' AND source_id = c.id;
+        DELETE FROM ledger_entries WHERE id = c.id;
+      ELSE
+        UPDATE ledger_entries
+           SET amount = amount - v_take, remaining_amount = remaining_amount - v_take
+         WHERE id = c.id;
+      END IF;
+      v_left := v_left - v_take;
+    END LOOP;
+    -- Whatever is left was already paid: it is owed back to the renter.
+    v_refund := round(GREATEST(v_left, 0), 2);
+  END IF;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'extras_total', v_new,
+    'previous_total', v_current,
+    'added_owed', GREATEST(v_delta, 0),
+    'refund_due', v_refund
+  );
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.get_tenant_value_summary(p_tenant_id uuid, p_from timestamp with time zone, p_to timestamp with time zone)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_bookings integer;
+  v_revenue numeric;
+  v_repeat integer;
+  v_messages integer;
+BEGIN
+  IF p_tenant_id IS NULL OR p_from IS NULL OR p_to IS NULL THEN
+    RAISE EXCEPTION 'tenant and range are required';
+  END IF;
+  IF NOT (public.is_super_admin() OR p_tenant_id = public.get_user_tenant_id()) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT count(*) INTO v_bookings
+  FROM rentals
+  WHERE tenant_id = p_tenant_id
+    AND created_at >= p_from AND created_at < p_to
+    AND coalesce(status, '') NOT IN ('Cancelled', 'Rejected');
+
+  SELECT coalesce(sum(amount - coalesce(refund_amount, 0)), 0) INTO v_revenue
+  FROM payments
+  WHERE tenant_id = p_tenant_id
+    AND status IN ('Applied', 'Completed', 'Partial', 'Credit', 'Partial Refund')
+    AND payment_date >= p_from::date AND payment_date < p_to::date;
+
+  SELECT count(*) INTO v_repeat
+  FROM (
+    SELECT DISTINCT r.customer_id
+    FROM rentals r
+    WHERE r.tenant_id = p_tenant_id
+      AND r.customer_id IS NOT NULL
+      AND r.created_at >= p_from AND r.created_at < p_to
+      AND coalesce(r.status, '') NOT IN ('Cancelled', 'Rejected')
+  ) booked
+  WHERE (
+    SELECT count(*) FROM rentals r2
+    WHERE r2.tenant_id = p_tenant_id
+      AND r2.customer_id = booked.customer_id
+      AND coalesce(r2.status, '') NOT IN ('Cancelled', 'Rejected')
+  ) > 1;
+
+  SELECT
+      (SELECT count(*) FROM customer_notifications
+        WHERE tenant_id = p_tenant_id AND created_at >= p_from AND created_at < p_to)
+    + (SELECT count(*) FROM auto_extension_reminders
+        WHERE tenant_id = p_tenant_id AND sent_at >= p_from AND sent_at < p_to AND coalesce(status, 'sent') IN ('sent', 'success', 'delivered'))
+    + (SELECT count(*) FROM lockbox_send_log
+        WHERE tenant_id = p_tenant_id AND created_at >= p_from AND created_at < p_to)
+    + (SELECT count(*) FROM chat_channel_messages m
+        JOIN chat_channels c ON c.id = m.channel_id
+        WHERE c.tenant_id = p_tenant_id AND m.sender_type = 'system'
+          AND m.created_at >= p_from AND m.created_at < p_to)
+  INTO v_messages;
+
+  RETURN jsonb_build_object(
+    'bookings', v_bookings,
+    'rental_revenue', v_revenue,
+    'repeat_customers', v_repeat,
+    'messages_sent', v_messages
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_customer_rag_context(p_customer_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+AS $function$
+DECLARE
+    v_context JSONB;
+    v_customer JSONB;
+    v_rentals JSONB;
+    v_documents JSONB;
+BEGIN
+    -- Get customer info
+    SELECT jsonb_build_object(
+        'id', c.id,
+        'name', c.name,
+        'email', c.email,
+        'phone', c.phone,
+        'type', c.type,
+        'status', c.status,
+        'created_at', c.created_at
+    ) INTO v_customer
+    FROM customers c
+    WHERE c.id = p_customer_id;
+
+    -- Get active rentals
+    SELECT COALESCE(jsonb_agg(rental_data), '[]'::jsonb) INTO v_rentals
+    FROM (
+        SELECT jsonb_build_object(
+            'id', r.id,
+            'vehicle', v.make || ' ' || v.model || ' (' || v.reg || ')',
+            'start_date', r.start_date,
+            'end_date', r.end_date,
+            'status', r.status,
+            'monthly_amount', r.monthly_amount
+        ) as rental_data
+        FROM rentals r
+        LEFT JOIN vehicles v ON r.vehicle_id = v.id
+        WHERE r.customer_id = p_customer_id
+        ORDER BY r.created_at DESC
+        LIMIT 5
+    ) sub;
+
+    -- Get recent documents
+    SELECT COALESCE(jsonb_agg(doc_data), '[]'::jsonb) INTO v_documents
+    FROM (
+        SELECT jsonb_build_object(
+            'type', cd.document_type,
+            'status', cd.status,
+            'uploaded_at', cd.uploaded_at
+        ) as doc_data
+        FROM customer_documents cd
+        WHERE cd.customer_id = p_customer_id
+        ORDER BY cd.uploaded_at DESC
+        LIMIT 5
+    ) sub;
+
+    -- Build context
+    v_context := jsonb_build_object(
+        'customer', v_customer,
+        'rentals', v_rentals,
+        'documents', v_documents
+    );
+
+    RETURN v_context;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_customer_rag_context(p_tenant_id uuid, p_customer_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+AS $function$
+DECLARE
+    v_result JSONB;
+    v_customer JSONB;
+    v_rentals JSONB;
+    v_payments JSONB;
+    v_agreements JSONB;
+    v_bonzah_policies JSONB;
+    v_verification JSONB;
+BEGIN
+    -- Get customer profile
+    SELECT jsonb_build_object(
+        'id', c.id,
+        'name', c.name,
+        'email', c.email,
+        'phone', c.phone,
+        'identity_verification_status', c.identity_verification_status,
+        'customer_type', c.customer_type,
+        'status', c.status,
+        'date_of_birth', c.date_of_birth,
+        'created_at', c.created_at
+    ) INTO v_customer
+    FROM customers c
+    WHERE c.id = p_customer_id;
+
+    -- Get recent rentals (last 5)
+    SELECT COALESCE(jsonb_agg(rental_data ORDER BY rental_data->>'created_at' DESC), '[]'::jsonb)
+    INTO v_rentals
+    FROM (
+        SELECT jsonb_build_object(
+            'id', r.id,
+            'rental_number', r.rental_number,
+            'status', r.status,
+            'start_date', r.start_date,
+            'end_date', r.end_date,
+            'vehicle_registration', v.reg,
+            'vehicle_make', v.make,
+            'vehicle_model', v.model,
+            'monthly_amount', r.monthly_amount,
+            'payment_status', r.payment_status,
+            'pickup_location', r.pickup_location,
+            'return_location', r.return_location,
+            'created_at', r.created_at
+        ) as rental_data
+        FROM rentals r
+        LEFT JOIN vehicles v ON v.id = r.vehicle_id
+        WHERE r.customer_id = p_customer_id
+        ORDER BY r.created_at DESC
+        LIMIT 5
+    ) sub;
+
+    -- Get recent payments (last 10)
+    SELECT COALESCE(jsonb_agg(payment_data ORDER BY payment_data->>'created_at' DESC), '[]'::jsonb)
+    INTO v_payments
+    FROM (
+        SELECT jsonb_build_object(
+            'id', p.id,
+            'amount', p.amount,
+            'status', p.status,
+            'payment_method', p.payment_method,
+            'payment_type', p.payment_type,
+            'description', p.description,
+            'rental_number', r.rental_number,
+            'created_at', p.created_at
+        ) as payment_data
+        FROM payments p
+        LEFT JOIN rentals r ON r.id = p.rental_id
+        WHERE p.customer_id = p_customer_id
+        ORDER BY p.created_at DESC
+        LIMIT 10
+    ) sub;
+
+    -- Get agreements with DocuSign status
+    SELECT COALESCE(jsonb_agg(agreement_data ORDER BY agreement_data->>'created_at' DESC), '[]'::jsonb)
+    INTO v_agreements
+    FROM (
+        SELECT jsonb_build_object(
+            'id', a.id,
+            'rental_number', r.rental_number,
+            'status', a.status,
+            'docusign_status', a.docusign_status,
+            'signed_at', a.signed_at,
+            'created_at', a.created_at
+        ) as agreement_data
+        FROM rental_agreements a
+        LEFT JOIN rentals r ON r.id = a.rental_id
+        WHERE a.customer_id = p_customer_id
+        ORDER BY a.created_at DESC
+        LIMIT 5
+    ) sub;
+
+    -- Get Bonzah insurance policies
+    SELECT COALESCE(jsonb_agg(policy_data ORDER BY policy_data->>'created_at' DESC), '[]'::jsonb)
+    INTO v_bonzah_policies
+    FROM (
+        SELECT jsonb_build_object(
+            'id', bp.id,
+            'rental_number', r.rental_number,
+            'policy_number', bp.policy_number,
+            'status', bp.status,
+            'coverage_type', bp.coverage_type,
+            'start_date', bp.start_date,
+            'end_date', bp.end_date,
+            'premium_amount', bp.premium_amount,
+            'created_at', bp.created_at
+        ) as policy_data
+        FROM bonzah_policies bp
+        LEFT JOIN rentals r ON r.id = bp.rental_id
+        WHERE bp.customer_id = p_customer_id
+        ORDER BY bp.created_at DESC
+        LIMIT 5
+    ) sub;
+
+    -- Get verification status
+    SELECT jsonb_build_object(
+        'id', iv.id,
+        'status', iv.status,
+        'verification_type', iv.verification_type,
+        'verified_at', iv.verified_at,
+        'created_at', iv.created_at
+    ) INTO v_verification
+    FROM identity_verifications iv
+    WHERE iv.customer_id = p_customer_id
+    ORDER BY iv.created_at DESC
+    LIMIT 1;
+
+    -- Build final result
+    v_result := jsonb_build_object(
+        'customer', v_customer,
+        'rentals', v_rentals,
+        'payments', v_payments,
+        'agreements', v_agreements,
+        'bonzah_policies', v_bonzah_policies,
+        'verification', v_verification
+    );
+
+    RETURN v_result;
+END;
+$function$;
+
+-- 3. Functions that only served installments.
+DROP FUNCTION IF EXISTS public.cancel_installment_plan(uuid,text);
+DROP FUNCTION IF EXISTS public.create_installment_plan(uuid,uuid,uuid,text,numeric,integer,numeric,text,date);
+DROP FUNCTION IF EXISTS public.create_installment_plan(uuid,uuid,uuid,text,numeric,numeric,integer,date,text,text);
+DROP FUNCTION IF EXISTS public.get_due_installments(date);
+DROP FUNCTION IF EXISTS public.get_installment_plan_summary(uuid);
+DROP FUNCTION IF EXISTS public.get_installments_for_reminder();
+DROP FUNCTION IF EXISTS public.get_installments_for_retry(date);
+DROP FUNCTION IF EXISTS public.installment_settle_invoice(uuid,uuid);
+DROP FUNCTION IF EXISTS public.mark_installment_failed(uuid,text,text);
+DROP FUNCTION IF EXISTS public.mark_installment_paid(uuid,uuid,uuid,text,text);
+DROP FUNCTION IF EXISTS public.mark_overdue_installments();
+DROP FUNCTION IF EXISTS public.record_installment_notification(uuid,text,timestamp with time zone);
+
+-- 4. Columns.
+ALTER TABLE public.rentals DROP COLUMN IF EXISTS has_installment_plan, DROP COLUMN IF EXISTS installment_plan_id;
+ALTER TABLE public.tenants DROP COLUMN IF EXISTS installments_enabled, DROP COLUMN IF EXISTS installment_config;
+
+-- 5. Tables, children first. No CASCADE: an unknown dependency must stop this.
+DROP TABLE IF EXISTS public.installment_notifications;
+DROP TABLE IF EXISTS public.installment_payment_links;
+DROP TABLE IF EXISTS public.scheduled_installments;
+DROP TABLE IF EXISTS public.installment_plans;
+
+-- 6. Their trigger functions, free to go once the tables are gone.
+--    set_notification_tenant_id was on the list to keep, but its whole body
+--    reads the two tables above and its only trigger was on
+--    installment_notifications, so nothing of it is left.
+DROP FUNCTION IF EXISTS public.update_installment_plans_updated_at();
+DROP FUNCTION IF EXISTS public.update_scheduled_installments_updated_at();
+DROP FUNCTION IF EXISTS public.set_notification_tenant_id();
+
+-- 7. The installment agreement templates. The other templates stay as they are.
+DELETE FROM public.agreement_templates WHERE template_category = 'installment';
+
+COMMIT;

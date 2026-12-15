@@ -58,11 +58,14 @@ export function TripCalendar({
   flow,
   onPicked,
   notice,
+  compact = false,
 }: {
   flow: BookingFlow;
   onPicked: (end: TripEnd) => void;
   /** Said under the calendar while nothing is being picked, e.g. that no car is free. */
   notice?: string | null;
+  /** Short rows and no desk-calendar trimmings, so what is under it stays in view. */
+  compact?: boolean;
 }) {
   const pickup = dateOf(flow.trip.pickupDate);
   const [view, setView] = useState({ year: pickup.getFullYear(), month: pickup.getMonth() });
@@ -154,11 +157,11 @@ export function TripCalendar({
     <div>
       {/* A desk calendar: ring binding, the printed month band, the next
           pages peeking out below, and the trip marked on the page by hand. */}
-      <div className="relative mx-1 pb-2 pt-2.5">
-        <div aria-hidden className="absolute inset-x-4 bottom-0 top-6 rounded-[22px] border border-pv-border bg-pv-card" />
-        <div aria-hidden className="absolute inset-x-2 bottom-1 top-4 rounded-[22px] border border-pv-border bg-pv-card" />
+      <div className={cn("relative", !compact && "mx-1 pb-2 pt-2.5")}>
+        <div aria-hidden className={cn(compact && "hidden", "absolute inset-x-4 bottom-0 top-6 rounded-[22px] border border-pv-border bg-pv-card")} />
+        <div aria-hidden className={cn(compact && "hidden", "absolute inset-x-2 bottom-1 top-4 rounded-[22px] border border-pv-border bg-pv-card")} />
 
-        <div aria-hidden className="absolute inset-x-9 top-0 z-10 flex justify-between">
+        <div aria-hidden className={cn("absolute inset-x-9 top-0 z-10 flex justify-between", compact && "hidden")}>
           {Array.from({ length: 12 }, (_, i) => (
             <span
               key={i}
@@ -171,14 +174,14 @@ export function TripCalendar({
         </div>
 
         <div className="relative overflow-hidden rounded-[22px] border border-pv-border bg-pv-card">
-          <div className="relative flex items-center gap-2 bg-pv-primary px-4 pb-2.5 pt-4 text-pv-primary-fg sm:px-5">
-            <div aria-hidden className="absolute inset-x-8 top-2 flex justify-between">
+          <div className={cn("relative flex items-center gap-2 bg-pv-primary px-4 pb-2.5 pt-4 text-pv-primary-fg sm:px-5", compact && "py-1.5 sm:px-4")}>
+            <div aria-hidden className={cn("absolute inset-x-8 top-2 flex justify-between", compact && "hidden")}>
               {Array.from({ length: 12 }, (_, i) => (
                 <span key={i} className={cn("size-2 rounded-full bg-black/25", i >= 8 && "hidden sm:block")} />
               ))}
             </div>
             <p key={`${view.year}-${view.month}`} aria-live="polite" className="qb-rise-in mr-auto flex items-baseline gap-2">
-              <span className="text-[19px] font-extrabold uppercase tracking-[0.12em] sm:text-[21px]">{MONTHS[view.month]}</span>
+              <span className={cn("text-[19px] font-extrabold uppercase tracking-[0.12em] sm:text-[21px]", compact && "text-[15px] sm:text-[15px]")}>{MONTHS[view.month]}</span>
               <span className="text-[14px] font-medium opacity-75">{view.year}</span>
             </p>
             <button
@@ -251,6 +254,7 @@ export function TripCalendar({
                           : blocked
                             ? "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--pv-muted)_6px_7px)]"
                             : "cursor-pointer hover:bg-pv-muted/50",
+                        compact && "h-10 items-center justify-center pt-0 sm:h-10 lg:h-9",
                       )}
                     >
                       <span
@@ -270,7 +274,7 @@ export function TripCalendar({
                         {d.getDate() === 1 && !inMonth ? `1 ${SHORT_MONTHS[d.getMonth()]}` : d.getDate()}
                         {isFrom || isTo ? <PenLoop key={`${iso}-loop`} /> : null}
                       </span>
-                      {(isFrom || isTo) && !drag && !pending ? (
+                      {(isFrom || isTo) && !drag && !pending && !compact ? (
                         <span className="mb-1 mt-auto hidden whitespace-nowrap text-[9.5px] font-bold uppercase leading-none tracking-[0.04em] text-pv-primary sm:block">
                           {isFrom ? "Pickup" : "Return"} {formatClockLabel(isFrom ? flow.trip.pickupTime : flow.trip.dropoffTime)}
                         </span>

@@ -101,7 +101,7 @@ const V2_AREAS: Record<V2Area, readonly string[]> = {
   rentals: [NORTHWIND],
   /** The customer record — a scoped rail in place of the sidebar, no Save. */
   customers: [NORTHWIND],
-  /** feat-003 driver verification (Northwind only until Ghulam widens it, brief 12.3). */
+  /** feat-003 driver verification: every v2 company, the same rule as the server (verification/permissions.ts). */
   verification: [NORTHWIND],
   /** Website Content — the CMS overview and the per-page section editor. */
   cms: [NORTHWIND],

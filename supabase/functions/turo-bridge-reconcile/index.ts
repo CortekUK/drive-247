@@ -58,7 +58,7 @@
  *
  *   - It never DELETEs a turo_bridge_reservations row. There is no delete
  *     statement in this file. (I-1)
- *   - It never UPDATEs or DELETEs a rental, payment or installment. A Turo read
+ *   - It never UPDATEs or DELETEs a rental or payment. A Turo read
  *     is READ-ONLY toward our own bookings, always. When a Turo trip collides
  *     with a Drive247 rental the system's job is to surface it loudly, not to
  *     pick a winner. (I-11)
@@ -983,7 +983,7 @@ Deno.serve(async (req) => {
 
       const rs = Date.parse(`${rental.start_date}T${rental.pickup_time ?? "00:00:00"}Z`);
       // ⚠ NULL end_date is +INFINITY, not "no end". The column is nullable for
-      //   open-ended PAYG rentals; treating NULL as absent would miss every
+      //   open-ended rentals; treating NULL as absent would miss every
       //   overlap with one. The booking app makes the same choice
       //   (use-vehicle-booked-dates.ts:90-96).
       const re = rental.end_date

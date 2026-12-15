@@ -107,7 +107,7 @@
  *
  * It is not a setting and not a queue. `payments.verification_status` DEFAULTS
  * to `auto_approved` in the schema, and every Stripe-settled write sets it
- * explicitly — `create-upfront-checkout`, `create-preauth-checkout` (whose own
+ * explicitly — `create-preauth-checkout` (whose own
  * comment reads "Stripe verified payment") and the webhook handlers. A payment
  * a staff member enters by hand through the Record Payment dialog is written as
  * `approved`; one that a human ticked off on the row becomes `approved` through

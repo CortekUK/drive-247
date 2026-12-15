@@ -83,7 +83,7 @@ export interface RentalsTableRow {
   /** DATE-only "YYYY-MM-DD". */
   start: string | null;
   end: string | null;
-  /** No return date because the rental runs until it is stopped (pay as you go). */
+  /** No return date because the rental runs until it is stopped. */
   ongoing?: boolean;
   /** The operator's status word (getRentalStatus): Active, Upcoming, Pending … */
   status: string;
@@ -93,7 +93,7 @@ export interface RentalsTableRow {
   tint?: string;
   /** What the rental was written for, already formatted. Drawn only with `showAmount`. */
   amount?: string | null;
-  /** Quiet chips after the status (the operator's PAYG, Auto-extend). */
+  /** Quiet chips after the status (the operator's Auto-extend). */
   meta?: readonly string[];
   /** Inert attributes on the row (tour anchors). */
   attrs?: Record<`data-${string}`, string>;

@@ -1,0 +1,108 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react-nw";
+
+import { KLARNA_NOT_PAID, clearReturnStash, readPaymentReturn } from "@nw/components/booking/payment-panel-logic";
+import { useVehicleBooking } from "@nw/components/booking/use-vehicle-booking";
+import { settleBookingPayment } from "@nw/hooks/use-payment-intent";
+import { getStripeForAccount } from "@nw/lib/stripe/load-stripe";
+
+import { StepNotice } from "../book/steps/step-shell";
+import { fetchCardSetup, type CardSetup } from "./api";
+import { CardFormFailed } from "./pay-failed";
+import { PaySkeleton } from "./pay-form";
+import { SquarePay } from "./pay-square";
+import { DECLINED, StripePay } from "./pay-stripe";
+import { readBooking, readDraft, type PaidBooking } from "./paid-stash";
+
+/**
+ * Screen 2: who they are and the card, on one screen.
+ *
+ * One design for every company. Only the card step in the middle differs, by who
+ * takes the company's payments: Stripe (card, wallets, Klarna) or Square (card
+ * only). The server says which.
+ */
+export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange }: {
+  vehicleId: string;
+  placeLabel: string;
+  onBack: () => void;
+  onPaid: (paid: PaidBooking) => void;
+  /** True while a charge may be under way: the page must not leave this screen. */
+  onBusyChange: (busy: boolean) => void;
+}) {
+  const [draft] = useState(readDraft);
+  const booking = useVehicleBooking(vehicleId, { simple: true, hasOwnDraft: draft?.vehicleId === vehicleId });
+  const { tenant, vehicle, quote } = booking;
+
+  const setup = useQuery({
+    queryKey: ["simple-booking-card-setup", tenant?.slug],
+    queryFn: async (): Promise<CardSetup | { provider: null; reason: string }> => {
+      const result = await fetchCardSetup(tenant!.slug!);
+      if (result.ok) return result;
+      // The company has not finished setting payments up: trying again will not help.
+      if (result.code === "not_set_up") return { provider: null, reason: result.message };
+      throw new Error(result.message);
+    },
+    enabled: !!tenant?.slug,
+    staleTime: Infinity,
+    retry: 1,
+  });
+
+  // Back from the bank's own page: find out what happened before showing a form.
+  const [returned] = useState(readPaymentReturn);
+  const [checkingReturn, setCheckingReturn] = useState(returned !== null);
+  const [returnError, setReturnError] = useState<string | null>(null);
+  const onPaidRef = useRef(onPaid);
+  onPaidRef.current = onPaid;
+  useEffect(() => {
+    if (!returned) return;
+    let gone = false;
+    const unsure = "We could not check that payment. Please contact the rental company before you try again.";
+    const finish = (message: string) => {
+      setReturnError(message);
+      setCheckingReturn(false);
+    };
+    void getStripeForAccount(returned.publishableKey, returned.connectAccountId)
+      .then((stripe) => stripe?.retrievePaymentIntent(returned.clientSecret))
+      .then((result) => {
+        if (gone) return;
+        const intent = result?.paymentIntent;
+        if (!intent) return finish(unsure);
+        if (intent.status === "succeeded" || intent.status === "processing") {
+          const pending = readBooking("pending");
+          if (!pending) return finish("Your payment went through. Use the link in your booking email to finish.");
+          clearReturnStash();
+          void settleBookingPayment(returned.rentalId, intent.id);
+          return onPaidRef.current({ ...pending, settling: intent.status === "processing" });
+        }
+        window.history.replaceState(null, "", `${window.location.pathname}?step=pay`);
+        return finish(intent.last_payment_error?.payment_method?.type === "klarna" ? KLARNA_NOT_PAID : DECLINED);
+      })
+      .catch(() => {
+        if (!gone) finish(unsure);
+      });
+    return () => {
+      gone = true;
+    };
+  }, [returned]);
+
+  if (checkingReturn) {
+    return (
+      <div className="flex flex-col items-center gap-4 pt-24 text-center" role="status">
+        <Loader2 aria-hidden className="size-6 animate-spin text-pv-primary motion-reduce:animate-none" />
+        <p className="text-[16px] font-medium text-pv-fg">Checking your payment…</p>
+      </div>
+    );
+  }
+  if (booking.notFound || vehicle?.isPaused) {
+    return <StepNotice title="That car isn't available any more" body="Choose another one for your dates." action={{ label: "Choose another car", onClick: onBack }} />;
+  }
+  if (setup.isError) return <CardFormFailed />;
+  if (setup.data?.provider === null) return <StepNotice title="Online booking isn't open yet" body={setup.data.reason} action={{ label: "Back", onClick: onBack }} />;
+  if (!booking.hydrated || !vehicle || !setup.data || !quote.ready) return <PaySkeleton />;
+
+  const form = { booking, placeLabel, startError: returnError, onBack, onPaid, onBusyChange };
+  return setup.data.provider === "square" ? <SquarePay setup={setup.data} {...form} /> : <StripePay setup={setup.data} {...form} />;
+}

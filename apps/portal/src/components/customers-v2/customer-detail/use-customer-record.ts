@@ -261,7 +261,7 @@ function useRentalOutstandings(id: string) {
     queryFn: async () => {
       const rentalsRes = await supabase
         .from("rentals")
-        .select("id, is_pay_as_you_go, rental_number")
+        .select("id, rental_number")
         .eq("tenant_id", tenant!.id)
         .eq("customer_id", id);
       if (rentalsRes.error) throw rentalsRes.error;
@@ -275,9 +275,7 @@ function useRentalOutstandings(id: string) {
       });
 
       // feat-024 spec 04.2 (QA C8): a rental owes the unpaid remainder of its
-      // Charge rows, in cents, for every kind of rental. Pay-as-you-go rentals
-      // used to count only open accruals and skip their ledger charges, so a
-      // PAYG rental with $50.85 unpaid showed "Settled".
+      // Charge rows, in cents, for every kind of rental.
       const rentalIds = (rentalsRes.data || []).map((r: any) => r.id);
 
       // A cancelled extension keeps its full remaining_amount (the week was

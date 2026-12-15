@@ -22,6 +22,9 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
+import { catchUpSmsStatus } from "../_shared/sms-delivery.ts";
+import { replySetup } from "../_shared/email-reply.ts";
+import { maySendMessages, fromHeader } from "../_shared/conversation-ownership.ts";
 import { getTenantTwilioCredentials, sendTenantSMS, normalizePhoneNumber } from "../_shared/twilio-sms-client.ts";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -46,10 +49,13 @@ Deno.serve(async (req) => {
 
     const { data: appUser } = await db
       .from("app_users")
-      .select("id, tenant_id, is_super_admin, is_active")
+      .select("id, tenant_id, role, is_super_admin, is_active")
       .eq("auth_user_id", auth.user.id)
       .maybeSingle();
     if (!appUser || appUser.is_active === false) return errorResponse("Not allowed", 403);
+
+    const allowed = await maySendMessages(db, appUser);
+    if (!allowed.ok) return errorResponse(allowed.message, allowed.status);
 
     const { channelId, channel, content, to, subject, metadata } = await req.json();
     if (!channelId) return errorResponse("channelId is required");
@@ -85,22 +91,25 @@ Deno.serve(async (req) => {
       const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
       if (!RESEND_API_KEY) return errorResponse("Email service (Resend) not configured on platform", 500);
 
-      const { data: tenant } = await db.from("tenants").select("company_name, email_from").eq("id", tenantId).maybeSingle();
-      const fromEmail = tenant?.email_from || "noreply@drive-247.com";
+      const { data: tenant } = await db.from("tenants").select("company_name").eq("id", tenantId).maybeSingle();
+      const fromEmail = "noreply@drive-247.com";
       const fromName = tenant?.company_name || "Drive 247";
+      // feat-028: the customer can answer; the reply lands back in this chat (messages-inbound-email).
+      const reply = await replySetup(conv.id, fromName, (k) => Deno.env.get(k));
       cleanSubject = typeof subject === "string" && subject.trim() ? subject.trim().slice(0, 200) : `Message from ${fromName}`;
 
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          from: `${fromName} <${fromEmail}>`,
+          from: fromHeader(fromName, fromEmail),
           to: [sentTo],
+          ...(reply.replyTo ? { reply_to: reply.replyTo } : {}),
           subject: cleanSubject,
           html: `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
             <p style="font-size: 15px; line-height: 1.6; color: #333;">${escapeHtml(content).replace(/\n/g, "<br/>")}</p>
             <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;" />
-            <p style="font-size: 12px; color: #999;">This message was sent from ${escapeHtml(fromName)}. Please do not reply directly to this email.</p>
+            <p style="font-size: 12px; color: #999;">${escapeHtml(reply.footer)}</p>
           </div>`,
           text: content,
         }),
@@ -133,6 +142,7 @@ Deno.serve(async (req) => {
       console.error("[send-conversation-message-v2] insert", insertError);
       return errorResponse(`${channel === "sms" ? "SMS" : "Email"} sent but failed to save to the conversation`);
     }
+    if (channel === "sms") await catchUpSmsStatus(db, externalId);
 
     await db
       .from("chat_channels")

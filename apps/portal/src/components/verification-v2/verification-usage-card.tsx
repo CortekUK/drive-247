@@ -44,7 +44,7 @@ export function VerificationUsageCard() {
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="font-heading text-base font-medium">This month's checks</h3>
         <span className="text-sm text-muted-foreground">
-          {u.standardCount} standard (free) · premium {formatCents(premiumTotal)}
+          {u.standardCount} standard (free){premiumTotal > 0 ? ` · premium ${formatCents(premiumTotal)}` : ""}
         </span>
       </div>
       {rows.length === 0 ? (

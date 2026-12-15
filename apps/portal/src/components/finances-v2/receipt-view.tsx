@@ -60,8 +60,8 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 /**
- * One receipt line per charge TYPE, not per charge. A pay-as-you-go rental adds
- * a Rental, Tax and Service Fee charge for every day, so a single payment can
+ * One receipt line per charge TYPE, not per charge. An extended rental adds
+ * a Rental, Tax and Service Fee charge for every period, so a single payment can
  * settle a dozen charges; listed one by one they read as a jumble of repeats.
  * Grouped: "Rental × 4", its date range beneath, one total per type.
  * Ordered as a rental is built: hire first, then protection, fees and tax.

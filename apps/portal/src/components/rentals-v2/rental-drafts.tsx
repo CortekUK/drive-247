@@ -31,6 +31,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { useToast } from "@/hooks/use-toast";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { tenantToday } from "@/components/timeline-v2/model";
+import { useStaffFlow } from "./new-rental/staff-flow";
 
 type DraftRow = { id: string; rental_number: string | null; created_at: string | null };
 
@@ -70,6 +71,7 @@ export function useCreateDraftRental({ replace = false }: { replace?: boolean } 
   // A double click on New Rental fired two inserts before `isPending` could
   // disable the button, leaving two drafts (QA R2.11). One start at a time.
   const inFlight = useRef(false);
+  const staffFlow = useStaffFlow();
   const mutation = useMutation({
     mutationFn: async () => {
       if (!tenant?.id) throw new Error("No tenant");
@@ -105,6 +107,8 @@ export function useCreateDraftRental({ replace = false }: { replace?: boolean } 
   return {
     ...mutation,
     mutate: () => {
+      // The booking site's own flow starts on its first screen, not with an empty rental.
+      if (staffFlow) return router.push("/rentals/new");
       if (inFlight.current) return;
       inFlight.current = true;
       mutation.mutate(undefined, {

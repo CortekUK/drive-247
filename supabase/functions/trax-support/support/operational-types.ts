@@ -9,7 +9,7 @@ export interface VehicleRecord {
 export interface RentalRecord {
   id: string; tenant_id: string; vehicle_id: string | null; rental_number: string | null;
   status: string | null; start_date: string; end_date: string | null;
-  return_time: string | null; is_pay_as_you_go: boolean | null; payg_closed_at: string | null;
+  return_time: string | null;
 }
 export interface HandoverRecord { id: string; tenant_id: string; rental_id: string; handover_type: string; handed_at: string | null }
 export interface BlockRecord { id: string; tenant_id: string; vehicle_id: string | null; start_date: string; end_date: string }

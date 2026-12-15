@@ -21,8 +21,10 @@ import type { AgreementTemplateCategoryV2, AgreementTemplateStatusV2, AgreementT
  * could drift from it.
  *
  * What this hook deliberately does NOT do, unlike the v1 screens:
- *  - write on read. The v1 chooser seeds rows on mount, which has already
- *    displaced a tenant's seeded installment contract once.
+ *  - write over anything on read. The v1 chooser seeds rows on mount, which
+ *    has already displaced a tenant's seeded contract once. Here
+ *    `createStarterDefault` gives a company its ready-made agreement only when
+ *    it has no template of any kind, so there is nothing to displace.
  *  - deactivate across categories. `useAgreementTemplates().setActive` in
  *    hooks/use-agreement-templates.ts deactivates EVERY template of the tenant;
  *    `setDefault` here touches one category only.
@@ -33,7 +35,7 @@ import type { AgreementTemplateCategoryV2, AgreementTemplateStatusV2, AgreementT
  * ALL on it), so every read and write carries its own `.eq('tenant_id', …)`.
  */
 
-const CATEGORIES: ReadonlySet<string> = new Set(['standard', 'payg', 'extension', 'installment']);
+const CATEGORIES: ReadonlySet<string> = new Set(['standard', 'extension']);
 
 /** The unique index on (tenant_id, template_name, template_category), or the active-row index. */
 const UNIQUE_VIOLATION = '23505';
@@ -126,7 +128,12 @@ export function useAgreementTemplatesV2() {
         .select(SELECT)
         .eq('tenant_id', tenantId!);
       if (error) throw error;
-      return sortTemplatesV2(((data ?? []) as unknown as TemplateRow[]).map(toTemplateV2));
+      // A row in a category no rental sends any more is left out: read as
+      // 'standard', an active one would pass for the standard default.
+      const rows = ((data ?? []) as unknown as TemplateRow[]).filter(
+        (row) => !row.template_category || CATEGORIES.has(row.template_category),
+      );
+      return sortTemplatesV2(rows.map(toTemplateV2));
     },
     enabled: !!tenantId,
   });
@@ -208,6 +215,37 @@ export function useAgreementTemplateMutationsV2() {
         return toTemplateV2(data as unknown as TemplateRow);
       }
       throw new Error('Could not find a free name for this template.');
+    },
+    [requireTenant, invalidate],
+  );
+
+  /**
+   * The ready-made agreement of a company that has no template at all, as v1
+   * gives one: saved, active, and the default, so it is what rentals send.
+   * Does nothing when any template exists; when two people open the page at
+   * once the unique index keeps one, and the loser simply reads it.
+   */
+  const createStarterDefault = useCallback(
+    async (input: { name: string; content: string }): Promise<void> => {
+      const tid = requireTenant();
+      const { data: existing, error: readError } = await supabase
+        .from('agreement_templates')
+        .select('id')
+        .eq('tenant_id', tid)
+        .limit(1);
+      if (readError) throw readError;
+      if (!existing || existing.length === 0) {
+        const { error } = await supabase.from('agreement_templates').insert({
+          tenant_id: tid,
+          template_name: input.name,
+          template_content: input.content,
+          template_category: 'standard',
+          is_active: true,
+          template_status: 'active',
+        });
+        if (error && error.code !== UNIQUE_VIOLATION) throw error;
+      }
+      await invalidate();
     },
     [requireTenant, invalidate],
   );
@@ -378,5 +416,5 @@ export function useAgreementTemplateMutationsV2() {
     [requireTenant, invalidate],
   );
 
-  return { create, update, setDefault, remove, setStatus };
+  return { create, createStarterDefault, update, setDefault, remove, setStatus };
 }

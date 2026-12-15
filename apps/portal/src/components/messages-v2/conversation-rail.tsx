@@ -32,6 +32,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui-v2/avatar";
 import { Button } from "@/components/ui-v2/button";
 import { useChatChannels, type ChatChannel, type UnknownSmsThread } from "@/hooks/use-chat-channels";
 import { LinkUnknownThreadDialog } from "@/components/chat/LinkUnknownThreadDialog";
+import { UnknownThreadDialog } from "@/components/messages-v2/unknown-thread-dialog";
+import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import type { MessageChannel } from "@/contexts/RealtimeChatContext";
 import { mockChannelDecoration, type MockChannelDecoration } from "@/components/messages-v2/mock-conversation";
 import { readMessagesScenario, subscribeDevOverrides } from "@/lib/dev-overrides";
@@ -183,6 +185,10 @@ export function ConversationRail({
   const v2Name = useV2("chrome");
   const picking = !!bulk?.active;
   const [linkThread, setLinkThread] = useState<UnknownSmsThread | null>(null);
+  // feat-028: staff read an unknown number's messages before linking (Ghulam, 15 Dec).
+  const [readThread, setReadThread] = useState<UnknownSmsThread | null>(null);
+  const { canEdit } = useManagerPermissions();
+  const mayLink = canEdit("messages");
 
   const scenario = useSyncExternalStore(
     subscribeDevOverrides,
@@ -303,6 +309,60 @@ export function ConversationRail({
       {/* The one scroll region in this column. The search header above is a
           sibling, not a wrapper, so it stays put without `sticky`. */}
       <div className={`min-h-0 flex-1 overflow-y-auto no-scrollbar ${NO_SCROLLBAR}`}>
+        {/* First in the list, and outside the empty/loaded branch below: under a long
+            list of conversations a new number's text was never noticed. */}
+        {!query && !picking && unknownThreads.length > 0 && (
+          <div className="mb-2">
+            <div className="px-4 pb-1 pt-3">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                Unknown numbers
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                Not matched to a customer. Link one to reply and keep the history.
+              </p>
+            </div>
+            <div className="space-y-0.5 px-2">
+              {unknownThreads.map((t) => (
+                <div
+                  key={t.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Read messages from ${t.phone_number}`}
+                  onClick={() => setReadThread(t)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setReadThread(t); } }}
+                  className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-3 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/30">
+                    {/* One icon for both texts and voicemails: sms_unknown_threads has
+                        no last_channel column, and adding one purely to pick an icon is
+                        not worth a schema change — the content is visible once linked. */}
+                    <Smartphone className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-mono text-[13px]">{t.phone_number}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {t.message_count} message{t.message_count === 1 ? "" : "s"}
+                      {t.last_message_at
+                        ? ` · ${formatDistanceToNow(new Date(t.last_message_at), { addSuffix: true })}`
+                        : ""}
+                    </p>
+                  </div>
+                  {mayLink && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 shrink-0 text-[11px]"
+                      onClick={(e) => { e.stopPropagation(); setLinkThread(t); }}
+                    >
+                      Link
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {!isLoading && filtered.length === 0 ? (
           <div className="px-6 py-16 text-center">
             <p className="text-[13px] font-medium">
@@ -328,50 +388,6 @@ export function ConversationRail({
               />
             ))}
           </AutoSkeleton>
-        )}
-
-        {/* Rendered outside the empty/loaded branch above, so an operator whose only
-            contact is from unrecognised numbers still sees something. */}
-        {!query && !picking && unknownThreads.length > 0 && (
-          <div className="mt-2">
-            <div className="px-4 pb-1 pt-3">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                Unknown numbers
-              </p>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                Not matched to a customer. Link one to reply and keep the history.
-              </p>
-            </div>
-            <div className="space-y-0.5 px-2">
-              {unknownThreads.map((t) => (
-                <div key={t.id} className="flex items-center gap-3 rounded-xl px-2 py-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/30">
-                    {/* One icon for both texts and voicemails: sms_unknown_threads has
-                        no last_channel column, and adding one purely to pick an icon is
-                        not worth a schema change — the content is visible once linked. */}
-                    <Smartphone className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-mono text-[13px]">{t.phone_number}</p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {t.message_count} message{t.message_count === 1 ? "" : "s"}
-                      {t.last_message_at
-                        ? ` · ${formatDistanceToNow(new Date(t.last_message_at), { addSuffix: true })}`
-                        : ""}
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 shrink-0 text-[11px]"
-                    onClick={() => setLinkThread(t)}
-                  >
-                    Link
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </div>
         )}
       </div>
 
@@ -399,6 +415,17 @@ export function ConversationRail({
                 : `Send to ${bulk!.selected.size} customer${bulk!.selected.size === 1 ? "" : "s"}`}
           </Button>
         </div>
+      )}
+
+      {readThread && (
+        <UnknownThreadDialog
+          open={!!readThread}
+          onOpenChange={(open) => !open && setReadThread(null)}
+          threadId={readThread.id}
+          phoneNumber={readThread.phone_number}
+          canLink={mayLink}
+          onLink={() => { setLinkThread(readThread); setReadThread(null); }}
+        />
       )}
 
       {linkThread && (

@@ -332,7 +332,7 @@ export function PvDayButton({
       size="icon"
       data-day={day.date.toLocaleDateString()}
       className={cn(
-        "flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 rounded-[10px] font-normal leading-none text-pv-fg shadow-none",
+        "flex aspect-square size-auto w-full min-w-[var(--cell-size)] flex-col gap-1 rounded-[10px] font-normal leading-none text-pv-fg shadow-none",
         MOTION,
         "hover:bg-pv-hover hover:text-pv-fg focus-visible:ring-2 focus-visible:ring-pv-primary/30",
         modifiers.today && !modifiers.selected && "bg-pv-tint font-semibold text-pv-primary",
@@ -424,7 +424,7 @@ export function DateField({
             defaultMonth={defaultMonth}
             disabled={isDisabledDate}
             buttonVariant="brand-ghost"
-            className="bg-transparent [--cell-size:--spacing(10)] sm:[--cell-size:--spacing(9)]"
+            className="bg-transparent [--cell-size:2.5rem] sm:[--cell-size:2.25rem]"
             classNames={{
               today: "rounded-[10px]",
               weekday: "flex-1 text-[0.75rem] font-medium text-pv-muted-fg",

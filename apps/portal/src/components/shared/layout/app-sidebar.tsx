@@ -119,8 +119,6 @@ const settingsTabGroups = [
       { value: 'pricing', icon: TrendingUp, label: 'Pricing Rules' },
       { value: 'fees', icon: Receipt, label: 'Fees & Tax' },
       { value: 'preauth', icon: CreditCard, label: 'Deposit' },
-      { value: 'installments', icon: Banknote, label: 'Installments' },
-      { value: 'payg', icon: Clock, label: 'Pay As You Go' },
       // Weekly/monthly auto-renewing rentals: grace window before a rental with
       // an unpaid week pauses, retries, lead time. Was reachable only by URL
       // (?tab=auto-extend), so operators could not find it.

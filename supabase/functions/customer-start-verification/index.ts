@@ -7,7 +7,8 @@
 // linked to the tenant through `customer_users`, never an id from the body.
 //
 //   start   { tenant_id, document_type: 'drivers_license' | 'id_card' }
-//           → { ok, sessionId, qrUrl, expiresAt }
+//           → { ok, sessionId, qrUrl, expiresAt, didit }
+//           `didit`: the link runs Didit, so the page must not offer its own photo upload.
 //           Inserts the same `identity_verifications` row the operator's
 //           function does (provider 'ai', status 'init', a QR token good for
 //           3 hours), with the document the customer chose. The QR opens the
@@ -24,7 +25,9 @@
 //
 // Same rate limit as the operator's function: 10 starts an hour per customer.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
+import { bookingSiteOrigin, requestOrigin } from '../_shared/booking-site-origin.ts';
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
+import { isConfigured } from '../_shared/verification/didit.ts';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DOCUMENTS = ['drivers_license', 'id_card'] as const;
@@ -111,7 +114,10 @@ Deno.serve(async (req: Request) => {
       return respond({ ok: true });
     }
 
-    const documentType = DOCUMENTS.includes(body?.document_type as (typeof DOCUMENTS)[number]) ? (body.document_type as string) : null;
+    // Didit checks a driving licence, behind the same link; the first check also took an ID card.
+    const didit = isConfigured();
+    const asked = DOCUMENTS.includes(body?.document_type as (typeof DOCUMENTS)[number]) ? (body.document_type as string) : null;
+    const documentType = asked && didit ? 'drivers_license' : asked;
     if (!documentType) return respond({ ok: false, error: 'Choose a driving licence or an ID card.' }, 400);
 
     const { data: tenant } = await admin.from('tenants').select('slug').eq('id', tenantId).maybeSingle();
@@ -139,7 +145,7 @@ Deno.serve(async (req: Request) => {
     const qrToken = `${crypto.randomUUID()}-${Date.now().toString(36)}`;
     const sessionId = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 3 * 60 * 60 * 1000);
-    const base = Deno.env.get('BOOKING_APP_URL') || `https://${tenant.slug}.drive-247.com`;
+    const base = Deno.env.get('BOOKING_APP_URL') || bookingSiteOrigin(requestOrigin(req), tenant.slug);
     const qrUrl = `${base}/verify/${qrToken}?doc=${documentType === 'drivers_license' ? 'licence' : 'id'}`;
 
     const { error: insertError } = await admin.from('identity_verifications').insert({
@@ -164,7 +170,7 @@ Deno.serve(async (req: Request) => {
     }
 
     console.log('customer-start-verification: started', { tenant_id: tenantId, session_id: sessionId, document_type: documentType });
-    return respond({ ok: true, sessionId, qrUrl, expiresAt: expiresAt.toISOString() });
+    return respond({ ok: true, sessionId, qrUrl, expiresAt: expiresAt.toISOString(), didit });
   } catch (error) {
     console.error('customer-start-verification failed:', error instanceof Error ? error.message : error);
     return respond({ ok: false, error: 'Something went wrong. Please try again.' }, 500);
