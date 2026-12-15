@@ -158,6 +158,17 @@ Every problem with its before and after pictures: open `report/index.html`.
 - **You should see:** all three in one chat. Needs Telnyx connected on live northwind (feat-023).
 - [ ] Checked
 
+## Checked by Claude on ray2, 15 Dec 2026 (not ticks: items are ticked from Hamza's own words)
+
+- **Bulk SMS** to two test customers: "Not sent · 0 sent, 2 could not be sent. Not sent to: QA Bulk NoPhone (… no phone number on file); QA Message Check (… Invalid destination number)". A tick tried during the send did nothing (item 20).
+- **Bulk in-app** to the same two: "Message sent · Sent to 2 customers", both chats show it.
+- **Real recorded call** (Hamza, 46 s): recording saved privately, plays in the chat through a signed link (item 18). Transcript failed: staging's OpenAI key is rejected (401 "Incorrect API key provided"). Fixed the chat to say "No transcript: it could not be made for this call." instead of the raw "[Transcription failed]". Recording switched back off afterwards.
+- **Renter badge** (Northwind booking site, test renter Quinn): 2 unread staff texts gave no chat badge; one unread in-app message gave 1, but only after a page reload (item 19). The legacy booking site, where the fix applies, was not checked on screen.
+- **Reply suggestions:** the AI call fails on staging (bad OpenAI key); the box shows the built-in backup replies, with no sign that they are not AI.
+- **Unknown numbers, call card, voicemail label, email reply card:** shown correctly with seeded data (items 16–18).
+- **Email replies** stay off: no Resend receiving domain, webhook or reply secrets on staging or production (checked). Ghulam is sending the Resend setup.
+- All test customers, messages, notifications, the temporary renter login and test recordings were removed.
+
 ## What the evals are weak on
 - Telnyx is imitated. No eval sends a real text, email or call (items 1–6, 9, 10).
 - 04.3–04.6 read the code, not the screen (items 1, 2, 8, 10).
