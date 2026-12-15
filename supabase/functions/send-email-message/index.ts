@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts';
+import { replySetup } from '../_shared/email-reply.ts';
 import { resolveStaffSender, maySendMessages, fromHeader, loadOwnedConversation } from '../_shared/conversation-ownership.ts';
 
 const escapeHtml = (s: string) =>
@@ -59,6 +60,8 @@ Deno.serve(async (req) => {
 
     const fromEmail = 'noreply@drive-247.com';
     const fromName = tenant?.company_name || 'Drive 247';
+    // feat-028: the customer can answer; the reply lands back in this chat (messages-inbound-email).
+    const reply = await replySetup(channelId, fromName, (k) => Deno.env.get(k));
 
     // Send email via Resend
     const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
@@ -75,6 +78,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         from: fromHeader(fromName, fromEmail),
         to: [customer.email],
+        ...(reply.replyTo ? { reply_to: reply.replyTo } : {}),
         /* The composer's subject when it sent one. The fallback is the old
            hardcoded line, so nothing that omits it changes. Trimmed and length
            capped because this goes straight into a mail header. */
@@ -85,7 +89,7 @@ Deno.serve(async (req) => {
         html: `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
           <p style="font-size: 15px; line-height: 1.6; color: #333;">${escapeHtml(content).replace(/\n/g, '<br/>')}</p>
           <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;" />
-          <p style="font-size: 12px; color: #999;">This message was sent from ${escapeHtml(fromName)}. Please do not reply directly to this email.</p>
+          <p style="font-size: 12px; color: #999;">${escapeHtml(reply.footer)}</p>
         </div>`,
         text: content,
       }),

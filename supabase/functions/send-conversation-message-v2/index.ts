@@ -23,6 +23,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { catchUpSmsStatus } from "../_shared/sms-delivery.ts";
+import { replySetup } from "../_shared/email-reply.ts";
 import { maySendMessages, fromHeader } from "../_shared/conversation-ownership.ts";
 import { getTenantTwilioCredentials, sendTenantSMS, normalizePhoneNumber } from "../_shared/twilio-sms-client.ts";
 
@@ -93,6 +94,8 @@ Deno.serve(async (req) => {
       const { data: tenant } = await db.from("tenants").select("company_name").eq("id", tenantId).maybeSingle();
       const fromEmail = "noreply@drive-247.com";
       const fromName = tenant?.company_name || "Drive 247";
+      // feat-028: the customer can answer; the reply lands back in this chat (messages-inbound-email).
+      const reply = await replySetup(conv.id, fromName, (k) => Deno.env.get(k));
       cleanSubject = typeof subject === "string" && subject.trim() ? subject.trim().slice(0, 200) : `Message from ${fromName}`;
 
       const res = await fetch("https://api.resend.com/emails", {
@@ -101,11 +104,12 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           from: fromHeader(fromName, fromEmail),
           to: [sentTo],
+          ...(reply.replyTo ? { reply_to: reply.replyTo } : {}),
           subject: cleanSubject,
           html: `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
             <p style="font-size: 15px; line-height: 1.6; color: #333;">${escapeHtml(content).replace(/\n/g, "<br/>")}</p>
             <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;" />
-            <p style="font-size: 12px; color: #999;">This message was sent from ${escapeHtml(fromName)}. Please do not reply directly to this email.</p>
+            <p style="font-size: 12px; color: #999;">${escapeHtml(reply.footer)}</p>
           </div>`,
           text: content,
         }),

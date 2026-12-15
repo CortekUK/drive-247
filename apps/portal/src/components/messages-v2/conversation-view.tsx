@@ -373,12 +373,15 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
      operator types, sends, or switches to email or call. Tab takes the whole
      suggestion, even half-typed. */
   const chatMode = mode === "in_app" || mode === "sms";
+  const { canEdit } = useManagerPermissions();
+  const mayMessage = canEdit("messages");
   const lastMessage = isLoading ? null : messages[messages.length - 1] ?? null;
   const { replies } = useTraxReplies({
     channelId: channel.id,
     lastMessageId: lastMessage?.id ?? null,
     mode: mode === "sms" ? "sms" : "in_app",
-    enabled: chatMode && !isLoading,
+    // feat-028: no reply suggestions for someone who may not send.
+    enabled: chatMode && !isLoading && mayMessage,
     fallback: {
       messages: messages as SuggestInput["messages"],
       customerFirstName: name.split(" ")[0],
@@ -386,15 +389,13 @@ export function ConversationView({ channel }: { channel: ChatChannel }) {
     },
   });
   const suggestions = useMemo(() => replies.map((r) => r.text), [replies]);
-  const ghostOn = chatMode && !disabled[mode] && !sending && body === "" && suggestions.length > 0;
+  const ghostOn = chatMode && mayMessage && !disabled[mode] && !sending && body === "" && suggestions.length > 0;
   const ghost = useTraxGhost(suggestions, ghostOn);
 
   /* Bulk, in place: the text written here goes to whoever the operator ticks
      in the rail. Text only — files and booking cards stay with the one
      conversation they were attached in. */
   const bulk = useBulkSelect();
-  const { canEdit } = useManagerPermissions();
-  const mayMessage = canEdit("messages");
   const canBulk = !!bulk && chatMode && !disabled[mode] && mayMessage;
   const ghostStyle = replies.find((r) => r.text === ghost.current)?.style;
 

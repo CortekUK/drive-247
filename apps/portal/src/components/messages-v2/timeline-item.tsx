@@ -34,6 +34,7 @@ import { AttachmentList } from "@/components/messages-v2/attachment-list";
 import type { ChatMessage } from "@/hooks/use-chat-messages";
 import type { ChatAttachment } from "@/components/messages-v2/use-chat-attachments";
 import { useV2 } from "@/lib/v2-context";
+import { CallMedia } from "@/components/messages-v2/call-media";
 
 function attachmentsOf(m: ChatMessage): ChatAttachment[] {
   const raw = (m.metadata as { attachments?: unknown } | undefined)?.attachments;
@@ -58,25 +59,28 @@ function CallEvent({ message }: { message: ChatMessage }) {
     duration_seconds?: number;
     recording_url?: string;
     recording_sid?: string;
+    call_sid?: string;
+    type?: string;
   };
-  // v2 only (v1 renders exactly as before). Recordings moved to a private
-  // bucket on 2026-10-19, so the stored public URL no longer plays; until
-  // signed-URL playback lands (Multi Chat §6) say so plainly rather than
-  // offering a player that cannot load.
+  // v2 only (v1 renders exactly as before). The recording, transcript and
+  // summary are under the pill (CallMedia), played through a signed link.
   const v2 = useV2("chrome");
-  const recordingUnavailable = v2 && !!(meta.recording_url || meta.recording_sid);
+  // A voicemail is always the customer calling in; its metadata has no direction.
+  const voicemail = meta.type === "voicemail";
   // The server stores "inbound" / "outbound"; the sample data says "incoming".
-  const incoming = meta.direction === "inbound" || meta.direction === "incoming";
+  const incoming = voicemail || meta.direction === "inbound" || meta.direction === "incoming";
   const missed = meta.outcome === "missed";
   const Icon = missed ? PhoneMissed : incoming ? PhoneIncoming : PhoneOutgoing;
   const duration = callDuration(meta.duration_seconds);
 
-  const label = missed
+  const label = voicemail
+    ? "Voicemail"
+    : missed
     ? incoming ? "Missed call" : "No answer"
     : incoming ? "Incoming call" : "Outgoing call";
 
   return (
-    <div className="my-4 flex justify-center">
+    <div className="my-4 flex flex-col items-center">
       <div
         className={`inline-flex items-center gap-2.5 rounded-full px-3.5 py-1.5 text-[12px] ${
           missed ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"
@@ -85,9 +89,9 @@ function CallEvent({ message }: { message: ChatMessage }) {
         <Icon className="h-3.5 w-3.5 shrink-0" />
         <span className="font-medium">{label}</span>
         {duration && <span className="opacity-70">· {duration}</span>}
-        {recordingUnavailable && <span className="opacity-70">· Recording unavailable</span>}
         <span className="opacity-60">· {format(new Date(message.created_at), "h:mm a")}</span>
       </div>
+      {v2 && <CallMedia meta={meta} />}
     </div>
   );
 }
@@ -121,7 +125,11 @@ function EmailItem({
             Email
           </span>
           <span className="ml-auto text-[11px] text-muted-foreground">
-            {own ? `To ${customerEmail ?? customerName}` : `From ${customerName}`}
+            {own
+              ? `To ${customerEmail ?? customerName}`
+              : (message.metadata as { other_sender?: boolean; email_from?: string } | undefined)?.other_sender
+                ? `From ${(message.metadata as { email_from?: string }).email_from}`
+                : `From ${customerName}`}
           </span>
         </div>
 
