@@ -2,6 +2,8 @@
 
 import { useCallback, useRef, useState } from "react";
 
+import { createBooking as createBookingWith } from "@nw/lib/booking/create-booking";
+import { supabase } from "@nw/integrations/supabase/client";
 import type {
   CreateBookingFailure,
   CreateBookingParams,
@@ -10,10 +12,13 @@ import type {
 } from "@nw/lib/booking/types";
 
 /**
- * feat-024 privacy: the write runs on the booking site's server (app/api/booking/create).
+ * feat-024 privacy: a visitor's write runs on the booking site's server (app/api/booking/create).
  * The browser no longer has direct access to customers, rentals or the ledger.
  */
 async function createBooking(params: CreateBookingParams): Promise<CreateBookingResult> {
+  // The portal's New Rental (feat-025): staff are signed in and write as themselves, under
+  // their own company's row-level security. The portal has no /api/booking route.
+  if (params.staff) return createBookingWith(supabase as never, params);
   const res = await fetch("/api/booking/create", {
     method: "POST",
     headers: { "content-type": "application/json" },

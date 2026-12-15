@@ -1,6 +1,6 @@
 "use client";
 
-import { isEmailBlocked, linkCustomerAccount } from "@/lib/booking-server";
+import { isEmailBlocked, linkCustomerAccount } from "../../../lib/booking-server";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import type { Session, User } from "@supabase/supabase-js";
 import { create } from "zustand";

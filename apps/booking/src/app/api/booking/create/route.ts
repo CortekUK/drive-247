@@ -25,6 +25,9 @@ export async function POST(req: Request) {
   if (!params || typeof params !== "object" || !params.form || !params.quote) {
     return json({ error: "bad request" }, 400);
   }
+  // A visitor is never staff: "staff" lets the caller pick any customer of the company and
+  // reuse any draft, which only the portal's signed-in New Rental may do (it writes as itself).
+  delete (params as { staff?: unknown }).staff;
   // The company is the site's, whatever the page says.
   if (params.tenantId !== tenant.id) return json({ error: "wrong site" }, 403);
 

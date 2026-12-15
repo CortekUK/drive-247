@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react-nw";
 
 import { useStaffBooking } from "@nw/components/booking/staff-booking";
+import { supabase } from "@nw/integrations/supabase/client";
 import { useVehicles } from "@nw/hooks/use-vehicles";
 import { useBookingStore, useHydrateBookingStore } from "@nw/lib/stores/booking-store";
 import { cn } from "@nw/lib/utils";
@@ -179,19 +180,34 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
     released.current = true;
     const draft = readDraft();
     if (!draft) return;
-    // feat-024 privacy: through the booking site's server; a visitor cannot write rentals.
+    const done = () => {
+      writeDraft(null);
+      void queryClient.invalidateQueries();
+    };
+    if (staff) {
+      // The portal's New Rental: staff are signed in and may write their company's rentals.
+      void supabase
+        .from("rentals")
+        .update({ status: "Cancelled", cancellation_reason: "customer_requested" })
+        .eq("id", draft.rentalId)
+        .eq("status", "Pending")
+        .eq("payment_status", "pending")
+        .then(({ error }) => {
+          if (!error) done();
+        });
+      return;
+    }
+    // feat-024 privacy: a visitor cannot write rentals, so the booking site's server does it.
     void fetch("/api/booking/result", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "release", rentalId: draft.rentalId }),
     })
       .then((res) => {
-        if (!res.ok) return;
-        writeDraft(null);
-        void queryClient.invalidateQueries();
+        if (res.ok) done();
       })
       .catch(() => {});
-  }, [step, loaded, paid, queryClient]);
+  }, [step, loaded, paid, queryClient, staff]);
 
   /* ── after the payment ───────────────────────────────────────────────── */
 
