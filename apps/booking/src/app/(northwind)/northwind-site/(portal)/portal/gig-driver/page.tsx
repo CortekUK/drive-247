@@ -221,7 +221,7 @@ function DocumentTile({
 
   // The query string is what forces a re-request: without it the browser serves
   // its own cached failure and `onError` fires again immediately.
-  const src = attempt === 0 ? document.url : `${document.url}?retry=${attempt}`;
+  const src = attempt === 0 ? document.url : `${document.url}&retry=${attempt}`;
 
   const size = formatBytes(document.fileSize);
   const uploaded = formatTimestamp(document.uploadedAt);

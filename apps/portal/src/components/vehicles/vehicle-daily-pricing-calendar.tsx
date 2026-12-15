@@ -19,6 +19,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ChevronLeft, ChevronRight, Loader2, CalendarRange } from 'lucide-react';
 import { useTenant } from '@/contexts/TenantContext';
+import { useManagerPermissions } from '@/hooks/use-manager-permissions';
 import { formatCurrency } from '@/lib/format-utils';
 import { useVehicleDailyPrices } from '@/hooks/use-vehicle-daily-prices';
 
@@ -38,6 +39,7 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
  */
 export function VehicleDailyPricingCalendar({ vehicleId, dailyRent }: Props) {
   const { tenant } = useTenant();
+  const { canEditPrices } = useManagerPermissions();
   const currency = tenant?.currency_code || 'USD';
   const { priceMap, isLoading, setPrices, isSetting, clearPrices, isClearing } = useVehicleDailyPrices(vehicleId);
 
@@ -58,7 +60,7 @@ export function VehicleDailyPricingCalendar({ vehicleId, dailyRent }: Props) {
   // Effective price for a day = manual price if set, else the vehicle's base daily rate.
   const effectivePrice = (dateStr: string) => (priceMap[dateStr] != null ? priceMap[dateStr] : dailyRent);
 
-  const isSelectable = (day: Date) => isSameMonth(day, viewMonth) && !isBefore(startOfDay(day), today);
+  const isSelectable = (day: Date) => canEditPrices && isSameMonth(day, viewMonth) && !isBefore(startOfDay(day), today);
 
   const toggleDay = (day: Date) => {
     if (!isSelectable(day)) return;
@@ -200,7 +202,7 @@ export function VehicleDailyPricingCalendar({ vehicleId, dailyRent }: Props) {
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-indigo-500 inline-block" /> Custom price</span>
               <span>{customCount} custom day{customCount !== 1 ? 's' : ''} set</span>
             </div>
-            <button type="button" onClick={selectAllInMonth} className="text-primary hover:underline">Select all future days</button>
+            {canEditPrices && <button type="button" onClick={selectAllInMonth} className="text-primary hover:underline">Select all future days</button>}
           </div>
 
           {selected.size > 0 && (

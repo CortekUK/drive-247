@@ -44,10 +44,9 @@ export const useVehicleBookedDates = (vehicleId: string | undefined, excludeRent
       // overlap). We render them as booked from start_date forward; the loops
       // below cap the rendered range at +365 days for calendar performance.
       const { data, error } = await (supabase as any)
-        .from("rentals")
+        .rpc("public_vehicle_rentals", { p_tenant_id: tenant.id })
         .select("id, rental_number, start_date, end_date, status")
         .eq("vehicle_id", vehicleId)
-        .eq("tenant_id", tenant.id)
         .in("status", ["Pending", "Active", "Upcoming", "Confirmed", "Started"]);
 
       if (error) throw error;

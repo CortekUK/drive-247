@@ -15,6 +15,7 @@
  * mounted, so it puts them inline instead.
  */
 
+import { fetchVerification } from "@/lib/booking-server";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { supabase } from "@nw/integrations/supabase/client";
@@ -218,15 +219,9 @@ export function useInviteRegistration({
   const check = useCallback(async () => {
     if (!polling || !session || !tenant) return;
     try {
-      // Scoped to this tenant as well as the session (V2_PLAN §5).
-      const { data, error } = await supabase
-        .from("identity_verifications")
-        .select("status, review_status, review_result")
-        .eq("session_id", session.sessionId)
-        .eq("tenant_id", tenant.tenantId)
-        .single();
-      if (error || !data) return;
-      const row = data as { status: string; review_result: string | null };
+      // The booking server scopes this to the site's company as well as the session.
+      const row = await fetchVerification(session.sessionId);
+      if (!row) return;
       if (row.status === "completed") {
         setPolling(false);
         setVerifiedSessionId(session.sessionId);

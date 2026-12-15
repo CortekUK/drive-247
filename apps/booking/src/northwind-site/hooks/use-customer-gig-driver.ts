@@ -341,7 +341,7 @@ export function useCustomerGigDriver(): UseCustomerGigDriverResult {
           fileName: row.file_name,
           fileSize: row.file_size,
           uploadedAt: row.created_at,
-          url: supabase.storage.from(BUCKET).getPublicUrl(row.image_url).data.publicUrl,
+          url: '',
         });
       }
 
@@ -372,8 +372,18 @@ export function useCustomerGigDriver(): UseCustomerGigDriverResult {
           fileName: displayNameFromObject(file.name),
           fileSize: file.metadata?.size ?? null,
           uploadedAt: file.created_at,
-          url: supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl,
+          url: '',
         });
+      }
+
+      // The bucket is private (feat-024): an hour's signed link per file, renewed on every load.
+      const paths = Array.from(merged.keys());
+      const signed = paths.length
+        ? (await supabase.storage.from(BUCKET).createSignedUrls(paths, 3600)).data ?? []
+        : [];
+      for (const s of signed) {
+        const doc = s.path ? merged.get(s.path) : undefined;
+        if (doc && s.signedUrl) merged.set(doc.path, { ...doc, url: s.signedUrl });
       }
 
       const documents = Array.from(merged.values()).sort((a, b) => {

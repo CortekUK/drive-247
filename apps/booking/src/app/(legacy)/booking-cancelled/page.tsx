@@ -7,8 +7,17 @@ import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import { XCircle, ArrowLeft, MessageCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
+
+// feat-024 privacy: the booking site's server reads rentals for this page.
+async function bookingResult(action: string, payload: Record<string, unknown>): Promise<any> {
+  const res = await fetch("/api/booking/result", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  return res.ok ? res.json() : null;
+}
 
 const BookingCancelledContent = () => {
   const { tenant } = useTenant();
@@ -20,41 +29,10 @@ const BookingCancelledContent = () => {
     const cleanupFailedRental = async () => {
       if (rentalId) {
         try {
-          // Step 1: Get the vehicle_id from the rental before deleting
-          let fetchQuery = supabase
-            .from("rentals")
-            .select("vehicle_id")
-            .eq("id", rentalId);
-
-          if (tenant?.id) {
-            fetchQuery = fetchQuery.eq("tenant_id", tenant.id);
-          }
-
-          const { data: rental, error: fetchError } = await fetchQuery.single();
-
-          if (rental && !fetchError) {
-            console.log('Cleaning up cancelled booking...');
-
-            // Step 2: Delete the rental record (payment failed)
-            let deleteQuery = supabase
-              .from("rentals")
-              .delete()
-              .eq("id", rentalId);
-
-            if (tenant?.id) {
-              deleteQuery = deleteQuery.eq("tenant_id", tenant.id);
-            }
-
-            const { error: deleteError } = await deleteQuery;
-
-            if (deleteError) {
-              console.error("Failed to delete rental:", deleteError);
-            } else {
-              console.log('Rental deleted');
-            }
-
-            // Step 3: the car's status is left alone. Setting it Available here freed a car another rental still had.
-          }
+          // The server removes the rental only if it is this company's, still Pending and unpaid,
+          // and less than a day old (feat-024 privacy). The car's status is left alone.
+          const r = await bookingResult("cancel", { rentalId });
+          if (r?.deleted) console.log('Rental deleted');
         } catch (error) {
           console.error("Error cleaning up failed rental:", error);
         }

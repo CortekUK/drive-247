@@ -60,9 +60,8 @@ export function useFleetList() {
 
         const today = new Date().toISOString().slice(0, 10);
         const { data: liveRentals } = await supabase
-          .from("rentals")
+          .rpc("public_vehicle_rentals", { p_tenant_id: tenant.id })
           .select("vehicle_id")
-          .eq("tenant_id", tenant.id)
           .in("status", ["Active", "Pending", "Confirmed"])
           .lte("start_date", today)
           .gte("end_date", today);

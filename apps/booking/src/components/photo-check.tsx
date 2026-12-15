@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { supabase } from '@/integrations/supabase/client';
+import { saveVerificationStep } from "@/lib/booking-server";
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import {
@@ -74,19 +75,8 @@ export function PhotoCheck() {
     if (!sessionData?.sessionId) return;
 
     try {
-      const updateData: any = {
-        verification_step: newStep,
-        updated_at: new Date().toISOString()
-      };
-
-      if (uploadProgress) {
-        updateData.upload_progress = uploadProgress;
-      }
-
-      await supabase
-        .from('identity_verifications')
-        .update(updateData)
-        .eq('session_id', sessionData.sessionId);
+      // feat-024: through the server; the browser no longer writes this table.
+      await saveVerificationStep(sessionData.sessionId, newStep, uploadProgress);
     } catch (err) {
       console.error('Failed to sync step:', err);
     }
@@ -153,13 +143,7 @@ export function PhotoCheck() {
 
       // Mark QR as scanned in database immediately
       try {
-        await supabase
-          .from('identity_verifications')
-          .update({
-            verification_step: 'qr_scanned',
-            updated_at: new Date().toISOString()
-          })
-          .eq('session_id', data.sessionId);
+        await saveVerificationStep(data.sessionId, 'qr_scanned');
       } catch (syncErr) {
         console.error('Failed to sync QR scan:', syncErr);
       }

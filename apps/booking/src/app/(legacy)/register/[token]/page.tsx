@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { fetchVerification } from "@/lib/booking-server";
 import { useParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -164,12 +165,8 @@ export default function RegisterPage() {
   const checkVerificationStatus = useCallback(async () => {
     if (!isPolling || !aiSessionData) return;
     try {
-      const { data, error } = await supabase
-        .from('identity_verifications')
-        .select('status, review_status, review_result')
-        .eq('session_id', aiSessionData.sessionId)
-        .single();
-      if (error) return;
+      const data = await fetchVerification(aiSessionData.sessionId);
+      if (!data) return;
       if (data.status === 'completed') {
         setIsPolling(false);
         setVerificationSessionId(aiSessionData.sessionId);

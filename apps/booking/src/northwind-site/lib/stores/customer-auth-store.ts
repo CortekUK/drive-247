@@ -1,5 +1,6 @@
 "use client";
 
+import { isEmailBlocked, linkCustomerAccount } from "../../../lib/booking-server";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import type { Session, User } from "@supabase/supabase-js";
 import { create } from "zustand";
@@ -193,6 +194,8 @@ export type AuthFailureKind =
   | "account-blocked"
   /** Sign-up: a usable account for this site already exists. */
   | "email-taken"
+  /** Sign-up: this site already knows the email. A code was sent; finish with `confirmSignUp`. */
+  | "code-required"
   | "weak-password"
   /** Password reset: the six-digit code was wrong or has expired. */
   | "invalid-code"
@@ -317,67 +320,14 @@ async function fetchMembership(
   };
 }
 
-/**
- * Blocked across operators. An entry that has been whitelisted does not count —
- * that flag is how an operator reverses a block.
- */
-async function isGloballyBlacklisted(email: string): Promise<boolean> {
-  const address = email.trim().toLowerCase();
-  if (address === "") return false;
-
-  const { data, error } = await supabase
-    .from("global_blacklist")
-    .select("id, is_whitelisted")
-    .eq("email", address)
-    .maybeSingle();
-
-  if (error) {
-    console.error("[customer-auth] global_blacklist check failed", error.message);
-    // Fail OPEN. This is a courtesy message, and RLS is what actually stops a
-    // blocked customer doing anything — locking everybody out because one
-    // advisory query failed would be the worse bug.
-    return false;
-  }
-
-  return data !== null && !data.is_whitelisted;
-}
-
-/** Blocked by THIS operator, by email. */
-async function isIdentityBlocked(
-  tenantId: string,
-  email: string,
-): Promise<boolean> {
-  const address = email.trim().toLowerCase();
-  if (address === "") return false;
-
-  const { data, error } = await supabase
-    .from("blocked_identities")
-    .select("id")
-    .eq("tenant_id", tenantId)
-    .eq("identity_number", address)
-    .eq("is_active", true)
-    .in("identity_type", ["license", "id_card", "passport", "email"])
-    .maybeSingle();
-
-  if (error) {
-    console.error("[customer-auth] blocked_identities check failed", error.message);
-    return false;
-  }
-
-  return data !== null;
-}
-
 const BLOCKED_MESSAGE =
   "This account has been blocked. Please contact support if you think that is a mistake.";
 
 /**
- * Both block checks in one call. Returns the customer-facing reason, or null.
- *
- * Run in parallel: they hit different tables and a sign-in already costs three
- * serial round-trips.
+ * Is this person blocked here? Returns the customer-facing reason, or null. The company and
+ * platform blocklists are read by the booking site's server (feat-024 privacy).
  */
 async function findBlockReason(
-  tenantId: string,
   email: string,
   profile: CustomerProfile,
 ): Promise<string | null> {
@@ -388,12 +338,7 @@ async function findBlockReason(
     return BLOCKED_MESSAGE;
   }
 
-  const [globally, locally] = await Promise.all([
-    isGloballyBlacklisted(email),
-    isIdentityBlocked(tenantId, email),
-  ]);
-
-  return globally || locally ? BLOCKED_MESSAGE : null;
+  return (await isEmailBlocked(email)) ? BLOCKED_MESSAGE : null;
 }
 
 /**
@@ -448,6 +393,10 @@ interface CustomerAuthState {
   setTenant: (tenant: TenantIdentity | null) => void;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signUp: (input: SignUpInput) => Promise<AuthResult>;
+  /** Email (another) sign-up code, after `signUp` answered `code-required`. */
+  sendSignUpCode: (email: string) => Promise<AuthResult>;
+  /** Finish a `code-required` sign-up: check the code, join their record, set the password. */
+  confirmSignUp: (email: string, code: string, password: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
   /** Step 1 of a password reset: email a six-digit code. */
   resetPassword: (email: string) => Promise<AuthResult>;
@@ -699,7 +648,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
           guest, or was added by staff, and is now claiming the account. Their
           `customers` row exists; only the link is missing.
         */
-        membership = await linkExistingCustomer(data.user.id, tenant.id, address);
+        membership = await linkExistingCustomer(data.user.id, tenant.id, data.session.access_token);
       }
 
       if (!membership) {
@@ -713,9 +662,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
         );
       }
 
-      const blockReason = await findBlockReason(
-        tenant.id,
-        address,
+      const blockReason = await findBlockReason(address,
         membership.customer,
       );
 
@@ -750,11 +697,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
       // Refuse before creating anything. v1 does the same, and the ordering
       // matters: an auth user created for a blocked address is an orphan that
       // has to be reclaimed later.
-      const [globally, locally] = await Promise.all([
-        isGloballyBlacklisted(address),
-        isIdentityBlocked(tenant.id, address),
-      ]);
-      if (globally || locally) {
+      if (await isEmailBlocked(address)) {
         return fail("account-blocked", BLOCKED_MESSAGE);
       }
 
@@ -799,6 +742,13 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
         return fail("unexpected", UNEXPECTED_MESSAGE);
       }
 
+      // This company already holds a customer with this email (a guest booking, an
+      // invite, one staff added). Their record opens only with a code from the inbox.
+      if ((data as { code_required?: unknown } | null)?.code_required === true) {
+        const sent = await get().sendSignUpCode(address);
+        return sent.ok ? fail("code-required", "Enter the code we sent you.") : sent;
+      }
+
       // A 2xx with no `success` is not a shape this function produces; treating
       // it as a win would leave the customer on a portal with no account.
       if (
@@ -826,6 +776,88 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
         );
       }
 
+      return { ok: true };
+    },
+
+    sendSignUpCode: async (email) => {
+      // Supabase's own single-use code. `?otp=1` asks custom-auth-email for six
+      // digits instead of a link, as `resetPassword` does.
+      const { error } = await supabase.auth.signInWithOtp({
+        email: email.trim().toLowerCase(),
+        options: {
+          shouldCreateUser: false,
+          emailRedirectTo: `${otpRedirectOrigin(get().tenant?.slug)}/?otp=1`,
+        },
+      });
+      if (!error) return { ok: true };
+      // Asked again within a minute: the code already in the inbox still works.
+      if (error.code === "over_email_send_rate_limit" && /\d+ seconds?/.test(error.message)) return { ok: true };
+      console.error("[customer-auth] sign-up code not sent", error.message);
+      return fail(
+        "network",
+        error.status === 429
+          ? "Too many codes were requested. Please wait a few minutes and try again."
+          : "We could not send the code. Please try again in a moment.",
+      );
+    },
+
+    confirmSignUp: async (email, code, password) => {
+      const { tenant } = get();
+      if (!tenant) return fail("no-tenant", NO_TENANT_MESSAGE);
+
+      // The code signs them in, and that session proves the email is theirs: only
+      // such a session may be joined to an existing customer (the server checks).
+      const { data, error } = await supabase.auth.verifyOtp({
+        type: "email",
+        email: email.trim().toLowerCase(),
+        token: code.trim(),
+      });
+      if (error || !data.session || !data.user) {
+        return fail("invalid-code", "That code is not right, or it has expired. Check it, or send another.");
+      }
+
+      const leave = async (result: AuthResult): Promise<AuthResult> => {
+        await supabase.auth.signOut({ scope: "local" });
+        membershipToken += 1;
+        set({ ...SIGNED_OUT, membershipResolved: true });
+        return result;
+      };
+
+      // Before the join, so nobody ends up with an account they cannot sign in to.
+      const { error: passwordError } = await supabase.auth.updateUser({ password });
+      if (passwordError && passwordError.code !== "same_password") {
+        console.error("[customer-auth] sign-up password not set", passwordError.message);
+        return leave(
+          passwordError.code === "weak_password"
+            ? fail("weak-password", passwordError.message)
+            : fail("unexpected", UNEXPECTED_MESSAGE),
+        );
+      }
+
+      const membership =
+        (await fetchMembership(data.user.id, tenant.id)) ??
+        (await linkExistingCustomer(data.user.id, tenant.id, data.session.access_token));
+      if (!membership) {
+        return leave(
+          fail("unexpected", `We could not open your account. Please contact ${tenant.name}.`),
+        );
+      }
+
+      const blockReason = await findBlockReason(email.trim().toLowerCase(), membership.customer);
+      if (blockReason) {
+        await clearBookingDraft();
+        return leave(fail("account-blocked", blockReason));
+      }
+
+      membershipToken += 1;
+      const { data: now } = await supabase.auth.getSession();
+      set({
+        user: data.user,
+        session: now.session ?? data.session,
+        membership,
+        sessionResolved: true,
+        membershipResolved: true,
+      });
       return { ok: true };
     },
 
@@ -897,7 +929,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
         return fail("unexpected", UNEXPECTED_MESSAGE);
       }
 
-      const blockReason = await findBlockReason(tenant.id, (user.email ?? "").toLowerCase(), membership.customer);
+      const blockReason = await findBlockReason((user.email ?? "").toLowerCase(), membership.customer);
       if (blockReason) {
         await supabase.auth.signOut();
         await clearBookingDraft();
@@ -1019,41 +1051,10 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
 async function linkExistingCustomer(
   authUserId: string,
   tenantId: string,
-  email: string,
+  accessToken: string,
 ): Promise<CustomerMembership | null> {
-  const { data: existing, error: lookupError } = await supabase
-    .from("customers")
-    .select("id")
-    .eq("tenant_id", tenantId)
-    .eq("email", email)
-    .maybeSingle();
-
-  if (lookupError) {
-    console.error("[customer-auth] Customer lookup failed", lookupError.message);
-    return null;
-  }
-
-  if (!existing) return null;
-
-  const { error: linkError } = await supabase.from("customer_users").insert({
-    auth_user_id: authUserId,
-    customer_id: existing.id,
-    tenant_id: tenantId,
-  });
-
-  if (linkError) {
-    // 23505 is `customer_users_auth_user_tenant_unique`: a concurrent sign-in
-    // (a second tab) created the link first. That is the outcome we wanted, so
-    // read it back rather than failing.
-    if (linkError.code !== "23505") {
-      console.error("[customer-auth] Auto-link failed", {
-        message: linkError.message,
-        code: linkError.code,
-        details: linkError.details,
-      });
-      return null;
-    }
-  }
+  // The server matches on the PROVED email in the session, at this site's company only.
+  if (!(await linkCustomerAccount(accessToken))) return null;
 
   return fetchMembership(authUserId, tenantId);
 }

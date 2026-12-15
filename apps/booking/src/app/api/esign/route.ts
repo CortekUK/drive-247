@@ -30,7 +30,7 @@ function getBoldSignApiKey(mode: 'test' | 'live'): string {
 
 // Supabase
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
 /**
  * Sanitize text for pdf-lib's StandardFonts (WinAnsi/CP1252 only).
@@ -516,6 +516,7 @@ export async function POST(request: NextRequest) {
                 .from('identity_verifications')
                 .select('date_of_birth, document_number, document_expiry_date, document_type, address')
                 .eq('customer_id', customerId)
+                .eq('review_result', 'GREEN') // R15: never print what a failed check read
                 .order('created_at', { ascending: false })
                 .limit(1)
                 .maybeSingle();

@@ -831,6 +831,7 @@ Deno.serve(async (req) => {
         .from('identity_verifications')
         .select('date_of_birth, document_number, document_expiry_date, document_type, address')
         .eq('customer_id', custId)
+        .eq('review_result', 'GREEN') // R15: never print what a failed check read
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();

@@ -55,7 +55,7 @@ import { cn } from "@/lib/utils";
 import { useGigDriverImages, useDeleteGigDriverImage } from "@/hooks/use-gig-driver-images";
 import GigDriverUploadDialog from "@/components/customers/gig-driver-upload-dialog";
 import { BlurredImage } from "@/components/ui/blurred-image";
-import { SignedDocumentImage } from "@/components/shared/signed-document-image"; // QA I4.13: signed link (bucket going private)
+import { SignedDocumentImage, useDocumentSrc } from "@/components/shared/signed-document-image"; // QA I4.13: signed link (bucket going private)
 import { openDocument, signedDocumentUrl } from "@/lib/document-url"; // QA I4.13: signed link (bucket going private)
 import {
   AlertDialog,
@@ -75,6 +75,12 @@ import { useToast } from "@/hooks/use-toast";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useV2 } from "@/lib/v2-context";
 import { CustomerDetailV2 } from "@/components/customers-v2/customer-detail/customer-detail-v2";
+
+/** Gig proofs sit in a private bucket: the thumbnail waits for its signed link. */
+function SignedBlurredImage({ src, ...rest }: React.ComponentProps<typeof BlurredImage>) {
+  const shown = useDocumentSrc(src);
+  return shown ? <BlurredImage src={shown} {...rest} /> : null;
+}
 
 interface Customer {
   id: string;
@@ -1621,7 +1627,7 @@ const CustomerDetail = () => {
                       return (
                         <div key={image.id} className="relative group rounded-lg overflow-hidden border">
                           <div className="aspect-square bg-muted overflow-hidden">
-                            <BlurredImage
+                            <SignedBlurredImage
                               src={urlData.publicUrl}
                               alt={image.file_name}
                               label="View"
@@ -1632,7 +1638,7 @@ const CustomerDetail = () => {
                               size="sm"
                               variant="secondary"
                               className="h-7 w-7 p-0"
-                              onClick={(e) => { e.stopPropagation(); window.open(urlData.publicUrl, '_blank'); }}
+                              onClick={(e) => { e.stopPropagation(); void openDocument(urlData.publicUrl); }}
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                             </Button>

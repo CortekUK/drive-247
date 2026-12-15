@@ -7,7 +7,6 @@ import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import { CheckCircle, Mail, Phone, Calendar, Car, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { supabase, supabaseUntyped } from "@/integrations/supabase/client";
 import { useBookingStore } from "@/stores/booking-store";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -16,6 +15,16 @@ import { vehiclePublicColumnsNested, vehicleDisplayName, displayRegistration } f
 import { useTenant } from "@/contexts/TenantContext";
 import { trackBookingProgress } from "@/lib/abandoned-booking-tracker";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
+
+// feat-024 privacy: the booking site's server reads rentals for this page.
+async function bookingResult(action: string, payload: Record<string, unknown>): Promise<any> {
+  const res = await fetch("/api/booking/result", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  return res.ok ? res.json() : null;
+}
 
 const BookingEnquirySubmittedContent = () => {
   const { settings } = useSiteSettings();
@@ -64,15 +73,8 @@ const BookingEnquirySubmittedContent = () => {
 
       try {
         // Fetch rental details with customer and vehicle info
-        const { data: rental, error: fetchError } = await supabaseUntyped
-          .from("rentals")
-          .select(`
-            *,
-            customer:customers(*),
-            ${vehiclePublicColumnsNested(tenant, 'vehicle:vehicles')}
-          `)
-          .eq("id", rentalId)
-          .maybeSingle(); // Use maybeSingle to avoid error if not found
+        const rental = (await bookingResult("details", { rentalId }))?.rental ?? null;
+        const fetchError = null;
 
         if (fetchError) {
           console.error("Failed to fetch rental details:", fetchError);

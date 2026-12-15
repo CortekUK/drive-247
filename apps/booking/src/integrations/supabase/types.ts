@@ -24526,6 +24526,33 @@ export type Database = {
         Args: { p_email: string; p_password: string }
         Returns: boolean
       }
+      customer_set_extension_request: {
+        Args: { p_new_end_date: string | null; p_rental_id: string }
+        Returns: boolean
+      }
+      public_extras_in_use: {
+        Args: { p_tenant_id: string }
+        Returns: {
+          end_date: string
+          extra_id: string
+          quantity: number
+          start_date: string
+          status: string
+        }[]
+      }
+      public_vehicle_rentals: {
+        Args: { p_tenant_id: string }
+        Returns: {
+          end_date: string
+          id: string
+          pickup_time: string
+          rental_number: string
+          return_time: string
+          start_date: string
+          status: string
+          vehicle_id: string
+        }[]
+      }
       verify_password: {
         Args: { provided_password: string; stored_hash: string }
         Returns: boolean

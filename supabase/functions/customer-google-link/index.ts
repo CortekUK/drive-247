@@ -12,8 +12,9 @@
 //      ON, and `auth.getUser(token)` is what actually identifies them: the
 //      gateway also admits the anon key, which is a JWT but no user). Never a
 //      user id or email from the body;
-//   2. their email must be confirmed (Google confirms it), because an existing
-//      customer record is claimed by matching it;
+//   2. their email must be PROVED (Google, Apple, or a code from the inbox), because an
+//      existing customer record is claimed by matching it. A password sign-in is not
+//      enough: signing up confirms an address without emailing it (feat-024 privacy);
 //   3. the tenant must exist and be on V2 (`portal_experience = 'v2'`, or a
 //      canary slug: the `isLeanTenant` rule every v2 gate uses). Google sign-in
 //      is a V2 feature; a v1 tenant's customers keep email and password. The
@@ -33,6 +34,7 @@
 // 403 { ok:false, code:'blocked'|'unverified'|'taken'|'not_v2', error } · 500.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
+import { sessionProvesEmail } from '../_shared/email-proof.ts';
 import { isLeanTenant, readTenantOnV2ById } from '../_shared/lean-tenants.ts';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -122,6 +124,11 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (linkReadError) throw linkReadError;
     if (link) return respond({ ok: true, customer_id: link.customer_id, created: false });
+
+    // Not a customer here yet, so the join below rests on the email alone.
+    if (!sessionProvesEmail(token)) {
+      return respond({ ok: false, code: 'unverified', error: 'Create an account on this site to continue. We will email you a code if we already know your address.' }, 403);
+    }
 
     // 5b. An existing customer of this operator with this email.
     const { data: candidates, error: lookupError } = await admin

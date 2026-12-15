@@ -1,0 +1,6 @@
+begin;
+drop policy if exists "Price editors write vehicle daily prices" on public.vehicle_daily_prices;
+create policy "vehicle_daily_prices_manage" on public.vehicle_daily_prices for all
+  using (exists (select 1 from vehicles v where v.id = vehicle_daily_prices.vehicle_id and (v.tenant_id = get_user_tenant_id() or is_super_admin())))
+  with check (exists (select 1 from vehicles v where v.id = vehicle_daily_prices.vehicle_id and (v.tenant_id = get_user_tenant_id() or is_super_admin())));
+commit;

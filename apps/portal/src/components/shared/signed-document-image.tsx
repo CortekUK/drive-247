@@ -9,7 +9,7 @@
  * is rendered for a customer-documents file until its link is ready.
  */
 import type { ImgHTMLAttributes } from "react";
-import { toDocumentPath, useSignedDocumentUrl } from "@/lib/document-url";
+import { toPrivateFile, useSignedDocumentUrl } from "@/lib/document-url";
 
 type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
   src: string | null | undefined;
@@ -18,7 +18,7 @@ type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
 export function useDocumentSrc(src: string | null | undefined): string | null {
   const signed = useSignedDocumentUrl(src);
   if (!src) return null;
-  return toDocumentPath(src) ? signed : src;
+  return toPrivateFile(src) ? signed : src;
 }
 
 export function SignedDocumentImage({ src, alt, ...rest }: Props) {

@@ -68,7 +68,7 @@ export const useRentalExtras = (vehicleId?: string | null) => {
 
       if (quantityExtras.length > 0) {
         const { data: selections } = await supabase
-          .from('rental_extras_selections')
+          .rpc('public_extras_in_use', { p_tenant_id: tenant!.id })
           .select('extra_id, quantity')
           .in('extra_id', quantityExtras.map((e: any) => e.id));
 

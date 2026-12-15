@@ -22,6 +22,7 @@
  */
 
 import Link from 'next/link';
+import { useSignedPhoto } from '@nw/lib/document-url';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
@@ -686,6 +687,7 @@ const ROW_CONTROL =
   'hover:bg-pv-primary/10 hover:text-pv-primary focus-visible:ring-2 focus-visible:ring-pv-ring/50 motion-reduce:transition-none';
 
 function Avatar({ initials, photo, size = 'md' }: { initials: string | null; photo?: string | null; size?: 'md' | 'lg' }) {
+  const shown = useSignedPhoto(photo);
   return (
     <span
       className={cn(
@@ -693,9 +695,9 @@ function Avatar({ initials, photo, size = 'md' }: { initials: string | null; pho
         size === 'lg' ? 'size-9 font-semibold ring-2 ring-pv-border/50' : 'size-8 font-medium',
       )}
     >
-      {photo ? (
+      {shown ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={photo} alt="" className="size-full object-cover" />
+        <img src={shown} alt="" className="size-full object-cover" />
       ) : (
         initials ?? '·'
       )}

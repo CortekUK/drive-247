@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
+import { useManagerPermissions } from '@/hooks/use-manager-permissions';
 import { toast } from '@/hooks/use-toast';
 import { useV2 } from '@/lib/v2-context';
 
@@ -85,6 +86,7 @@ export const useRentalExtras = () => {
   const queryClient = useQueryClient();
   // v2 (northwind): a failed vehicle-price write is reported, not logged away.
   const strictVehiclePricing = useV2('chrome');
+  const { isOps } = useManagerPermissions();
 
   const {
     data: extras,
@@ -176,6 +178,9 @@ export const useRentalExtras = () => {
   const createExtraMutation = useMutation({
     mutationFn: async (input: CreateRentalExtraInput): Promise<RentalExtra> => {
       if (!tenant?.id) throw new Error('No tenant ID available');
+      if (isOps && input.pricing_type === 'per_vehicle') {
+        throw new Error("Only an admin can set an extra's price on a car. Nothing was saved.");
+      }
 
       const { data, error } = await supabase
         .from('rental_extras')
@@ -244,7 +249,20 @@ export const useRentalExtras = () => {
 
   const updateExtraMutation = useMutation({
     mutationFn: async (input: UpdateRentalExtraInput): Promise<RentalExtra> => {
-      const { id, vehicle_pricing, ...updates } = input;
+      const { id, vehicle_pricing: wantedPricing, ...updates } = input;
+      let vehicle_pricing = wantedPricing;
+
+      // Ops can't set prices on a car and the database refuses them. Unchanged prices are
+      // left alone, so they can still edit the rest of the extra.
+      if (isOps && wantedPricing) {
+        const key = (rows: { vehicle_id: string; price: number }[]) =>
+          rows.map((r) => `${r.vehicle_id}:${Number(r.price)}`).sort().join();
+        const saved = extras?.find((e) => e.id === id)?.vehicle_pricing ?? [];
+        if (updates.pricing_type === 'per_vehicle' && key(wantedPricing) !== key(saved)) {
+          throw new Error("Only an admin can change an extra's price on a car. Nothing was saved.");
+        }
+        vehicle_pricing = undefined;
+      }
 
       const { data, error } = await supabase
         .from('rental_extras')

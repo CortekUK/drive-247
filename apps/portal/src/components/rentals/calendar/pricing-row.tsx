@@ -23,6 +23,8 @@ interface Props {
   /** Manual price for a date for THIS vehicle (undefined if none). */
   getManual: (date: string) => number | undefined;
   onCellClick: (vehicleId: string, date: string) => void;
+  /** Prices can be seen but not changed. */
+  readOnly?: boolean;
   /** Row metrics for the current density. Defaults to comfortable. */
   metrics?: DensityMetrics;
 }
@@ -35,6 +37,7 @@ export function PricingRow({
   index,
   getManual,
   onCellClick,
+  readOnly = false,
   metrics = DENSITY_METRICS.comfortable,
 }: Props) {
   const { minRow, rowPadding, thumb } = metrics;
@@ -78,16 +81,16 @@ export function PricingRow({
             <button
               type="button"
               key={d.dateStr}
-              disabled={disabled}
+              disabled={disabled || readOnly}
               onClick={() => onCellClick(vehicle.id, d.dateStr)}
               className={cn(
                 "relative flex-1 min-w-[40px] border-r last:border-r-0 flex flex-col items-center justify-center gap-0.5 transition-colors",
-                disabled ? "opacity-40 cursor-not-allowed" : "cursor-pointer hover:bg-primary/5",
+                disabled ? "opacity-40 cursor-not-allowed" : readOnly ? "cursor-default" : "cursor-pointer hover:bg-primary/5",
                 d.isWeekend && !hasManual && "bg-muted/30",
                 d.isToday && "bg-primary/5",
                 hasManual && "bg-indigo-50 dark:bg-indigo-950/30",
               )}
-              title={disabled ? undefined : hasManual ? "Custom price — click to edit" : "Click to set a custom price"}
+              title={disabled || readOnly ? undefined : hasManual ? "Custom price — click to edit" : "Click to set a custom price"}
             >
               <span
                 className={cn(

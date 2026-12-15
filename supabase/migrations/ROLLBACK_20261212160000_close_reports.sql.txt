@@ -1,0 +1,18 @@
+-- Puts the open access back. Only if a staff report breaks.
+begin;
+do $$
+declare v text;
+begin
+  foreach v in array array[
+    'v_customer_credit','v_rental_credit','v_payment_remaining','v_global_blacklist_details',
+    'view_owner_revenue','view_payments_export','view_rentals_export','view_fines_export',
+    'view_pl_by_vehicle','view_pl_consolidated','vehicle_pnl_rollup','view_aging_receivables',
+    'view_customer_statements'
+  ] loop
+    if to_regclass('public.' || v) is not null then
+      execute format('alter view public.%I reset (security_invoker)', v);
+      execute format('grant all on public.%I to anon', v);
+    end if;
+  end loop;
+end $$;
+commit;

@@ -697,11 +697,11 @@ export default function BookingDetailPage() {
   const cancelExtension = useMutation({
     mutationFn: async () => {
       if (!rental?.id) throw new Error('Missing rental');
-      const { error } = await supabase
-        .from('rentals')
-        .update({ is_extended: false, previous_end_date: null })
-        .eq('id', rental.id);
-      if (error) throw error;
+      const { data: saved, error } = await supabase.rpc('customer_set_extension_request', {
+        p_rental_id: rental.id,
+        p_new_end_date: null,
+      });
+      if (error || !saved) throw error ?? new Error('Not changed');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customer-rental-detail', id] });

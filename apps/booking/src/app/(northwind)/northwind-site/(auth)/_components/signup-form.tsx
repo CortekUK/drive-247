@@ -17,6 +17,7 @@ import {
   useFieldIds,
 } from "./auth-fields";
 import { useNextPath, withNext } from "./next-path";
+import { SignupCodeForm } from "./signup-code-form";
 import {
   PASSWORD_RULE_TEXT,
   isClean,
@@ -71,6 +72,7 @@ export function SignupForm() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<AuthFailure | null>(null);
   const [pending, setPending] = useState(false);
+  const [needsCode, setNeedsCode] = useState(false);
 
   const company = tenant?.company_name ?? tenant?.app_name ?? null;
 
@@ -97,6 +99,13 @@ export function SignupForm() {
 
     const result = await signUp({ name, email, password, phone });
 
+    // This company already knows the email: prove it with a code first.
+    if (!result.ok && result.failure.kind === "code-required") {
+      setPending(false);
+      setNeedsCode(true);
+      return;
+    }
+
     if (!result.ok) {
       setFailure(result.failure);
       setPending(false);
@@ -109,6 +118,18 @@ export function SignupForm() {
     // pressed a second time and create a second account.
     router.replace(next);
   };
+
+  if (needsCode) {
+    return (
+      <SignupCodeForm
+        email={email}
+        password={password}
+        company={company}
+        onDone={() => router.replace(next)}
+        onBack={() => setNeedsCode(false)}
+      />
+    );
+  }
 
   return (
     <AuthCard

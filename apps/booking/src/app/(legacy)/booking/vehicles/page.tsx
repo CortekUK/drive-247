@@ -149,9 +149,8 @@ const BookingVehiclesContent = () => {
       const bufferMinutes = tenant?.buffer_time_minutes || 0;
       if (bufferMinutes > 0 && filteredData.length > 0 && tenant?.id && pickupDate) {
         const { data: rentalsData } = await supabase
-          .from("rentals")
+          .rpc("public_vehicle_rentals", { p_tenant_id: tenant.id })
           .select("id, vehicle_id, start_date, end_date, pickup_time, return_time")
-          .eq("tenant_id", tenant.id)
           .eq("status", "Completed")
           .not("vehicle_id", "is", null);
 
@@ -185,9 +184,8 @@ const BookingVehiclesContent = () => {
         // Active-but-overdue rental (stale/past end_date = car still out) also
         // blocks the vehicle — same rule the homepage widget uses.
         const { data: openRentals } = await supabase
-          .from("rentals")
+          .rpc("public_vehicle_rentals", { p_tenant_id: tenant.id })
           .select("vehicle_id, start_date, end_date, status")
-          .eq("tenant_id", tenant.id)
           .not("status", "in", "(Cancelled,Rejected,Closed,Completed)")
           .not("vehicle_id", "is", null);
 

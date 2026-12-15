@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { fetchVerification } from '@/lib/booking-server';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
@@ -19,7 +19,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { SignedBlurredImage } from '@/components/signed-document-image';
+import { BlurredImage } from '@/components/ui/blurred-image';
 
 interface AIVerificationQRProps {
   sessionId: string;
@@ -89,7 +89,6 @@ export default function AIVerificationQR({
   const [status, setStatus] = useState<'pending' | 'verified' | 'expired' | 'failed'>('pending');
   const [currentStep, setCurrentStep] = useState<string>('init');
   const [verificationData, setVerificationData] = useState<VerificationData | null>(null);
-  const subscriptionRef = useRef<any>(null);
   const hasCalledOnVerified = useRef(false);
 
   // Generate QR code URL using external API for reliable scanning
@@ -148,52 +147,25 @@ export default function AIVerificationQR({
     }
   }, [onVerified]);
 
-  // Set up Supabase Realtime subscription
+  // Follow the check while the phone works through it. This was a realtime subscription, which
+  // needed every ID check readable by anyone; the booking server now answers for this session only.
   useEffect(() => {
     if (status !== 'pending') return;
-
-    // First, do an initial fetch to get current state
-    const fetchInitialState = async () => {
-      const { data, error } = await supabase
-        .from('identity_verifications')
-        .select('status, review_status, review_result, first_name, last_name, document_number, ai_face_match_score, verification_step, upload_progress, document_front_url, document_back_url, selfie_image_url')
-        .eq('session_id', sessionId)
-        .single();
-
-      if (!error && data) {
-        handleVerificationUpdate(data as VerificationData);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      try {
+        const data = await fetchVerification(sessionId);
+        if (!stopped && data) handleVerificationUpdate(data);
+      } catch (error) {
+        console.error('Could not read the verification status:', error);
       }
+      if (!stopped) timer = setTimeout(poll, 2000);
     };
-
-    fetchInitialState();
-
-    // Subscribe to realtime changes
-    const channel = supabase
-      .channel(`verification-${sessionId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'identity_verifications',
-          filter: `session_id=eq.${sessionId}`
-        },
-        (payload) => {
-          console.log('Realtime update received:', payload.new);
-          handleVerificationUpdate(payload.new as VerificationData);
-        }
-      )
-      .subscribe((status) => {
-        console.log('Realtime subscription status:', status);
-      });
-
-    subscriptionRef.current = channel;
-
-    // Cleanup subscription on unmount
+    poll();
     return () => {
-      if (subscriptionRef.current) {
-        supabase.removeChannel(subscriptionRef.current);
-      }
+      stopped = true;
+      clearTimeout(timer);
     };
   }, [sessionId, status, handleVerificationUpdate]);
 
@@ -206,12 +178,6 @@ export default function AIVerificationQR({
 
   // Handle retry - properly cleanup and call parent
   const handleRetry = useCallback(() => {
-    // Cleanup subscription
-    if (subscriptionRef.current) {
-      supabase.removeChannel(subscriptionRef.current);
-      subscriptionRef.current = null;
-    }
-
     // Reset state
     hasCalledOnVerified.current = false;
     setStatus('pending');
@@ -436,8 +402,7 @@ export default function AIVerificationQR({
                         verificationData?.document_front_url ? "border-primary/30" : "border-muted"
                       )}>
                         {verificationData?.document_front_url ? (
-                          // QA I4.13: signed link (bucket going private)
-                          <SignedBlurredImage
+                          <BlurredImage
                             src={verificationData.document_front_url}
                             alt="ID Front"
                           />
@@ -457,8 +422,7 @@ export default function AIVerificationQR({
                         verificationData?.document_back_url ? "border-primary/30" : "border-muted"
                       )}>
                         {verificationData?.document_back_url ? (
-                          // QA I4.13: signed link (bucket going private)
-                          <SignedBlurredImage
+                          <BlurredImage
                             src={verificationData.document_back_url}
                             alt="ID Back"
                           />
@@ -478,8 +442,7 @@ export default function AIVerificationQR({
                         verificationData?.selfie_image_url ? "border-primary/30" : "border-muted"
                       )}>
                         {verificationData?.selfie_image_url ? (
-                          // QA I4.13: signed link (bucket going private)
-                          <SignedBlurredImage
+                          <BlurredImage
                             src={verificationData.selfie_image_url}
                             alt="Selfie"
                           />

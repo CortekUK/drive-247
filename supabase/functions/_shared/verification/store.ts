@@ -159,7 +159,10 @@ export async function finishStandard(sb: Sb, sessionId: string, decision: any, p
 
   const d = result.details;
   const readSomething = !!(d.first_name || d.last_name || d.document_number || d.date_of_birth || d.expiry);
-  if (status !== "failed" && readSomething) {
+  // feat-024 R15 (Ghulam, 12 Dec): details reach the customer only from a PASSED check.
+  // A check that needs review may have misread the licence; what it read stays on the
+  // check record (verification_session_checks.raw) for staff to look at.
+  if (status === "verified" && readSomething) {
     const values: Record<string, unknown> = {
       ...(d.date_of_birth ? { date_of_birth: d.date_of_birth } : {}),
       ...(d.document_number ? { license_number: d.document_number } : {}),

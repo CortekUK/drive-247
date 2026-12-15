@@ -54,7 +54,14 @@ import { overlapsLikeTrigger } from '@nw/lib/vehicles/availability-time';
 
 import type { PostgrestError } from "@supabase/supabase-js";
 
-import { supabase } from "@nw/integrations/supabase/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@nw/integrations/supabase/types";
+
+/**
+ * feat-024 privacy: this runs ON THE SERVER only, from app/api/booking/create, with the
+ * server's client. The browser can no longer write customers, rentals, invoices or the ledger.
+ */
+type Db = SupabaseClient<Database>;
 import { VEHICLE_BOOKABLE_COLUMNS, isVehicleBookable } from "@/lib/vehicle-bookable";
 import { todayDateString } from "@nw/lib/domain";
 import type { PricingTier } from "@nw/lib/domain";
@@ -125,10 +132,10 @@ function blocked(detail: string): CreateBookingResult {
  * them, so a blocked person could book by simply not signing in (QA sheet
  * C11.3). The reason is the operator's and is never shown to the customer.
  */
-async function blockedByEmail(tenantId: string, email: string): Promise<string | null> {
+async function blockedByEmail(db: Db, tenantId: string, email: string): Promise<string | null> {
   const [customer, identity, global] = await Promise.all([
-    supabase.from("customers").select("id").eq("tenant_id", tenantId).ilike("email", email).eq("is_blocked", true).limit(1),
-    supabase
+    db.from("customers").select("id").eq("tenant_id", tenantId).ilike("email", email).eq("is_blocked", true).limit(1),
+    db
       .from("blocked_identities")
       .select("id")
       .eq("tenant_id", tenantId)
@@ -136,7 +143,7 @@ async function blockedByEmail(tenantId: string, email: string): Promise<string |
       .eq("identity_type", "email")
       .ilike("identity_number", email)
       .limit(1),
-    supabase.from("global_blacklist").select("id, is_whitelisted").ilike("email", email).limit(1),
+    db.from("global_blacklist").select("id, is_whitelisted").ilike("email", email).limit(1),
   ]);
   if ((customer.data ?? []).length > 0) return "customer row is blocked";
   if ((identity.data ?? []).length > 0) return "email is on the operator's blocklist";
@@ -186,6 +193,7 @@ function nullableText(raw: string | null): string | null {
 /* ══════════════════════════════ the write path ═══════════════════════════ */
 
 export async function createBooking(
+  db: Db,
   params: CreateBookingParams,
 ): Promise<CreateBookingResult> {
   const {
@@ -229,7 +237,7 @@ export async function createBooking(
 
   // Nothing is written — no customer, no rental — for a blocked email.
   const blockReason =
-    normalizedEmail === "" ? null : await blockedByEmail(tenantId, normalizedEmail.replace(/[\\%_]/g, (c) => "\\" + c));
+    normalizedEmail === "" ? null : await blockedByEmail(db, tenantId, normalizedEmail.replace(/[\\%_]/g, (c) => "\\" + c));
   if (blockReason) return blocked(blockReason);
 
   /* ── 2. Is the car still on the road? ──────────────────────────────────── */
@@ -245,7 +253,7 @@ export async function createBooking(
   // and security_notes to anyone holding the anon key.
   // Same rule as the fleet list (@/lib/vehicle-bookable): not paused, not
   // retired, and Available or Rented. No row means retired or gone.
-  const pausedRow = await supabase
+  const pausedRow = await db
     .from("vehicles")
     .select(`id, ${VEHICLE_BOOKABLE_COLUMNS}`)
     .eq("id", vehicleId)
@@ -263,7 +271,7 @@ export async function createBooking(
   // supabase-js reports as an empty `{}`.
   const tenantMatch = params.staff
     ? { data: null }
-    : await supabase
+    : await db
         .from("customers")
         .select("id, tenant_id, date_of_birth")
         .ilike("email", normalizedEmail)
@@ -273,7 +281,7 @@ export async function createBooking(
   let existing: { id: string; tenant_id: string | null; date_of_birth?: string | null } | null = tenantMatch.data;
 
   if (!existing && !params.staff) {
-    const globalMatch = await supabase
+    const globalMatch = await db
       .from("customers")
       .select("id, tenant_id, date_of_birth")
       .ilike("email", normalizedEmail)
@@ -285,7 +293,7 @@ export async function createBooking(
   let customerId: string;
 
   if (params.staff) {
-    const picked = await supabase
+    const picked = await db
       .from("customers")
       .select("id, is_blocked")
       .eq("id", params.staff.customerId)
@@ -318,7 +326,7 @@ export async function createBooking(
       update.sms_consent_at = smsConsentAt;
     }
 
-    const updated = await supabase
+    const updated = await db
       .from("customers")
       .update(update)
       .eq("id", existing.id)
@@ -332,7 +340,7 @@ export async function createBooking(
     // a `chat_channels` row whose `tenant_id` is NOT NULL, so a tenant-less
     // insert fails inside the trigger with a confusing message about a table
     // this file never names.
-    const created = await supabase
+    const created = await db
       .from("customers")
       .insert({
         name: customerName,
@@ -362,7 +370,7 @@ export async function createBooking(
         /duplicate key|unique constraint|already exists/i.test(created.error.message ?? "");
       if (!duplicate) return writeFailed("customer create", describe(created.error));
 
-      const refound = await supabase
+      const refound = await db
         .from("customers")
         .select("id")
         .ilike("email", normalizedEmail)
@@ -425,7 +433,7 @@ export async function createBooking(
 
   /* ── 4. Reuse an unpaid draft, or replace it ───────────────────────────── */
 
-  const reuse = await findReusableDraft({
+  const reuse = await findReusableDraft(db, {
     tenantId,
     vehicleId,
     customerId,
@@ -440,7 +448,7 @@ export async function createBooking(
     // consent stamp — everything else about this rental is already correct, and
     // re-running the money steps would be a no-op at best.
     if (form.smsConsent && reuse.draft.sms_consent !== true) {
-      await supabase
+      await db
         .from("rentals")
         .update({ sms_consent: true, sms_consent_at: smsConsentAt })
         .eq("id", reuse.draft.id);
@@ -463,7 +471,7 @@ export async function createBooking(
     // exists, so an in-place edit would leave the customer paying yesterday's
     // price. Cancelling also releases the vehicle — `check_rental_overlap`
     // ignores Cancelled/Rejected/Closed — which is what lets the new row land.
-    const cancelled = await supabase
+    const cancelled = await db
       .from("rentals")
       .update({ status: "Cancelled", cancellation_reason: "customer_requested" })
       .eq("id", reuse.draft.id)
@@ -487,7 +495,7 @@ export async function createBooking(
   // Since 2026-10-30 the trigger compares pickup and return TIMES, so a car
   // back at 10:00 may go out again at 15:00 the same day. The date filter only
   // narrows the read; the clock decides, exactly as the trigger decides.
-  const clash = await supabase
+  const clash = await db
     .from("rentals")
     .select("id, start_date, pickup_time, end_date, return_time, status")
     .eq("vehicle_id", vehicleId)
@@ -500,7 +508,7 @@ export async function createBooking(
     return taken("a live rental already covers these dates");
   }
 
-  const inserted = await supabase
+  const inserted = await db
     .from("rentals")
     .insert(rentalColumns)
     // `rental_number` is written by a trigger, so it can only be READ BACK.
@@ -531,7 +539,7 @@ export async function createBooking(
     }));
 
   if (extraRows.length > 0) {
-    const extrasWrite = await supabase.from("rental_extras_selections").insert(extraRows);
+    const extrasWrite = await db.from("rental_extras_selections").insert(extraRows);
     if (extrasWrite.error) {
       // Fatal, unlike v1: `invoices.extras_total` is already in the amount the
       // customer will be charged, so a booking that takes the money without a
@@ -546,7 +554,7 @@ export async function createBooking(
   // silently dropped — those columns do not exist on `invoices`. They are not
   // sent here. The collection fee is not lost: it lives on `rentals` and the
   // charge RPC reads it from there.
-  const invoiceWrite = await supabase
+  const invoiceWrite = await db
     .from("invoices")
     .insert({
       rental_id: rentalId,
@@ -581,12 +589,12 @@ export async function createBooking(
 
   /* ── 8. The ledger — this is what the customer is actually charged ─────── */
 
-  const charges = await supabase.rpc("generate_first_charge_for_rental", {
+  const charges = await db.rpc("generate_first_charge_for_rental", {
     rental_id_param: rentalId,
   });
   if (charges.error) return writeFailed("charge generation", describe(charges.error));
 
-  const topUps = await writeLedgerTopUps({
+  const topUps = await writeLedgerTopUps(db, {
     rentalId,
     customerId,
     vehicleId,
@@ -671,7 +679,7 @@ type ReuseLookup =
  * corrections to a person, not to a booking; they are patched onto the existing
  * rows instead of throwing away a rental over a typo in a surname.
  */
-async function findReusableDraft(args: {
+async function findReusableDraft(db: Db, args: {
   tenantId: string;
   vehicleId: string;
   customerId: string;
@@ -699,7 +707,7 @@ async function findReusableDraft(args: {
   const { tenantId, vehicleId, customerId, rentalColumns, selectedExtras, onlyDraft } = args;
   if (onlyDraft === null) return { ok: true, draft: null, identical: false };
 
-  const drafts = supabase
+  const drafts = db
     .from("rentals")
     .select(DRAFT_COLUMNS)
     .eq("tenant_id", tenantId)
@@ -739,7 +747,7 @@ async function findReusableDraft(args: {
 
   if (!sameShape) return { ok: true, draft, identical: false };
 
-  const existingExtras = await supabase
+  const existingExtras = await db
     .from("rental_extras_selections")
     .select("extra_id, quantity")
     .eq("rental_id", draft.id);
@@ -772,7 +780,7 @@ async function findReusableDraft(args: {
  * Each insert is guarded by a read, matching the RPC's own `NOT EXISTS` shape,
  * so a retry against a draft that already carries them adds nothing.
  */
-async function writeLedgerTopUps(args: {
+async function writeLedgerTopUps(db: Db, args: {
   rentalId: string;
   customerId: string;
   vehicleId: string;
@@ -796,7 +804,7 @@ async function writeLedgerTopUps(args: {
   }
 
   for (const line of lines) {
-    const already = await supabase
+    const already = await db
       .from("ledger_entries")
       .select("id")
       .eq("rental_id", args.rentalId)
@@ -810,7 +818,7 @@ async function writeLedgerTopUps(args: {
     }
     if ((already.data ?? []).length > 0) continue;
 
-    const written = await supabase.from("ledger_entries").insert({
+    const written = await db.from("ledger_entries").insert({
       customer_id: args.customerId,
       rental_id: args.rentalId,
       vehicle_id: args.vehicleId,

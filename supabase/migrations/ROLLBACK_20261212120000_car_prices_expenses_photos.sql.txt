@@ -1,0 +1,21 @@
+-- Puts back the rules staging had before 20261212120000. It reopens the gaps that migration closed.
+begin;
+drop policy if exists "Price editors write vehicle pricing overrides" on public.vehicle_pricing_overrides;
+create policy "Tenant users can manage their vehicle pricing overrides" on public.vehicle_pricing_overrides for all
+  using (exists (select 1 from vehicles v where v.id = vehicle_pricing_overrides.vehicle_id and (v.tenant_id = get_user_tenant_id() or is_super_admin())));
+drop policy if exists "Staff write their own cars' expenses" on public.vehicle_expenses;
+create policy "tenant manage vehicle_expenses" on public.vehicle_expenses for all to authenticated
+  using (tenant_id = get_user_tenant_id() or is_super_admin()) with check (tenant_id = get_user_tenant_id() or is_super_admin());
+alter table public.vehicle_photos disable row level security;
+drop policy if exists "Car staff write vehicle photos" on public.vehicle_photos;
+create policy "Anyone can delete vehicle photos" on public.vehicle_photos for delete using (true);
+create policy "Anyone can insert vehicle photos" on public.vehicle_photos for insert with check (true);
+create policy "Anyone can update vehicle photos" on public.vehicle_photos for update using (true);
+drop policy if exists "vehicle-photos: car staff upload" on storage.objects;
+drop policy if exists "vehicle-photos: car staff update" on storage.objects;
+drop policy if exists "vehicle-photos: car staff delete" on storage.objects;
+create policy "Anyone can upload vehicle photos" on storage.objects for insert with check (bucket_id = 'vehicle-photos');
+create policy "Anyone can update vehicle photos" on storage.objects for update using (bucket_id = 'vehicle-photos');
+create policy "Anyone can delete vehicle photos" on storage.objects for delete using (bucket_id = 'vehicle-photos');
+drop function if exists public.can_price_vehicle(uuid), public.can_edit_vehicle(uuid), public.can_write_vehicle_expense(uuid, uuid), public.can_edit_vehicle_photo_file(text), public.is_leftover_vehicle_photo(text);
+commit;
