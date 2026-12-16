@@ -127,6 +127,17 @@ Deno.serve(async (req) => {
         // Belt-and-braces FIFO call (idempotent — payment_apply_fifo_v2 skips if already allocated)
         await supabase.rpc('payment_apply_fifo_v2', { p_id: p.id });
 
+        // A payment link staff emailed from New Rental (staff-rental-payment).
+        // The webhook marks the rental paid when it lands; when it misses, this
+        // is the only path that commits the money, so it must mark it too, or
+        // the rental reads "unpaid" with nothing owed.
+        if (session.metadata?.source === 'staff_link' && p.rental_id) {
+          await supabase.from('rentals')
+            .update({ payment_status: 'fulfilled', updated_at: new Date().toISOString() })
+            .eq('id', p.rental_id)
+            .eq('payment_status', 'pending');
+        }
+
         paid++;
         console.log(`[recover] Committed payment ${p.id} (session ${p.stripe_checkout_session_id})`);
       } catch (err: any) {
