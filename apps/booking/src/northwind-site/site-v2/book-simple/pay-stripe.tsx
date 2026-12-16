@@ -44,35 +44,42 @@ export function StripePay({ setup, ...form }: PayFormProps & { setup: StripeSetu
     };
   }, [stripe]);
   const amount = quote.ready ? quote.grandTotalCents : 0;
-  const options = useMemo<StripeElementsOptions | null>(
-    () =>
-      amount > 0
-        ? {
-            mode: "payment",
-            amount,
-            currency: setup.currency,
-            // The card is kept for charges after the rental. Sent by the server,
-            // because the payment it makes must be set up the same way.
-            ...(setup.elements ?? { setupFutureUsage: "off_session" }),
-            appearance,
-            fonts: [...V2_ELEMENTS_FONTS],
-          }
-        : null,
-    [setup, amount, appearance],
-  );
+  // Built once, from the first real price. Stripe destroys the card form when
+  // its options are thrown away and made again, which is what crashed the page
+  // when a promo code reloaded the price. A new price only updates the amount.
+  const [options, setOptions] = useState<StripeElementsOptions | null>(null);
+  useEffect(() => {
+    if (options || amount <= 0) return;
+    setOptions({
+      mode: "payment",
+      amount,
+      currency: setup.currency,
+      // The card is kept for charges after the rental. Sent by the server,
+      // because the payment it makes must be set up the same way.
+      ...(setup.elements ?? { setupFutureUsage: "off_session" }),
+      appearance,
+      fonts: [...V2_ELEMENTS_FONTS],
+    });
+  }, [options, amount, setup, appearance]);
 
   if (failed) return <CardFormFailed />;
   if (!options) return <PaySkeleton />;
   return (
     <Elements stripe={stripe} options={options}>
-      <StripeForm setup={setup} {...form} />
+      <StripeForm setup={setup} amount={amount} {...form} />
     </Elements>
   );
 }
 
-function StripeForm({ setup, ...props }: PayFormProps & { setup: StripeSetup }) {
+function StripeForm({ setup, amount, ...props }: PayFormProps & { setup: StripeSetup; amount: number }) {
   const stripe = useStripe();
   const elements = useElements();
+  // A promo code or an extra changes the price: the amount is updated in place.
+  // While the price reloads the old amount stays; the server checks the amount
+  // against the booking anyway before anything is charged.
+  useEffect(() => {
+    if (elements && amount > 0) elements.update({ amount });
+  }, [elements, amount]);
   const { quote, tenant } = props.booking;
   const [shown, setShown] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);

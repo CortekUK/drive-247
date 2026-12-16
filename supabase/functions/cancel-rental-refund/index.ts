@@ -363,6 +363,10 @@ serve(async (req) => {
       .from("rentals")
       .update({
         status: "Cancelled",
+        // The staff's reason replaces the renter's request, and the request is
+        // answered: the rentals list stops saying "Cancellation requested".
+        cancellation_reason: reason,
+        cancellation_requested: false,
         updated_at: new Date().toISOString(),
       })
       .eq("id", rentalId);

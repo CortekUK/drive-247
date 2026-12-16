@@ -29,7 +29,15 @@ export function readBooking(kind: keyof typeof KEYS): PaidBooking | null {
   try {
     const raw = window.sessionStorage.getItem(KEYS[kind]);
     const parsed = raw ? (JSON.parse(raw) as Partial<PaidBooking>) : null;
-    return parsed && typeof parsed.rentalId === "string" && typeof parsed.email === "string" ? (parsed as PaidBooking) : null;
+    if (!parsed || typeof parsed.rentalId !== "string" || typeof parsed.email !== "string") return null;
+    // Kept 30 minutes: long enough for the bank's page and the email code, not
+    // so long that the tab is stuck on an old booking.
+    const at = (parsed as { savedAt?: number }).savedAt;
+    if (typeof at === "number" && Date.now() - at > 30 * 60_000) {
+      window.sessionStorage.removeItem(KEYS[kind]);
+      return null;
+    }
+    return parsed as PaidBooking;
   } catch {
     return null;
   }
@@ -38,7 +46,7 @@ export function readBooking(kind: keyof typeof KEYS): PaidBooking | null {
 export function writeBooking(kind: keyof typeof KEYS, value: PaidBooking | null) {
   try {
     if (value === null) window.sessionStorage.removeItem(KEYS[kind]);
-    else window.sessionStorage.setItem(KEYS[kind], JSON.stringify(value));
+    else window.sessionStorage.setItem(KEYS[kind], JSON.stringify({ ...value, savedAt: Date.now() }));
   } catch {
     // Storage blocked: the screens still work, a reload just forgets.
   }

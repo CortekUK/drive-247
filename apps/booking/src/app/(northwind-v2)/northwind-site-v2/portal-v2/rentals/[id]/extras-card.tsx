@@ -19,10 +19,12 @@ import { Card, CardHeader, CardTitle } from '@portal-v2-shared/card';
 
 const STEP = 'grid size-9 cursor-pointer place-items-center rounded-full border border-pv-border text-pv-fg outline-none transition-colors hover:bg-pv-fg/[0.04] focus-visible:ring-2 focus-visible:ring-pv-ring/50 disabled:cursor-default disabled:opacity-40';
 
-export function ExtrasCard({ tenantId, rental, owing, onChanged }: {
+export function ExtrasCard({ tenantId, rental, owing, canAdd, onChanged }: {
   tenantId: string;
   rental: CustomerRentalDetail;
   owing: BookingSteps['extras'];
+  /** False once the rental has started: extras are added before pickup only. */
+  canAdd: boolean;
   onChanged: () => void;
 }) {
   const { formatCurrency } = useTenantBranding();
@@ -34,7 +36,7 @@ export function ExtrasCard({ tenantId, rental, owing, onChanged }: {
   const days = rental.nights ?? 1;
   const chosen = extras.filter((extra) => (picked[extra.id] ?? 0) > 0);
   const total = chosen.reduce((sum, extra) => sum + picked[extra.id] * extra.price * (extra.billingType === 'per_day' ? days : 1), 0);
-  if (extras.length === 0 && owing.owed <= 0) return null;
+  if ((!canAdd || extras.length === 0) && owing.owed <= 0) return null;
 
   const run = async (what: 'pay' | 'remove', call: () => Promise<CallResult<{ url?: string }>>) => {
     setBusy(what);
@@ -66,7 +68,7 @@ export function ExtrasCard({ tenantId, rental, owing, onChanged }: {
     <Card className="gap-0 py-0">
       <CardHeader className="border-b border-pv-border py-4">
         <CardTitle>Extras</CardTitle>
-        <p className="text-[14px] text-pv-muted-fg">Add these any time before you pick up the car.</p>
+        <p className="text-[14px] text-pv-muted-fg">{canAdd ? 'Add these any time before you pick up the car.' : 'Your rental has started. To add an extra now, message the company.'}</p>
       </CardHeader>
       {owing.owed > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-pv-border px-4 py-3.5 sm:px-6">
@@ -80,7 +82,7 @@ export function ExtrasCard({ tenantId, rental, owing, onChanged }: {
           ) : null}
         </div>
       ) : null}
-      <ul>
+      {canAdd ? <ul>
         {extras.map((extra) => {
           const quantity = picked[extra.id] ?? 0;
           const most = extra.bookableQuantity ?? 99;
@@ -109,7 +111,7 @@ export function ExtrasCard({ tenantId, rental, owing, onChanged }: {
             </li>
           );
         })}
-      </ul>
+      </ul> : null}
       <div className="px-4 py-4 sm:px-6">
         <button type="button" onClick={() => void pay()} disabled={busy !== null || total + owing.owed <= 0} className={cn(V2_BUTTON_PRIMARY, 'h-10 w-full cursor-pointer px-5 sm:w-auto')}>
           {busy === 'pay' ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}

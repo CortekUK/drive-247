@@ -404,6 +404,9 @@ async function changeRental(sb: Sb, tenant: Row, rental: Row, customer: Row, bod
     outcome = await buyCover(sb, tenant, rental, customer, body, origin);
   } else if (body.action === 'add-extras') {
     if (['completed', 'closed', 'ended', 'returned'].includes(String(rental.status ?? '').toLowerCase())) return refuse(409, 'ended', 'This rental has ended.');
+    // Extras are added before pickup (the page says so). Once the car is handed
+    // over (Active) or the pickup time has passed, staff add them instead.
+    if (hasStarted(rental, tenant)) return refuse(409, 'started', 'This rental has already started, so extras can no longer be added here. Message the company to add one.');
     outcome = await addExtras(sb, tenant, rental, body);
   } else if (body.action === 'pay-extras') {
     outcome = await payExtras(sb, tenant, rental, customer, origin);

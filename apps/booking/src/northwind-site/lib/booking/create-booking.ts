@@ -273,7 +273,7 @@ export async function createBooking(
     ? { data: null }
     : await db
         .from("customers")
-        .select("id, tenant_id, date_of_birth")
+        .select("id, tenant_id, date_of_birth, name")
         .ilike("email", normalizedEmail)
         .eq("tenant_id", tenantId)
         .maybeSingle();
@@ -283,7 +283,7 @@ export async function createBooking(
   if (!existing && !params.staff) {
     const globalMatch = await db
       .from("customers")
-      .select("id, tenant_id, date_of_birth")
+      .select("id, tenant_id, date_of_birth, name")
       .ilike("email", normalizedEmail)
       .is("tenant_id", null)
       .maybeSingle();
@@ -305,14 +305,19 @@ export async function createBooking(
     customerId = picked.data.id;
   } else if (existing) {
     const update: {
-      name: string;
+      name?: string;
       phone?: string;
       status: string;
       tenant_id?: string;
       sms_consent?: boolean;
       sms_consent_at?: string | null;
       date_of_birth?: string;
-    } = { name: customerName, phone: customerPhone, status: "Active" };
+    } = { phone: customerPhone, status: "Active" };
+
+    // Fill a missing name; never overwrite the one already on the record. A
+    // signed-in renter retyping the name field was silently renaming the
+    // customer (QA 16 Dec). Staff change names from the customer's page.
+    if (!String((existing as { name?: string | null }).name ?? "").trim()) update.name = customerName;
 
     // An optional phone left empty must not wipe the number already on file.
     if (params.simple && customerPhone === "") delete update.phone;

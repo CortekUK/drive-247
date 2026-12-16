@@ -820,9 +820,17 @@ export function useCustomerRentals(
       // One `today` for the whole batch, so two rentals cannot be bucketed
       // against different days if the render straddles midnight.
       const today = todayDateString();
-      return (data ?? []).map((row) => normalizeCustomerRental(row, tenant, today));
+      return (data ?? [])
+        // A failed payment (declined card, failed bank check) leaves its draft
+        // behind, cancelled and never paid. The renter was told nothing was
+        // booked, so it is not shown to them. Staff still see it in the portal.
+        .filter((row) => !(String(row.status ?? '').toLowerCase() === 'cancelled' && String(row.payment_status ?? '').toLowerCase() === 'pending'))
+        .map((row) => normalizeCustomerRental(row, tenant, today));
     },
     enabled: !!customerId && !!tenantId,
+    // Staff make, change and cancel bookings from the portal. The list checks
+    // again every 15 seconds so the renter sees it without reloading.
+    refetchInterval: 15_000,
   });
 
   const allRentals = useMemo(() => query.data ?? [], [query.data]);

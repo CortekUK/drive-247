@@ -94,6 +94,8 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
 
   const charge = async (): Promise<PayOutcome> => {
     if (!card.ready || !vehicle) return { message: "The card form is still loading. Try again." };
+    // A promo code or an extra is still being priced: the card form's amount may be the old one.
+    if (!quote.ready) return { message: "The price is updating. Nothing has been charged. Try again in a moment." };
 
     // First, and straight from the press: the card's own checks, and the wallets.
     const checking = card.check(booking.validation.isComplete);

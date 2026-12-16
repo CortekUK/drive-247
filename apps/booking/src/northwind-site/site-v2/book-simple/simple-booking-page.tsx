@@ -121,8 +121,13 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
   const [paid, setPaid] = useState<PaidBooking | null>(null);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    setPaid(readBooking("paid"));
+    // A plain visit to /booking (no step in the address) is a new booking: the
+    // last one paid in this tab is forgotten, or the tab stayed on "Almost there".
+    const fresh = !searchParams?.get("step") && !["payment_intent", "redirect_status", "resume"].some((key) => searchParams?.has(key));
+    if (fresh) writeBooking("paid", null);
+    setPaid(fresh ? null : readBooking("paid"));
     setLoaded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Read once: the address changes under us, and these say how they arrived.

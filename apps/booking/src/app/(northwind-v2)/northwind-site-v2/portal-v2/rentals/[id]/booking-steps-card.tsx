@@ -14,7 +14,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2, MessageCircle } from 'lucide-react-nw';
 
 import type { InsuranceUploadHandle } from '@nw/components/booking/use-insurance-upload';
@@ -57,6 +57,20 @@ export function BookingStepsCard({ rental }: { rental: CustomerRentalDetail }) {
     refetchInterval: 15_000,
     refetchOnWindowFocus: true,
   });
+  // The status is checked every 15 seconds. When it changes (staff cancelled,
+  // extras paid or removed, a step done), the rest of the page is read again
+  // too: the price, what is paid and the rental itself.
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!query.data) return;
+    const now = JSON.stringify(query.data);
+    if (seen.current !== null && seen.current !== now) {
+      for (const k of ['customer-rental', 'customer-rentals', 'customer-invoices', 'customer-payment-history', 'customer-ledger', 'nw-after-rental-charges', 'nw-rental-charged-cents']) {
+        void queryClient.invalidateQueries({ queryKey: [k] });
+      }
+    }
+    seen.current = now;
+  }, [query.data, queryClient]);
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: key });
     void queryClient.invalidateQueries({ queryKey: ['customer-rental'] });
@@ -130,7 +144,7 @@ export function BookingStepsCard({ rental }: { rental: CustomerRentalDetail }) {
       </div>
     </Card>
     {status.hasExtras || status.extras.owed > 0 ? (
-      <ExtrasCard tenantId={tenant!.id} rental={rental} owing={status.extras} onChanged={refresh} />
+      <ExtrasCard tenantId={tenant!.id} rental={rental} owing={status.extras} canAdd={status.canCancel} onChanged={refresh} />
     ) : null}
     </>
   );
