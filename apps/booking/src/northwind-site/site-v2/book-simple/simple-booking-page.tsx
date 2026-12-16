@@ -233,7 +233,7 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
         setOpening(true);
         replaceTrip(null);
         chooseCar(null);
-        staff.onPaid(next.rentalId);
+        staff.onPaid(next.rentalId, next.notice);
         return;
       }
       // Already signed in with a code, Google or Apple: nothing to prove again.

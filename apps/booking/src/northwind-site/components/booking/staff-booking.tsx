@@ -27,7 +27,8 @@ export interface StaffBooking {
   /** The company's own rental terms, on its booking site. */
   termsUrl: string;
   onClose: () => void;
-  onPaid: (rentalId: string) => void;
+  /** `notice`: a line to show on the rental page, for a payment that was not a card. */
+  onPaid: (rentalId: string, notice?: string) => void;
 }
 
 const StaffBookingContext = createContext<StaffBooking | null>(null);

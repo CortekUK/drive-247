@@ -10,6 +10,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { toast as sonnerToast } from "sonner";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 
 import { StaffBookingProvider, type PickedCustomer, type StaffBooking } from "@nw/components/booking/staff-booking";
@@ -57,7 +58,8 @@ export default function StaffNewRental() {
       details: (error) => <CustomerChoice customer={customer} onPick={setCustomer} error={error} />,
       termsUrl: `${bookingOriginFor(slug)}/terms`,
       onClose: () => router.push("/rentals"),
-      onPaid: (rentalId) => {
+      onPaid: (rentalId, notice) => {
+        if (notice) sonnerToast.success(notice);
         void portalQueries.invalidateQueries();
         // Back must not land on a finished booking.
         router.replace(`/rentals/${rentalId}`);

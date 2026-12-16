@@ -57,7 +57,7 @@
 import { useMemo, useState } from "react";
 import { Ban, ChevronRight, CornerDownRight, CreditCard, ExternalLink, Loader2, Lock, Plus, ReceiptText, ShieldAlert, Trash2, Undo2 } from "lucide-react";
 import { CancelRentalDialog } from "@/components/shared/dialogs/cancel-rental-dialog";
-import { format } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui-v2/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, PHONE_FORM_DIALOG, PHONE_SCREEN_DIALOG } from "@/components/ui-v2/dialog";
@@ -114,7 +114,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
      here, so there is nothing to compare and nothing to fetch. Restoring the
      ladder is `SHOW_MULTI_PERIOD` plus the `SegmentMoney` import. */
   const { data: extensionRows } = useRentalExtensionTotals(SHOW_MULTI_PERIOD ? rentalId : undefined);
-  const { data: linkRows } = useRentalPaymentLinks(rentalId);
+  const { data: linkRows, refetch: refetchLinks } = useRentalPaymentLinks(rentalId);
   const { data: v1Totals } = useRentalTotals(rentalId);
 
   const linkStateById = useMemo(() => {
@@ -170,6 +170,10 @@ export function StagePayments({ detail, refetch }: StageProps) {
   }
 
   const t = totals(ledger);
+  // feat-030: the newest Stripe link staff emailed, while it is still unpaid.
+  const unpaidLink = (linkRows ?? [])
+    .filter((l) => l.stripeCheckoutSessionId && l.bookingSource === "admin" && (l.status === "awaiting" || l.status === "expired"))
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
   /* What is still owed reads first; settled lines follow in billing order. */
   const chargesOwedFirst = [...ledger.charges].sort(
     (a, b) => Number(remainingOn(ledger, b.id) > 0) - Number(remainingOn(ledger, a.id) > 0)
@@ -285,6 +289,18 @@ export function StagePayments({ detail, refetch }: StageProps) {
           sharing the height. Long lists scroll inside their own card; detail
           and receipts open in dialogs. */}
       <div className="flex h-full min-h-0 flex-col gap-4 max-lg:h-auto">
+        {/* feat-030: a link emailed from New Rental and not paid yet. The rental is
+            never cancelled by the link expiring; staff choose here. */}
+        {unpaidLink && t.outstanding > 0 && showCancel && (
+          <UnpaidLinkBar
+            sentAt={unpaidLink.createdAt}
+            expired={unpaidLink.status === "expired"}
+            rentalId={rentalId}
+            mayEdit={mayEdit}
+            onCancel={() => setCancelOpen(true)}
+            onSent={() => { void refetchLinks(); void refetchLedger(); }}
+          />
+        )}
         {/* ── the balance ─────────────────────────────────────────────────── */}
         <Surface className="shrink-0 px-6 py-5">
           <div className="flex flex-wrap items-end gap-x-10 gap-y-4" data-tour="rental-outstanding">
@@ -1118,4 +1134,52 @@ function asFinancePayment(p: Payment): FinancePayment {
     stripe_refund_id: p.refundIntentId && !String(p.refundIntentId).startsWith("sq") ? p.refundIntentId : null,
     square_refund_id: null,
   };
+}
+
+/**
+ * feat-030: "Unpaid · payment link sent 2 days ago". A link from New Rental that
+ * expired does not cancel the rental; staff send a new one or cancel it.
+ */
+function UnpaidLinkBar({ sentAt, expired, rentalId, mayEdit, onCancel, onSent }: {
+  sentAt: string; expired: boolean; rentalId: string; mayEdit: boolean; onCancel: () => void; onSent: () => void;
+}) {
+  const { toast } = useToast();
+  const [sending, setSending] = useState(false);
+  const resend = async () => {
+    if (sending) return;
+    setSending(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("staff-rental-payment", { body: { action: "resend", rentalId } });
+      let answer = data as { ok?: boolean; error?: string; email?: string } | null;
+      if (error) {
+        const context = (error as { context?: Response }).context;
+        answer = context ? await context.json().catch(() => null) : null;
+      }
+      if (!answer?.ok) {
+        toast({ title: "Link not sent", description: answer?.error ?? "Something went wrong. Try again.", variant: "destructive" });
+        return;
+      }
+      toast({ title: "New link sent", description: `Payment link emailed to ${answer.email}.` });
+      onSent();
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <Surface className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-amber-200 bg-amber-50 px-5 py-3">
+      <p className="text-sm text-amber-900">
+        <span className="font-semibold">Unpaid</span> · payment link sent {formatDistanceToNow(new Date(sentAt), { addSuffix: true })}
+        {expired ? " (expired)" : ""}
+      </p>
+      {mayEdit && (
+        <span className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => void resend()} disabled={sending}>
+            {sending ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
+            Send a new link
+          </Button>
+          <Button size="sm" variant="outline" onClick={onCancel}>Cancel rental</Button>
+        </span>
+      )}
+    </Surface>
+  );
 }

@@ -20,6 +20,8 @@ export interface PaidBooking {
   settling: boolean;
   /** The code was right: only the list is left to show. */
   confirmed: boolean;
+  /** Staff only: what to tell them on the rental page (paid in person, link emailed). */
+  notice?: string;
 }
 
 const KEYS = { pending: "drive247.simple-booking.pending", paid: "drive247.simple-booking.paid" } as const;

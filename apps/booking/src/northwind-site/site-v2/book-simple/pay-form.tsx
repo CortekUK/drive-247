@@ -20,6 +20,7 @@ import { prettyDate } from "../book/trip-calendar";
 import { emailProved } from "./email-proof";
 import { suggestEmail } from "./email-typo";
 import { writeDraft, type PaidBooking } from "./paid-stash";
+import { StaffExtras, StaffPayChoice, takeStaffPayment, type PaidWith, type PayWay } from "./staff-pay-choice";
 
 /** The booking is paid, or these are the words that say why not. */
 export type PayOutcome = { paid: PaidBooking } | { message: string; carGone?: boolean };
@@ -39,6 +40,8 @@ export interface PayMethod {
   partner: string | null;
   /** The card stays with the company for charges after the rental. */
   keepsCard: boolean;
+  /** Staff may email a payment page instead (Stripe only). */
+  linkable?: boolean;
   /** The small print under the button. */
   terms: string;
   loadError: string | null;
@@ -74,6 +77,13 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
   const total = formatCurrency(quote.grandTotal);
   const typo = signedIn || staff ? null : suggestEmail(form.customerEmail);
   const agreed = form.agreeTerms && form.agreeCharges;
+  // Staff only (feat-030): the customer may pay on this screen, in person, or by an emailed link.
+  const [way, setWay] = useState<PayWay>("card");
+  const [paidWith, setPaidWith] = useState<PaidWith>("Cash");
+  const [note, setNote] = useState("");
+  const byCard = !staff || way === "card";
+  // Links are Stripe pages: not offered to a company on Square.
+  const linkAllowed = card.linkable === true;
 
   const setRunning = (next: boolean) => {
     running.current = next;
@@ -92,7 +102,47 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** Paid in person, or a link emailed: the rental is written, then the server takes it from there. */
+  const takeOther = async (other: Exclude<PayWay, "card">): Promise<PayOutcome> => {
+    if (!vehicle) return { message: "The car is still loading. Try again." };
+    if (!quote.ready) return { message: "The price is updating. Nothing has been recorded. Try again in a moment." };
+    if (other === "link" && !staff?.customer?.email) return { message: "This customer has no email address. Add one, or choose another way to pay." };
+    if (!booking.validation.isComplete || !agreed) {
+      void booking.prepareCheckout();
+      return { message: "Please fill in what's marked above." };
+    }
+    const prepared = await booking.prepareCheckout();
+    if (!prepared.ok) {
+      return prepared.kind === "vehicle-taken"
+        ? { message: "That car was just booked. Nothing has been recorded.", carGone: true }
+        : { message: prepared.message ?? "We could not save the rental. Nothing has been recorded. Please try again." };
+    }
+    const { request } = prepared;
+    writeDraft({ rentalId: request.rentalId, vehicleId: vehicle.id });
+    const done = await takeStaffPayment(other, {
+      rentalId: request.rentalId,
+      expectedCents: Math.round(quote.grandTotal * 100),
+      paidWith,
+      note,
+    });
+    if (!done.ok) return { message: done.message };
+    return {
+      paid: {
+        rentalId: request.rentalId,
+        rentalNumber: prepared.rentalNumber,
+        token: null,
+        email: request.customerEmail.trim().toLowerCase(),
+        vehicleName: vehicle.displayName,
+        amountLabel: total,
+        settling: false,
+        confirmed: true,
+        notice: done.notice,
+      },
+    };
+  };
+
   const charge = async (): Promise<PayOutcome> => {
+    if (!byCard) return takeOther(way as Exclude<PayWay, "card">);
     if (!card.ready || !vehicle) return { message: "The card form is still loading. Try again." };
     // A promo code or an extra is still being priced: the card form's amount may be the old one.
     if (!quote.ready) return { message: "The price is updating. Nothing has been charged. Try again in a moment." };
@@ -206,7 +256,33 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
           </>
           )}
 
-          <div className="relative min-h-[150px]">
+          {staff ? (
+            <StaffExtras
+              extras={formProps.extras}
+              selected={form.selectedExtras}
+              onChange={(next) => form.set("selectedExtras", next)}
+              formatCurrency={formatCurrency}
+              disabled={busy}
+            />
+          ) : null}
+
+          {staff ? (
+            <StaffPayChoice
+              way={way}
+              onWay={(next) => { setWay(next); setError(null); }}
+              paidWith={paidWith}
+              onPaidWith={setPaidWith}
+              note={note}
+              onNote={setNote}
+              total={total}
+              email={staff.customer?.email ?? null}
+              linkAllowed={linkAllowed}
+              disabled={busy}
+            />
+          ) : null}
+
+          {/* Hidden, not removed, for the other two ways: the card form keeps what was typed. */}
+          <div className={cn("relative min-h-[150px]", !byCard && "hidden")}>
             {card.fields}
             {!card.ready ? <Skeleton className="absolute inset-0 rounded-2xl bg-pv-fg/[0.06]" /> : null}
           </div>
@@ -245,13 +321,19 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
           ) : null}
 
           <div>
-            <button type="button" onClick={() => void pay()} disabled={busy || !card.ready} className={PRIMARY_BUTTON}>
+            <button type="button" onClick={() => void pay()} disabled={busy || (byCard && !card.ready)} className={PRIMARY_BUTTON}>
               {busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : <Lock aria-hidden className="size-4" />}
-              {busy ? (card.partner ? `Opening ${card.partner}…` : "Paying…") : card.partner ? `Continue to ${card.partner}` : `Pay ${total}`}
+              {!byCard
+                ? busy
+                  ? way === "person" ? "Recording…" : "Sending…"
+                  : way === "person" ? `Record ${total} paid` : `Email payment link for ${total}`
+                : busy ? (card.partner ? `Opening ${card.partner}…` : "Paying…") : card.partner ? `Continue to ${card.partner}` : `Pay ${total}`}
             </button>
-            <p className="mt-3 text-pretty text-center text-[12px] leading-relaxed text-pv-muted-fg">
-              {card.terms}
-            </p>
+            {byCard ? (
+              <p className="mt-3 text-pretty text-center text-[12px] leading-relaxed text-pv-muted-fg">
+                {card.terms}
+              </p>
+            ) : null}
             <div className="mt-2 flex justify-center">
               <button type="button" onClick={onBack} disabled={busy} className={cn(QUIET_LINK, "px-2 py-1 disabled:opacity-40")}>
                 Back

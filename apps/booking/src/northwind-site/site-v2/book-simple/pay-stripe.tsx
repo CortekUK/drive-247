@@ -131,6 +131,7 @@ function StripeForm({ setup, ...props }: PayFormProps & { setup: StripeSetup }) 
     ready: shown && stripe !== null && elements !== null,
     partner: withKlarna ? "Klarna" : null,
     keepsCard: true,
+    linkable: true,
     loadError,
     terms: withKlarna
       ? KLARNA_TERMS
