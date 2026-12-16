@@ -34,6 +34,7 @@ feature's folder.
 | 024 | Customers | Being built | Staff keep a record of every renter, and each renter has an account to see rentals, pay, sign and manage their details; a full QA pass and its fixes. |
 | 026 | Installments with Klarna | Being built | A renter splits the cost with Klarna, the company gets the full amount up front, and Drive247's own installment plans are removed. Northwind only for now. |
 | 028 | Messages: in-app, SMS, email and calls | Being built | Staff talk to each customer in one place by in-app message, text, email or call, and nothing a customer sends is lost; a QA pass and its fixes. |
+| 029 | Rentals fixes | Being built | Nine fixes from testing how rentals are made: promo codes, failed drafts, extras after pickup, live pages, cancelling, sign-up by invite. |
 
 ## feat-001 · Account creation and the account
 
@@ -1400,3 +1401,39 @@ On 12 December 2026 Ghulam asked us to make sure texts, calls and call forwardin
 - `npm run eval -- feat-028` proves the rules above on staging.
 - The QA report for feat-028 is ticked on ray2.
 - A text from a linked number appears in its customer's chat.
+
+## feat-029 · Rentals fixes
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-029-rentals-fixes`
+
+### In one line
+Nine problems found while testing how rentals are made, fixed.
+
+### Why we have it
+On 16 December 2026 Hamza tested Haris's guide "How rentals are made" on staging and found nine problems that stopped or confused renters and staff.
+
+### Who it is for
+- **A renter**, booking and managing a rental on the company's website.
+- **A company's staff**, managing rentals in the portal.
+
+### What happens
+1. **A renter types a promo code on the pay screen.** The price drops and they can still pay by card or Klarna.
+2. **A renter's card is declined.** The unfinished booking does not clutter staff's Rentals list.
+3. **A renter tries to add extras after pickup.** They are told it is too late.
+4. **Staff change a rental.** The renter's page shows it without a refresh.
+5. **Staff cancel a rental on a small screen.** The whole dialog can be scrolled.
+6. **Staff cancel a rental the renter asked to cancel.** Staff's reason is kept and the renter's request is closed.
+7. **A renter reaches the pay screen.** "Almost there" shows the right state.
+8. **A renter moves between booking steps.** The name they typed is kept.
+9. **A customer signs up through a staff invite.** They get a login linked to their record.
+
+### The rules
+- Extras can only be added before pickup.
+- The amount charged is the price shown after a promo code.
+
+### What it does not do
+Nothing new beyond the fixes.
+
+### How we know it is working
+- `npm run eval -- feat-029` proves the rules above on staging.
+- The QA report for feat-029 is ticked on ray1.
