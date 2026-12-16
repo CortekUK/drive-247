@@ -433,6 +433,30 @@ serve(async (req) => {
       console.log(`Wrote off ${cancelledInsuranceCharges.length} unpaid insurance charge(s) totalling ${totalWrittenOff}`);
     }
 
+    // Close any payment link still open on this rental (a link staff emailed
+    // from New Rental, or any unpaid checkout). Left open, the customer could
+    // still pay a cancelled rental. A session paid this very second is left to
+    // the webhook, which records it.
+    const { data: openLinks } = await supabase
+      .from("payments")
+      .select("id, stripe_checkout_session_id, platform_account")
+      .eq("rental_id", rentalId)
+      .eq("status", "Pending")
+      .not("stripe_checkout_session_id", "is", null);
+    for (const link of openLinks ?? []) {
+      try {
+        const { client, options } = resolveForRecord(link);
+        const session = await client.checkout.sessions.retrieve(link.stripe_checkout_session_id, undefined, options);
+        if (session.status === "complete") continue;
+        if (session.status === "open") await client.checkout.sessions.expire(session.id, undefined, options);
+        await supabase.from("payments")
+          .update({ status: "Reversed", remaining_amount: 0, capture_status: "expired", updated_at: new Date().toISOString() })
+          .eq("id", link.id).eq("status", "Pending");
+      } catch (linkErr) {
+        console.error("Could not close payment link", link.id, linkErr);
+      }
+    }
+
     // Update vehicle status back to Available
     if (rental.vehicle_id) {
       await supabase
