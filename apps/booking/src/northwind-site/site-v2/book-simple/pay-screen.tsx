@@ -35,6 +35,11 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
   const [draft] = useState(readDraft);
   const booking = useVehicleBooking(vehicleId, { simple: true, hasOwnDraft: draft?.vehicleId === vehicleId });
   const { tenant, vehicle, quote } = booking;
+  // Priced once: a promo code or an extra reloads the price, and the card form
+  // must stay on screen meanwhile (taking it away crashed Stripe, QA 16 Dec).
+  // Pay itself waits for the new price.
+  const priced = useRef(false);
+  if (quote.ready) priced.current = true;
 
   const setup = useQuery({
     queryKey: ["simple-booking-card-setup", tenant?.slug],
@@ -101,7 +106,7 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
   }
   if (setup.isError) return <CardFormFailed />;
   if (setup.data?.provider === null) return <StepNotice title="Online booking isn't open yet" body={setup.data.reason} action={{ label: "Back", onClick: onBack }} />;
-  if (!booking.hydrated || !vehicle || !setup.data || !quote.ready) return <PaySkeleton />;
+  if (!booking.hydrated || !vehicle || !setup.data || !priced.current) return <PaySkeleton />;
 
   const form = { booking, placeLabel, startError: returnError, onBack, onPaid, onBusyChange };
   return setup.data.provider === "square" ? <SquarePay setup={setup.data} {...form} /> : <StripePay setup={setup.data} {...form} />;
