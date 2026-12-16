@@ -43,43 +43,44 @@ export function StripePay({ setup, ...form }: PayFormProps & { setup: StripeSetu
       gone = true;
     };
   }, [stripe]);
-  const amount = quote.ready ? quote.grandTotalCents : 0;
-  // Built once, from the first real price. Stripe destroys the card form when
-  // its options are thrown away and made again, which is what crashed the page
-  // when a promo code reloaded the price. A new price only updates the amount.
-  const [options, setOptions] = useState<StripeElementsOptions | null>(null);
+  // The last real price. While a promo code or an extra is being priced the
+  // quote is not ready; the form keeps the old amount (Pay waits for the new one).
+  const [amount, setAmount] = useState(0);
   useEffect(() => {
-    if (options || amount <= 0) return;
-    setOptions({
-      mode: "payment",
-      amount,
-      currency: setup.currency,
-      // The card is kept for charges after the rental. Sent by the server,
-      // because the payment it makes must be set up the same way.
-      ...(setup.elements ?? { setupFutureUsage: "off_session" }),
-      appearance,
-      fonts: [...V2_ELEMENTS_FONTS],
-    });
-  }, [options, amount, setup, appearance]);
+    if (quote.ready && quote.grandTotalCents > 0) setAmount(quote.grandTotalCents);
+  }, [quote.ready, quote.grandTotalCents]);
+  const options = useMemo<StripeElementsOptions | null>(
+    () =>
+      amount > 0
+        ? {
+            mode: "payment",
+            amount,
+            currency: setup.currency,
+            // The card is kept for charges after the rental. Sent by the server,
+            // because the payment it makes must be set up the same way.
+            ...(setup.elements ?? { setupFutureUsage: "off_session" }),
+            appearance,
+            fonts: [...V2_ELEMENTS_FONTS],
+          }
+        : null,
+    [setup, amount, appearance],
+  );
 
   if (failed) return <CardFormFailed />;
   if (!options) return <PaySkeleton />;
+  // A new price builds a NEW card form (key). Changing the options of the one
+  // on screen made Stripe's React library update a field it had already
+  // destroyed, and the page crashed when a promo code was applied (QA 16 Dec).
   return (
-    <Elements stripe={stripe} options={options}>
-      <StripeForm setup={setup} amount={amount} {...form} />
+    <Elements key={amount} stripe={stripe} options={options}>
+      <StripeForm setup={setup} {...form} />
     </Elements>
   );
 }
 
-function StripeForm({ setup, amount, ...props }: PayFormProps & { setup: StripeSetup; amount: number }) {
+function StripeForm({ setup, ...props }: PayFormProps & { setup: StripeSetup }) {
   const stripe = useStripe();
   const elements = useElements();
-  // A promo code or an extra changes the price: the amount is updated in place.
-  // While the price reloads the old amount stays; the server checks the amount
-  // against the booking anyway before anything is charged.
-  useEffect(() => {
-    if (elements && amount > 0) elements.update({ amount });
-  }, [elements, amount]);
   const { quote, tenant } = props.booking;
   const [shown, setShown] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
