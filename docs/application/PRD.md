@@ -34,6 +34,7 @@ feature's folder.
 | 024 | Customers | Being built | Staff keep a record of every renter, and each renter has an account to see rentals, pay, sign and manage their details; a full QA pass and its fixes. |
 | 026 | Installments with Klarna | Being built | A renter splits the cost with Klarna, the company gets the full amount up front, and Drive247's own installment plans are removed. Northwind only for now. |
 | 028 | Messages: in-app, SMS, email and calls | Being built | Staff talk to each customer in one place by in-app message, text, email or call, and nothing a customer sends is lost; a QA pass and its fixes. |
+| 030 | New Rental takes payment three ways, with extras | Being built | Staff making a rental choose card on the screen, paid in person, or an emailed payment link, and can add extras. |
 
 ## feat-001 · Account creation and the account
 
@@ -1400,3 +1401,52 @@ On 12 December 2026 Ghulam asked us to make sure texts, calls and call forwardin
 - `npm run eval -- feat-028` proves the rules above on staging.
 - The QA report for feat-028 is ticked on ray2.
 - A text from a linked number appears in its customer's chat.
+
+## feat-030 · New Rental takes payment three ways, with extras
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-030-new-rental-payments`
+
+### In one line
+When staff make a rental in the portal, they choose how the customer pays: a card on the screen, money already taken in person, or a payment link by email. They can also add extras such as a child seat.
+
+### Why we have it
+Haris's guide "How rentals are made" (December 2026) asked for it. Before, staff making a rental could only take a card on the screen. A customer standing at the desk with cash, a customer who paid by bank transfer, or a customer on the phone who wants to pay later on their own phone, all had to be handled outside the system. Extras could only be added after the rental was made.
+
+### Who it is for
+- **A company's staff**, making a rental for a customer in the portal.
+- **A renter**, who pays at the desk, by bank transfer, or from an emailed link.
+- **Staff who may only look**, who must not be able to take payments.
+
+### What happens
+1. **Staff take a card on the screen.** This works as it did before. The customer types their card and the rental is paid.
+2. **The customer paid in person.** Staff choose "Paid in person", pick Cash, Card machine or Bank transfer, and may add a note such as a receipt number. The button says "Record $X paid". The rental is made and shows as paid, and "Payment recorded. The rental is paid." appears. The rental's history says who recorded it, how, and the note.
+3. **Staff press the button twice by mistake.** Only one payment is recorded.
+4. **Staff email a payment link.** Staff choose "Email a payment link". The customer gets an email with a secure Stripe link for what is owed. The rental is made and shows as unpaid. When the customer pays, the rental turns paid by itself, usually within a minute.
+5. **The customer has no email address.** Staff see "This customer has no email address. Add one, or choose another way to pay." and nothing is made.
+6. **The card on the link is declined.** Stripe tells the customer. The rental stays unpaid, and the link still works.
+7. **The link is not paid.** The rental's payments page shows "Unpaid · payment link sent X ago" with two buttons: **Send a new link** and **Cancel rental**. Sending a new link closes the old one. A link that expires never cancels the rental.
+8. **Staff cancel the unpaid rental.** The rental is cancelled and its payment link is closed, so the customer can no longer pay for it.
+9. **Staff add extras.** Under Extras, staff press + or − on each extra, such as a child seat or GPS. An extra cannot go above the number that is free. The extras are on the price, the total and the bill.
+10. **Staff who may only look try to take a payment.** They are refused with "View-only staff cannot take payments." and nothing is recorded.
+11. **The bill changed before the payment was recorded.** Nothing is recorded, and staff see "The price has changed. Nothing was recorded."
+
+### The rules
+- The amount recorded or put on the link is what the rental owes, worked out again on our side, not the number sent from the screen.
+- If what the rental owes differs from the amount on the button by more than 1 cent, nothing is recorded or sent.
+- A rental that owes nothing cannot be paid again.
+- Payments recorded in person are kept as Cash, Card or Bank Transfer.
+- Only one payment link is open for a rental at a time.
+- Head admins, admins, ops and managers with edit access to Rentals may take payments. Viewers, and managers without edit access, may not.
+- Payment links are only for companies that take payments through Stripe.
+- Staff only work on rentals of their own company, and never on a rental that is cancelled, rejected or closed.
+
+### What it does not do
+- A customer booking on the website still pays by card. These three choices are only for staff.
+- Paying in person keeps no card on file, so later charges (fuel, tolls, damage) must be taken another way.
+- It does not send a reminder if the link is not paid; staff send a new link themselves.
+- It does not let one rental hold more than one car.
+
+### How we know it is working
+- `npm run eval -- feat-030` proves the rules above on staging.
+- The QA report for feat-030 is ticked on ray1.
+- A rental recorded as paid in person shows nothing owed, and its history names the staff member.

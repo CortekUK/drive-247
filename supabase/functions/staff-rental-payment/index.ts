@@ -90,6 +90,11 @@ async function record(sb: Sb, staff: Row, rental: Row, body: Row): Promise<Respo
   if (owed === 0) return refuse(409, 'already_paid', 'This rental is already paid. Nothing was recorded.');
   if (!priceMatches(owed, body.expectedCents)) return refuse(409, 'price_changed', 'The price has changed. Nothing was recorded.');
 
+  // Two presses at once: only the press that moves the rental's updated_at on from what it read may record.
+  const { data: claimed } = await sb.from('rentals').update({ updated_at: new Date().toISOString() })
+    .eq('id', rental.id).eq('updated_at', rental.updated_at).select('id');
+  if (!claimed?.length) return refuse(409, 'already_paid', 'This rental is already paid. Nothing was recorded.');
+
   const { data: payment, error } = await sb.from('payments').insert({
     customer_id: rental.customer_id, vehicle_id: rental.vehicle_id, rental_id: rental.id, tenant_id: rental.tenant_id,
     amount: dollars(owed), remaining_amount: dollars(owed), payment_date: today(), method,
@@ -99,7 +104,7 @@ async function record(sb: Sb, staff: Row, rental: Row, body: Row): Promise<Respo
 
   // Two presses at once: both may have read the same amount owed. The first row wins.
   const { data: rivals } = await sb.from('payments').select('id').eq('rental_id', rental.id).eq('booking_source', 'admin')
-    .eq('status', 'Completed').is('stripe_checkout_session_id', null).gte('created_at', new Date(Date.now() - 60_000).toISOString())
+    .in('status', ['Completed', 'Applied']).is('stripe_checkout_session_id', null).gte('created_at', new Date(Date.now() - 60_000).toISOString())
     .order('created_at').order('id');
   if (rivals && rivals.length > 1 && rivals[0].id !== payment.id) {
     await sb.from('payments').delete().eq('id', payment.id);
@@ -208,7 +213,7 @@ Deno.serve(async (req) => {
     if (!UUID_RE.test(rentalId)) return refuse(400, 'bad_request', 'The request could not be read.');
     const { staff, fail } = await staffFor(sb, req);
     if (fail) return fail;
-    const { data: rental } = await sb.from('rentals').select('id, tenant_id, customer_id, vehicle_id, rental_number, status')
+    const { data: rental } = await sb.from('rentals').select('id, tenant_id, customer_id, vehicle_id, rental_number, status, updated_at')
       .eq('id', rentalId).eq('tenant_id', staff!.tenant_id).maybeSingle();
     if (!rental) return refuse(404, 'not_found', 'That rental was not found.');
     if (['Cancelled', 'Rejected', 'Closed'].includes(rental.status)) return refuse(409, 'not_open', 'This rental is not open, so no payment can be taken.');

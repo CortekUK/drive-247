@@ -1,0 +1,94 @@
+# QA report · feat-030 · New Rental takes payment three ways, with extras
+
+**Checked by:** Hamza · **Status:** 0 of 17 checked · **Evals:** 22/22 proved (`evals/RESULTS.md`)
+
+| Part | Where | Checked |
+|---|---|---|
+| 1. Full check | https://northwind.portal.ray1.drive-247.com | 0 of 15 |
+| 2. Staging look | https://northwind.portal.staging.drive-247.com | 0 of 1 |
+| 3. Production check | northwind, live | 0 of 1 |
+
+Most of part 1 was walked on ray1 on 16 Dec 2026. The rental numbers from that walk are given with each item; each is ticked only with Hamza's own words.
+
+## Part 1 · Full check
+
+### 1. Card on this screen
+- **Why by hand:** PRD story 1; Stripe's own card form.
+- **Do:** Portal → Rentals → New Rental → Honda Civic, 2 days → a customer → Card on this screen → 4242 4242 4242 4242 → pay.
+- **You should see:** $217.60 paid; the rental shows nothing owed. (16 Dec: R-3d8229)
+- [ ] Checked
+
+### 2. Paid in person, Cash, with a note and an extra
+- **Why by hand:** PRD stories 2, 3, 9; spec 03.7, 03.9, 03.12.
+- **Do:** New Rental → add a $10 extra → Paid in person → Cash → note "Receipt 1001" → double-click Record $X paid.
+- **You should see:** "Payment recorded. The rental is paid."; one payment; history names you and the note. (16 Dec: R-d9ec66, $291.40)
+- [ ] Checked
+
+### 3. Paid in person, Card machine
+- **Do:** as item 2, with Card machine and one child seat ($20).
+- **You should see:** $237.60 recorded as Card, and an Extras charge of $20. (16 Dec: R-1654e0)
+- [ ] Checked
+
+### 4. Paid in person, Bank transfer
+- **You should see:** $217.60 recorded as Bank Transfer, rental paid. (16 Dec: R-ed54a3)
+- [ ] Checked
+
+### 5. Extras stop at their maximum
+- **Why by hand:** spec 03.11, a screen.
+- **Do:** press + on Child seat ("2 free") three times.
+- **You should see:** it stops at 2.
+- [ ] Checked
+
+### 6. Email a payment link, rental stays unpaid
+- **Why by hand:** PRD story 4; a real email and Stripe's page.
+- **You should see:** the email arrives; the rental shows "Unpaid · payment link sent X ago". (16 Dec: R-3560cd)
+- [ ] Checked
+
+### 7. Paying the link marks the rental paid by itself
+- **Why by hand:** spec 03.1, 03.2; Stripe and the scheduled job.
+- **You should see:** within about a minute the rental shows paid. (16 Dec: R-f4f527)
+- [ ] Checked
+
+### 8. Send a new link closes the old one
+- **Why by hand:** spec 02.19, 03.10.
+- **You should see:** the old link says it has expired; the new one works.
+- [ ] Checked
+
+### 9. Declined card keeps the rental unpaid
+- **Do:** open the link and pay with 4000 0000 0000 0002.
+- **You should see:** Stripe declines; the rental still owes $217.60. (16 Dec: R-496230)
+- [ ] Checked
+
+### 10. Cancel rental from the unpaid bar closes the link
+- **Why by hand:** spec 03.5.
+- **You should see:** the rental is Cancelled, and opening the old link says it has expired. (16 Dec: R-bc9671)
+- [ ] Checked
+
+### 11. Customer with no email
+- **You should see:** "This customer has no email address. Add one, or choose another way to pay." and no rental made.
+- [ ] Checked
+
+### 12. A staff booking shows in the customer's own portal (found while testing)
+- **You should see:** the rental in the customer's Rentals on the booking site within about 20 seconds. (16 Dec: R-542a5a, QA Demo Customer)
+- [ ] Checked
+
+### 13. A manager with view-only Rentals is refused
+- **Why by hand:** spec 02.4, needs a manager login.
+- [ ] Checked
+
+### 14. A Square company has no link option
+- **Why by hand:** spec 02.16, needs a Square company login.
+- [ ] Checked
+
+### 15. Money math by calculator
+- **Why by hand:** money math, spec 01.
+- **Do:** redo rows 1, 2 and 5 of the first table and rows 4 and 5 of the second; compare with a rental's bill on screen.
+- [ ] Checked
+
+## Part 2 · Staging look
+### 16. New Rental shows the three choices, and Paid in person records once
+- [ ] Checked
+
+## Part 3 · Production check
+### 17. One Paid in person rental on northwind, then cancel it
+- [ ] Checked
