@@ -135,7 +135,9 @@ function StripeForm({ setup, ...props }: PayFormProps & { setup: StripeSetup }) 
     terms: withKlarna
       ? KLARNA_TERMS
       : `By paying you authorise ${tenant?.company_name ?? "the rental company"} to store this card securely and to charge it later for the amounts you agreed to above. You can ask them to remove it once the rental is closed and settled.`,
-    aside: setup.klarna ? <KlarnaLine amount={quote.grandTotalCents} currency={setup.currency} /> : null,
+    // Rebuilt for each price (key): updating its amount in place crashed the
+    // page when a promo code was applied (QA 16 Dec).
+    aside: setup.klarna && quote.ready ? <KlarnaLine key={quote.grandTotalCents} amount={quote.grandTotalCents} currency={setup.currency} /> : null,
     fields: (
       <PaymentElement
         options={{
