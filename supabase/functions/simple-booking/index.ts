@@ -10,6 +10,7 @@
 //   change-email    { token, email }           wrong email typed before paying; then a new code
 //   status          { tenant_id, rental_id }   signed in: the steps left on one rental
 //   start-id        { tenant_id, rental_id }   signed in: the ID check link
+//   cover-prices    { tenant_id, rental_id }   signed in: Bonzah's real price for each cover, nothing bought
 //   buy-cover       { tenant_id, rental_id, coverage, details }   signed in: quote, then a checkout page
 //   add-extras      { tenant_id, rental_id, extras }   signed in: priced here, put on the bill
 //   pay-extras, remove-extras   { tenant_id, rental_id }   signed in: pay for them, or take unpaid ones off
@@ -36,7 +37,7 @@ import { klarnaPaidRentals, klarnaSwitchedOn, paymentRules } from '../_shared/kl
 import { getBonzahSellability } from '../_shared/bonzah-client.ts';
 import { getTenantNotificationRecipient, sendResendEmail } from '../_shared/resend-service.ts';
 import { bookingVerificationState, startFromBooking } from '../_shared/verification/booking.ts';
-import { addExtras, buyCover, extrasOwed, payExtras, removeExtras, settleCover, settleExtras, type Outcome } from './addons.ts';
+import { addExtras, buyCover, coverPrices, extrasOwed, payExtras, removeExtras, settleCover, settleExtras, type Outcome } from './addons.ts';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -520,6 +521,7 @@ Deno.serve(async (req: Request) => {
         return reply({ ok: true, steps, coverPaid, paid, cancelled, canCancel });
       }
       case 'status':
+      case 'cover-prices':
       case 'start-id':
       case 'buy-cover':
       case 'add-extras':
@@ -530,6 +532,11 @@ Deno.serve(async (req: Request) => {
         if (own.fail) return own.fail;
         const { tenant, rental, customer } = own;
         if (body.action === 'request-cancel') return await requestCancel(sb, tenant, rental, customer, body);
+        if (body.action === 'cover-prices') {
+          const priced = await coverPrices(sb, tenant, rental);
+          if (priced.ok) return reply({ ok: true, ...priced.body });
+          return reply({ ok: false, code: priced.code, error: priced.error }, priced.status);
+        }
         if (['buy-cover', 'add-extras', 'pay-extras', 'remove-extras'].includes(body.action)) {
           return await changeRental(sb, tenant, rental, customer, body, req);
         }
