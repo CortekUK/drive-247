@@ -119,12 +119,34 @@ export function useRentalTemplateChoiceV2(rental: RentalRow, enabled: boolean) {
   const routeChoice = useMemo(() => defaultTemplateFor(templates, category), [templates, category]);
 
   const pickable = useMemo(() => pickableTemplatesV2(templates), [templates]);
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  // The pick stays with the rental (feat-031 issue 14): it used to live only
+  // in this screen, so leaving and coming back sent the default again. Kept in
+  // this browser per rental; rental_agreements has no template column yet.
+  const storageKey = `d247:rental-template:${rental.id}`;
+  const [pickedId, setPickedIdState] = useState<string | null>(() => {
+    try {
+      return typeof window === "undefined" ? null : window.localStorage.getItem(storageKey);
+    } catch {
+      return null;
+    }
+  });
+  const setPickedId = useCallback(
+    (id: string | null) => {
+      setPickedIdState(id);
+      try {
+        if (id) window.localStorage.setItem(storageKey, id);
+        else window.localStorage.removeItem(storageKey);
+      } catch {
+        /* private window: the pick lasts for this visit only */
+      }
+    },
+    [storageKey],
+  );
   // Only a template with wording can be picked; one emptied since falls back
   // to the route's choice, which is then sent without a templateId.
   const picked = pickedId ? (pickable.find((t) => t.id === pickedId) ?? null) : null;
   const selected = picked ?? routeChoice;
-  const reset = useCallback(() => setPickedId(null), []);
+  const reset = useCallback(() => setPickedId(null), [setPickedId]);
   const ready = !templatesLoading && !error;
 
   return {

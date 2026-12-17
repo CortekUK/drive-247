@@ -181,7 +181,14 @@ export async function POST(request: NextRequest) {
         }
 
         // Map to our status
-        const newStatus = mapDocumentStatus(propsData.status);
+        let newStatus = mapDocumentStatus(propsData.status);
+        // BoldSign keeps a document "InProgress" after the renter opens it; the
+        // opening is only in its history. Without this the rental's Opened step
+        // never lit, even after Check (feat-031 R3).
+        if (newStatus === 'sent') {
+            const history: Array<{ action?: string }> = Array.isArray(propsData.documentHistory) ? propsData.documentHistory : [];
+            if (history.some((h) => /view/i.test(String(h?.action ?? '')))) newStatus = 'viewed';
+        }
         console.log('Mapped status:', newStatus);
 
         const updateData: Record<string, any> = {

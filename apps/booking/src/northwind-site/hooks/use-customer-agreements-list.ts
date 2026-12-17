@@ -75,6 +75,8 @@ export function useCustomerAgreementsList() {
   const query = useQuery({
     queryKey: ['customer-agreements-list', tenantId, customerId],
     enabled: !!tenantId && !!customerId,
+    // Look again every 30 seconds while something still waits for a signature.
+    refetchInterval: (q: any) => ((q.state.data as AgreementListRow[] | undefined)?.some((r) => r.status === 'pending') ? 30_000 : false),
     queryFn: async (): Promise<AgreementListRow[]> => {
       // Ask the signing service for the latest status of this customer's
       // waiting individual agreements first (they have no webhook), so one
@@ -100,9 +102,32 @@ export function useCustomerAgreementsList() {
         throw new Error(individual.error.message || 'Your agreements could not be loaded');
       }
 
+      // A rental agreement still waiting may already be signed on BoldSign
+      // when its message never reached us (staging never gets one). Ask, the
+      // same backup the rental page uses (/api/esign/settle), so the list
+      // reads Signed without staff pressing Check (feat-031 B3).
+      const settled = new Set<string>();
+      const waiting = (rental.data ?? []).filter(
+        (r: any) => r.rental_id && r.document_id && toAgreementStatus(r.document_status) === 'pending',
+      );
+      if (waiting.length) {
+        const token = (await sb.auth.getSession()).data?.session?.access_token;
+        await Promise.all(
+          waiting.map(async (r: any) => {
+            const res = await fetch('/api/esign/settle', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+              body: JSON.stringify({ agreementId: r.id, rentalId: r.rental_id }),
+            }).catch(() => null);
+            const out = (await res?.json().catch(() => null)) as { signed?: boolean } | null;
+            if (out?.signed) settled.add(r.id);
+          }),
+        );
+      }
+
       const rows: AgreementListRow[] = [];
       for (const r of rental.data ?? []) {
-        const status = toAgreementStatus(r.document_status);
+        const status = settled.has(r.id) ? 'signed' : toAgreementStatus(r.document_status);
         if (status === 'hidden') continue;
         const rentalRow = one<{ id: string; rental_number: string | null }>(r.rentals);
         const rentalId = r.rental_id ?? rentalRow?.id ?? null;
@@ -215,7 +240,7 @@ export async function fetchRentalSignLink(row: { id: string; rentalId: string | 
     body: JSON.stringify({
       rentalId: row.rentalId,
       agreementId: row.id,
-      returnUrl: typeof window !== 'undefined' ? `${window.location.origin}/portal/agreements?signed=true` : undefined,
+      returnUrl: typeof window !== 'undefined' ? `${window.location.origin}/portal/agreements` : undefined,
     }),
   });
   const result = await response.json().catch(() => ({}));

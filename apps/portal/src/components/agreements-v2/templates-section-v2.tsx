@@ -344,18 +344,21 @@ function TemplateCardV2({
           )}
           {/* Delete, on the far side. The default cannot go: it is what a
               rental sends, so the button says why instead of vanishing. */}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="ml-auto text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            onClick={onDelete}
-            disabled={template.isDefault || deleteBusy}
-            aria-label={`Delete ${name}`}
-            title={template.isDefault ? "Your default template can’t be deleted. Set another one as default first." : `Delete ${name}`}
-          >
-            {deleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
-          </Button>
+          {/* A disabled button shows no tooltip (pointer-events-none), so the reason sits on a wrapper (feat-031 T5). */}
+          <span className="inline-flex ml-auto" title={template.isDefault ? "Your default template can’t be deleted. Set another one as default first." : `Delete ${name}`}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="ml-auto text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              onClick={onDelete}
+              disabled={template.isDefault || deleteBusy}
+              aria-label={`Delete ${name}`}
+              title={template.isDefault ? "Your default template can’t be deleted. Set another one as default first." : `Delete ${name}`}
+            >
+              {deleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
+            </Button>
+          </span>
         </div>
       )}
     </li>
@@ -522,22 +525,29 @@ function TemplatesTableV2({
                         >
                           <Pencil />
                         </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() => onDelete(template)}
-                          disabled={template.isDefault || deletingId !== null}
-                          aria-label={`Delete ${name}`}
-                          title={
+                        {/* A disabled button shows no tooltip (pointer-events-none), so the reason sits on a wrapper (feat-031 T5). */}
+                        <span className="inline-flex" title={
                             template.isDefault
                               ? "Your default template can’t be deleted. Make another one the default first."
                               : "Delete"
-                          }
-                        >
-                          {deletingId === template.id ? <Loader2 className="animate-spin" /> : <Trash2 />}
-                        </Button>
+                          }>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => onDelete(template)}
+                            disabled={template.isDefault || deletingId !== null}
+                            aria-label={`Delete ${name}`}
+                            title={
+                              template.isDefault
+                                ? "Your default template can’t be deleted. Make another one the default first."
+                                : "Delete"
+                            }
+                          >
+                            {deletingId === template.id ? <Loader2 className="animate-spin" /> : <Trash2 />}
+                          </Button>
+                        </span>
                         {/* Status only: a short menu that opens below the dots, lined up with their right edge. */}
                         <DropdownMenu modal={false}>
                           <DropdownMenuTrigger asChild>
