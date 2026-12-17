@@ -104,7 +104,7 @@ Tested by Hamza (with Claude) on 17 Dec 2026, on https://northwind.portal.stagin
 | 19: From after To swapped silently | Note under the dates says so |
 | 0: Trax never tries the backup OpenAI key | Tries OPENAI_API_KEY_FALLBACK when the main key is refused (needs a deploy of trax-agreement-editor to staging) |
 
-Not changed: the phone's small Download icon is a deliberate design (owner, 23 Oct 2026). The "xxxx" placeholder rows (R10) were not found in the code; left for a recheck on ray2.
+Not changed: the phone's small Download icon is a deliberate design (owner, 23 Oct 2026). The "xxxx" rows (R10) are the loading skeleton (agreements-page-v2 SKELETON_AGREEMENTS): shapes only on screen, hidden from screen readers (inert, aria-hidden); the text tool read them while loading. Checked on ray2 18 Dec: real list shows once loaded. Not a bug.
 
 ## Fixed on this branch, round 2 (18 Dec)
 
