@@ -97,7 +97,7 @@ export function CoverForm({ tenantId, rental }: { tenantId: string; rental: Cust
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="text-[14.5px] font-medium text-pv-fg">{info.name}</span>
-                    <span className="shrink-0 text-[14px] font-medium tabular-nums text-pv-fg">{breakdown ? formatCurrency(breakdown[key]) : ''}</span>
+                    <span className="shrink-0 text-[14px] font-medium tabular-nums text-pv-fg">{breakdown && !repriced ? formatCurrency(breakdown[key]) : ''}</span>
                   </span>
                   <span className="mt-1 block text-[13px] leading-relaxed text-pv-muted-fg">{info.description}</span>
                 </span>
@@ -156,20 +156,23 @@ export function CoverForm({ tenantId, rental }: { tenantId: string; rental: Cust
         <a href={BONZAH_LINKS.privacyPolicy} target="_blank" rel="noreferrer" className={LINK}>{BONZAH_DISCLOSURE_AGREEMENT.privacyLabel}</a>
         {BONZAH_DISCLOSURE_AGREEMENT.suffix}
       </p>
+      {/* One button, one price. Once the insurer has quoted, only its price is shown:
+          the per-cover amounts above are estimates, so they are hidden too. */}
       {repriced ? (
-        <div role="alert" className="flex flex-col gap-3 rounded-2xl border border-pv-primary p-4">
-          <p className="text-[14px] text-pv-fg">
-            The insurer&apos;s final price for this cover is {formatCurrency(repriced.amount)}, not {formatCurrency(total)}.
+        <>
+          <p role="status" className="text-[14px] text-pv-fg">
+            The insurer&apos;s price for the cover you chose is {formatCurrency(repriced.amount)}.
           </p>
           <button type="button" onClick={() => window.location.assign(repriced.url)} className={cn(V2_BUTTON_PRIMARY, 'h-11 w-full cursor-pointer px-5 sm:w-auto sm:self-start')}>
             Pay {formatCurrency(repriced.amount)} for cover
           </button>
-        </div>
-      ) : null}
-      <button type="button" onClick={() => void pay()} disabled={busy || !any || !!repriced} className={cn(V2_BUTTON_PRIMARY, 'h-11 w-full cursor-pointer px-5 sm:w-auto sm:self-start')}>
-        {busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}
-        {total > 0 ? `Pay ${formatCurrency(total)} for cover` : 'Continue'}
-      </button>
+        </>
+      ) : (
+        <button type="button" onClick={() => void pay()} disabled={busy || !any} className={cn(V2_BUTTON_PRIMARY, 'h-11 w-full cursor-pointer px-5 sm:w-auto sm:self-start')}>
+          {busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}
+          {total > 0 ? `Pay ${formatCurrency(total)} for cover` : 'Continue'}
+        </button>
+      )}
       {error ? <p role="alert" className="text-[13.5px] text-pv-danger">{error}</p> : null}
     </div>
   );
