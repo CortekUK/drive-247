@@ -824,7 +824,13 @@ export function useCustomerRentals(
         // A failed payment (declined card, failed bank check) leaves its draft
         // behind, cancelled and never paid. The renter was told nothing was
         // booked, so it is not shown to them. Staff still see it in the portal.
-        .filter((row) => !(String(row.status ?? '').toLowerCase() === 'cancelled' && String(row.payment_status ?? '').toLowerCase() === 'pending'))
+        // A rental staff cancelled carries their reason and stays listed: the renter
+        // was emailed that it was cancelled. Only the site's own drafts are hidden.
+        .filter((row) => !(
+          String(row.status ?? '').toLowerCase() === 'cancelled' &&
+          String(row.payment_status ?? '').toLowerCase() === 'pending' &&
+          (!row.cancellation_reason || row.cancellation_reason === 'customer_requested')
+        ))
         .map((row) => normalizeCustomerRental(row, tenant, today));
     },
     enabled: !!customerId && !!tenantId,
