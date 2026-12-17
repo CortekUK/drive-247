@@ -251,7 +251,8 @@ export function StagePayments({ detail, refetch }: StageProps) {
   // A cancelled or rejected rental is not chased for what it was never paid.
   const closed = statusLc === "cancelled" || statusLc === "rejected";
   const newestPaid = [...ledger.payments]
-    .filter((p) => p.amountCents - p.refundedCents > 0)
+    // Only money that arrived: a link still waiting, or closed, refunds nothing.
+    .filter((p) => (p.status === "paid" || p.status === "partly_refunded") && p.amountCents - p.refundedCents > 0)
     .sort((a, b) => (a.at < b.at ? 1 : -1))[0];
 
   return (
