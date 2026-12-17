@@ -248,6 +248,8 @@ export function StagePayments({ detail, refetch }: StageProps) {
      its ceiling is what that payment still holds, not the rental price. */
   const statusLc = String(detail.rental.status ?? "").toLowerCase();
   const showCancel = statusLc === "pending" || statusLc === "active";
+  // A cancelled or rejected rental is not chased for what it was never paid.
+  const closed = statusLc === "cancelled" || statusLc === "rejected";
   const newestPaid = [...ledger.payments]
     .filter((p) => p.amountCents - p.refundedCents > 0)
     .sort((a, b) => (a.at < b.at ? 1 : -1))[0];
@@ -306,11 +308,14 @@ export function StagePayments({ detail, refetch }: StageProps) {
           <div className="flex flex-wrap items-end gap-x-10 gap-y-4" data-tour="rental-outstanding">
             <div className="min-w-0">
               <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
-                {t.outstanding === 0 ? "Settled" : overdue ? "Overdue" : "Remaining"}
+                {closed ? "Cancelled" : t.outstanding === 0 ? "Settled" : overdue ? "Overdue" : "Remaining"}
               </p>
-              <p className={cn("mt-1 font-heading text-4xl font-semibold leading-none tracking-tight tabular-nums", remainingTone)}>
-                {usd(t.outstanding)}
+              <p className={cn("mt-1 font-heading text-4xl font-semibold leading-none tracking-tight tabular-nums", closed ? "text-muted-foreground" : remainingTone)}>
+                {usd(closed ? 0 : t.outstanding)}
               </p>
+              {closed && t.outstanding > 0 && (
+                <p className="mt-1.5 text-xs text-muted-foreground">Nothing is collected on a cancelled rental. {usd(t.outstanding)} was charged and not paid.</p>
+              )}
             </div>
             {/* Total − Paid = Remaining: the equation the Finances table reads in. */}
             <p className="pb-1 text-sm tabular-nums text-muted-foreground">
@@ -318,7 +323,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
               <span className="mx-2 text-muted-foreground/50">−</span>
               <span className="text-foreground">{usd(t.applied)}</span> paid
               <span className="mx-2 text-muted-foreground/50">=</span>
-              <span className={cn("font-semibold", remainingTone)}>{usd(t.outstanding)}</span>
+              <span className={cn("font-semibold", closed ? "text-muted-foreground" : remainingTone)}>{usd(t.outstanding)}</span>
             </p>
             <span className="flex-1" />
             {/* Apart on purpose: a hold is not money in. */}
@@ -617,6 +622,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
           vehicle: { make: detail.vehicle?.make ?? undefined, model: detail.vehicle?.model ?? undefined },
           monthly_amount: Number(detail.rental.monthly_amount) || 0,
         }}
+        nothingPaid={!newestPaid}
         payment={
           newestPaid
             ? { id: newestPaid.id, amount: Math.round(newestPaid.amountCents - newestPaid.refundedCents) / 100 }
@@ -689,7 +695,7 @@ function PaymentLine({
         : "Pending"
       : p.status === "failed"
         ? p.deadReason === "declined"
-          ? "Declined"
+          ? p.proof.source === "link" ? "Link closed" : "Declined"
           : linkWords(p.proof.source === "link" ? p.proof.state : null)
         : null;
   return (

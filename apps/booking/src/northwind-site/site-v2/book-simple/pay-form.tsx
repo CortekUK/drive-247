@@ -71,6 +71,9 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [error, setError] = useState<string | null>(startError);
+  // A message about the last customer is not about the next one.
+  const customerId = staff?.customer?.id ?? null;
+  useEffect(() => { setError(null); }, [customerId]);
   const [carGone, setCarGone] = useState(false);
   const [tried, setTried] = useState(false);
   const problem = error ?? card.loadError;
@@ -106,7 +109,8 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
   const takeOther = async (other: Exclude<PayWay, "card">): Promise<PayOutcome> => {
     if (!vehicle) return { message: "The car is still loading. Try again." };
     if (!quote.ready) return { message: "The price is updating. Nothing has been recorded. Try again in a moment." };
-    if (other === "link" && !staff?.customer?.email) return { message: "This customer has no email address. Add one, or choose another way to pay." };
+    // The choice above already says so in words; saying it twice reads as two problems.
+    if (other === "link" && !staff?.customer?.email) return { message: "" };
     if (!booking.validation.isComplete || !agreed) {
       void booking.prepareCheckout();
       return { message: "Please fill in what's marked above." };
@@ -188,7 +192,7 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
       const outcome = await charge();
       if ("paid" in outcome) onPaid(outcome.paid);
       else {
-        setError(outcome.message);
+        setError(outcome.message || null);
         setCarGone(outcome.carGone === true);
       }
     } catch (cause) {
