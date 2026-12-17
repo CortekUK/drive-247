@@ -39,6 +39,8 @@ export function CoverForm({ tenantId, rental }: { tenantId: string; rental: Cust
   const [details, setDetails] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The insurer's final quote, when it differs from the price shown: confirmed before paying.
+  const [repriced, setRepriced] = useState<{ url: string; amount: number } | null>(null);
   const prices = useQuery({
     queryKey: ['cover-prices', rental.startDate, rental.endDate],
     queryFn: () => fetchCoverPrices(rental.startDate, rental.endDate ?? rental.startDate),
@@ -48,7 +50,8 @@ export function CoverForm({ tenantId, rental }: { tenantId: string; rental: Cust
   const total = breakdown ? KEYS.reduce((sum, key) => sum + (coverage[key] ? breakdown[key] : 0), 0) : 0;
   const any = KEYS.some((key) => coverage[key]);
 
-  const toggle = (key: CoverKey) =>
+  const toggle = (key: CoverKey) => {
+    setRepriced(null); // a different choice is a different quote
     setCoverage((now) => {
       const next = { ...now, [key]: !now[key] };
       // Supplemental liability only exists on top of the renter's liability cover.
@@ -56,12 +59,19 @@ export function CoverForm({ tenantId, rental }: { tenantId: string; rental: Cust
       if (key === 'rcli' && !next.rcli) next.sli = false;
       return next;
     });
+  };
 
   const pay = async () => {
     setBusy(true);
     setError(null);
     const result = await buyCover(tenantId, rental.id, coverage, details);
     if (result.ok) {
+      // Never send someone to pay a different amount from the one on the button.
+      if (Math.round(result.amount * 100) !== Math.round(total * 100)) {
+        setBusy(false);
+        setRepriced({ url: result.url, amount: result.amount });
+        return;
+      }
       window.location.assign(result.url);
       return;
     }
@@ -146,7 +156,17 @@ export function CoverForm({ tenantId, rental }: { tenantId: string; rental: Cust
         <a href={BONZAH_LINKS.privacyPolicy} target="_blank" rel="noreferrer" className={LINK}>{BONZAH_DISCLOSURE_AGREEMENT.privacyLabel}</a>
         {BONZAH_DISCLOSURE_AGREEMENT.suffix}
       </p>
-      <button type="button" onClick={() => void pay()} disabled={busy || !any} className={cn(V2_BUTTON_PRIMARY, 'h-11 w-full cursor-pointer px-5 sm:w-auto sm:self-start')}>
+      {repriced ? (
+        <div role="alert" className="flex flex-col gap-3 rounded-2xl border border-pv-primary p-4">
+          <p className="text-[14px] text-pv-fg">
+            The insurer&apos;s final price for this cover is {formatCurrency(repriced.amount)}, not {formatCurrency(total)}.
+          </p>
+          <button type="button" onClick={() => window.location.assign(repriced.url)} className={cn(V2_BUTTON_PRIMARY, 'h-11 w-full cursor-pointer px-5 sm:w-auto sm:self-start')}>
+            Pay {formatCurrency(repriced.amount)} for cover
+          </button>
+        </div>
+      ) : null}
+      <button type="button" onClick={() => void pay()} disabled={busy || !any || !!repriced} className={cn(V2_BUTTON_PRIMARY, 'h-11 w-full cursor-pointer px-5 sm:w-auto sm:self-start')}>
         {busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}
         {total > 0 ? `Pay ${formatCurrency(total)} for cover` : 'Continue'}
       </button>
