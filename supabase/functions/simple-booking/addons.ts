@@ -13,7 +13,8 @@
 // round: Bonzah can refuse at the last moment, and a bill must never show cover
 // nobody issued. Its charge is written once the policy is active (settleCover).
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
-import { getBonzahSellability } from '../_shared/bonzah-client.ts';
+import { bonzahFetchWithCredentials, formatDateForBonzah, getBonzahSellability, getTenantBonzahCredentials, resolveBonzahWindow } from '../_shared/bonzah-client.ts';
+import { extractStateFromAddress, getStateName } from '../_shared/bonzah-states.ts';
 import { CUSTOMER_ACCOUNT_COLUMNS, getCustomerIdForAccount } from '../_shared/customer-account.ts';
 import { getChargePlatformAccount, getConnectAccountId, getStripeClientForAccount } from '../_shared/stripe-client.ts';
 
@@ -305,13 +306,44 @@ async function issueCover(sb: Sb, rentalId: string, payment: Row): Promise<void>
   if (!issued.ok) console.error('[simple-booking] cover paid but not issued on', rentalId, issued.data.error ?? '');
 }
 
+/** Mark a cover checkout Stripe says is paid as taken. Safe beside the webhook: only a Pending row changes. */
+async function recordPaidCheckouts(sb: Sb, tenant: Row, rentalId: string): Promise<boolean> {
+  try {
+    const waiting = (await paymentsFor(sb, rentalId, 'Insurance')).filter((row) => row.status === 'Pending' && row.stripe_checkout_session_id);
+    if (!waiting.length) return false;
+    const { stripe, options } = stripeFor(tenant);
+    let any = false;
+    for (const row of waiting) {
+      const session = await stripe.checkout.sessions.retrieve(row.stripe_checkout_session_id, undefined, options);
+      if (session.payment_status !== 'paid') continue;
+      const now = new Date().toISOString();
+      const { error } = await sb.from('payments').update({
+        status: 'Completed',
+        capture_status: 'captured',
+        stripe_payment_intent_id: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id ?? null,
+        paid_at: now,
+        updated_at: now,
+      }).eq('id', row.id).eq('status', 'Pending');
+      if (error) throw error;
+      any = true;
+    }
+    return any;
+  } catch (cause) {
+    console.error('[simple-booking] cover payment not recorded yet on', rentalId, cause instanceof Error ? cause.message : '');
+    return false;
+  }
+}
+
 /**
  * Has cover been paid for here, and if the policy is out, is it on the bill?
  * Safe to run on every read: the charge has one possible date, so two reads at
  * once cannot write it twice.
  */
 export async function settleCover(sb: Sb, tenant: Row, rental: Row, policyActive: boolean): Promise<boolean> {
-  const paid = (await paymentsFor(sb, rental.id, 'Insurance')).filter(captured);
+  let paid = (await paymentsFor(sb, rental.id, 'Insurance')).filter(captured);
+  // Back from paying before Stripe's message arrived? Ask Stripe, so the page never
+  // asks again for cover that is already paid for.
+  if (!paid.length && (await recordPaidCheckouts(sb, tenant, rental.id))) paid = (await paymentsFor(sb, rental.id, 'Insurance')).filter(captured);
   if (!paid.length) return false;
   if (!policyActive) await issueCover(sb, rental.id, paid[0]);
   const open = paid.find((payment) => Number(payment.remaining_amount) > 0);
@@ -496,4 +528,59 @@ export async function removeExtras(sb: Sb, tenant: Row, rental: Row): Promise<Ou
   }
   if (removed > 0) await addToInvoice(sb, tenant, rental.id, 'extras_total', -money(removed));
   return { ok: true, body: { removed: money(removed) } };
+}
+
+/**
+ * What each cover really costs for this rental, from Bonzah, before anything is
+ * bought. The screen used to show fixed rates from our own code, which are not
+ * Bonzah's for every state: Illinois liability is $20.18 a day, ours said
+ * $23.18, so the button said $100.26 and Stripe asked $94.26 (R-542a5a,
+ * 17 Dec 2026). Bonzah prices without committing when `finalize` is 0, and it
+ * answers with every cover's daily rate. Each price is the rate times Bonzah's
+ * own day count, the same sum the real quote makes, for the state the real
+ * quote uses: the pickup place, else the company's address.
+ */
+export async function coverPrices(sb: Sb, tenant: Row, rental: Row): Promise<Outcome> {
+  const sellable = await getBonzahSellability(sb, tenant.id);
+  if (!sellable.sellable) return no(409, 'not_sold', 'Cover cannot be bought here. Message the company to arrange it.');
+  const code =
+    extractStateFromAddress(rental.pickup_location) ||
+    extractStateFromAddress(rental.delivery_address) ||
+    extractStateFromAddress(tenant.fixed_pickup_address) ||
+    extractStateFromAddress(tenant.address) ||
+    'FL';
+  const state = getStateName(code);
+  const start = String(rental.start_date).slice(0, 10);
+  const end = String(rental.end_date ?? rental.start_date).slice(0, 10);
+  const window = resolveBonzahWindow({ start, end, pickupTime: rental.pickup_time ?? null, timeZone: tenant.timezone ?? null });
+  const credentials = await getTenantBonzahCredentials(sb, tenant.id);
+  const answer = await bonzahFetchWithCredentials<{ status: number; txt?: string; data?: Row }>('/Bonzah/quote', {
+    product_id: 'M000000000006',
+    finalize: 0,
+    source: 'API',
+    policy_booking_time_zone: 'America/Los_Angeles',
+    pickup_state: state,
+    pickup_country: 'United States',
+    residence_state: state,
+    residence_country: 'United States',
+    drop_off_time: 'Same',
+    inspection_done: 'Rental Agency',
+    cdw_cover: true,
+    rcli_cover: true,
+    sli_cover: true,
+    pai_cover: true,
+    trip_start_date: `${formatDateForBonzah(window.startDate)} ${window.time}`,
+    trip_end_date: `${formatDateForBonzah(window.endDate <= window.startDate ? window.startDate : window.endDate)} ${window.time}`,
+  }, credentials);
+  const data = answer?.data ?? {};
+  const days = Number(data.total_days);
+  const rate = (field: string) => Number(String(data[field] ?? '').replace(/[^0-9.]/g, ''));
+  const breakdown = { cdw: rate('cdw_rate'), rcli: rate('rcli_rate'), sli: rate('sli_rate'), pai: rate('pai_rate') };
+  if (answer?.status !== 0 || !(days > 0) || Object.values(breakdown).some((value) => !(value > 0))) {
+    console.error('[simple-booking] Bonzah gave no prices for', rental.id, answer?.txt ?? '');
+    return no(502, 'not_priced', 'The insurer could not give a price just now. Try again, or message the company.');
+  }
+  // To the cent, per cover: rate × days, as Bonzah adds it up.
+  const cents = (value: number) => Math.round(value * days * 100) / 100;
+  return { ok: true, body: { breakdown: { cdw: cents(breakdown.cdw), rcli: cents(breakdown.rcli), sli: cents(breakdown.sli), pai: cents(breakdown.pai) }, days, state: code } };
 }

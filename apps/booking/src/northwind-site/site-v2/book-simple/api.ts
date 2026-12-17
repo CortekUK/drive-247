@@ -113,17 +113,9 @@ export const startIdCheck = (tenantId: string, rentalId: string) =>
 export type CoverKey = "cdw" | "rcli" | "sli" | "pai";
 export type Coverage = Record<CoverKey, boolean>;
 
-/** Every cover priced for these dates, before anything is bought. */
-export const fetchCoverPrices = (start: string, end: string) =>
-  invoke<{ breakdown: Record<CoverKey, number> }>("bonzah-calculate-premium", {
-    trip_start_date: start,
-    trip_end_date: end,
-    pickup_state: "US",
-    cdw_cover: true,
-    rcli_cover: true,
-    sli_cover: true,
-    pai_cover: true,
-  });
+/** Bonzah's real price for every cover on this rental, before anything is bought. */
+export const fetchCoverPrices = (tenantId: string, rentalId: string) =>
+  invoke<{ breakdown: Record<CoverKey, number> }>("simple-booking", { action: "cover-prices", tenant_id: tenantId, rental_id: rentalId });
 
 export const buyCover = (tenantId: string, rentalId: string, coverage: Coverage, details: Record<string, string>) =>
   invoke<{ url: string; amount: number }>("simple-booking", { action: "buy-cover", tenant_id: tenantId, rental_id: rentalId, coverage, details });

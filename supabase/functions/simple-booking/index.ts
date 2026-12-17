@@ -10,6 +10,7 @@
 //   change-email    { token, email }           wrong email typed before paying; then a new code
 //   status          { tenant_id, rental_id }   signed in: the steps left on one rental
 //   start-id        { tenant_id, rental_id }   signed in: the ID check link
+//   cover-prices    { tenant_id, rental_id }   signed in: Bonzah's real price for each cover, nothing bought
 //   buy-cover       { tenant_id, rental_id, coverage, details }   signed in: quote, then a checkout page
 //   add-extras      { tenant_id, rental_id, extras }   signed in: priced here, put on the bill
 //   pay-extras, remove-extras   { tenant_id, rental_id }   signed in: pay for them, or take unpaid ones off
@@ -36,7 +37,7 @@ import { klarnaPaidRentals, klarnaSwitchedOn, paymentRules } from '../_shared/kl
 import { getBonzahSellability } from '../_shared/bonzah-client.ts';
 import { getTenantNotificationRecipient, sendResendEmail } from '../_shared/resend-service.ts';
 import { bookingVerificationState, startFromBooking } from '../_shared/verification/booking.ts';
-import { addExtras, buyCover, extrasOwed, payExtras, removeExtras, settleCover, settleExtras, type Outcome } from './addons.ts';
+import { addExtras, buyCover, coverPrices, extrasOwed, payExtras, removeExtras, settleCover, settleExtras, type Outcome } from './addons.ts';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -267,7 +268,7 @@ async function cardStep(sb: Sb, tenant: Row, rental: Row, customer: Row): Promis
 }
 
 async function stepsFor(sb: Sb, tenant: Row, rental: Row, customer: Row) {
-  const [verification, { data: agreements }, { data: policies }, { data: link }, { count: extrasCount }, card] = await Promise.all([
+  const [verification, { data: agreements }, { data: policies }, { data: found }, { count: extrasCount }, card] = await Promise.all([
     bookingVerificationState(sb, tenant, customer.id),
     sb.from('rental_agreements').select('id, document_status, agreement_type, created_at').eq('rental_id', rental.id).order('created_at', { ascending: false }),
     sb.from('bonzah_insurance_policies').select('id, status, policy_no, premium_amount').eq('rental_id', rental.id).order('created_at', { ascending: false }),
@@ -275,6 +276,20 @@ async function stepsFor(sb: Sb, tenant: Row, rental: Row, customer: Row) {
     sb.from('rental_extras').select('id', { count: 'exact', head: true }).eq('tenant_id', tenant.id).eq('is_active', true),
     cardStep(sb, tenant, rental, customer),
   ]);
+
+  // A rental staff made in the company portal never went through the online
+  // payment, which is what makes this link, so its renter could not send their
+  // own insurance ("We could not open the upload here", R-542a5a, 17 Dec 2026).
+  // They are signed in as the owner, so the link is made now, the same way.
+  let link = found;
+  if (!link) {
+    const token = `${crypto.randomUUID()}-${Date.now().toString(36)}`;
+    await sb.from('booking_document_links').upsert(
+      { tenant_id: tenant.id, rental_id: rental.id, token, expires_at: new Date(Date.now() + 7 * 24 * 3_600_000).toISOString(), updated_at: new Date().toISOString() },
+      { onConflict: 'rental_id', ignoreDuplicates: true },
+    );
+    ({ data: link } = await sb.from('booking_document_links').select('id, token, expires_at, identity_status').eq('rental_id', rental.id).maybeSingle());
+  }
 
   // They are signed in as the owner, so a link about to run out is renewed, not refused.
   if (link && new Date(link.expires_at).getTime() < Date.now() + 24 * 3_600_000) {
@@ -506,6 +521,7 @@ Deno.serve(async (req: Request) => {
         return reply({ ok: true, steps, coverPaid, paid, cancelled, canCancel });
       }
       case 'status':
+      case 'cover-prices':
       case 'start-id':
       case 'buy-cover':
       case 'add-extras':
@@ -516,6 +532,11 @@ Deno.serve(async (req: Request) => {
         if (own.fail) return own.fail;
         const { tenant, rental, customer } = own;
         if (body.action === 'request-cancel') return await requestCancel(sb, tenant, rental, customer, body);
+        if (body.action === 'cover-prices') {
+          const priced = await coverPrices(sb, tenant, rental);
+          if (priced.ok) return reply({ ok: true, ...priced.body });
+          return reply({ ok: false, code: priced.code, error: priced.error }, priced.status);
+        }
         if (['buy-cover', 'add-extras', 'pay-extras', 'remove-extras'].includes(body.action)) {
           return await changeRental(sb, tenant, rental, customer, body, req);
         }
