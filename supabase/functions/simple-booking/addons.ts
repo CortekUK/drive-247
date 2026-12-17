@@ -306,13 +306,44 @@ async function issueCover(sb: Sb, rentalId: string, payment: Row): Promise<void>
   if (!issued.ok) console.error('[simple-booking] cover paid but not issued on', rentalId, issued.data.error ?? '');
 }
 
+/** Mark a cover checkout Stripe says is paid as taken. Safe beside the webhook: only a Pending row changes. */
+async function recordPaidCheckouts(sb: Sb, tenant: Row, rentalId: string): Promise<boolean> {
+  try {
+    const waiting = (await paymentsFor(sb, rentalId, 'Insurance')).filter((row) => row.status === 'Pending' && row.stripe_checkout_session_id);
+    if (!waiting.length) return false;
+    const { stripe, options } = stripeFor(tenant);
+    let any = false;
+    for (const row of waiting) {
+      const session = await stripe.checkout.sessions.retrieve(row.stripe_checkout_session_id, undefined, options);
+      if (session.payment_status !== 'paid') continue;
+      const now = new Date().toISOString();
+      const { error } = await sb.from('payments').update({
+        status: 'Completed',
+        capture_status: 'captured',
+        stripe_payment_intent_id: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id ?? null,
+        paid_at: now,
+        updated_at: now,
+      }).eq('id', row.id).eq('status', 'Pending');
+      if (error) throw error;
+      any = true;
+    }
+    return any;
+  } catch (cause) {
+    console.error('[simple-booking] cover payment not recorded yet on', rentalId, cause instanceof Error ? cause.message : '');
+    return false;
+  }
+}
+
 /**
  * Has cover been paid for here, and if the policy is out, is it on the bill?
  * Safe to run on every read: the charge has one possible date, so two reads at
  * once cannot write it twice.
  */
 export async function settleCover(sb: Sb, tenant: Row, rental: Row, policyActive: boolean): Promise<boolean> {
-  const paid = (await paymentsFor(sb, rental.id, 'Insurance')).filter(captured);
+  let paid = (await paymentsFor(sb, rental.id, 'Insurance')).filter(captured);
+  // Back from paying before Stripe's message arrived? Ask Stripe, so the page never
+  // asks again for cover that is already paid for.
+  if (!paid.length && (await recordPaidCheckouts(sb, tenant, rental.id))) paid = (await paymentsFor(sb, rental.id, 'Insurance')).filter(captured);
   if (!paid.length) return false;
   if (!policyActive) await issueCover(sb, rental.id, paid[0]);
   const open = paid.find((payment) => Number(payment.remaining_amount) > 0);
