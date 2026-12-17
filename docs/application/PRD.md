@@ -36,6 +36,7 @@ feature's folder.
 | 028 | Messages: in-app, SMS, email and calls | Being built | Staff talk to each customer in one place by in-app message, text, email or call, and nothing a customer sends is lost; a QA pass and its fixes. |
 | 029 | Rentals fixes | Being built | Nine fixes from testing how rentals are made: promo codes, failed drafts, extras after pickup, live pages, cancelling, sign-up by invite. |
 | 030 | New Rental takes payment three ways, with extras | Being built | Staff making a rental choose card on the screen, paid in person, or an emailed payment link, and can add extras. |
+| 031 | Agreements QA | Being built | Rental agreements go out, get signed and show as signed on every screen, with the right wording and the total the renter paid. |
 
 ## feat-001 · Account creation and the account
 
@@ -1487,3 +1488,44 @@ Haris's guide "How rentals are made" (December 2026) asked for it. Before, staff
 - `npm run eval -- feat-030` proves the rules above on staging.
 - The QA report for feat-030 is ticked on ray1.
 - A rental recorded as paid in person shows nothing owed, and its history names the staff member.
+
+## feat-031 · Agreements QA
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-031-agreements-qa`
+
+### In one line
+A rental company sends a rental agreement, the renter signs it, and every screen shows the true state of it with the right wording.
+
+### Why we have it
+Every rental needs a signed agreement before the car goes out. On 17 and 18 December 2026 Hamza walked Haris's guide to agreements on staging, from both sides. A signed agreement often still looked unsigned, the copy from the booking site printed raw codes, and the agreement did not say what the renter had paid. This section writes down how agreements should behave.
+
+### Who it is for
+- Staff at a rental company, who write templates and send agreements.
+- A renter, who reads and signs the agreement.
+- View-only staff, who can look but not send.
+
+### What happens
+1. **Staff send an agreement from a rental.** On the rental's Agreement step they press Send. The renter gets an email and signs. Within a minute the step shows Opened, then Signed, without anyone pressing Check.
+2. **The renter signs from the booking site.** In their account they press Read and sign. The agreement shows their details, one signature box, no raw codes, and the total they paid for the booking. After signing they come back to their Agreements list, which shows it as Signed.
+3. **Staff send it again.** They are asked first. If the renter has already signed, the message says the renter will need to sign again. If not, it says the old copy is cancelled.
+4. **Staff remind a renter.** On the Agreements page, Resend on a waiting agreement sends a reminder for the same copy, and the message says so.
+5. **Staff choose a different template for one rental.** The choice stays when they leave the rental and come back.
+6. **Staff edit a template.** Their own signature goes on the company's signature line. A failed save shows a message. Making a template the default does not change the other template's "Last updated" date.
+7. **View-only staff open a rental.** They see the Send button greyed out and cannot send.
+
+### The rules
+- An agreement shows the total the renter pays for the booking: rent, fees and tax.
+- Distances in the agreement use the company's own unit (miles or km).
+- One day is written "1 day", never "1 days".
+- A heading never sits alone at the foot of a PDF page.
+- Replacing an agreement always asks first.
+
+### What it does not do
+- It does not change who signs: still the main renter only.
+- It does not send agreements that are not linked to a rental on staging; that needs a BoldSign key on staging's servers.
+- It does not write a company's terms and conditions; each company adds its own.
+
+### How we know it is working
+- The QA report for feat-031 is ticked on ray2.
+- On a test rental, the Agreement step reaches Signed by itself after the renter signs.
+- The signed PDF shows the booking's total and the company's distance unit.
