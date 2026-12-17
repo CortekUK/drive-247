@@ -48,9 +48,10 @@ async function staffFor(sb: Sb, req: Request): Promise<{ staff?: Row; fail?: Res
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const { data } = token ? await sb.auth.getUser(token) : { data: { user: null } };
   if (!data?.user) return { fail: refuse(401, 'signed_out', 'Please sign in again.') };
-  const { data: staff } = await sb.from('app_users').select('id, tenant_id, role, is_active, name, email')
+  const { data: staff } = await sb.from('app_users').select('id, tenant_id, role, is_active, name, email, is_super_admin')
     .eq('auth_user_id', data.user.id).maybeSingle();
-  if (!staff || staff.is_active === false || !staff.tenant_id) return { fail: refuse(403, 'not_staff', 'Only company staff can do this.') };
+  // A super admin has no company of their own and may act for any company, as in the rest of the portal.
+  if (!staff || staff.is_active === false || (!staff.tenant_id && staff.is_super_admin !== true)) return { fail: refuse(403, 'not_staff', 'Only company staff can do this.') };
   if (staff.role === 'viewer') return { fail: refuse(403, 'view_only', 'View-only staff cannot take payments.') };
   if (staff.role === 'manager') {
     const { data: perm } = await sb.from('manager_permissions').select('access_level')
@@ -213,9 +214,12 @@ Deno.serve(async (req) => {
     if (!UUID_RE.test(rentalId)) return refuse(400, 'bad_request', 'The request could not be read.');
     const { staff, fail } = await staffFor(sb, req);
     if (fail) return fail;
-    const { data: rental } = await sb.from('rentals').select('id, tenant_id, customer_id, vehicle_id, rental_number, status, updated_at')
-      .eq('id', rentalId).eq('tenant_id', staff!.tenant_id).maybeSingle();
+    let query = sb.from('rentals').select('id, tenant_id, customer_id, vehicle_id, rental_number, status, updated_at').eq('id', rentalId);
+    if (staff!.tenant_id) query = query.eq('tenant_id', staff!.tenant_id);
+    const { data: rental } = await query.maybeSingle();
     if (!rental) return refuse(404, 'not_found', 'That rental was not found.');
+    // The history and the money are always the rental's company.
+    if (!staff!.tenant_id) staff!.tenant_id = rental.tenant_id;
     if (['Cancelled', 'Rejected', 'Closed'].includes(rental.status)) return refuse(409, 'not_open', 'This rental is not open, so no payment can be taken.');
     switch (body.action) {
       case 'record': return await record(sb, staff!, rental, body);
