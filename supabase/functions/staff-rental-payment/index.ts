@@ -163,7 +163,11 @@ async function link(sb: Sb, staff: Row, rental: Row, body: Row, req: Request, ag
   const stripeCustomer = ids
     ? await getCustomerIdForAccount({ supabase: sb as unknown as Parameters<typeof getCustomerIdForAccount>[0]['supabase'], stripe, account, stripeAccount: connect, customerRowId: customer.id, customer: ids })
     : null;
-  const origin = text(body.origin) || `https://${tenant.slug}.drive-247.com`;
+  // Only a Drive247 site may be the page Stripe returns the customer to.
+  const asked = text(body.origin);
+  const origin = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.drive-247\.com$/i.test(asked) || /^http:\/\/[a-z0-9.-]*localhost(:\d+)?$/i.test(asked)
+    ? asked
+    : `https://${tenant.slug}.drive-247.com`;
   const page = `${origin}/portal/rentals/${rental.id}`;
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',

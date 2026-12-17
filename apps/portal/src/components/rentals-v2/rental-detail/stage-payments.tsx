@@ -54,7 +54,7 @@
  * plain.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Ban, ChevronRight, CornerDownRight, CreditCard, ExternalLink, Loader2, Lock, Plus, ReceiptText, ShieldAlert, Trash2, Undo2 } from "lucide-react";
 import { CancelRentalDialog } from "@/components/shared/dialogs/cancel-rental-dialog";
 import { format, formatDistanceToNow } from "date-fns";
@@ -153,6 +153,18 @@ export function StagePayments({ detail, refetch }: StageProps) {
     void refetchLedger();
     refetch();
   };
+
+  /* A link is out with the customer: they pay on Stripe's page, and the money arrives
+     by webhook. Look every 5 seconds, and on return to the tab, until it lands. */
+  const linkWaiting = (linkRows ?? []).some((l) => l.stripeCheckoutSessionId && l.status === "awaiting");
+  useEffect(() => {
+    if (!linkWaiting) return;
+    const look = () => { void refetchLinks(); void refetchLedger(); };
+    const timer = window.setInterval(look, 5000);
+    window.addEventListener("focus", look);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", look); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkWaiting]);
 
   if (isLoading || !ledger) {
     return (
@@ -1147,6 +1159,13 @@ function asFinancePayment(p: Payment): FinancePayment {
  * feat-030: "Unpaid · payment link sent 2 days ago". A link from New Rental that
  * expired does not cancel the rental; staff send a new one or cancel it.
  */
+/** The tenant's booking site beside this portal: northwind.portal.staging.x.com -> northwind.staging.x.com. */
+function bookingSiteOrigin(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  const { protocol, host } = window.location;
+  return host.includes(".portal.") ? protocol + "//" + host.replace(".portal.", ".") : undefined;
+}
+
 function UnpaidLinkBar({ sentAt, expired, rentalId, mayEdit, onCancel, onSent }: {
   sentAt: string; expired: boolean; rentalId: string; mayEdit: boolean; onCancel: () => void; onSent: () => void;
 }) {
@@ -1156,7 +1175,7 @@ function UnpaidLinkBar({ sentAt, expired, rentalId, mayEdit, onCancel, onSent }:
     if (sending) return;
     setSending(true);
     try {
-      const { data, error } = await supabase.functions.invoke("staff-rental-payment", { body: { action: "resend", rentalId } });
+      const { data, error } = await supabase.functions.invoke("staff-rental-payment", { body: { action: "resend", rentalId, origin: bookingSiteOrigin() } });
       let answer = data as { ok?: boolean; error?: string; email?: string } | null;
       if (error) {
         const context = (error as { context?: Response }).context;
