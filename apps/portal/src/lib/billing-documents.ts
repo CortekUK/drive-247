@@ -50,7 +50,11 @@ export interface BillingDocRow {
 export function billingStatusOf(inv: BillingDocRow): BillingDocStatus {
   const s = (inv.status || "").toLowerCase();
 
-  if (s === "void" || s === "uncollectible") return "void";
+  if (s === "void") return "void";
+  // Stripe's "uncollectible" is NOT void: the bill is still owed and can still be paid,
+  // and the banner and the server's gate both count it as owed. Calling it "Void" told the
+  // tenant there was nothing to pay while the page above asked them to pay it (15 Dec).
+  if (s === "uncollectible") return "failed";
   // feat-005: only part of the bill refunded is not "Refunded".
   if ((inv.amount_refunded ?? 0) > 0) return (inv.amount_refunded ?? 0) < (inv.amount_paid ?? 0) ? "partly_refunded" : "refunded";
   if (s === "paid") return "paid";
