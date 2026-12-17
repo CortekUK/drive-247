@@ -267,7 +267,7 @@ async function cardStep(sb: Sb, tenant: Row, rental: Row, customer: Row): Promis
 }
 
 async function stepsFor(sb: Sb, tenant: Row, rental: Row, customer: Row) {
-  const [verification, { data: agreements }, { data: policies }, { data: link }, { count: extrasCount }, card] = await Promise.all([
+  const [verification, { data: agreements }, { data: policies }, { data: found }, { count: extrasCount }, card] = await Promise.all([
     bookingVerificationState(sb, tenant, customer.id),
     sb.from('rental_agreements').select('id, document_status, agreement_type, created_at').eq('rental_id', rental.id).order('created_at', { ascending: false }),
     sb.from('bonzah_insurance_policies').select('id, status, policy_no, premium_amount').eq('rental_id', rental.id).order('created_at', { ascending: false }),
@@ -275,6 +275,20 @@ async function stepsFor(sb: Sb, tenant: Row, rental: Row, customer: Row) {
     sb.from('rental_extras').select('id', { count: 'exact', head: true }).eq('tenant_id', tenant.id).eq('is_active', true),
     cardStep(sb, tenant, rental, customer),
   ]);
+
+  // A rental staff made in the company portal never went through the online
+  // payment, which is what makes this link, so its renter could not send their
+  // own insurance ("We could not open the upload here", R-542a5a, 17 Dec 2026).
+  // They are signed in as the owner, so the link is made now, the same way.
+  let link = found;
+  if (!link) {
+    const token = `${crypto.randomUUID()}-${Date.now().toString(36)}`;
+    await sb.from('booking_document_links').upsert(
+      { tenant_id: tenant.id, rental_id: rental.id, token, expires_at: new Date(Date.now() + 7 * 24 * 3_600_000).toISOString(), updated_at: new Date().toISOString() },
+      { onConflict: 'rental_id', ignoreDuplicates: true },
+    );
+    ({ data: link } = await sb.from('booking_document_links').select('id, token, expires_at, identity_status').eq('rental_id', rental.id).maybeSingle());
+  }
 
   // They are signed in as the owner, so a link about to run out is renewed, not refused.
   if (link && new Date(link.expires_at).getTime() < Date.now() + 24 * 3_600_000) {
