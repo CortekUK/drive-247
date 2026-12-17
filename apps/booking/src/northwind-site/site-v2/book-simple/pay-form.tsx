@@ -64,6 +64,13 @@ export interface PayFormProps {
   onBusyChange: (busy: boolean) => void;
 }
 
+/** The trip is set on an earlier step: an error there is named, not pointed at. */
+const TRIP_FIELDS = ["pickupDate", "pickupTime", "dropoffDate", "dropoffTime", "pickupLocation", "returnLocation"] as const;
+function notReadyMessage(errors: Partial<Record<string, string>>): string {
+  const trip = TRIP_FIELDS.map((f) => errors[f]).find(Boolean);
+  return trip ? trip + " Go back and change your trip." : "Please fill in what's marked above.";
+}
+
 export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid, onBusyChange }: PayFormProps & { card: PayMethod }) {
   const { form, rules, quote, formProps, vehicle, formatCurrency } = booking;
   const staff = useStaffBooking();
@@ -113,7 +120,7 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
     if (other === "link" && !staff?.customer?.email) return { message: "" };
     if (!booking.validation.isComplete || !agreed) {
       void booking.prepareCheckout();
-      return { message: "Please fill in what's marked above." };
+      return { message: notReadyMessage(booking.validation.errors) };
     }
     const prepared = await booking.prepareCheckout();
     if (!prepared.ok) {
@@ -156,7 +163,7 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
     if (!booking.validation.isComplete) {
       // Writes nothing; it only turns the messages under the fields on.
       void booking.prepareCheckout();
-      return { message: "Please fill in what's marked above." };
+      return { message: notReadyMessage(booking.validation.errors) };
     }
     const wrong = await checking;
     if (wrong !== null) return { message: wrong };
