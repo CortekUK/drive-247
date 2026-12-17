@@ -25,6 +25,7 @@ import { fetchRentalSignLink } from '@nw/hooks/use-customer-agreements-list';
 import type { CustomerRentalDetail } from '@nw/hooks/use-customer-rental';
 import { useBookingDocumentsSession } from '@nw/hooks/use-booking-documents';
 import { cn } from '@nw/lib/utils';
+import { supabase } from '@nw/integrations/supabase/client';
 import { PvDialogContent } from '@nw/portal-v2/dialog';
 import {
   fetchBookingSteps,
@@ -272,6 +273,29 @@ function AgreementStep({ status, rental }: { status: BookingSteps; rental: Custo
   const { email, displayName } = useCustomer();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  // Signed on BoldSign, but its message never reached us: ask BoldSign once on
+  // each visit, and if it is done, the step reads done (see /api/esign/settle).
+  const agreementId = status.agreementId;
+  useEffect(() => {
+    if (!agreementId) return;
+    let gone = false;
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      const response = await fetch('/api/esign/settle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ agreementId, rentalId: rental.id }),
+      }).catch(() => null);
+      const result = (await response?.json().catch(() => null)) as { signed?: boolean } | null;
+      if (!gone && result?.signed) void queryClient.invalidateQueries({ queryKey: ['booking-steps', rental.id] });
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [agreementId, rental.id, queryClient]);
 
   const sign = async () => {
     setBusy(true);
