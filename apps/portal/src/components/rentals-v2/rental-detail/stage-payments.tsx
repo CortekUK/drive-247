@@ -115,7 +115,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
      ladder is `SHOW_MULTI_PERIOD` plus the `SegmentMoney` import. */
   const { data: extensionRows } = useRentalExtensionTotals(SHOW_MULTI_PERIOD ? rentalId : undefined);
   const { data: linkRows, refetch: refetchLinks } = useRentalPaymentLinks(rentalId);
-  const { data: v1Totals } = useRentalTotals(rentalId);
+  const { data: v1Totals, refetch: refetchTotals } = useRentalTotals(rentalId);
 
   const linkStateById = useMemo(() => {
     if (!linkRows?.length) return NO_LINKS;
@@ -160,10 +160,10 @@ export function StagePayments({ detail, refetch }: StageProps) {
   const wasWaiting = useRef(false);
   useEffect(() => {
     // The money just landed: read the rental's own totals once more, so both agree.
-    if (wasWaiting.current && !linkWaiting) refetch();
+    if (wasWaiting.current && !linkWaiting) { refetch(); void refetchTotals(); }
     wasWaiting.current = linkWaiting;
     if (!linkWaiting) return;
-    const look = () => { void refetchLinks(); void refetchLedger(); refetch(); };
+    const look = () => { void refetchLinks(); void refetchLedger(); refetch(); void refetchTotals(); };
     const timer = window.setInterval(look, 5000);
     window.addEventListener("focus", look);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", look); };
