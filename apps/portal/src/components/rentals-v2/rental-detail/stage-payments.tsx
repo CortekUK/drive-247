@@ -54,7 +54,7 @@
  * plain.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Ban, ChevronRight, CornerDownRight, CreditCard, ExternalLink, Loader2, Lock, Plus, ReceiptText, ShieldAlert, Trash2, Undo2 } from "lucide-react";
 import { CancelRentalDialog } from "@/components/shared/dialogs/cancel-rental-dialog";
 import { format, formatDistanceToNow } from "date-fns";
@@ -157,9 +157,13 @@ export function StagePayments({ detail, refetch }: StageProps) {
   /* A link is out with the customer: they pay on Stripe's page, and the money arrives
      by webhook. Look every 5 seconds, and on return to the tab, until it lands. */
   const linkWaiting = (linkRows ?? []).some((l) => l.stripeCheckoutSessionId && l.status === "awaiting");
+  const wasWaiting = useRef(false);
   useEffect(() => {
+    // The money just landed: read the rental's own totals once more, so both agree.
+    if (wasWaiting.current && !linkWaiting) refetch();
+    wasWaiting.current = linkWaiting;
     if (!linkWaiting) return;
-    const look = () => { void refetchLinks(); void refetchLedger(); };
+    const look = () => { void refetchLinks(); void refetchLedger(); refetch(); };
     const timer = window.setInterval(look, 5000);
     window.addEventListener("focus", look);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", look); };
