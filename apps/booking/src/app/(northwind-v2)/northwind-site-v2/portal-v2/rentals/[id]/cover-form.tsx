@@ -42,8 +42,8 @@ export function CoverForm({ tenantId, rental }: { tenantId: string; rental: Cust
   // The insurer's final quote, when it differs from the price shown: confirmed before paying.
   const [repriced, setRepriced] = useState<{ url: string; amount: number } | null>(null);
   const prices = useQuery({
-    queryKey: ['cover-prices', rental.startDate, rental.endDate],
-    queryFn: () => fetchCoverPrices(rental.startDate, rental.endDate ?? rental.startDate),
+    queryKey: ['cover-prices', rental.id, rental.startDate, rental.endDate],
+    queryFn: () => fetchCoverPrices(tenantId, rental.id),
     staleTime: 10 * 60_000,
   });
   const breakdown = prices.data?.ok ? prices.data.breakdown : null;
@@ -168,10 +168,19 @@ export function CoverForm({ tenantId, rental }: { tenantId: string; rental: Cust
           </button>
         </>
       ) : (
-        <button type="button" onClick={() => void pay()} disabled={busy || !any} className={cn(V2_BUTTON_PRIMARY, 'h-11 w-full cursor-pointer px-5 sm:w-auto sm:self-start')}>
-          {busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}
-          {total > 0 ? `Pay ${formatCurrency(total)} for cover` : 'Continue'}
+        <>
+        <button type="button" onClick={() => void pay()} disabled={busy || !any || !breakdown} className={cn(V2_BUTTON_PRIMARY, 'h-11 w-full cursor-pointer px-5 sm:w-auto sm:self-start')}>
+          {busy || prices.isFetching ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}
+          {/* No price until Bonzah has given one: never a guess on the button. */}
+          {!breakdown ? (prices.isFetching ? 'Getting the insurer\'s prices' : 'Prices unavailable') : total > 0 ? `Pay ${formatCurrency(total)} for cover` : 'Choose a cover'}
         </button>
+        {!breakdown && !prices.isFetching ? (
+          <p role="alert" className="text-[13.5px] text-pv-danger">
+            The insurer could not give a price just now.{' '}
+            <button type="button" onClick={() => void prices.refetch()} className={LINK}>Try again</button>
+          </p>
+        ) : null}
+        </>
       )}
       {error ? <p role="alert" className="text-[13.5px] text-pv-danger">{error}</p> : null}
     </div>
