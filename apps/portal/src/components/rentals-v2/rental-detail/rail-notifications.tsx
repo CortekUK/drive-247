@@ -29,6 +29,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { AlertTriangle, Bell, CheckCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { notificationTarget } from "@/lib/notification-target";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/stores/auth-store";
@@ -206,8 +207,14 @@ export function RailNotifications({ detail }: { detail: RentalDetailV2 }) {
 
   function open(n: Notification) {
     if (!n.is_read) markRead.mutate([n.id]);
-    // Only same-app paths, and not this rental itself — the operator is on it.
-    if (n.link && n.link.startsWith("/") && !n.link.startsWith(`/rentals/${rentalId}`)) router.push(n.link);
+    // Only same-app paths.
+    if (!n.link || !n.link.startsWith("/")) return;
+    const target = notificationTarget(n.type, n.link);
+    const here = `/rentals/${rentalId}`;
+    if (!target.startsWith(here)) router.push(target);
+    // This rental itself: the operator is on it, so only its step can change.
+    // `replace`, like the rail's own steps, so Back still leaves the rental.
+    else if (target !== here) router.replace(target, { scroll: false });
   }
 
   /* One filter: everything, or only what is critical. Counted on the rows the

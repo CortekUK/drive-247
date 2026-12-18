@@ -37,6 +37,7 @@ feature's folder.
 | 029 | Rentals fixes | Being built | Nine fixes from testing how rentals are made: promo codes, failed drafts, extras after pickup, live pages, cancelling, sign-up by invite. |
 | 030 | New Rental takes payment three ways, with extras | Being built | Staff making a rental choose card on the screen, paid in person, or an emailed payment link, and can add extras. |
 | 031 | Agreements QA | Being built | Rental agreements go out, get signed and show as signed on every screen, with the right wording and the total the renter paid. |
+| 032 | Notifications and emails QA | Being built | Staff, renters and our team are told once, in the right place, when something happens on a rental; a QA pass and its fixes. |
 | 033 | Split payments, one kind of rental, and v2 links | Being built | On v2 a rental always has an end date and a long one can be paid in parts; every company still on v1 also gets a v2 address of its own. |
 
 ## feat-001 · Account creation and the account
@@ -946,7 +947,6 @@ It answers operators' biggest question, "how do I get bookings?", and it is a st
 
 Version 1 has no renter accounts, payments or reviews on Drive247, and is not a marketplace: the booking and the money stay with the company.
 
-
 ## feat-019 · New Year offer: NEWYEAR20
 
 **Status:** Live since 2 December 2026 · **Built by:** Haris · **Folder:** `feat-019-new-year-offer`
@@ -1535,6 +1535,51 @@ Every rental needs a signed agreement before the car goes out. On 17 and 18 Dece
 - The QA report for feat-031 is ticked on ray2.
 - On a test rental, the Agreement step reaches Signed by itself after the renter signs.
 - The signed PDF shows the booking's total and the company's distance unit.
+
+## feat-032 · Notifications and emails QA
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-032-notifications-qa`
+
+### In one line
+Staff, renters and our own team are told once, in the right place and in words they can read, when something happens on a rental.
+
+### Why we have it
+Haris wrote a test guide for notifications and emails in December 2026. Testing it on the staging data showed that most of it works, and turned up eight faults. This section covers those fixes.
+
+### Who it is for
+- **A company's staff**, who work from the portal's bell and from pop-ups on their computer or phone.
+- **A renter**, who has a bell in their account and gets emails.
+- **Our team**, who send emails from super admin.
+
+### What happens
+1. **A renter asks to cancel.** Staff who open the rental now see "The customer asked to cancel" with the renter's reason, and a button to Payments, where the rental can be cancelled. Before, only the list of rentals said so.
+2. **The rental is already closed or cancelled.** The message does not show.
+3. **A renter signs the agreement.** They get one "Rental Agreement Signed" notice. Before, they could get two or three for one signature.
+4. **A late message arrives about an agreement that was cancelled, declined or expired.** The renter is not told it was signed.
+5. **A renter has an unread chat message.** The number on their bell matches the list under it. Chat messages are counted on Messages instead.
+6. **A renter has many chat messages.** Their other notices still show. Before, 50 recent messages could leave the bell saying "No notifications".
+7. **A head admin lets a manager edit one part of Settings.** Settings itself changes to Edit too, so the choice works. Setting Settings back to View sets its parts back to View.
+8. **Our team sends an email from super admin.** The Drive247 logo can be read, and the preview looks like the email that arrives.
+9. **Staff tap a notice about a rental.** The rental opens on the part the notice is about: Payments for a payment, a refund, a fine or a cancelled booking; Agreement for a signature; When & where for an extension; Handover for a pickup or a return; Insurance for cover. Before, every one opened on Customer. A new booking still opens on Customer.
+
+### The rules
+- One signature gives a renter one notice, however many times we are told about it.
+- Chat messages are never counted on a renter's bell.
+- The bell shows the latest 50 notices. "Mark all as read" also clears older ones.
+- The cancel message shows only while the rental is pending or active.
+- A manager cannot edit a part of Settings while Settings is View only.
+- A pop-up and the same notice in the bell open the same screen. Older notices in the bell do too.
+
+### What it does not do
+- It does not cancel a rental when the renter asks. Staff decide.
+- Renters do not get pop-ups on their phone, only the bell and emails.
+- It does not stop pop-ups to staff who signed out or were deactivated. That is not decided yet.
+- It does not hide amounts in pop-ups from managers without access to Payments. That is not decided yet.
+- It does not finish extending a rental from the new rental page.
+
+### How we know it is working
+- The QA report for feat-032 is ticked on ray2.
+- A renter who signs one agreement has one "Rental Agreement Signed" notice.
 
 ## feat-033 · Split payments, one kind of rental, and v2 links
 
