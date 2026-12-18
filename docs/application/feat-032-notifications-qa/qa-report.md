@@ -1,10 +1,10 @@
 # QA report · feat-032 · Notifications and emails QA
 
-**Checked by:** Hamza · **Status:** 3 of 23 checked · **Evals:** none (a QA pass on existing work, from Haris's guide of 18 December 2026)
+**Checked by:** Hamza · **Status:** 3 of 24 checked · **Evals:** none (a QA pass on existing work, from Haris's guide of 18 December 2026)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | https://northwind.portal.ray2.drive-247.com, https://northwind.ray2.drive-247.com and https://admin.ray2.drive-247.com | 3 of 20 |
+| 1. Full check | https://northwind.portal.ray2.drive-247.com, https://northwind.ray2.drive-247.com and https://admin.ray2.drive-247.com | 3 of 21 |
 | 2. Staging look | the staging sites | 0 of 2 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -12,7 +12,7 @@
 
 ## Part 1 · Full check
 
-### The seven fixes
+### The eight fixes
 
 ### 1. A renter's cancel request shows on the rental (D8)
 - **Why by hand:** PRD stories 1 and 2; a screen.
@@ -63,6 +63,13 @@
 - **You should see:** "Drive247" in dark and purple letters on a white box, the same as the preview.
 - **Claude saw:** readable in the email received at 20:29, and in the light and dark previews.
 - [ ] Checked
+
+### 24. A notice opens the right part of the rental (found while testing)
+- **Why by hand:** PRD story 9; a tap on a real phone.
+- **Do:** On the phone, tap "Fine recorded", then "Refund processed". Then click the same two in the portal's bell.
+- **You should see:** rental R-89dcb2 open on Payments each time, not on Customer.
+- [ ] **Failed** · Hamza · 18 Dec 2026 · iPhone, on ray2, before the fix
+- **They said:** "I tapped on the notifications and I just redirect to on both notifications. I redirect to the customer screen."
 
 ### Pop-ups
 

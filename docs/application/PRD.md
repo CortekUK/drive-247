@@ -1498,7 +1498,7 @@ Haris's guide "How rentals are made" (December 2026) asked for it. Before, staff
 Staff, renters and our own team are told once, in the right place and in words they can read, when something happens on a rental.
 
 ### Why we have it
-Haris wrote a test guide for notifications and emails in December 2026. Testing it on the staging data showed that most of it works, and turned up seven faults. This section covers those fixes.
+Haris wrote a test guide for notifications and emails in December 2026. Testing it on the staging data showed that most of it works, and turned up eight faults. This section covers those fixes.
 
 ### Who it is for
 - **A company's staff**, who work from the portal's bell and from pop-ups on their computer or phone.
@@ -1514,6 +1514,7 @@ Haris wrote a test guide for notifications and emails in December 2026. Testing 
 6. **A renter has many chat messages.** Their other notices still show. Before, 50 recent messages could leave the bell saying "No notifications".
 7. **A head admin lets a manager edit one part of Settings.** Settings itself changes to Edit too, so the choice works. Setting Settings back to View sets its parts back to View.
 8. **Our team sends an email from super admin.** The Drive247 logo can be read, and the preview looks like the email that arrives.
+9. **Staff tap a notice about a rental.** The rental opens on the part the notice is about: Payments for a payment, a refund, a fine or a cancelled booking; Agreement for a signature; When & where for an extension; Handover for a pickup or a return; Insurance for cover. Before, every one opened on Customer. A new booking still opens on Customer.
 
 ### The rules
 - One signature gives a renter one notice, however many times we are told about it.
@@ -1521,6 +1522,7 @@ Haris wrote a test guide for notifications and emails in December 2026. Testing 
 - The bell shows the latest 50 notices. "Mark all as read" also clears older ones.
 - The cancel message shows only while the rental is pending or active.
 - A manager cannot edit a part of Settings while Settings is View only.
+- A pop-up and the same notice in the bell open the same screen. Older notices in the bell do too.
 
 ### What it does not do
 - It does not cancel a rental when the renter asks. Staff decide.

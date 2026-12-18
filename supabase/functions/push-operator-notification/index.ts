@@ -12,6 +12,7 @@
 // invent anything.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
+import { notificationTarget } from '../_shared/notification-target.ts';
 import { getVapidKeys, sendWebPush, type PushPayload } from '../_shared/web-push.ts';
 
 const SEND_CONCURRENCY = 10;
@@ -89,7 +90,7 @@ Deno.serve(async (req) => {
   const payload: PushPayload = {
     title,
     body: (n.message ?? '').slice(0, 300) || undefined,
-    url: n.link || '/notifications',
+    url: notificationTarget(n.type, n.link) || '/notifications',
     tag: `bell-${n.type ?? 'notice'}-${n.id}`,
     data: { notificationId: n.id, type: n.type, tenantId: n.tenant_id },
   };

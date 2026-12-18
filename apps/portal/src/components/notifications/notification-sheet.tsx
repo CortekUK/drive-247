@@ -49,6 +49,7 @@ import {
    module documents: the codebase's .no-scrollbar class is scoped to .v2-theme,
    which is only on <body> for tenants gated into the v2 theme, and this panel
    ships to all of them. */
+import { notificationTarget } from "@/lib/notification-target";
 import { NO_SCROLLBAR } from "@/components/messages-v2/no-scrollbar";
 import {
   NOTIFICATION_FILTERS, type NotificationFilter,
@@ -258,7 +259,7 @@ export function NotificationSheet({ trigger }: { trigger: React.ReactNode }) {
        navigates somewhere that does not exist — or off-site. */
     if (n.link && n.link.startsWith("/")) {
       setOpen(false);
-      router.push(n.link);
+      router.push(notificationTarget(n.type, n.link));
     }
   }
 
