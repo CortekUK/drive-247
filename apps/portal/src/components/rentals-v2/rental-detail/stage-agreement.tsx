@@ -58,6 +58,7 @@
  * a quiet muted line instead, which is all the evidence actually supports.
  */
 
+import { esignHeaders } from '@/lib/esign-headers';
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -588,7 +589,7 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
 
         const response = await fetch("/api/esign/view", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: await esignHeaders(),
           body: JSON.stringify({ rentalId: rental.id, agreementId: agreement.id }),
         });
         const data = await response.json();
@@ -633,7 +634,7 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
     try {
       const response = await fetch("/api/esign/status", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await esignHeaders(),
         body: JSON.stringify({
           rentalId: rental.id,
           envelopeId: current.document_id,
@@ -672,7 +673,7 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
       try {
         const response = await fetch("/api/esign/status", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: await esignHeaders(),
           body: JSON.stringify({ rentalId: rental.id, envelopeId: current.document_id, agreementId: current.id }),
         });
         const data = await response.json().catch(() => null);
