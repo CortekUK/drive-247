@@ -17,7 +17,12 @@ export function ManagerPermissionsSelector({ value, onChange }: ManagerPermissio
   const permMap = new Map(value.map(p => [p.tab_key, p.access_level]));
 
   const isChecked = (key: string) => permMap.has(key);
-  const getAccessLevel = (key: string) => permMap.get(key) || 'viewer';
+  // Nothing inside Settings can be edited while Settings itself is on View
+  // (`canEditSettings`), so a tab saved as Edit under it reads as View here too.
+  const isSettingsTab = (key: string) => key.startsWith('settings.');
+  const settingsEditable = permMap.get('settings') === 'editor';
+  const getAccessLevel = (key: string) =>
+    isSettingsTab(key) && !settingsEditable ? 'viewer' : permMap.get(key) || 'viewer';
 
   const toggleTab = (key: string) => {
     if (permMap.has(key)) {
@@ -36,7 +41,21 @@ export function ManagerPermissionsSelector({ value, onChange }: ManagerPermissio
 
   const toggleAccessLevel = (key: string) => {
     const newLevel = getAccessLevel(key) === 'viewer' ? 'editor' : 'viewer';
-    onChange(value.map(p => p.tab_key === key ? { ...p, access_level: newLevel } : p));
+    onChange(
+      value.map(p => {
+        if (p.tab_key === key) return { ...p, access_level: newLevel };
+        // Edit on a settings tab needs Edit on Settings, so the two move together.
+        if (p.tab_key === 'settings' && isSettingsTab(key) && newLevel === 'editor') {
+          return { ...p, access_level: 'editor' };
+        }
+        // Save what the switches show: turning Settings to View takes its tabs
+        // with it, and turning it to Edit never wakes an old, hidden Edit.
+        if (isSettingsTab(p.tab_key) && (key === 'settings' || isSettingsTab(key))) {
+          return { ...p, access_level: key === 'settings' && newLevel === 'viewer' ? 'viewer' : getAccessLevel(p.tab_key) as PermissionEntry['access_level'] };
+        }
+        return p;
+      }),
+    );
   };
 
   const hasSettings = isChecked('settings');

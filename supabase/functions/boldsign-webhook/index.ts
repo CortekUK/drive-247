@@ -72,6 +72,22 @@ function isStatusRegression(current: string | null | undefined, incoming: string
   return to < from;
 }
 
+/**
+ * The id of a customer's "agreement signed" notice, always the same one for the
+ * same document and person. BoldSign sends Signed and then Completed, and the
+ * booking site hands us Completed as well, so one signature came in two or three
+ * times and the renter was told each time. Two calls can run side by side, so
+ * the database's primary key does the refusing, not a look first.
+ */
+async function signedNoticeId(documentId: string, customerUserId: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`agreement-signed:${documentId}:${customerUserId}`);
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).slice(0, 16);
+  hash[6] = (hash[6] & 0x0f) | 0x80; // uuid version 8 (custom)
+  hash[8] = (hash[8] & 0x3f) | 0x80; // uuid variant
+  const hex = Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 async function downloadSignedDocument(
   supabaseClient: ReturnType<typeof createClient>,
   documentId: string,
@@ -351,9 +367,10 @@ async function handleBoldSignWebhook(supabaseClient: ReturnType<typeof createCli
 
           const companyName = tenantData?.company_name || tenantData?.app_name || 'Drive 247';
 
-          await supabaseClient
+          const { error: noticeError } = await supabaseClient
             .from('customer_notifications')
             .insert({
+              id: await signedNoticeId(documentId, customerUser.id),
               customer_user_id: customerUser.id,
               tenant_id: rental.tenant_id,
               title: 'Rental Agreement Signed',
@@ -362,7 +379,12 @@ async function handleBoldSignWebhook(supabaseClient: ReturnType<typeof createCli
               link: '/portal/agreements',
               metadata: { rental_id: rental.id, document_id: documentId },
             });
-          console.log('Agreement signed notification sent to customer:', customerUser.id);
+          // 23505: this signature was already told to them.
+          if (noticeError && noticeError.code !== '23505') {
+            console.warn('Failed to create agreement signed notification:', noticeError);
+          } else if (!noticeError) {
+            console.log('Agreement signed notification sent to customer:', customerUser.id);
+          }
         }
       } catch (notifErr) {
         console.warn('Failed to create agreement signed notification:', notifErr);

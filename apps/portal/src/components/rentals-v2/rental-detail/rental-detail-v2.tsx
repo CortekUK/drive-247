@@ -70,6 +70,7 @@ import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { RightRail, rentalRailTabs } from "./right-rail";
 import { ContextColumn, DOCK_CLEARANCE, RecordDock, RecordDockNav, contextTabPanels, useWiderThan } from "@/components/ui-v2/record-dock";
 import { EmptyHint, Panel } from "./_kit";
+import { CancelRequestedBar } from "./cancel-requested-bar";
 import { useDiscardUntouchedDraftOnLeave } from "../rental-drafts";
 import { StepsLeft } from "../new-rental/steps-left";
 
@@ -264,6 +265,7 @@ export function RentalDetailV2() {
             View only. Your role can see this rental but not change it.
           </p>
         )}
+        {!isLoading && <CancelRequestedBar rental={detail.rental} stage={stage} onStage={onStage} />}
         {!isLoading && !extension && !periodView && !overview && (
           <StepsLeft rentalId={detail.rental.id} stage={stage} onStage={onStage} />
         )}
