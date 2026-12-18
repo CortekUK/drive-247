@@ -6,6 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { useAuth } from '@/stores/auth-store';
 import { useIsLean } from '@/lib/lean-context';
+import { usePortalExperience } from '@/lib/v2-context';
 import {
   FIRST_RUN_QUESTION_SET_VERSION,
   type FirstRunAnswers,
@@ -63,7 +64,10 @@ export function useFirstRunWizard() {
   const { appUser } = useAuth();
   const queryClient = useQueryClient();
 
-  const isCanary = useIsLean();
+  // Never on a v2 link: "How many vehicles are you starting with?" was the first
+  // thing a company with years of rentals saw there, over every page (19 Dec 2026).
+  const { v2Link } = usePortalExperience();
+  const isCanary = useIsLean() && !v2Link;
   const enabled = isCanary && !!tenant?.id;
 
   const query = useQuery({

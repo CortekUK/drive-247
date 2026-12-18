@@ -18,7 +18,8 @@ import { PRIMARY_BUTTON, QUIET_LINK } from "../book/steps/step-shell";
 import { prettyDate } from "../book/trip-calendar";
 import type { BookingFlow } from "../book/use-booking-flow";
 import { CarDialog } from "./car-dialog";
-import { BAR_FIELD, PlacePicker } from "./place-picker";
+import { DeliveryAddress, type DeliverySetup } from "./delivery-address";
+import { BAR_FIELD, PlacePicker, TO_ME } from "./place-picker";
 import { TripPanel } from "./trip-panel";
 
 /** A car on screen: priced for the trip once there are dates, by the day before. */
@@ -33,7 +34,7 @@ export interface PlaceOption {
   id: string | null;
   label: string;
   address: string | null;
-  /** What using it adds to the bill: its fee is charged for the pickup and the return. */
+  /** What using it adds to the bill: the pickup and the return, each at the company's own price. */
   fee: number;
 }
 
@@ -45,11 +46,13 @@ type SortKey = "cheap" | "dear" | "new";
  * trip up stays at its foot with "Continue to payment". Nothing scrolls inside
  * a box, and no car is ever picked for the customer.
  */
-export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSelect, presetVehicleId, onContinue }: {
+export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicleId, onSelect, presetVehicleId, onContinue }: {
   flow: BookingFlow;
   places: readonly PlaceOption[];
   placeId: string | null;
   onPlace: (id: string | null) => void;
+  /** The customer's own address, when they chose to have the car brought to them. */
+  delivery: DeliverySetup;
   vehicleId: string | null;
   onSelect: (id: string) => void;
   /** The car the customer came from: first in the list. */
@@ -149,6 +152,8 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
   }, [chosenName]);
   const notFree = hasDates && !loading && !failed && vehicleId !== null && chosen === null;
   const place = places.find((p) => p.id === placeId) ?? places[0];
+  const toMe = placeId === TO_ME;
+  const needsAddress = toMe && delivery.address === "";
   const { trip } = flow;
   const tripLabel = `${prettyDate(trip.pickupDate)} to ${prettyDate(trip.dropoffDate)} (${flow.days} ${flow.days === 1 ? "day" : "days"})`;
 
@@ -156,7 +161,17 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
   if (!hasDates) overview = "Pick your dates to see which cars are free and the full price.";
   else if (loading) overview = "Checking which cars are free…";
   else if (notFree) overview = `${lastName ?? "That car"} isn't free here on those dates. Choose another car.`;
-  else if (chosen?.quote) {
+  else if (chosen && needsAddress) overview = "Pick your address above to see the full price.";
+  else if (chosen?.quote && toMe) {
+    overview = (
+      <>
+        We bring the <Strong>{chosen.fleet.name}</Strong> to <Strong>{delivery.address}</Strong> on{" "}
+        <Strong>{prettyDate(trip.pickupDate)} at {formatClockLabel(trip.pickupTime)}</Strong> and collect it there on{" "}
+        <Strong>{prettyDate(trip.dropoffDate)} at {formatClockLabel(trip.dropoffTime)}</Strong> for{" "}
+        <Strong>{formatCurrency(chosen.quote.grandTotal)}</Strong>.
+      </>
+    );
+  } else if (chosen?.quote) {
     overview = (
       <>
         You will pick up the <Strong>{chosen.fleet.name}</Strong> from <Strong>{place?.label ?? "the company's address"}</Strong> on{" "}
@@ -194,6 +209,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
         </button>
       </div>
 
+      {toMe ? <DeliveryAddress {...delivery} /> : null}
       {open ? (
         <TripPanel
           flow={flow}
@@ -284,7 +300,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
         </p>
         <button
           type="button"
-          disabled={hasDates && (!chosen?.quote || loading)}
+          disabled={hasDates && (!chosen?.quote || loading || needsAddress)}
           onClick={hasDates ? onContinue : openDates}
           className={cn(PRIMARY_BUTTON, "shrink-0 lg:w-auto lg:px-9")}
         >

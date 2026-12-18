@@ -53,6 +53,19 @@ const EMPTY_SNAPSHOT: AvailabilitySnapshot = {
 
 const MINUTES_PER_DAY = 1440;
 
+/**
+ * The rentals that renew by themselves. Their end date is only the end of the
+ * week already paid for, so here they are read as having no return date: the car
+ * is not free until the renewals are paused or the rental is closed.
+ */
+async function loadRenewingRentals(tenantId: string): Promise<Set<string>> {
+  const { data, error } = await (supabase as unknown as {
+    rpc: (name: string, args: object) => PromiseLike<{ data: { id: string }[] | null; error: { message: string } | null }>;
+  }).rpc('public_renewing_rentals', { p_tenant_id: tenantId });
+  if (error) throw new Error(error.message || 'Failed to check availability');
+  return new Set((data ?? []).map((row) => row.id));
+}
+
 function shiftDays(dateString: string, days: number): string {
   const date = parseDateOnly(dateString);
   date.setDate(date.getDate() + days);
@@ -153,10 +166,10 @@ export function useVehicleAvailability(
 
       const unavailable = new Map<string, UnavailableReason>();
 
-      const [openRentals, blocks] = await Promise.all([
+      const [openRentals, blocks, renewing] = await Promise.all([
         supabase
           .rpc('public_vehicle_rentals', { p_tenant_id: tenant.id })
-          .select('vehicle_id, start_date, pickup_time, end_date, return_time, status')
+          .select('id, vehicle_id, start_date, pickup_time, end_date, return_time, status')
           .not('status', 'in', RELEASED_RENTAL_STATUSES)
           .not('vehicle_id', 'is', null),
         supabase
@@ -166,6 +179,7 @@ export function useVehicleAvailability(
           // Overlap: block.start <= reqEnd AND block.end >= reqStart.
           .lte('start_date', reqEnd)
           .gte('end_date', reqStart),
+        loadRenewingRentals(tenant.id),
       ]);
 
       if (openRentals.error) {
@@ -201,8 +215,9 @@ export function useVehicleAvailability(
         const had = unavailable.get(vehicleId);
         if (!had || (reason === 'rented' && had === 'buffer')) unavailable.set(vehicleId, reason);
       };
-      for (const rental of openRentals.data ?? []) {
-        if (!rental.vehicle_id) continue;
+      for (const row of openRentals.data ?? []) {
+        if (!row.vehicle_id) continue;
+        const rental = renewing.has(row.id) ? { ...row, end_date: null, return_time: null } : row;
         if (trip) {
           const held = rentalInterval(rental, timezone, today);
           const clash = held ? timedClash(trip, held, bufferMinutes) : null;
@@ -418,7 +433,7 @@ export function useVehicleBookedDates(
 
       const today = todayDateString();
 
-      const [rentals, blocks] = await Promise.all([
+      const [rentals, blocks, renewing] = await Promise.all([
         supabase
           .rpc('public_vehicle_rentals', { p_tenant_id: tenant.id })
           .select('id, start_date, pickup_time, end_date, return_time, status')
@@ -431,6 +446,7 @@ export function useVehicleBookedDates(
           // Past blocks cannot affect a future booking.
           .gte('end_date', today)
           .or(`vehicle_id.eq.${id},vehicle_id.is.null`),
+        loadRenewingRentals(tenant.id),
       ]);
 
       if (rentals.error) {
@@ -453,7 +469,8 @@ export function useVehicleBookedDates(
       const horizon = shiftDays(today, OPEN_ENDED_HORIZON_DAYS);
       const ranges: OccupiedRange[] = [];
 
-      for (const rental of rentals.data ?? []) {
+      for (const row of rentals.data ?? []) {
+        const rental = renewing.has(row.id) ? { ...row, end_date: null, return_time: null } : row;
         const isOut = !!rental.status && OUT_NOW_STATUSES.has(rental.status);
         // No end date at all, or an overdue Active rental whose date has
         // gone stale — either way the car has not come back.

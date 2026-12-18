@@ -42,13 +42,16 @@ export type PortalGates = {
   flags: Partial<Record<V2Area, boolean>>;
   /** Is this tenant on the lean product — slug list OR the row flag? */
   lean: boolean;
+  /** Opened on the company's v2 link (`v2-<slug>.portal…`): an existing company looking at v2. */
+  v2Link: boolean;
 };
 
 export const resolvePortalGates = cache(async (): Promise<PortalGates> => {
   const tenantSlug = await tenantSlugFromHeaders();
   // A company on v1 that opened its v2 link is on v2 for this visit (Ghulam,
   // 18 Dec 2026). Its row still says v1, and its own address still shows v1.
-  const onV2 = (await v2LinkFromHeaders()) || (await readPortalOnV2(tenantSlug));
+  const v2Link = await v2LinkFromHeaders();
+  const onV2 = v2Link || (await readPortalOnV2(tenantSlug));
 
   // The area list comes FROM `lib/v2`, not a second copy kept in step by hand —
   // a forgotten entry here is a gate that answers v1 for everyone, silently.
@@ -61,6 +64,7 @@ export const resolvePortalGates = cache(async (): Promise<PortalGates> => {
     onV2,
     flags,
     lean: isLeanTenant(tenantSlug, onV2),
+    v2Link,
   };
 });
 

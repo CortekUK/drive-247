@@ -165,3 +165,23 @@ Staging has Split payments ON for Northwind, every 7 days, from that walk. Card 
 - **Do:** After the relay, switch Split payments on for Northwind, book a short split rental with a real card, then cancel and refund it the same day and switch the setting back.
 - **You should see:** The first part charged, the plan shown, the refund back the same day, and no other company's setting changed.
 - [ ] Checked
+
+## Fixes of 19 December 2026 (before Kristen gets her v2 link)
+
+All are v2 only. v1 screens, jobs and prices are not touched.
+
+1. **A car on a weekly renewing rental is not offered.** On a v2 booking site, pick dates after the current week of a rental with auto extension on: the car is not in the list. Pause the renewals: it is back after the end date.
+- [ ] Checked
+2. **No new-company question on a v2 link.** Open `v2-<slug>.portal...` of a company on v1: no "How many vehicles are you starting with?" and no "first booking" pop-up. The tour is still in the menu.
+- [ ] Checked
+3. **Customers checked in v1 read Verified in v2.** Open a rental of a customer verified in v1, on the v2 link.
+- [ ] Checked
+4. **Airport price.** A place listed twice, $65 to hand over and $10 to collect, adds $75, not $130.
+- [ ] Checked
+5. **No late-days button on a rental made in v1.** Open an old v1 rental past its return date on the v2 link.
+- [ ] Checked
+6. **Home's overdue figure counts renewals, tax and fines.** Add up the late charges of the open rentals by hand and compare.
+- [ ] Checked
+7. **Deliver to my address.** With "Area around" on and one flat price: type an address inside the area, pick it, and the price goes up by the fee twice. An address outside the area is refused.
+- [ ] Checked
+

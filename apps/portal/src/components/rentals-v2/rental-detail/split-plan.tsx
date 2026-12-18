@@ -30,6 +30,7 @@ import {
 import { Button } from "@/components/ui-v2/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui-v2/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { usePortalExperience } from "@/lib/v2-context";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { Surface, inputCls } from "./_kit";
@@ -130,6 +131,7 @@ const STATE_WORDS: Record<SplitState, { word: string; tone: string }> = {
 
 export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; mayEdit: boolean; onChanged: () => void }) {
   const { toast } = useToast();
+  const { v2Link } = usePortalExperience();
   const query = useSplitPlan(rental);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<null | { title: string; body: string; yes: string; run: () => Promise<void> }>(null);
@@ -179,6 +181,9 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
   /* ── late ─────────────────────────────────────────────────────────────── */
   const late = useMemo(() => {
     if (statusLc !== "active" || !rental.end_date || !data) return null;
+    // A rental made in v1 and seen on the v2 link: nobody closes those on the day, so one
+    // from May read "205 days late" with a button that billed all of it (19 Dec 2026).
+    if (!plan && v2Link) return null;
     const days = lateDays(zonedMs(rental.end_date, rental.return_time, data.timeZone), now);
     if (days <= 0) return null;
     const rentalTotal = amountToCents(plan?.rental_total ?? data.invoice?.rental_fee ?? 0);
@@ -189,7 +194,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
     const toAdd = Math.max(days - charged, 0);
     const price = rate * toAdd;
     return { days, charged, toAdd, rate, total: price + taxAtRentalRate(price, rentalTotal, taxTotal) };
-  }, [statusLc, rental.end_date, rental.return_time, rental.start_date, data, plan, now]);
+  }, [statusLc, rental.end_date, rental.return_time, rental.start_date, data, plan, now, v2Link]);
 
   if (!data || rental.auto_extend_enabled) return null;
 

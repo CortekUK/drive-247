@@ -8,8 +8,10 @@ import { X } from "lucide-react-nw";
 
 import { useStaffBooking } from "@nw/components/booking/staff-booking";
 import { supabase } from "@nw/integrations/supabase/client";
+import { useTenant } from "@nw/contexts/TenantContext";
 import { useVehicles } from "@nw/hooks/use-vehicles";
-import { useBookingStore, useHydrateBookingStore } from "@nw/lib/stores/booking-store";
+import type { DeliveryCircle } from "@nw/lib/google-places";
+import { useBookingStore, useHydrateBookingStore, type BookingFormState } from "@nw/lib/stores/booking-store";
 import { cn } from "@nw/lib/utils";
 
 import { deliveryLegsFor, useWhereSetup } from "../book/steps/where-step";
@@ -20,10 +22,22 @@ import { emailProved } from "./email-proof";
 import { readBooking, readDraft, writeBooking, writeDraft, type PaidBooking } from "./paid-stash";
 import { PaySkeleton } from "./pay-form";
 import { PayScreen } from "./pay-screen";
+import { TO_ME } from "./place-picker";
 
 const CLOSE =
   "absolute right-4 top-4 z-30 grid size-10 cursor-pointer place-items-center rounded-full text-pv-muted-fg transition-colors duration-200 hover:bg-pv-fg/[0.05] hover:text-pv-fg focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/25 sm:right-8 sm:top-5";
 const NO_ADDRESS = "The company will confirm the address";
+
+/** The address picked from the list, kept for this tab. One that was only typed is never in here. */
+const ADDRESS_KEY = "drive247-v2-delivery-address";
+const readAddress = () => {
+  try {
+    return window.sessionStorage.getItem(ADDRESS_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+const same = (a: string | null, b: string | null) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
  * The simple booking (feat-025, Northwind only): choose, pay, confirm the
@@ -49,15 +63,57 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
   const pickupLocationId = useBookingStore((s) => s.pickupLocationId);
   const deliveryOption = useBookingStore((s) => s.deliveryOption);
 
-  /* ── the place: pickup only, returned to the same one ────────────────── */
+  /* ── the place: one choice, returned to the same one ─────────────────── */
+
+  /**
+   * Where a car collected at this point comes back. A company can list one place
+   * twice, with one price to hand the car over there and another to collect it
+   * ($65 and $10 at the same airport): the return is then the second of the two.
+   */
+  const returnIdFor = useCallback(
+    (pickupId: string): string => {
+      const pickup = where.pickupLocations.find((l) => l.id === pickupId);
+      if (!pickup || pickup.isReturnEnabled) return pickupId;
+      const twin =
+        where.returnLocations.find((l) => same(l.address, pickup.address)) ??
+        where.returnLocations.find((l) => same(l.name, pickup.name));
+      return twin?.id ?? pickupId;
+    },
+    [where],
+  );
+
+  // "Deliver to my address", at the company's one price each way. A company that
+  // prices by distance is not offered it here: this screen cannot price it.
+  const { tenant } = useTenant();
+  const toMe = where.modes.area && !where.tiersActive;
+  const areaFee = Number(tenant?.area_delivery_fee ?? 0) || 0;
+  const radiusKm = Number(tenant?.pickup_area_radius_km ?? tenant?.return_area_radius_km ?? 0) || 0;
+  const circle = useMemo<DeliveryCircle | null>(() => {
+    const lat = Number(tenant?.area_center_lat ?? NaN);
+    const lon = Number(tenant?.area_center_lon ?? NaN);
+    return radiusKm > 0 && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon, radiusKm } : null;
+  }, [tenant?.area_center_lat, tenant?.area_center_lon, radiusKm]);
+  const miles = tenant?.distance_unit !== "km";
+  const reach = circle ? `${Number((miles ? radiusKm * 0.621371 : radiusKm).toFixed(1))} ${miles ? "miles" : "km"} of us` : null;
+  const [address, setAddress] = useState("");
+  useEffect(() => setAddress(readAddress()), []);
 
   const places = useMemo<PlaceOption[]>(() => {
     const own = where.rules.fixedPickupAddress;
     const points: PlaceOption[] = where.modes.location
-      ? where.pickupLocations.map((l) => ({ id: l.id, label: l.name, address: l.address, fee: l.deliveryFee * 2 }))
+      ? where.pickupLocations.map((l) => ({
+          id: l.id,
+          label: l.name,
+          address: l.address,
+          fee: l.deliveryFee + (where.locationsById.get(returnIdFor(l.id))?.deliveryFee ?? l.deliveryFee),
+        }))
       : [];
-    return where.modes.fixed && own ? [{ id: null, label: own, address: own, fee: 0 }, ...points] : points;
-  }, [where]);
+    const list = where.modes.fixed && own ? [{ id: null, label: own, address: own, fee: 0 }, ...points] : points;
+    // Never the only choice: then there is nowhere to open on before an address is picked.
+    return toMe && list.length > 0
+      ? [...list, { id: TO_ME, label: "Deliver to my address", address: reach ? `Within ${reach}` : null, fee: areaFee * 2 }]
+      : list;
+  }, [where, returnIdFor, toMe, areaFee, reach]);
   /*
     Nothing chosen yet: the car they came for decides, else the first place that
     has any cars. A company can keep every car at its branches and none at its
@@ -73,45 +129,61 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
     return choice?.id ?? null;
   }, [fleet.vehicles, places, presetVehicleId]);
   const chosenPlace =
-    deliveryOption === "fixed" ? places.find((p) => p.id === null) : places.find((p) => p.id !== null && p.id === pickupLocationId);
+    deliveryOption === "fixed"
+      ? places.find((p) => p.id === null)
+      : deliveryOption === "area"
+        ? places.find((p) => p.id === TO_ME)
+        : places.find((p) => p.id !== null && p.id === pickupLocationId);
   const placeId = chosenPlace ? chosenPlace.id : firstPlace;
   const placesReady = !where.loading && !fleet.isLoading;
-  const placeLabel = places.find((p) => p.id === placeId)?.label ?? NO_ADDRESS;
+  const placeLabel =
+    placeId === TO_ME ? `Delivered to ${address}` : (places.find((p) => p.id === placeId)?.label ?? NO_ADDRESS);
 
-  const setPlace = useCallback((id: string | null) => {
-    useBookingStore.getState().patch({
-      deliveryOption: id === null ? "fixed" : "location",
-      pickupLocationId: id,
-      returnLocationId: null,
-      sameAsPickup: true,
-    });
+  /** One place, as the booking keeps it. */
+  const whereFor = useCallback(
+    (id: string | null): Partial<BookingFormState> => {
+      if (id === TO_ME) {
+        return { deliveryOption: "area", pickupLocationId: null, returnLocationId: null, sameAsPickup: true, pickupAddress: address };
+      }
+      const back = id === null ? null : returnIdFor(id);
+      return {
+        deliveryOption: id === null ? "fixed" : "location",
+        pickupLocationId: id,
+        returnLocationId: back === id ? null : back,
+        sameAsPickup: back === id,
+      };
+    },
+    [address, returnIdFor],
+  );
+  const setPlace = useCallback((id: string | null) => useBookingStore.getState().patch(whereFor(id)), [whereFor]);
+  const pickAddress = useCallback((next: string) => {
+    try {
+      window.sessionStorage.setItem(ADDRESS_KEY, next);
+    } catch {
+      // Storage blocked: the address still works until the page is reloaded.
+    }
+    setAddress(next);
   }, []);
   // Hold what is on screen in the store, which is what the booking is written from.
   useEffect(() => {
     if (!hydrated || !placesReady) return;
     const s = useBookingStore.getState();
-    const wanted = placeId === null ? "fixed" : "location";
-    if (s.deliveryOption !== wanted || (placeId !== null && s.pickupLocationId !== placeId) || !s.sameAsPickup) setPlace(placeId);
+    const wanted = whereFor(placeId);
+    if (Object.entries(wanted).some(([key, value]) => s[key as keyof BookingFormState] !== value)) s.patch(wanted);
     // Nothing else is sold before payment here.
     if (Object.keys(s.selectedExtras).length > 0 || s.addUnlimitedMileage) {
       s.patch({ selectedExtras: {}, addUnlimitedMileage: false });
     }
-  }, [hydrated, placesReady, placeId, setPlace]);
+  }, [hydrated, placesReady, placeId, whereFor]);
 
   const deliveryFor = useCallback<DeliveryLegs>(
     (vehicle) =>
       deliveryLegsFor(
         vehicle,
-        {
-          ...useBookingStore.getState(),
-          deliveryOption: placeId === null ? "fixed" : "location",
-          pickupLocationId: placeId,
-          returnLocationId: null,
-          sameAsPickup: true,
-        },
+        { ...useBookingStore.getState(), ...whereFor(placeId) },
         where,
       ),
-    [placeId, where],
+    [placeId, where, whereFor],
   );
   const flow = useBookingFlow({ deliveryFor, simple: true });
   const { chooseCar, replaceTrip, restored } = flow;
@@ -138,7 +210,7 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
   // "extras" and "code" are kept so old and shared links still land somewhere sensible.
   const wantsPay = requested === null ? arrivedToPay : ["pay", "extras", "code"].includes(requested);
   const payVehicle = arrivedToPay && presetVehicleId ? presetVehicleId : flow.vehicleId;
-  const canPay = payVehicle !== null && (flow.tripTouched || arrivedToPay);
+  const canPay = payVehicle !== null && (flow.tripTouched || arrivedToPay) && (placeId !== TO_ME || address !== "");
 
   // While a card may be being charged the screen stays, even on the browser's Back.
   const [paying, setPaying] = useState(false);
@@ -298,6 +370,7 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
             places={places}
             placeId={placeId}
             onPlace={setPlace}
+            delivery={{ address, onAddress: pickAddress, circle, reach }}
             vehicleId={flow.vehicleId}
             onSelect={chooseCar}
             presetVehicleId={presetVehicleId}

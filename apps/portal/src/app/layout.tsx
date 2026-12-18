@@ -172,7 +172,7 @@ export default async function RootLayout({
   //
   // Client components read these through useV2() / useIsLean() instead of
   // looking the tenant up again — see lib/v2-context and lib/lean-context.
-  const { tenantSlug, onV2, flags: v2Flags, lean } = await resolvePortalGates();
+  const { tenantSlug, onV2, flags: v2Flags, lean, v2Link } = await resolvePortalGates();
 
   const themeClass = v2Flags.theme ? "v2-theme" : undefined;
   // The font variable rides with the theme gate, so v1 tenants are untouched.
@@ -243,7 +243,7 @@ export default async function RootLayout({
             LEAN_TENANTS slug list. The lean-area hooks in lib/lean-context read
             it, so a self-serve tenant's hidden areas resolve on the server with
             the rest of the gates and nothing re-queries per component. */}
-        <V2Provider flags={v2Flags} experience={{ onV2, lean }}>
+        <V2Provider flags={v2Flags} experience={{ onV2, lean, v2Link }}>
           <Providers>{children}</Providers>
         </V2Provider>
       </body>
