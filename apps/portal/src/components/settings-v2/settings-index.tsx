@@ -253,6 +253,14 @@ export const SETTINGS_INDEX_SECTIONS: SettingsIndexSection[] = [
           "security deposit hold pre-authorisation pre-authorization preauth charge refundable",
       },
       {
+        // feat-033: a long rental paid in parts. Follows Tax and fees' permission.
+        title: "Split payments",
+        description: "Let a long rental be paid in parts: the first part at booking, the rest a day before the days they cover.",
+        href: "/settings?tab=split-payments",
+        tab: "fees",
+        keywords: "split payments instalments installments pay in parts weekly monthly payment plan long rental",
+      },
+      {
         title: "Promo codes",
         description: "Create discount codes customers enter at checkout, or discounts that apply by themselves on longer rentals.",
         href: "/settings?tab=promos",

@@ -629,3 +629,8 @@ verify_jwt = false
 
 [functions.messages-inbound-email]
 verify_jwt = false
+
+# feat-033 Split payments: the hourly job (pg_cron with x-platform-secret, the
+# service role, or a super admin; checked in code).
+[functions.split-payments-run]
+verify_jwt = false

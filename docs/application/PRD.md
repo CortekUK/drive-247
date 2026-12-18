@@ -37,6 +37,7 @@ feature's folder.
 | 029 | Rentals fixes | Being built | Nine fixes from testing how rentals are made: promo codes, failed drafts, extras after pickup, live pages, cancelling, sign-up by invite. |
 | 030 | New Rental takes payment three ways, with extras | Being built | Staff making a rental choose card on the screen, paid in person, or an emailed payment link, and can add extras. |
 | 031 | Agreements QA | Being built | Rental agreements go out, get signed and show as signed on every screen, with the right wording and the total the renter paid. |
+| 033 | Split payments, one kind of rental, and v2 links | Being built | On v2 a rental always has an end date and a long one can be paid in parts; every company still on v1 also gets a v2 address of its own. |
 
 ## feat-001 · Account creation and the account
 
@@ -1534,3 +1535,89 @@ Every rental needs a signed agreement before the car goes out. On 17 and 18 Dece
 - The QA report for feat-031 is ticked on ray2.
 - On a test rental, the Agreement step reaches Signed by itself after the renter signs.
 - The signed PDF shows the booking's total and the company's distance unit.
+
+## feat-033 · Split payments, one kind of rental, and v2 links
+
+**Status:** Being built · **Built by:** Ghulam · **Folder:** `feat-033-split-payments`
+
+### In one line
+On v2 there is one kind of rental, always with an end date. A long rental can be paid in parts, the first part at booking and each later part the day before the days it covers. Every company still on v1 also gets a v2 address of its own.
+
+### Why we have it
+Ghulam, December 2026. Drive247 had three ways to run a long rental: auto extension, pay as you go, and our own installments. Companies and renters found them hard to follow, and each one billed differently. Pay as you go and our installments are gone (feat-026, feat-027). This replaces them on v2 with one model that a renter can read in one line: "three payments of $1,800, the next on 2 February".
+
+Companies on v1 keep v1 exactly as it is, auto extension included. So that they can use the new model without giving anything up, each of them also gets v2 at an address beside their own.
+
+### Who it is for
+- **A renter** booking a car for weeks or months, who would rather not pay it all on the first day.
+- **A company's staff**, making rentals in the portal and collecting what is owed.
+- **A company's owner**, who decides whether rentals may be paid in parts, and how often.
+- **A company still on v1**, who can try v2 on its own data and go back to v1 at any time.
+- **Our team**, who send each v1 company its v2 addresses from super admin.
+
+### What happens
+1. **A company switches Split payments on.** In Settings, under Pricing, they open Split payments, switch it on and type the days between payments, for example 30. It is off until they do. The page shows an example in their own money.
+2. **A renter books a long rental on the company's website.** On the pay screen they see the plan: "3 payments, one every 30 days", what is taken today, and each later payment with its day. The button says "Pay $1,800.00 today". They pay, and their card is kept for the later payments.
+3. **The renter would rather pay it all.** Under the button they press "Pay all now instead". The plan goes away and the button shows the whole total. Klarna is only offered here, because Klarna pays a whole bill at once. "Pay in parts instead" takes them back.
+4. **The rental is not long enough to split.** A 5-day rental at a company that splits every 7 days is one payment, as it always was. Nothing about parts is shown.
+5. **Staff make a rental in New Rental.** The same two settings are on the payment screen, filled in from Settings. Staff can switch them on or off, or change the number of days, for this one rental. The amounts change as they type. They then take the first part by card on the screen, record it as paid in person, or email a payment link.
+6. **A later payment's day comes.** At 9 in the morning, the company's time, the day before the days it covers, the payment goes on the rental's bill and is taken from the card on file. The renter gets an email saying what was taken and when the next one is.
+7. **There is no card on file.** The first part was paid in person, or the company takes payments through Square, which keeps no card. The renter is emailed a link to pay. If they pay by card, the card is kept and the payments after it are taken by themselves. If they pay the company another way, staff record it on the rental. The company is told a payment is due.
+8. **The card is refused.** The payment shows in red on the rental for staff and for the renter. Both get a message; the renter's has a link to pay. The next morning the card is tried once more. If it is refused again we stop. The company is told, and decides what happens next. The rental is never cancelled by us.
+9. **The renter pays a payment early.** On their rental page they press "Pay now" beside their next payment. It goes on their bill at once and the card form opens.
+10. **Staff take a payment now.** On the rental's Payments page they press "Take now" beside the next payment, or "Try the card" beside one that failed. The card on file is charged. With no card, or a refused one, the payment stays on the bill and staff take it another way.
+11. **A payment link for a new rental is not paid.** The link holds the car for 24 hours, or until the pickup time if that is sooner. After that the link stops working, the rental is cancelled, the car is free again, the company is told and the renter is emailed that nothing was charged.
+12. **The rental is about to end.** A week before the return day the renter is emailed "Keep it longer, or return it?" with a button for each; the same question is on their rental page.
+13. **The renter says "I'll return it".** Their page shows when and where to bring the car back.
+14. **The renter wants to keep it longer.** They pick a new return day. The company is told. On the rental's Payments page staff see the request and say yes or no.
+15. **Staff say yes.** They see the price of the new days, worked out at the rental's own daily price, and can change it. The return day moves, and the new days are paid the way the rest of the rental is: in the same parts, or in one payment. The renter is emailed the new return day and what it costs.
+16. **Staff say no.** The renter is emailed that the car is still due back on the day it was, with staff's note if they wrote one.
+17. **The car is already booked for the new days.** The return day does not move, and staff are told the car is taken.
+18. **The renter does not answer.** They are asked again the day before the return day, and the company is told they have not answered. A rental of a week or less is only asked the day before.
+19. **Staff make a rental longer themselves.** "Keep the car longer" on the Payments page, or "Add period" beside the rental, opens the same choice of day and price.
+20. **The car comes back early.** When staff end the rental, every payment still to come is cancelled. Days already paid for are not refunded by themselves; the company can refund them.
+21. **The car is late.** An hour after the return time the rental shows "2 days late" in red, and the renter and the company each get one message. Staff press "Add 2 late days" to put them on the bill at the rental's daily price. The card on file is tried; otherwise it stays on the bill. Pressing again never bills the same day twice.
+22. **Someone who may only look presses a button.** They are refused, and nothing changes.
+23. **Our team opens a v1 company in super admin.** A "v2 links" card shows two addresses: `v2-` followed by the company's own name, for its portal and for its booking site. Each can be opened or copied.
+24. **The company opens its v2 address.** It is the same company with the same cars, customers and rentals, shown in v2, with New Rental, the three ways to pay and Split payments. Its own address still shows v1.
+25. **A rental made on the v2 address is opened in v1.** It is shown, so the car reads as booked, with a notice: "This rental was made in v2. You can see it here, but it is changed and paid for in v2." Nothing on the page can be pressed except "Open in v2".
+26. **A v1 rental that renews by itself is opened on the v2 address.** It is shown. It keeps renewing from v1 as it does today; it is not made longer, and late days are not added to it, from v2.
+27. **A new company tries to sign up with a name that starts with "v2-".** The name is refused, because it would be another company's v2 address.
+28. **The renter was emailed a link, and then the money comes in another way.** Staff record cash, staff take it from the card on file, or the renter pays on their own rental page. The emailed link stops working, at once when staff did it and within the hour otherwise, so the same money cannot be paid twice. On the company's Payments page the link reads "Voided". Nobody is told a refund was made, because none was.
+
+### The rules
+- It is on v2 only: companies on v2, and companies on v1 working from their v2 address. Nothing in v1 changes.
+- Split payments is off for every company until the company switches it on. The days between payments are a whole number from 1 to 365.
+- Only a rental longer than the days between payments is split.
+- What is split is the rental price, after any discount, and its tax. The days left over at the end make a smaller last payment. 10 days at $60 a day, every 7 days, is $420 then $180.
+- Everything else is taken once, with the first payment: delivery and collection, extras, the service fee, unlimited mileage, and a deposit the company charges. $840 of rental with $50 delivery, every 7 days, is $470 today, then $420.
+- A deposit is never split. It follows the company's own setting: held on the card after the first payment, or charged in full with it.
+- Tax is charged on each payment as it is taken. The parts always add up to the total the renter was shown, to the cent.
+- The first payment is taken at booking. Each later one at 9:00, the company's time, the day before its days start.
+- A card is tried twice: on the day, and once more the next morning. Then we stop.
+- A failed payment never cancels a rental.
+- After the first payment the parts cannot be changed. Staying longer adds payments; it does not change the ones already agreed.
+- A renter on a company's website pays in the company's parts or all at once. Only staff may choose other parts.
+- Klarna is only offered when everything is paid at once.
+- A payment link for a new rental holds the car for 24 hours, or until pickup if that is sooner.
+- An emailed payment link stops working once nothing is owed on the rental, and when the rental is cancelled.
+- The daily price is the rental price divided by its days. Late days and extra days start from it.
+- Late: nothing in the first hour after the return time, at the return time and at each day after it. 2 hours late is 1 day; 2 days and 30 minutes late is 2 days.
+- Late days are only ever added by staff pressing the button.
+- Staff who may change rentals may take payments, add late days and make a rental longer. People who may only look may not. A renter may only pay, ask and answer for their own rental.
+- A company's v2 address is `v2-` and its own name. No company can be named that way.
+
+### What it does not do
+- It does not refund unused days when a car comes back early.
+- It does not cancel a rental because a payment failed.
+- It does not charge late days by itself.
+- It does not change auto extension, or any rental extended in v1. Those stay with v1.
+- It does not take later payments by itself for a company on Square. Square keeps no card, so each later payment is asked for by a link.
+- It does not make the insurance cover or the agreement longer when a rental is made longer. Staff do that.
+- It does not lock every v1 screen for a rental made in v2, only the rental's own page.
+- Not yet: on a v1 company's v2 address, agreements open once the agreements work now being tested (feat-031) is released with this.
+
+### How we know it is working
+- A rental's Payments page shows its plan, and what was billed equals what was paid once the last payment is in.
+- `npm run eval -- feat-033` proves the sums.
+- The QA report for feat-033 is ticked.

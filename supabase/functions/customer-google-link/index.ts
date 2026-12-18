@@ -94,7 +94,8 @@ Deno.serve(async (req: Request) => {
     const { data: tenant, error: tenantError } = await admin.from('tenants').select('id, slug, company_name').eq('id', tenantId).maybeSingle();
     if (tenantError) throw tenantError;
     if (!tenant) return respond({ ok: false, error: 'The request could not be read.' }, 400);
-    if (!isLeanTenant(tenant.slug, await readTenantOnV2ById(admin, tenant.id))) {
+    // A v1 company's v2 link (v2-<slug>…) counts as v2 for this request.
+    if (!isLeanTenant(tenant.slug, await readTenantOnV2ById(admin, tenant.id, req))) {
       return respond({ ok: false, code: 'not_v2', error: `${providerName} sign-in is not available on this site. Sign in with your email and password.` }, 403);
     }
 

@@ -16,11 +16,9 @@
  */
 
 import { cn } from "@/lib/utils";
-import { useState } from "react";
 import { CalendarPlus, Plus, Repeat } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { differenceInCalendarDays } from "date-fns";
-import { AddPeriodDialog } from "./add-period-dialog";
 import { EXTENSION_TITLE, extensionHref, overviewHref, periodHref, readExtension, readOverview, readPeriod } from "./extension-flow";
 import { stageHref } from "./stages";
 import { previewPeriods, railPreviewEnabled } from "./rail-preview";
@@ -217,7 +215,6 @@ function OverviewCard({ plans, onOpen, active }: { plans: Plan[]; onOpen: () => 
 }
 
 export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
-  const [adding, setAdding] = useState(false);
   // Adding a period changes the rental: not for read-only roles (QA R1.11).
   const { canEdit } = useManagerPermissions();
   const canWrite = canEdit("rentals");
@@ -330,35 +327,26 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
         {!draft && <span aria-hidden className="min-h-4 w-px flex-1 shrink-0 self-center bg-primary/25 dark:bg-[hsl(var(--v2-link,var(--primary))/0.35)]" />}
       </div>
 
-      {/* The one place a new period is added — manual extension, auto-renew
-          or set dates. Not a plan, so it never
-          counts toward Overview; hidden while one is being set up. */}
+      {/* The one place a new period is added: a later return day. Not a plan,
+          so it never counts toward Overview; hidden while one is being set up. */}
       {!draft && canWrite && (
         <div className="flex shrink-0 flex-col items-center pb-1">
           <button
             type="button"
-            onClick={() => setAdding(true)}
+            // feat-033: staying longer is one thing now, a later return day whose
+            // days follow the rental's own payments. It opens on Payments.
+            onClick={() => router.replace(`${stageHref(detail.rental.id, "payments")}&keep=1`, { scroll: false })}
             className="group flex w-full cursor-pointer flex-col items-center gap-1 rounded-2xl border border-dashed border-primary/35 px-4 py-3.5 text-center transition-colors duration-200 hover:border-primary/60 hover:bg-primary/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-[hsl(var(--v2-link,var(--primary))/0.4)]"
           >
             <span className="flex items-center gap-1.5 text-[13px] font-semibold text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">
               <Plus className="size-4" />
               Add period
             </span>
-            <span className="text-[11.5px] text-muted-foreground">Extend, auto-renew or set dates.</span>
+            <span className="text-[11.5px] text-muted-foreground">Keep the car longer.</span>
           </button>
         </div>
       )}
 
-      {/* Continue opens the extension flow: the left rail swaps to its steps and
-          the main pane shows When (extension-flow.ts). */}
-      <AddPeriodDialog
-        open={adding}
-        onOpenChange={setAdding}
-        onContinue={(kind) => {
-          setAdding(false);
-          router.replace(extensionHref(detail.rental.id, { kind, step: "when", end: null }), { scroll: false });
-        }}
-      />
     </div>
   );
 }

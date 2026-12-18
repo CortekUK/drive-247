@@ -33,6 +33,8 @@
  * `LEAN_TENANTS.includes(someString)` stops being a membership test and becomes
  * a compile error rather than a gate.
  */
+import { fromV2Link } from './v2-link.ts';
+
 const LEAN_TENANTS: readonly string[] = ['northwind'];
 
 /**
@@ -113,6 +115,13 @@ type TenantByIdReader = {
 export async function readTenantOnV2ById(
   client: TenantByIdReader,
   tenantId: string | null | undefined,
+  /**
+   * The request being answered, where the caller wants a company's v2 link to
+   * count (Ghulam, 18 Dec 2026): a company still on v1 that is working from
+   * `v2-<slug>…` is on v2 for that request. Left out, only the row decides,
+   * which is what every job with no browser behind it must keep doing.
+   */
+  req?: Request | Headers | null,
 ): Promise<boolean> {
   if (!tenantId) return false;
   try {
@@ -125,7 +134,26 @@ export async function readTenantOnV2ById(
       error: { message?: string } | null;
     };
     if (error) return false;
-    return data?.portal_experience === V2_EXPERIENCE;
+    if (data?.portal_experience === V2_EXPERIENCE) return true;
+    return req ? await cameFromV2Link(client, tenantId, req) : false;
+  } catch {
+    return false;
+  }
+}
+
+/** The address the browser was on: its Origin, or failing that its Referer. */
+export function requestSite(req: Request | Headers): string | null {
+  const headers = req instanceof Headers ? req : req.headers;
+  const origin = headers.get('origin');
+  if (origin && origin !== 'null') return origin;
+  return headers.get('referer');
+}
+
+/** Did this request come from this company's own v2 link? Its own query, so it can only ever answer false on a failure. */
+async function cameFromV2Link(client: TenantByIdReader, tenantId: string, req: Request | Headers): Promise<boolean> {
+  try {
+    const { data } = (await client.from('tenants').select('slug').eq('id', tenantId).maybeSingle()) as { data: { slug?: string | null } | null };
+    return fromV2Link(requestSite(req), data?.slug ?? null);
   } catch {
     return false;
   }

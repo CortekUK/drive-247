@@ -1,6 +1,14 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { readSiteLabel } from '@/lib/v2-link';
+
+/**
+ * Set for a request that came in on a company's v2 link (`v2-<slug>.portal…`):
+ * the company is still on v1, and this visit is shown v2 (lib/v2-server.ts).
+ * Always removed from what the browser sent, so it can only come from here.
+ */
+const V2_LINK_HEADER = 'x-portal-v2-link';
 
 
 // Domains that belong to us — NOT custom tenant domains
@@ -79,6 +87,13 @@ export async function proxy(request: NextRequest) {
 
   // Add tenant context to headers so it's available in server components.
   const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete(V2_LINK_HEADER);
+  // v2-ghulam.portal… is ghulam's portal, shown as v2.
+  const label = readSiteLabel(tenantSlug);
+  if (label.v2Link && label.slug) {
+    tenantSlug = label.slug;
+    requestHeaders.set(V2_LINK_HEADER, '1');
+  }
   if (tenantSlug) {
     requestHeaders.set('x-tenant-slug', tenantSlug);
   }

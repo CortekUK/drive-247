@@ -7,6 +7,7 @@
 //   https://<slug>.portal.staging.drive-247.com  -> https://<slug>.staging.drive-247.com
 //   https://<slug>.portal.ray2.drive-247.com     -> https://<slug>.ray2.drive-247.com
 //   http://<slug>.portal.localhost:4002          -> http://<slug>.localhost:3000
+//   https://v2-<slug>.portal.drive-247.com       -> https://v2-<slug>.drive-247.com   (the company's v2 link)
 //   the booking site itself, same shapes without `.portal`
 //                                                -> that same address
 //   anything else (no Origin, another slug, another host, http on a real
@@ -31,11 +32,12 @@ export function bookingSiteOrigin(origin: string | null | undefined, tenantSlug:
   const host = url.hostname.toLowerCase();
   const esc = slug.replace(/-/g, "\\-");
 
-  const real = new RegExp(`^${esc}\\.(?:portal\\.)?((?:staging|ray\\d{1,2})\\.)?drive-247\\.com$`).exec(host);
-  if (real && url.protocol === "https:") return `https://${slug}.${real[1] ?? ""}drive-247.com`;
-
-  if (new RegExp(`^${esc}\\.(?:portal\\.)?localhost$`).test(host) && (url.protocol === "http:" || url.protocol === "https:")) {
-    return `http://${slug}.localhost:${LOCAL_BOOKING_PORT}`;
+  // The company's own address, or its v2 link (v2-<slug>…): the link stays on the one it was made from.
+  const real = new RegExp(`^(v2-)?${esc}\\.(?:portal\\.)?((?:staging|ray\\d{1,2})\\.)?drive-247\\.com$`).exec(host);
+  if (real && url.protocol === "https:") return `https://${real[1] ?? ""}${slug}.${real[2] ?? ""}drive-247.com`;
+  const local = new RegExp(`^(v2-)?${esc}\\.(?:portal\\.)?localhost$`).exec(host);
+  if (local && (url.protocol === "http:" || url.protocol === "https:")) {
+    return `http://${local[1] ?? ""}${slug}.localhost:${LOCAL_BOOKING_PORT}`;
   }
   return live;
 }

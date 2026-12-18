@@ -1,13 +1,17 @@
 import { useTenant } from "@/contexts/TenantContext";
+import { usePortalOnV2 } from "@/lib/v2-context";
 
 /**
- * The booking site's own flow in New Rental. Every v2 company has it on their
- * site; for staff it is Northwind only, until Ghulam says otherwise. Square
- * companies also need a way for staff to take a card before they can have it.
+ * The booking site's own flow in New Rental, with the three ways to pay and
+ * Split payments (feat-033).
+ *
+ * Every company on v2 has it (Ghulam, 18 Dec 2026): a company whose row says
+ * v2, and a v1 company working from its v2 link (`v2-<slug>.portal…`), which
+ * the server reads as v2 for that visit. Northwind is named so the canary keeps
+ * it whatever its row says. A v1 portal never sees it.
  */
-const STAFF_FLOW_SLUGS: readonly string[] = ["northwind"];
-
 export function useStaffFlow(): boolean {
   const { tenant } = useTenant();
-  return !!tenant && STAFF_FLOW_SLUGS.includes(tenant.slug);
+  const onV2 = usePortalOnV2();
+  return !!tenant && (onV2 || tenant.slug === "northwind");
 }
