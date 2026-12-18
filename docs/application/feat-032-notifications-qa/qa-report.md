@@ -188,4 +188,3 @@
 1. **Pop-ups after signing out (G1).** A staff member who signs out still gets pop-ups on that computer, with names and messages. Should signing out stop them?
 2. **Deactivated staff (G2).** They still get pop-ups with names and amounts. Should deactivating stop them?
 3. **Managers without Payments (G3).** They get payment amounts in pop-ups and in the bell. Should they?
-4. **The manager permissions table** on staging can be changed with the public key, because row protection is off. Production has not been checked. Should it be closed?
