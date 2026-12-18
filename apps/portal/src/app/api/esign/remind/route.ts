@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { isLeanTenant } from '@/lib/lean-areas';
 import { readTenantOnV2ById } from '@/lib/portal-tenant';
+import { requireAgreementStaff } from '@/lib/esign-staff';
 
 /**
  * NUDGE THE SIGNER. Same document, same link, no new envelope, no credit.
@@ -67,6 +68,9 @@ export async function POST(request: NextRequest) {
         }
 
         const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+        const staff = await requireAgreementStaff(request, supabase, { rentalId, agreementId });
+        if (!staff.ok) return staff.response;
 
         let documentId: string | null = null;
         let mode: 'test' | 'live' = 'test';

@@ -26,6 +26,7 @@
  * page (the spine tests count that file's fetches).
  */
 
+import { esignHeaders } from '@/lib/esign-headers';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Send } from "lucide-react";
@@ -279,7 +280,7 @@ export function AgreementsPageV2() {
          the agreement row, so this works for an extension too. */
       const remindRes = await fetch("/api/esign/remind", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await esignHeaders(),
         body: JSON.stringify({ agreementId: row.id }),
       });
       const remindData = await remindRes.json().catch(() => ({}) as Record<string, any>);
