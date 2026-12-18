@@ -37,6 +37,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
+import { readSiteLabel } from "../_shared/v2-link.ts";
 import {
   getTenantBranding,
   sendResendEmail,
@@ -94,7 +95,7 @@ function bookingSiteSlug(url: string | undefined): string | null {
   try {
     const { hostname } = new URL(url ?? "");
     const m = /^([a-z0-9-]+)\.((?:staging|ray\d{1,2})\.)?(?:drive-247\.com|localhost)$/.exec(hostname);
-    return m ? m[1] : null;
+    return m ? readSiteLabel(m[1]).slug : null; // v2-acme.… is acme's own site, on its v2 link
   } catch {
     return null;
   }
