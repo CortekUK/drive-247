@@ -255,7 +255,7 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
           <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
             <TextField
               id="customer-name"
-              label="Full name, as on your licence"
+              label="Full name, as on your license"
               autoComplete="name"
               value={form.customerName}
               onChange={(value) => form.set("customerName", value)}
@@ -319,7 +319,7 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
               <a href={staff?.termsUrl ?? "/terms"} target="_blank" rel="noreferrer" className="text-pv-primary underline underline-offset-2">
                 rental terms and cancellation policy
               </a>
-              , and {card.keepsCard ? "I authorise charges" : "I agree to pay"} after the rental for fuel, extra mileage, tolls, fines or damage, as in the rental agreement.
+              , and {card.keepsCard ? "I authorize charges" : "I agree to pay"} after the rental for fuel, extra mileage, tolls, fines or damage, as in the rental agreement.
             </CheckboxRow>
             {/* Only the customer can agree to be texted. */}
             {rules.smsConsentRequired && !staff ? (

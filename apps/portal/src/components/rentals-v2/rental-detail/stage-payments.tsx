@@ -398,8 +398,8 @@ export function StagePayments({ detail, refetch }: StageProps) {
               {t.unapplied > 0 && <span className="text-muted-foreground">{usd(t.unapplied)} received but not applied</span>}
               {t.refunded > 0 && <span className="text-muted-foreground">{usd(t.refunded)} refunded</span>}
               {drift !== 0 && (
-                <span className="text-muted-foreground" title="Money written straight into ledger_entries.remaining_amount without an application — reconcile before refunding.">
-                  The ledger column disagrees by {usd(Math.abs(drift))}
+                <span className="text-muted-foreground">
+                  Finances counts {usd(Math.max(0, v1Outstanding ?? 0))} owed here, because some of it was marked as paid by hand
                 </span>
               )}
             </p>
@@ -939,7 +939,8 @@ function ChargesTree({
   return (
     <ul className="pl-1">
       {charges.map((c, ci) => {
-        const left = remainingOn(ledger, c.id);
+        // A credit has nothing paid against it: it takes its whole amount off what is owed.
+        const left = c.amountCents < 0 ? c.amountCents : remainingOn(ledger, c.id);
         const paid = c.amountCents - left;
         const late = !!c.dueDate && c.dueDate.slice(0, 10) < today && left > 0;
         const stuck = !c.settleable && left > 0;
@@ -947,7 +948,7 @@ function ChargesTree({
           .filter(counts)
           .flatMap((p) => p.allocations.filter((a) => a.chargeId === c.id).map((a) => ({ p, applied: a.amountCents })));
         const open = isOpen(c.id, allocs.length > 0);
-        const tone = left === 0 ? "text-success" : late || stuck ? "text-destructive" : "text-warning";
+        const tone = left <= 0 ? "text-success" : late || stuck ? "text-destructive" : "text-warning";
         const toggle = onToggle ? () => onToggle(c.id, allocs.length > 0) : undefined;
         return (
           <li key={c.id} className={treeNode(ci === charges.length - 1)}>

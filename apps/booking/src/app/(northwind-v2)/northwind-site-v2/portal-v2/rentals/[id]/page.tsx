@@ -846,7 +846,7 @@ function DocumentsPanel({ rental }: { rental: CustomerRentalDetail }) {
             <div className="mt-1.5 flex flex-col gap-1.5 text-[14px] leading-relaxed text-pv-muted-fg">
               <p>
                 Your rental is paid, but it is <strong className="font-semibold text-pv-fg">not complete</strong>{' '}
-                until we have your driving licence and a photo of yourself. We
+                until we have your driver’s license and a photo of yourself. We
                 sent a secure upload link to{' '}
                 {sentTo ? (
                   <span className="font-medium text-pv-fg">{sentTo}</span>

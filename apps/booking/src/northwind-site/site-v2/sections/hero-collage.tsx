@@ -131,7 +131,7 @@ export function HeroCollage({ cars, currencyCode, className }: { cars: HeroCar[]
             <IdCard className="size-[1.8em]" strokeWidth={2} />
           </span>
           <span>
-            <span className="block whitespace-nowrap text-[1.3em] font-bold text-pv-fg">Licence checked</span>
+            <span className="block whitespace-nowrap text-[1.3em] font-bold text-pv-fg">License checked</span>
             <span className="block whitespace-nowrap text-[1.1em] text-pv-muted-fg">Before you arrive</span>
           </span>
           <Tick />

@@ -183,7 +183,7 @@ export function paymentMethodLabel(method: string | null): string {
   if (!raw || m === 'other') return 'Payment';
   if (/cash(?!\s*app)/.test(m) && !/cashapp/.test(m)) return 'Cash';
   if (/bank|transfer|wire|\bach\b/.test(m)) return 'Bank transfer';
-  if (/che(que|ck)/.test(m)) return 'Cheque';
+  if (/che(que|ck)/.test(m)) return 'Check';
   if (/card|debit|credit|stripe|square/.test(m)) return 'Card';
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }

@@ -155,8 +155,8 @@ export function WebsiteAnalytics() {
       return data.days.map((d) => ({
         date: d.date,
         bookings: d.bookings,
-        label: format(new Date(d.date), "EEE d MMM"),
-        short: format(new Date(d.date), "d MMM"),
+        label: format(new Date(d.date), "EEE, MMM d"),
+        short: format(new Date(d.date), "MMM d"),
       }));
     const weeks: { date: string; bookings: number; label: string; short: string }[] = [];
     for (let i = 0; i < data.days.length; i += 7) {
@@ -297,7 +297,7 @@ export function WebsiteAnalytics() {
                   axisLine={false}
                   interval={tickEvery}
                   tick={{ fontSize: 11, fill: "var(--pv-ink-3)" }}
-                  tickFormatter={(d) => format(new Date(d), days <= 7 ? "EEE" : "d MMM")}
+                  tickFormatter={(d) => format(new Date(d), days <= 7 ? "EEE" : "MMM d")}
                   dy={6}
                 />
                 <YAxis
@@ -314,7 +314,7 @@ export function WebsiteAnalytics() {
                     if (!active || !payload?.length) return null;
                     const p = payload[0].payload as DayPoint;
                     return (
-                      <TipShell label={format(new Date(p.date), "EEEE d MMM")}>
+                      <TipShell label={format(new Date(p.date), "EEEE, MMM d")}>
                         <p className="mt-1 text-[17px] font-semibold tabular-nums tracking-[-0.02em] text-[var(--pv-ink)]">
                           {num(p.visitors)}
                         </p>
@@ -451,7 +451,7 @@ export function WebsiteAnalytics() {
                     axisLine={false}
                     interval={days > 30 ? 1 : tickEvery}
                     tick={{ fontSize: 11, fill: "var(--pv-ink-3)" }}
-                    tickFormatter={(d) => format(new Date(d), days <= 7 ? "EEE" : "d MMM")}
+                    tickFormatter={(d) => format(new Date(d), days <= 7 ? "EEE" : "MMM d")}
                     dy={6}
                   />
                   <YAxis

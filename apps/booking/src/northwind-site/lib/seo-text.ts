@@ -84,7 +84,7 @@ export function localPageDraft(d: LocalDraftInput): SeoText & { body: string } {
     paras.push(`Pick up from ${d.pickupLocations.slice(0, 4).map(clean).join("; ")}.`);
   }
   if (d.delivery) paras.push(`We can also deliver your car in ${where}.`);
-  if (d.minimumAge) paras.push(`Drivers must be ${d.minimumAge} or older with a valid licence.`);
+  if (d.minimumAge) paras.push(`Drivers must be ${d.minimumAge} or older with a valid license.`);
 
   return {
     title: `${label}${company ? ` | ${company}` : ""}`,

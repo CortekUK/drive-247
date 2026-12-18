@@ -57,7 +57,7 @@ interface Offer {
 }
 
 const REJECTED: Record<string, string> = {
-  not_found: "We don't recognise that code.",
+  not_found: "We don't recognize that code.",
   expired: "That code has expired.",
   maxed_out: "That code has been used as many times as it allows.",
   inactive: "That code is no longer active.",

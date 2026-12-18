@@ -174,6 +174,7 @@ function Brand({
       seed={siteSettings}
       nameSeed={tenantName}
       logoSeed={tenantLogoUrl}
+      liftPaleLogo
       className={cn(
         'inline-flex min-h-11 min-w-0 shrink items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pv-primary/30',
         '[&_img]:max-h-8 [&_img]:max-w-[140px] [&_span]:truncate [&_span]:text-[15px] [&_span]:text-pv-fg',

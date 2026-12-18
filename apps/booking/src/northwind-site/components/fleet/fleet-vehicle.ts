@@ -22,6 +22,7 @@
  */
 
 import { withTripIntent, type TripIntent } from '@nw/lib/booking/trip-intent';
+import { fuelWord } from '@nw/lib/vehicles/fuel-word';
 import { certificatesExpired } from '@nw/lib/vehicles/sellable';
 import {
   customerPhotoUrl,
@@ -239,7 +240,7 @@ export function fleetVehicleFromRow(
 
     category,
     categoryLabel: categoryLabelFor(category, plain.category),
-    fuelType: trimmed(plain.fuel_type),
+    fuelType: fuelWord(trimmed(plain.fuel_type), tenant?.currency_code),
 
     dailyRent: plain.daily_rent,
     weeklyRent: plain.weekly_rent,

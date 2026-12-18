@@ -4,7 +4,8 @@ import { useTenant } from '@/contexts/TenantContext';
 import { useDashboardKPIs } from '@/hooks/use-dashboard-kpis';
 import { useTodayOperations } from '@/hooks/use-today-operations';
 import { useDepositHoldAlerts } from '@/hooks/use-deposit-hold-alerts';
-import { usePendingBookingsCount } from '@/hooks/use-pending-bookings';
+import { useFinishedRentals } from '@/hooks/use-finished-rentals';
+import { useOpenBookingRequests } from '@/hooks/use-open-booking-requests';
 import { useFleetWeek } from '@/hooks/use-fleet-week';
 import { formatCurrency } from '@/lib/format-utils';
 
@@ -70,7 +71,8 @@ export function useBusinessBrief({
   const kpisQ = useDashboardKPIs();
   const ops = useTodayOperations();
   const deposits = useDepositHoldAlerts();
-  const pendingQ = usePendingBookingsCount();
+  const pendingQ = useOpenBookingRequests();
+  const finished = useFinishedRentals({ enabled: canSeeRentals });
   const week = useFleetWeek();
 
   const isLoading = kpisQ.isLoading || ops.isLoading || week.isLoading;
@@ -89,7 +91,7 @@ export function useBusinessBrief({
         (i) => (i.kind === 'unsecured' || i.kind === 'needs_review') && !i.isSelfHealing
       )
     : [];
-  const requests = canSeeRequests ? pendingQ.data ?? 0 : 0;
+  const requests = canSeeRequests ? pendingQ.data?.length ?? 0 : 0;
   const todayPickups = canSeeRentals ? week.pickups.filter((p) => p.daysAway <= 0) : [];
   const notReady = todayPickups.filter((p) => !p.ready);
   const idleAllWeek = canSeeFleet ? week.cars.filter((c) => c.freeDays === c.days.length) : [];
@@ -148,6 +150,12 @@ export function useBusinessBrief({
   if (canSeeFleet && kpis && kpis.fleetUtilization.total) {
     points.push(
       `${plural(kpis.activeRentals.count, 'rental is', 'rentals are')} on the road, so ${kpis.fleetUtilization.percentage}% of the fleet is earning right now.`
+    );
+  }
+  const unclosed = finished.data?.length ?? 0;
+  if (unclosed) {
+    points.push(
+      `${plural(unclosed, 'rental', 'rentals')} finished more than a week ago and ${unclosed === 1 ? 'is' : 'are'} still open. You can close ${unclosed === 1 ? 'it' : 'them together'} on Rentals.`
     );
   }
   if (idleAllWeek.length) {

@@ -233,7 +233,7 @@ export function DetailsSettings() {
               void onSave();
             }}
           >
-            <SettingsRow label="Full name" description="As it appears on your driving licence or ID." htmlFor="settings-name">
+            <SettingsRow label="Full name" description="As it appears on your driver’s license or ID." htmlFor="settings-name">
               <Input
                 id="settings-name"
                 value={profile.name}

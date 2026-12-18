@@ -212,7 +212,7 @@ const insights: TabTourTopic = {
       id: 'dashboard.insights.busy',
       label: 'Busy days',
       title: 'How busy each day was',
-      body: 'I shade each day by how much of your fleet was out on rent, over three months. The deeper the colour, the busier the day.',
+      body: 'I shade each day by how much of your fleet was out on rent, over three months. The deeper the color, the busier the day.',
       route: '/',
       anchors: ['[data-tour="dash-busy-head"]', '[data-tour="dash-busy"]'],
       side: 'bottom',

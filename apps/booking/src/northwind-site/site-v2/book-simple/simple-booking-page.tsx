@@ -10,6 +10,7 @@ import { useStaffBooking } from "@nw/components/booking/staff-booking";
 import { supabase } from "@nw/integrations/supabase/client";
 import { useTenant } from "@nw/contexts/TenantContext";
 import { useVehicles } from "@nw/hooks/use-vehicles";
+import { getEffectiveDeliveryRadius, getTierFeeRange, resolveDeliveryFee, type DeliveryTierConfig } from "@nw/lib/domain";
 import type { DeliveryCircle } from "@nw/lib/google-places";
 import { useBookingStore, useHydrateBookingStore, type BookingFormState } from "@nw/lib/stores/booking-store";
 import { cn } from "@nw/lib/utils";
@@ -30,11 +31,18 @@ const NO_ADDRESS = "The company will confirm the address";
 
 /** The address picked from the list, kept for this tab. One that was only typed is never in here. */
 const ADDRESS_KEY = "drive247-v2-delivery-address";
-const readAddress = () => {
+interface PickedAddress {
+  text: string;
+  /** Kilometres from the company, which a price by distance is worked out from. */
+  km: number | null;
+}
+const NOWHERE: PickedAddress = { text: "", km: null };
+const readAddress = (): PickedAddress => {
   try {
-    return window.sessionStorage.getItem(ADDRESS_KEY) ?? "";
+    const saved = JSON.parse(window.sessionStorage.getItem(ADDRESS_KEY) ?? "null") as Partial<PickedAddress> | null;
+    return typeof saved?.text === "string" ? { text: saved.text, km: typeof saved.km === "number" ? saved.km : null } : NOWHERE;
   } catch {
-    return "";
+    return NOWHERE;
   }
 };
 const same = (a: string | null, b: string | null) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -69,51 +77,74 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
    * Where a car collected at this point comes back. A company can list one place
    * twice, with one price to hand the car over there and another to collect it
    * ($65 and $10 at the same airport): the return is then the second of the two.
+   * Null: this point hands cars over and does not take them back, so the car
+   * returns to the company's own address and only the pickup is charged for.
    */
   const returnIdFor = useCallback(
-    (pickupId: string): string => {
+    (pickupId: string): string | null => {
       const pickup = where.pickupLocations.find((l) => l.id === pickupId);
       if (!pickup || pickup.isReturnEnabled) return pickupId;
       const twin =
         where.returnLocations.find((l) => same(l.address, pickup.address)) ??
         where.returnLocations.find((l) => same(l.name, pickup.name));
-      return twin?.id ?? pickupId;
+      return twin?.id ?? null;
     },
     [where],
   );
+  const base = where.rules.fixedReturnAddress ?? where.rules.fixedPickupAddress;
 
-  // "Deliver to my address", at the company's one price each way. A company that
-  // prices by distance is not offered it here: this screen cannot price it.
+  // "Deliver to my address", at the company's one price each way, or at the price
+  // its distance bands give the address that was picked.
   const { tenant } = useTenant();
-  const toMe = where.modes.area && !where.tiersActive;
-  const areaFee = Number(tenant?.area_delivery_fee ?? 0) || 0;
-  const radiusKm = Number(tenant?.pickup_area_radius_km ?? tenant?.return_area_radius_km ?? 0) || 0;
+  const prices = useMemo<DeliveryTierConfig>(
+    () => ({
+      delivery_tiers_enabled: tenant?.delivery_tiers_enabled,
+      delivery_distance_tiers: tenant?.delivery_distance_tiers,
+      area_delivery_fee: Number(tenant?.area_delivery_fee ?? 0) || 0,
+      delivery_max_distance_km: tenant?.delivery_max_distance_km,
+    }),
+    [tenant?.delivery_tiers_enabled, tenant?.delivery_distance_tiers, tenant?.area_delivery_fee, tenant?.delivery_max_distance_km],
+  );
+  const reachKm = useMemo(() => {
+    const set = Number(tenant?.pickup_area_radius_km ?? tenant?.return_area_radius_km ?? 0) || 0;
+    const own = getEffectiveDeliveryRadius(prices, set);
+    return own.allowOutOfRadius ? Number.POSITIVE_INFINITY : own.radiusKm;
+  }, [prices, tenant?.pickup_area_radius_km, tenant?.return_area_radius_km]);
   const circle = useMemo<DeliveryCircle | null>(() => {
     const lat = Number(tenant?.area_center_lat ?? NaN);
     const lon = Number(tenant?.area_center_lon ?? NaN);
-    return radiusKm > 0 && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon, radiusKm } : null;
-  }, [tenant?.area_center_lat, tenant?.area_center_lon, radiusKm]);
+    return reachKm > 0 && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon, radiusKm: reachKm } : null;
+  }, [tenant?.area_center_lat, tenant?.area_center_lon, reachKm]);
+  // Without a centre there is no distance, so nothing to price by.
+  const toMe = where.modes.area && (!where.tiersActive || circle !== null);
   const miles = tenant?.distance_unit !== "km";
-  const reach = circle ? `${Number((miles ? radiusKm * 0.621371 : radiusKm).toFixed(1))} ${miles ? "miles" : "km"} of us` : null;
-  const [address, setAddress] = useState("");
+  const reach =
+    circle && Number.isFinite(reachKm) ? `${Number((miles ? reachKm * 0.621371 : reachKm).toFixed(1))} ${miles ? "miles" : "km"} of us` : null;
+  const [picked, setAddress] = useState<PickedAddress>(NOWHERE);
+  const address = picked.text;
   useEffect(() => setAddress(readAddress()), []);
 
   const places = useMemo<PlaceOption[]>(() => {
     const own = where.rules.fixedPickupAddress;
     const points: PlaceOption[] = where.modes.location
-      ? where.pickupLocations.map((l) => ({
-          id: l.id,
-          label: l.name,
-          address: l.address,
-          fee: l.deliveryFee + (where.locationsById.get(returnIdFor(l.id))?.deliveryFee ?? l.deliveryFee),
-        }))
+      ? where.pickupLocations.map((l) => {
+          const back = returnIdFor(l.id);
+          return {
+            id: l.id,
+            label: l.name,
+            address: l.address,
+            fee: l.deliveryFee + (back === null ? 0 : (where.locationsById.get(back)?.deliveryFee ?? l.deliveryFee)),
+            returnTo: back === null ? base : null,
+          };
+        })
       : [];
     const list = where.modes.fixed && own ? [{ id: null, label: own, address: own, fee: 0 }, ...points] : points;
     // Never the only choice: then there is nowhere to open on before an address is picked.
-    return toMe && list.length > 0
-      ? [...list, { id: TO_ME, label: "Deliver to my address", address: reach ? `Within ${reach}` : null, fee: areaFee * 2 }]
-      : list;
-  }, [where, returnIdFor, toMe, areaFee, reach]);
+    if (!toMe || list.length === 0) return list;
+    const unknown = where.tiersActive && picked.km === null;
+    const each = unknown ? (getTierFeeRange(prices)?.min ?? 0) : resolveDeliveryFee(picked.km, prices).fee;
+    return [...list, { id: TO_ME, label: "Deliver to my address", address: reach ? `Within ${reach}` : null, fee: each * 2, from: unknown }];
+  }, [where, returnIdFor, base, toMe, prices, picked.km, reach]);
   /*
     Nothing chosen yet: the car they came for decides, else the first place that
     has any cars. A company can keep every car at its branches and none at its
@@ -136,14 +167,23 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
         : places.find((p) => p.id !== null && p.id === pickupLocationId);
   const placeId = chosenPlace ? chosenPlace.id : firstPlace;
   const placesReady = !where.loading && !fleet.isLoading;
+  const place = places.find((p) => p.id === placeId);
   const placeLabel =
-    placeId === TO_ME ? `Delivered to ${address}` : (places.find((p) => p.id === placeId)?.label ?? NO_ADDRESS);
+    placeId === TO_ME ? `Delivered to ${address}` : place ? (place.returnTo ? `${place.label}. Return to ${place.returnTo}` : place.label) : NO_ADDRESS;
 
   /** One place, as the booking keeps it. */
   const whereFor = useCallback(
     (id: string | null): Partial<BookingFormState> => {
       if (id === TO_ME) {
-        return { deliveryOption: "area", pickupLocationId: null, returnLocationId: null, sameAsPickup: true, pickupAddress: address };
+        return {
+          deliveryOption: "area",
+          pickupLocationId: null,
+          returnLocationId: null,
+          sameAsPickup: true,
+          returnToBase: false,
+          pickupAddress: picked.text,
+          deliveryKm: picked.km,
+        };
       }
       const back = id === null ? null : returnIdFor(id);
       return {
@@ -151,14 +191,17 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
         pickupLocationId: id,
         returnLocationId: back === id ? null : back,
         sameAsPickup: back === id,
+        returnToBase: id !== null && back === null,
+        deliveryKm: null,
       };
     },
-    [address, returnIdFor],
+    [picked, returnIdFor],
   );
   const setPlace = useCallback((id: string | null) => useBookingStore.getState().patch(whereFor(id)), [whereFor]);
-  const pickAddress = useCallback((next: string) => {
+  const pickAddress = useCallback((text: string, km: number | null) => {
+    const next = { text, km };
     try {
-      window.sessionStorage.setItem(ADDRESS_KEY, next);
+      window.sessionStorage.setItem(ADDRESS_KEY, JSON.stringify(next));
     } catch {
       // Storage blocked: the address still works until the page is reloaded.
     }

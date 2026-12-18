@@ -66,7 +66,7 @@ export function UnknownThreadDialog({
               return (
                 <div key={m.id} className="flex flex-col items-center">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-[12px] text-muted-foreground">
-                    <Voicemail className="h-3.5 w-3.5" /> Voicemail · {format(new Date(m.created_at), "d MMM, h:mm a")}
+                    <Voicemail className="h-3.5 w-3.5" /> Voicemail · {format(new Date(m.created_at), "MMM d, h:mm a")}
                   </span>
                   <CallMedia meta={{ ...(m.metadata ?? {}), type: "voicemail" }} />
                 </div>
@@ -79,7 +79,7 @@ export function UnknownThreadDialog({
                   <p className="whitespace-pre-wrap">{m.content || (files ? "Sent a picture" : "")}</p>
                   {files > 0 && <p className="mt-1 text-[11px] text-muted-foreground">{files} picture{files === 1 ? "" : "s"}: link the number to open {files === 1 ? "it" : "them"}.</p>}
                   <p className="mt-1 text-[10px] text-muted-foreground">
-                    {format(new Date(m.created_at), "d MMM, h:mm a")}
+                    {format(new Date(m.created_at), "MMM d, h:mm a")}
                     {own && m.external_status === "failed" ? " · Failed to send" : ""}
                   </p>
                 </div>

@@ -20,7 +20,7 @@ import type { QuickBook } from "./use-quick-book";
  * minimum and maximum rental) live in `use-quick-book`.
  */
 
-const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -32,13 +32,13 @@ function dateOf(iso: string): Date {
 
 function pretty(iso: string): string {
   const d = dateOf(iso);
-  return `${SHORT_DAYS[d.getDay()]} ${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`;
+  return `${SHORT_DAYS[d.getDay()]}, ${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
-/** A month as whole weeks, Monday first, with the neighbouring months' days filled in. */
+/** A month as whole weeks, Sunday first, with the neighbouring months' days filled in. */
 function monthWeeks(year: number, month: number): string[][] {
   const first = new Date(year, month, 1);
-  const start = new Date(year, month, 1 - ((first.getDay() + 6) % 7));
+  const start = new Date(year, month, 1 - first.getDay());
   const last = new Date(year, month + 1, 0);
   const weeks: string[][] = [];
   for (let d = new Date(start); d <= last || weeks.length === 0; ) {

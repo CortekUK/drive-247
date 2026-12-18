@@ -34,10 +34,10 @@ export function PlacePicker({ places, placeId, onPlace }: {
     <>
       <MapPin aria-hidden className="size-[18px] shrink-0 text-pv-primary" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[12px] font-medium text-pv-muted-fg">{place?.id === TO_ME ? "Delivery and collection" : "Pick up and return at"}</span>
+        <span className="block text-[12px] font-medium text-pv-muted-fg">{place?.id === TO_ME ? "Delivery and collection" : place?.returnTo ? "Pick up at" : "Pick up and return at"}</span>
         <span className="block truncate text-[15px] font-semibold text-pv-fg" title={place?.address ?? undefined}>
           {place?.label ?? "The company will confirm the address"}
-          {place && place.fee > 0 ? <span className="font-normal text-pv-muted-fg"> +{formatCurrency(place.fee)}</span> : null}
+          {place && place.fee > 0 ? <span className="font-normal text-pv-muted-fg"> {place.from ? "from " : "+"}{formatCurrency(place.fee)}</span> : null}
         </span>
       </span>
     </>
@@ -70,8 +70,9 @@ export function PlacePicker({ places, placeId, onPlace }: {
               {p.address && p.address !== p.label ? (
                 <span className="block truncate text-[12.5px] text-pv-muted-fg">{p.address}</span>
               ) : null}
+              {p.returnTo ? <span className="block truncate text-[12.5px] text-pv-muted-fg">Return it to {p.returnTo}</span> : null}
             </span>
-            {p.fee > 0 ? <span className="shrink-0 text-[13px] tabular-nums text-pv-muted-fg">+{formatCurrency(p.fee)}</span> : null}
+            {p.fee > 0 ? <span className="shrink-0 text-[13px] tabular-nums text-pv-muted-fg">{p.from ? "from " : "+"}{formatCurrency(p.fee)}</span> : null}
           </SelectItem>
         ))}
       </SelectContent>

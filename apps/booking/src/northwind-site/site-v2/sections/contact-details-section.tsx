@@ -36,7 +36,7 @@ export function addressFields(
     { path: 'site-settings.contact.address_line2', label: 'Second line (optional)', value: site.address_line2, placeholder: 'Unit 4' },
     { path: 'site-settings.contact.city', label: 'City', value: site.city },
     { path: 'site-settings.contact.state', label: 'State or county', value: site.state },
-    { path: 'site-settings.contact.zip', label: 'Postcode or ZIP', value: site.zip },
+    { path: 'site-settings.contact.zip', label: 'ZIP code', value: site.zip },
     { path: 'site-settings.contact.country', label: 'Country', value: site.country },
     {
       path: 'site-settings.contact.google_maps_url',

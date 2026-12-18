@@ -61,7 +61,7 @@ function fmtDay(iso: string | null | undefined): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
   const sameYear = d.getUTCFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
+  return d.toLocaleDateString("en-US", { timeZone: "UTC", day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
 }
 
 /** `9:00 PM`, in the trip's own local time (see fmtDay). */

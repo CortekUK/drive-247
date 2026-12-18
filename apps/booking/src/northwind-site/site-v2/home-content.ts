@@ -124,7 +124,7 @@ export const WHY_RENT_POINTS: WhyRentContent["points"] = [
   },
   {
     title: "Paperwork done before you arrive",
-    body: "Check your licence and sign your rental agreement from your phone, so collecting the car takes minutes.",
+    body: "Check your license and sign your rental agreement from your phone, so collecting the car takes minutes.",
   },
   {
     title: "Your rental in your pocket",
@@ -142,51 +142,56 @@ export const HOME_NUMBERS: NumbersContent = {
   years: BLANK_NUMBER,
 };
 
+/**
+ * The steps as the booking really goes (19 Dec 2026): three to book, then the
+ * license, cover and agreement from the phone. The pictures in `home-steps.tsx`
+ * follow this order.
+ */
 export const HOME_STEPS: StepsContent = {
   hidden: false,
   title: "How renting works",
-  subtitle: "Five steps online, then you collect your keys.",
+  subtitle: "Three steps to book, two more from your phone, then you collect your keys.",
   button: "Start booking",
   steps: [
     {
       title: "Choose your dates and place",
       body: "Tell us when you need the car and where you'd like to collect it.",
-      details: ["Any day from today", "Bring it back somewhere else if that suits you"],
+      details: ["You only see cars that are free on your dates", "Your total updates as you pick"],
       need: "",
       need_icon: "",
     },
     {
       title: "Pick your car",
-      body: "Every car shows its real total for your dates, so you can compare them fairly.",
+      body: "Every car shows its real price for your dates, so you can compare them fairly.",
       details: ["Narrow it down by type, like SUV or Economy", "Mileage included is on every car"],
       need: "",
       need_icon: "",
     },
     {
-      title: "Confirm your details",
-      body: "Add your driving licence. We check it before you arrive, not at the counter.",
-      details: ["Done online, before you arrive", "The name must match the card you pay with"],
-      need: "Your driving licence",
-      need_icon: "",
-    },
-    {
-      title: "Add any extras",
-      body: "Cover or anything else you need is added to your total before you pay.",
-      details: ["Everything here is optional", "Your total updates as you add things"],
-      need: "",
-      need_icon: "",
-    },
-    {
-      title: "Pay and sign",
-      body: "Pay by card and sign your rental agreement on your phone.",
-      details: ["Sign with your finger, on screen", "Your copy stays in your account"],
+      title: "Pay online",
+      body: "Add your name and email, pay by card, and confirm your email with a code.",
+      details: ["Any deposit is shown on its own line", "The car is yours as soon as you pay"],
       need: "A card in your name",
+      need_icon: "",
+    },
+    {
+      title: "Check your license",
+      body: "Take a photo of your driver’s license and one of yourself. It takes about two minutes.",
+      details: ["Done on your phone, before you arrive", "The name must match the card you paid with"],
+      need: "Your driver’s license",
+      need_icon: "",
+    },
+    {
+      title: "Add cover and sign",
+      body: "Show your own insurance or add cover, then sign your rental agreement on your phone.",
+      details: ["Sign with your finger, on screen", "Your copy stays in your account"],
+      need: "",
       need_icon: "",
     },
     {
       title: "Collect your keys",
       body: "Come to the place you chose at the time you chose. Your car is clean and waiting.",
-      details: ["Bring the licence and card you booked with", "Message us from your account if plans change"],
+      details: ["Bring the license and card you booked with", "Message us from your account if plans change"],
       need: "",
       need_icon: "",
     },
@@ -196,7 +201,7 @@ export const HOME_STEPS: StepsContent = {
 export const HOME_REVIEWS: ReviewsContent = {
   hidden: false,
   title: "What our customers say",
-  subtitle: "In their own words, from people who have rented with us.",
+  subtitle: "In their own words.",
 };
 
 export const HOME_FAQ: FaqContent = {

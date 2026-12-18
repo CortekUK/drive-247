@@ -66,7 +66,7 @@ export function describeVehicle(
     specs.push({ icon: Tag, label: "Class", value: categoryLabel });
   }
   if (vehicle.colour) {
-    specs.push({ icon: Palette, label: "Colour", value: vehicle.colour });
+    specs.push({ icon: Palette, label: "Color", value: vehicle.colour });
   }
   if (vehicle.fuelType) {
     specs.push({ icon: Fuel, label: "Fuel", value: vehicle.fuelType });

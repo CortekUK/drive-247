@@ -52,7 +52,7 @@ const STARTER_ICON: Record<string, typeof PenLine> = { Ask: MessageCircleQuestio
 const STARTERS: { group: string; prompts: string[] }[] = [
   {
     group: "Ask",
-    prompts: ["How do I show the security deposit?", "Which variables fill in the customer's licence?"],
+    prompts: ["How do I show the security deposit?", "Which variables fill in the customer's license?"],
   },
   {
     group: "Suggest",

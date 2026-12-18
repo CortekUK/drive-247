@@ -113,7 +113,7 @@ export function SectionDocuments({ c, onJump, canEdit }: SectionProps) {
       <div className="flex items-start gap-3 rounded-4xl bg-muted/40 px-6 py-5 ring-1 ring-foreground/5">
         <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <p className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">
-          These are the operator&apos;s own files. The licence photos and selfie the verification
+          These are the operator&apos;s own files. The license photos and selfie the verification
           provider captured are its evidence, not yours — they cannot be replaced from here and they
           live on{" "}
           <button
@@ -152,7 +152,7 @@ export function SectionDocuments({ c, onJump, canEdit }: SectionProps) {
       <Section title="Files">
         {c.docs.length === 0 ? (
           <EmptyHint>
-            Nothing on file. A licence and a proof of address are what most operators ask for before
+            Nothing on file. A license and a proof of address are what most operators ask for before
             the first handover.
           </EmptyHint>
         ) : (

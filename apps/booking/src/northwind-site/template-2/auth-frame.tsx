@@ -25,7 +25,7 @@ const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 /** What the customer portal behind these screens actually does. */
 const ACCOUNT = [
   { Icon: CalendarCheck, text: 'See your bookings and change your dates' },
-  { Icon: FileText, text: 'Upload your licence and sign your agreement' },
+  { Icon: FileText, text: 'Upload your license and sign your agreement' },
   { Icon: Receipt, text: 'Pay online and keep every receipt' },
   { Icon: MessageCircle, text: 'Message us about a rental' },
 ];

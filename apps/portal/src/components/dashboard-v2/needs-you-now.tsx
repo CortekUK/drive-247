@@ -18,7 +18,7 @@ import { formatCurrency } from '@/lib/format-utils';
 import { useTenant } from '@/contexts/TenantContext';
 import { useDashboardKPIs } from '@/hooks/use-dashboard-kpis';
 import { useManagerPermissions } from '@/hooks/use-manager-permissions';
-import { usePendingBookingsCount } from '@/hooks/use-pending-bookings';
+import { useOpenBookingRequests } from '@/hooks/use-open-booking-requests';
 import { useTodayOperations } from '@/hooks/use-today-operations';
 import { AttentionWash } from './attention-wash';
 import { CardSurface } from './card-surface';
@@ -124,7 +124,7 @@ export function NeedsYouNow({ className }: { className?: string }) {
   const { tenant } = useTenant();
   const { canView } = useManagerPermissions();
   const { data: kpis } = useDashboardKPIs();
-  const { data: pendingBookings } = usePendingBookingsCount();
+  const pendingBookings = useOpenBookingRequests().data?.length;
   const { pickups, returns, overdue, staleCount, staleAfterDays, isLoading: opsLoading } =
     useTodayOperations();
   const isLoading = useSkeletonLoading(opsLoading);

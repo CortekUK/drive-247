@@ -138,7 +138,7 @@ export function PriceSummary({
         </div>
 
         {!collectPaymentUpfront ? (
-          <Note>This is an enquiry — nothing is charged now. We will confirm and take payment separately.</Note>
+          <Note>This is an inquiry — nothing is charged now. We will confirm and take payment separately.</Note>
         ) : quote.payableNow !== quote.grandTotal ? (
           <div className="mt-2 flex items-baseline justify-between gap-3 text-[13px] text-pv-muted-fg">
             <span>Payable today</span>

@@ -32,6 +32,7 @@ export interface FoundAddress {
 export interface DeliveryCircle {
   lat: number;
   lon: number;
+  /** How far the company delivers. Infinity when its last price band has no end. */
   radiusKm: number;
 }
 
@@ -50,8 +51,8 @@ export async function findAddresses(typed: string, circle: DeliveryCircle | null
   const { AutocompleteSuggestion, AutocompleteSessionToken, Place } = google.maps.places;
   const request: google.maps.places.AutocompleteRequest = { input: typed, sessionToken: new AutocompleteSessionToken() };
   // Google takes a bias of up to 50 km; the distance check below is what decides.
-  if (circle && circle.radiusKm <= 50) {
-    request.locationBias = new google.maps.Circle({ center: { lat: circle.lat, lng: circle.lon }, radius: circle.radiusKm * 1000 });
+  if (circle) {
+    request.locationBias = new google.maps.Circle({ center: { lat: circle.lat, lng: circle.lon }, radius: Math.min(circle.radiusKm, 50) * 1000 });
   }
   const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions(request);
   const found = await Promise.all(

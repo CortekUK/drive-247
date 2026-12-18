@@ -155,8 +155,8 @@ export function FleetBrowser({ seed = null }: FleetBrowserProps) {
   // Plates are searchable only where they are visible: a hidden field that is
   // still searchable is not hidden, since one matching result confirms a plate.
   const searchPlaceholder = canSearchByRegistration(tenant)
-    ? 'Search brand, model, colour or reg…'
-    : 'Search brand, model, or colour…';
+    ? 'Search brand, model, color or plate…'
+    : 'Search brand, model, or color…';
 
   const showSkeleton = isLoading && source.length === 0;
   const showError = isError && source.length === 0;

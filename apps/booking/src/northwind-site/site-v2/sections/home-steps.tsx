@@ -53,12 +53,12 @@ const STEP_MS = 2000;
 const ART: React.ComponentType<{ className?: string }>[] = [
   StepDatesArt,
   StepPickArt,
+  StepPaySignArt,
   StepLicenceArt,
   StepExtrasArt,
-  StepPaySignArt,
   StepKeysArt,
 ];
-const NEED_ICON: Record<number, CmsIconName> = { 2: 'IdCard', 4: 'CreditCard' };
+const NEED_ICON: Record<number, CmsIconName> = { 2: 'CreditCard', 3: 'IdCard' };
 
 const STEPS = HOME_STEPS.steps;
 const ONLINE_STEPS = STEPS.length - 1;

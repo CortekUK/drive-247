@@ -476,8 +476,18 @@ export function remainingOn(l: Ledger, chargeId: string): number {
   return c ? Math.max(0, c.amountCents - appliedTo(l, c.id)) : 0;
 }
 
-export const outstandingFor = (l: Ledger, segmentId: string | null) =>
-  sum(chargesIn(l, segmentId).map((c) => remainingOn(l, c.id)));
+/** Credits: lines that take money OFF the bill (an adjustment entered as a minus). Positive cents. */
+export const creditsIn = (charges: Charge[]) => -sum(charges.filter((c) => c.amountCents < 0).map((c) => c.amountCents));
+
+/**
+ * What these charges still need once their credits are taken off, as Finances
+ * counts it. The credit used to be left out, so one rental showed $1,426.82 here
+ * and $1,092.98 there (19 Dec 2026).
+ */
+const owedOn = (l: Ledger, charges: Charge[]) =>
+  Math.max(0, sum(charges.map((c) => remainingOn(l, c.id))) - creditsIn(charges));
+
+export const outstandingFor = (l: Ledger, segmentId: string | null) => owedOn(l, chargesIn(l, segmentId));
 
 /**
  * Received but not applied to anything — real, and must be visible. Per
@@ -503,7 +513,7 @@ export function totals(l: Ledger) {
     charged: sum(l.charges.map((c) => c.amountCents)),
     received: sum(landed.map((p) => p.amountCents)),
     applied: sum(landed.flatMap((p) => p.allocations.map((a) => a.amountCents))),
-    outstanding: sum(l.charges.map((c) => remainingOn(l, c.id))),
+    outstanding: owedOn(l, l.charges),
     unapplied: sum(l.payments.map(unallocatedOn)),
     // From the payments, not the refund rows: it is the field `unallocatedOn`
     // nets out, so the two figures can never drift apart.

@@ -561,7 +561,7 @@ export function StageExtras({ detail }: StageProps) {
                         </p>
                       )}
                       <p className="truncate text-xs text-muted-foreground">
-                        {[d.email, d.phone, d.license_number ? `Licence ${d.license_number}` : null].filter(Boolean).join(" · ") ||
+                        {[d.email, d.phone, d.license_number ? `License ${d.license_number}` : null].filter(Boolean).join(" · ") ||
                           "No contact details on file"}
                       </p>
                     </div>

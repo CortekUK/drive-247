@@ -11,7 +11,7 @@ import { BAR_FIELD } from "./place-picker";
 export interface DeliverySetup {
   /** The chosen address, or "" while none has been picked from the list. */
   address: string;
-  onAddress: (address: string) => void;
+  onAddress: (address: string, km: number | null) => void;
   circle: DeliveryCircle | null;
   /** "15.5 miles", for the sentence under the box. Null when the company set no area. */
   reach: string | null;
@@ -70,7 +70,7 @@ export function DeliveryAddress({ address, onAddress, circle, reach }: DeliveryS
             onChange={(event) => {
               asked.current += 1;
               setTyped(event.target.value);
-              if (address) onAddress("");
+              if (address) onAddress("", null);
             }}
             placeholder="Start typing, then pick it from the list"
             autoComplete="off"
@@ -88,7 +88,7 @@ export function DeliveryAddress({ address, onAddress, circle, reach }: DeliveryS
                   asked.current += 1;
                   setFound(null);
                   setTyped(a.full);
-                  onAddress(a.full);
+                  onAddress(a.full, a.km);
                 }}
                 className="block w-full cursor-pointer px-4 py-2.5 text-left transition-colors duration-200 hover:bg-pv-primary/[0.06]"
               >

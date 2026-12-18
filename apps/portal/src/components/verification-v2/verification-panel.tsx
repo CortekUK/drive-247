@@ -75,7 +75,7 @@ export function VerificationPanel({ customerId, customerName, canEdit }: {
             <div className="grid grid-cols-3 gap-2">
               {photos.isLoading ? <Loader2 className="size-4 animate-spin" /> : (["front", "back", "selfie"] as const).map((k) =>
                 photos.data?.[k]
-                  ? <a key={k} href={photos.data[k]!} target="_blank" rel="noreferrer"><img src={photos.data[k]!} alt={`Licence ${k}`} className="aspect-[4/3] w-full rounded-xl object-cover" /></a>
+                  ? <a key={k} href={photos.data[k]!} target="_blank" rel="noreferrer"><img src={photos.data[k]!} alt={`License ${k}`} className="aspect-[4/3] w-full rounded-xl object-cover" /></a>
                   : <span key={k} className="flex aspect-[4/3] items-center justify-center rounded-xl border text-xs text-muted-foreground">No {k}</span>)}
             </div>
           )}

@@ -36,7 +36,15 @@ export interface PlaceOption {
   address: string | null;
   /** What using it adds to the bill: the pickup and the return, each at the company's own price. */
   fee: number;
+  /** The fee is the lowest it can be: the real one needs the address. */
+  from?: boolean;
+  /** Set when the car does not come back here: where it goes instead. */
+  returnTo?: string | null;
 }
+
+/** The rental itself: the deposit is money the customer gets back, so it is never mixed into the price. */
+export const rentalPrice = (quote: QuoteResult) => quote.grandTotal - quote.chargedSecurityDeposit;
+export const depositOf = (quote: QuoteResult) => quote.chargedSecurityDeposit || quote.depositHeldAmount;
 
 type SortKey = "cheap" | "dear" | "new";
 
@@ -110,7 +118,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
   const fuels = useMemo(() => optionsOf(here, (car) => car.fleet.fuelType).filter((value) => !types.includes(value)), [here, types]);
 
   const shown = useMemo(() => {
-    const price = (car: CarItem) => car.quote?.grandTotal ?? car.fleet.dailyRent ?? Number.POSITIVE_INFINITY;
+    const price = (car: CarItem) => (car.quote ? rentalPrice(car.quote) : (car.fleet.dailyRent ?? Number.POSITIVE_INFINITY));
     const found = new Set(filterVehicles(here.map((car) => car.fleet), { ...EMPTY_FILTERS, search }).map((v) => v.id));
     return here
       .filter(
@@ -157,6 +165,13 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
   const { trip } = flow;
   const tripLabel = `${prettyDate(trip.pickupDate)} to ${prettyDate(trip.dropoffDate)} (${flow.days} ${flow.days === 1 ? "day" : "days"})`;
 
+  const cost = (quote: QuoteResult) => (
+    <>
+      <Strong>{formatCurrency(rentalPrice(quote))}</Strong>
+      {depositOf(quote) > 0 ? <>, plus a {formatCurrency(depositOf(quote))} refundable deposit</> : null}
+    </>
+  );
+
   let overview: React.ReactNode;
   if (!hasDates) overview = "Pick your dates to see which cars are free and the full price.";
   else if (loading) overview = "Checking which cars are free…";
@@ -167,8 +182,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
       <>
         We bring the <Strong>{chosen.fleet.name}</Strong> to <Strong>{delivery.address}</Strong> on{" "}
         <Strong>{prettyDate(trip.pickupDate)} at {formatClockLabel(trip.pickupTime)}</Strong> and collect it there on{" "}
-        <Strong>{prettyDate(trip.dropoffDate)} at {formatClockLabel(trip.dropoffTime)}</Strong> for{" "}
-        <Strong>{formatCurrency(chosen.quote.grandTotal)}</Strong>.
+        <Strong>{prettyDate(trip.dropoffDate)} at {formatClockLabel(trip.dropoffTime)}</Strong> for {cost(chosen.quote)}.
       </>
     );
   } else if (chosen?.quote) {
@@ -176,8 +190,8 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
       <>
         You will pick up the <Strong>{chosen.fleet.name}</Strong> from <Strong>{place?.label ?? "the company's address"}</Strong> on{" "}
         <Strong>{prettyDate(trip.pickupDate)} at {formatClockLabel(trip.pickupTime)}</Strong> until{" "}
-        <Strong>{prettyDate(trip.dropoffDate)} at {formatClockLabel(trip.dropoffTime)}</Strong> for{" "}
-        <Strong>{formatCurrency(chosen.quote.grandTotal)}</Strong>.
+        <Strong>{prettyDate(trip.dropoffDate)} at {formatClockLabel(trip.dropoffTime)}</Strong>
+        {place?.returnTo ? <>, return it to <Strong>{place.returnTo}</Strong>,</> : null} for {cost(chosen.quote)}.
       </>
     );
   } else if (failed) overview = tripLabel;
@@ -366,7 +380,8 @@ function CarCard({ car, selected, onOpen, onSelect }: {
   onSelect: () => void;
 }) {
   const { formatCurrency } = useTenantBranding();
-  const price = car.quote ? car.quote.grandTotal : car.fleet.dailyRent;
+  const price = car.quote ? rentalPrice(car.quote) : car.fleet.dailyRent;
+  const deposit = car.quote ? depositOf(car.quote) : 0;
   // A photo that no longer loads falls back to the drawing, never to an empty box.
   const [broken, setBroken] = useState(false);
   return (
@@ -416,6 +431,7 @@ function CarCard({ car, selected, onOpen, onSelect }: {
               {formatCurrency(price)} <span className="font-normal text-pv-muted-fg">{car.quote ? "total" : "a day"}</span>
             </span>
           ) : null}
+          {deposit > 0 ? <span className="block text-[12px] tabular-nums text-pv-muted-fg">+ {formatCurrency(deposit)} refundable deposit</span> : null}
         </span>
         <button
           type="button"

@@ -45,13 +45,13 @@ const FEATURES: Feature[] = [
     before: 'Get ',
     key: 'verified',
     after: ' before pickup.',
-    sub: 'Upload your licence and ID ahead of time, so collecting the car takes minutes.',
+    sub: 'Upload your license and ID ahead of time, so collecting the car takes minutes.',
   },
   {
     before: 'Your ',
     key: 'documents',
     after: ', always to hand.',
-    sub: 'Licence, insurance and signed agreements kept together, ready whenever you need them.',
+    sub: 'License, insurance and signed agreements kept together, ready whenever you need them.',
   },
   {
     before: '',

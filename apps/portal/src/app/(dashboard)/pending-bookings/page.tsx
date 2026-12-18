@@ -47,6 +47,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { usePendingBookings, PendingBooking } from "@/hooks/use-pending-bookings";
+import { isOpenRequest } from "@/hooks/use-open-booking-requests";
 import { useApproveBooking, useRejectBooking } from "@/hooks/use-booking-approval";
 import { CancelRentalDialog } from "@/components/shared/dialogs/cancel-rental-dialog";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
@@ -110,7 +111,8 @@ const PendingBookings = () => {
   // spinner below, on the real loading flag.
   const skeletonLoading = useSkeletonLoading(bookingsLoading);
   const isLoading = v2Chrome ? skeletonLoading : bookingsLoading;
-  const bookings = v2Chrome && isLoading ? SKELETON_BOOKINGS : loadedBookings;
+  // v2 lists only what can still be answered, as its home and sidebar count it.
+  const bookings = !v2Chrome ? loadedBookings : isLoading ? SKELETON_BOOKINGS : loadedBookings?.filter((b) => isOpenRequest(b));
   // Teaching empty state (illustration-guide §4a): lean tenants only, and only
   // when there are no pending bookings at all (this page has no filters, so the
   // loaded list IS the unfiltered count) — or the /dev force switch, which sits

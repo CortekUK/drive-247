@@ -306,7 +306,8 @@ export function SegmentMoney({
     const t = totals(ledger);
     // The untied charges are owed the moment they are raised, so they are late
     // in full.
-    const overdue = sum(rows.map((r) => r.overdue)) + untied.outstanding;
+    // Never more than is owed: a credit on one period can cover another.
+    const overdue = Math.min(t.outstanding, sum(rows.map((r) => r.overdue)) + untied.outstanding);
     const first = rows[0]?.seg.from ?? "";
     const last = rows.reduce<string | null>((latest, r) => (r.seg.to && (!latest || r.seg.to > latest) ? r.seg.to : latest), null);
     /**

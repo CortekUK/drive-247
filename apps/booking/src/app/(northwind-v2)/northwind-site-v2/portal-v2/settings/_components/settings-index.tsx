@@ -59,7 +59,7 @@ export function SettingsIndex() {
       {
         key: 'verification',
         title: 'Verification',
-        description: 'Verify who you are with your driving licence or ID card, and correct what the scan read.',
+        description: 'Verify who you are with your driver’s license or ID card, and correct what the scan read.',
         keywords: 'id identity licence license document passport check selfie qr',
       },
       ...(gigDriver

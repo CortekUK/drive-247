@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from 'react';
 import { applyWebsiteVisibility, durationTierForDays } from '@nw/lib/vehicles/availability-rules';
+import { fuelWord } from '@nw/lib/vehicles/fuel-word';
 import { certificatesExpired, isSellableOnline } from '@nw/lib/vehicles/sellable';
 import { useQuery } from '@tanstack/react-query';
 
@@ -117,7 +118,7 @@ export function normalizeVehicle(
 
     category: toVehicleCategory(plain.category),
     categoryRaw: plain.category,
-    fuelType: plain.fuel_type,
+    fuelType: fuelWord(plain.fuel_type, tenant?.currency_code),
 
     status: plain.status,
     isPaused: plain.is_paused === true,

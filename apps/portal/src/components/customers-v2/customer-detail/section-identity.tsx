@@ -102,7 +102,7 @@ export function SectionIdentity({ c, set, onJump, canEdit }: SectionProps) {
         </div>
       </Section>
 
-      <Section title="Address" description="The verification provider reads this back off the licence.">
+      <Section title="Address" description="The verification provider reads this back off the license.">
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <Field label="Street">

@@ -79,7 +79,7 @@ interface RentalBits {
   auto_extend_enabled?: boolean | null;
 }
 
-const dayWords = (iso: string) => format(new Date(`${iso.slice(0, 10)}T00:00:00`), "EEE d MMM");
+const dayWords = (iso: string) => format(new Date(`${iso.slice(0, 10)}T00:00:00`), "EEE, MMM d");
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** What the server answered, in words. A refusal arrives as an error with the answer inside. */
@@ -259,7 +259,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
       {holding && open ? (
         <Surface className="shrink-0 border-amber-200 bg-amber-50 px-5 py-3">
           <p className="text-sm text-amber-900">
-            <span className="font-semibold">The payment link holds this car until {format(holding, "EEE d MMM, h:mm a")}</span>
+            <span className="font-semibold">The payment link holds this car until {format(holding, "EEE, MMM d, h:mm a")}</span>
             {" "}(or pickup, if that is sooner). Unpaid by then, the rental is cancelled and the car is free again.
           </p>
         </Surface>

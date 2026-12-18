@@ -112,8 +112,8 @@ export function useFleetBrowser(seed: FleetSeed | null, layout?: FleetLayout, ed
   const setSearch = useCallback((value: string) => setFilters((current) => ({ ...current, search: value })), []);
 
   const searchPlaceholder = canSearchByRegistration(tenant)
-    ? 'Search brand, model, colour or reg…'
-    : 'Search brand, model, or colour…';
+    ? 'Search brand, model, color or plate…'
+    : 'Search brand, model, or color…';
 
   return {
     filters,

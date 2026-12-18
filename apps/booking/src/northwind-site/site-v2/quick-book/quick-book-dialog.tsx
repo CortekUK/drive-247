@@ -373,7 +373,7 @@ function DoneScreen({ qb, onClose }: { qb: QuickBook; onClose: () => void }) {
   const vehicle = qb.chosen?.vehicle;
   const needs = useMemo(
     () => [
-      { icon: IdCard, title: "Your licence and a selfie", body: "About two minutes, on your phone." },
+      { icon: IdCard, title: "Your license and a selfie", body: "About two minutes, on your phone." },
       ...(qb.protect ? [] : [{ icon: FileText, title: "Your insurance policy", body: "A photo or a PDF is fine." }]),
     ],
     [qb.protect],

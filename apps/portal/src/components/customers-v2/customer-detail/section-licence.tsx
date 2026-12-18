@@ -33,12 +33,12 @@ export function SectionLicence({ c, set, onJump, canEdit }: SectionProps) {
 
   return (
     <Panel
-      title="Licence & driving"
+      title="License & driving"
       description="The document the identity verdict is issued against, and the reason insurance is priced the way it is."
     >
-      <Section title={c.licence.source === "typed" ? "Driving licence · Typed, not verified" : c.licence.source === "verified" ? "Driving licence · Verified" : "Driving licence"}>
+      <Section title={c.licence.source === "typed" ? "Driver’s license · Typed, not verified" : c.licence.source === "verified" ? "Driver’s license · Verified" : "Driver’s license"}>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Licence number">
+          <Field label="License number">
             <input
               className={inputCls}
               disabled={!canEdit}
@@ -47,7 +47,7 @@ export function SectionLicence({ c, set, onJump, canEdit }: SectionProps) {
               onChange={(e) => set({ license_number: e.target.value })}
             />
           </Field>
-          <Field label="Licence expiry" hint={c.licence.source === "verified" ? "Verified from the licence" : c.licence.source === "typed" ? "Typed, not verified" : undefined}>
+          <Field label="License expiry" hint={c.licence.source === "verified" ? "Verified from the license" : c.licence.source === "typed" ? "Typed, not verified" : undefined}>
             <input
               className={inputCls}
               type="date"
@@ -93,7 +93,7 @@ export function SectionLicence({ c, set, onJump, canEdit }: SectionProps) {
           <p className="mb-2.5 text-xs font-medium">Read off the document</p>
           <div className={listCls}>
             <div className="flex items-baseline justify-between gap-4 px-5 py-3">
-              <span className="text-xs text-muted-foreground">Name on licence</span>
+              <span className="text-xs text-muted-foreground">Name on license</span>
               <span className="text-[13px] font-medium">{c.licence.name ?? "—"}</span>
             </div>
             <div className="flex items-baseline justify-between gap-4 px-5 py-3">
@@ -138,7 +138,7 @@ export function SectionLicence({ c, set, onJump, canEdit }: SectionProps) {
             {exp.state === "expired" ? (
               <>
                 <span className="font-medium text-destructive">
-                  This licence expired on {fmtDate(c.licence.expiry)}.
+                  This license expired on {fmtDate(c.licence.expiry)}.
                 </span>{" "}
                 A car cannot legally go out against it.
               </>
@@ -149,7 +149,7 @@ export function SectionLicence({ c, set, onJump, canEdit }: SectionProps) {
               </>
             ) : exp.state === "none" ? (
               <>
-                No expiry date on record. It is captured when the licence is put through{" "}
+                No expiry date on record. It is captured when the license is put through{" "}
                 <button
                   type="button"
                   onClick={() => onJump("verification")}
@@ -236,7 +236,7 @@ export function SectionLicence({ c, set, onJump, canEdit }: SectionProps) {
 
       {readSomething(c) && (
         <p className="text-xs leading-relaxed text-muted-foreground">
-          The licence number above is what{" "}
+          The license number above is what{" "}
           <button
             type="button"
             onClick={() => onJump("verification")}

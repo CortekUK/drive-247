@@ -38,7 +38,7 @@ function formatDate(value: string): string | null {
   if (trimmed === '') return null;
   const date = new Date(trimmed);
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
 }
 
 export async function LegalPage({

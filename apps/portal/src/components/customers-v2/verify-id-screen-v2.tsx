@@ -85,10 +85,10 @@ const ORDER = [
  */
 const NODES: { label: string; icon: LucideIcon; doneAt: string; line: string }[] = [
   { label: "Scan", icon: Check, doneAt: "qr_scanned", line: "Waiting for them to scan the code with their phone." },
-  { label: "Front of licence", icon: IdCard, doneAt: "document_front_captured", line: "They're in. Now a photo of the front of their licence." },
-  { label: "Back of licence", icon: CreditCard, doneAt: "document_back_captured", line: "Front's done. Now the back of their licence." },
-  { label: "Selfie", icon: ScanFace, doneAt: "selfie_captured", line: "Licence captured. Now a quick selfie." },
-  { label: "Checking", icon: Loader2, doneAt: "completed", line: "I have everything. Checking their licence and selfie now." },
+  { label: "Front of license", icon: IdCard, doneAt: "document_front_captured", line: "They're in. Now a photo of the front of their license." },
+  { label: "Back of license", icon: CreditCard, doneAt: "document_back_captured", line: "Front's done. Now the back of their license." },
+  { label: "Selfie", icon: ScanFace, doneAt: "selfie_captured", line: "License captured. Now a quick selfie." },
+  { label: "Checking", icon: Loader2, doneAt: "completed", line: "I have everything. Checking their license and selfie now." },
 ];
 
 /** How far round the ring is at each step — the same stops the customer's own bar uses. */
@@ -304,13 +304,13 @@ export function VerifyIdScreenV2({
         icon: ShieldCheck,
         tone: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
         title: `${name} is verified.`,
-        line: "Their licence and selfie match. I've saved both to their record.",
+        line: "Their license and selfie match. I've saved both to their record.",
       },
       RED: {
         icon: ShieldAlert,
         tone: "bg-destructive/10 text-destructive",
         title: `I couldn't verify ${first}.`,
-        line: "The licence or the selfie didn't pass. The photos and my reasons are on their record.",
+        line: "The license or the selfie didn't pass. The photos and my reasons are on their record.",
       },
       RETRY: {
         icon: ShieldQuestion,

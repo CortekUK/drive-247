@@ -250,7 +250,7 @@ function verificationChips(
     const facts = [
       trax.verification_completed_at ? `Checked ${fmtDate(trax.verification_completed_at)}` : null,
       face != null ? `Face match ${face}%` : null,
-      read != null ? `Licence read ${read}%` : null,
+      read != null ? `License read ${read}%` : null,
     ].filter(Boolean) as string[];
     const name = byTrax ? "Trax ID" : "Veriff";
     const result = String(trax.review_result ?? "").toUpperCase();
@@ -320,7 +320,7 @@ function TraxIdHover({ facts, children }: { facts?: string[]; children: React.Re
           <p className="text-[13px] font-semibold text-foreground">Trax ID</p>
         </div>
         <p className="mt-2 text-[12.5px] leading-snug text-muted-foreground">
-          I read the licence, make sure it is real and in date, then match the face on it to a live selfie. If
+          I read the license, make sure it is real and in date, then match the face on it to a live selfie. If
           anything does not line up, you will see it here before the keys change hands.
         </p>
         {!!facts?.length && (
@@ -496,8 +496,8 @@ export function StageCustomer({ detail, refetch }: StageProps) {
   const confidence = ocr.confidence != null ? Number(ocr.confidence) : null;
   const DOC_TYPES: Record<string, string> = {
     id_card: "ID card",
-    driving_license: "Driving licence",
-    drivers_license: "Driving licence",
+    driving_license: "Driver’s license",
+    drivers_license: "Driver’s license",
     passport: "Passport",
     residence_permit: "Residence permit",
   };
@@ -525,8 +525,8 @@ export function StageCustomer({ detail, refetch }: StageProps) {
   /* The three document slots are always drawn — each says plainly whether it is
      on file — so the verification card has a stable shape on every rental. */
   const docSlots = [
-    { url: verification?.document_front_url, label: "Licence front" },
-    { url: verification?.document_back_url, label: "Licence back" },
+    { url: verification?.document_front_url, label: "License front" },
+    { url: verification?.document_back_url, label: "License back" },
     { url: verification?.selfie_image_url ?? verification?.face_image_url, label: "Selfie" },
   ] as { url: string | null | undefined; label: string }[];
 

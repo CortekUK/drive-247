@@ -26,6 +26,7 @@ import { useV2 } from "@/lib/v2-context";
 import { fmtDate, money } from "./_kit";
 import type { RentalDetailV2 } from "./use-rental-detail-v2";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
+import { RenewalCard } from "./renewal-card";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -326,6 +327,8 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
             short stub floating in the gap. */}
         {!draft && <span aria-hidden className="min-h-4 w-px flex-1 shrink-0 self-center bg-primary/25 dark:bg-[hsl(var(--v2-link,var(--primary))/0.35)]" />}
       </div>
+
+      {!draft && <RenewalCard detail={detail} canWrite={canWrite} />}
 
       {/* The one place a new period is added: a later return day. Not a plan,
           so it never counts toward Overview; hidden while one is being set up. */}

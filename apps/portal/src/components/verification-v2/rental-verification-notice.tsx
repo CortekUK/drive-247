@@ -54,7 +54,7 @@ export function RentalVerificationNotice({ customerId, returnDate, className, wa
   else if (status === "needs_review") lines.push(`${c.name}'s check needs a look.`);
   else if (status !== "verified") lines.push(`${c.name} is not verified (${STATUS_LABEL[status]}).`);
   if (status === "verified" && c.verification_warning) lines.push(c.verification_warning);
-  if (expiryTooSoon) lines.push(`The licence on file runs out on ${long(c.licence_expiry_date!)}, before this rental ends on ${long(ret!)}.`);
+  if (expiryTooSoon) lines.push(`The license on file runs out on ${long(c.licence_expiry_date!)}, before this rental ends on ${long(ret!)}.`);
   if (!lines.length) return null;
 
   return (

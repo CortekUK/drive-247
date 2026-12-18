@@ -185,3 +185,32 @@ All are v2 only. v1 screens, jobs and prices are not touched.
 7. **Deliver to my address.** With "Area around" on and one flat price: type an address inside the area, pick it, and the price goes up by the fee twice. An address outside the area is refused.
 - [ ] Checked
 
+
+## Eleven v2 improvements of 19 December 2026
+
+On any company's v2 address. v1 must look exactly as before.
+
+33. Booking page, a pickup place that does not take cars back: its fee is in the bill once, and the page says the car returns to the company's own address.
+- [ ] Checked
+34. Booking page, a company that prices delivery by distance: "Deliver to my address" shows "from $X". Pick a near address and a far one: the price follows the distance bands, both ways. An address beyond their limit is refused.
+- [ ] Checked
+35. Car list: the price is the rental only, with "+ $X refundable deposit" under it. The payment screen's total is the two together (redo one on a calculator).
+- [ ] Checked
+36. Portal, Vehicles: a car whose inspection or registration date has passed is named in a box above the list, with the date. Put in a new date: it leaves the box and shows on the website.
+- [ ] Checked
+37. Portal, Dashboard and Pending Bookings: no request for a rental that is closed, cancelled or long over.
+- [ ] Checked
+38. Portal, Rentals, "Close finished rentals": only rentals that owe nothing and have no deposit waiting are ticked. Close them: the rest stay, and nobody is charged.
+- [ ] Checked
+39. Portal, a rental with a credit on it: Payments and Finances show the same amount owed, and "Take a payment" opens on that amount.
+- [ ] Checked
+40. Portal, a rental that renews by itself, Management: pause it and turn it on again; "Send reminder" emails a link for what is owed; "Charge now" bills one more period within 15 minutes, once.
+- [ ] Checked
+41. Website, a company that has written nothing: no founding year, years in business or rating that we made up, on Home, About and Reviews.
+- [ ] Checked
+42. Website and portal: license, color, ZIP code, Gas, "Tue, Jan 12", and calendars that start on Sunday on the booking page.
+- [ ] Checked
+43. Website, a company with a white or faint logo: it sits on a dark ground. Other logos are unchanged.
+- [ ] Checked
+44. Website, Home, "How renting works": dates and place, car, pay, license, cover and sign, keys, as a real booking goes.
+- [ ] Checked

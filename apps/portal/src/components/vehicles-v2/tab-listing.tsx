@@ -169,7 +169,7 @@ export function ListingTab<K extends string>({
         <List>
           <DataRow
             label={name || "Untitled vehicle"}
-            sub={[hidePlate ? null : plate, colour].filter(Boolean).join(" · ") || "No plate or colour set"}
+            sub={[hidePlate ? null : plate, colour].filter(Boolean).join(" · ") || "No plate or color set"}
           />
           <DataRow
             label={daily > 0 ? `${fmt.money(daily)} per day` : "No daily rate set"}
