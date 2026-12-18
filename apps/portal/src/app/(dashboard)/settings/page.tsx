@@ -100,6 +100,7 @@ import { MonthlyRateSectionV2, PricingRulesV2 } from '@/components/settings-v2/p
 import { DepositSettingsV2, FeesSettingsV2 } from '@/components/settings-v2/fees-deposit-v2';
 import { useSettingsReadState, type RegisterSectionSave } from '@/components/settings-v2/pricing-money-parts';
 import { AutoExtendSettingsV2 } from '@/components/settings-v2/payment-modes-v2';
+import { SplitPaymentsSettingsV2 } from '@/components/settings-v2/split-payments-v2';
 import dynamic from 'next/dynamic';
 import { PromoCodesSectionV2 } from '@/components/settings-v2/promo-codes-section-v2';
 import { NewPromoCodeDialog } from '@/components/settings-v2/new-promo-code-dialog';
@@ -256,6 +257,8 @@ const V2_SETTINGS_PAGES: Record<string, { section: string; title: string; descri
   promos: { section: 'Pricing', title: 'Promo codes', description: 'Codes customers type at checkout, or discounts that apply by themselves on long rentals.', permTab: 'promos' },
   extras: { section: 'Pricing', title: 'Extras', description: 'Add-ons customers can buy with a rental, such as a child seat or GPS.', permTab: 'extras' },
   'auto-extend': { section: 'Payment plans', title: 'Auto-extension', description: 'Rentals that renew each week or month and are billed in advance.', permTab: 'auto-extend' },
+  // feat-033: follows Tax and fees' permission, as part of what a customer is charged and when.
+  'split-payments': { section: 'Pricing', title: 'Split payments', description: 'Let a long rental be paid in parts instead of all at once.', permTab: 'fees' },
   notifications: { section: 'Notifications', title: 'Notifications', description: 'Every email, push and in-app message: when it is sent, what it says and who gets it.', permTab: 'notifications' },
   reminders: { section: 'Notifications', title: 'Team emails', description: 'Which emails your team receives.', permTab: 'reminders' },
   push: { section: 'Notifications', title: 'Push notifications', description: "Alerts on your team's phones and browsers.", permTab: 'push' },
@@ -283,7 +286,7 @@ const V2_SETTINGS_PAGES: Record<string, { section: string; title: string; descri
  * Send test, so a viewer can still open every notification and switch the
  * previews between Desktop / Phone and iPhone / Android.
  */
-const V2_PAGES_GATING_OWN_CONTROLS = new Set(['reminders', 'push', 'general', 'duration', 'lockbox', 'tax-and-deposit', 'booking-site', 'modules', 'locations', 'templates', 'pricing', 'auto-extend', 'promos', 'extras', 'notifications', 'install']);
+const V2_PAGES_GATING_OWN_CONTROLS = new Set(['reminders', 'push', 'general', 'duration', 'lockbox', 'tax-and-deposit', 'booking-site', 'modules', 'locations', 'templates', 'pricing', 'auto-extend', 'split-payments', 'promos', 'extras', 'notifications', 'install']);
 
 /**
  * v2 pages whose forms save through ONE sticky bar at the end of the page
@@ -3553,6 +3556,10 @@ const Settings = () => {
         // save bar (V2_PAGES_WITH_SAVE_BAR) and leave dialog save them.
         case 'auto-extend':
           return <AutoExtendSettingsV2 canEdit={canEditPage} registerSave={registerV2SectionSave} />;
+
+        // feat-033: saves by itself (a switch and one number), so no save bar.
+        case 'split-payments':
+          return <SplitPaymentsSettingsV2 canEdit={canEditPage} />;
 
         case 'promos': {
           const openNewPromoV2 = () => setNewPromoOpenV2(true);

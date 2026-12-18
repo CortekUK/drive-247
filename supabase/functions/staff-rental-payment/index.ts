@@ -22,7 +22,7 @@ import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supa
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
 import { CUSTOMER_ACCOUNT_COLUMNS, getCustomerIdForAccount } from '../_shared/customer-account.ts';
 import { getChargePlatformAccount, getConnectAccountId, getStripeClientForAccount } from '../_shared/stripe-client.ts';
-import { centsOwed, priceMatches, PAID_IN_PERSON_METHODS } from '../_shared/staff-payment-rules.ts';
+import { centsOwed, priceMatches, PAID_IN_PERSON_METHODS, VOIDED_LINK_NOTE } from '../_shared/staff-payment-rules.ts';
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
@@ -48,9 +48,10 @@ async function staffFor(sb: Sb, req: Request): Promise<{ staff?: Row; fail?: Res
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const { data } = token ? await sb.auth.getUser(token) : { data: { user: null } };
   if (!data?.user) return { fail: refuse(401, 'signed_out', 'Please sign in again.') };
-  const { data: staff } = await sb.from('app_users').select('id, tenant_id, role, is_active, name, email')
+  const { data: staff } = await sb.from('app_users').select('id, tenant_id, role, is_active, name, email, is_super_admin')
     .eq('auth_user_id', data.user.id).maybeSingle();
-  if (!staff || staff.is_active === false || !staff.tenant_id) return { fail: refuse(403, 'not_staff', 'Only company staff can do this.') };
+  // A super admin has no company of their own and may act for any company, as in the rest of the portal.
+  if (!staff || staff.is_active === false || (!staff.tenant_id && staff.is_super_admin !== true)) return { fail: refuse(403, 'not_staff', 'Only company staff can do this.') };
   if (staff.role === 'viewer') return { fail: refuse(403, 'view_only', 'View-only staff cannot take payments.') };
   if (staff.role === 'manager') {
     const { data: perm } = await sb.from('manager_permissions').select('access_level')
@@ -118,6 +119,15 @@ async function record(sb: Sb, staff: Row, rental: Row, body: Row): Promise<Respo
     return refuse(500, 'not_recorded', 'The payment could not be recorded. Nothing was saved. Try again.');
   }
   const paid = await settle(sb, rental.id);
+  // A link emailed before must not take the same money again. Never fails the recording.
+  if (paid) {
+    try {
+      const { data: tenant } = await sb.from('tenants').select('*').eq('id', rental.tenant_id).single();
+      if (tenant && tenant.payment_provider !== 'square') await closeOldLinks(sb, tenant, rental.id);
+    } catch (cause) {
+      console.error('[staff-rental-payment] old link not closed:', rental.id, cause instanceof Error ? cause.message : cause);
+    }
+  }
   await history(sb, staff, rental.id, 'payment_created', { amount: dollars(owed), method, note: note || null, by: staff.name ?? staff.email, how: 'paid_in_person' });
   return jsonResponse({ ok: true, paid, amountCents: owed, method });
 }
@@ -141,7 +151,7 @@ async function closeOldLinks(sb: Sb, tenant: Row, rentalId: string) {
     const session = await stripe.checkout.sessions.retrieve(row.stripe_checkout_session_id, undefined, options).catch(() => null);
     if (session?.status === 'complete') continue; // paid this second: the webhook records it
     if (session?.status === 'open') await stripe.checkout.sessions.expire(session.id, undefined, options).catch(() => {});
-    await sb.from('payments').update({ status: 'Reversed', remaining_amount: 0, capture_status: 'expired', updated_at: new Date().toISOString() })
+    await sb.from('payments').update({ status: 'Reversed', remaining_amount: 0, capture_status: 'expired', refund_reason: VOIDED_LINK_NOTE, updated_at: new Date().toISOString() })
       .eq('id', row.id).eq('status', 'Pending');
   }
 }
@@ -162,7 +172,11 @@ async function link(sb: Sb, staff: Row, rental: Row, body: Row, req: Request, ag
   const stripeCustomer = ids
     ? await getCustomerIdForAccount({ supabase: sb as unknown as Parameters<typeof getCustomerIdForAccount>[0]['supabase'], stripe, account, stripeAccount: connect, customerRowId: customer.id, customer: ids })
     : null;
-  const origin = text(body.origin) || `https://${tenant.slug}.drive-247.com`;
+  // Only a Drive247 site may be the page Stripe returns the customer to.
+  const asked = text(body.origin);
+  const origin = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.drive-247\.com$/i.test(asked) || /^http:\/\/[a-z0-9.-]*localhost(:\d+)?$/i.test(asked)
+    ? asked
+    : `https://${tenant.slug}.drive-247.com`;
   const page = `${origin}/portal/rentals/${rental.id}`;
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',
@@ -196,7 +210,7 @@ async function link(sb: Sb, staff: Row, rental: Row, body: Row, req: Request, ag
   });
   if (!sent.ok) {
     await stripe.checkout.sessions.expire(session.id, undefined, options).catch(() => {});
-    await sb.from('payments').update({ status: 'Reversed', remaining_amount: 0, capture_status: 'expired' }).eq('stripe_checkout_session_id', session.id);
+    await sb.from('payments').update({ status: 'Reversed', remaining_amount: 0, capture_status: 'expired', refund_reason: VOIDED_LINK_NOTE }).eq('stripe_checkout_session_id', session.id);
     return refuse(502, 'not_sent', 'The email could not be sent. Nothing was charged. Try again.');
   }
   await history(sb, staff, rental.id, 'payment_link_sent', { amount: dollars(owed), email, again, by: staff.name ?? staff.email });
@@ -213,9 +227,12 @@ Deno.serve(async (req) => {
     if (!UUID_RE.test(rentalId)) return refuse(400, 'bad_request', 'The request could not be read.');
     const { staff, fail } = await staffFor(sb, req);
     if (fail) return fail;
-    const { data: rental } = await sb.from('rentals').select('id, tenant_id, customer_id, vehicle_id, rental_number, status, updated_at')
-      .eq('id', rentalId).eq('tenant_id', staff!.tenant_id).maybeSingle();
+    let query = sb.from('rentals').select('id, tenant_id, customer_id, vehicle_id, rental_number, status, updated_at').eq('id', rentalId);
+    if (staff!.tenant_id) query = query.eq('tenant_id', staff!.tenant_id);
+    const { data: rental } = await query.maybeSingle();
     if (!rental) return refuse(404, 'not_found', 'That rental was not found.');
+    // The history and the money are always the rental's company.
+    if (!staff!.tenant_id) staff!.tenant_id = rental.tenant_id;
     if (['Cancelled', 'Rejected', 'Closed'].includes(rental.status)) return refuse(409, 'not_open', 'This rental is not open, so no payment can be taken.');
     switch (body.action) {
       case 'record': return await record(sb, staff!, rental, body);

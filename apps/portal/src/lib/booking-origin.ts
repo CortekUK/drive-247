@@ -22,6 +22,8 @@
  */
 
 /** Port the booking app runs on in development. Matches `npm run dev:booking`. */
+import { siteLabelHere } from "@/lib/v2-link";
+
 const LOCAL_BOOKING_PORT = "3000";
 
 export function bookingOriginFor(tenantSlug: string | null | undefined): string {
@@ -43,5 +45,6 @@ export function bookingOriginFor(tenantSlug: string | null | undefined): string 
   }
 
   const baseDomain = process.env.NEXT_PUBLIC_BOOKING_BASE_DOMAIN || "drive-247.com";
-  return `https://${slug}.${baseDomain}`;
+  // On the company's v2 link the booking site is its v2 one: v2-<slug>.
+  return `https://${siteLabelHere(slug)}.${baseDomain}`;
 }

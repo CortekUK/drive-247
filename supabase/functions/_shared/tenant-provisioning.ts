@@ -507,8 +507,15 @@ export const RESERVED_SLUGS: readonly string[] = [
   "login",
 ];
 
+/**
+ * `v2-<slug>` is a company's v2 link (_shared/v2-link.ts): `v2-acme` is acme's
+ * own v2 address, so no company may be named that way.
+ */
+export const RESERVED_SLUG_PREFIX = "v2-";
+
 export function isReservedSlug(slug: string): boolean {
-  return RESERVED_SLUGS.includes(slug.trim().toLowerCase());
+  const clean = slug.trim().toLowerCase();
+  return RESERVED_SLUGS.includes(clean) || clean.startsWith(RESERVED_SLUG_PREFIX);
 }
 
 /**

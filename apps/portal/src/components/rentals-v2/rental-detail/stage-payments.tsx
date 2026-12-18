@@ -54,7 +54,7 @@
  * plain.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Ban, ChevronRight, CornerDownRight, CreditCard, ExternalLink, Loader2, Lock, Plus, ReceiptText, ShieldAlert, Trash2, Undo2 } from "lucide-react";
 import { CancelRentalDialog } from "@/components/shared/dialogs/cancel-rental-dialog";
 import { format, formatDistanceToNow } from "date-fns";
@@ -91,6 +91,7 @@ import {
   type Payment,
 } from "./payments-model";
 import { PaymentActions, type ActionRequest } from "./payments-actions";
+import { SplitPlan } from "./split-plan";
 
 /* Stable identities, so the ledger is not rebuilt on every render. */
 const NO_ROWS: any[] = [];
@@ -115,7 +116,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
      ladder is `SHOW_MULTI_PERIOD` plus the `SegmentMoney` import. */
   const { data: extensionRows } = useRentalExtensionTotals(SHOW_MULTI_PERIOD ? rentalId : undefined);
   const { data: linkRows, refetch: refetchLinks } = useRentalPaymentLinks(rentalId);
-  const { data: v1Totals } = useRentalTotals(rentalId);
+  const { data: v1Totals, refetch: refetchTotals } = useRentalTotals(rentalId);
 
   const linkStateById = useMemo(() => {
     if (!linkRows?.length) return NO_LINKS;
@@ -153,6 +154,22 @@ export function StagePayments({ detail, refetch }: StageProps) {
     void refetchLedger();
     refetch();
   };
+
+  /* A link is out with the customer: they pay on Stripe's page, and the money arrives
+     by webhook. Look every 5 seconds, and on return to the tab, until it lands. */
+  const linkWaiting = (linkRows ?? []).some((l) => l.stripeCheckoutSessionId && l.status === "awaiting");
+  const wasWaiting = useRef(false);
+  useEffect(() => {
+    // The money just landed: read the rental's own totals once more, so both agree.
+    if (wasWaiting.current && !linkWaiting) { refetch(); void refetchTotals(); }
+    wasWaiting.current = linkWaiting;
+    if (!linkWaiting) return;
+    const look = () => { void refetchLinks(); void refetchLedger(); refetch(); void refetchTotals(); };
+    const timer = window.setInterval(look, 5000);
+    window.addEventListener("focus", look);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", look); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkWaiting]);
 
   if (isLoading || !ledger) {
     return (
@@ -248,8 +265,11 @@ export function StagePayments({ detail, refetch }: StageProps) {
      its ceiling is what that payment still holds, not the rental price. */
   const statusLc = String(detail.rental.status ?? "").toLowerCase();
   const showCancel = statusLc === "pending" || statusLc === "active";
+  // A cancelled or rejected rental is not chased for what it was never paid.
+  const closed = statusLc === "cancelled" || statusLc === "rejected";
   const newestPaid = [...ledger.payments]
-    .filter((p) => p.amountCents - p.refundedCents > 0)
+    // Only money that arrived: a link still waiting, or closed, refunds nothing.
+    .filter((p) => (p.status === "paid" || p.status === "partly_refunded") && p.amountCents - p.refundedCents > 0)
     .sort((a, b) => (a.at < b.at ? 1 : -1))[0];
 
   return (
@@ -289,8 +309,11 @@ export function StagePayments({ detail, refetch }: StageProps) {
           sharing the height. Long lists scroll inside their own card; detail
           and receipts open in dialogs. */}
       <div className="flex h-full min-h-0 flex-col gap-4 max-lg:h-auto">
-        {/* feat-030: a link emailed from New Rental and not paid yet. The rental is
-            never cancelled by the link expiring; staff choose here. */}
+        {/* feat-033, the one-rental model: late days, a request to stay longer,
+            a link's hold on the car, and the payments of a rental paid in parts. */}
+        <SplitPlan rental={detail.rental} mayEdit={mayEdit} onChanged={onChanged} />
+        {/* feat-030: a link emailed from New Rental and not paid yet. Staff may
+            send a new one or cancel; feat-033 lets the car go after 24 hours. */}
         {unpaidLink && t.outstanding > 0 && showCancel && (
           <UnpaidLinkBar
             sentAt={unpaidLink.createdAt}
@@ -306,11 +329,14 @@ export function StagePayments({ detail, refetch }: StageProps) {
           <div className="flex flex-wrap items-end gap-x-10 gap-y-4" data-tour="rental-outstanding">
             <div className="min-w-0">
               <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
-                {t.outstanding === 0 ? "Settled" : overdue ? "Overdue" : "Remaining"}
+                {closed ? "Cancelled" : t.outstanding === 0 ? "Settled" : overdue ? "Overdue" : "Remaining"}
               </p>
-              <p className={cn("mt-1 font-heading text-4xl font-semibold leading-none tracking-tight tabular-nums", remainingTone)}>
-                {usd(t.outstanding)}
+              <p className={cn("mt-1 font-heading text-4xl font-semibold leading-none tracking-tight tabular-nums", closed ? "text-muted-foreground" : remainingTone)}>
+                {usd(closed ? 0 : t.outstanding)}
               </p>
+              {closed && t.outstanding > 0 && (
+                <p className="mt-1.5 text-xs text-muted-foreground">Nothing is collected on a cancelled rental. {usd(t.outstanding)} was charged and not paid.</p>
+              )}
             </div>
             {/* Total − Paid = Remaining: the equation the Finances table reads in. */}
             <p className="pb-1 text-sm tabular-nums text-muted-foreground">
@@ -318,7 +344,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
               <span className="mx-2 text-muted-foreground/50">−</span>
               <span className="text-foreground">{usd(t.applied)}</span> paid
               <span className="mx-2 text-muted-foreground/50">=</span>
-              <span className={cn("font-semibold", remainingTone)}>{usd(t.outstanding)}</span>
+              <span className={cn("font-semibold", closed ? "text-muted-foreground" : remainingTone)}>{usd(t.outstanding)}</span>
             </p>
             <span className="flex-1" />
             {/* Apart on purpose: a hold is not money in. */}
@@ -617,6 +643,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
           vehicle: { make: detail.vehicle?.make ?? undefined, model: detail.vehicle?.model ?? undefined },
           monthly_amount: Number(detail.rental.monthly_amount) || 0,
         }}
+        nothingPaid={!newestPaid}
         payment={
           newestPaid
             ? { id: newestPaid.id, amount: Math.round(newestPaid.amountCents - newestPaid.refundedCents) / 100 }
@@ -689,7 +716,7 @@ function PaymentLine({
         : "Pending"
       : p.status === "failed"
         ? p.deadReason === "declined"
-          ? "Declined"
+          ? p.proof.source === "link" ? "Link closed" : "Declined"
           : linkWords(p.proof.source === "link" ? p.proof.state : null)
         : null;
   return (
@@ -1140,6 +1167,13 @@ function asFinancePayment(p: Payment): FinancePayment {
  * feat-030: "Unpaid · payment link sent 2 days ago". A link from New Rental that
  * expired does not cancel the rental; staff send a new one or cancel it.
  */
+/** The tenant's booking site beside this portal: northwind.portal.staging.x.com -> northwind.staging.x.com. */
+function bookingSiteOrigin(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  const { protocol, host } = window.location;
+  return host.includes(".portal.") ? protocol + "//" + host.replace(".portal.", ".") : undefined;
+}
+
 function UnpaidLinkBar({ sentAt, expired, rentalId, mayEdit, onCancel, onSent }: {
   sentAt: string; expired: boolean; rentalId: string; mayEdit: boolean; onCancel: () => void; onSent: () => void;
 }) {
@@ -1149,7 +1183,7 @@ function UnpaidLinkBar({ sentAt, expired, rentalId, mayEdit, onCancel, onSent }:
     if (sending) return;
     setSending(true);
     try {
-      const { data, error } = await supabase.functions.invoke("staff-rental-payment", { body: { action: "resend", rentalId } });
+      const { data, error } = await supabase.functions.invoke("staff-rental-payment", { body: { action: "resend", rentalId, origin: bookingSiteOrigin() } });
       let answer = data as { ok?: boolean; error?: string; email?: string } | null;
       if (error) {
         const context = (error as { context?: Response }).context;

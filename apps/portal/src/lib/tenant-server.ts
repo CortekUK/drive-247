@@ -29,6 +29,20 @@ import { headers } from 'next/headers';
  * (Next.js 16 renamed the hook). CLAUDE.md still says `middleware.ts` and is
  * wrong about it.
  */
+/**
+ * Did this request come in on the company's v2 link (`v2-<slug>.portal…`)?
+ * `proxy.ts` sets the header and strips whatever the browser sent, so it cannot
+ * be faked from outside. False on anything unexpected: v1 is the safe answer.
+ */
+export async function v2LinkFromHeaders(): Promise<boolean> {
+  try {
+    const headersList = await headers();
+    return headersList.get('x-portal-v2-link') === '1';
+  } catch {
+    return false;
+  }
+}
+
 export async function tenantSlugFromHeaders(): Promise<string | null> {
   try {
     const headersList = await headers();

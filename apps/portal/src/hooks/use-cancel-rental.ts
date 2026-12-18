@@ -61,14 +61,11 @@ export const useCancelRental = () => {
 
       // Send cancellation notification if we have notification data
       if (data.notificationData && data.notificationData.customerEmail) {
-        try {
-          await supabase.functions.invoke("notify-booking-cancelled", {
-            body: data.notificationData,
-          });
-        } catch (notifyError) {
-          console.error("Failed to send cancellation notification:", notifyError);
-          // Don't fail the whole operation if notification fails
-        }
+        // Sent in the background: the rental is already cancelled, and staff should
+        // not wait on an email. A failure is logged, never shown as a failed cancel.
+        void supabase.functions
+          .invoke("notify-booking-cancelled", { body: data.notificationData })
+          .catch((notifyError) => console.error("Failed to send cancellation notification:", notifyError));
       }
 
       return { ...data, params };

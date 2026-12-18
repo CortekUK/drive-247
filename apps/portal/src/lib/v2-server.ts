@@ -2,7 +2,7 @@ import { cache } from 'react';
 import { isV2, V2_AREA_LIST, type V2Area } from '@/lib/v2';
 import { isLeanTenant } from '@/lib/lean-areas';
 import { readPortalOnV2 } from '@/lib/portal-tenant';
-import { tenantSlugFromHeaders } from '@/lib/tenant-server';
+import { tenantSlugFromHeaders, v2LinkFromHeaders } from '@/lib/tenant-server';
 
 /**
  * Every portal gate for THIS request, resolved once, on the server.
@@ -46,7 +46,9 @@ export type PortalGates = {
 
 export const resolvePortalGates = cache(async (): Promise<PortalGates> => {
   const tenantSlug = await tenantSlugFromHeaders();
-  const onV2 = await readPortalOnV2(tenantSlug);
+  // A company on v1 that opened its v2 link is on v2 for this visit (Ghulam,
+  // 18 Dec 2026). Its row still says v1, and its own address still shows v1.
+  const onV2 = (await v2LinkFromHeaders()) || (await readPortalOnV2(tenantSlug));
 
   // The area list comes FROM `lib/v2`, not a second copy kept in step by hand —
   // a forgotten entry here is a gate that answers v1 for everyone, silently.

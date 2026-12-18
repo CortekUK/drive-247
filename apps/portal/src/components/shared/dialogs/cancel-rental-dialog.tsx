@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -36,6 +36,8 @@ interface CancelRentalDialogProps {
     stripe_payment_intent_id?: string;
     capture_status?: string;
   };
+  /** True when the rental has no money in at all: there is then nothing to refund. */
+  nothingPaid?: boolean;
 }
 
 export function CancelRentalDialog({
@@ -43,6 +45,7 @@ export function CancelRentalDialog({
   onOpenChange,
   rental,
   payment,
+  nothingPaid = false,
 }: CancelRentalDialogProps) {
   const { user } = useAuth();
   const { tenant } = useTenant();
@@ -56,7 +59,8 @@ export function CancelRentalDialog({
     details: { customer: rental?.customer?.name, vehicle: `${rental?.vehicle?.make} ${rental?.vehicle?.model}` },
   });
 
-  const [refundType, setRefundType] = useState<"full" | "partial" | "none">("full");
+  const [refundType, setRefundType] = useState<"full" | "partial" | "none">(nothingPaid ? "none" : "full");
+  useEffect(() => { if (open && nothingPaid) setRefundType("none"); }, [open, nothingPaid]);
   const [refundAmount, setRefundAmount] = useState<string>("");
   const [reason, setReason] = useState("");
 
@@ -114,7 +118,7 @@ export function CancelRentalDialog({
   };
 
   const handleClose = () => {
-    setRefundType("full");
+    setRefundType(nothingPaid ? "none" : "full");
     setRefundAmount("");
     setReason("");
     onOpenChange(false);
@@ -138,7 +142,11 @@ export function CancelRentalDialog({
           {/* Refund Options */}
           <div className="space-y-3">
             <Label>Refund Option</Label>
-            {isPreAuth ? (
+            {nothingPaid ? (
+              <div className="rounded-lg border bg-muted/40 p-3">
+                <p className="text-sm text-muted-foreground">Nothing has been paid on this rental, so there is nothing to refund.</p>
+              </div>
+            ) : isPreAuth ? (
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                 <p className="text-sm text-blue-800">
                   This is a pre-authorized payment. The hold of{" "}

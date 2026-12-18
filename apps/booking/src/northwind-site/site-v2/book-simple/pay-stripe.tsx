@@ -45,10 +45,12 @@ export function StripePay({ setup, ...form }: PayFormProps & { setup: StripeSetu
   }, [stripe]);
   // The last real price. While a promo code or an extra is being priced the
   // quote is not ready; the form keeps the old amount (Pay waits for the new one).
+  // Split payments (feat-033): the card is asked for the first part only.
+  const dueNow = form.plan.schedule.firstTotalCents;
   const [amount, setAmount] = useState(0);
   useEffect(() => {
-    if (quote.ready && quote.grandTotalCents > 0) setAmount(quote.grandTotalCents);
-  }, [quote.ready, quote.grandTotalCents]);
+    if (quote.ready && dueNow > 0) setAmount(dueNow);
+  }, [quote.ready, dueNow]);
   const options = useMemo<StripeElementsOptions | null>(
     () =>
       amount > 0
@@ -72,7 +74,7 @@ export function StripePay({ setup, ...form }: PayFormProps & { setup: StripeSetu
   // on screen made Stripe's React library update a field it had already
   // destroyed, and the page crashed when a promo code was applied (QA 16 Dec).
   return (
-    <Elements key={amount} stripe={stripe} options={options}>
+    <Elements key={`${amount}:${setup.methodRules ?? ""}`} stripe={stripe} options={options}>
       <StripeForm setup={setup} {...form} />
     </Elements>
   );
@@ -138,7 +140,8 @@ function StripeForm({ setup, ...props }: PayFormProps & { setup: StripeSetup }) 
       : `By paying you authorise ${tenant?.company_name ?? "the rental company"} to store this card securely and to charge it later for the amounts you agreed to above. You can ask them to remove it once the rental is closed and settled.`,
     // Rebuilt for each price (key): updating its amount in place crashed the
     // page when a promo code was applied (QA 16 Dec).
-    aside: setup.klarna && quote.ready ? <KlarnaLine key={quote.grandTotalCents} amount={quote.grandTotalCents} currency={setup.currency} /> : null,
+    // Klarna pays a whole bill at once: it is not offered on a rental paid in parts.
+    aside: setup.klarna && quote.ready && !props.plan.schedule.split ? <KlarnaLine key={quote.grandTotalCents} amount={quote.grandTotalCents} currency={setup.currency} /> : null,
     fields: (
       <PaymentElement
         options={{

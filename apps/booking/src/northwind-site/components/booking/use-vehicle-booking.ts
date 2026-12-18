@@ -10,6 +10,7 @@ import { useVehicle } from "@nw/hooks/use-vehicle";
 import { useVehicleBookedDates } from "@nw/hooks/use-vehicle-availability";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
 import { useCreateBooking } from "@nw/hooks/use-create-booking";
+import { cleanEveryDays, scheduleFromQuote } from "@nw/lib/split/split-rules";
 import { useCustomerAuthStore } from "@nw/lib/stores/customer-auth-store";
 import {
   readTripIntentFromLocation,
@@ -20,6 +21,7 @@ import {
   getTierFeeRange,
   hasActiveTiers,
   type DeliveryTierConfig,
+  todayDateString,
 } from "@nw/lib/domain";
 import type {
   QuoteDeliverySelection,
@@ -174,8 +176,14 @@ function readPaidHandoff(vehicleId: string): PaidBookingHandoff | null {
 }
 
 export type PrepareCheckoutResult =
-  | { ok: true; request: BookingPaymentRequest; rentalNumber: string | null }
+  | { ok: true; request: BookingPaymentRequest; rentalNumber: string | null; /** What is taken now: the whole total, or the first part of a split. */ firstTotalCents: number }
   | { ok: false; kind: "incomplete" | "busy" | "vehicle-taken" | "failed"; message: string | null };
+
+/** How this booking is paid (feat-033): in parts every `everyDays`, or all at once; and how staff take the first part. */
+export interface PayPlanChoice {
+  everyDays?: number | null;
+  payWay?: "card" | "person" | "link";
+}
 
 /**
  * `simple` is the simple booking (feat-025): phone optional, no date of birth,
@@ -1174,12 +1182,14 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
    * from a first try) and hand back what the payment is asked for with. The card
    * form is already on screen, so nothing opens here.
    */
-  const prepareCheckout = useCallback(async (): Promise<PrepareCheckoutResult> => {
+  const prepareCheckout = useCallback(async (how: PayPlanChoice = {}): Promise<PrepareCheckoutResult> => {
     setSubmitAttempted(true);
     setCheckoutMessage(null);
     if (!validation.isComplete) return { ok: false, kind: "incomplete", message: null };
     if (hardBlockReason !== null) return { ok: false, kind: "failed", message: hardBlockReason };
     if (!tenant || !vehicle || !quote.ready || (isStaff && !picked)) return { ok: false, kind: "incomplete", message: null };
+    // feat-033: paid at once, or in parts. Only the first part is taken now.
+    const schedule = scheduleFromQuote(quote, form, cleanEveryDays(how.everyDays ?? null), todayDateString());
 
     const result = await createBooking({
       tenantId: tenant.id,
@@ -1193,6 +1203,8 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
       promoCode: quote.promoDiscount > 0 ? (appliedPromo?.code ?? null) : null,
       simple: true,
       staff: picked ? { customerId: picked.id, draftId: readDraft()?.rentalId ?? null } : undefined,
+      split: { everyDays: schedule.everyDays },
+      payWay: how.payWay,
     });
     if (result === null) return { ok: false, kind: "busy", message: null };
     if (!result.ok) {
@@ -1203,7 +1215,13 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
     const request = requestFor(result.booking);
     return request === null
       ? { ok: false, kind: "failed", message: "We could not work out the price. Nothing has been charged. Please try again." }
-      : { ok: true, request, rentalNumber: result.booking.rentalNumber };
+      : {
+          ok: true,
+          // The server adds up what the booking owes now and refuses a figure that differs.
+          request: { ...request, expectedAmount: schedule.firstTotalCents / 100, quotedDueNowCents: schedule.firstTotalCents },
+          rentalNumber: result.booking.rentalNumber,
+          firstTotalCents: schedule.firstTotalCents,
+        };
   }, [validation.isComplete, hardBlockReason, tenant, vehicle, quote, createBooking, form, mode, billableExtras, bookingLegs, appliedPromo, requestFor, isStaff, picked]);
 
   /* ── abandoned-booking tracking ───────────────────────────────────────────

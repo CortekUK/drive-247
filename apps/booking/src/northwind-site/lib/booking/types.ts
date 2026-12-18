@@ -58,6 +58,14 @@ export interface CreateBookingParams {
    * replace is the one this tab made: staff can have others open for them.
    */
   staff?: { customerId: string; draftId: string | null };
+  /**
+   * Split payments (feat-033). `everyDays` is the days between payments; null or
+   * left out is paying everything at once. A visitor's choice is checked against
+   * the company's own setting on the server; staff set it for the rental they make.
+   */
+  split?: { everyDays: number | null } | null;
+  /** How staff take the first payment. A booking waiting on a link holds its car for a day. */
+  payWay?: "card" | "person" | "link";
 }
 
 /* ─────────────────────────────── the outcome ─────────────────────────────── */

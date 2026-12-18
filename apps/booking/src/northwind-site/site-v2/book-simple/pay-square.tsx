@@ -41,7 +41,8 @@ function cardStyle(): Record<string, Record<string, string>> | undefined {
 export function SquarePay({ setup, ...props }: PayFormProps & { setup: SquareSetup }) {
   const { booking } = props;
   const { form, quote } = booking;
-  const cents = quote.ready ? quote.grandTotalCents : 0;
+  // Split payments (feat-033): only the first part is taken now.
+  const cents = quote.ready ? props.plan.schedule.firstTotalCents : 0;
   const amount = (cents / 100).toFixed(2);
   const country = COUNTRY[setup.currency];
 
