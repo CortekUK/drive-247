@@ -365,8 +365,11 @@ async function handleBoldSignWebhook(supabaseClient: ReturnType<typeof createCli
       console.warn('Additional driver signing status sync failed:', signerSyncErr);
     }
 
-    // Send customer notification when agreement is signed or completed
-    if (mappedStatus === 'signed' || mappedStatus === 'completed') {
+    // Send customer notification when agreement is signed or completed. Not for
+    // a document already voided, declined or expired: a late event for one told
+    // the renter it was signed.
+    const endedUnsigned = ['voided', 'declined', 'expired'].includes(String(agreement?.document_status));
+    if (!endedUnsigned && (mappedStatus === 'signed' || mappedStatus === 'completed')) {
       try {
         const { data: customerUser } = await supabaseClient
           .from('customer_users')
