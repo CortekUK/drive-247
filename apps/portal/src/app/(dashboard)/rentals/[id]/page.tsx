@@ -73,6 +73,7 @@ import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useAuth } from "@/stores/auth-store";
 import { ReviewDisplayCard } from "@/components/reviews/review-display-card";
 import { RentalReviewDialog } from "@/components/reviews/rental-review-dialog";
+import { SendFinalInvoiceDialog } from "@/components/rentals/send-final-invoice-dialog";
 import { useFeedbackAfterReview } from "@/hooks/use-feedback-after-review";
 import { ApprovalReviewSummary } from "@/components/reviews/approval-review-summary";
 import { CustomerReviewSummaryCard } from "@/components/reviews/customer-review-summary-card";
@@ -605,6 +606,7 @@ const RentalDetail = () => {
   // Extension dialog state
   const [showExtensionDialog, setShowExtensionDialog] = useState(false);
   const [showAdminExtendDialog, setShowAdminExtendDialog] = useState(false);
+  const [showFinalInvoice, setShowFinalInvoice] = useState(false);
 
   // Edit pickup/return dialog state
   const [showEditPickupReturn, setShowEditPickupReturn] = useState(false);
@@ -2740,6 +2742,12 @@ const RentalDetail = () => {
           {canEdit('rentals') && (displayStatus === 'Completed' || displayStatus === 'Cancelled' || displayStatus === 'Rejected') && (
             <>
               {displayStatus === 'Completed' && (
+                <Button variant="outline" onClick={() => setShowFinalInvoice(true)}>
+                  <Mail className="h-4 w-4 mr-2" />
+                  Send Final Invoice
+                </Button>
+              )}
+              {displayStatus === 'Completed' && (
                 <Button
                   variant="default"
                   onClick={() =>
@@ -2773,6 +2781,14 @@ const RentalDetail = () => {
           )}
         </div>
       </div>
+
+      <SendFinalInvoiceDialog
+        rentalId={id}
+        open={showFinalInvoice}
+        onOpenChange={setShowFinalInvoice}
+        pageBalance={outstandingBalance}
+        currencyCode={tenant?.currency_code || 'USD'}
+      />
 
       {/* Review Card for Completed Rentals */}
       {displayStatus === 'Completed' && (

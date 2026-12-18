@@ -312,6 +312,7 @@ export function formatActionName(action: string): string {
     invoice_updated: "Invoice Edit",
     invoice_deleted: "Invoice Delete",
     invoice_sent: "Invoice Sent",
+    final_invoice_sent: "Final Invoice Sent",
     // Documents
     document_uploaded: "Doc Upload",
     document_updated: "Doc Edit",

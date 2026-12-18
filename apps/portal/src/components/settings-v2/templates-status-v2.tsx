@@ -7,7 +7,7 @@
  */
 
 import { useState } from "react";
-import { EMAIL_TEMPLATE_TYPES } from "@/lib/email-template-variables";
+import { EMAIL_TEMPLATE_TYPES_V2 } from "@/lib/email-template-variables";
 import { useEmailTemplatesStrict } from "@/hooks/use-template-reads-v2";
 import { useTemplateSelection } from "@/hooks/use-agreement-templates";
 import { AutoSkeleton } from "@/components/skeleton-v2/auto-skeleton";
@@ -61,10 +61,10 @@ export function EmailTemplatesStatusV2() {
   }
   if (pending || !data) return <Pending placeholder="All emails use the default wording." />;
   const keys = new Set(data.map((t) => t.template_key));
-  const count = EMAIL_TEMPLATE_TYPES.filter((t) => keys.has(t.key)).length;
+  const count = EMAIL_TEMPLATE_TYPES_V2.filter((t) => keys.has(t.key)).length;
   return (
     <span className="mt-0.5 block" data-status="email-templates">
-      {count === 0 ? "All emails use the default wording." : `${count} of ${EMAIL_TEMPLATE_TYPES.length} emails customized.`}
+      {count === 0 ? "All emails use the default wording." : `${count} of ${EMAIL_TEMPLATE_TYPES_V2.length} emails customized.`}
     </span>
   );
 }
