@@ -62,9 +62,15 @@ import type { Database } from "@nw/integrations/supabase/types";
  * server's client. The browser can no longer write customers, rentals, invoices or the ledger.
  */
 type Db = SupabaseClient<Database>;
+/** The feat-033 tables and functions are newer than the generated types. */
+type LooseRpc = {
+  rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: { ok?: boolean; reason?: string } | null; error: PostgrestError | null }>;
+  from: (table: string) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
+};
 import { VEHICLE_BOOKABLE_COLUMNS, isVehicleBookable } from "@/lib/vehicle-bookable";
 import { todayDateString } from "@nw/lib/domain";
 import type { PricingTier } from "@nw/lib/domain";
+import { cleanEveryDays, planForBilling, scheduleFromQuote } from "@nw/lib/split/split-rules";
 
 import type {
   CreateBookingFailure,
@@ -223,6 +229,10 @@ export async function createBooking(
   const unlimitedTotal = quote.unlimitedMileage.amount;
   const unlimitedActive = unlimitedTotal > 0;
   const depositCharged = quote.chargedSecurityDeposit;
+  // Split payments (feat-033): the payments this booking is made of. One when it
+  // is paid at once. Part 1 is billed now; the rest wait for their own day.
+  const schedule = scheduleFromQuote(quote, form, cleanEveryDays(params.split?.everyDays ?? null), todayDateString());
+  const payWay = params.payWay ?? "card";
   // The SMS opt-in is stamped ONCE so the customer row and the rental row can
   // never disagree about when consent was given (A2P 10DLC evidence).
   const smsConsentAt = form.smsConsent ? new Date().toISOString() : null;
@@ -445,6 +455,8 @@ export async function createBooking(
     rentalColumns,
     selectedExtras,
     onlyDraft: params.staff ? params.staff.draftId : undefined,
+    everyDays: schedule.everyDays,
+    payWay,
   });
   if (!reuse.ok) return reuse.failure;
 
@@ -594,10 +606,16 @@ export async function createBooking(
 
   /* ── 8. The ledger — this is what the customer is actually charged ─────── */
 
-  const charges = await db.rpc("generate_first_charge_for_rental", {
-    rental_id_param: rentalId,
+  // feat-033: the bill and the payment plan are written together by
+  // `v2_bill_rental`. It checks the parts against the invoice just written, and
+  // takes off the monthly charges an old v1 rule adds to any rental of a month
+  // or more, which would bill a long booking several times over.
+  const charges = await (db as unknown as LooseRpc).rpc("v2_bill_rental", {
+    p_rental_id: rentalId,
+    p_plan: planForBilling(schedule, { payWay }),
   });
   if (charges.error) return writeFailed("charge generation", describe(charges.error));
+  if (!charges.data?.ok) return writeFailed("charge generation", charges.data?.reason ?? "the payment plan was refused");
 
   const topUps = await writeLedgerTopUps(db, {
     rentalId,
@@ -708,6 +726,9 @@ async function findReusableDraft(db: Db, args: {
   selectedExtras: Record<string, number>;
   /** Set for staff: the one booking that may be reused, or null for none. */
   onlyDraft?: string | null;
+  /** Days between payments on the booking being asked for; null when paid at once. */
+  everyDays: number | null;
+  payWay: "card" | "person" | "link";
 }): Promise<ReuseLookup> {
   const { tenantId, vehicleId, customerId, rentalColumns, selectedExtras, onlyDraft } = args;
   if (onlyDraft === null) return { ok: true, draft: null, identical: false };
@@ -768,8 +789,26 @@ async function findReusableDraft(db: Db, args: {
   const sameExtras =
     before.size === wanted.length &&
     wanted.every(([id, qty]) => before.get(id) === qty);
+  if (!sameExtras) return { ok: true, draft, identical: false };
 
-  return { ok: true, draft, identical: sameExtras };
+  // feat-033: the draft's bill was written for one way of paying. Split or not,
+  // how often, and how staff take the first payment all change what is on it,
+  // so a draft billed another way (or before this existed) is replaced.
+  const plan = await (db as unknown as LooseRpc)
+    .from("rental_payment_plans")
+    .select("status, split_every_days, pay_way")
+    .eq("rental_id", draft.id)
+    .maybeSingle();
+  if (plan.error) {
+    return { ok: false, failure: writeFailed("draft plan lookup", describe(plan.error)) };
+  }
+  const samePlan =
+    plan.data !== null &&
+    plan.data.status === "draft" &&
+    (plan.data.split_every_days ?? null) === args.everyDays &&
+    (plan.data.pay_way ?? "card") === args.payWay;
+
+  return { ok: true, draft, identical: samePlan };
 }
 
 /* ═════════════════════ ledger lines the RPC cannot see ═══════════════════ */

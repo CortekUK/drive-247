@@ -91,6 +91,7 @@ import {
   type Payment,
 } from "./payments-model";
 import { PaymentActions, type ActionRequest } from "./payments-actions";
+import { SplitPlan } from "./split-plan";
 
 /* Stable identities, so the ledger is not rebuilt on every render. */
 const NO_ROWS: any[] = [];
@@ -308,8 +309,11 @@ export function StagePayments({ detail, refetch }: StageProps) {
           sharing the height. Long lists scroll inside their own card; detail
           and receipts open in dialogs. */}
       <div className="flex h-full min-h-0 flex-col gap-4 max-lg:h-auto">
-        {/* feat-030: a link emailed from New Rental and not paid yet. The rental is
-            never cancelled by the link expiring; staff choose here. */}
+        {/* feat-033, the one-rental model: late days, a request to stay longer,
+            a link's hold on the car, and the payments of a rental paid in parts. */}
+        <SplitPlan rental={detail.rental} mayEdit={mayEdit} onChanged={onChanged} />
+        {/* feat-030: a link emailed from New Rental and not paid yet. Staff may
+            send a new one or cancel; feat-033 lets the car go after 24 hours. */}
         {unpaidLink && t.outstanding > 0 && showCancel && (
           <UnpaidLinkBar
             sentAt={unpaidLink.createdAt}

@@ -4,6 +4,14 @@ import { createClient } from '@supabase/supabase-js';
 import { routeBookingRequest, tenantGetsV2Site, usesNewDesign, type SiteVersion } from '@/lib/booking-design';
 import { customSitePathFor, isCustomSiteOn } from '@/lib/custom-site-routing';
 import { GOOGLE_VERIFICATION_FILE, tenantOwnsGoogleVerificationFile } from '@/config/tenant-config';
+import { readSiteLabel } from '@/lib/v2-link';
+
+/**
+ * Set for a request that came in on a company's v2 link (`v2-<slug>.…`): the
+ * company is still on v1, and this address is its v2 booking site. Always
+ * removed from what the browser sent, so it can only come from here.
+ */
+const V2_LINK_HEADER = 'x-v2-link';
 
 /** Set for the new design's visual-editor mode (read by src/app/(northwind)/layout.tsx). */
 const CMS_EDIT_HEADER = 'x-cms-edit';
@@ -51,6 +59,10 @@ export async function middleware(request: NextRequest) {
 
   // 1. Try subdomain extraction first (fast path — no DB call)
   let tenantSlug = extractSubdomain(hostname);
+  // v2-ghulam.… is ghulam's site, shown as v2 (Ghulam, 18 Dec 2026).
+  const siteLabel = readSiteLabel(tenantSlug);
+  const onV2Link = siteLabel.v2Link && !!siteLabel.slug;
+  if (onV2Link) tenantSlug = siteLabel.slug;
 
   // 2. If no subdomain and not a platform domain, try custom domain lookup
   if (!tenantSlug && !isPlatformDomain(hostname)) {
@@ -86,6 +98,8 @@ export async function middleware(request: NextRequest) {
 
   // Add tenant context to headers so it's available in server components
   const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete(V2_LINK_HEADER);
+  if (onV2Link) requestHeaders.set(V2_LINK_HEADER, '1');
   if (tenantSlug) {
     requestHeaders.set('x-tenant-slug', tenantSlug);
   }
@@ -93,7 +107,9 @@ export async function middleware(request: NextRequest) {
   // Which design this tenant gets — see src/lib/booking-design.ts. A tenant on
   // the v2 portal gets the v2 booking site; every other tenant resolves to
   // 'original' and continues exactly as before.
-  const onV2Portal = tenantSlug ? await readTenantGetsV2Site(tenantSlug) : false;
+  // Still read on a v2 link: it also learns whether the site is on hold.
+  const rowSaysV2 = tenantSlug ? await readTenantGetsV2Site(tenantSlug) : false;
+  const onV2Portal = onV2Link || rowSaysV2;
 
   // feat-021: a company that skipped the card at signup has its booking site on
   // hold until a card is added. The public sees "Opening soon"; the owner sees
@@ -342,7 +358,7 @@ async function isTenantOnCustomSite(tenantSlug: string): Promise<boolean> {
  * icon, so the request falls through to the static platform default.
  */
 async function resolveTenantFaviconUrl(hostname: string): Promise<string | null> {
-  const slug = extractSubdomain(hostname);
+  const slug = readSiteLabel(extractSubdomain(hostname)).slug;
   if (slug) {
     const { data } = await supabase
       .from('tenants')

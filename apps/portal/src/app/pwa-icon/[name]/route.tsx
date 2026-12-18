@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { readSiteLabel } from '@/lib/v2-link';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
@@ -98,7 +99,8 @@ async function resolveTenant(hostHeader: string): Promise<IconTenant | null> {
   const supabase = createClient(supabaseUrl, anonKey);
   const columns = 'app_name, company_name, favicon_url, primary_color';
 
-  const slug = slugFromHost(host);
+  // v2-ghulam.portal… is ghulam's own portal, on its v2 link.
+  const slug = readSiteLabel(slugFromHost(host)).slug;
   if (slug) {
     const { data } = await supabase.from('tenants').select(columns).eq('slug', slug).maybeSingle();
     return (data as IconTenant | null) ?? null;

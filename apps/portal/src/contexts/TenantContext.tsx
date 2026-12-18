@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { readSiteLabel } from '@/lib/v2-link';
 import { supabase } from '@/integrations/supabase/client';
 
 interface Tenant {
@@ -204,6 +205,11 @@ function isPlatformDomain(hostname: string): boolean {
  * - "portal.drive-247.com" → null (no tenant)
  */
 function extractTenantSlug(hostname: string): string | null {
+  // v2-ghulam.portal… is ghulam's portal on its v2 link (lib/v2-link.ts).
+  return readSiteLabel(extractTenantLabel(hostname)).slug;
+}
+
+function extractTenantLabel(hostname: string): string | null {
   // Remove port if present
   const host = hostname.split(':')[0];
   const parts = host.split('.');

@@ -93,6 +93,7 @@ import { SuperchargerChargesDialog } from "@/components/rentals/supercharger-cha
 import { useIsAreaHidden } from "@/lib/lean-context";
 import { useV2 } from "@/lib/v2-context";
 import { RentalDetailV2 } from "@/components/rentals-v2/rental-detail/rental-detail-v2";
+import { V2RentalLock } from "@/components/rentals/v2-rental-lock";
 
 // Parse a Postgres DATE string ("YYYY-MM-DD") as local midnight. `new Date("2026-05-20")`
 // is parsed as UTC midnight, which renders as the previous day in any timezone
@@ -7350,7 +7351,8 @@ const RentalDetail = () => {
 const RentalDetailPage = () => {
   const v2 = useV2("rentals");
   const params = useParams();
-  return v2 ? <RentalDetailV2 /> : <LegacyDetailTimeline kind="rental" id={params.id as string}><RentalDetail /></LegacyDetailTimeline>;
+  // v1 only: a rental made from the company's v2 link is shown but not changed here (V2RentalLock).
+  return v2 ? <RentalDetailV2 /> : <V2RentalLock rentalId={params.id as string}><LegacyDetailTimeline kind="rental" id={params.id as string}><RentalDetail /></LegacyDetailTimeline></V2RentalLock>;
 };
 
 export default RentalDetailPage;

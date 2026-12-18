@@ -1,18 +1,22 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react-nw";
 
 import { KLARNA_NOT_PAID, clearReturnStash, readPaymentReturn } from "@nw/components/booking/payment-panel-logic";
 import { useVehicleBooking } from "@nw/components/booking/use-vehicle-booking";
 import { settleBookingPayment } from "@nw/hooks/use-payment-intent";
+import { useSplitSettings } from "@nw/hooks/use-split-settings";
+import { todayDateString } from "@nw/lib/domain";
+import { scheduleFromQuote } from "@nw/lib/split/split-rules";
 import { getStripeForAccount } from "@nw/lib/stripe/load-stripe";
 
 import { StepNotice } from "../book/steps/step-shell";
 import { fetchCardSetup, type CardSetup } from "./api";
 import { CardFormFailed } from "./pay-failed";
 import { PaySkeleton } from "./pay-form";
+import type { PayPlan } from "./pay-plan";
 import { SquarePay } from "./pay-square";
 import { DECLINED, StripePay } from "./pay-stripe";
 import { readBooking, readDraft, type PaidBooking } from "./paid-stash";
@@ -41,10 +45,32 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
   const priced = useRef(false);
   if (quote.ready) priced.current = true;
 
+  /* ── Split payments (feat-033) ─────────────────────────────────────────
+     Held here, above the card form: the form is rebuilt for each amount, and
+     what is taken now is the first part, not the whole total. A customer gets
+     the company's setting, or pays all now. Staff (the portal's New Rental)
+     start from the same setting and may change it for this one rental. */
+  const settings = useSplitSettings(tenant?.id);
+  const companyEvery = settings.data?.enabled ? settings.data.everyDays : null;
+  // undefined: nobody has chosen yet, so the company's setting stands.
+  const [chosen, setChosen] = useState<number | null | undefined>(undefined);
+  const everyDays = chosen === undefined ? companyEvery : chosen;
+  const { pickupDate, dropoffDate } = booking.form;
+  const lastSchedule = useRef<PayPlan["schedule"] | null>(null);
+  const schedule = useMemo(() => {
+    // While a promo code or an extra is being priced the last plan stays on screen.
+    if (!quote.ready) return lastSchedule.current;
+    return scheduleFromQuote(quote, { pickupDate, dropoffDate }, everyDays, todayDateString());
+  }, [quote, pickupDate, dropoffDate, everyDays]);
+  if (schedule) lastSchedule.current = schedule;
+  const split = schedule?.split === true;
+
   const setup = useQuery({
-    queryKey: ["simple-booking-card-setup", tenant?.slug],
+    // Asked again for a split booking: Klarna only pays in full, so the form is drawn without it.
+    queryKey: ["simple-booking-card-setup", tenant?.slug, split],
+    placeholderData: keepPreviousData,
     queryFn: async (): Promise<CardSetup | { provider: null; reason: string }> => {
-      const result = await fetchCardSetup(tenant!.slug!);
+      const result = await fetchCardSetup(tenant!.slug!, split);
       if (result.ok) return result;
       // The company has not finished setting payments up: trying again will not help.
       if (result.code === "not_set_up") return { provider: null, reason: result.message };
@@ -106,8 +132,15 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
   }
   if (setup.isError) return <CardFormFailed />;
   if (setup.data?.provider === null) return <StepNotice title="Online booking isn't open yet" body={setup.data.reason} action={{ label: "Back", onClick: onBack }} />;
-  if (!booking.hydrated || !vehicle || !setup.data || !priced.current) return <PaySkeleton />;
+  if (!booking.hydrated || !vehicle || !setup.data || !priced.current || !schedule || settings.isPending) return <PaySkeleton />;
 
-  const form = { booking, placeLabel, startError: returnError, onBack, onPaid, onBusyChange };
+  const plan: PayPlan = {
+    schedule,
+    everyDays: schedule.split ? schedule.everyDays : everyDays,
+    // A customer is only offered the split when the company has it on.
+    companyEvery,
+    setEveryDays: setChosen,
+  };
+  const form = { booking, plan, placeLabel, startError: returnError, onBack, onPaid, onBusyChange };
   return setup.data.provider === "square" ? <SquarePay setup={setup.data} {...form} /> : <StripePay setup={setup.data} {...form} />;
 }
