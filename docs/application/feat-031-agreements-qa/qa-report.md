@@ -8,7 +8,7 @@
 | 2. Staging look | https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live | 0 of 1 |
 
-Before part 1 items 9 and 14: the migration `20261218120000_agreement_templates_updated_at_on_wording.sql` and the `trax-agreement-editor` function must be on staging.
+Before part 1 items 9 and 14: the migration `20261218125000_agreement_templates_updated_at_on_wording.sql` and the `trax-agreement-editor` function must be on staging.
 
 **Ticks are Hamza's only.** A "Claude saw" line is what Claude saw on ray2 on 18 December, often after Hamza signed. The box stays open until Hamza has looked and said so.
 

@@ -120,7 +120,7 @@ Not changed: the phone's small Download icon is a deliberate design (owner, 23 O
 | 14: chosen template forgotten after leaving the rental | The pick is remembered per rental in this browser (there is no template column on rental_agreements) |
 | ED6 / B2: empty company block | By design the empty company Signature line is dropped until filled; the staff signature now goes under that line |
 | 1: editor errors easy to miss | Save errors also pop up as a message |
-| 2: making a default moves the other template's date | Migration `20261218120000_agreement_templates_updated_at_on_wording.sql`: only a change of wording or name moves "Last updated". NOT applied to staging yet |
+| 2: making a default moves the other template's date | Migration `20261218125000_agreement_templates_updated_at_on_wording.sql`: only a change of wording or name moves "Last updated". NOT applied to staging yet |
 | 3: Agreement stage jumps down | The steps bar keeps its space while it loads |
 | 4: no tooltip on the greyed Delete | Reason is on a wrapper, so it shows on hover |
 | 5: headings alone at the foot of a page | Headings keep room for the start of their section |
@@ -141,7 +141,7 @@ This replaces the "Still not code" list above for issues 6, 10 and 17, and the t
 | 17, L3, L5: agreements not linked to a rental could not be sent on staging | BoldSign's live key is now on staging's functions. Sending and signing work on ray2 |
 | 9, B3: BoldSign's messages did not reach staging | Haris added BoldSign's webhook for staging. Our webhook ignores documents from another environment |
 | 6: total not in the agreement | A Total row under Rental Price |
-| 14: the chosen template was only remembered in the browser | Saved on the rental (migration 20261218130000, applied to staging; 20261218120000 is applied too) |
+| 14: the chosen template was only remembered in the browser | Saved on the rental (migration 20261218130000, applied to staging; 20261218125000 is applied too) |
 | 10, B6: BoldSign's advert after a rental agreement | The signing link returns to the company's Agreements page |
 | The rental's left menu stayed "Awaiting signature" | It follows the agreement live |
 | Booking site agreements failed on ray2 (our mistake, never on staging or production) | The Total line used an undefined name; fixed in a7c99c1a6 |
