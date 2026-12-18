@@ -299,7 +299,7 @@ function processTemplate(template: string, rental: any, customer: any, vehicle: 
         // What the renter pays for the whole booking (the rental's invoice: rent,
         // fees and tax). Set on the rental by the send below (feat-031 issue 6:
         // the agreement showed only the daily rate, $58, of a $153.80 booking).
-        total_amount: rental?.__total_paid != null ? formatCurrency(Number(rental.__total_paid), currencyCode) : '',
+        total_amount: rental?.__total_paid != null ? formatCurrency(Number(rental.__total_paid), cc) : '',
         rental_price: (() => {
             const type = rental?.rental_period_type || 'Monthly';
             const rate = type === 'Daily' ? vehicle?.daily_rent : type === 'Weekly' ? vehicle?.weekly_rent : vehicle?.monthly_rent;
