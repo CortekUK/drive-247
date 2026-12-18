@@ -448,9 +448,11 @@ export const PLATFORM_SENDER_DEFAULT_LOCAL_PART = "noreply";
  */
 export const PLATFORM_EMAIL_BRAND: EmailBrand = {
   companyName: "Drive 247",
-  // Drive247's own theme (Oct 17 2026): the white wordmark on the dark header,
-  // indigo buttons and links. Twin: notification-test-v2 PLATFORM_EMAIL_BRAND.
-  logoUrl: "https://www.drive-247.com/logo-dark.png",
+  // Drive247's own theme (Oct 17 2026): a dark header, indigo buttons and links.
+  // The wordmark for LIGHT grounds: the layout puts every logo on a white plate,
+  // where the white one (logo-dark.png) could not be read (18 Dec 2026).
+  // Twin: notification-test-v2 PLATFORM_EMAIL_BRAND.
+  logoUrl: "https://www.drive-247.com/logo-light.png",
   primaryColor: "#0f172a",
   accentColor: "#6366f1",
   contactEmail: "support@drive-247.com",

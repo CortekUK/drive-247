@@ -321,6 +321,15 @@ export interface UseCustomerNotificationsResult {
   mutationError: Error | null;
 }
 
+/**
+ * Does this belong in the v2 bell? Messages do not: they have their own sheet
+ * and badge. The bell's number and its list both ask this, so they cannot
+ * disagree.
+ */
+export function isBellNotification(notification: CustomerNotification): boolean {
+  return notification.typeRaw !== 'chat_message';
+}
+
 export function useCustomerNotifications(): UseCustomerNotificationsResult {
   const queryClient = useQueryClient();
   const { tenant, isLoading: tenantLoading } = useTenant();
