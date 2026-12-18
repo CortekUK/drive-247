@@ -1512,6 +1512,8 @@ Every rental needs a signed agreement before the car goes out. On 17 and 18 Dece
 5. **Staff choose a different template for one rental.** The choice stays when they leave the rental and come back.
 6. **Staff edit a template.** Their own signature goes on the company's signature line. A failed save shows a message. Making a template the default does not change the other template's "Last updated" date.
 7. **View-only staff open a rental.** They see the Send button greyed out and cannot send.
+8. **Staff send an agreement that is not linked to a rental.** On the Agreements page they enter a person's name and email, pick a template and send. The person gets an email from the rental company and signs. They come back to the company's own site, and the staff list shows Signed by itself. The person, and anyone staff copied in, then gets the signed copy by email.
+9. **The signing email cannot be sent.** The agreement is cancelled and shows as Failed, and staff are told to check the email address and try again.
 
 ### The rules
 - An agreement shows the total the renter pays for the booking: rent, fees and tax.
@@ -1519,10 +1521,13 @@ Every rental needs a signed agreement before the car goes out. On 17 and 18 Dece
 - One day is written "1 day", never "1 days".
 - A heading never sits alone at the foot of a PDF page.
 - Replacing an agreement always asks first.
+- After signing, a person comes back to the rental company's site, never to the signing service's own advert.
+- People copied in on an agreement not linked to a rental hear about it only once it is signed.
 
 ### What it does not do
 - It does not change who signs: still the main renter only.
-- It does not send agreements that are not linked to a rental on staging; that needs a BoldSign key on staging's servers.
+- It does not yet name the rental company as the sender on the signing page itself; that page still says "Drive-247 Team".
+- The signed copy we email does not include the signing service's record of who signed and when.
 - It does not write a company's terms and conditions; each company adds its own.
 
 ### How we know it is working
