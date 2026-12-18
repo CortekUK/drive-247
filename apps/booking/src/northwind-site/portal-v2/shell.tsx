@@ -54,7 +54,7 @@ import { MessagesSheet, NotificationsSheet } from '@nw/portal-v2/top-bar-sheets'
 import { useCustomerAuth } from '@nw/contexts/CustomerAuthContext';
 import { useTenant } from '@nw/contexts/TenantContext';
 import { useCustomer } from '@nw/hooks/use-customer';
-import { isBellNotification, useCustomerNotifications } from '@nw/hooks/use-customer-notifications';
+import { useCustomerNotifications } from '@nw/hooks/use-customer-notifications';
 import { useCustomerRentals } from '@nw/hooks/use-customer-rentals';
 import { useTenantBranding } from '@nw/hooks/use-tenant-branding';
 import { supabase } from '@nw/integrations/supabase/client';
@@ -240,8 +240,7 @@ function PortalV2Shell({ fontClass, children }: { fontClass: string; children: R
     setNotificationsOpen(true);
     router.replace(pathname ?? '/portal');
   }, [panel, pathname, router]);
-  const { notifications: allNotifications } = useCustomerNotifications();
-  const notifications = allNotifications.filter((n) => isBellNotification(n) && !n.isRead).length;
+  const { unreadCount: notifications } = useCustomerNotifications({ withoutMessages: true });
   const counts: Counts = { messages, notifications };
 
   // Leaving the thread: it has just marked everything read, so re-count.
