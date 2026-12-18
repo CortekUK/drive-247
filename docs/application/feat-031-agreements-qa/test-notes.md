@@ -81,7 +81,11 @@ Tested by Hamza (with Claude) on 17 Dec 2026, on https://northwind.portal.stagin
 6. R-e37a5d (+r30), Rental agreement, sent by the booking site Read and sign, signed (B2)
 7. R-d7e4bd (+r2), Rental agreement, updated send, declined (B7)
 8. R-d7e4bd (+r2), Rental agreement, new send for R3, opened, voided by send 9
-9. R-d7e4bd (+r2), Rental agreement, sent by Hamza QA Manager for R10, awaiting signature (cancel in cleanup)
+9. R-d7e4bd (+r2), Rental agreement, sent by Hamza QA Manager for R10, awaiting signature (replaced by send 10)
+10. R-d7e4bd (+r2), Rental agreement, ray2, signed
+11. Not linked to a rental (+r2), ray2, signed; stayed Pending until a reload, ended on BoldSign's advert
+12. R-f1adec (+r30), Rental agreement, sent by the booking site on ray2, signed
+13. Not linked to a rental (+r2, CC +cc31), ray2, after the fix, signed
 
 ## Not in Haris's guide (new or undocumented)
 
@@ -127,3 +131,31 @@ Still not code (settings or decisions):
 - 17 L3/L5: staging has no live BoldSign key.
 - 6 total not in the PDF, 8 sender address, 10 BoldSign advert, 11 sample T&C text: decisions or settings for Ghulam/Haris (BoldSign brand, tenant T&Cs).
 - 7/16 Bonzah addendum on every agreement: by design.
+
+## Fixed on this branch, round 3 (18 Dec)
+
+This replaces the "Still not code" list above for issues 6, 10 and 17, and the template line for issue 14.
+
+| Issue | Fix or change |
+|---|---|
+| 17, L3, L5: agreements not linked to a rental could not be sent on staging | BoldSign's live key is now on staging's functions. Sending and signing work on ray2 |
+| 9, B3: BoldSign's messages did not reach staging | Haris added BoldSign's webhook for staging. Our webhook ignores documents from another environment |
+| 6: total not in the agreement | A Total row under Rental Price |
+| 14: the chosen template was only remembered in the browser | Saved on the rental (migration 20261218130000, applied to staging; 20261218120000 is applied too) |
+| 10, B6: BoldSign's advert after a rental agreement | The signing link returns to the company's Agreements page |
+| The rental's left menu stayed "Awaiting signature" | It follows the agreement live |
+| Booking site agreements failed on ray2 (our mistake, never on staging or production) | The Total line used an undefined name; fixed in a7c99c1a6 |
+| Agreements not linked to a rental stayed Pending until a reload | The webhook updates them, after asking BoldSign for the real status; the open list looks again every 20 s while something is pending |
+| Their signer ended on BoldSign's advert | We send the signing email, so the link returns to the company's site. We also email the signed copy to the signer and CC |
+| Portal build failed twice on ray2 | The payment preview page no longer asks Google for its font during the build |
+
+Still open:
+- Signed agreements open for anyone with the link (the storage bucket is public). For Ghulam.
+- 8: BoldSign's sender name. For Ghulam; not built.
+- Our signed-copy email has no audit trail PDF.
+- 0: Trax still cannot answer (staging's OpenAI key).
+- 6 of 7 rental agreements signed before the key was added have no saved copy of ours.
+- "Each additional driver listed above" prints when there are none.
+- An agreement not linked to a rental, on the default template, shows the rental price as "()" and empty headings.
+- "New template" saves an empty "Untitled agreement" at once.
+- Not tried: where the renter's own Read and sign link lands after signing.
