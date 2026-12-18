@@ -36,6 +36,7 @@ feature's folder.
 | 028 | Messages: in-app, SMS, email and calls | Being built | Staff talk to each customer in one place by in-app message, text, email or call, and nothing a customer sends is lost; a QA pass and its fixes. |
 | 029 | Rentals fixes | Being built | Nine fixes from testing how rentals are made: promo codes, failed drafts, extras after pickup, live pages, cancelling, sign-up by invite. |
 | 030 | New Rental takes payment three ways, with extras | Being built | Staff making a rental choose card on the screen, paid in person, or an emailed payment link, and can add extras. |
+| 032 | Notifications and emails QA | Being built | Staff, renters and our team are told once, in the right place, when something happens on a rental; a QA pass and its fixes. |
 
 ## feat-001 · Account creation and the account
 
@@ -1487,3 +1488,46 @@ Haris's guide "How rentals are made" (December 2026) asked for it. Before, staff
 - `npm run eval -- feat-030` proves the rules above on staging.
 - The QA report for feat-030 is ticked on ray1.
 - A rental recorded as paid in person shows nothing owed, and its history names the staff member.
+
+## feat-032 · Notifications and emails QA
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-032-notifications-qa`
+
+### In one line
+Staff, renters and our own team are told once, in the right place and in words they can read, when something happens on a rental.
+
+### Why we have it
+Haris wrote a test guide for notifications and emails in December 2026. Testing it on the staging data showed that most of it works, and turned up seven faults. This section covers those fixes.
+
+### Who it is for
+- **A company's staff**, who work from the portal's bell and from pop-ups on their computer or phone.
+- **A renter**, who has a bell in their account and gets emails.
+- **Our team**, who send emails from super admin.
+
+### What happens
+1. **A renter asks to cancel.** Staff who open the rental now see "The customer asked to cancel" with the renter's reason, and a button to Payments, where the rental can be cancelled. Before, only the list of rentals said so.
+2. **The rental is already closed or cancelled.** The message does not show.
+3. **A renter signs the agreement.** They get one "Rental Agreement Signed" notice. Before, they could get two or three for one signature.
+4. **A late message arrives about an agreement that was cancelled, declined or expired.** The renter is not told it was signed.
+5. **A renter has an unread chat message.** The number on their bell matches the list under it. Chat messages are counted on Messages instead.
+6. **A renter has many chat messages.** Their other notices still show. Before, 50 recent messages could leave the bell saying "No notifications".
+7. **A head admin lets a manager edit one part of Settings.** Settings itself changes to Edit too, so the choice works. Setting Settings back to View sets its parts back to View.
+8. **Our team sends an email from super admin.** The Drive247 logo can be read, and the preview looks like the email that arrives.
+
+### The rules
+- One signature gives a renter one notice, however many times we are told about it.
+- Chat messages are never counted on a renter's bell.
+- The bell shows the latest 50 notices. "Mark all as read" also clears older ones.
+- The cancel message shows only while the rental is pending or active.
+- A manager cannot edit a part of Settings while Settings is View only.
+
+### What it does not do
+- It does not cancel a rental when the renter asks. Staff decide.
+- Renters do not get pop-ups on their phone, only the bell and emails.
+- It does not stop pop-ups to staff who signed out or were deactivated. That is not decided yet.
+- It does not hide amounts in pop-ups from managers without access to Payments. That is not decided yet.
+- It does not finish extending a rental from the new rental page.
+
+### How we know it is working
+- The QA report for feat-032 is ticked on ray2.
+- A renter who signs one agreement has one "Rental Agreement Signed" notice.
