@@ -43,6 +43,7 @@
  */
 
 import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { readSiteLabel } from "./v2-link.ts";
 
 export interface AppUserLike {
   tenant_id: string | null;
@@ -136,7 +137,8 @@ export function tenantSlugFromUrl(raw: string | null | undefined): string | null
   if (isLocalhost) parts.pop();
   if (parts.length === 0) return null;   // bare "localhost"
 
-  const first = parts[0];
+  // v2-acme.portal… is acme's own portal, on its v2 link (_shared/v2-link.ts).
+  const first = readSiteLabel(parts[0]).slug ?? parts[0];
   if (RESERVED_SUBDOMAINS.has(first)) return null;
 
   // Only two published shapes carry a tenant slug:

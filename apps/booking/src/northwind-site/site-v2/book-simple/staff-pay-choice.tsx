@@ -31,8 +31,10 @@ const PAID_WITH: Array<{ value: PaidWith; label: string }> = [
 ];
 
 export function StaffPayChoice({
-  way, onWay, paidWith, onPaidWith, note, onNote, total, email, linkAllowed, disabled,
+  way, onWay, paidWith, onPaidWith, note, onNote, total, email, linkAllowed, disabled, inParts = false,
 }: {
+  /** The rental is paid in parts (feat-033): `total` is the first part only. */
+  inParts?: boolean;
   way: PayWay; onWay: (way: PayWay) => void;
   paidWith: PaidWith; onPaidWith: (value: PaidWith) => void;
   note: string; onNote: (value: string) => void;
@@ -94,7 +96,8 @@ export function StaffPayChoice({
             />
           </label>
           <p className="text-[13px] leading-relaxed text-pv-muted-fg">
-            {total} is recorded as paid today and the rental shows as paid. No card is kept, so later charges (fuel, tolls, damage) must be taken another way.
+            {total} is recorded as paid today{inParts ? " for the first part" : " and the rental shows as paid"}. No card is kept, so later charges (fuel, tolls, damage) must be taken another way.
+            {inParts ? " The customer is emailed a link to pay each later part the day before it is due, or you can record it on the rental." : ""}
           </p>
         </div>
       ) : null}
@@ -102,7 +105,7 @@ export function StaffPayChoice({
       {way === "link" ? (
         <p className={cn("rounded-2xl p-4 text-[13px] leading-relaxed", email ? "bg-pv-fg/[0.03] text-pv-muted-fg" : "bg-pv-danger-light text-pv-danger")}>
           {email ? (
-            <>We&apos;ll email a secure Stripe payment link for <strong className="text-pv-fg">{total}</strong> to <strong className="text-pv-fg">{email}</strong>. The rental is saved now and shows as unpaid until they pay; then it updates by itself.</>
+            <>We&apos;ll email a secure Stripe payment link for <strong className="text-pv-fg">{total}</strong>{inParts ? " (the first part)" : ""} to <strong className="text-pv-fg">{email}</strong>. The rental is saved now and shows as unpaid until they pay; then it updates by itself. The link holds the car for 24 hours: if it is not paid by then, the rental is cancelled and the car is free again.</>
           ) : (
             "This customer has no email address. Add one, or choose another way to pay."
           )}

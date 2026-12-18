@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { readSiteLabel } from "@/lib/v2-link";
 
 /**
  * feat-024 privacy (docs/application/feat-024-customers/privacy-plan.md).
@@ -65,7 +66,8 @@ export async function tenantFromRequest(req: Request): Promise<RequestTenant | n
   const hostname = req.headers.get("host") ?? "";
   const db = serverDb();
 
-  let slug = slugFromHost(hostname);
+  // v2-ghulam.… is ghulam's own site, on its v2 link.
+  let slug = readSiteLabel(slugFromHost(hostname)).slug;
   if (!slug && hostname.split(":")[0] === "localhost") {
     slug = process.env.NEXT_PUBLIC_DEFAULT_TENANT_SLUG ?? null;
   }

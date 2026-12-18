@@ -22,7 +22,7 @@ import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supa
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
 import { CUSTOMER_ACCOUNT_COLUMNS, getCustomerIdForAccount } from '../_shared/customer-account.ts';
 import { getChargePlatformAccount, getConnectAccountId, getStripeClientForAccount } from '../_shared/stripe-client.ts';
-import { centsOwed, priceMatches, PAID_IN_PERSON_METHODS } from '../_shared/staff-payment-rules.ts';
+import { centsOwed, priceMatches, PAID_IN_PERSON_METHODS, VOIDED_LINK_NOTE } from '../_shared/staff-payment-rules.ts';
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
@@ -119,6 +119,15 @@ async function record(sb: Sb, staff: Row, rental: Row, body: Row): Promise<Respo
     return refuse(500, 'not_recorded', 'The payment could not be recorded. Nothing was saved. Try again.');
   }
   const paid = await settle(sb, rental.id);
+  // A link emailed before must not take the same money again. Never fails the recording.
+  if (paid) {
+    try {
+      const { data: tenant } = await sb.from('tenants').select('*').eq('id', rental.tenant_id).single();
+      if (tenant && tenant.payment_provider !== 'square') await closeOldLinks(sb, tenant, rental.id);
+    } catch (cause) {
+      console.error('[staff-rental-payment] old link not closed:', rental.id, cause instanceof Error ? cause.message : cause);
+    }
+  }
   await history(sb, staff, rental.id, 'payment_created', { amount: dollars(owed), method, note: note || null, by: staff.name ?? staff.email, how: 'paid_in_person' });
   return jsonResponse({ ok: true, paid, amountCents: owed, method });
 }
@@ -142,7 +151,7 @@ async function closeOldLinks(sb: Sb, tenant: Row, rentalId: string) {
     const session = await stripe.checkout.sessions.retrieve(row.stripe_checkout_session_id, undefined, options).catch(() => null);
     if (session?.status === 'complete') continue; // paid this second: the webhook records it
     if (session?.status === 'open') await stripe.checkout.sessions.expire(session.id, undefined, options).catch(() => {});
-    await sb.from('payments').update({ status: 'Reversed', remaining_amount: 0, capture_status: 'expired', updated_at: new Date().toISOString() })
+    await sb.from('payments').update({ status: 'Reversed', remaining_amount: 0, capture_status: 'expired', refund_reason: VOIDED_LINK_NOTE, updated_at: new Date().toISOString() })
       .eq('id', row.id).eq('status', 'Pending');
   }
 }
@@ -201,7 +210,7 @@ async function link(sb: Sb, staff: Row, rental: Row, body: Row, req: Request, ag
   });
   if (!sent.ok) {
     await stripe.checkout.sessions.expire(session.id, undefined, options).catch(() => {});
-    await sb.from('payments').update({ status: 'Reversed', remaining_amount: 0, capture_status: 'expired' }).eq('stripe_checkout_session_id', session.id);
+    await sb.from('payments').update({ status: 'Reversed', remaining_amount: 0, capture_status: 'expired', refund_reason: VOIDED_LINK_NOTE }).eq('stripe_checkout_session_id', session.id);
     return refuse(502, 'not_sent', 'The email could not be sent. Nothing was charged. Try again.');
   }
   await history(sb, staff, rental.id, 'payment_link_sent', { amount: dollars(owed), email, again, by: staff.name ?? staff.email });

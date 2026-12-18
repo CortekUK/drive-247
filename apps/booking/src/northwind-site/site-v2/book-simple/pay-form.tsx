@@ -20,6 +20,7 @@ import { prettyDate } from "../book/trip-calendar";
 import { emailProved } from "./email-proof";
 import { suggestEmail } from "./email-typo";
 import { writeDraft, type PaidBooking } from "./paid-stash";
+import { PayAllLink, PlanLines, StaffSplitControl, type PayPlan } from "./pay-plan";
 import { StaffExtras, StaffPayChoice, takeStaffPayment, type PaidWith, type PayWay } from "./staff-pay-choice";
 
 /** The booking is paid, or these are the words that say why not. */
@@ -57,6 +58,8 @@ export interface PayMethod {
 
 export interface PayFormProps {
   booking: VehicleBooking;
+  /** Split payments (feat-033): what is taken now, what later, and how to change it. */
+  plan: PayPlan;
   placeLabel: string;
   startError: string | null;
   onBack: () => void;
@@ -71,7 +74,7 @@ function notReadyMessage(errors: Partial<Record<string, string>>): string {
   return trip ? trip + " Go back and change your trip." : "Please fill in what's marked above.";
 }
 
-export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid, onBusyChange }: PayFormProps & { card: PayMethod }) {
+export function PayForm({ booking, plan, card, placeLabel, startError, onBack, onPaid, onBusyChange }: PayFormProps & { card: PayMethod }) {
   const { form, rules, quote, formProps, vehicle, formatCurrency } = booking;
   const staff = useStaffBooking();
   const signedIn = useCustomerAuthStore((s) => s.membership?.customer.email ?? null);
@@ -84,7 +87,9 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
   const [carGone, setCarGone] = useState(false);
   const [tried, setTried] = useState(false);
   const problem = error ?? card.loadError;
-  const total = formatCurrency(quote.grandTotal);
+  // What is taken now: the whole total, or the first part of a rental paid in parts.
+  const total = formatCurrency(plan.schedule.firstTotalCents / 100);
+  const inParts = plan.schedule.split;
   const typo = signedIn || staff ? null : suggestEmail(form.customerEmail);
   const agreed = form.agreeTerms && form.agreeCharges;
   // Staff only (feat-030): the customer may pay on this screen, in person, or by an emailed link.
@@ -122,7 +127,7 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
       void booking.prepareCheckout();
       return { message: notReadyMessage(booking.validation.errors) };
     }
-    const prepared = await booking.prepareCheckout();
+    const prepared = await booking.prepareCheckout({ everyDays: plan.everyDays, payWay: other });
     if (!prepared.ok) {
       return prepared.kind === "vehicle-taken"
         ? { message: "That car was just booked. Nothing has been recorded.", carGone: true }
@@ -132,7 +137,7 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
     writeDraft({ rentalId: request.rentalId, vehicleId: vehicle.id });
     const done = await takeStaffPayment(other, {
       rentalId: request.rentalId,
-      expectedCents: Math.round(quote.grandTotal * 100),
+      expectedCents: prepared.firstTotalCents,
       paidWith,
       note,
     });
@@ -167,7 +172,7 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
     }
     const wrong = await checking;
     if (wrong !== null) return { message: wrong };
-    const prepared = await booking.prepareCheckout();
+    const prepared = await booking.prepareCheckout({ everyDays: plan.everyDays, payWay: "card" });
     if (!prepared.ok) {
       return prepared.kind === "vehicle-taken"
         ? { message: "That car was just booked. Nothing has been charged.", carGone: true }
@@ -218,6 +223,7 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
       <div className="mt-5 grid gap-7 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-10">
         <div className="lg:order-2">
           <TripSummary booking={booking} placeLabel={placeLabel} onChange={busy ? undefined : onBack} />
+          <PlanLines plan={plan} formatCurrency={formatCurrency} keepsCard={card.keepsCard && way !== "person"} className="mt-4 lg:ml-10" />
           {card.aside ? <div className="mt-3 lg:pl-10">{card.aside}</div> : null}
         </div>
 
@@ -277,8 +283,11 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
             />
           ) : null}
 
+          {staff ? <StaffSplitControl plan={plan} days={quote.rentalDays} disabled={busy} /> : null}
+
           {staff ? (
             <StaffPayChoice
+              inParts={inParts}
               way={way}
               onWay={(next) => { setWay(next); setError(null); }}
               paidWith={paidWith}
@@ -338,12 +347,18 @@ export function PayForm({ booking, card, placeLabel, startError, onBack, onPaid,
                 ? busy
                   ? way === "person" ? "Recording…" : "Sending…"
                   : way === "person" ? `Record ${total} paid` : `Email payment link for ${total}`
-                : busy ? (card.partner ? `Opening ${card.partner}…` : "Paying…") : card.partner ? `Continue to ${card.partner}` : `Pay ${total}`}
+                : busy ? (card.partner ? `Opening ${card.partner}…` : "Paying…") : card.partner ? `Continue to ${card.partner}` : inParts ? `Pay ${total} today` : `Pay ${total}`}
             </button>
             {byCard ? (
               <p className="mt-3 text-pretty text-center text-[12px] leading-relaxed text-pv-muted-fg">
                 {card.terms}
               </p>
+            ) : null}
+            {/* A customer may pay everything now instead; Klarna is only offered that way. */}
+            {!staff ? (
+              <div className="mt-2 flex justify-center empty:hidden">
+                <PayAllLink plan={plan} disabled={busy} />
+              </div>
             ) : null}
             <div className="mt-2 flex justify-center">
               <button type="button" onClick={onBack} disabled={busy} className={cn(QUIET_LINK, "px-2 py-1 disabled:opacity-40")}>
