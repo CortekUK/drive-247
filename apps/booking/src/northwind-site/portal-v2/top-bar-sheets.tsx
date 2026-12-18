@@ -40,7 +40,6 @@ import { useTenant } from '@nw/contexts/TenantContext';
 import { useCustomer } from '@nw/hooks/use-customer';
 import { useTenantBranding } from '@nw/hooks/use-tenant-branding';
 import {
-  isBellNotification,
   useCustomerNotifications,
   type CustomerNotification,
   type NotificationKind,
@@ -341,7 +340,8 @@ function NotificationsPanel({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>('all');
   const {
-    notifications: all,
+    notifications,
+    unreadCount,
     hasMore,
     isLoading,
     isError,
@@ -352,11 +352,9 @@ function NotificationsPanel({ onClose }: { onClose: () => void }) {
     isMarkingAll,
     pendingId,
     mutationError,
-  } = useCustomerNotifications();
-  // Messages are not notifications: they have their own sheet and badge (the
-  // operator's centre excludes `chat_message` outright too).
-  const notifications = useMemo(() => all.filter(isBellNotification), [all]);
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+    // Messages are not notifications: they have their own sheet and badge (the
+    // operator's centre excludes `chat_message` outright too).
+  } = useCustomerNotifications({ withoutMessages: true });
 
   // Each count is the list's own predicate over the same rows, so a pill's
   // number and the rows under it cannot disagree (the operator's applyFilter).
