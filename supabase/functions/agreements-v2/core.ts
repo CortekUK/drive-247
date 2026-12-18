@@ -32,14 +32,19 @@
  *      credit_failed, 402.
  *      Skipped entirely for the integration-billing tenant (northwind), whose
  *      plan includes e-signing (docs/integration-billing/build-spec.md, D2).
- *   4. send to the provider, which emails the recipient and the CC itself. A
+ *   4. send to the provider. With `ourEmail: true` in the body (the current
+ *      portal) the provider sends no email and step 5b does; without it (a
+ *      portal not yet updated) the provider emails the recipient and CC. A
  *      refusal or a network failure refunds with add_credits exactly as
  *      /api/esign does, and marks the row send_failed, 502.
  *   5. success: document_id, boldsign_mode, document_status 'sent', sent_at.
+ *  5b. our signing email. If it cannot be sent nobody could ever sign, so the
+ *      document is revoked and the row is send_failed, 502.
  */
 
 import { authenticateAgreementsV2, type AgreementsContextV2, type DbClient, type Outcome } from './auth.ts';
 import { raiseEsignCreditAlert } from './credit-alert.ts';
+import { portalOrigin, signingEmail, type SendAgreementEmail } from './emails.ts';
 import { bytesToBase64, decodePdfBase64 } from './pdf-input.ts';
 import {
   TERMINAL_DOCUMENT_STATUSES,
@@ -71,6 +76,8 @@ export interface AgreementsDepsV2 {
   sleep?: (ms: number) => Promise<void>;
   /** Keeps a fire-and-forget call (the auto-refill trigger) alive after the response. */
   waitUntil?: (promise: Promise<unknown>) => void;
+  /** Sends one of our own emails, in the company's name. */
+  sendEmail?: SendAgreementEmail;
 }
 
 const reply = (status: number, body: Record<string, unknown>): Outcome => ({ status, body });
@@ -111,7 +118,7 @@ export async function handleAgreementsV2(req: Request, deps: AgreementsDepsV2): 
       case 'ready':
         return await ready(ctx, deps);
       case 'send':
-        return await send(ctx, body, deps);
+        return await send(ctx, body, deps, req.headers.get('origin'));
       case 'sync':
         return await sync(ctx, deps);
       case 'document':
@@ -163,11 +170,12 @@ async function ready(ctx: AgreementsContextV2, deps: AgreementsDepsV2): Promise<
 
 const ref = (id: string) => id.substring(0, 8).toUpperCase();
 
-async function send(ctx: AgreementsContextV2, body: Record<string, unknown>, deps: AgreementsDepsV2): Promise<Outcome> {
+async function send(ctx: AgreementsContextV2, body: Record<string, unknown>, deps: AgreementsDepsV2, origin: string | null): Promise<Outcome> {
   const { client } = deps;
   const { tenant, caller, boldsignMode } = ctx;
   const now = deps.now ?? (() => new Date());
   const isTestMode = boldsignMode === 'test';
+  const ourPortal = body.ourEmail === true && deps.sendEmail ? portalOrigin(origin, tenant.slug) : null;
 
   // ── 1. validate: nothing below writes until every check has passed ──
   const checked = validateIndividualSendV2(body);
@@ -344,6 +352,7 @@ async function send(ctx: AgreementsContextV2, body: Record<string, unknown>, dep
     cc: value.cc,
     html: value.contentHtml,
     pdf: pdf.bytes,
+    disableEmails: !!ourPortal,
   });
 
   const provider: ProviderDeps = { fetch: deps.fetch, env: deps.env, sleep: deps.sleep };
@@ -382,6 +391,36 @@ async function send(ctx: AgreementsContextV2, body: Record<string, unknown>, dep
   if (updateError) {
     // The document is out and paid for; say where it is so it can be linked by hand.
     console.error('[agreements-v2/send] SENT but could not record document', documentId, 'on row', id, updateError);
+  }
+
+  // ── 5b. our own email, carrying the link that comes back to the company's site ──
+  if (ourPortal && deps.sendEmail) {
+    let sent: { ok: boolean; error?: string };
+    try {
+      const { data: company } = await client.from('tenants').select('company_name').eq('id', tenant.id).maybeSingle();
+      sent = await deps.sendEmail(tenant.id, signingEmail({
+        id,
+        origin: ourPortal,
+        companyName: company?.company_name || 'Drive247',
+        recipientName: value.recipientName,
+        recipientEmail: value.recipientEmail,
+        title: value.title,
+        message: value.message,
+      }));
+    } catch (e) {
+      sent = { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
+    if (!sent.ok) {
+      console.error('[agreements-v2/send] signing email failed for', id, sent.error);
+      try {
+        const revoked = await revokeDocument(documentId, 'The signing email could not be sent.', apiKey, provider);
+        if (!revoked.ok) console.error('[agreements-v2/send] could not revoke the unsent document', documentId, revoked.status);
+      } catch (e) {
+        console.error('[agreements-v2/send] could not revoke the unsent document', documentId, e);
+      }
+      await refund();
+      return failed(502, 'send_failed', 'The signing email could not be sent. Check the email address and try again.');
+    }
   }
 
   // ── 6. a resend voids the copy it replaces ──
@@ -425,8 +464,8 @@ async function send(ctx: AgreementsContextV2, body: Record<string, unknown>, dep
 
 /**
  * Bring the tenant's individual agreements up to date with the provider.
- * Individual agreements are deliberately NOT on the shared BoldSign webhook
- * (D4), so this is how a signature reaches the list. Bounded:
+ * The webhook does this as it happens (webhook-event.ts); this is the backup
+ * for a message that never came. Bounded:
  *  - only rows with a provider document and a non-terminal status;
  *  - only rows not touched in the last 60 seconds;
  *  - at most 50 per call, oldest first. A row asked about and unchanged is
@@ -461,9 +500,7 @@ async function sync(ctx: AgreementsContextV2, deps: AgreementsDepsV2): Promise<O
     .not('document_id', 'is', null)
     .not('document_status', 'in', `(${TERMINAL_DOCUMENT_STATUSES.join(',')})`)
     .lt('updated_at', cutoff);
-  // A signed-in customer refreshes only agreements sent to them. Individual
-  // agreements have no webhook, so without this one they had just signed kept
-  // showing Pending until someone opened the operator's list (test sheet A9.4).
+  // A signed-in customer refreshes only agreements sent to them (test sheet A9.4).
   if (ctx.caller.customerId) query = query.eq('customer_id', ctx.caller.customerId);
   const { data, error } = await query
     .order('updated_at', { ascending: true })
@@ -544,7 +581,10 @@ async function signLinkOf(ctx: AgreementsContextV2, body: Record<string, unknown
 
   // Back to the customer's own Agreements page on this tenant's site, nowhere else.
   const back = typeof body.returnUrl === 'string' ? body.returnUrl : '';
-  const redirectUrl = tenant.slug && back.startsWith(`https://${tenant.slug}.drive-247.com/portal/agreements`) ? back : null;
+  // Staging and the ray sites too: refusing them left the customer on BoldSign's
+  // own page, with its advert (feat-031 Q6).
+  const sites = ['', 'staging.', 'ray1.', 'ray2.', 'ray3.'].map((env) => `https://${tenant.slug}.${env}drive-247.com/portal/agreements`);
+  const redirectUrl = tenant.slug && sites.some((site) => back === site || back.startsWith(`${site}?`)) ? back : null;
 
   let response: Response;
   try {

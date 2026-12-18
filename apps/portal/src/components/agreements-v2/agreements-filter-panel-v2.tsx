@@ -96,6 +96,10 @@ export function AgreementsFilterPanelV2({ filters, onChange, onClear, onClose }:
           {dateBtn(filters.sentFrom, "From", (d) => set("sentFrom", d))}
           {dateBtn(filters.sentTo, "To", (d) => set("sentTo", d))}
         </div>
+        {/* The list still shows the range swapped round; say so rather than do it quietly (feat-031 L1). */}
+        {filters.sentFrom && filters.sentTo && filters.sentFrom.getTime() > filters.sentTo.getTime() && (
+          <p className="mt-1.5 text-[11px] text-amber-600 dark:text-amber-400">From is after To, so the dates are read the other way round.</p>
+        )}
         {/* Dates have no "All" chip to click back to, so they get their own
             way out that is not a full Reset. */}
         {hasDates && (

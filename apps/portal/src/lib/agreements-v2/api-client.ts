@@ -255,6 +255,9 @@ async function deliver(
     contentHtml: document.contentHtml,
     pdfBase64: document.pdfBase64,
     resendOf,
+    // This portal can open the link in our own signing email (signing-redirect
+    // knows individual agreements), so BoldSign need not send its own.
+    ourEmail: true,
   });
   if (reply.kind === 'missing') throw new Error(AGREEMENTS_SERVICE_MISSING_V2);
   const body = reply.kind === 'ok' ? reply.data : reply.body;

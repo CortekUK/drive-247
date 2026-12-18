@@ -752,7 +752,8 @@ export function StageAction({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md text-sm font-medium outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-ring/40 motion-reduce:transition-none",
+        // disabled: variants also catch a disabled <fieldset> (a view-only role, feat-031 R10)
+        "disabled:cursor-not-allowed disabled:!text-muted-foreground/50 inline-flex items-center gap-1.5 rounded-md text-sm font-medium outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-ring/40 motion-reduce:transition-none",
         disabled
           ? "cursor-not-allowed text-muted-foreground/50"
           : "text-primary hover:text-primary/80 dark:text-[hsl(var(--v2-link,var(--primary)))]"

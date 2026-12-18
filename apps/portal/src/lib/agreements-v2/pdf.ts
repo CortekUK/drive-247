@@ -59,6 +59,14 @@ export interface PdfBlock {
   image?: PdfImage;
 }
 
+
+/**
+ * Room kept under a heading for the start of what follows it, so a heading is
+ * never left alone at the foot of a page with its section on the next
+ * (feat-031 issue 5: "Vehicle Collection & Return", "3. Deposit"). About three
+ * body lines, or a table's first two rows.
+ */
+const KEEP_WITH_NEXT = 42;
 function removeEmptyFields(html: string): string {
   return html
     .replace(/<tr>\s*<td>.*?<\/td>\s*<td>\s*<\/td>\s*<\/tr>/gi, '')
@@ -506,14 +514,14 @@ async function renderBlocksToPdf(ctx: PdfCtx, blocks: PdfBlock[]) {
   for (const block of blocks) {
     switch (block.type) {
       case 'h1': {
-        ensureSpace(ctx, S.h1 + 16);
+        ensureSpace(ctx, S.h1 + 16 + KEEP_WITH_NEXT);
         ctx.y -= 14;
         drawWrappedRuns(ctx, block.runs || [], S.h1, LH.h1, true, 0, block.align || 'left');
         ctx.y -= 4;
         break;
       }
       case 'h2': {
-        ensureSpace(ctx, S.h2 + 14);
+        ensureSpace(ctx, S.h2 + 14 + KEEP_WITH_NEXT);
         ctx.y -= 12;
         drawWrappedRuns(ctx, block.runs || [], S.h2, LH.h2, true, 0, block.align || 'left');
         ctx.page.drawLine({
@@ -525,7 +533,7 @@ async function renderBlocksToPdf(ctx: PdfCtx, blocks: PdfBlock[]) {
         break;
       }
       case 'h3': {
-        ensureSpace(ctx, S.h3 + 10);
+        ensureSpace(ctx, S.h3 + 10 + KEEP_WITH_NEXT);
         ctx.y -= 8;
         drawWrappedRuns(ctx, block.runs || [], S.h3, LH.h3, true, 0, block.align || 'left');
         ctx.y -= 2;

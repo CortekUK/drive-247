@@ -151,8 +151,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: 'BoldSign not configured' }, { status: 500 });
     }
 
-    // Default return URL
-    const returnUrl = body.returnUrl || `${request.headers.get('origin')}/portal/agreements?signed=true`;
+    // Default return URL. No query string of our own: BoldSign adds
+    // "?documentId=…" itself, which made "?signed=true?documentId=…" (feat-031 B2).
+    const returnUrl = body.returnUrl || `${request.headers.get('origin')}/portal/agreements`;
 
     // Get embedded signing link from BoldSign
     console.log('Getting embedded signing link from BoldSign... (mode:', resolvedMode, ')');

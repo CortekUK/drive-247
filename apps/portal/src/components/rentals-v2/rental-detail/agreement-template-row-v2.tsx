@@ -40,9 +40,9 @@
  */
 
 import { useCallback, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, FileText, Loader2, PencilLine, Repeat } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, supabaseUntyped } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui-v2/button";
@@ -119,12 +119,35 @@ export function useRentalTemplateChoiceV2(rental: RentalRow, enabled: boolean) {
   const routeChoice = useMemo(() => defaultTemplateFor(templates, category), [templates, category]);
 
   const pickable = useMemo(() => pickableTemplatesV2(templates), [templates]);
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  // The pick is saved on the rental (feat-031 issue 14, Q4): every staff member
+  // and every browser sees the same choice. NULL is the default template.
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [pickedId, setPickedIdState] = useState<string | null>(
+    () => ((rental as any).agreement_template_id as string | null) ?? null,
+  );
+  const setPickedId = useCallback(
+    async (id: string | null) => {
+      const before = pickedId;
+      setPickedIdState(id);
+      const { error: saveError } = await supabaseUntyped
+        .from("rentals")
+        .update({ agreement_template_id: id })
+        .eq("id", rental.id);
+      if (saveError) {
+        setPickedIdState(before);
+        toast({ title: "Template not saved", description: saveError.message, variant: "destructive" });
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: ["rental-detail-v2", rental.id] });
+    },
+    [pickedId, rental.id, queryClient, toast],
+  );
   // Only a template with wording can be picked; one emptied since falls back
   // to the route's choice, which is then sent without a templateId.
   const picked = pickedId ? (pickable.find((t) => t.id === pickedId) ?? null) : null;
   const selected = picked ?? routeChoice;
-  const reset = useCallback(() => setPickedId(null), []);
+  const reset = useCallback(() => setPickedId(null), [setPickedId]);
   const ready = !templatesLoading && !error;
 
   return {

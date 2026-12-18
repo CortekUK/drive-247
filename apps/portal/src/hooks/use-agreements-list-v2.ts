@@ -237,6 +237,10 @@ export function useAgreementsListV2() {
     queryKey: agreementsListV2QueryKey(tenantId),
     queryFn: () => fetchAgreementRowsV2(supabaseUntyped, tenantId!),
     enabled: !!tenantId,
+    // The webhook records a signature the moment it happens; look again while
+    // something waits, so the open list shows Signed without a reload.
+    refetchInterval: (q) => (q.state.data?.some((r) => r.status === 'pending') ? 20_000 : false),
+    refetchOnWindowFocus: true,
   });
 
   return {

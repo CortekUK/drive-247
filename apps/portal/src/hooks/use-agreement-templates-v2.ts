@@ -325,7 +325,7 @@ export function useAgreementTemplateMutationsV2() {
 
       const { error: activateError } = await supabase
         .from('agreement_templates')
-        .update({ is_active: true, updated_at: new Date().toISOString() })
+        .update({ is_active: true })
         .eq('id', id)
         .eq('tenant_id', tid);
 
@@ -398,7 +398,7 @@ export function useAgreementTemplateMutationsV2() {
       if (!STATUSES.has(status)) throw new Error('Unknown status.');
       let q = supabase
         .from('agreement_templates')
-        .update({ template_status: status, updated_at: new Date().toISOString() } as never)
+        .update({ template_status: status } as never)
         .eq('id', id)
         .eq('tenant_id', tid);
       if (status !== 'active') q = q.or('is_active.is.null,is_active.eq.false');

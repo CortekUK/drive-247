@@ -240,7 +240,7 @@ function PortalV2Shell({ fontClass, children }: { fontClass: string; children: R
     setNotificationsOpen(true);
     router.replace(pathname ?? '/portal');
   }, [panel, pathname, router]);
-  const { unreadCount: notifications } = useCustomerNotifications();
+  const { unreadCount: notifications } = useCustomerNotifications({ withoutMessages: true });
   const counts: Counts = { messages, notifications };
 
   // Leaving the thread: it has just marked everything read, so re-count.

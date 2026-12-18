@@ -15,7 +15,8 @@
  *
  * What differs for an individual agreement (D12, D13): the title and message
  * are the operator's, the CC list is passed through, and `DisableEmails` is
- * FALSE, because nothing else delivers this agreement.
+ * false only for a portal that has not asked us to send the email ourselves
+ * (feat-031 Q6: see emails.ts).
  */
 
 export type EnvReader = (key: string) => string | undefined;
@@ -67,6 +68,8 @@ export interface SendFormInput {
   /** The FINAL html the PDF was drawn from, to decide which text tags to define. */
   html: string;
   pdf: Uint8Array;
+  /** True when we email the recipient ourselves, so the provider must not. */
+  disableEmails?: boolean;
   fileName?: string;
 }
 
@@ -128,9 +131,7 @@ export function buildSendForm(input: SendFormInput): FormData {
   }
 
   formData.append('EnableSigningOrder', 'false');
-  // D13: the provider emails the recipient (and the CC) itself. There is no
-  // second delivery channel for an individual agreement.
-  formData.append('DisableEmails', 'false');
+  formData.append('DisableEmails', input.disableEmails ? 'true' : 'false');
 
   const fileBlob = new Blob([new Uint8Array(input.pdf)], { type: 'application/pdf' });
   formData.append('Files', fileBlob, input.fileName || 'Agreement.pdf');
@@ -233,8 +234,7 @@ export function providerErrorMessage(status: number, bodyText: string): string {
  * BoldSign's document properties are not consistent about date shapes: epoch
  * SECONDS in some responses, ISO strings in others, and a bare number arrives
  * as a JSON number or a numeric string. Writing an epoch integer straight into
- * a timestamptz column fails the WHOLE update, and an individual agreement has
- * no webhook to fix it later. Numbers under 1e12 are seconds, larger ones
+ * a timestamptz column fails the WHOLE update. Numbers under 1e12 are seconds, larger ones
  * milliseconds; anything unreadable is null so the caller can fall back.
  */
 export function toIsoTimestamp(value: unknown): string | null {

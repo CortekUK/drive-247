@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { DM_Sans, Inter } from 'next/font/google';
 import {
   ArrowLeft,
   ChevronDown,
@@ -21,17 +20,12 @@ import {
   X,
 } from 'lucide-react';
 
-const dmSans = DM_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '700'],
-  variable: '--font-dm-sans',
-});
-
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500'],
-  variable: '--font-inter',
-});
+// Loaded by the browser, not by next/font at build time: Google sometimes answers
+// the build with a font address Next cannot read, which failed the whole portal
+// build. Inter is already loaded by the root layout.
+const DM_SANS_URL = 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap';
+const dmSans = { className: "[font-family:'DM_Sans',Inter,sans-serif]" };
+const inter = { className: '[font-family:Inter,sans-serif]' };
 
 /* ─── Figma raw color tokens ─── */
 const c = {
@@ -323,6 +317,7 @@ export default function PaymentPreviewPage() {
         position: 'relative',
       }}
     >
+      <link rel="stylesheet" href={DM_SANS_URL} />
       {/* ══════════ SIDEBAR ══════════ */}
       <aside
         style={{

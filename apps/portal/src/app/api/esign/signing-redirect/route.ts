@@ -44,6 +44,70 @@ function customerMessage(title: string, detail: string, status: number) {
     );
 }
 
+/** The customer's Agreements page on the company's own site, for the host this link was opened on. */
+function agreementsPageUrl(request: NextRequest): string {
+    const host = request.headers.get('x-forwarded-host') || request.nextUrl.host;
+    return `https://${host.replace('.portal.', '.')}/portal/agreements`;
+}
+
+const INDIVIDUAL_COLUMNS = 'id, tenant_id, document_id, boldsign_mode, document_status, recipient_email';
+
+/**
+ * The link in an INDIVIDUAL agreement's email (one not tied to a rental).
+ * Null when the id is not one. A copy replaced by a resend opens the newest
+ * copy sent to the same person, as a rental's does above.
+ */
+async function openIndividual(supabase: any, id: string, request: NextRequest): Promise<NextResponse | null> {
+    const { data: emailed } = await supabase.from('individual_agreements_v2').select(INDIVIDUAL_COLUMNS).eq('id', id).maybeSingle();
+    if (!emailed) return null;
+
+    let row = emailed;
+    for (let hop = 0; hop < 20 && !SIGNABLE_STATUSES.has(String(row.document_status)) && !DONE_STATUSES.has(String(row.document_status)); hop += 1) {
+        const { data: newer } = await supabase
+            .from('individual_agreements_v2')
+            .select(INDIVIDUAL_COLUMNS)
+            .eq('resent_from_id', row.id)
+            .eq('tenant_id', emailed.tenant_id)
+            .ilike('recipient_email', String(emailed.recipient_email).replace(/[\\%_]/g, (c: string) => `\\${c}`))
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+        if (!newer) break;
+        row = newer;
+    }
+
+    if (DONE_STATUSES.has(String(row.document_status))) {
+        return customerMessage('Already signed', 'This agreement has been signed. There is nothing left for you to do.', 200);
+    }
+    if (!row.document_id || !SIGNABLE_STATUSES.has(String(row.document_status))) {
+        return customerMessage(
+            'This link no longer works',
+            'This agreement can no longer be signed. Please contact the company and ask them to send it again.',
+            410,
+        );
+    }
+
+    const apiKey = getBoldSignApiKey(row.boldsign_mode === 'test' ? 'test' : 'live');
+    if (!apiKey) return new NextResponse('Signing service not configured', { status: 500 });
+
+    const query = new URLSearchParams({
+        documentId: row.document_id,
+        signerEmail: row.recipient_email,
+        redirectUrl: agreementsPageUrl(request),
+    });
+    const res = await fetch(`${BOLDSIGN_BASE_URL}/v1/document/getEmbeddedSignLink?${query}`, { headers: { 'X-API-KEY': apiKey } });
+    const signLink = res.ok ? (await res.json().catch(() => null))?.signLink : null;
+    if (!signLink) {
+        console.error(`Signing redirect - BoldSign error for individual agreement ${row.id}:`, res.status);
+        return customerMessage(
+            'We could not open your agreement',
+            'Something went wrong loading the signing page. Please try again in a few minutes, or contact the company.',
+            502,
+        );
+    }
+    return NextResponse.redirect(signLink);
+}
+
 export async function GET(request: NextRequest) {
     const agreementId = request.nextUrl.searchParams.get('id');
 
@@ -59,7 +123,12 @@ export async function GET(request: NextRequest) {
             .from('rental_agreements')
             .select('id, document_id, boldsign_mode, document_status, rental_id, tenant_id, agreement_type')
             .eq('id', agreementId)
-            .single();
+            .maybeSingle();
+
+        if (!emailed) {
+            const individual = await openIndividual(supabase, agreementId, request);
+            if (individual) return individual;
+        }
 
         if (!emailed?.document_id) {
             return new NextResponse('Agreement not found', { status: 404 });
@@ -170,9 +239,16 @@ export async function GET(request: NextRequest) {
             return new NextResponse('Signing service not configured', { status: 500 });
         }
 
+        // After signing, send the renter back to their Agreements page on the
+        // company's own site. Without a redirect BoldSign shows its own done page,
+        // which advertises a free BoldSign account (feat-031 Q6). This link is
+        // emailed from the portal, so the booking site is the same host without
+        // ".portal" (northwind.portal.staging… -> northwind.staging…).
+        const returnUrl = agreementsPageUrl(request);
+
         // Fetch signing link from BoldSign (single API call)
         const signLinkRes = await fetch(
-            `${BOLDSIGN_BASE_URL}/v1/document/getEmbeddedSignLink?documentId=${agreement.document_id}&signerEmail=${encodeURIComponent(customerEmail)}`,
+            `${BOLDSIGN_BASE_URL}/v1/document/getEmbeddedSignLink?documentId=${agreement.document_id}&signerEmail=${encodeURIComponent(customerEmail)}&redirectUrl=${encodeURIComponent(returnUrl)}`,
             { headers: { 'X-API-KEY': apiKey } }
         );
 
