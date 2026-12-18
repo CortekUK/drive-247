@@ -3,6 +3,8 @@ import { recordWebhookDelivery } from '../_shared/webhook-health.ts';
 import { handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts';
 import { getBoldSignApiKey, getBoldSignBaseUrl, getTenantBoldSignMode } from '../_shared/boldsign-client.ts';
 import type { BoldSignMode } from '../_shared/boldsign-client.ts';
+import { handleIndividualEvent } from '../agreements-v2/webhook-event.ts';
+import { agreementEmailSender } from '../agreements-v2/send-email.ts';
 
 interface BoldSignEvent {
   event: {
@@ -178,6 +180,19 @@ async function handleBoldSignWebhook(supabaseClient: ReturnType<typeof createCli
         .single();
 
       if (rentalError || !rentalData) {
+        // Step 3: an agreement sent on its own, not tied to a rental. Without this
+        // it stayed Pending after signing until someone reloaded the list (feat-031).
+        const individual = await handleIndividualEvent(documentId, eventType, {
+          client: supabaseClient as any,
+          fetch: (input, init) => fetch(input, init),
+          env: (key) => Deno.env.get(key) ?? undefined,
+          sendEmail: agreementEmailSender(supabaseClient),
+        });
+        if (individual) {
+          console.log('Individual agreement:', documentId, eventType, individual.status ?? individual.error);
+          return individual;
+        }
+
         // Production and staging share one BoldSign account, so each receives the
         // other's events. A document we never issued is not an error: answer 200 so
         // BoldSign does not retry it or switch the webhook off (feat-031 Q3).

@@ -10,8 +10,8 @@
  *     addresses, typed or pasted, separated by commas or spaces, each one a
  *     removable chip), the document title (the chosen template's name until
  *     the operator edits it) and an optional message. There is no email/SMS
- *     choice: the signing service emails the recipient and the CC itself,
- *     with the title and the message, under the tenant's own brand (D13).
+ *     choice: we email the recipient a signing link in the company's name, with
+ *     the title and the message; the CC get the signed copy once it is signed.
  *  2. Template. The tenant's templates, the default first and pre-selected,
  *     searchable by name, or Create new. Create new opens the editor on a
  *     starter document that ends with the two-part signatures section, and

@@ -145,9 +145,8 @@ export function AgreementsPageV2() {
 
   /**
    * Once per visit, ask the signing service where every individual agreement
-   * still out for signature has got to, then read the list again. Individual
-   * agreements have no webhook of their own (D4), so this is how a signature
-   * reaches the list. A failure changes nothing on screen.
+   * still out for signature has got to, then read the list again: the backup
+   * for a webhook message that never came. A failure changes nothing on screen.
    *
    * It waits for the tenant: `refetch` runs the list's read even while that
    * query is disabled, and without a tenant it has nothing to filter on.
