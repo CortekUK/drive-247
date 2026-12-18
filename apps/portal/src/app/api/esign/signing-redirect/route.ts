@@ -170,9 +170,17 @@ export async function GET(request: NextRequest) {
             return new NextResponse('Signing service not configured', { status: 500 });
         }
 
+        // After signing, send the renter back to their Agreements page on the
+        // company's own site. Without a redirect BoldSign shows its own done page,
+        // which advertises a free BoldSign account (feat-031 Q6). This link is
+        // emailed from the portal, so the booking site is the same host without
+        // ".portal" (northwind.portal.staging… -> northwind.staging…).
+        const host = request.headers.get('x-forwarded-host') || request.nextUrl.host;
+        const returnUrl = `https://${host.replace('.portal.', '.')}/portal/agreements`;
+
         // Fetch signing link from BoldSign (single API call)
         const signLinkRes = await fetch(
-            `${BOLDSIGN_BASE_URL}/v1/document/getEmbeddedSignLink?documentId=${agreement.document_id}&signerEmail=${encodeURIComponent(customerEmail)}`,
+            `${BOLDSIGN_BASE_URL}/v1/document/getEmbeddedSignLink?documentId=${agreement.document_id}&signerEmail=${encodeURIComponent(customerEmail)}&redirectUrl=${encodeURIComponent(returnUrl)}`,
             { headers: { 'X-API-KEY': apiKey } }
         );
 

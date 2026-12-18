@@ -178,8 +178,11 @@ async function handleBoldSignWebhook(supabaseClient: ReturnType<typeof createCli
         .single();
 
       if (rentalError || !rentalData) {
-        console.error('Rental not found for document:', documentId);
-        return { ok: false, error: 'Rental not found' };
+        // Production and staging share one BoldSign account, so each receives the
+        // other's events. A document we never issued is not an error: answer 200 so
+        // BoldSign does not retry it or switch the webhook off (feat-031 Q3).
+        console.log('Document not issued here, ignored:', documentId);
+        return { ok: true, ignored: 'unknown_document' } as any;
       }
       rental = rentalData;
     }

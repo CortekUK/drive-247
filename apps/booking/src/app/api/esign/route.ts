@@ -1062,7 +1062,7 @@ export async function POST(request: NextRequest) {
                 await new Promise(r => setTimeout(r, attempt === 1 ? 3000 : 2000));
                 try {
                     const signLinkRes = await fetch(
-                        `${BOLDSIGN_BASE_URL}/v1/document/getEmbeddedSignLink?documentId=${documentId}&signerEmail=${encodeURIComponent(body.customerEmail)}`,
+                        `${BOLDSIGN_BASE_URL}/v1/document/getEmbeddedSignLink?documentId=${documentId}&signerEmail=${encodeURIComponent(body.customerEmail)}&redirectUrl=${encodeURIComponent(`https://${request.headers.get('x-forwarded-host') || request.nextUrl.host}/portal/agreements`)}`,
                         { headers: { 'X-API-KEY': BOLDSIGN_API_KEY } }
                     );
                     if (signLinkRes.ok) {
