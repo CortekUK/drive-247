@@ -275,6 +275,11 @@ function verificationChips(
   // In person — hidden for now (Ghulam, 2026-10-02). The data is still read;
   // restoring the chip is uncommenting this line.
   // if (customerStatus === "manually_verified") chips.push({ key: "manual", label: "In person", tone: "success" });
+  // With it hidden, a customer staff had approved by hand read "Not verified" here, while the
+  // customers list said Verified. So the card says the result, and not how it was reached.
+  if (customerStatus === "manually_verified" && !chips.some((c) => c.tone === "success")) {
+    chips.push({ key: "verified", label: "Verified", tone: "success" });
+  }
 
   return chips;
 }
