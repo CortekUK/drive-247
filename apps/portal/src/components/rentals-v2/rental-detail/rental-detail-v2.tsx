@@ -47,7 +47,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui-v2/button";
-import { deriveRentalDetail, useRentalDetailV2, type RentalRow } from "./use-rental-detail-v2";
+import { deriveRentalDetail, useRentalAgreementLive, useRentalDetailV2, type RentalRow } from "./use-rental-detail-v2";
 import { AutoSkeleton } from "@/components/skeleton-v2/auto-skeleton";
 import { skeletonFaker } from "@/lib/skeleton-data";
 import { useSkeletonLoading } from "@/hooks/use-skeleton-loading";
@@ -172,6 +172,7 @@ export function RentalDetailV2() {
   const previewOn = useV2("chrome") && railPreviewEnabled();
 
   const { detail: loadedDetail, isLoading: detailLoading, notFound, error, refetch } = useRentalDetailV2(id);
+  useRentalAgreementLive(id);
   const isLoading = useSkeletonLoading(detailLoading);
   // An untouched draft is thrown away when the operator leaves it (QA P8.12).
   useDiscardUntouchedDraftOnLeave(loadedDetail?.rental as never, !readOnly);

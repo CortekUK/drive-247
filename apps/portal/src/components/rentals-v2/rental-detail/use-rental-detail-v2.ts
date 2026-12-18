@@ -27,8 +27,8 @@
  * missing `date_of_birth` with no error anywhere.
  */
 
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 
@@ -274,4 +274,46 @@ export function useRentalDetailV2(rentalId: string | null | undefined) {
     error: query.error as Error | null,
     refetch: query.refetch,
   };
+}
+
+/** The rental's own copy of where its agreement got to, which the rail reads. */
+const AGREEMENT_COLUMNS = ["document_status", "docusign_envelope_id", "signed_document_id"] as const;
+
+/**
+ * Keep the rail's agreement line live (feat-031).
+ *
+ * A customer signs somewhere else, and BoldSign's message writes the result to
+ * `rental_agreements` first and `rentals` a moment later. The Agreement stage
+ * listens to the first; without this, the rail, which reads the second, kept
+ * saying "Awaiting signature" until a reload.
+ *
+ * Refetches only when one of the agreement columns really changed, so any other
+ * write to the rental leaves the open stage alone. Called ONCE, by the page and
+ * not by the sidebar: they share one cache entry, and one channel is enough.
+ */
+export function useRentalAgreementLive(rentalId: string | null | undefined) {
+  const { tenant } = useTenant();
+  const queryClient = useQueryClient();
+  const tenantId = tenant?.id;
+
+  useEffect(() => {
+    if (!rentalId || !tenantId) return;
+    const queryKey = ["rental-detail-v2", rentalId, tenantId];
+    const channel = supabase
+      .channel(`rental-detail-v2-agreement:${rentalId}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "rentals", filter: `id=eq.${rentalId}` },
+        (payload) => {
+          const next = payload.new as Record<string, unknown>;
+          const shown = queryClient.getQueryData<Record<string, unknown> | null>(queryKey);
+          if (shown && AGREEMENT_COLUMNS.every((c) => (next[c] ?? null) === (shown[c] ?? null))) return;
+          void queryClient.invalidateQueries({ queryKey });
+        }
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [rentalId, tenantId, queryClient]);
 }
