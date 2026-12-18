@@ -1,5 +1,6 @@
 'use client';
 
+import { readSiteLabel } from '@/lib/v2-link';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -367,7 +368,8 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
 
       // Extract subdomain from current URL
       const hostname = window.location.hostname;
-      slug = extractSubdomain(hostname);
+      // v2-ghulam.… is ghulam's own site, on its v2 link (lib/v2-link.ts).
+      slug = readSiteLabel(extractSubdomain(hostname)).slug;
 
       // If no subdomain and not a platform domain, try custom domain lookup
       if (!slug && !isPlatformDomain(hostname)) {

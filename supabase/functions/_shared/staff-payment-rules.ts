@@ -4,6 +4,11 @@
 /** "Paid in person": how the money came in. Same words the portal's Add payment uses. */
 export const PAID_IN_PERSON_METHODS = ['Cash', 'Card', 'Bank Transfer'];
 
+/** What a payment link that was closed unpaid carries in `payments.refund_reason`. The '[VOIDED]'
+ *  start is what tells it apart from a refund: `notify_refund_processed` skips it (no "Refund
+ *  processed" notice for money that never arrived) and the Payments page reads "Voided". */
+export const VOIDED_LINK_NOTE = '[VOIDED] The payment link was closed before it was paid';
+
 /** What the rental still owes, in cents, from its charges' remaining amounts (dollars, as stored). */
 export function centsOwed(remaining: Array<number | string | null | undefined>): number {
   const cents = remaining.reduce<number>((sum, value) => sum + Math.round(Number(value ?? 0) * 100), 0);

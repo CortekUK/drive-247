@@ -53,6 +53,7 @@ import { PaidBar } from '@nw/portal-v2/paid-bar';
 
 
 import { BookingStepsCard } from './booking-steps-card';
+import { RentalPlanCard, useUpcomingPayments } from './plan-card';
 import { SecondaryDriverCard } from './secondary-driver-card';
 import { receivedCents, toCents } from '@/lib/customer-rules';
 import { useQuery } from '@tanstack/react-query';
@@ -395,6 +396,10 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
         <DocumentsPanel rental={rental} />
       )}
 
+      {/* feat-033, the one-rental model: "keep it longer, or return it?", and the
+          payments of a rental paid in parts. Shows nothing for any other rental. */}
+      {rental.lifecycle !== 'cancelled' ? <RentalPlanCard rental={rental} /> : null}
+
       {/*
         Two columns that end level: the car and when & where on the left, the
         price on the right with "Book another car" under it. The payment, with
@@ -650,14 +655,20 @@ function PaymentCard({ rental }: { rental: CustomerRentalDetail }) {
   const { payments, isLoading } = useCustomerPayments();
   const { data: after = [] } = useAfterRentalCharges(rental.id);
   const { data: charged } = useRentalChargedCents(rental.id);
+  // feat-033: the payments of a split rental that are not on the bill yet.
+  const toCome = useUpcomingPayments(rental.id);
   const chargedCents = charged?.total ?? 0;
   if (isLoading || rental.lifecycle === 'cancelled') return null;
 
-  // The whole bill: the booking plus anything charged after it (QA R16.3/R16.5).
+  // The whole bill: the booking plus anything charged after it (QA R16.3/R16.5),
+  // plus what a rental paid in parts still has to come, so its bar never reads
+  // "paid in full" after the first payment.
   const total =
-    chargedCents > 0
-      ? chargedCents / 100
-      : Math.round((rental.breakdown.total + after.reduce((s, c) => s + c.amount, 0)) * 100) / 100;
+    Math.round(
+      ((chargedCents > 0
+        ? chargedCents / 100
+        : rental.breakdown.total + after.reduce((s, c) => s + c.amount, 0)) + toCome) * 100,
+    ) / 100;
   // feat-024 04.6: "paid" only from payments recorded against this rental
   // (received money, refunds taken off), never inferred as total minus owed:
   // a Completed rental with no payment is not payable, so owed read 0 and the

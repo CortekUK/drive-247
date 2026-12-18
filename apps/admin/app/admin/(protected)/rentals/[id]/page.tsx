@@ -54,6 +54,7 @@ import { EditCompanyDialog } from '@/components/admin/edit-company-dialog';
 import { StripeTestAccount } from '@/components/tenants/stripe-test-account';
 import { ForceLogoutDialog } from '@/components/admin/force-logout-dialog';
 import { bookingUrlFor, portalUrlFor } from '@/lib/sales-credentials';
+import { V2LinksCard } from '@/components/admin/v2-links-card';
 import { useAdminSupport } from '@/lib/use-support-messaging';
 import {
   ArrowLeft,
@@ -1775,6 +1776,9 @@ export default function TenantDetailsPage() {
         {/* Left: the company, its billing, its integrations, its consent log,
             each a compact full-width strip. */}
         <div className="flex min-h-0 min-w-0 flex-col gap-4 lg:-m-1.5 lg:overflow-y-auto lg:p-1.5">
+          {/* The company's v2 addresses (v2-<slug>…), to open or to send. */}
+          <V2LinksCard slug={tenant.slug} portalExperience={tenant.portal_experience} />
+
           {/* The company's facts, in one row. Its name is the page title, so
               only what the title doesn't say. Edit is in the header. */}
           <Card className="shrink-0">

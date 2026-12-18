@@ -8,6 +8,8 @@
  * Actions: context, start, resend, cancel, status, photos, run-premium, usage.
  */
 
+import { fromV2Link } from "../_shared/v2-link.ts";
+import { requestSite } from "../_shared/lean-tenants.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { resolveTenantId } from "../_shared/resolve-tenant.ts";
@@ -48,7 +50,9 @@ async function callerFor(sb: Sb, req: Request, body: any): Promise<Caller | Resp
   const t = await resolveTenantId(sb, req, appUser, body?.tenantSlug ?? null);
   if (!t.tenantId) return fail(t.errorStatus || 403, "no_tenant", t.errorMessage ?? undefined);
   const { data: tenant } = await sb.from("tenants").select("slug, company_name, portal_experience").eq("id", t.tenantId).single();
-  if (!tenant || !isVerificationEnabled(tenant.slug, tenant.portal_experience)) return fail(403, "not_enabled", "Verification is not switched on for this company");
+  // A v1 company working from its own v2 link (v2-<slug>.portal…) has it for that visit.
+  const viaV2Link = !!tenant && fromV2Link(requestSite(req), tenant.slug);
+  if (!tenant || !(viaV2Link || isVerificationEnabled(tenant.slug, tenant.portal_experience))) return fail(403, "not_enabled", "Verification is not switched on for this company");
   let canEditCustomers = appUser.role !== "viewer";
   if (appUser.role === "manager") {
     const { data: grant } = await sb.from("manager_permissions").select("access_level")

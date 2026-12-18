@@ -61,8 +61,9 @@ export interface StripeSetup {
   elements?: Pick<StripeElementsOptionsMode, "setupFutureUsage" | "paymentMethodOptions" | "excludedPaymentMethodTypes">;
 }
 
-export const fetchCardSetup = (tenantSlug: string) =>
-  invoke<CardSetup>("simple-booking", { action: "card-setup", tenant_slug: tenantSlug });
+/** `split`: the booking is paid in parts (feat-033), so Klarna, which only pays in full, is left off the form. */
+export const fetchCardSetup = (tenantSlug: string, split = false) =>
+  invoke<CardSetup>("simple-booking", { action: "card-setup", tenant_slug: tenantSlug, ...(split ? { split: true } : {}) });
 
 export const sendBookingCode = (token: string) =>
   invoke<{ email: string; tooSoon?: boolean }>("simple-booking", { action: "send-code", token });

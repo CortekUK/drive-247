@@ -168,7 +168,7 @@ export async function authenticateAgreementsV2(
     .eq('auth_user_id', userId)
     .maybeSingle();
   if (appUserError) return deny(500, 'Your account could not be checked. Try again.');
-  if (!appUser && opts.customer && !opts.write) return authenticateCustomer(userId, client);
+  if (!appUser && opts.customer && !opts.write) return authenticateCustomer(userId, client, headers);
   if (!appUser || appUser.is_active === false) return deny(403, 'Your account does not have access to agreements.');
 
   const isSuperAdmin = appUser.is_super_admin === true;
@@ -201,7 +201,8 @@ export async function authenticateAgreementsV2(
   if (tenantError) return deny(500, 'Your company could not be loaded. Try again.');
   if (!tenant?.id) return deny(403, 'Your account is not linked to a company.');
 
-  const onV2 = await readTenantOnV2ById(client, tenant.id);
+  // A v1 company working from its own v2 link (v2-<slug>…) is on v2 for this request.
+  const onV2 = await readTenantOnV2ById(client, tenant.id, headers);
   if (!isV2('agreements', tenant.slug, onV2)) return deny(403, 'Agreements are not available for this company yet.');
 
   const boldsignMode = resolveBoldSignMode(tenant.boldsign_mode, tenant.slug, onV2);
@@ -221,7 +222,7 @@ export async function authenticateAgreementsV2(
  * `customer_users` row supplies both the tenant and the customer; the tenant
  * must be on v2 for agreements, as for staff.
  */
-async function authenticateCustomer(userId: string, client: DbClient): Promise<AuthResultV2> {
+async function authenticateCustomer(userId: string, client: DbClient, headers: Headers): Promise<AuthResultV2> {
   const { data: link, error: linkError } = await client
     .from('customer_users')
     .select('customer_id, tenant_id')
@@ -238,7 +239,8 @@ async function authenticateCustomer(userId: string, client: DbClient): Promise<A
   if (tenantError) return deny(500, 'Your company could not be loaded. Try again.');
   if (!tenant?.id) return deny(403, 'Your account does not have access to agreements.');
 
-  const onV2 = await readTenantOnV2ById(client, tenant.id);
+  // A v1 company working from its own v2 link (v2-<slug>…) is on v2 for this request.
+  const onV2 = await readTenantOnV2ById(client, tenant.id, headers);
   if (!isV2('agreements', tenant.slug, onV2)) return deny(403, 'Agreements are not available for this company yet.');
 
   return {

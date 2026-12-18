@@ -42,6 +42,18 @@ export async function POST(req: Request) {
     .maybeSingle();
   if (!vehicle) return json({ error: "unknown vehicle" }, 404);
 
+  // feat-033 Split payments: a visitor pays in the parts the company has set, or
+  // everything at once. The number of days is the company's, never the page's,
+  // and only staff choose another way than the card on the screen.
+  const { data: setting } = await (db as unknown as { from: (t: string) => any }) // eslint-disable-line @typescript-eslint/no-explicit-any
+    .from("tenant_payment_settings")
+    .select("split_payments_enabled, split_every_days")
+    .eq("tenant_id", tenant.id)
+    .maybeSingle();
+  const companyEvery: number | null = setting?.split_payments_enabled ? Number(setting.split_every_days) : null;
+  params.split = params.split?.everyDays != null && companyEvery ? { everyDays: companyEvery } : null;
+  delete (params as { payWay?: unknown }).payWay;
+
   // The two generated type files differ slightly; the client is the same.
   const result = await createBooking(db as never, params);
   return json(result);

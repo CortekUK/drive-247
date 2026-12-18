@@ -35,6 +35,8 @@ import {
 import { CUSTOMER_ACCOUNT_COLUMNS, getCustomerIdForAccount } from '../_shared/customer-account.ts';
 import { klarnaPaidRentals, klarnaSwitchedOn, paymentRules } from '../_shared/klarna.ts';
 import { getBonzahSellability } from '../_shared/bonzah-client.ts';
+import { requestSite } from '../_shared/lean-tenants.ts';
+import { fromV2Link } from '../_shared/v2-link.ts';
 import { getTenantNotificationRecipient, sendResendEmail } from '../_shared/resend-service.ts';
 import { bookingVerificationState, startFromBooking } from '../_shared/verification/booking.ts';
 import { addExtras, buyCover, coverPrices, extrasOwed, payExtras, removeExtras, settleCover, settleExtras, type Outcome } from './addons.ts';
@@ -69,15 +71,29 @@ const onV2Site = (tenant: Row): boolean =>
   tenant.slug === 'northwind'
   || (tenant.portal_experience === 'v2' && !(tenant.booking_v2_enabled && tenant.custom_site_eligible));
 
-/** The company, when the simple booking is on for it. */
-async function tenantBy(sb: Sb, column: 'id' | 'slug', value: string): Promise<Row | null> {
+/**
+ * The company, when the simple booking is on for it.
+ *
+ * A company still on v1 has it too in two cases (Ghulam, 18 Dec 2026): the
+ * request comes from its own v2 link (`v2-<slug>…`), or it is about a rental
+ * that was made the v2 way (it has a payment plan, feat-033). The row handed
+ * back then reads as v2, so everything further down treats this request as v2.
+ */
+async function tenantBy(sb: Sb, column: 'id' | 'slug', value: string, req: Request, rentalId?: string | null): Promise<Row | null> {
   const { data, error } = await sb.from('tenants').select('*').eq(column, value).maybeSingle();
   if (error) throw error;
-  return data && onV2Site(data) ? data : null;
+  if (!data) return null;
+  if (onV2Site(data)) return data;
+  if (fromV2Link(requestSite(req), data.slug)) return { ...data, portal_experience: 'v2' };
+  if (rentalId) {
+    const { data: plan } = await sb.from('rental_payment_plans').select('rental_id').eq('rental_id', rentalId).eq('tenant_id', data.id).maybeSingle();
+    if (plan) return { ...data, portal_experience: 'v2' };
+  }
+  return null;
 }
 
 /** The booking a documents token opens, with its customer. Null when the link is dead. */
-async function bookingByToken(sb: Sb, token: string) {
+async function bookingByToken(sb: Sb, token: string, req: Request) {
   if (!token) return null;
   const { data: link } = await sb.from('booking_document_links').select('rental_id, expires_at').eq('token', token).maybeSingle();
   if (!link || new Date(link.expires_at).getTime() <= Date.now()) return null;
@@ -87,7 +103,7 @@ async function bookingByToken(sb: Sb, token: string) {
     .eq('id', link.rental_id)
     .maybeSingle();
   if (!rental?.customer_id || DEAD.has(String(rental.status).toLowerCase())) return null;
-  const tenant = await tenantBy(sb, 'id', rental.tenant_id);
+  const tenant = await tenantBy(sb, 'id', rental.tenant_id, req, rental.id);
   return tenant ? { rental: rental as Row, customer: (rental as Row).customer as Row, tenant } : null;
 }
 
@@ -100,8 +116,9 @@ function codeOrigin(slug: string, req: Request): string {
   try {
     const url = new URL(req.headers.get('origin') ?? '');
     const host = url.hostname.toLowerCase();
-    if (new RegExp(`^${slug}\\.((?:staging|ray\\d{1,2})\\.)?drive-247\\.com$`).test(host) && url.protocol === 'https:') return url.origin;
-    if (host === 'localhost' || host === `${slug}.localhost`) return url.origin;
+    // The company's own address, or its v2 link (v2-<slug>…).
+    if (new RegExp(`^(?:v2-)?${slug}\\.((?:staging|ray\\d{1,2})\\.)?drive-247\\.com$`).test(host) && url.protocol === 'https:') return url.origin;
+    if (host === 'localhost' || host === `${slug}.localhost` || host === `v2-${slug}.localhost`) return url.origin;
   } catch {
     // no usable origin
   }
@@ -154,7 +171,7 @@ const codeReply = (outcome: 'sent' | 'too_soon' | 'failed', email: string) =>
     : reply({ ok: true, email, tooSoon: outcome === 'too_soon' });
 
 async function changeEmail(sb: Sb, token: string, nextEmail: string, req: Request): Promise<Response> {
-  const booking = await bookingByToken(sb, token);
+  const booking = await bookingByToken(sb, token, req);
   if (!booking) return NOT_FOUND();
   const { rental, customer, tenant } = booking;
   const current = text(customer.email).toLowerCase();
@@ -205,7 +222,7 @@ async function ownRental(sb: Sb, req: Request, body: Row) {
   const token = /^Bearer\s+(.+)$/i.exec(req.headers.get('authorization') ?? '')?.[1]?.trim();
   const { data: userData } = token ? await sb.auth.getUser(token) : { data: { user: null } };
   if (!userData.user) return { fail: refuse(401, 'signed_out', 'Sign in to continue.') };
-  const tenant = await tenantBy(sb, 'id', tenantId);
+  const tenant = await tenantBy(sb, 'id', tenantId, req, rentalId);
   if (!tenant) return { fail: NOT_FOUND() };
   const { data: link } = await sb.from('customer_users').select('customer_id').eq('auth_user_id', userData.user.id).eq('tenant_id', tenantId).maybeSingle();
   if (!link?.customer_id) return { fail: NOT_FOUND() };
@@ -230,7 +247,7 @@ async function staffRental(sb: Sb, req: Request, body: Row) {
   if (!userData.user) return { fail: refuse(401, 'signed_out', 'Sign in to continue.') };
   const { data: person } = await sb.from('app_users').select('tenant_id, is_active, is_super_admin').eq('auth_user_id', userData.user.id).maybeSingle();
   if (!person || person.is_active === false || (person.is_super_admin !== true && person.tenant_id !== tenantId)) return { fail: NOT_FOUND() };
-  const tenant = await tenantBy(sb, 'id', tenantId);
+  const tenant = await tenantBy(sb, 'id', tenantId, req, rentalId);
   if (!tenant) return { fail: NOT_FOUND() };
   const { data: rental } = await sb
     .from('rentals')
@@ -451,7 +468,7 @@ Deno.serve(async (req: Request) => {
   try {
     switch (body?.action) {
       case 'card-setup': {
-        const tenant = await tenantBy(sb, 'slug', text(body.tenant_slug));
+        const tenant = await tenantBy(sb, 'slug', text(body.tenant_slug), req);
         if (!tenant) return NOT_FOUND();
         if (tenant.payment_provider === 'square') {
           // Both ids are public by design; the function that reads them never
@@ -480,29 +497,31 @@ Deno.serve(async (req: Request) => {
         const mode = tenant.stripe_mode === 'live' ? 'live' : 'test';
         const publishableKey = getPublishableKeyForAccount(account, mode);
         if (!publishableKey) return refuse(503, 'not_set_up', 'This company cannot take card payments online yet. Please contact them to book.');
-        const rules = paymentRules(klarnaSwitchedOn(tenant));
+        // feat-033: a booking paid in parts is never offered Klarna, which pays a whole bill at once.
+        const withKlarna = klarnaSwitchedOn(tenant) && body.split !== true;
+        const rules = paymentRules(withKlarna);
         return reply({
           ok: true,
           provider,
           publishableKey,
           connectAccountId: getConnectAccountId(tenant as Parameters<typeof getConnectAccountId>[0]) ?? null,
           currency: String(tenant.currency_code ?? 'USD').toLowerCase(),
-          // A booking here is always paid in full, so the company's switch is the
-          // whole answer. The form must be drawn with exactly these rules.
-          klarna: klarnaSwitchedOn(tenant),
+          // Paid in full: the company's switch is the whole answer. The form must
+          // be drawn with exactly these rules.
+          klarna: withKlarna,
           methodRules: rules.id,
           elements: rules.elements,
         });
       }
       case 'send-code': {
         if (text(body.token)) {
-          const booking = await bookingByToken(sb, text(body.token));
+          const booking = await bookingByToken(sb, text(body.token), req);
           if (!booking) return NOT_FOUND();
           const email = text(booking.customer.email).toLowerCase();
           return codeReply(await sendCode(sb, booking.tenant, email, req), email);
         }
         const email = text(body.email).toLowerCase();
-        const tenant = await tenantBy(sb, 'slug', text(body.tenant_slug));
+        const tenant = await tenantBy(sb, 'slug', text(body.tenant_slug), req);
         if (!tenant || !EMAIL_RE.test(email)) return refuse(400, 'bad_request', 'Enter your email address.');
         const { data: known } = await sb.from('customers').select('id').eq('tenant_id', tenant.id).eq('is_blocked', false).ilike('email', likeExact(email)).limit(1);
         // Same words whatever happened: the page must not say who has bookings here.

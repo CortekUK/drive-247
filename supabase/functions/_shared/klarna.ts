@@ -53,6 +53,13 @@ export async function klarnaOffered(
     .from('tenants').select('slug, payment_provider, klarna_enabled').eq('id', p.tenantId).maybeSingle();
   if (!klarnaSwitchedOn(tenant)) return false;
 
+  // Split payments (feat-033): a rental paid in parts has payments still to
+  // come, and they need a card. Klarna is for paying everything now.
+  // A failed read here is "not split": it must never switch Klarna off for everyone.
+  const { data: waiting } = await supabase
+    .from('rental_split_payments').select('id').eq('rental_id', p.rentalId).eq('status', 'scheduled').limit(1);
+  if ((waiting ?? []).length > 0) return false;
+
   const [rental, charges] = await Promise.all([
     supabase.from('rentals').select('auto_extend_enabled').eq('id', p.rentalId).eq('tenant_id', p.tenantId).maybeSingle(),
     supabase.from('ledger_entries').select('remaining_amount').eq('rental_id', p.rentalId).eq('type', 'Charge').gt('remaining_amount', 0),

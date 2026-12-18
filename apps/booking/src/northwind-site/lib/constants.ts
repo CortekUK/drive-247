@@ -1,3 +1,5 @@
+// Relative on purpose: this folder is also built by the portal, where "@/" is the portal's own src.
+import { readSiteLabel } from "../../../../../supabase/functions/_shared/v2-link";
 /**
  * Production tenant sites are served from HYPHENATED `drive-247.com`
  * (`{tenant}.drive-247.com`). The unhyphenated spelling used to live here, so
@@ -58,6 +60,11 @@ export function isPlatformHost(host: string): boolean {
  * the server header and the client-side resolution can never disagree.
  */
 export function extractTenantSlugFromHost(host: string): string | null {
+  // v2-ghulam.… is ghulam's own site, on its v2 link (lib/v2-link.ts).
+  return readSiteLabel(tenantLabelFromHost(host)).slug;
+}
+
+function tenantLabelFromHost(host: string): string | null {
   const hostname = host.split(":")[0].toLowerCase();
   if (!hostname) return null;
 
