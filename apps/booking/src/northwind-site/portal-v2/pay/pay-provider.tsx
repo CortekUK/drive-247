@@ -115,12 +115,15 @@ export function PayProvider({ children }: { children: React.ReactNode }) {
     if (toastedFor.current === watched.rentalId) return;
     if (phase === 'settled') {
       toastedFor.current = watched.rentalId;
+      // A rental paid in parts shows its plan beside the balance: read both again.
+      void queryClient.invalidateQueries({ queryKey: ['nw-rental-plan', watched.rentalId] });
+      void queryClient.invalidateQueries({ queryKey: ['nw-rental-charged-cents', watched.rentalId] });
       toast.success('Payment settled', { description: 'Your balance has been updated.' });
     } else if (phase === 'slow') {
       toastedFor.current = watched.rentalId;
       toast.info('Payment received', { description: 'Your balance has not caught up yet. It usually does within a few minutes.' });
     }
-  }, [phase, watched]);
+  }, [phase, queryClient, watched]);
 
   const pay = useCallback(
     (rentalId: string) => {

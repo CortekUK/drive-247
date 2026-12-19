@@ -141,7 +141,7 @@ export function SettlementNotice({
           className="mt-px size-4 shrink-0 text-pv-success"
         />
         <p className="text-[13px] leading-relaxed text-pv-fg">
-          Your balance has been updated — this booking is now settled.
+          Your balance has been updated.
         </p>
       </div>
     );
