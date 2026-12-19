@@ -94,8 +94,11 @@ import {
   type DamageSeverity,
 } from "@/hooks/use-damage-detection";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
+import { resolveAgreementTimeZone } from "@/lib/agreement-datetime";
+import { tenantClock } from "./rental-dates-dialog";
 import type { StageProps } from "./stages";
 import {
+  fmtDate,
   fmtDateTime,
   inputCls,
   insetCls,
@@ -498,10 +501,8 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
      Closing used to say the same thing whatever the money and the dates were.
      Money still owed is now named, with the way to take it; and a return
      before the booked date says what that does and does not change. */
-  const todayIso = (() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  })();
+  // The company's own day: the person pressing the button may be in another timezone.
+  const todayIso = tenantClock(resolveAgreementTimeZone(rental as never, tenant as never)).slice(0, 10);
   const bookedEnd = rental.end_date ? String(rental.end_date).slice(0, 10) : null;
   const daysEarly =
     bookedEnd && bookedEnd > todayIso
@@ -994,7 +995,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
           {confirming === "receiving" && daysEarly > 0 && (
             <div role="note" className="rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
               <p className="font-medium">
-                Back {daysEarly} {daysEarly === 1 ? "day" : "days"} early: it was booked until {bookedEnd}.
+                Back {daysEarly} {daysEarly === 1 ? "day" : "days"} early: it was booked until {fmtDate(bookedEnd)}.
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 The rental closes today and the car is free from now. The price is not changed and nothing is refunded
@@ -1005,7 +1006,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
           {confirming === "giving" && daysBeforePickup > 0 && (
             <div role="note" className="rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
               <p className="font-medium">
-                {daysBeforePickup} {daysBeforePickup === 1 ? "day" : "days"} early: pickup is booked for {bookedStart}.
+                {daysBeforePickup} {daysBeforePickup === 1 ? "day" : "days"} early: pickup is booked for {fmtDate(bookedStart)}.
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 You can still hand it over. The dates and the price are not changed, so the extra time is not charged.
