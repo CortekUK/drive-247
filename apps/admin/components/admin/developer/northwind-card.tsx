@@ -11,8 +11,11 @@
  * it up the next time it opens, for ten minutes.
  */
 
-import { useState } from 'react';
-import { ExternalLink, Loader2, Play, Sparkles, Wand2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ArrowRight, ExternalLink, Loader2, Play, Sparkles, Wand2 } from 'lucide-react';
+
+import { supabase } from '@/lib/supabase';
 
 import { toast } from '@/components/ui/sonner';
 import { Button } from '@/components/ui/button';
@@ -24,6 +27,17 @@ type Busy = 'first_run' | 'quick_tour' | 'demo' | null;
 export function NorthwindCard() {
   const [busy, setBusy] = useState<Busy>(null);
   const urls = devUrls();
+  // Northwind's own company page. It is not on the Rental Companies list (it
+  // is not a customer), so this is the way in.
+  const [companyId, setCompanyId] = useState<string | null>(null);
+  useEffect(() => {
+    void supabase
+      .from('tenants')
+      .select('id')
+      .eq('slug', 'northwind')
+      .maybeSingle()
+      .then(({ data }) => setCompanyId((data as { id: string } | null)?.id ?? null));
+  }, []);
 
   const queue = async (portalAction: 'first_run' | 'quick_tour', label: Busy): Promise<boolean> => {
     setBusy(label);
@@ -77,6 +91,14 @@ export function NorthwindCard() {
           <a href={urls.portal} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
             Open Northwind <ExternalLink className="size-3.5" />
           </a>
+          {companyId && (
+            <>
+              {' · '}
+              <Link href={`/admin/rentals/${companyId}`} className="inline-flex items-center gap-1 text-primary hover:underline">
+                Company page <ArrowRight className="size-3.5" />
+              </Link>
+            </>
+          )}
         </CardDescription>
       </CardHeader>
       <CardContent className="divide-y">
