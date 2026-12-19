@@ -209,6 +209,8 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
   /* The confirm stays up until the rental itself has changed. It used to close at once, and
      leaving the page then saved the keys but left the rental open and the car Rented. */
   const [saving, setSaving] = useState(false);
+  /* Closed from this page: the rental read earlier still says Active for a moment. */
+  const [closedHere, setClosedHere] = useState(false);
   /* The deposit and the email follow after that, so leaving is warned about until they are done too. */
   const working = saving || markKeyHanded.isPending;
   useEffect(() => {
@@ -287,7 +289,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
   const wentOut = !!givingHandover?.handed_at;
   const cameBack = !!receivingHandover?.handed_at;
   /* The keys are recorded as back but the rental never closed: offer to finish it. */
-  const halfClosed = cameBack && !saving && !markKeyHanded.isPending && String(rental.status ?? "").toLowerCase() === "active";
+  const halfClosed = cameBack && !closedHere && !saving && !markKeyHanded.isPending && String(rental.status ?? "").toLowerCase() === "active";
 
   /**
    * The mileage reckoning, which only exists once BOTH readings are in.
@@ -460,7 +462,10 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
     let finished = false;
     const work = (confirming === "giving"
       ? confirmCollection()
-      : markKeyHanded.mutateAsync(confirming).then(() => void refetch())
+      : markKeyHanded.mutateAsync(confirming).then(() => {
+          setClosedHere(true);
+          void refetch();
+        })
     )
       .catch(() => {
         // The hook has already said what went wrong.
@@ -644,7 +649,10 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
         doubtful={(reading) => unlikelyMiles(givingHandover?.mileage, reading, rental.start_date, new Date().toISOString())}
         onMileage={(m) => updateMileage.mutate({ type: "receiving", mileage: m })}
         onNotes={(notes) => updateNotes.mutate({ type: "receiving", notes })}
-        onUndo={() => unmarkKeyHanded.mutate("receiving")}
+        onUndo={() => {
+          setClosedHere(false);
+          unmarkKeyHanded.mutate("receiving");
+        }}
         uploading={isUploading}
         undoing={unmarkKeyHanded.isPending}
       />
