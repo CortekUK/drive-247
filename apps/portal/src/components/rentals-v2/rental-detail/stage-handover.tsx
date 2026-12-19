@@ -440,6 +440,15 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
       : 0;
   const owedOnReturn = owedCents ?? 0;
 
+  /* Giving the car out early, or to someone whose ID is not verified, is allowed:
+     the operator is told, never stopped (Ghulam, 19 Dec 2026). */
+  const bookedStart = rental.start_date ? String(rental.start_date).slice(0, 10) : null;
+  const daysBeforePickup =
+    bookedStart && bookedStart > todayIso
+      ? Math.round((Date.parse(bookedStart + "T00:00:00Z") - Date.parse(todayIso + "T00:00:00Z")) / 86_400_000)
+      : 0;
+  const idVerified = ["verified", "manually_verified"].includes(String(detail.customer?.identity_verification_status ?? ""));
+
   /* Only promise a hold that will really be tried (feat-034). */
   const holdCents = expectedHoldCents(settings, rental as any);
 
@@ -901,6 +910,24 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
               <p className="mt-1 text-xs text-muted-foreground">
                 The rental closes today and the car is free from now. The price is not changed and nothing is refunded
                 automatically: refund a payment on Payments if you choose to.
+              </p>
+            </div>
+          )}
+          {confirming === "giving" && daysBeforePickup > 0 && (
+            <div role="note" className="rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+              <p className="font-medium">
+                {daysBeforePickup} {daysBeforePickup === 1 ? "day" : "days"} early: pickup is booked for {bookedStart}.
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                You can still hand it over. The dates and the price are not changed, so the extra time is not charged.
+              </p>
+            </div>
+          )}
+          {confirming === "giving" && !!detail.customer && !idVerified && (
+            <div role="note" className="rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+              <p className="font-medium">{detail.customerName ?? "This customer"}'s ID is not verified.</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                You can still hand it over. Check their licence yourself first.
               </p>
             </div>
           )}
