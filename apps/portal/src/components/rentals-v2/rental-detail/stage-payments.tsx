@@ -159,6 +159,10 @@ export function StagePayments({ detail, refetch }: StageProps) {
     // The payment plan and the booking card beside this page read their own rows.
     void queryClient.invalidateQueries({ queryKey: ["split-plan", rentalId] });
     void queryClient.invalidateQueries({ queryKey: ["rail-booking-total-v2", rentalId] });
+    // Finances own figures: left stale, the page said "Finances counts $0.00 owed" right after late days were added.
+    void queryClient.invalidateQueries({ queryKey: ["rental-totals"] });
+    void queryClient.invalidateQueries({ queryKey: ["rental-charges"] });
+    void queryClient.invalidateQueries({ queryKey: ["rental-payments"] });
   };
 
   /* A link is out with the customer: they pay on Stripe's page, and the money arrives
