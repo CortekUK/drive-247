@@ -16,7 +16,7 @@
 
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { formatDate } from '@nw/components/portal/format';
@@ -113,6 +113,7 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
   const { tenant } = useTenant();
   const query = useRentalPlan(rental.id);
   const { refetch: refetchMoney } = useCustomerPayments();
+  const queryClient = useQueryClient();
   const { payableFor, pay } = usePay();
   const params = useSearchParams();
   const fromEmail = params?.get('end');
@@ -152,7 +153,8 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
       const answer = await ask(body);
       if (!answer.ok) return void toast.error(answer.error);
       toast.success(done);
-      await query.refetch();
+      // The bill moves with the plan: read one without the other and the total adds up wrong.
+      await Promise.all([query.refetch(), queryClient.invalidateQueries({ queryKey: ['nw-rental-charged-cents', rental.id] })]);
       after?.();
     } finally {
       setBusy(null);
