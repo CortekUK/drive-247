@@ -2,6 +2,7 @@
 
 import { useTenant } from '@/contexts/TenantContext';
 import { useDashboardKPIs } from '@/hooks/use-dashboard-kpis';
+import { useCollectedThisMonth } from '@/hooks/use-dashboard-revenue-series';
 import { useTodayOperations } from '@/hooks/use-today-operations';
 import { useDepositHoldAlerts } from '@/hooks/use-deposit-hold-alerts';
 import { useFinishedRentals } from '@/hooks/use-finished-rentals';
@@ -74,6 +75,7 @@ export function useBusinessBrief({
   const pendingQ = useOpenBookingRequests();
   const finished = useFinishedRentals({ enabled: canSeeRentals });
   const week = useFleetWeek();
+  const collected = useCollectedThisMonth({ enabled: canSeePayments });
 
   const isLoading = kpisQ.isLoading || ops.isLoading || week.isLoading;
   const kpis = kpisQ.data;
@@ -163,8 +165,8 @@ export function useBusinessBrief({
       `${plural(idleAllWeek.length, 'car has', 'cars have')} nothing booked all week, so there\u2019s room to take more bookings.`
     );
   }
-  if (canSeePayments && kpis) {
-    points.push(`We\u2019ve brought in ${money(kpis.monthlyRevenue.amount)} so far this month.`);
+  if (canSeePayments && collected.data !== undefined) {
+    points.push(`We\u2019ve brought in ${money(collected.data)} so far this month.`);
   }
 
   const suggestions = [

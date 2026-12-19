@@ -554,8 +554,8 @@ const V2_SECTIONS_CLASS = 'space-y-8';
 function V2PageDescription() {
   return (
     <>
-      Your portal name, brand colour and logos. Your customers&apos; booking site keeps its own
-      colours in{' '}
+      Your portal name, brand color and logos. Your customers&apos; booking site keeps its own
+      colors in{' '}
       {/* Label is just "Website". The arrow-path form ("Website → Site
           settings") wrapped onto a second line at this column width and read as
           breadcrumbs rather than a link. The href still lands on Site settings,
@@ -767,8 +767,8 @@ function AppearanceFormV2({
     }
     if (!isHexColor6(form.light_primary_color)) {
       toast({
-        title: 'Finish the brand colour first',
-        description: `Enter a 6-character colour code such as ${V2_DEFAULT_BRAND_COLOR}, or pick a colour.`,
+        title: 'Finish the brand color first',
+        description: `Enter a 6-character color code such as ${V2_DEFAULT_BRAND_COLOR}, or pick a color.`,
         variant: 'destructive',
       });
       return false;
@@ -912,8 +912,8 @@ function AppearanceFormV2({
 
             <SettingsSection
               anchor="brand-colour"
-              title="Brand colour"
-              description="Pick a colour and your portal updates around you straight away. Nothing is saved until you press Save changes."
+              title="Brand color"
+              description="Pick a color and your portal updates around you straight away. Nothing is saved until you press Save changes."
             >
               <SettingsPanel>
                 <div className="space-y-3 py-4">
@@ -921,13 +921,13 @@ function AppearanceFormV2({
                   <BrandColorField value={form.light_primary_color} onChange={applyBrandColor} disabled={readOnly} />
                   {hexInvalid && (
                     <p role="alert" className="text-[13px] text-destructive">
-                      That isn&apos;t a full colour code yet. Use # and 6 characters, like {V2_DEFAULT_BRAND_COLOR}.
+                      That isn&apos;t a full color code yet. Use # and 6 characters, like {V2_DEFAULT_BRAND_COLOR}.
                     </p>
                   )}
                   {brandUnusable && (
                     <p role="status" className="text-[13px] text-muted-foreground">
-                      This colour is too close to black, white or grey to colour the portal, so the
-                      portal keeps the {V2_DEFAULT_BRAND_NAME.toLowerCase()} colour.
+                      This color is too close to black, white or gray to color the portal, so the
+                      portal keeps the {V2_DEFAULT_BRAND_NAME.toLowerCase()} color.
                     </p>
                   )}
                 </div>
