@@ -53,7 +53,8 @@ import { PaidBar } from '@nw/portal-v2/paid-bar';
 
 
 import { BookingStepsCard } from './booking-steps-card';
-import { RentalPlanCard, useUpcomingPayments } from './plan-card';
+import { RentalPlanCard, useExtraDays, useUpcomingPayments } from './plan-card';
+import { daysBetween } from '@nw/lib/split/split-rules';
 import { SecondaryDriverCard } from './secondary-driver-card';
 import { receivedCents, toCents } from '@/lib/customer-rules';
 import { useQuery } from '@tanstack/react-query';
@@ -83,7 +84,8 @@ function useAfterRentalCharges(rentalId: string) {
         .map((c) => ({
           id: c.id,
           // "Damage · Scratch on the rear bumper - see return photo 1" -> keep the operator's words
-          label: (c.reference && c.reference.trim()) || String(c.category ?? 'Charge'),
+          // Extra days are charged as two lines with the same words: say which one is the tax.
+          label: ((c.reference && c.reference.trim()) || String(c.category ?? 'Charge')) + (c.category === 'Extension Tax' && c.reference ? ' · tax' : ''),
           category: String(c.category ?? 'Charge'),
           amount: Math.round(Number(c.amount) * 100) / 100,
         }));
@@ -560,8 +562,19 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
 /** The price, itemised, with the total — the right column on a desktop, the dock's sheet on a phone. */
 function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetail; className?: string }) {
   const { formatCurrency } = useTenantBranding();
-  const { data: after = [] } = useAfterRentalCharges(rental.id);
+  const { data: charges = [] } = useAfterRentalCharges(rental.id);
+  // feat-033: extra days agreed but not charged yet. Once charged they are in the ledger charges above.
+  const { toCome, bookedUntil } = useExtraDays(rental.id);
+  const after = [...charges, ...toCome];
+  const extended = toCome.length > 0 || charges.some((c) => c.category.startsWith('Extension'));
   const afterTotal = Math.round(after.reduce((s, c) => s + c.amount, 0) * 100) / 100;
+  // The booking was priced for the days it was booked for, not for the days it has now.
+  const bookedDays = bookedUntil && rental.startDate ? Math.max(daysBetween(rental.startDate, bookedUntil), 1) : null;
+  const lines = bookedDays === null ? rental.breakdown.lines : rental.breakdown.lines.map((line) => {
+    if (line.key === 'vehicle') return { ...line, caption: `${bookedDays} day${bookedDays === 1 ? '' : 's'}` };
+    const extra = rental.extras.find((e) => e.perDay && line.key === `extra-${e.id}`);
+    return extra ? { ...line, amount: extra.unitPrice * extra.quantity * bookedDays } : line;
+  });
   // feat-024 (QA R13): with no itemised invoice, show what the
   // ledger has charged so far, so this card and the Payment bar agree.
   const { data: charged } = useRentalChargedCents(rental.id);
@@ -589,7 +602,7 @@ function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetai
   return (
     <DetailCard title="Price breakdown" className={className}>
       <div className="px-6 py-2">
-        {rental.breakdown.lines.map((line) => (
+        {lines.map((line) => (
           <div key={line.key} className="flex items-baseline justify-between gap-3 py-2">
             <span className="min-w-0 text-[13px] text-pv-muted-fg">
               {line.label}
@@ -614,7 +627,7 @@ function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetai
         </div>
         {afterTotal > 0 ? (
           <div className="mt-3 border-t border-pv-border pt-3">
-            <p className="text-[12px] font-medium uppercase tracking-wider text-pv-muted-fg">After the rental</p>
+            <p className="text-[12px] font-medium uppercase tracking-wider text-pv-muted-fg">{extended ? 'Added after booking' : 'After the rental'}</p>
             {after.map((c) => (
               <div key={c.id} className="flex items-baseline justify-between gap-3 py-1.5">
                 <span className="min-w-0 text-[13px] text-pv-muted-fg">{c.label}</span>
@@ -622,7 +635,7 @@ function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetai
               </div>
             ))}
             <div className="mt-2 flex items-baseline justify-between gap-3">
-              <span className="text-[14px] font-semibold text-pv-fg">Total with charges after the rental</span>
+              <span className="text-[14px] font-semibold text-pv-fg">{extended ? 'Total now' : 'Total with charges after the rental'}</span>
               <span className="text-[18px] font-bold tabular-nums text-pv-fg">
                 {formatCurrency(Math.round((rental.breakdown.total + afterTotal) * 100) / 100)}
               </span>
