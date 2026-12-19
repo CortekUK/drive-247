@@ -36,8 +36,8 @@ import { Card, CardHeader, CardTitle } from '@portal-v2-shared/card';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as unknown as { from: (table: string) => any };
 
-interface PlanRow { status: string; split_every_days: number | null; daily_rate: number | string; end_answer: 'keep' | 'return' | null; end_asked_week_at: string | null; end_asked_day_at: string | null }
-interface SplitRow { id: string; seq: number; kind: string; period_start: string; period_end: string; charge_on: string; total_amount: number | string; remaining_amount: number | string; state: SplitState }
+interface PlanRow { status: string; pay_way: string | null; split_every_days: number | null; daily_rate: number | string; end_answer: 'keep' | 'return' | null; end_asked_week_at: string | null; end_asked_day_at: string | null }
+interface SplitRow { id: string; seq: number; kind: string; period_start: string; period_end: string; charge_on: string; total_amount: number | string; remaining_amount: number | string; state: SplitState; link_sent_at: string | null }
 interface RequestRow { id: string; requested_end_date: string; status: string; note: string | null }
 
 const PLAN_KEY = 'nw-rental-plan';
@@ -47,8 +47,8 @@ function useRentalPlan(rentalId: string) {
     queryKey: [PLAN_KEY, rentalId],
     queryFn: async () => {
       const [plan, rows, requests] = await Promise.all([
-        db.from('rental_payment_plans').select('status, split_every_days, daily_rate, end_answer, end_asked_week_at, end_asked_day_at').eq('rental_id', rentalId).maybeSingle(),
-        db.from('rental_split_payments_view').select('id, seq, kind, period_start, period_end, charge_on, total_amount, remaining_amount, state').eq('rental_id', rentalId).order('seq'),
+        db.from('rental_payment_plans').select('status, pay_way, split_every_days, daily_rate, end_answer, end_asked_week_at, end_asked_day_at').eq('rental_id', rentalId).maybeSingle(),
+        db.from('rental_split_payments_view').select('id, seq, kind, period_start, period_end, charge_on, total_amount, remaining_amount, state, link_sent_at').eq('rental_id', rentalId).order('seq'),
         db.from('rental_extension_requests').select('id, requested_end_date, status, note').eq('rental_id', rentalId).order('created_at', { ascending: false }).limit(1),
       ]);
       if (plan.error) throw plan.error;
@@ -117,6 +117,8 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
   const { payableFor, pay } = usePay();
   const params = useSearchParams();
   const fromEmail = params?.get('end');
+  // Paid in person, or emailed a link because no card was found: never promise a card will be charged.
+  const cardUnsure = query.data?.plan?.pay_way === 'person' || (query.data?.rows ?? []).some((r) => r.link_sent_at && r.state === 'due');
   const [busy, setBusy] = useState<string | null>(null);
   const [picking, setPicking] = useState(fromEmail === 'keep');
   const [day, setDay] = useState('');
@@ -268,7 +270,7 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
                   </span>
                   <span className="font-medium tabular-nums text-pv-fg">{formatCurrency(amountToCents(row.total_amount) / 100)}</span>
                   <span className={cn('w-36 text-right text-[13px]', words.tone)}>
-                    {row.state === 'scheduled' ? `Taken ${formatDate(row.charge_on)}` : words.word}
+                    {row.state === 'scheduled' ? `${cardUnsure ? 'Due' : 'Taken'} ${formatDate(row.charge_on)}` : words.word}
                   </span>
                   {live && next?.id === row.id ? (
                     <button type="button" disabled={busy !== null} className={V2_BUTTON_OUTLINE_SM}
