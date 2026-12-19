@@ -255,3 +255,14 @@ On any company's v2 address. v1 must look exactly as before.
 - [ ] Checked
 60. The same message reaches the inbox of every super admin and manager on our team within a minute.
 - [ ] Checked
+
+## "Drive247 V2 is here" in the v1 portal, 19 December 2026
+
+Only the v1 company `test` sees it until Ghulam opens it to every company on v1 (`V2_INVITE_FOR` in `apps/portal/src/lib/v2-invite.ts`).
+
+61. Sign in to the test company's v1 portal: the strip is at the top of every page, stays when you scroll and has no close button. Nothing of the page hides under it, on a laptop and a phone.
+- [ ] Checked
+62. The dialog opens by itself after signing in. Close it and reload: it stays away. Sign out and in, or come back after 24 hours: it opens again. "View details" opens it at any time.
+- [ ] Checked
+63. Both links in the dialog open that company's own v2 portal and website, and Copy copies them. Any other v1 company, and the v2 portal, show neither the strip nor the dialog.
+- [ ] Checked
