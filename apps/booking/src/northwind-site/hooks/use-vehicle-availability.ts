@@ -18,6 +18,7 @@ import {
   type Interval,
   type TimedTrip,
 } from '@nw/lib/vehicles/availability-time';
+import { finishedRentalIds, proofFrom, type PastRental } from '@nw/lib/vehicles/finished-rentals';
 import { useStaffBooking } from '@nw/components/booking/staff-booking';
 import { isClockTime } from '@nw/components/booking/time-utils';
 
@@ -64,6 +65,18 @@ async function loadRenewingRentals(tenantId: string): Promise<Set<string>> {
   }).rpc('public_renewing_rentals', { p_tenant_id: tenantId });
   if (error) throw new Error(error.message || 'Failed to check availability');
   return new Set((data ?? []).map((row) => row.id));
+}
+
+/** Rentals closed lately: proof that a car which looks overdue has been out again since. */
+async function loadRecentlyClosed(tenantId: string, today: string): Promise<PastRental[]> {
+  const { data, error } = await supabase
+    .rpc('public_vehicle_rentals', { p_tenant_id: tenantId })
+    .select('id, vehicle_id, start_date, end_date, status')
+    .in('status', ['Closed', 'Completed'])
+    .not('vehicle_id', 'is', null)
+    .gte('start_date', proofFrom(today));
+  if (error) throw new Error(error.message || 'Failed to check availability');
+  return (data ?? []) as PastRental[];
 }
 
 function shiftDays(dateString: string, days: number): string {
@@ -165,8 +178,9 @@ export function useVehicleAvailability(
       if (!tenant?.id || !reqStart || !reqEnd) return EMPTY_SNAPSHOT;
 
       const unavailable = new Map<string, UnavailableReason>();
+      const today = todayDateString();
 
-      const [openRentals, blocks, renewing] = await Promise.all([
+      const [openRentals, blocks, renewing, closed] = await Promise.all([
         supabase
           .rpc('public_vehicle_rentals', { p_tenant_id: tenant.id })
           .select('id, vehicle_id, start_date, pickup_time, end_date, return_time, status')
@@ -180,6 +194,7 @@ export function useVehicleAvailability(
           .lte('start_date', reqEnd)
           .gte('end_date', reqStart),
         loadRenewingRentals(tenant.id),
+        loadRecentlyClosed(tenant.id, today),
       ]);
 
       if (openRentals.error) {
@@ -200,7 +215,7 @@ export function useVehicleAvailability(
       }
 
       // ── 1. open rentals ──
-      const today = todayDateString();
+      const finished = finishedRentalIds([...((openRentals.data ?? []) as PastRental[]), ...closed], renewing, today);
       // With times, the customer's trip as an instant range in the operator's
       // zone; without, null, and the whole-day rule below applies.
       const trip: Interval | null =
@@ -216,7 +231,7 @@ export function useVehicleAvailability(
         if (!had || (reason === 'rented' && had === 'buffer')) unavailable.set(vehicleId, reason);
       };
       for (const row of openRentals.data ?? []) {
-        if (!row.vehicle_id) continue;
+        if (!row.vehicle_id || finished.has(row.id)) continue;
         const rental = renewing.has(row.id) ? { ...row, end_date: null, return_time: null } : row;
         if (trip) {
           const held = rentalInterval(rental, timezone, today);
@@ -433,10 +448,10 @@ export function useVehicleBookedDates(
 
       const today = todayDateString();
 
-      const [rentals, blocks, renewing] = await Promise.all([
+      const [rentals, blocks, renewing, closed] = await Promise.all([
         supabase
           .rpc('public_vehicle_rentals', { p_tenant_id: tenant.id })
-          .select('id, start_date, pickup_time, end_date, return_time, status')
+          .select('id, vehicle_id, start_date, pickup_time, end_date, return_time, status')
           .eq('vehicle_id', id)
           .in('status', [...OPEN_RENTAL_STATUSES]),
         supabase
@@ -447,6 +462,7 @@ export function useVehicleBookedDates(
           .gte('end_date', today)
           .or(`vehicle_id.eq.${id},vehicle_id.is.null`),
         loadRenewingRentals(tenant.id),
+        loadRecentlyClosed(tenant.id, today),
       ]);
 
       if (rentals.error) {
@@ -468,8 +484,10 @@ export function useVehicleBookedDates(
 
       const horizon = shiftDays(today, OPEN_ENDED_HORIZON_DAYS);
       const ranges: OccupiedRange[] = [];
+      const finished = finishedRentalIds([...((rentals.data ?? []) as PastRental[]), ...closed], renewing, today);
 
       for (const row of rentals.data ?? []) {
+        if (finished.has(row.id)) continue;
         const rental = renewing.has(row.id) ? { ...row, end_date: null, return_time: null } : row;
         const isOut = !!rental.status && OUT_NOW_STATUSES.has(rental.status);
         // No end date at all, or an overdue Active rental whose date has

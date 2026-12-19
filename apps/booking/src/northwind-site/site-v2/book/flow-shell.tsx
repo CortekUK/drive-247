@@ -13,9 +13,14 @@ import { brandHslVars } from "@nw/portal-v2/brand";
  * Drive247 signup. The same tokens, font and brand colour as the site shell
  * (site-shell.tsx), without its header and footer, over the signup's wash.
  */
-export function BookingFlowShell({ fontClass, children }: { fontClass: string; children: React.ReactNode }) {
+export function BookingFlowShell({ fontClass, brandColor = null, children }: {
+  fontClass: string;
+  /** The server's `tenants.primary_color`, so the first HTML is already in the company's colour. */
+  brandColor?: string | null;
+  children: React.ReactNode;
+}) {
   const { tenant } = useTenant();
-  const brandVars = brandHslVars(tenant?.primary_color);
+  const brandVars = brandHslVars(tenant?.primary_color ?? brandColor);
   const { status: customerStatus } = useCustomer();
   useTrackVisits(customerStatus === "loading" ? null : customerStatus === "authenticated", false);
 

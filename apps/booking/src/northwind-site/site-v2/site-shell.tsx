@@ -57,6 +57,7 @@ export function SiteV2Shell({
   fontClass,
   tenantName,
   tenantLogoUrl = null,
+  brandColor = null,
   siteSettings,
   blogEnabled = false,
   nav = DEFAULT_SITE_NAV,
@@ -69,6 +70,8 @@ export function SiteV2Shell({
   tenantName: string | null;
   /** The server's `tenants.logo_url` — the logo's fallback, in the first HTML. */
   tenantLogoUrl?: string | null;
+  /** The server's `tenants.primary_color`: without it every site opened in our indigo for about two seconds. */
+  brandColor?: string | null;
   /** The server's `site-settings` sections — the logo, in the first HTML. */
   siteSettings?: PageSections | null;
   /** "Show blog on website". /blog 404s when off, so no link to it then. */
@@ -82,7 +85,7 @@ export function SiteV2Shell({
   children: React.ReactNode;
 }) {
   const { tenant } = useTenant();
-  const brandVars = brandHslVars(tenant?.primary_color);
+  const brandVars = brandHslVars(tenant?.primary_color ?? brandColor);
   const { status: customerStatus } = useCustomer();
   // Counts visits for the portal's Website dashboard; never while editing.
   useTrackVisits(customerStatus === 'loading' ? null : customerStatus === 'authenticated', editing);

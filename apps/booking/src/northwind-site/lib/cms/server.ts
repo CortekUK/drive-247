@@ -48,6 +48,8 @@ export interface CmsTenant {
    * query, because `generateMetadata` runs before the tree renders and a
    * separate round trip there delays the whole document.
    */
+  /** 'active' or 'suspended'. */
+  status: string | null;
   company_name: string | null;
   app_name: string | null;
   meta_title: string | null;
@@ -90,7 +92,7 @@ export const resolveTenant = cache(async (): Promise<CmsTenant | null> => {
     const { data, error } = await supabase
       .from("tenants")
       .select(
-        "id, currency_code, company_name, app_name, meta_title, meta_description, og_image_url, maintenance_banner_enabled, maintenance_banner_message, logo_url, favicon_url, primary_color, contact_email, contact_phone, phone, address",
+        "id, status, currency_code, company_name, app_name, meta_title, meta_description, og_image_url, maintenance_banner_enabled, maintenance_banner_message, logo_url, favicon_url, primary_color, contact_email, contact_phone, phone, address",
       )
       .eq("slug", slug)
       .in("status", ["active", "suspended"])
