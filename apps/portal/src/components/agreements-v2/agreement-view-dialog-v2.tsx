@@ -18,7 +18,7 @@ import {
 } from "../../../../../shared/portal-v2/agreements/document";
 import { AgreementPreviewV2 } from "@/components/agreements-v2/agreement-preview-v2";
 import { esignHeaders } from "@/lib/esign-headers";
-import { fetchAgreementDocumentV2, fetchAgreementHistoryV2 } from "@/lib/agreements-v2/api-client";
+import { fetchAgreementDocumentV2, fetchAgreementHistoryV2, fetchSigningRecordV2 } from "@/lib/agreements-v2/api-client";
 import type { AgreementRowV2 } from "@/lib/agreements-v2/types";
 
 export type AgreementDocumentV2 = AgreementDocument;
@@ -78,6 +78,7 @@ export function AgreementViewDialogV2({
       loadDocument={(r) => loadAgreementDocument(r, OPERATOR_SOURCE)}
       fetchHistory={(id, kind) => fetchAgreementHistoryV2(id, kind)}
       renderHtml={(html) => <AgreementPreviewV2 html={html} className="mx-auto bg-transparent" />}
+      fetchSigningRecord={(r) => fetchSigningRecordV2(r.id, r.kind)}
       downloading={downloading}
       onResend={onResend as ((r: unknown) => void) | undefined}
       onVoid={onVoid as ((r: unknown) => void) | undefined}

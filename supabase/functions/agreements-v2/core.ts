@@ -55,6 +55,7 @@ import {
   getDocumentProperties,
   mapDocumentStatus,
   providerErrorMessage,
+  downloadSigningRecord,
   revokeDocument,
   sendDocument,
   toIsoTimestamp,
@@ -99,7 +100,7 @@ export async function handleAgreementsV2(req: Request, deps: AgreementsDepsV2): 
   if (!body || typeof body !== 'object' || Array.isArray(body)) return bad('The request could not be read.');
 
   const action = body.action;
-  if (action !== 'ready' && action !== 'send' && action !== 'sync' && action !== 'document' && action !== 'history' && action !== 'sign-link' && action !== 'void') {
+  if (action !== 'ready' && action !== 'send' && action !== 'sync' && action !== 'document' && action !== 'history' && action !== 'sign-link' && action !== 'void' && action !== 'signing-record') {
     return bad('Unknown action.');
   }
 
@@ -125,6 +126,8 @@ export async function handleAgreementsV2(req: Request, deps: AgreementsDepsV2): 
         return await documentOf(ctx, body.id, deps);
       case 'history':
         return await historyOf(ctx, body.id, body.kind, deps);
+      case 'signing-record':
+        return await signingRecordOf(ctx, body.id, body.kind, deps);
       case 'void':
         return await voidOf(ctx, body.id, deps);
       case 'sign-link':
@@ -707,6 +710,37 @@ async function documentOf(ctx: AgreementsContextV2, rawId: unknown, deps: Agreem
 
   const base64 = bytesToBase64(new Uint8Array(await response.arrayBuffer()));
   return reply(200, { ok: true, kind: 'pdf', base64, signed });
+}
+
+/* ── signing record ────────────────────────────────────────────────────── */
+
+/** The provider's signing record for a signed agreement of either kind, as a PDF. Staff only. */
+async function signingRecordOf(ctx: AgreementsContextV2, rawId: unknown, rawKind: unknown, deps: AgreementsDepsV2): Promise<Outcome> {
+  const { client } = deps;
+  const { tenant, boldsignMode } = ctx;
+  if (!isUuidV2(rawId) || typeof rawKind !== 'string' || !KINDS.has(rawKind)) return reply(404, { ok: false, error: NOT_FOUND });
+
+  const { data: row, error } = await client
+    .from(rawKind === 'rental' ? 'rental_agreements' : INDIVIDUAL_TABLE)
+    .select('id, document_id, boldsign_mode, document_status')
+    .eq('id', rawId)
+    .eq('tenant_id', tenant.id)
+    .maybeSingle();
+  if (error && !isMissingTableError(error)) return reply(500, { ok: false, error: 'The agreement could not be loaded. Try again.' });
+  if (!row) return reply(404, { ok: false, error: NOT_FOUND });
+  if (!row.document_id || !SIGNED.has(String(row.document_status ?? '').toLowerCase())) {
+    return reply(409, { ok: false, error: 'There is a signing record only once the agreement is signed.' });
+  }
+
+  const apiKey = getBoldSignApiKey(deps.env, rowMode(row.boldsign_mode, boldsignMode));
+  if (!apiKey) return reply(500, { ok: false, error: 'Signing is not configured on this server.' });
+
+  const response = await downloadSigningRecord(String(row.document_id), apiKey, { fetch: deps.fetch, env: deps.env }).catch(() => null);
+  if (!response?.ok) {
+    console.error('[agreements-v2/signing-record] refused', row.document_id, response?.status);
+    return reply(502, { ok: false, error: 'The signing service did not return the signing record. Try again shortly.' });
+  }
+  return reply(200, { ok: true, base64: bytesToBase64(new Uint8Array(await response.arrayBuffer())) });
 }
 
 /* ── history ───────────────────────────────────────────────────────────── */
