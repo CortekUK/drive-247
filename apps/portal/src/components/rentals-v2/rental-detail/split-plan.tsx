@@ -477,7 +477,7 @@ function ExtendDialog({ rental, endDate, plan, invoice, lastSeq, timeZone, reque
             <ul className="space-y-1 rounded-2xl bg-muted/40 px-4 py-3 text-sm">
               {periods.map((p) => (
                 <li key={p.seq} className="flex justify-between gap-4">
-                  <span className="text-muted-foreground">{p.chargeOn <= todayIn(timeZone) ? "Now" : `Taken ${dayWords(p.chargeOn)}`}</span>
+                  <span className="text-muted-foreground">{p.chargeOn <= todayIn(timeZone) ? "Now" : `${plan?.pay_way === "person" ? "Due" : "Taken"} ${dayWords(p.chargeOn)}`}</span>
                   <span className="tabular-nums">{usd(p.totalCents)}{p.taxCents > 0 ? <span className="text-muted-foreground"> incl. {usd(p.taxCents)} tax</span> : null}</span>
                 </li>
               ))}

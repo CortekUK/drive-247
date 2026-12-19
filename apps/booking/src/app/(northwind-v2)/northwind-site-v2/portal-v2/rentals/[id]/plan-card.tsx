@@ -38,7 +38,7 @@ const db = supabase as unknown as { from: (table: string) => any };
 
 interface PlanRow { status: string; pay_way: string | null; split_every_days: number | null; daily_rate: number | string; end_answer: 'keep' | 'return' | null; end_asked_week_at: string | null; end_asked_day_at: string | null }
 interface SplitRow { id: string; seq: number; kind: string; period_start: string; period_end: string; charge_on: string; total_amount: number | string; remaining_amount: number | string; state: SplitState; link_sent_at: string | null }
-interface RequestRow { id: string; requested_end_date: string; status: string; note: string | null }
+interface RequestRow { id: string; requested_end_date: string; current_end_date: string; status: string; note: string | null }
 
 const PLAN_KEY = 'nw-rental-plan';
 
@@ -49,7 +49,7 @@ function useRentalPlan(rentalId: string) {
       const [plan, rows, requests] = await Promise.all([
         db.from('rental_payment_plans').select('status, pay_way, split_every_days, daily_rate, end_answer, end_asked_week_at, end_asked_day_at').eq('rental_id', rentalId).maybeSingle(),
         db.from('rental_split_payments_view').select('id, seq, kind, period_start, period_end, charge_on, total_amount, remaining_amount, state, link_sent_at').eq('rental_id', rentalId).order('seq'),
-        db.from('rental_extension_requests').select('id, requested_end_date, status, note').eq('rental_id', rentalId).order('created_at', { ascending: false }).limit(1),
+        db.from('rental_extension_requests').select('id, requested_end_date, current_end_date, status, note').eq('rental_id', rentalId).order('created_at', { ascending: false }).limit(1),
       ]);
       if (plan.error) throw plan.error;
       if (rows.error) throw rows.error;
@@ -144,7 +144,9 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
   const { plan, rows, request } = data;
   const end = rental.endDate;
   const pending = request?.status === 'pending' ? request : null;
-  const declined = request?.status === 'declined' && request.requested_end_date > end ? request : null;
+  // A "no" is about the return day it was asked against: once that day has moved, it is old news.
+  const declined = request?.status === 'declined' && request.requested_end_date > end
+    && request.current_end_date.slice(0, 10) === end.slice(0, 10) ? request : null;
   const isSplit = rows.length > 1 && plan?.status !== 'void';
   const next = plan?.status === 'active' ? rows.find((r) => r.state === 'scheduled') ?? null : null;
   const today = new Date().toISOString().slice(0, 10);
