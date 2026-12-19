@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CircleDollarSign, Download, Menu, MessageCircle, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUpRight, CircleDollarSign, Download, Menu, MessageCircle, Search, Send, SlidersHorizontal, X } from "lucide-react";
 import { TraxMark } from "@/components/trax/trax-greeting";
 
 import { Button } from "@/components/ui-v2/button";
@@ -15,6 +15,8 @@ import { MessagesSheetV2 } from "@/components/messages-v2/messages-sheet-v2";
 import { NotificationBellV2 } from "@/components/notifications-v2/notification-bell-v2";
 import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useCreditWallet } from "@/hooks/use-credit-wallet";
+import { useFeedbackSettings } from "@/hooks/use-feedback-settings";
+import { useFeedbackStore } from "@/stores/feedback-store";
 // Northwind has no credits (docs/integration-billing/build-spec.md, D3).
 import { useIntegrationBilling, useCreditsRetired } from "@/lib/integration-billing/hooks";
 import { useTraxOptional } from "@/components/trax/trax-provider";
@@ -141,6 +143,8 @@ export function TopBarV2({ showNavTrigger = true }: { showNavTrigger?: boolean }
      full-screen overlay is the wrong shape for something you consult WHILE
      reading a record, which is why the panel exists. */
   const trax = useTraxOptional();
+  const openFeedback = useFeedbackStore((store) => store.open);
+  const { formEnabled: feedbackEnabled } = useFeedbackSettings();
   /* `isLoading` matters: the pill must not flash a 0 before the wallet resolves,
      because a zero credit balance is an alarming number to show by accident. */
   const { balance, isLowBalance, isLoading: creditsLoading } = useCreditWallet();
@@ -616,6 +620,29 @@ export function TopBarV2({ showNavTrigger = true }: { showNavTrigger?: boolean }
             <TooltipContent side="bottom" sideOffset={8} className={TIP}>
               Hi, I&apos;m Trax. How can I help?
               <span className="ml-1.5 text-muted-foreground">⌘J</span>
+            </TooltipContent>
+          </Tooltip>
+        )}
+
+        {/* Feedback on every page (Ghulam, 19 Dec 2026): it was only in the
+            profile menu, where nobody looked. The same form and the same switch
+            as that row; the icon alone on a phone. */}
+        {feedbackEnabled && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Send feedback"
+                onClick={() => openFeedback({ source: "sidebar" })}
+                className="v2-phone-hit h-8 gap-1.5 px-2 text-[13px] font-medium text-muted-foreground hover:bg-primary/10 hover:text-foreground dark:hover:bg-[hsl(var(--v2-hover,var(--muted)))]"
+              >
+                <Send className="size-4" aria-hidden />
+                <span className="max-md:hidden">Feedback</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={8} className={TIP}>
+              Tell us what works and what doesn&apos;t
             </TooltipContent>
           </Tooltip>
         )}

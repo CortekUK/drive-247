@@ -248,3 +248,10 @@ On any company's v2 address. v1 must look exactly as before.
 - [ ] Checked
 58. Website on the v2 link, the documents page after a booking: the licence step opens the Didit check, not the old photo step.
 - [ ] Checked
+
+## Feedback, 19 December 2026
+
+59. Portal v2, any page: a Feedback button sits beside Help (the icon alone on a phone). Send a message with it: it is in super admin under Feedbacks, with the company and the page.
+- [ ] Checked
+60. The same message reaches the inbox of every super admin and manager on our team within a minute.
+- [ ] Checked
