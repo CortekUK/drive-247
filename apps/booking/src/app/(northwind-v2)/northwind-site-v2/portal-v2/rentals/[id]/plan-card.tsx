@@ -117,7 +117,8 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
   const end = rental.endDate;
   const pending = request?.status === 'pending' ? request : null;
   const declined = request?.status === 'declined' && request.requested_end_date > end ? request : null;
-  const isSplit = rows.length > 1 && plan?.status !== 'void';
+  // Extra days are always a payment of their own, even when they are the only row (a rental made before plans existed).
+  const isSplit = (rows.length > 1 || rows.some((r) => r.kind === 'extension')) && plan?.status !== 'void';
   const next = plan?.status === 'active' ? rows.find((r) => r.state === 'scheduled') ?? null : null;
   const today = new Date().toISOString().slice(0, 10);
   const daysLeft = daysBetween(today, end);
@@ -216,7 +217,7 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
             <CardTitle className="text-base">
               Payment plan
               <span className="ml-2 text-sm font-normal text-pv-muted-fg">
-                {plan?.split_every_days ? `a payment every ${plan.split_every_days} ${plan.split_every_days === 1 ? 'day' : 'days'}` : 'paid in parts'}
+                {rows.length === 1 ? 'for the extra days' : plan?.split_every_days ? `a payment every ${plan.split_every_days} ${plan.split_every_days === 1 ? 'day' : 'days'}` : 'paid in parts'}
               </span>
             </CardTitle>
           </CardHeader>
