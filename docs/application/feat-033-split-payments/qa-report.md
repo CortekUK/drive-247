@@ -273,5 +273,5 @@ Only the v1 company `test` sees it until Ghulam opens it to every company on v1 
 - [ ] Checked
 65. The same rental on the renter's page: the same "Extra days" payment, $49.50 and its day.
 - [ ] Checked
-66. After `split-payments-run` is deployed, run the job on the day that payment is due (staging takes a test clock, `now`): the $49.50 goes on the bill and is taken from the card on file, or the renter is emailed a page to pay on. Before this fix it went on the bill and nothing collected it. Not run yet.
+66. With `split-payments-run` deployed and the migration `20261219160000` applied, run the job on the day that payment is due (staging takes a test clock, `now`): the $49.50 goes on the bill and is taken from the card on file, and the renter gets a "Payment received" email. The day before, nothing is taken. Run twice on the same day, it is taken once. Before the fix the payment was cancelled and the extra days were free.
 - [ ] Checked
