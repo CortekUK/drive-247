@@ -6,11 +6,10 @@
 import { v2Addresses } from "@/lib/v2-link";
 
 /**
- * Who sees it. Only the v1 test company while Ghulam looks at it
- * (`audit-weekly` is its staging twin and does not exist on production).
- * To show it to every company on v1, make this "everyone".
+ * Who sees it: every company on v1 (Ghulam, 19 Dec 2026, after looking at it on
+ * the test company). A list of slugs narrows it to those; an empty list turns it off.
  */
-export const V2_INVITE_FOR: "everyone" | readonly string[] = ["test", "audit-weekly"];
+export const V2_INVITE_FOR: "everyone" | readonly string[] = "everyone";
 
 /** The dialog comes back by itself this long after it was last shown. */
 export const V2_INVITE_EVERY_MS = 24 * 60 * 60 * 1000;

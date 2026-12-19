@@ -75,7 +75,7 @@ const SLIDES: readonly { art: React.ComponentType<{ className?: string }> | null
     art: null,
     title: "Your V2 is ready",
     text: "Same email and password as today. It's your live account, so bookings and payments there are real.",
-    note: "Your current portal keeps working. We'll be moving everyone to V2 soon.",
+    note: "Your current portal keeps working. There's no rush, and we'll tell you well before anything changes.",
   },
 ];
 const LAST = SLIDES.length - 1;
