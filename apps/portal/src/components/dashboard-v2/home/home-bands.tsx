@@ -56,7 +56,7 @@ const PHONE_STRIP =
 export function HomeBands() {
   const { tenant } = useTenant();
   const { appUser } = useAuth();
-  const { canView } = useManagerPermissions();
+  const { canView, canSeePayments } = useManagerPermissions();
   const { status: announcementsStatus, features } = usePortalAnnouncements();
   // Real figures by default. Sample busy days and booking sources were ON BY
   // DEFAULT from Sep 27 2026 for the design review, with a note to flip this
@@ -107,7 +107,8 @@ export function HomeBands() {
         <div ref={deskRowRef} className="flex flex-col items-stretch gap-3 md:gap-5 lg:flex-row">
           {/* `lg:` only: below lg the row is a COLUMN, where flex-1 (basis 0)
               squashed the card to its text and the chart drew at 0px. */}
-          <RevenueLineCard className="lg:flex-1" />
+          {/* Takings: not for a manager without Payments (feat-036). */}
+          {canSeePayments && <RevenueLineCard className="lg:flex-1" />}
           {deskFeature === 'deck' && (
             <FeatureAnnouncementDeck features={features} variant="accent" className={cn('shrink-0 lg:mt-[10px] lg:w-[320px]', PHONE_STRIP)} />
           )}

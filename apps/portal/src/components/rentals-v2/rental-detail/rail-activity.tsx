@@ -419,7 +419,8 @@ function useRentalActivity(rental: Record<string, any>, tenantId: string | null 
         push({
           id: `au-${a.id}`,
           at: a.created_at,
-          kind: "change",
+          // "Payment link sent" and the like are money, so a manager without Payments does not get them.
+          kind: /payment|refund|deposit/i.test(a.action) ? "money" : "change",
           icon: Pencil,
           text: `${humanise(a.action)}${reason ? ` — ${reason}` : ""}`,
           by: a.actor_id ?? null,
