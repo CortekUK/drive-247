@@ -92,6 +92,7 @@ import {
   type Payment,
 } from "./payments-model";
 import { PaymentActions, type ActionRequest } from "./payments-actions";
+import { useQueryClient } from "@tanstack/react-query";
 import { SplitPlan } from "./split-plan";
 
 /* Stable identities, so the ledger is not rebuilt on every render. */
@@ -106,6 +107,7 @@ const when = (iso: string | null | undefined) => (iso ? fmtDateTime(parseAt(Stri
 
 export function StagePayments({ detail, refetch }: StageProps) {
   const rentalId = detail.rental.id;
+  const queryClient = useQueryClient();
   const [cancelOpen, setCancelOpen] = useState(false);
 
   /* Reused v1 reads. The links query is only asked for the STATE it resolves —
@@ -154,6 +156,9 @@ export function StagePayments({ detail, refetch }: StageProps) {
   const onChanged = () => {
     void refetchLedger();
     refetch();
+    // The payment plan and the booking card beside this page read their own rows.
+    void queryClient.invalidateQueries({ queryKey: ["split-plan", rentalId] });
+    void queryClient.invalidateQueries({ queryKey: ["rail-booking-total-v2", rentalId] });
   };
 
   /* A link is out with the customer: they pay on Stripe's page, and the money arrives
