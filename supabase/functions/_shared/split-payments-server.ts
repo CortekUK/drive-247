@@ -272,6 +272,33 @@ export async function closeLinksIfSettled(sb: Sb, ctx: RentalCtx): Promise<numbe
   return closeOpenLinks(sb, ctx);
 }
 
+/**
+ * The customer closed the card form without paying: cancel the charge it was
+ * waiting on, so it can never go through later. False when that is not certain
+ * (it was paid, it is still going through, or Stripe did not answer): then the
+ * caller must leave the bill alone.
+ */
+export async function cancelOpenCardForms(sb: Sb, ctx: RentalCtx): Promise<boolean> {
+  const { data: rows, error } = await sb.from('payments').select('id, stripe_payment_intent_id, platform_account').eq('rental_id', ctx.rental.id)
+    .eq('status', 'Pending').eq('booking_source', 'website').is('paid_at', null).not('stripe_payment_intent_id', 'is', null);
+  if (error) return false;
+  for (const row of rows ?? []) {
+    try {
+      const s = stripeFor({ ...ctx, cardAccount: row.platform_account ?? ctx.cardAccount });
+      const intent = await s.stripe.paymentIntents.retrieve(row.stripe_payment_intent_id, undefined, s.options);
+      if (['succeeded', 'processing', 'requires_capture'].includes(intent.status)) return false;
+      if (intent.status !== 'canceled') await s.stripe.paymentIntents.cancel(intent.id, undefined, s.options);
+    } catch (cause) {
+      console.error('[split] open card form not cancelled:', ctx.rental.id, cause instanceof Error ? cause.message : cause);
+      return false;
+    }
+    await sb.from('payments').update({
+      status: 'Reversed', remaining_amount: 0, capture_status: 'expired', refund_reason: VOIDED_LINK_NOTE, updated_at: new Date().toISOString(),
+    }).eq('id', row.id).eq('status', 'Pending').is('paid_at', null);
+  }
+  return true;
+}
+
 /** Was one of this rental's emailed pages paid a moment ago (the webhook is still on its way)? */
 export async function linkJustPaid(sb: Sb, ctx: RentalCtx): Promise<boolean> {
   const { data: rows } = await sb.from('payments').select('stripe_checkout_session_id').eq('rental_id', ctx.rental.id)

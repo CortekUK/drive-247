@@ -66,8 +66,8 @@ const PORTAL_COPY: Partial<PaymentPanelCopy> = {
 interface PayContextValue {
   /** What can be paid on a rental now, or null (nothing open, or not payable here). */
   payableFor: (rentalId: string | null | undefined) => PayableBalance | null;
-  /** Start paying a rental's open balance. */
-  pay: (rentalId: string) => void;
+  /** Start paying a rental's open balance. `onAbandoned` runs if the form is closed, or never opens, with nothing paid. */
+  pay: (rentalId: string, onAbandoned?: () => void) => void;
   /** The rental whose intent is being minted. */
   minting: string | null;
   /** The rental whose settlement is being watched, and how far along. */
@@ -89,7 +89,9 @@ export function PayProvider({ children }: { children: React.ReactNode }) {
   const { payableBalances, refetch } = useCustomerPayments();
 
   const [minting, setMinting] = useState<string | null>(null);
-  const [active, setActive] = useState<{ target: PayableBalance; intent: BookingPaymentIntentResponse } | null>(null);
+  const [active, setActive] = useState<{ target: PayableBalance; intent: BookingPaymentIntentResponse; onAbandoned?: () => void } | null>(null);
+  // Paid, or going through: closing the form after that is not walking away.
+  const answered = useRef(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   // Outlives the dialog: the customer can close it the instant it says
   // "Payment received", before the webhook has landed.
@@ -126,7 +128,7 @@ export function PayProvider({ children }: { children: React.ReactNode }) {
   }, [phase, queryClient, watched]);
 
   const pay = useCallback(
-    (rentalId: string) => {
+    (rentalId: string, onAbandoned?: () => void) => {
       const target = payableBalances.find((row) => row.rentalId === rentalId);
       if (!target || tenant === null || customerId === null || minting !== null) return;
       setMinting(rentalId);
@@ -147,9 +149,11 @@ export function PayProvider({ children }: { children: React.ReactNode }) {
           toast.error('We could not start the payment', { description: result.failure.message });
           // A stale figure is one cause: re-read so the next number is true.
           void refetch();
+          onAbandoned?.();
           return;
         }
-        setActive({ target, intent: result.intent });
+        answered.current = false;
+        setActive({ target, intent: result.intent, onAbandoned });
         setDialogOpen(true);
       });
     },
@@ -171,7 +175,13 @@ export function PayProvider({ children }: { children: React.ReactNode }) {
       {children}
       <PaymentPanel
         open={dialogOpen}
-        onOpenChange={setDialogOpen}
+        onOpenChange={(open) => {
+          setDialogOpen(open);
+          if (!open && !answered.current) {
+            answered.current = true;
+            active?.onAbandoned?.();
+          }
+        }}
         // Already minted above, so the panel is handed the intent, not a request.
         request={null}
         prepared={active?.intent ?? null}
@@ -182,6 +192,7 @@ export function PayProvider({ children }: { children: React.ReactNode }) {
         copy={PORTAL_COPY}
         outcomeFooter={watched !== null ? <SettlementNotice phase={phase} /> : null}
         onSucceeded={(outcome) => {
+          answered.current = true;
           // Only `succeeded` starts the watch; `processing` has no money yet.
           if (active === null || outcome.kind !== 'succeeded') return;
           setWatched({ rentalId: active.target.rentalId, chargedAmount: active.target.amount });
