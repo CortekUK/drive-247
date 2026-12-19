@@ -335,6 +335,13 @@ export async function syncAgreementsV2(): Promise<{ updated: number }> {
   return { updated: Number(reply.data.updated ?? 0) || 0 };
 }
 
+/** Void an individual agreement still waiting for its signature. */
+export async function voidAgreementV2(id: string): Promise<void> {
+  const reply = await call({ action: 'void', id });
+  if (reply.kind === 'missing') throw new Error(AGREEMENTS_SERVICE_MISSING_V2);
+  if (reply.kind === 'http') throw failure(reply.status, reply.body);
+}
+
 /** An individual agreement's document: the provider's PDF, or the html that was recorded. */
 export async function fetchAgreementDocumentV2(id: string): Promise<AgreementDocumentResultV2> {
   const reply = await call({ action: 'document', id });

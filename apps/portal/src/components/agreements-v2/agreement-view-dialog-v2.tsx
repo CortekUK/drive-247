@@ -57,6 +57,7 @@ export function AgreementViewDialogV2({
   onOpenChange,
   downloading = false,
   onResend,
+  onVoid,
 }: {
   row: AgreementRowV2 | null;
   open: boolean;
@@ -66,6 +67,8 @@ export function AgreementViewDialogV2({
   downloading?: boolean;
   /** Given only when this viewer may resend this row. */
   onResend?: (row: AgreementRowV2) => void;
+  /** Given only when this viewer may void this row. */
+  onVoid?: (row: AgreementRowV2) => void;
 }) {
   return (
     <AgreementViewDialog
@@ -77,6 +80,7 @@ export function AgreementViewDialogV2({
       renderHtml={(html) => <AgreementPreviewV2 html={html} className="mx-auto bg-transparent" />}
       downloading={downloading}
       onResend={onResend as ((r: unknown) => void) | undefined}
+      onVoid={onVoid as ((r: unknown) => void) | undefined}
     />
   );
 }

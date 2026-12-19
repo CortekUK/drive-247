@@ -99,7 +99,7 @@ export async function handleAgreementsV2(req: Request, deps: AgreementsDepsV2): 
   if (!body || typeof body !== 'object' || Array.isArray(body)) return bad('The request could not be read.');
 
   const action = body.action;
-  if (action !== 'ready' && action !== 'send' && action !== 'sync' && action !== 'document' && action !== 'history' && action !== 'sign-link') {
+  if (action !== 'ready' && action !== 'send' && action !== 'sync' && action !== 'document' && action !== 'history' && action !== 'sign-link' && action !== 'void') {
     return bad('Unknown action.');
   }
 
@@ -107,7 +107,7 @@ export async function handleAgreementsV2(req: Request, deps: AgreementsDepsV2): 
   // A signed-in customer may read their own agreements' document and history
   // (the customer portal's Agreements page), and nothing else.
   const auth = await authenticateAgreementsV2(req.headers, deps.client, {
-    write: action === 'send' || action === 'ready',
+    write: action === 'send' || action === 'ready' || action === 'void',
     customer: action === 'document' || action === 'history' || action === 'sign-link' || action === 'sync',
   });
   if (!auth.ok || !auth.context) return auth.outcome!;
@@ -125,6 +125,8 @@ export async function handleAgreementsV2(req: Request, deps: AgreementsDepsV2): 
         return await documentOf(ctx, body.id, deps);
       case 'history':
         return await historyOf(ctx, body.id, body.kind, deps);
+      case 'void':
+        return await voidOf(ctx, body.id, deps);
       case 'sign-link':
         return await signLinkOf(ctx, body, deps);
     }
@@ -597,6 +599,55 @@ async function signLinkOf(ctx: AgreementsContextV2, body: Record<string, unknown
   const signLink = typeof json?.signLink === 'string' ? json.signLink : null;
   if (!signLink) return reply(502, { ok: false, error: "The signing service didn't return a link. Try again." });
   return reply(200, { ok: true, signLink });
+}
+
+/* ── void ──────────────────────────────────────────────────────────────── */
+
+/**
+ * Withdraw an agreement still out for signing. Marked voided only once the
+ * provider has agreed, so a row never says voided while it can still be signed.
+ */
+async function voidOf(ctx: AgreementsContextV2, rawId: unknown, deps: AgreementsDepsV2): Promise<Outcome> {
+  const { client } = deps;
+  const { tenant, boldsignMode } = ctx;
+  if (!isUuidV2(rawId)) return reply(404, { ok: false, error: NOT_FOUND });
+
+  const { data: row, error } = await client
+    .from(INDIVIDUAL_TABLE)
+    .select('id, document_id, boldsign_mode, document_status')
+    .eq('id', rawId)
+    .eq('tenant_id', tenant.id)
+    .maybeSingle();
+  if (error && !isMissingTableError(error)) return reply(500, { ok: false, error: 'The agreement could not be loaded. Try again.' });
+  if (!row) return reply(404, { ok: false, error: NOT_FOUND });
+
+  const status = String(row.document_status ?? '').toLowerCase();
+  if (SIGNED.has(status)) return reply(409, { ok: false, error: "This agreement is already signed, so it can't be voided." });
+  if ((TERMINAL_DOCUMENT_STATUSES as readonly string[]).includes(status) || !row.document_id) {
+    return reply(409, { ok: false, error: 'This agreement is not waiting for a signature, so there is nothing to void.' });
+  }
+
+  const apiKey = getBoldSignApiKey(deps.env, rowMode(row.boldsign_mode, boldsignMode));
+  if (!apiKey) return reply(500, { ok: false, error: 'Signing is not configured on this server.' });
+
+  let revoked: Response;
+  try {
+    revoked = await revokeDocument(String(row.document_id), 'Voided by the company.', apiKey, { fetch: deps.fetch, env: deps.env });
+  } catch {
+    return reply(502, { ok: false, error: "The signing service couldn't be reached. Try again in a moment." });
+  }
+  if (!revoked.ok) {
+    console.error('[agreements-v2/void] refused', row.document_id, revoked.status, (await revoked.text().catch(() => '')).slice(0, 300));
+    return reply(502, { ok: false, error: 'The signing service would not void it. If it was just signed, reload the list.' });
+  }
+
+  const { error: updateError } = await client
+    .from(INDIVIDUAL_TABLE)
+    .update({ document_status: 'voided', updated_at: new Date().toISOString() })
+    .eq('id', row.id)
+    .eq('tenant_id', tenant.id);
+  if (updateError) return reply(500, { ok: false, error: 'It was voided, but the list could not be updated. Reload the page.' });
+  return reply(200, { ok: true, id: row.id, status: 'voided' });
 }
 
 /* ── document ──────────────────────────────────────────────────────────── */

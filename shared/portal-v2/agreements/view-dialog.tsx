@@ -17,7 +17,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Download, ExternalLink, Loader2, PenLine, RefreshCw, RotateCw } from "lucide-react";
+import { AlertTriangle, Ban, Download, ExternalLink, Loader2, PenLine, RefreshCw, RotateCw } from "lucide-react";
 import { Button } from "../timeline/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../tabs";
@@ -75,6 +75,8 @@ export interface AgreementViewDialogProps {
   downloading?: boolean;
   /** Given only when this viewer may resend this row. */
   onResend?: (row: AgreementListRow) => void;
+  /** Given only when this viewer may void this row (the operator). Offered while it waits for a signature. */
+  onVoid?: (row: AgreementListRow) => void;
   /**
    * Given only to the recipient (the customer portal): resolves a one-time
    * signing link for a waiting agreement. Test sheet A9.3: a customer opening
@@ -93,6 +95,7 @@ export function AgreementViewDialog({
   renderHtml,
   downloading = false,
   onResend,
+  onVoid,
   onSign,
 }: AgreementViewDialogProps) {
   const [signing, setSigning] = useState(false);
@@ -149,6 +152,7 @@ export function AgreementViewDialog({
   const pdfUrl = pdfDoc?.url ?? null;
   const reference = row ? agreementReference(row) : null;
   const canResendRow = !!row && !!onResend && row.status !== "signed" && !!row.customerEmail && !!row.customerName;
+  const canVoidRow = !!row && !!onVoid && row.status === "pending" && !!row.documentId;
   const canSignRow = !!row && !!onSign && row.status === "pending";
   const sign = async () => {
     if (!row || !onSign || signing) return;
@@ -313,7 +317,7 @@ export function AgreementViewDialog({
                 className={cn(
                   "flex shrink-0 flex-col gap-2 border-t border-v2-border px-5 py-4",
                   // On a phone the corner icons carry Download and New tab; keep the foot only for what is left.
-                  !canResendRow && !canSignRow && !saveError && !(state.status === "ready" && state.doc.kind === "html") && "max-md:hidden",
+                  !canResendRow && !canVoidRow && !canSignRow && !saveError && !(state.status === "ready" && state.doc.kind === "html") && "max-md:hidden",
                 )}
               >
                 {canSignRow && (
@@ -350,6 +354,12 @@ export function AgreementViewDialog({
                     </Button>
                   )}
                 </div>
+                {canVoidRow && (
+                  <Button variant="outline" size="default" onClick={() => onVoid!(row)} className="w-full text-v2-destructive hover:text-v2-destructive">
+                    <Ban />
+                    Void agreement
+                  </Button>
+                )}
                 {state.status === "ready" && state.doc.kind === "html" && (
                   <p className="text-xs text-v2-muted-fg">No PDF was produced: it never reached the signing service.</p>
                 )}
