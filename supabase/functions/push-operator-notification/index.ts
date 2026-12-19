@@ -13,6 +13,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
 import { notificationTarget } from '../_shared/notification-target.ts';
+import { noticeHiddenFrom, withoutAmounts } from '../_shared/payment-notices.ts';
 import { getVapidKeys, sendWebPush, type PushPayload } from '../_shared/web-push.ts';
 
 const SEND_CONCURRENCY = 10;
@@ -69,12 +70,35 @@ Deno.serve(async (req) => {
 
   const { data: subs } = await supabase
     .from('push_subscriptions')
-    .select('id, endpoint, p256dh, auth')
+    .select('id, endpoint, p256dh, auth, app_user_id')
     .eq('tenant_id', n.tenant_id)
     .eq('audience', 'staff')
     .eq('is_active', true)
     .is('revoked_at', null);
-  const recipients = subs ?? [];
+
+  // Whose device it is decides what it gets (Ghulam, 19 Dec 2026). Someone
+  // deactivated gets nothing; a manager without Payments gets no payment notice
+  // and no amounts. Signing out alone changes nothing. If this cannot be read,
+  // nothing is sent: the notice is still in the bell.
+  const owners = [...new Set((subs ?? []).map((s) => s.app_user_id).filter(Boolean))] as string[];
+  const { data: staff, error: staffError } = owners.length
+    ? await supabase.from('app_users').select('id, role, is_active, manager_permissions(tab_key)').in('id', owners)
+    : { data: [], error: null };
+  if (staffError) {
+    console.error('[PUSH-OPERATOR] staff', staffError);
+    return jsonResponse({ error: 'Could not read who to notify' }, 500);
+  }
+  const people = new Map((staff ?? []).map((p) => [p.id, p]));
+  const access = (userId: string) => {
+    const person = people.get(userId);
+    const can = (tab: string) =>
+      person?.role !== 'manager' || (person.manager_permissions ?? []).some((p: { tab_key: string }) => p.tab_key === tab);
+    return { active: person?.is_active === true, payments: can('payments'), fines: can('fines') };
+  };
+  const recipients = (subs ?? []).filter((s) => {
+    const who = s.app_user_id ? access(s.app_user_id) : null;
+    return who?.active === true && !noticeHiddenFrom(n.type, who);
+  });
   if (recipients.length === 0) return jsonResponse({ success: true, sent: 0, reason: 'no_devices' });
 
   let vapid;
@@ -97,7 +121,13 @@ Deno.serve(async (req) => {
 
   const results = await mapLimit(recipients, SEND_CONCURRENCY, async (sub) => ({
     sub,
-    result: await sendWebPush({ endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth }, payload, vapid),
+    result: await sendWebPush(
+      { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth },
+      access(sub.app_user_id).payments
+        ? payload
+        : { ...payload, title: withoutAmounts(payload.title) || 'New notification', body: withoutAmounts(payload.body) || undefined },
+      vapid,
+    ),
   }));
 
   const nowIso = new Date().toISOString();

@@ -21,6 +21,7 @@ import {
   fmtDate,
   listCls,
 } from "./kit";
+import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import type { SectionProps } from "./sections";
 
 const RENTAL_TONE = {
@@ -32,6 +33,7 @@ const RENTAL_TONE = {
 } as const;
 
 export function SectionRentals({ c, onJump, currency }: SectionProps) {
+  const { canSeePayments } = useManagerPermissions();
   const [view, setView] = useState<"booking" | "car">("booking");
   const router = useRouter();
   const money = moneyIn(currency);
@@ -78,7 +80,7 @@ export function SectionRentals({ c, onJump, currency }: SectionProps) {
                   : `${c.rentals.length - settled.length} cancelled`
               }
             />
-            <Stat label="Lifetime value" value={money(lifetime)} hint="Excludes cancellations" />
+            {canSeePayments && <Stat label="Lifetime value" value={money(lifetime)} hint="Excludes cancellations" />}
             <Stat
               label="Average length"
               value={avgLength ? `${avgLength.toFixed(1)} days` : "—"}
@@ -116,7 +118,7 @@ export function SectionRentals({ c, onJump, currency }: SectionProps) {
                       </p>
                     </div>
 
-                    <div className="shrink-0 text-right max-lg:ml-[3.25rem] max-lg:mr-auto max-lg:text-left">
+                    <div hidden={!canSeePayments} className="shrink-0 text-right max-lg:ml-[3.25rem] max-lg:mr-auto max-lg:text-left">
                       <p className="text-sm font-semibold tabular-nums">{money(r.total)}</p>
                       {/* "Settled" is only true of a rental that has actually
                           run. A Pending booking with nothing owed has not been
@@ -164,7 +166,7 @@ export function SectionRentals({ c, onJump, currency }: SectionProps) {
                     <p className="shrink-0 text-xs text-muted-foreground max-sm:ml-[3.25rem] max-sm:mr-auto">
                       {v.times}× · {v.days} days
                     </p>
-                    <p className="w-24 shrink-0 text-right text-sm font-semibold tabular-nums max-sm:w-auto">{money(v.spend)}</p>
+                    <p hidden={!canSeePayments} className="w-24 shrink-0 text-right text-sm font-semibold tabular-nums max-sm:w-auto">{money(v.spend)}</p>
                   </div>
                 ))}
               </div>

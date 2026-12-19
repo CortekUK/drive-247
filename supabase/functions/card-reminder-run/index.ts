@@ -229,6 +229,7 @@ async function prepaidTrialEnding(supabase: any, nowMs: number, dryRun: boolean,
         .select("auth_user_id, email, name")
         .eq("tenant_id", t.id)
         .eq("role", "head_admin")
+        .eq("is_active", true)
         .order("created_at", { ascending: true })
         .limit(1)
         .maybeSingle();
