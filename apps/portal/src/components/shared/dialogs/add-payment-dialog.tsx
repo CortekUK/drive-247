@@ -607,6 +607,53 @@ export const AddPaymentDialog = ({
   // checkbox checked. Everything downstream keys off this, not the raw prop.
   const shouldConfirmMode = depositHoldApplicable && depositHoldEnabled;
 
+  const closeLinks = (ids: string[], reason: string) =>
+    Promise.all(ids.map(async (paymentId) => {
+      const { data, error } = await supabase.functions.invoke('void-payment-link', { body: { paymentId, reason } });
+      if (error || data?.success === false) console.warn('Payment link not closed, the hourly job will once nothing is owed:', paymentId, error ?? data?.error);
+    }));
+
+  /**
+   * A new link replaces the older ones for the same money, so the customer cannot pay twice.
+   * Links for different money (rent and a fine) both stay, as long as together they ask for no
+   * more than the rental owes. Never fails the sending. Returns whether any was closed.
+   */
+  const closeReplacedLinks = async (sentRentalId: string, newSessionId?: string): Promise<boolean> => {
+    if (!newSessionId) return false;
+    try {
+      const [plan, charges, links] = await Promise.all([
+        (supabase as any).from('rental_payment_plans').select('rental_id').eq('rental_id', sentRentalId).maybeSingle(),
+        supabase.from('ledger_entries').select('remaining_amount').eq('rental_id', sentRentalId).eq('type', 'Charge'),
+        supabase.from('payments').select('id, amount, target_categories, stripe_checkout_session_id').eq('rental_id', sentRentalId)
+          .eq('status', 'Pending').eq('booking_source', 'admin').not('stripe_checkout_session_id', 'is', null)
+          .order('created_at', { ascending: false }),
+      ]);
+      const failed = plan.error || charges.error || links.error;
+      if (failed) throw failed;
+      const open = (links.data ?? []) as { id: string; amount: number; target_categories: string[] | null; stripe_checkout_session_id: string }[];
+      const sent = open.find((l) => l.stripe_checkout_session_id === newSessionId);
+      if (!plan.data || !sent) return false;
+      const cents = (n: unknown) => Math.round(Number(n ?? 0) * 100);
+      const owed = (charges.data ?? []).reduce((sum, c) => sum + cents(c.remaining_amount), 0);
+      const sentFor = sent.target_categories ?? [];
+      let asked = cents(sent.amount);
+      const replaced: string[] = [];
+      for (const older of open) {
+        if (older.id === sent.id) continue;
+        const olderFor = older.target_categories ?? [];
+        const sameMoney = !sentFor.length || !olderFor.length || olderFor.some((c) => sentFor.includes(c));
+        if (sameMoney && asked + cents(older.amount) > owed) replaced.push(older.id);
+        else asked += cents(older.amount);
+      }
+      if (!replaced.length) return false;
+      await closeLinks(replaced, 'A newer link was sent');
+      return true;
+    } catch (cause) {
+      console.warn('Older links not checked:', cause);
+      return false;
+    }
+  };
+
   /**
    * The money came in by hand: once the rental owes nothing, a payment link emailed before is
    * closed now, so the customer cannot pay the same money again. Same rule as the hourly
@@ -624,12 +671,7 @@ export const AddPaymentDialog = ({
       if (failed) throw failed;
       const owedCents = (charges.data ?? []).reduce((sum, c) => sum + Math.round(Number(c.remaining_amount ?? 0) * 100), 0);
       if (!plan.data || owedCents > 0 || !links.data?.length) return false;
-      await Promise.all((links.data ?? []).map(async (link) => {
-        const { data, error } = await supabase.functions.invoke('void-payment-link', {
-          body: { paymentId: link.id, reason: 'The money was paid another way' },
-        });
-        if (error || data?.success === false) console.warn('Payment link not closed, the hourly job will:', link.id, error ?? data?.error);
-      }));
+      await closeLinks(links.data.map((link) => link.id), 'The money was paid another way');
       return true;
     } catch (cause) {
       console.warn('Unpaid links not checked, the hourly job will:', cause);
@@ -933,6 +975,7 @@ export const AddPaymentDialog = ({
       // flip any local "paid" state here.
       if (onPaymentSuccess) onPaymentSuccess('pending');
       onOpenChange(false);
+      if (rentalId) void closeReplacedLinks(rentalId, data.sessionId).then((closed) => (closed ? invalidateAllPaymentQueries(finalCustomerId) : undefined));
     } catch (error: any) {
       console.error("Error creating Stripe checkout:", error);
       // The blank tab was opened before we knew this would succeed. Leaving it
@@ -1262,6 +1305,7 @@ export const AddPaymentDialog = ({
       // customer clicks the link and completes checkout.
       if (onPaymentSuccess) onPaymentSuccess('pending');
       onOpenChange(false);
+      void closeReplacedLinks(rentalId, checkoutData.sessionId).then((closed) => (closed ? invalidateAllPaymentQueries(finalCustomerId) : undefined));
     } catch (error: any) {
       console.error("Error sending payment email:", error);
       toast({ title: "Error", description: error.message || "Failed to send payment email.", variant: "destructive" });

@@ -209,6 +209,8 @@ export const BulkActionBar = ({ selectedFines, onClearSelection }: BulkActionBar
             tenantId: tenant?.id,
             targetCategories: ['Fine'],
             source: 'portal',
+            // A fines statement left unpaid must never cancel the rental it is filed under.
+            keepRentalOnExpiry: true,
             successUrl: `${origin}/fines?payment=success`,
             cancelUrl: `${origin}/fines?payment=cancelled`,
           },
