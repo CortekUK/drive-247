@@ -103,6 +103,7 @@ export function SortableCards({
 }) {
   const ids = items.map((i) => i.id);
   const [order, setOrder] = useState<string[]>(ids);
+  const [moved, setMoved] = useState(false);
 
   // Restore a saved order, keeping only cards that still exist and adding any
   // new ones at the end.
@@ -112,12 +113,20 @@ export function SortableCards({
       if (Array.isArray(saved) && saved.length) {
         const kept = saved.filter((id) => ids.includes(id));
         setOrder([...kept, ...ids.filter((id) => !kept.includes(id))]);
+        setMoved(true);
       }
     } catch {
       /* storage unavailable — keep the default order */
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey, ids.join(',')]);
+
+  // A card can arrive after the first render (Requests, once a manager's
+  // permissions load). While this user has no order of their own, the default
+  // order places it; otherwise it goes at the end.
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const kept = order.filter((id) => byId.has(id));
+  const visible = moved ? [...kept, ...ids.filter((id) => !kept.includes(id))] : ids;
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -126,19 +135,15 @@ export function SortableCards({
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
-    setOrder((prev) => {
-      const next = arrayMove(prev, prev.indexOf(String(active.id)), prev.indexOf(String(over.id)));
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
+    const next = arrayMove(visible, visible.indexOf(String(active.id)), visible.indexOf(String(over.id)));
+    setOrder(next);
+    setMoved(true);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
   };
-
-  const byId = new Map(items.map((i) => [i.id, i]));
-  const visible = order.filter((id) => byId.has(id));
 
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>

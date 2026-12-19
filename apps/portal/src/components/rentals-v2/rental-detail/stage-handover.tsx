@@ -93,6 +93,7 @@ import {
   useReviewDamageReport,
   type DamageSeverity,
 } from "@/hooks/use-damage-detection";
+import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import type { StageProps } from "./stages";
 import {
   fmtDateTime,
@@ -226,6 +227,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
      The agreement signed and nothing owed. Before this the stage offered
      "Confirm collection" on any rental, recorded it, and left an unsigned or
      unpaid rental quietly Pending without saying why. */
+  const { canSeePayments } = useManagerPermissions();
   const { data: owedCents, refetch: refetchOwed } = useQuery({
     queryKey: ["handover-owed-v2", rental.id, tenant?.id],
     queryFn: async () => {
@@ -271,7 +273,11 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
     });
   if (owedCents === undefined) missing.push({ text: "Checking what is owed..." });
   else if (owedCents > 0)
-    missing.push({ text: `${toCents(owedCents / 100)} is still owed on this rental.`, stage: "payments" });
+    missing.push(
+      canSeePayments
+        ? { text: `${toCents(owedCents / 100)} is still owed on this rental.`, stage: "payments" }
+        : { text: "This rental is not fully paid yet." }
+    );
 
   const giving = inOrder(givingHandover?.photos ?? []);
   const receiving = inOrder(receivingHandover?.photos ?? []);
@@ -667,7 +673,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
             />
           </div>
 
-          {mileage.chargeAmount != null && mileage.chargeAmount > 0 && (
+          {canSeePayments && mileage.chargeAmount != null && mileage.chargeAmount > 0 && (
             <div className="mt-5 rounded-3xl bg-destructive-light px-5 py-4 ring-1 ring-destructive/20">
               <p className="text-sm font-medium text-destructive">
                 {toCents(mileage.chargeAmount)} of excess mileage{excessState === "paid" ? ", paid." : " to collect."}
@@ -696,7 +702,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
           {/* Tesla Supercharger is a lean-hidden area, so this block only ever
               appears for a tenant that has the integration; the hook returns
               undefined otherwise rather than an empty summary. */}
-          {mileage.supercharger && mileage.supercharger.chargeCount > 0 && (
+          {canSeePayments && mileage.supercharger && mileage.supercharger.chargeCount > 0 && (
             <p className="mt-4 text-xs text-muted-foreground">
               {mileage.supercharger.chargeCount} Supercharger session
               {mileage.supercharger.chargeCount === 1 ? "" : "s"} totalling{" "}
@@ -933,13 +939,15 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
           </AlertDialogHeader>
           {confirming === "receiving" && owedOnReturn > 0 && (
             <div role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
-              <p className="font-medium text-destructive">{toCents(owedOnReturn / 100)} is still owed on this rental.</p>
+              <p className="font-medium text-destructive">{canSeePayments ? `${toCents(owedOnReturn / 100)} is still owed on this rental.` : "This rental is not fully paid."}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Closing now leaves it outstanding on the customer. Take it on Payments first, or close anyway and
-                chase it later.
+                {canSeePayments
+                  ? "Closing now leaves it outstanding on the customer. Take it on Payments first, or close anyway and chase it later."
+                  : "Closing now leaves it outstanding on the customer. Tell someone who handles payments, or close anyway."}
               </p>
               <button
                 type="button"
+                hidden={!canSeePayments}
                 onClick={() => {
                   setConfirming(null);
                   onStage("payments");
@@ -1027,7 +1035,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
               {confirming === "giving"
                 ? "The car has gone out"
                 : owedOnReturn > 0
-                  ? `Close with ${toCents(owedOnReturn / 100)} owed`
+                  ? canSeePayments ? `Close with ${toCents(owedOnReturn / 100)} owed` : "Close anyway"
                   : "The car is back"}
             </AlertDialogAction>
           </AlertDialogFooter>

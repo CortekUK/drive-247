@@ -132,7 +132,7 @@ import { useV2 } from "@/lib/v2-context";
 import { useRentalDetailV2 } from "@/components/rentals-v2/rental-detail/use-rental-detail-v2";
 import { useExtrasOverview } from "@/components/rentals-v2/rental-detail/use-extras-overview";
 import {
-  STAGES,
+  stagesFor,
   readStage,
   stageHref,
   stageValues,
@@ -161,8 +161,7 @@ import { useVehicleRecord } from "@/components/vehicles-v2/use-vehicle-record";
 // vehicle's section name would resolve on a customer and land on the wrong tab.
 // See `isCustomerDetailPage` below.
 import {
-  SECTION_GROUPS as CUSTOMER_SECTION_GROUPS,
-  SECTIONS as CUSTOMER_SECTIONS,
+  sectionGroupsFor as customerSectionGroupsFor,
   customerIdFromPath,
   readSectionFrom as readCustomerSection,
   sectionHref as customerSectionHref,
@@ -377,7 +376,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
     isGraceExpired,
     graceSeverity,
   } = useTenantSubscription();
-  const { isManager, canView, canViewSettings } = useManagerPermissions();
+  const { isManager, canView, canViewSettings, canSeePayments } = useManagerPermissions();
 
   // A failed payment outranks everything else in the footer badge: it is the
   // one state that needs the operator to DO something, and it escalates
@@ -1002,7 +1001,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
           active: railExtension.step === s.id,
           href: extensionHref(rentalDetailId, { ...railExtension, step: s.id }),
         }))
-      : STAGES.map((s) => ({
+      : stagesFor(canSeePayments).map((s) => ({
           id: s.id, label: s.label, icon: s.icon, prompt: s.prompt,
           value: s.id === "extras" ? extrasOverview.value : rentalStageValues[s.id],
           note: s.id === "extras" ? extrasOverview.note : (rentalStageNotes[s.id] ?? null),
@@ -1297,7 +1296,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
             // what the rest of this sidebar does at this width.
             <SidebarGroup className="p-1.5">
               <SidebarMenu>
-                {CUSTOMER_SECTIONS.map((s) => (
+                {customerSectionGroupsFor(canSeePayments).flatMap((g) => g.items).map((s) => (
                   <SidebarMenuItem key={s.id}>
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -1324,7 +1323,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
               </SidebarMenu>
             </SidebarGroup>
           ) : (
-            CUSTOMER_SECTION_GROUPS.map((group, groupIndex) => (
+            customerSectionGroupsFor(canSeePayments).map((group, groupIndex) => (
               <SidebarGroup key={group.label} className="p-1.5 pb-0">
                 <SidebarGroupContent>
                   {groupIndex > 0 && <div className="mx-2.5 mb-1.5 border-t" />}

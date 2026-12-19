@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import type { EnhancedRental, RentalStats } from "@/hooks/use-enhanced-rentals";
+import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { formatCurrency } from "@/lib/format-utils";
 import { HeroChart, HeroRow, type HeroMetric } from "@/components/shared/hero-chart-v2";
 import { FeaturedDeck } from "@/components/shared/featured-deck-v2";
@@ -64,13 +65,14 @@ const DECK_ROUTES = ["/rentals", "/turo-bridge"] as const;
 export function RentalsOverview({ stats, rentals, currencyCode, filtered, onOpenCalendar }: Props) {
   // The series math is shared with the customer portal's Rentals graph
   // (shared/portal-v2/rentals-metrics.ts), so the two cannot count differently.
+  const { canSeePayments } = useManagerPermissions();
   const metrics = useMemo<HeroMetric[]>(
     () =>
       rentalsHeroMetrics(
         rentals.map((r) => ({ createdAt: r.created_at, start: r.start_date, status: r.computed_status, amount: r.total_amount })),
         { format: (v) => formatCurrency(v, currencyCode), countLabel: "New bookings" },
-      ),
-    [rentals, currencyCode],
+      ).filter((m) => canSeePayments || m.key !== "booked-value"),
+    [rentals, currencyCode, canSeePayments],
   );
 
   const handlers = useMemo(() => ({ openCalendar: onOpenCalendar }), [onOpenCalendar]);
