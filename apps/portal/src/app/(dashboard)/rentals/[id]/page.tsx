@@ -4009,7 +4009,9 @@ const RentalDetail = () => {
                             {(() => {
                               const manualPaid = manualPaidByCategory?.[category] ?? 0;
                               const refundedForCat = refundBreakdown?.[category] ?? 0;
-                              const showUndo = manualPaid > 0 && refundedForCat === 0 && category !== 'Security Deposit';
+                              // A deposit taken as a hold has nothing to undo; one taken as a
+                              // charge can be recorded by mistake like any other.
+                              const showUndo = manualPaid > 0 && refundedForCat === 0 && (category !== 'Security Deposit' || depositIsCharged);
                               if (!showUndo) return null;
                               return (
                                 <button

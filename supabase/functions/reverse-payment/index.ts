@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { hasProcessorHandle } from "../_shared/payments/predicates.ts";
+import { planRefundClearing } from "../_shared/reverse-refund-rules.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -128,6 +129,62 @@ serve(async (req) => {
 
     console.log("Found", applications?.length || 0, "payment applications to reverse");
 
+    // 3b. Clear any refund that was only written down against this payment.
+    // If the payment never happened, neither did its refund; left behind, it
+    // makes an unpaid charge read "Refunded" and blocks collecting it. This runs
+    // BEFORE anything else changes, so a failure here leaves the payment as it
+    // was and Reverse can simply be pressed again.
+    let refundCleared = 0;
+    let refundLeft = 0;
+    if (payment.rental_id && applications && applications.length > 0) {
+      const { data: entries, error: entriesError } = await supabase
+        .from("ledger_entries")
+        .select("id, type, category, extension_id, amount, reference, created_at")
+        .eq("rental_id", payment.rental_id)
+        .in("type", ["Charge", "Refund"]);
+      if (entriesError) throw new Error(`Could not read the rental's refunds: ${entriesError.message}`);
+
+      const groupOf = (e: any) => `${e.category}|${e.extension_id ?? ""}`;
+      const refundsByGroup = new Map<string, any[]>();
+      const groupByCharge = new Map<string, string>();
+      for (const e of entries || []) {
+        if (e.type === "Charge") groupByCharge.set(e.id, groupOf(e));
+        else refundsByGroup.set(groupOf(e), [...(refundsByGroup.get(groupOf(e)) || []), e]);
+      }
+
+      if (refundsByGroup.size > 0) {
+        const { data: allApplications, error: allAppsError } = await supabase
+          .from("payment_applications")
+          .select("payment_id, charge_entry_id, amount_applied")
+          .in("charge_entry_id", [...groupByCharge.keys()]);
+        if (allAppsError) throw new Error(`Could not read the rental's payments: ${allAppsError.message}`);
+
+        for (const [group, refunds] of refundsByGroup) {
+          const paid = (allApplications || []).filter((a: any) => groupByCharge.get(a.charge_entry_id) === group);
+          const sum = (rows: any[]) => rows.reduce((t, a) => t + Number(a.amount_applied || 0), 0);
+          const byThis = sum(paid.filter((a: any) => a.payment_id === paymentId));
+          if (byThis <= 0) continue;
+
+          const plan = planRefundClearing(byThis, sum(paid.filter((a: any) => a.payment_id !== paymentId)), refunds);
+          if (plan.remove.length > 0) {
+            const { error } = await supabase.from("ledger_entries").delete().in("id", plan.remove).eq("type", "Refund");
+            if (error) throw new Error(`Could not clear the refund: ${error.message}`);
+          }
+          for (const row of plan.reduce) {
+            const { error } = await supabase
+              .from("ledger_entries")
+              .update({ amount: row.amount, updated_at: new Date().toISOString() })
+              .eq("id", row.id)
+              .eq("type", "Refund");
+            if (error) throw new Error(`Could not clear the refund: ${error.message}`);
+          }
+          refundCleared += plan.cleared;
+          refundLeft += plan.left;
+        }
+      }
+      console.log("Refunds cleared with this payment:", refundCleared, "left in place:", refundLeft);
+    }
+
     // 4. Restore remaining_amount on each charge that was paid
     if (applications && applications.length > 0) {
       for (const app of applications) {
@@ -196,39 +253,16 @@ serve(async (req) => {
       }
     }
 
-    // 7. Handle the payment's ledger entry
-    // Find the ledger entry created for this payment (type: 'Payment')
-    const { data: paymentLedgerEntry, error: ledgerError } = await supabase
+    // 7. Remove the payment's own ledger entry, as Undo does. This used to insert
+    // an offsetting 'Adjustment' row instead, which the database always refused
+    // (that type is not allowed, and payment_id is unique), so the reversed money
+    // stayed counted as paid. The payments row stays, marked Reversed, as history.
+    const { error: ledgerError } = await supabase
       .from("ledger_entries")
-      .select("id, amount")
+      .delete()
       .eq("payment_id", paymentId)
-      .eq("type", "Payment")
-      .maybeSingle();
-
-    if (!ledgerError && paymentLedgerEntry) {
-      // Create a reversal ledger entry (positive amount to offset the negative payment)
-      const { error: reversalError } = await supabase
-        .from("ledger_entries")
-        .insert({
-          rental_id: payment.rental_id,
-          customer_id: payment.customer_id,
-          vehicle_id: payment.vehicle_id,
-          tenant_id: payment.tenant_id,
-          entry_date: new Date().toISOString().split('T')[0],
-          type: 'Adjustment',
-          category: 'Adjustment',
-          amount: Math.abs(paymentLedgerEntry.amount), // Positive to offset negative payment
-          remaining_amount: 0,
-          reference: `Payment Reversal: ${reason}`,
-          payment_id: paymentId,
-        });
-
-      if (reversalError) {
-        console.error("Error creating reversal ledger entry:", reversalError);
-      } else {
-        console.log("Created reversal ledger entry");
-      }
-    }
+      .eq("type", "Payment");
+    if (ledgerError) throw new Error(`Could not remove the payment entry: ${ledgerError.message}`);
 
     // 8. Update the payment record
     const { error: updatePaymentError } = await supabase
@@ -260,6 +294,8 @@ serve(async (req) => {
           paymentId,
           amount: payment.amount,
           applicationsReversed: applications?.length || 0,
+          refundCleared,
+          refundLeft,
           reason,
         }
       }),
