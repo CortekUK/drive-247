@@ -92,7 +92,9 @@ Deno.serve(async (req) => {
     // (Ghulam, 2026-10-19) — no separate recipient list to keep up to date.
     const { data: team, error: recipientsError } = await supabase
       .from("platform_team_members")
-      .select("app_user_id, platform_role, app_users!inner(email, is_active)")
+      // The key is named: `created_by` points at app_users too, and without it
+      // the lookup is refused as ambiguous and nobody is emailed (Oct to 19 Dec).
+      .select("app_user_id, platform_role, app_users!platform_team_members_app_user_id_fkey!inner(email, is_active)")
       .in("platform_role", ["super_admin", "manager"])
       .eq("app_users.is_active", true);
 
