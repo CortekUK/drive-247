@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Gavel, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui-v2/button";
+import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { AddFineDialog } from "@/components/fines/add-fine-dialog";
 import { moneyIn } from "./derive";
 import { EmptyHint, Meta, Panel, Pill, ProducedFrom, Section, Stat, fmtDate, listCls } from "./kit";
@@ -15,6 +16,9 @@ import type { SectionProps } from "./sections";
 
 export function SectionFines({ c, onJump, canEdit, currency }: SectionProps) {
   const [addOpen, setAddOpen] = useState(false);
+  // The same rule as the fine notices: an amount needs Payments or Fines (feat-036).
+  const { canView, canSeePayments } = useManagerPermissions();
+  const showAmounts = canSeePayments || canView("fines");
   const money = moneyIn(currency);
   const unpaid = c.fines.filter((f) => f.status === "Open");
   const unpaidTotal = unpaid.reduce((s, f) => s + f.amount, 0);
@@ -43,7 +47,7 @@ export function SectionFines({ c, onJump, canEdit, currency }: SectionProps) {
             <Stat
               label="Unpaid"
               value={String(unpaid.length)}
-              hint={unpaid.length ? money(unpaidTotal) : "Nothing outstanding"}
+              hint={unpaid.length ? (showAmounts ? money(unpaidTotal) : undefined) : "Nothing outstanding"}
               tone={unpaid.length ? "warning" : undefined}
             />
             <Stat
@@ -67,7 +71,7 @@ export function SectionFines({ c, onJump, canEdit, currency }: SectionProps) {
                         {f.reference} · {f.vehicle}
                       </p>
                     </div>
-                    <p className="shrink-0 text-sm font-semibold tabular-nums max-sm:ml-[3.25rem] max-sm:mr-auto">{money(f.amount)}</p>
+                    <p hidden={!showAmounts} className="shrink-0 text-sm font-semibold tabular-nums max-sm:ml-[3.25rem] max-sm:mr-auto">{money(f.amount)}</p>
                     <Pill tone={f.status === "Open" ? "warning" : f.status === "Paid" ? "success" : "neutral"}>
                       {f.status}
                     </Pill>
