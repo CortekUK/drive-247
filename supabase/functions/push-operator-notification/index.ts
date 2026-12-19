@@ -119,29 +119,29 @@ Deno.serve(async (req) => {
     data: { notificationId: n.id, type: n.type, tenantId: n.tenant_id },
   };
 
-  const results = await mapLimit(recipients, SEND_CONCURRENCY, async (sub) => ({
-    sub,
-    result: await sendWebPush(
-      { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth },
-      access(sub.app_user_id).payments
-        ? payload
-        : { ...payload, title: withoutAmounts(payload.title) || 'New notification', body: withoutAmounts(payload.body) || undefined },
-      vapid,
-    ),
-  }));
+  const results = await mapLimit(recipients, SEND_CONCURRENCY, async (sub) => {
+    const sent: PushPayload = access(sub.app_user_id).payments
+      ? payload
+      : { ...payload, title: withoutAmounts(payload.title) || 'New notification', body: withoutAmounts(payload.body) || undefined };
+    return {
+      sub,
+      sent,
+      result: await sendWebPush({ endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth }, sent, vapid),
+    };
+  });
 
   const nowIso = new Date().toISOString();
   const succeeded = results.filter((r) => r.result.ok).map((r) => r.sub.id);
   const expired = results.filter((r) => r.result.expired).map((r) => r.sub.id);
   const bookkeeping: PromiseLike<unknown>[] = [
     supabase.from('push_notification_log').insert(
-      results.map(({ sub, result }) => ({
+      results.map(({ sub, sent, result }) => ({
         tenant_id: n.tenant_id,
         subscription_id: sub.id,
         endpoint: sub.endpoint,
         audience: 'staff',
-        title,
-        body: payload.body ?? null,
+        title: sent.title,
+        body: sent.body ?? null,
         url: payload.url ?? null,
         status: result.ok ? 'sent' : result.expired ? 'expired' : 'failed',
         http_status: result.status || null,
