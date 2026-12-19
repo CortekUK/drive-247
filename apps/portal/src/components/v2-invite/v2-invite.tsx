@@ -22,12 +22,18 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAnnouncementBlocked } from "@/hooks/use-announcement-blocked";
-import { parseV2InviteSeen, seesV2Invite, v2InviteDue, v2InviteKey, v2InviteLinks } from "@/lib/v2-invite";
+import { parseV2InviteSeen, seesV2Invite, v2InviteDue, v2InviteKey, v2InviteLinks, type V2InviteSeen } from "@/lib/v2-invite";
 import { usePortalExperience } from "@/lib/v2-context";
 import { useAuthStore } from "@/stores/auth-store";
 
 /** Nothing else may have been on screen for this long before it opens by itself. */
 const QUIET_MS = 1200;
+/**
+ * Closing it counts as shown, and so does having it up for this long. Opening
+ * alone does not: a page that is being left opens it for a blink while the next
+ * one loads, and the person would not see it again for 24 hours.
+ */
+const SEEN_AFTER_MS = 3000;
 /** How often a tab that stays open checks whether the 24 hours are over. */
 const CHECK_MS = 60_000;
 
@@ -57,15 +63,29 @@ function Invite({ slug, storeKey, showGate, suppressed }: { slug: string; storeK
   const [open, setOpen] = useState(false);
   const { system: busy } = useAnnouncementBlocked({ showGate, ownDialogOpen: open });
 
-  const show = useCallback(() => {
-    // Stamped when it opens, so closing the tab on it counts as shown.
+  // The same record for this page alone, for a browser that cannot keep it:
+  // without it, the dialog would come straight back after every close.
+  const here = useRef<V2InviteSeen | null>(null);
+  const markSeen = useCallback(() => {
+    here.current = { at: Date.now(), signIn };
     try {
-      window.localStorage.setItem(storeKey, JSON.stringify({ at: Date.now(), signIn }));
+      window.localStorage.setItem(storeKey, JSON.stringify(here.current));
     } catch {
-      // Private window: it simply opens again next time.
+      // Private window: it opens again on the next page load.
     }
-    setOpen(true);
   }, [storeKey, signIn]);
+
+  const visible = open && !showGate;
+  useEffect(() => {
+    if (!visible) return;
+    const timer = window.setTimeout(markSeen, SEEN_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [visible, markSeen]);
+
+  const close = () => {
+    markSeen();
+    setOpen(false);
+  };
 
   const waiting = open || busy || suppressed || showGate;
   useEffect(() => {
@@ -77,7 +97,8 @@ function Invite({ slug, storeKey, showGate, suppressed }: { slug: string; storeK
       } catch {
         raw = null;
       }
-      if (document.visibilityState === "visible" && v2InviteDue(parseV2InviteSeen(raw), signIn, Date.now())) show();
+      const seen = parseV2InviteSeen(raw) ?? here.current;
+      if (document.visibilityState === "visible" && v2InviteDue(seen, signIn, Date.now())) setOpen(true);
     };
     const first = window.setTimeout(check, QUIET_MS);
     const every = window.setInterval(check, CHECK_MS);
@@ -85,12 +106,12 @@ function Invite({ slug, storeKey, showGate, suppressed }: { slug: string; storeK
       window.clearTimeout(first);
       window.clearInterval(every);
     };
-  }, [waiting, storeKey, signIn, show]);
+  }, [waiting, storeKey, signIn]);
 
   return (
     <>
-      <Strip onDetails={show} />
-      <InviteDialog slug={slug} open={open && !showGate} onClose={() => setOpen(false)} />
+      <Strip onDetails={() => setOpen(true)} />
+      <InviteDialog slug={slug} open={visible} onClose={close} />
     </>
   );
 }
