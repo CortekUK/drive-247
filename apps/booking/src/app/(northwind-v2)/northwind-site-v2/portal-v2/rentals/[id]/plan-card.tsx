@@ -87,7 +87,7 @@ export function useUpcomingPayments(rentalId: string): number {
  * one is already in the rental's ledger), and the return day the booking was
  * priced to, which is the day the first extra days start.
  */
-export function useExtraDays(rentalId: string): { toCome: Array<{ id: string; label: string; amount: number }>; bookedUntil: string | null } {
+export function useExtraDays(rentalId: string): { toCome: Array<{ id: string; label: string; amount: number }>; bookedUntil: string | null; dropped: number } {
   const { data } = useRentalPlan(rentalId);
   const extra = (data?.rows ?? []).filter((r) => r.kind === 'extension');
   return {
@@ -95,6 +95,8 @@ export function useExtraDays(rentalId: string): { toCome: Array<{ id: string; la
       .filter((r) => r.state === 'scheduled')
       .map((r) => ({ id: r.id, label: `Extra days · ${formatDate(r.period_start)} to ${formatDate(r.period_end)}`, amount: amountToCents(r.total_amount) / 100 })),
     bookedUntil: extra.reduce<string | null>((first, r) => (first === null || r.period_start < first ? r.period_start : first), null),
+    // Parts of the booking itself that will never be taken, because the rental ended first.
+    dropped: (data?.rows ?? []).filter((r) => r.kind !== 'extension' && r.state === 'cancelled').reduce((sum, r) => sum + amountToCents(r.total_amount), 0) / 100,
   };
 }
 
@@ -269,9 +271,11 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
               );
             })}
           </ol>
-          <p className="border-t border-pv-border px-6 py-3 text-[13px] text-pv-muted-fg">
-            Each payment is taken from your card the day before the days it covers. No card on file? We email you a link to pay.
-          </p>
+          {rows.some((r) => r.state === 'scheduled') ? (
+            <p className="border-t border-pv-border px-6 py-3 text-[13px] text-pv-muted-fg">
+              Each payment is taken from your card the day before the days it covers. No card on file? We email you a link to pay.
+            </p>
+          ) : null}
         </Card>
       ) : null}
 
