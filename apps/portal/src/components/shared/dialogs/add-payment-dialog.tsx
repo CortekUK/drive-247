@@ -612,7 +612,7 @@ export const AddPaymentDialog = ({
    * closed now, so the customer cannot pay the same money again. Same rule as the hourly
    * split-payments job, which still closes any link this misses. Never fails the recording.
    */
-  const closeUnpaidLinksIfSettled = async (paidRentalId: string) => {
+  const closeUnpaidLinksIfSettled = async (paidRentalId: string): Promise<boolean> => {
     try {
       const [plan, charges, links] = await Promise.all([
         (supabase as any).from('rental_payment_plans').select('rental_id').eq('rental_id', paidRentalId).maybeSingle(),
@@ -623,15 +623,17 @@ export const AddPaymentDialog = ({
       const failed = plan.error || charges.error || links.error;
       if (failed) throw failed;
       const owedCents = (charges.data ?? []).reduce((sum, c) => sum + Math.round(Number(c.remaining_amount ?? 0) * 100), 0);
-      if (!plan.data || owedCents > 0) return;
+      if (!plan.data || owedCents > 0 || !links.data?.length) return false;
       await Promise.all((links.data ?? []).map(async (link) => {
         const { data, error } = await supabase.functions.invoke('void-payment-link', {
           body: { paymentId: link.id, reason: 'The money was paid another way' },
         });
         if (error || data?.success === false) console.warn('Payment link not closed, the hourly job will:', link.id, error ?? data?.error);
       }));
+      return true;
     } catch (cause) {
       console.warn('Unpaid links not checked, the hourly job will:', cause);
+      return false;
     }
   };
 
@@ -793,14 +795,14 @@ export const AddPaymentDialog = ({
         throw new Error(applyResult?.error || applyResult?.detail || 'Payment processing failed');
       }
 
-      await closeUnpaidLinksIfSettled(rentalId);
-
       toast({ title: "Payment Recorded", description: `Payment of ${formatCurrency(data.amount, tenant?.currency_code || 'USD')} has been recorded and applied.` });
       logAction({ action: "payment_created", entityType: "payment", entityId: payment.id, details: { amount: data.amount, method: data.method || "manual", customer_id: finalCustomerId } });
       await invalidateAllPaymentQueries(finalCustomerId);
       if (onPaymentSuccess) onPaymentSuccess('recorded');
       form.reset();
       onOpenChange(false);
+      // Behind the closed window: Stripe can take several seconds, and staff need not wait for it.
+      void closeUnpaidLinksIfSettled(rentalId).then((closed) => (closed ? invalidateAllPaymentQueries(finalCustomerId) : undefined));
     } catch (error) {
       console.error("Error adding payment:", error);
       toast({ title: "Error", description: (error as any).message || "Failed to add payment.", variant: "destructive" });
