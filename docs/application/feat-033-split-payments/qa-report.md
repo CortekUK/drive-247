@@ -214,3 +214,26 @@ On any company's v2 address. v1 must look exactly as before.
 - [ ] Checked
 44. Website, Home, "How renting works": dates and place, car, pay, license, cover and sign, keys, as a real booking goes.
 - [ ] Checked
+
+## Found while checking every v1 company, 19 December 2026
+
+45. Website, a company with old rentals nobody closed (Moore Luxe, Paramount): their cars can be booked. A car whose rental is only a few days late, or renews by itself, still cannot.
+- [ ] Checked
+46. Website, a company that rents by the week only (Flow Auto): all its cars show with "a week" on Home, Fleet, the booking list and the car's window, and 7 days can be booked at the weekly price.
+- [ ] Checked
+47. Website, any company with its own color: the page opens in that color, with no flash of ours first.
+- [ ] Checked
+48. Super admin, suspend a test company: every page of its v2 website says "Currently unavailable". Make it active again: the site is back.
+- [ ] Checked
+49. Portal, a rental that is out, type a return mileage with one digit too many: it asks before saving and bills nothing. "It is right, save it" saves it.
+- [ ] Checked
+50. Portal, Dashboard, "We've brought in $X so far this month": redo it on a calculator from this month's payments, refunds taken off.
+- [ ] Checked
+51. Portal, a rental from last year: its dates on Payments and Management say the year.
+- [ ] Checked
+52. Portal, v1 and v2: staff can still open, sign, remind and void an agreement. A link to the same agreement without signing in is refused.
+- [ ] Checked
+53. Super admin, Rental Companies: the list, its filters, add, suspend and delete work as before.
+- [ ] Checked
+54. A live company misses a payment, or its subscription ends: the team's billing address gets one email. A test-mode payment sends none.
+- [ ] Checked
