@@ -22,6 +22,7 @@ What a renter and staff see. No rule is decided on a screen: the sums are spec 0
 - 04.14 The renter's rental page shows the payment plan with "Pay now" on their next part, and the end question: Keep it longer / I'll return it, a day to pick, "You asked to keep the car until…" with Take it back, or when and where to return it.
 - 04.15 The renter's "paid of total" bar counts the parts still to come in the total, so a rental paid in parts does not read as paid in full after its first payment.
 - 04.16 None of this shows for a rental that renews by itself in v1.
+- 04.17 A rental made before plans existed and then made longer shows its one "Extra days" payment, to staff and to the renter, with the same buttons as any other part.
 
 ## Worked examples
 None. Row 10 of spec 01 is the booking in the pictures: 317.00 today, 297.00, 127.28.
@@ -44,7 +45,7 @@ The amount on the button is checked by the server against what the bill owes bef
 ## Proof
 | Statement | Proved by |
 |---|---|
-| 04.1 to 04.16 | QA report. Seen on local sites against staging on 18 Dec 2026: 04.1, 04.2, 04.3, 04.4, 04.6, 04.8, 04.9, 04.10, 04.12, 04.13, 04.14. |
+| 04.1 to 04.17 | QA report. Seen on local sites against staging on 18 Dec 2026: 04.1, 04.2, 04.3, 04.4, 04.6, 04.8, 04.9, 04.10, 04.12, 04.13, 04.14. |
 
 ## Not in this spec
 The v2 addresses and the v1 notice: spec 05.
