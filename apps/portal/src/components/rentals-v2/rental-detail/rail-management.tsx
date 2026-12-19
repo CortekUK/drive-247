@@ -70,8 +70,12 @@ const day = (iso: string | null) =>
     ? shortDay(new Date(`${String(iso).slice(0, 10)}T00:00:00`))
     : "Open-ended";
 
-/** The charges that make up the booking itself (not what was added after it). */
-const BOOKING_CATEGORIES = new Set(["Rental", "Tax", "Service Fee", "Delivery Fee", "Collection Fee", "Insurance", "Extras"]);
+/** The charges that make up the rental for the dates on the card. The dates move when the rental is made
+    longer, so the extra days' charges count too. Fines, mileage and other late charges do not. */
+const BOOKING_CATEGORIES = new Set([
+  "Rental", "Tax", "Service Fee", "Delivery Fee", "Collection Fee", "Insurance", "Extras",
+  "Extension Rental", "Extension Tax", "Extension Service Fee", "Extension Insurance",
+]);
 
 function plansOf(detail: RentalDetailV2, bookingTotal: number | null): Plan[] {
   const r = detail.rental;
@@ -229,7 +233,15 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
         .eq("rental_id", detail.rental.id)
         .eq("type", "Charge");
       if (error) throw error;
-      const sum = (data ?? []).filter((c: any) => BOOKING_CATEGORIES.has(c.category)).reduce((s: number, c: any) => s + Number(c.amount || 0), 0);
+      // Split payments: a later part is only billed on its day, so add the parts still to come.
+      const { data: parts, error: partsError } = await (supabase as any)
+        .from("rental_split_payments_view")
+        .select("total_amount")
+        .eq("rental_id", detail.rental.id)
+        .eq("state", "scheduled");
+      if (partsError) throw partsError;
+      const billed = (data ?? []).filter((c: any) => BOOKING_CATEGORIES.has(c.category)).reduce((s: number, c: any) => s + Number(c.amount || 0), 0);
+      const sum = (parts ?? []).reduce((s: number, p: any) => s + Number(p.total_amount || 0), billed);
       return sum > 0 ? Math.round(sum * 100) / 100 : null;
     },
   });
