@@ -198,7 +198,8 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
 
   if (!data || rental.auto_extend_enabled) return null;
 
-  const isSplit = rows.length > 1 && plan?.status !== "void";
+  // Extra days are always a payment of their own, even when they are the only row (a rental made before plans existed).
+  const isSplit = (rows.length > 1 || rows.some((r) => r.kind === "extension")) && plan?.status !== "void";
   const nextId = plan?.status === "active" ? rows.find((r) => r.state === "scheduled")?.id ?? null : null;
   const holding = plan?.status === "draft" && plan.pay_way === "link" && plan.hold_expires_at ? new Date(plan.hold_expires_at) : null;
   const canExtend = open && mayEdit && !!rental.end_date && plan?.status !== "draft";
@@ -271,7 +272,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
             <p className="text-sm font-semibold">
               Payment plan
               <span className="ml-2 font-normal text-muted-foreground">
-                {plan?.split_every_days ? `a payment every ${plural(plan.split_every_days, "day")}` : "paid in parts"}
+                {rows.length === 1 ? "for the extra days" : plan?.split_every_days ? `a payment every ${plural(plan.split_every_days, "day")}` : "paid in parts"}
                 {plan?.status === "draft" ? " · starts when the first payment is in" : ""}
               </span>
             </p>
@@ -286,7 +287,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
               const words = STATE_WORDS[row.state];
               const owed = amountToCents(row.remaining_amount);
               const key = `take:${row.id}`;
-              const takeable = mayEdit && open && (row.id === nextId || ((row.state === "due" || row.state === "failed") && row.seq > 1));
+              const takeable = mayEdit && open && (row.id === nextId || ((row.state === "due" || row.state === "failed") && (row.seq > 1 || row.kind === "extension")));
               return (
                 <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
                   <span className={cn("min-w-0 flex-1", row.state === "cancelled" && "text-muted-foreground line-through")}>
