@@ -206,18 +206,20 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
   const review = useReviewDamageReport(rental.id);
 
   const [confirming, setConfirming] = useState<HandoverType | null>(null);
-  /* The confirm stays up until everything is saved. It used to close at once, and
+  /* The confirm stays up until the rental itself has changed. It used to close at once, and
      leaving the page then saved the keys but left the rental open and the car Rented. */
   const [saving, setSaving] = useState(false);
+  /* The deposit and the email follow after that, so leaving is warned about until they are done too. */
+  const working = saving || markKeyHanded.isPending;
   useEffect(() => {
-    if (!saving) return;
+    if (!working) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [saving]);
+  }, [working]);
   const { toast } = useToast();
   /** How the car leaves, chosen in the collection confirm (QA R10.5). */
   const [collectBy, setCollectBy] = useState<"in_person" | "lockbox">("in_person");
@@ -454,18 +456,27 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
   const runConfirm = async () => {
     if (saving || !confirming) return;
     setSaving(true);
-    try {
-      if (confirming === "giving") await confirmCollection();
-      else {
-        await markKeyHanded.mutateAsync(confirming);
-        await refetch();
-      }
-    } catch {
-      // The hook has already said what went wrong.
-    } finally {
-      setSaving(false);
-      setConfirming(null);
+    const target = confirming === "giving" ? "active" : "closed";
+    let finished = false;
+    const work = (confirming === "giving"
+      ? confirmCollection()
+      : markKeyHanded.mutateAsync(confirming).then(() => void refetch())
+    )
+      .catch(() => {
+        // The hook has already said what went wrong.
+      })
+      .then(() => {
+        finished = true;
+      });
+    // Done waiting as soon as the rental has changed: the deposit and the email can take 20 seconds more.
+    while (!finished) {
+      await Promise.race([work, new Promise((resolve) => setTimeout(resolve, 700))]);
+      if (finished) break;
+      const { data } = await supabase.from("rentals").select("status").eq("id", rental.id).maybeSingle();
+      if (String(data?.status ?? "").toLowerCase() === target) break;
     }
+    setSaving(false);
+    setConfirming(null);
   };
 
   /* ── the panel ──────────────────────────────────────────────────────── */
@@ -555,7 +566,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
             ) : (
               <KeyRound className="size-4" />
             )}
-            {halfClosed ? "Finish closing the rental" : "Confirm return"}
+            {markKeyHanded.isPending ? "Finishing up" : halfClosed ? "Finish closing the rental" : "Confirm return"}
           </ActionButton>
         ) : (
           <ActionButton
