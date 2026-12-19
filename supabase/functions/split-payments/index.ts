@@ -104,7 +104,8 @@ Deno.serve(async (req) => {
       if (!UUID_RE.test(splitId)) return refuse(400, 'bad_request', 'The request could not be read.');
       const { data: found } = await sb.from('rental_split_payments').select('rental_id').eq('id', splitId).maybeSingle();
       if (!found) return NOT_FOUND();
-      const { data: renter } = await asUser.rpc('v2_is_renter_of', { p_rental_id: found.rental_id });
+      const { data: renter, error: renterError } = await asUser.rpc('v2_is_renter_of', { p_rental: found.rental_id });
+      if (renterError) throw renterError;
       if (renter !== true) return NOT_FOUND();
       const ctx = await loadRentalCtx(sb, found.rental_id);
       if (!ctx) return NOT_FOUND();
