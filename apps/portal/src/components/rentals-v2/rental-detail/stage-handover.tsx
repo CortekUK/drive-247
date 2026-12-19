@@ -46,6 +46,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { excessMileageState, expectedHoldCents } from "@/lib/handover-money";
 import {
   AlertTriangle,
   Camera,
@@ -270,6 +271,27 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
     enabled: givingHandover?.mileage != null && receivingHandover?.mileage != null,
   });
 
+  /* Saving the return reading adds the excess mileage charge by itself
+     (calculate-excess-mileage). This stage used to say nothing had been charged
+     and to raise it on Payments, which billed the renter twice (feat-034). The
+     key sits under "excess-mileage-charge", which saving a reading refreshes. */
+  const { data: excessCharges } = useQuery({
+    queryKey: ["excess-mileage-charge", rental.id, "handover-v2", tenant?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("ledger_entries")
+        .select("amount, remaining_amount")
+        .eq("rental_id", rental.id)
+        .eq("tenant_id", tenant!.id)
+        .eq("type", "Charge")
+        .eq("category", "Excess Mileage");
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!tenant?.id && receivingHandover?.mileage != null,
+  });
+  const excessState = excessMileageState(excessCharges);
+
   /* ── drift on the report ────────────────────────────────────────────── */
 
   const drift = useMemo<Drift[]>(() => {
@@ -418,13 +440,20 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
       : 0;
   const owedOnReturn = owedCents ?? 0;
 
+  /* Only promise a hold that will really be tried (feat-034). */
+  const holdCents = expectedHoldCents(settings, rental as any);
+
   const confirmCopy =
     confirming === "giving"
       ? {
           title: "Confirm the car has gone out?",
           body: `This records the collection against ${
             detail.customerName ?? "this customer"
-          }. If the rental is approved and paid, it also turns the rental Active, emails them to say it has started, and places the deposit hold on their card.`,
+          }, turns the rental Active and emails them to say it has started. ${
+            holdCents > 0
+              ? `It also tries to place the ${toCents(holdCents / 100)} deposit hold on their saved card.`
+              : "No deposit hold is placed."
+          }`,
         }
       : {
           title: "Confirm the car is back?",
@@ -583,11 +612,26 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
           {mileage.chargeAmount != null && mileage.chargeAmount > 0 && (
             <div className="mt-5 rounded-3xl bg-destructive-light px-5 py-4 ring-1 ring-destructive/20">
               <p className="text-sm font-medium text-destructive">
-                {money(mileage.chargeAmount)} of excess mileage to collect.
+                {toCents(mileage.chargeAmount)} of excess mileage{excessState === "paid" ? ", paid." : " to collect."}
               </p>
-              <p className="mt-1 text-xs text-destructive/80">
-                Nothing has been charged — raise it on the Payments stage, where it can be taken against a card.
-              </p>
+              {excessState !== "loading" && (
+                <p className="mt-1 text-xs text-destructive/80">
+                  {excessState === "owed"
+                    ? "Already added to this rental. Take the payment on Payments; there is no need to add a charge."
+                    : excessState === "paid"
+                      ? "It was added to this rental and has been paid."
+                      : "Not added to this rental yet. Add it on Payments, where it can be taken against a card."}
+                </p>
+              )}
+              {(excessState === "owed" || excessState === "not_added") && (
+                <button
+                  type="button"
+                  onClick={() => onStage("payments")}
+                  className="mt-2 cursor-pointer text-xs font-medium text-primary underline-offset-2 hover:underline dark:text-[hsl(var(--v2-link,var(--primary)))]"
+                >
+                  Go to Payments
+                </button>
+              )}
             </div>
           )}
 

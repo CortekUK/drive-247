@@ -3,6 +3,7 @@ import { boldsignTimeToIso } from '@/lib/boldsign-time';
 import { createClient } from '@supabase/supabase-js';
 import { isLeanTenant } from '@/lib/lean-areas';
 import { readTenantOnV2ById } from '@/lib/portal-tenant';
+import { requireAgreementStaff } from '@/lib/esign-staff';
 
 // BoldSign configuration — resolved per-request based on tenant mode
 const BOLDSIGN_BASE_URL = process.env.BOLDSIGN_BASE_URL || 'https://api.boldsign.com';
@@ -64,6 +65,9 @@ export async function POST(request: NextRequest) {
         console.log('Rental ID:', rentalId, 'Agreement ID:', agreementId);
 
         const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+        const staff = await requireAgreementStaff(request, supabase, { rentalId, agreementId, envelopeId });
+        if (!staff.ok) return staff.response;
         let documentId = envelopeId;
         let boldsignMode: 'test' | 'live' = 'test';
         let agreementType: string | null = null;

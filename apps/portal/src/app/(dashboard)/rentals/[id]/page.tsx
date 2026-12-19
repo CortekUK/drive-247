@@ -1,5 +1,6 @@
 "use client";
 
+import { esignHeaders } from '@/lib/esign-headers';
 import { LegacyDetailTimeline } from "@/components/timeline-v2/legacy-detail-timeline";
 import { useState, useEffect, useMemo, Fragment, Children, type ReactNode } from "react";
 import { differenceInDays, format } from "date-fns";
@@ -2244,7 +2245,7 @@ const RentalDetail = () => {
       try {
         const response = await fetch('/api/esign/status', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: await esignHeaders(),
           body: JSON.stringify({
             rentalId: id,
             envelopeId: originalAgreement?.document_id || rental?.docusign_envelope_id,
@@ -2297,7 +2298,7 @@ const RentalDetail = () => {
       // Fetch from eSign via local API route
       const response = await fetch('/api/esign/view', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await esignHeaders(),
         body: JSON.stringify({
           rentalId: id,
           envelopeId: rental?.docusign_envelope_id
@@ -2371,7 +2372,7 @@ const RentalDetail = () => {
 
       const response = await fetch('/api/esign/view', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await esignHeaders(),
         body: JSON.stringify({ rentalId: id, agreementId }),
       });
       const data = await response.json();

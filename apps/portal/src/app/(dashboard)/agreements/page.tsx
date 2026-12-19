@@ -1,5 +1,6 @@
 "use client";
 
+import { esignHeaders } from '@/lib/esign-headers';
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { openDocument, signedDocumentUrl } from "@/lib/document-url"; // QA I4.13: signed link (bucket going private)
@@ -309,7 +310,7 @@ function AgreementsList() {
 
       const response = await fetch("/api/esign/view", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await esignHeaders(),
         body: JSON.stringify(body),
       });
       const result = await response.json();
@@ -349,7 +350,7 @@ function AgreementsList() {
 
       const response = await fetch("/api/esign/view", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await esignHeaders(),
         body: JSON.stringify(body),
       });
       const result = await response.json();
@@ -414,7 +415,7 @@ function AgreementsList() {
 
       const response = await fetch("/api/esign/sign", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await esignHeaders(),
         body: JSON.stringify(body),
       });
       const result = await response.json();
@@ -461,7 +462,7 @@ function AgreementsList() {
         try {
           await fetch("/api/esign/status", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: await esignHeaders(),
             body: JSON.stringify(body),
           });
         } catch {}
@@ -508,7 +509,7 @@ function AgreementsList() {
 
       const remindRes = await fetch("/api/esign/remind", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await esignHeaders(),
         body: JSON.stringify(remindBody),
       });
       const remindData = await remindRes.json();
@@ -568,7 +569,7 @@ function AgreementsList() {
 
       const response = await fetch("/api/esign/void", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await esignHeaders(),
         body: JSON.stringify(body),
       });
       const data = await response.json();

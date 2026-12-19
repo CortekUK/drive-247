@@ -47,6 +47,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useTenant } from "@/contexts/TenantContext";
 import { usePickupLocations } from "@/hooks/use-pickup-locations";
+import { useRentalSettings } from "@/hooks/use-rental-settings";
+import { depositIsCompanyWide } from "@/lib/handover-money";
 import { useAuditLog } from "@/hooks/use-audit-log";
 import { useAuditLogOnOpen } from "@/hooks/use-audit-log-on-open";
 import { cn } from "@/lib/utils";
@@ -317,6 +319,13 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
     },
   });
 
+  /* One company-wide deposit means a figure typed here is never used, so the box
+     shows that amount and takes no typing, as on the car's own Rates tab (feat-034). */
+  const { settings: rentalSettings } = useRentalSettings();
+  const companyDeposit = depositIsCompanyWide(rentalSettings);
+  const companyDepositAmount =
+    rentalSettings?.security_deposit_enabled === false ? 0 : Number(rentalSettings?.global_deposit_amount) || 0;
+
   const v = form.watch();
   const errors = form.formState.errors;
   const err = (k: FieldPath<Values>) => (errors as Record<string, { message?: string } | undefined>)[k]?.message;
@@ -479,7 +488,7 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
           has_remote_immobiliser: data.has_remote_immobiliser,
           security_notes: data.security_notes || null,
           description: data.description || null,
-          security_deposit: data.security_deposit || null,
+          security_deposit: companyDeposit ? null : data.security_deposit || null,
           daily_mileage: data.daily_mileage || null,
           weekly_mileage: data.weekly_mileage || null,
           monthly_mileage: data.monthly_mileage || null,
@@ -807,8 +816,24 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
                       {num(k, { placeholder: "0.00", prefix: currency })}
                     </Cell>
                   ))}
-                  <Cell label="Pre-authorization" error={err("security_deposit")} hint="Held on the card at booking">
-                    {num("security_deposit", { placeholder: "0.00", prefix: currency })}
+                  <Cell
+                    label="Pre-authorization"
+                    error={companyDeposit ? undefined : err("security_deposit")}
+                    hint={companyDeposit ? "One amount for every car. Change it in Settings." : "Held on the card, not charged"}
+                  >
+                    {companyDeposit ? (
+                      <div className="relative">
+                        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{currency}</span>
+                        <input
+                          value={companyDepositAmount.toFixed(2)}
+                          disabled
+                          aria-label="Pre-authorization, set for every car in Settings"
+                          className={cn(CONTROL, "cursor-not-allowed pl-8 opacity-60")}
+                        />
+                      </div>
+                    ) : (
+                      num("security_deposit", { placeholder: "0.00", prefix: currency })
+                    )}
                   </Cell>
                 </>
               )}
