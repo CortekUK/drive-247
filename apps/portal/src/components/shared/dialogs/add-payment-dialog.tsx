@@ -607,6 +607,34 @@ export const AddPaymentDialog = ({
   // checkbox checked. Everything downstream keys off this, not the raw prop.
   const shouldConfirmMode = depositHoldApplicable && depositHoldEnabled;
 
+  /**
+   * The money came in by hand: once the rental owes nothing, a payment link emailed before is
+   * closed now, so the customer cannot pay the same money again. Same rule as the hourly
+   * split-payments job, which still closes any link this misses. Never fails the recording.
+   */
+  const closeUnpaidLinksIfSettled = async (paidRentalId: string) => {
+    try {
+      const [plan, charges, links] = await Promise.all([
+        (supabase as any).from('rental_payment_plans').select('rental_id').eq('rental_id', paidRentalId).maybeSingle(),
+        supabase.from('ledger_entries').select('remaining_amount').eq('rental_id', paidRentalId).eq('type', 'Charge'),
+        supabase.from('payments').select('id').eq('rental_id', paidRentalId).eq('status', 'Pending')
+          .eq('booking_source', 'admin').not('stripe_checkout_session_id', 'is', null),
+      ]);
+      const failed = plan.error || charges.error || links.error;
+      if (failed) throw failed;
+      const owedCents = (charges.data ?? []).reduce((sum, c) => sum + Math.round(Number(c.remaining_amount ?? 0) * 100), 0);
+      if (!plan.data || owedCents > 0) return;
+      await Promise.all((links.data ?? []).map(async (link) => {
+        const { data, error } = await supabase.functions.invoke('void-payment-link', {
+          body: { paymentId: link.id, reason: 'The money was paid another way' },
+        });
+        if (error || data?.success === false) console.warn('Payment link not closed, the hourly job will:', link.id, error ?? data?.error);
+      }));
+    } catch (cause) {
+      console.warn('Unpaid links not checked, the hourly job will:', cause);
+    }
+  };
+
   // Manual payment submit
   const onSubmit = async (data: PaymentFormData) => {
     // Gate: if the operator hasn't yet seen the "Record Payment doesn't auto-hold"
@@ -765,6 +793,8 @@ export const AddPaymentDialog = ({
         throw new Error(applyResult?.error || applyResult?.detail || 'Payment processing failed');
       }
 
+      await closeUnpaidLinksIfSettled(rentalId);
+
       toast({ title: "Payment Recorded", description: `Payment of ${formatCurrency(data.amount, tenant?.currency_code || 'USD')} has been recorded and applied.` });
       logAction({ action: "payment_created", entityType: "payment", entityId: payment.id, details: { amount: data.amount, method: data.method || "manual", customer_id: finalCustomerId } });
       await invalidateAllPaymentQueries(finalCustomerId);
@@ -829,6 +859,8 @@ export const AddPaymentDialog = ({
           successUrl: rentalId ? `${portalOrigin}/rentals/${rentalId}?payment=success` : portalOrigin,
           cancelUrl: rentalId ? `${portalOrigin}/rentals/${rentalId}?payment=cancelled` : portalOrigin,
           source: 'portal',
+          // The rental is already booked: this link running out, or being closed, must not cancel it.
+          keepRentalOnExpiry: true,
           ...(targetCategories && targetCategories.length > 0 ? { targetCategories } : {}),
           ...(extensionId ? { extensionId } : {}),
           // First-rental flow: after the rental payment captures, the webhook
@@ -1150,6 +1182,8 @@ export const AddPaymentDialog = ({
           successUrl: `${bookingOrigin}/booking-success?type=invoice&status=paid&session_id={CHECKOUT_SESSION_ID}`,
           cancelUrl: `${bookingOrigin}/portal/payments`,
           source: 'portal',
+          // The rental is already booked: this link running out, or being closed, must not cancel it.
+          keepRentalOnExpiry: true,
           ...(targetCategories && targetCategories.length > 0 ? { targetCategories } : {}),
           ...(extensionId ? { extensionId } : {}),
           // First-rental flow: after the rental payment captures, the webhook
