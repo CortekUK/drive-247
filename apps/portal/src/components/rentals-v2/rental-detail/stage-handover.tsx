@@ -44,7 +44,7 @@
  * thing to do rather than a rule nobody explained.
  */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { excessMileageState, expectedHoldCents, unlikelyMiles } from "@/lib/handover-money";
 import {
@@ -205,6 +205,18 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
   const review = useReviewDamageReport(rental.id);
 
   const [confirming, setConfirming] = useState<HandoverType | null>(null);
+  /* The confirm stays up until everything is saved. It used to close at once, and
+     leaving the page then saved the keys but left the rental open and the car Rented. */
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (!saving) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saving]);
   const { toast } = useToast();
   /** How the car leaves, chosen in the collection confirm (QA R10.5). */
   const [collectBy, setCollectBy] = useState<"in_person" | "lockbox">("in_person");
@@ -230,6 +242,21 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
     },
     enabled: !!tenant?.id,
   });
+  /* A rental paid in parts: closing it cancels the payments not taken yet (feat-033). */
+  const { data: toCome, refetch: refetchToCome } = useQuery({
+    queryKey: ["handover-to-come-v2", rental.id],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("rental_split_payments_view")
+        .select("total_amount")
+        .eq("rental_id", rental.id)
+        .eq("state", "scheduled");
+      if (error) throw error;
+      const rows = (data ?? []) as { total_amount: number | string }[];
+      return { count: rows.length, cents: rows.reduce((sum, r) => sum + Math.round(Number(r.total_amount || 0) * 100), 0) };
+    },
+    enabled: !!tenant?.id,
+  });
   const signed = ["completed", "signed"].includes(String(rental.document_status ?? "").toLowerCase());
   const missing: { text: string; stage?: "agreement" | "payments" | "customer" | "vehicle" }[] = [];
   if (!detail.customer) missing.push({ text: "No customer is on this rental.", stage: "customer" });
@@ -251,6 +278,8 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
 
   const wentOut = !!givingHandover?.handed_at;
   const cameBack = !!receivingHandover?.handed_at;
+  /* The keys are recorded as back but the rental never closed: offer to finish it. */
+  const halfClosed = cameBack && !saving && !markKeyHanded.isPending && String(rental.status ?? "").toLowerCase() === "active";
 
   /**
    * The mileage reckoning, which only exists once BOTH readings are in.
@@ -412,7 +441,25 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
         .eq("id", rental.id)
         .eq("tenant_id", tenant.id);
     }
-    markKeyHanded.mutate("giving", { onSuccess: () => refetch() });
+    await markKeyHanded.mutateAsync("giving");
+    void refetch();
+  };
+
+  const runConfirm = async () => {
+    if (saving || !confirming) return;
+    setSaving(true);
+    try {
+      if (confirming === "giving") await confirmCollection();
+      else {
+        await markKeyHanded.mutateAsync(confirming);
+        await refetch();
+      }
+    } catch {
+      // The hook has already said what went wrong.
+    } finally {
+      setSaving(false);
+      setConfirming(null);
+    }
   };
 
   /* ── the panel ──────────────────────────────────────────────────────── */
@@ -488,10 +535,11 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
             )}
             Confirm collection
           </ActionButton>
-        ) : !cameBack ? (
+        ) : !cameBack || halfClosed ? (
           <ActionButton
             onClick={() => {
               void refetchOwed();
+              void refetchToCome();
               setConfirming("receiving");
             }}
             disabled={markKeyHanded.isPending}
@@ -501,7 +549,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
             ) : (
               <KeyRound className="size-4" />
             )}
-            Confirm return
+            {halfClosed ? "Finish closing the rental" : "Confirm return"}
           </ActionButton>
         ) : (
           <ActionButton
@@ -874,7 +922,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
       )}
 
       {/* ── the confirm ─────────────────────────────────────────────────── */}
-      <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
+      <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && !saving && setConfirming(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{confirmCopy.title}</AlertDialogTitle>
@@ -900,6 +948,20 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
               >
                 Go to Payments
               </button>
+            </div>
+          )}
+          {confirming === "receiving" && (toCome?.count ?? 0) > 0 && (
+            <div role="note" className="rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+              <p className="font-medium">
+                {canSeePayments
+                  ? `${toCome!.count} later ${toCome!.count === 1 ? "payment" : "payments"}, ${toCents(toCome!.cents / 100)} in all, will be cancelled.`
+                  : "Later payments on this rental will be cancelled."}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {canSeePayments
+                  ? "They have not been taken yet. If the customer still owes any of them, take them on Payments before you close."
+                  : "They have not been taken yet. If any should still be paid, tell someone who handles payments before you close."}
+              </p>
             </div>
           )}
           {confirming === "receiving" && daysEarly > 0 && (
@@ -951,14 +1013,17 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
             </div>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Not yet</AlertDialogCancel>
+            {saving && <p role="status" className="mr-auto self-center text-xs text-muted-foreground">Saving. Keep this page open.</p>}
+            <AlertDialogCancel disabled={saving}>Not yet</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => {
-                if (confirming === "giving") void confirmCollection();
-                else if (confirming) markKeyHanded.mutate(confirming, { onSuccess: () => refetch() });
-                setConfirming(null);
+              disabled={saving}
+              onClick={(event) => {
+                // Keep the dialog up until it is saved.
+                event.preventDefault();
+                void runConfirm();
               }}
             >
+              {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
               {confirming === "giving"
                 ? "The car has gone out"
                 : owedOnReturn > 0
