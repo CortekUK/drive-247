@@ -65,6 +65,8 @@ import { usePageSearch } from "@/components/shared/layout/page-search-slot";
 import { OverviewFlip } from "@/components/shared/layout/overview-flip";
 import { VehiclesFilterPanel, countActiveVehicleFilters } from "@/components/vehicles-v2/vehicles-filter-panel";
 import { VehiclesOverview } from "@/components/vehicles-v2/vehicles-overview";
+import { HiddenFromWebsite, hiddenBecause } from "@/components/vehicles-v2/hidden-from-website";
+import { tenantToday } from "@/components/timeline-v2/model";
 import { useVehiclesOnRentV2 } from "@/hooks/use-vehicles-on-rent-v2";
 import { AutoSkeleton } from "@/components/skeleton-v2/auto-skeleton";
 import { skeletonRows } from "@/lib/skeleton-data";
@@ -1050,6 +1052,8 @@ export default function VehiclesListEnhanced() {
         </div>
       )}
 
+      {v2Chrome && !isLoading && !teachEmptyFleet && <HiddenFromWebsite cars={vehicles} today={tenantToday(tenant?.timezone)} />}
+
       {/* Table */}
       {filteredVehicles.length === 0 || teachEmptyFleet ? (
         teachEmptyFleet ? (
@@ -1101,6 +1105,7 @@ export default function VehiclesListEnhanced() {
             <ListBody>
               {vehicleRows.visible.map((vehicle, index) => {
                 const status = resolveVehicleStatus(withRentalSignal(vehicle));
+                const hidden = hiddenBecause(vehicle, tenantToday(tenant?.timezone));
                 // Off sale: resolved 'Unavailable' only (every hire duration
                 // switched off), not Paused, Maintenance or Disposed. The row
                 // recedes and the car's name is struck through, while Status
@@ -1190,9 +1195,15 @@ export default function VehiclesListEnhanced() {
                       </ListCell>
                     )}
                     <ListCell>
+                      {hidden && (status || '').toLowerCase() === 'available' ? (
+                        <span title={`Hidden from your website: ${hidden}`}>
+                          <ListStatusText tone="warning">Not on website</ListStatusText>
+                        </span>
+                      ) : (
                       <ListStatusText tone={VEHICLE_STATUS_TONE[(status || '').toLowerCase()] ?? 'muted'}>
                         {status ? status.charAt(0).toUpperCase() + status.slice(1) : '—'}
                       </ListStatusText>
+                      )}
                     </ListCell>
                     {fleetHealthEnabled && (
                       <ListCell className={dim}>

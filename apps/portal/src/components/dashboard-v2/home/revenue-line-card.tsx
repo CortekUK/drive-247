@@ -410,7 +410,7 @@ export function RevenueLineCard({ className }: { className?: string }) {
     const date = parseISO(d);
     if (data?.bucket === 'month') return format(date, 'MMM yyyy');
     if (data?.bucket === 'week') return `week of ${format(date, 'd MMM')}`;
-    return format(date, 'EEE d MMM');
+    return format(date, 'EEE, MMM d');
   };
 
   // The headline is always the range total (Sep 29 2026): the hover card
@@ -512,7 +512,7 @@ export function RevenueLineCard({ className }: { className?: string }) {
                   tickMargin={6}
                   tick={{ fontSize: 10.5, fill: 'var(--pv-ink-3)' }}
                   tickFormatter={(d: string) =>
-                    format(parseISO(d), data.bucket === 'month' ? 'MMM' : 'd MMM')
+                    format(parseISO(d), data.bucket === 'month' ? 'MMM' : 'MMM d')
                   }
                 />
                 <YAxis

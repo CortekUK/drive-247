@@ -69,6 +69,7 @@ import { LightUntilChosen } from "@/components/onboarding/light-until-chosen";
 import { FirstRentalTour } from "@/components/onboarding/first-rental-tour";
 import { usePortalAnnouncements } from "@/hooks/use-portal-announcements";
 import { SystemAnnouncementBanner } from "@/components/announcements/system-announcement-banner";
+import { V2Invite } from "@/components/v2-invite/v2-invite";
 import { AnnouncementDialogHost } from "@/components/announcements/announcement-dialog-host";
 import { NpsPrompt } from "@/components/nps/nps-prompt";
 import { useFakeQuickTourQuiet } from "@/lib/fake-quick-tour";
@@ -653,6 +654,9 @@ export default function DashboardLayout({
           and the docked Trax panel down. Renders nothing (no spacer, no attribute)
           when there is no active banner, which is every tenant by default. */}
       <SystemAnnouncementBanner />
+      {/* v1 only: "Drive247 V2 is here", a strip that stays and a dialog with the
+          company's v2 links. Who sees it is lib/v2-invite.ts; nothing for the rest. */}
+      {!v2Chrome && <V2Invite showGate={showGate} suppressed={promptsSuppressed} />}
       {/* The v2 page tint lives HERE, on the sidebar wrapper, exactly as it
           does on `improv/portal-side` — `<SidebarProvider className="bg-background
           bg-app-gradient">`. It is not a token: `--background` is plain white in

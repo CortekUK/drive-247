@@ -205,7 +205,7 @@ export function CheckoutSteps({
               required
               error={formProps.errorFor("agreeCharges")}
             >
-              I authorise charges after the rental for fuel, extra mileage, tolls, fines or damage, as in the rental agreement.
+              I authorize charges after the rental for fuel, extra mileage, tolls, fines or damage, as in the rental agreement.
             </CheckboxRow>
             {rules.smsConsentRequired ? (
               <CheckboxRow id="sms-consent" checked={form.smsConsent} onChange={(checked) => form.set("smsConsent", checked)} optional>
@@ -219,7 +219,7 @@ export function CheckoutSteps({
             onBack={() => go(noExtras ? "car" : "extras")}
             note={note}
             action={{
-              label: rules.collectPaymentUpfront ? (total ? `Continue to payment, ${total}` : "Continue to payment") : "Send enquiry",
+              label: rules.collectPaymentUpfront ? (total ? `Continue to payment, ${total}` : "Continue to payment") : "Send inquiry",
               onClick: checkout.onCheckout,
               disabled: block !== null,
             }}
@@ -287,7 +287,7 @@ function DetailsFields({ booking }: { booking: Booking }) {
       <div className="grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-2">
         <TextField
           id="customer-name"
-          label="Name on your licence"
+          label="Name on your license"
           value={form.customerName}
           onChange={(value) => form.set("customerName", value)}
           placeholder="Jordan Miller"

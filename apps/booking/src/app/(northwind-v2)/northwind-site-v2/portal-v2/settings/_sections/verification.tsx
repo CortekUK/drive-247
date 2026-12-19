@@ -59,14 +59,14 @@ interface Session {
   didit: boolean;
 }
 
-const DOC_NAME: Record<DocumentChoice, string> = { drivers_license: 'driving licence', id_card: 'ID card' };
+const DOC_NAME: Record<DocumentChoice, string> = { drivers_license: 'driver’s license', id_card: 'ID card' };
 
 /** 'drivers_license' / 'DRIVERS_LICENSE' / 'driving_licence' → the licence; anything else reads as an ID. */
 const isLicence = (type: string | null | undefined) => ['drivers_license', 'driving_licence', 'driver_license'].includes((type ?? '').toLowerCase());
 
 const documentLabel = (type: string | null | undefined) => {
   const key = (type ?? '').toLowerCase();
-  if (isLicence(key)) return 'Driving licence';
+  if (isLicence(key)) return 'Driver’s license';
   if (key === 'id_card') return 'ID card';
   if (key === 'passport') return 'Passport';
   return key ? key.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase()) : null;
@@ -211,7 +211,7 @@ export function VerificationSettings() {
             {stillVerified ? <span>· You are still verified from your earlier check.</span> : null}
           </span>
         ) : (
-          'Who you are and where you are from, from one document: your driving licence or your ID card.'
+          'Who you are and where you are from, from one document: your driver’s license or your ID card.'
         )
       }
       action={
@@ -289,16 +289,16 @@ export function VerificationSettings() {
         <TeachingEmptyState
           illustration={<AddCustomerVerifyArt />}
           headline="Verified by the company"
-          body={`${company} checked your ID in person, so there is no online check to show. You can still verify online with your licence or ID card.`}
-          primaryAction={{ label: 'Driving licence', onClick: () => void start('drivers_license'), disabled: busy, hint: 'Verify with your driving licence.' }}
+          body={`${company} checked your ID in person, so there is no online check to show. You can still verify online with your license or ID card.`}
+          primaryAction={{ label: 'Driver’s license', onClick: () => void start('drivers_license'), disabled: busy, hint: 'Verify with your driver’s license.' }}
           secondaryAction={{ label: 'ID card', onClick: () => void start('id_card'), disabled: busy, hint: 'Verify with your national ID card.' }}
         />
       ) : (
         <TeachingEmptyState
           illustration={<AddCustomerVerifyArt />}
           headline="Verify who you are"
-          body={`Your driving licence or your ID card — one is enough. Photograph it on your phone or upload it here, then take a selfie.`}
-          primaryAction={{ label: 'Driving licence', onClick: () => void start('drivers_license'), disabled: busy, hint: 'Front, back and a selfie. The licence number is read off it.' }}
+          body={`Your driver’s license or your ID card — one is enough. Photograph it on your phone or upload it here, then take a selfie.`}
+          primaryAction={{ label: 'Driver’s license', onClick: () => void start('drivers_license'), disabled: busy, hint: 'Front, back and a selfie. The license number is read off it.' }}
           secondaryAction={{ label: 'ID card', onClick: () => void start('id_card'), disabled: busy, hint: 'Front, back and a selfie. The ID number is read off it.' }}
           footnote={tenant?.require_identity_verification ? `${company} needs a verified ID before you collect a vehicle.` : undefined}
         />
@@ -311,7 +311,7 @@ export function VerificationSettings() {
 
 function ChooseDocument({ busy, onPick, onBack }: { busy: boolean; onPick: (type: DocumentChoice) => void; onBack: () => void }) {
   const options: { type: DocumentChoice; title: string; body: string }[] = [
-    { type: 'drivers_license', title: 'Driving licence', body: 'Front and back of your licence, and a selfie. Your licence number becomes your ID number.' },
+    { type: 'drivers_license', title: 'Driver’s license', body: 'Front and back of your license, and a selfie. Your license number becomes your ID number.' },
     { type: 'id_card', title: 'ID card', body: 'Front and back of your national ID card, and a selfie.' },
   ];
   return (
@@ -636,7 +636,7 @@ function Result({
   onEditDone: (message: string | null) => void;
 }) {
   const licence = isLicence(row.document_type);
-  const name = licence ? 'licence' : 'ID';
+  const name = licence ? 'license' : 'ID';
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
   const age = row.date_of_birth && now ? ageInYears(row.date_of_birth, now) : null;
@@ -647,7 +647,7 @@ function Result({
     first_name: 'First name',
     last_name: 'Last name',
     date_of_birth: 'Date of birth',
-    document_number: licence ? 'Licence number' : 'ID number',
+    document_number: licence ? 'License number' : 'ID number',
     document_country: 'Country of issue',
     document_issuing_date: 'Issued',
     document_expiry_date: 'Expires',
@@ -689,7 +689,7 @@ function Result({
   const details = (
     <Card className="gap-3 py-5">
       <CardHeader className="px-6">
-        <CardTitle className="text-[15px] font-semibold text-pv-fg">{licence ? 'Your driving licence' : 'Your ID card'}</CardTitle>
+        <CardTitle className="text-[15px] font-semibold text-pv-fg">{licence ? 'Your driver’s license' : 'Your ID card'}</CardTitle>
         {editing ? null : (
           <CardAction>
             <button type="button" className={PV_ICON_BUTTON} onClick={onEdit} aria-label="Edit details" title="Edit details">

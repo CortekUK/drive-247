@@ -1,8 +1,11 @@
+-- Undo for 20261212110000_close_customer_data.sql. Corrected 19 Dec 2026: the first version also reopened the 13 report
+-- views that 20261212160000_close_reports.sql closed afterwards. Rehearsed on staging inside a cancelled transaction:
+-- 111 rules, row security, views and function rights all came back. On STAGING also run, inside the same transaction:
+--   update storage.buckets set public = false where id = 'customer-documents';   (it was already private there)
+begin;
 -- Undo of 20261212110000_close_customer_data.sql. NOT a migration: it opens customer data again.
 -- Written from staging's own rules on 12 Dec 2026, just before the change. Production's names can
 -- differ: take a fresh copy there before applying.
-
-begin;
 
 do $$
 declare p record;
@@ -394,4 +397,31 @@ grant execute on function update_refund_status(uuid,text,text,text) to authentic
 
 update storage.buckets set public = true where id in ('customer-documents', 'customer-photos', 'gig-driver-images');
 
+-- Closed on 12 Dec after the first undo was written (20261212160000_close_reports.sql): keep them closed.
+alter view public.v_rental_credit set (security_invoker = true);
+revoke all on public.v_rental_credit from anon;
+alter view public.v_customer_credit set (security_invoker = true);
+revoke all on public.v_customer_credit from anon;
+alter view public.view_fines_export set (security_invoker = true);
+revoke all on public.view_fines_export from anon;
+alter view public.vehicle_pnl_rollup set (security_invoker = true);
+revoke all on public.vehicle_pnl_rollup from anon;
+alter view public.view_owner_revenue set (security_invoker = true);
+revoke all on public.view_owner_revenue from anon;
+alter view public.view_pl_by_vehicle set (security_invoker = true);
+revoke all on public.view_pl_by_vehicle from anon;
+alter view public.v_payment_remaining set (security_invoker = true);
+revoke all on public.v_payment_remaining from anon;
+alter view public.view_rentals_export set (security_invoker = true);
+revoke all on public.view_rentals_export from anon;
+alter view public.view_payments_export set (security_invoker = true);
+revoke all on public.view_payments_export from anon;
+alter view public.view_pl_consolidated set (security_invoker = true);
+revoke all on public.view_pl_consolidated from anon;
+alter view public.view_aging_receivables set (security_invoker = true);
+revoke all on public.view_aging_receivables from anon;
+alter view public.view_customer_statements set (security_invoker = true);
+revoke all on public.view_customer_statements from anon;
+alter view public.v_global_blacklist_details set (security_invoker = true);
+revoke all on public.v_global_blacklist_details from anon;
 commit;

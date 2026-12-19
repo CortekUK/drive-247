@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
 import { useTenantBranding, type TenantBranding } from './use-tenant-branding';
 import { V2_BRAND_VAR_NAMES, v2BrandVars } from '@/lib/appearance/color';
+import { v1LookColor, v1LookVars } from '@portal-v2-shared/v1-look';
 import { PLATFORM_TAB_ICON, resolveBrandIcon } from '@/lib/appearance/logo';
 
 // Default theme colors - must match index.css
@@ -127,14 +128,18 @@ function generateColorVariants(hex: string) {
  * stylesheet's, and nothing is cached for the v1 anti-flash script — the root
  * layout paints these same vars on first byte instead.
  */
-export function applyV2BrandVars(body: HTMLElement, hex: string | null | undefined) {
+export function applyV2BrandVars(body: HTMLElement, hex: string | null | undefined, v1Look = false) {
   for (const name of V2_BRAND_VAR_NAMES) body.style.removeProperty(name);
-  const vars = v2BrandVars(hex);
+  const vars = v1Look ? v1LookVars(hex) : v2BrandVars(hex);
   if (!vars) return;
   for (const [name, value] of Object.entries(vars)) body.style.setProperty(name, value);
 }
 
-export function useDynamicTheme({ v2Theme = false }: { v2Theme?: boolean } = {}) {
+export function useDynamicTheme({ v2Theme = false, v1Look = false }: {
+  v2Theme?: boolean;
+  /** A v1 company on its v2 link: v2 wears its v1 colour (shared/portal-v2/v1-look.ts). */
+  v1Look?: boolean;
+} = {}) {
   // `brandName` and not `branding.app_name`: `tenants.app_name` is optional and
   // is null for most tenants, and the sidebar badge draws its initials from the
   // resolved display name (app_name -> company_name -> "Portal"). Handing the
@@ -162,7 +167,11 @@ export function useDynamicTheme({ v2Theme = false }: { v2Theme?: boolean } = {})
       // between the server's first paint and the fetch. The Appearance try-on
       // writes real query data, so it passes straight through.
       if (v2Ready) {
-        applyV2BrandVars(document.body, branding.light_primary_color || branding.primary_color);
+        applyV2BrandVars(
+          document.body,
+          v1Look ? v1LookColor(branding, 'portal') : branding.light_primary_color || branding.primary_color,
+          v1Look
+        );
       }
       applyDocumentMeta(branding, 'v2', v2Ready, brandName);
       return;
@@ -311,7 +320,7 @@ export function useDynamicTheme({ v2Theme = false }: { v2Theme?: boolean } = {})
       // localStorage might not be available
     }
 
-  }, [branding, brandName, resolvedTheme, mounted, v2Theme, v2Ready]);
+  }, [branding, brandName, resolvedTheme, mounted, v2Theme, v2Ready, v1Look]);
 
   return { branding, mounted };
 }

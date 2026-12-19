@@ -100,7 +100,7 @@ export function verificationDrift(c: CustomerRecord): Drift[] {
     out.push({ label, was, now });
   };
 
-  cmp("documentNumber", "Licence number", ex.documentNumber, c.licence.number);
+  cmp("documentNumber", "License number", ex.documentNumber, c.licence.number);
   cmp("firstName", "First name", ex.firstName, first);
   cmp("lastName", "Last name", ex.lastName, last);
   cmp("dob", "Date of birth", fmtDate(ex.dob), fmtDate(c.identity.dob));
@@ -197,7 +197,7 @@ export function readinessOf(c: CustomerRecord, verifyDrift: Drift[], currency: s
     },
     {
       id: "licence",
-      label: "Licence in date",
+      label: "License in date",
       state: !c.licence.number ? "open" : licence.state === "expired" ? "blocked" : "ok",
       detail: !c.licence.number
         ? "Nothing on file"

@@ -248,8 +248,9 @@ async function payments(run: Run): Promise<void> {
 
   // Everything on the bill and not paid, whatever put it there: just now by this
   // job, early by the customer or by staff, or by staying longer. Never part 1:
-  // the booking's own payment is the card form's, the link's or staff's.
-  let unpaid = sb.from('rental_split_payments_view').select('rental_id').in('state', ['due', 'failed']).gt('seq', 1).lte('charge_on', horizon).limit(500);
+  // the booking's own payment is the card form's, the link's or staff's. Extra days
+  // are never that payment, even as the only row (a rental made before plans existed).
+  let unpaid = sb.from('rental_split_payments_view').select('rental_id').in('state', ['due', 'failed']).or('seq.gt.1,kind.eq.extension').lte('charge_on', horizon).limit(500);
   if (run.onlyTenant) unpaid = unpaid.eq('tenant_id', run.onlyTenant);
   if (run.onlyRental) unpaid = unpaid.eq('rental_id', run.onlyRental);
   const { data: owing, error: owingError } = await unpaid;
@@ -261,7 +262,7 @@ async function payments(run: Run): Promise<void> {
       const ctx = await loadRentalCtx(sb, rentalId);
       if (!ctx || !['Pending', 'Active'].includes(ctx.rental.status)) continue;
       const today = todayIn(ctx.timeZone, run.nowMs);
-      const all = (await splitRows(sb, rentalId)).filter((r) => r.seq > 1 && (r.state === 'due' || r.state === 'failed') && dayHasCome(ctx, r.charge_on, run.nowMs));
+      const all = (await splitRows(sb, rentalId)).filter((r) => (r.seq > 1 || r.kind === 'extension') && (r.state === 'due' || r.state === 'failed') && dayHasCome(ctx, r.charge_on, run.nowMs));
       // One try a day: a payment tried today waits for tomorrow morning.
       const ready = all.filter((r) => r.attempts === 0 || !r.last_attempt_at || todayIn(ctx.timeZone, Date.parse(r.last_attempt_at)) < today);
       if (run.dryRun) { if (ready.length) run.notes.push(`would take ${ready.length} payment(s) of rental ${ctx.rental.rental_number}`); continue; }

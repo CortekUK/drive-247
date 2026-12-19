@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, Pencil, SlidersHorizontal } from "lucide-react";
 import { useTenant } from "@/contexts/TenantContext";
@@ -11,6 +12,7 @@ import { bookingOriginFor } from "@/lib/booking-origin";
 import { cn } from "@/lib/utils";
 import { LOGO_TONE_CLASS, useLogoTone } from "@/lib/appearance/logo-tone";
 import { useTenantDarkIcon } from "@/hooks/use-tenant-dark-icon";
+import { usePortalExperience } from "@/lib/v2-context";
 
 /**
  * Square tenant mark for the avatar-sized slot at the top of the v2 sidebar.
@@ -49,11 +51,35 @@ export interface OrgMarkPreview {
   alt?: string;
 }
 
+/** The logo's address once it has loaded and proved near enough to square, else null. */
+function useSquareLogo(url: string | null | undefined): string | null {
+  const [square, setSquare] = useState<string | null>(null);
+  useEffect(() => {
+    setSquare(null);
+    if (!url) return;
+    let live = true;
+    const image = new Image();
+    image.onload = () => {
+      const ratio = image.naturalWidth / Math.max(1, image.naturalHeight);
+      if (live && ratio > 0.6 && ratio < 1.6) setSquare(url);
+    };
+    image.src = url;
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  return square;
+}
+
 export function OrgMark({ className, preview }: { className?: string; preview?: OrgMarkPreview }) {
   const { branding, brandName } = useTenantBranding();
   const { darkIconUrl } = useTenantDarkIcon();
 
-  const logoUrl = preview ? preview.src : branding?.favicon_url;
+  // A company still on v1, on its v2 link, sees the logo its v1 sidebar shows
+  // when it has no square icon, unless that logo is too wide for this box.
+  const { v2Link } = usePortalExperience();
+  const squareLogo = useSquareLogo(v2Link && !preview && !branding?.favicon_url ? branding?.logo_url : null);
+  const logoUrl = preview ? preview.src : branding?.favicon_url || squareLogo;
   const darkUrl = preview ? preview.darkSrc ?? null : darkIconUrl;
   const name = preview ? preview.name : brandName;
   // Dark mode only: a plate or an outline for an icon that would vanish on

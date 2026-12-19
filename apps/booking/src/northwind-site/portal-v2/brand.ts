@@ -1,3 +1,5 @@
+import { v1LookVars } from '@portal-v2-shared/v1-look';
+
 /**
  * The tenant's brand colour as the three HSL parameters `.pv2` reads
  * (`--brand-h/s/l`, see the portal v2 block in styles/site.css). Same idea as
@@ -6,9 +8,13 @@
  * Returns null for anything unusable — unparsable, or so close to black, white
  * or grey that it would paint grey buttons — and the `.pv2` defaults (the v2
  * indigo) stand.
+ *
+ * `v1Look`: the page is a v1 company's v2 link and the colour is the one its v1
+ * site wears (`tenant.v1_look`, set where the tenant is loaded).
  */
-export function brandHslVars(hex: string | null | undefined): Record<string, string> | null {
+export function brandHslVars(hex: string | null | undefined, v1Look = false): Record<string, string> | null {
   if (!hex) return null;
+  if (v1Look) return v1LookVars(hex);
   const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!match) return null;
 

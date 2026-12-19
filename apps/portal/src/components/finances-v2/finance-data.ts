@@ -437,7 +437,7 @@ export function paymentChannel(p: FinancePayment): PaymentChannel {
 /**
  * What a manual payment was, in plain words. The common methods get one name
  * each however they were typed ("Bank Transfer", "wire" → "Bank transfer";
- * "Personal check" → "Cheque"); a payment app keeps its own name ("Zelle",
+ * "Personal check" → "Check"); a payment app keeps its own name ("Zelle",
  * "Other: Cashapp" → "Cashapp"). Null when nothing useful was typed.
  */
 export function manualMethod(p: FinancePayment): string | null {
@@ -446,7 +446,7 @@ export function manualMethod(p: FinancePayment): string | null {
   if (!raw || m === "other") return null;
   if (/cash(?!\s*app)/.test(m) && !/cashapp/.test(m)) return "Cash";
   if (/bank|transfer|wire|\bach\b/.test(m)) return "Bank transfer";
-  if (/che(que|ck)/.test(m)) return "Cheque";
+  if (/che(que|ck)/.test(m)) return "Check";
   if (/card|debit|credit/.test(m)) return "Card";
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }

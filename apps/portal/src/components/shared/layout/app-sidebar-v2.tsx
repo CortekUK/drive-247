@@ -107,7 +107,7 @@ import { useRentalSettings } from "@/hooks/use-rental-settings";
 import { useFleetHealthStats } from "@/hooks/use-fleet-health";
 import { useTenant } from "@/contexts/TenantContext";
 import { useIsAreaHidden } from "@/lib/lean-context";
-import { usePendingBookingsCount } from "@/hooks/use-pending-bookings";
+import { useOpenBookingRequests } from "@/hooks/use-open-booking-requests";
 import { useAuthStore } from "@/stores/auth-store";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
 import { useSoftSubscriptionBlock } from "@/hooks/use-soft-subscription-block";
@@ -370,7 +370,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
   // Fleet Health alerting is pull-only by design — nothing is emailed or pushed —
   // so this badge is the only standing signal that work has come due.
   const { needsAttention: fleetNeedsAttention } = useFleetHealthStats();
-  const { data: pendingBookingsCount } = usePendingBookingsCount();
+  const pendingBookingsCount = useOpenBookingRequests().data?.length;
   const { appUser } = useAuthStore();
   const {
     isInGracePeriod,

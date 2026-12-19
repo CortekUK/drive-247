@@ -7,6 +7,13 @@
 //                    last one (no further retry) says access stops and when
 //   cancellationApproved   super admin approved a cancellation request
 //
+// And to the Drive247 team (admin_settings.notification_emails, where Bryan,
+// bryan@drive-247.com, is listed; Ghulam, 11 Dec 2026: "when someone misses a
+// payment or cancels, notify Bryan"):
+//   teamPaymentFailed      each live invoice.payment_failed
+//   teamSubscriptionEnded  a live, paying subscription ended with nothing replacing it
+//   (a cancellation REQUEST already reaches the same list: notify-cancellation-request)
+//
 // The receipt stays Stripe's (D13). Every send carries an idempotency key, so a
 // webhook Stripe delivers twice never sends the email twice. Nothing here may
 // fail the caller: every function returns, logs, and never throws.
@@ -38,6 +45,38 @@ async function recipientAndName(supabase: any, tenantId: string): Promise<{ to: 
   const root = Deno.env.get("PORTAL_ROOT_DOMAIN") || "portal.drive-247.com";
   const portalUrl = t?.slug ? `https://${t.slug}.${root}/subscription` : `https://${root}`;
   return { to, company: t?.company_name || "your company", portalUrl };
+}
+
+/** The Drive247 team's billing list: admin_settings.notification_emails on the
+ *  oldest row, the one admin Settings edits (the table holds several rows). */
+// deno-lint-ignore no-explicit-any
+async function teamRecipients(supabase: any): Promise<string[]> {
+  const { data: settings } = await supabase
+    .from("admin_settings").select("notification_emails")
+    .order("created_at", { ascending: true }).limit(1).maybeSingle();
+  return (settings?.notification_emails ?? []).filter((e: unknown): e is string => typeof e === "string" && e.includes("@"));
+}
+
+/** What the team needs to pick up the phone: name, contact, and the admin link. */
+// deno-lint-ignore no-explicit-any
+async function companyForTeam(supabase: any, tenantId: string): Promise<{ company: string; email: string | null; phone: string | null; adminUrl: string }> {
+  const { data: t } = await supabase
+    .from("tenants").select("company_name, slug, contact_email, contact_phone, phone")
+    .eq("id", tenantId).maybeSingle();
+  const admin = Deno.env.get("ADMIN_APP_URL") || "https://admin.drive-247.com";
+  return {
+    company: t?.company_name || t?.slug || "A company",
+    email: (await getTenantAdminEmail(tenantId, supabase)) || t?.contact_email || null,
+    phone: t?.contact_phone || t?.phone || null,
+    adminUrl: `${admin}/admin/rentals/${tenantId}`,
+  };
+}
+
+function contactRows(c: { email: string | null; phone: string | null }): Array<{ label: string; value: string }> {
+  return [
+    ...(c.email ? [{ label: "Email", value: escapeHtml(c.email) }] : []),
+    ...(c.phone ? [{ label: "Phone", value: escapeHtml(c.phone) }] : []),
+  ];
 }
 
 // deno-lint-ignore no-explicit-any
@@ -199,10 +238,7 @@ export async function sendCancellationReminder(supabase: any, request: { id: str
       .eq("tenant_id", request.tenant_id).eq("notification_key", "billing_cancel_reminder").eq("status", "sent")
       .gte("created_at", request.created_at).limit(1);
     if (already && already.length) return false;
-    const { data: settings } = await supabase
-      .from("admin_settings").select("notification_emails")
-      .order("created_at", { ascending: true }).limit(1).maybeSingle();
-    const team: string[] = (settings?.notification_emails ?? []).filter((e: unknown): e is string => typeof e === "string" && e.includes("@"));
+    const team = await teamRecipients(supabase);
     if (!team.length) return false;
     const { data: t } = await supabase.from("tenants").select("company_name, slug").eq("id", request.tenant_id).maybeSingle();
     const company = t?.company_name || t?.slug || "A company";
@@ -235,10 +271,7 @@ export async function sendCancellationReminder(supabase: any, request: { id: str
 // deno-lint-ignore no-explicit-any
 export async function sendDisputeAlert(supabase: any, tenantId: string, dispute: { id: string; amount?: number; currency?: string; reason?: string; evidence_details?: { due_by?: number } }, invoiceId: string): Promise<void> {
   try {
-    const { data: settings } = await supabase
-      .from("admin_settings").select("notification_emails")
-      .order("created_at", { ascending: true }).limit(1).maybeSingle();
-    const team: string[] = (settings?.notification_emails ?? []).filter((e: unknown): e is string => typeof e === "string" && e.includes("@"));
+    const team = await teamRecipients(supabase);
     if (!team.length) { console.warn(`[billing-emails] dispute ${dispute.id}: no team addresses set in admin_settings`); return; }
     const { data: t } = await supabase.from("tenants").select("company_name, slug").eq("id", tenantId).maybeSingle();
     const company = t?.company_name || t?.slug || "A company";
@@ -261,5 +294,91 @@ export async function sendDisputeAlert(supabase: any, tenantId: string, dispute:
     }, supabase);
   } catch (e) {
     console.error("[billing-emails] dispute alert not sent:", (e as Error)?.message ?? e);
+  }
+}
+
+/** A company missed a payment: the team (Bryan) hears on every failed try, so
+ *  they can call before access stops. Live mode only: QA's test cards on staging
+ *  and the ray sites must not reach Bryan. Once per invoice and try. */
+// deno-lint-ignore no-explicit-any
+export async function sendTeamPaymentFailedAlert(supabase: any, tenantId: string, invoice: any, livemode: boolean): Promise<void> {
+  try {
+    if (!livemode) return;
+    const team = await teamRecipients(supabase);
+    if (!team.length) { console.warn(`[billing-emails] missed payment ${invoice?.id}: no team addresses set in admin_settings`); return; }
+    const c = await companyForTeam(supabase, tenantId);
+    const amount = money(Number(invoice.amount_due ?? 0), invoice.currency);
+    const attempt = Number(invoice.attempt_count ?? 1);
+    const last = !invoice.next_payment_attempt;
+    const html = renderDrive247Email({
+      preheader: `${c.company} missed a payment of ${amount}.`,
+      eyebrow: last ? "Missed payment, last try" : "Missed payment",
+      title: `${c.company} missed a payment`,
+      intro: [
+        `We couldn't take <strong>${escapeHtml(amount)}</strong> from ${escapeHtml(c.company)}. Their card was declined.`,
+        last
+          ? `That was the last automatic try, so their access is now at risk. They have been emailed. Please give them a call.`
+          : `Stripe will try again on <strong>${escapeHtml(day(invoice.next_payment_attempt))}</strong>. They have been emailed. A call now usually sorts it.`,
+      ],
+      details: { rows: [
+        { label: "Amount", value: escapeHtml(amount) },
+        { label: "Try", value: last ? `${attempt} (the last)` : String(attempt) },
+        ...contactRows(c),
+      ] },
+      cta: { label: "Open the company", href: c.adminUrl },
+      ...(invoice.hosted_invoice_url ? { secondaryCta: { label: "Their pay link", href: invoice.hosted_invoice_url } } : {}),
+    });
+    await sendResendEmail({
+      ...DRIVE247_SENDER, to: team, html, tenantId,
+      subject: last ? `Missed payment, last try: ${c.company}, ${amount}` : `Missed payment: ${c.company}, ${amount}`,
+      idempotencyKey: `billing-team-card-failed-${invoice.id}-${attempt}`,
+      source: "subscription-webhook", notificationKey: "billing_team_payment_failed",
+    }, supabase);
+  } catch (e) {
+    console.error("[billing-emails] team missed-payment alert not sent:", (e as Error)?.message ?? e);
+  }
+}
+
+const ENDED_BECAUSE: Record<string, string> = {
+  cancellation_requested: "They cancelled.",
+  payment_failed: "Their payment kept failing, so Stripe ended it.",
+  payment_disputed: "They disputed a payment.",
+};
+
+/** A company's subscription has ended and nothing replaces it: the team (Bryan)
+ *  hears once. The caller decides that it was a paying subscription, live, and
+ *  the company's last one. */
+// deno-lint-ignore no-explicit-any
+export async function sendTeamSubscriptionEndedAlert(supabase: any, tenantId: string, subscription: any, planName: string | null): Promise<void> {
+  try {
+    const team = await teamRecipients(supabase);
+    if (!team.length) { console.warn(`[billing-emails] subscription ${subscription?.id} ended: no team addresses set in admin_settings`); return; }
+    const c = await companyForTeam(supabase, tenantId);
+    const reason = ENDED_BECAUSE[subscription?.cancellation_details?.reason ?? ""] ?? "It was ended in Stripe.";
+    const said = [subscription?.cancellation_details?.feedback, subscription?.cancellation_details?.comment]
+      .filter((v: unknown): v is string => typeof v === "string" && v.trim() !== "").join(". ");
+    const html = renderDrive247Email({
+      preheader: `${c.company} is no longer subscribed to Drive247.`,
+      eyebrow: "Cancelled",
+      title: `${c.company} has cancelled`,
+      intro: [
+        `The Drive247 subscription for ${escapeHtml(c.company)} has ended. ${escapeHtml(reason)}`,
+        said ? `What they told us: &ldquo;${escapeHtml(said.slice(0, 500))}&rdquo;` : `They didn't give a reason.`,
+      ],
+      details: { rows: [
+        ...(planName ? [{ label: "Plan", value: escapeHtml(planName) }] : []),
+        { label: "Ended", value: escapeHtml(day(subscription?.ended_at ?? subscription?.canceled_at ?? Math.floor(Date.now() / 1000))) },
+        ...contactRows(c),
+      ] },
+      cta: { label: "Open the company", href: c.adminUrl },
+    });
+    await sendResendEmail({
+      ...DRIVE247_SENDER, to: team, html, tenantId,
+      subject: `Cancelled: ${c.company}`,
+      idempotencyKey: `billing-team-sub-ended-${subscription.id}`,
+      source: "subscription-webhook", notificationKey: "billing_team_subscription_ended",
+    }, supabase);
+  } catch (e) {
+    console.error("[billing-emails] team cancellation alert not sent:", (e as Error)?.message ?? e);
   }
 }

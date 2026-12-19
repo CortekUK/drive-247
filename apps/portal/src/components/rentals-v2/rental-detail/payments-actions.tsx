@@ -64,6 +64,7 @@ import { AddChargeDialogV2 } from "./add-charge-dialog-v2";
 import { ActionButton, Field, inputCls } from "./_kit";
 import {
   FIFO_CATEGORIES,
+  creditsIn,
   fifoRank,
   heldOn,
   remainingOn,
@@ -146,7 +147,9 @@ function AimDialog({
   const [typed, setTyped] = useState<string | null>(null);
 
   const chosen = targets.filter((t) => picked.has(t.key));
-  const owed = sum(chosen.map((t) => t.outstanding));
+  // Never more than the rental owes: a credit comes off the total, not off one charge.
+  const credit = creditsIn(ledger.charges);
+  const owed = Math.min(sum(chosen.map((t) => t.outstanding)), totals(ledger).outstanding);
   const cents = typed === null ? owed : Math.round(Number(typed) * 100);
   const chargeCount = sum(chosen.map((t) => t.chargeCount));
   const categories = [...new Set(chosen.map((t) => t.category))];
@@ -230,7 +233,7 @@ function AimDialog({
             </ul>
           </Field>
 
-          <Field label="Amount" hint={`${usd(owed)} is outstanding across what is ticked.`}>
+          <Field label="Amount" hint={`${usd(owed)} is outstanding across what is ticked${credit > 0 ? `, with the ${usd(credit)} credit taken off` : ""}.`}>
             <div className="relative">
               <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-muted-foreground">
                 $

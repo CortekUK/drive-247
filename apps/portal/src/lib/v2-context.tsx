@@ -48,6 +48,11 @@ export type PortalExperience = {
   onV2: boolean;
   /** Slug list OR `onV2`. The question every lean gate asks. */
   lean: boolean;
+  /**
+   * The page was opened on the company's v2 link: a company that has worked in v1
+   * and is looking at v2, not a new one. Nothing that greets a new company shows.
+   */
+  v2Link?: boolean;
 };
 
 const PortalExperienceContext = createContext<PortalExperience>({

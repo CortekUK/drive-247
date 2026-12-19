@@ -1225,7 +1225,7 @@ export function validateLocationDraft(d: LocationDraft): LocationDraftErrors {
   const name = d.name.trim();
   const address = d.address.trim();
   const description = d.description.trim();
-  if (!name) out.name = "Enter a name customers will recognise.";
+  if (!name) out.name = "Enter a name customers will recognize.";
   else if (name.length > LOCATION_NAME_MAX) out.name = `Keep the name to ${LOCATION_NAME_MAX} characters (it has ${name.length}).`;
   if (!address) out.address = "Enter the address.";
   else if (address.length > LOCATION_TEXT_MAX) out.address = `Keep the address to ${LOCATION_TEXT_MAX} characters (it has ${address.length}).`;

@@ -288,7 +288,7 @@ export function StageVehicle({ detail, refetch }: StageProps) {
       ? "Not specified"
       : `${mileage.tier.charAt(0).toUpperCase() + mileage.tier.slice(1)} tier`;
 
-  const subline = [vehicle.year, facts?.colour, facts?.fuel_type, facts?.category].filter(Boolean).join(" · ");
+  const subline = [vehicle.year, facts?.colour, facts?.fuel_type === "Petrol" ? "Gas" : facts?.fuel_type, facts?.category].filter(Boolean).join(" · ");
   const photoSlots = (photos?.length ? photos : facts?.photo_url ? [facts.photo_url] : []).slice(0, 3);
   const cover = photoSlots[0] ?? null;
 

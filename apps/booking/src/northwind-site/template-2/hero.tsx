@@ -46,7 +46,7 @@ export type Template2HeroProps = {
 
 const COPY = {
   headline: ['Book the car', 'Skip the counter'],
-  subheading: 'Choose your dates, check your licence and sign online. When you arrive, the keys are ready.',
+  subheading: 'Choose your dates and pay, then check your license and sign online. When you arrive, the keys are ready.',
   button: 'Find a car',
 } as const;
 
@@ -127,7 +127,7 @@ export function Template2Hero({ cars, fromDaily, currencyCode }: Template2HeroPr
  */
 function Facts({ fromDaily, currencyCode }: { fromDaily: number | null; currencyCode: string | null }) {
   const facts = [
-    { icon: BadgeCheck, text: 'Licence checked online' },
+    { icon: BadgeCheck, text: 'License checked online' },
     { icon: FileSignature, text: 'Signed on screen' },
     { icon: CreditCard, text: fromDaily ? `Paid online, cars from ${formatMoney(fromDaily, currencyCode)} a day` : 'Paid securely online' },
   ];

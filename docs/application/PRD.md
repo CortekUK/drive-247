@@ -39,6 +39,7 @@ feature's folder.
 | 031 | Agreements QA | Being built | Rental agreements go out, get signed and show as signed on every screen, with the right wording and the total the renter paid. |
 | 032 | Notifications and emails QA | Being built | Staff, renters and our team are told once, in the right place, when something happens on a rental; a QA pass and its fixes. |
 | 033 | Split payments, one kind of rental, and v2 links | Being built | On v2 a rental always has an end date and a long one can be paid in parts; every company still on v1 also gets a v2 address of its own. |
+| 034 | Final invoice | Being built | When a trip is over, staff see a correct final invoice and send it to the customer in one email with the company's own wording. |
 
 ## feat-001 · Account creation and the account
 
@@ -1666,3 +1667,49 @@ Companies on v1 keep v1 exactly as it is, auto extension included. So that they 
 - A rental's Payments page shows its plan, and what was billed equals what was paid once the last payment is in.
 - `npm run eval -- feat-033` proves the sums.
 - The QA report for feat-033 is ticked.
+
+## feat-034 · Final invoice
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-034-final-invoice`
+
+### In one line
+When a trip is over, the company sends the customer one email, in its own words, with a correct final invoice, after seeing it first.
+
+### Why we have it
+RevTek Rentals asked for it. The invoice made when a car is booked covers only the booking. Weeks added later, fines and extra miles were never on it, so companies that extend rentals were sending customers the wrong total.
+
+### Who it is for
+- Companies on v1 that want to close a trip with a proper invoice.
+- Their customers, who get one clear email.
+
+### What happens
+1. **The trip is over.** Staff record the key return. The rental says Completed and has a new button, "Send Final Invoice".
+2. **Staff look first.** They press it and see the exact email the customer will get: the rental, each extension with its dates, insurance, extras, fines, extra miles, tax, every payment and the balance due. Above it they see who it goes to.
+3. **Something needs a look.** A yellow box says so: money is still owed, an extension is for days after the rental ended, or the payments do not add up with the charges.
+4. **An amount is wrong.** Staff close it, correct the rental, and open it again. The new figures are there.
+5. **It is right.** They press "Send to customer". The email goes out and it is written in the company's history.
+6. **They open it again later.** It says when it was last sent and to whom. They can send it again.
+7. **A charge or payment changes while they are looking.** Nothing is sent. They are shown the new invoice to check.
+8. **The company wants its own words.** Under Settings, Email Templates, "Final Invoice", they write the email and choose where the invoice sits in it.
+9. **The customer has no email address.** The button to send cannot be pressed.
+10. **Someone who may only look.** They do not see the button.
+
+### The rules
+- Only a finished rental has a final invoice.
+- The total is every charge on the rental. The balance due is the same figure as the Balance Due card on the rental's page.
+- The unpaid part of a cancelled extension is not owed and is not on the invoice.
+- A waived fine is not on the invoice. An open one is.
+- Money given back is shown on its own line and does not change the balance.
+- If the company's wording does not say where the invoice goes, it goes at the end.
+- Nothing is sent by itself. A person always presses the button.
+
+### What it does not do
+- It does not change the booking invoice on the Invoices page.
+- It does not replace the "Rental Completed" email, which still goes out when the keys come back.
+- It does not attach a PDF. The invoice is in the email itself.
+- It does not take payment or add a pay link. Staff use Collect Payment for that.
+- It is not on v2 yet.
+
+### How we know it is working
+- The company's history shows "Final Invoice Sent" with the total and the balance.
+- `npm run eval -- feat-034` proves the sums and the sending.

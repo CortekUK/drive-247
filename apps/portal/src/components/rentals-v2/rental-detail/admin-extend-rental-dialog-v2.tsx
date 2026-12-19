@@ -747,7 +747,7 @@ export function AdminExtendRentalDialogV2({
         console.error('Failed to send extension agreement:', e);
       }
 
-      setSubmissionStep('Finalising...');
+      setSubmissionStep('Finalizing...');
       // 8. Auto-create extension insurance — runs whenever Bonzah is selected
       //    with coverage AND the window still has an insurable night (Bonzah
       //    policies can't start today, so a same-day +1 extension has nothing

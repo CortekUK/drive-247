@@ -246,7 +246,8 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
     if (!hydrated || !carArrangement) return;
     const id = carArrangement.location.id;
     const state = useBookingStore.getState();
-    const returnsHere = carArrangement.returnLocations.length === 1;
+    // Not "there is one return point": that one may be somewhere else.
+    const returnsHere = carArrangement.location.isReturnEnabled;
     if (
       state.deliveryOption !== "location" ||
       state.pickupLocationId !== id ||
@@ -610,24 +611,30 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
         locationId: form.pickupLocationId,
         address: form.pickupAddress,
         locationsById,
-        areaPriceable: !tiersActive,
+        areaPriceable: !tiersActive || form.deliveryKm !== null,
+        km: form.deliveryKm,
       }),
-    [mode, form.pickupLocationId, form.pickupAddress, locationsById, tiersActive],
+    [mode, form.pickupLocationId, form.pickupAddress, form.deliveryKm, locationsById, tiersActive],
   );
 
   const returnDelivery = useMemo<QuoteDeliverySelection>(
     () =>
       form.sameAsPickup
         ? pickupDelivery
+        : mode === "location" && form.returnToBase
+        ? { mode: "fixed" }
         : buildLeg({
             mode,
             locationId: form.returnLocationId,
             address: form.returnAddress,
             locationsById,
-            areaPriceable: !tiersActive,
+            areaPriceable: !tiersActive || form.deliveryKm !== null,
+            km: form.deliveryKm,
           }),
     [
       form.sameAsPickup,
+      form.returnToBase,
+      form.deliveryKm,
       pickupDelivery,
       mode,
       form.returnLocationId,
@@ -979,14 +986,17 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
     const returnId = form.sameAsPickup ? form.pickupLocationId : form.returnLocationId;
 
     if (mode === "location") {
+      const pickedUpAt = form.pickupLocationId ? (locationsById.get(form.pickupLocationId)?.address ?? null) : null;
       return {
         pickup: {
           id: form.pickupLocationId,
-          address: form.pickupLocationId
-            ? (locationsById.get(form.pickupLocationId)?.address ?? null)
-            : null,
+          address: pickedUpAt,
         },
-        return: {
+        // A pickup-only point: back to the company's own address, or to the same place when it has none.
+        return: !form.sameAsPickup && form.returnToBase ? {
+          id: null,
+          address: rules.fixedReturnAddress ?? rules.fixedPickupAddress ?? pickedUpAt,
+        } : {
           id: returnId,
           address: returnId ? (locationsById.get(returnId)?.address ?? null) : null,
         },
@@ -1021,6 +1031,7 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
     form.pickupAddress,
     form.returnAddress,
     form.sameAsPickup,
+    form.returnToBase,
     locationsById,
     rules.fixedPickupAddress,
     rules.fixedReturnAddress,
@@ -1419,6 +1430,8 @@ function buildLeg(params: {
   locationsById: ReadonlyMap<string, PickupLocation>;
   /** False when this tenant prices by distance and no distance is known. */
   areaPriceable: boolean;
+  /** Kilometres to the address, when it was picked from the list. */
+  km: number | null;
 }): QuoteDeliverySelection {
   switch (params.mode) {
     case "fixed":
@@ -1433,7 +1446,7 @@ function buildLeg(params: {
       return {
         mode: "area",
         addressSelected: params.areaPriceable && params.address.trim() !== "",
-        distanceKm: null,
+        distanceKm: params.km,
       };
   }
 }

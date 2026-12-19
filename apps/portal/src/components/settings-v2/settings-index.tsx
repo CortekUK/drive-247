@@ -135,7 +135,7 @@ export const SETTINGS_INDEX_SECTIONS: SettingsIndexSection[] = [
         title: "Branding",
         // The Branding page calls them "Square icon" and "Full logo"; "favicon"
         // stays in the keywords only, so a search for it still finds this page.
-        description: "Your portal name, square icon, full logo and brand colour, shown in this portal and on your customer booking site.",
+        description: "Your portal name, square icon, full logo and brand color, shown in this portal and on your customer booking site.",
         href: "/settings/appearance",
         tab: "branding",
         keywords: "logo full logo square icon colour color theme appearance name favicon glass standard look",

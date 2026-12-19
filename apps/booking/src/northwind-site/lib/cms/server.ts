@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { headers } from "next/headers";
 
+import { v1LookColor, type V1LookColors } from "@portal-v2-shared/v1-look";
 import { supabase } from "@nw/integrations/supabase/client";
 import { CMS_EDIT_HEADER, DEV_FALLBACK_TENANT_SLUG, TENANT_HEADER } from "@nw/lib/constants";
 
@@ -48,6 +49,8 @@ export interface CmsTenant {
    * query, because `generateMetadata` runs before the tree renders and a
    * separate round trip there delays the whole document.
    */
+  /** 'active' or 'suspended'. */
+  status: string | null;
   company_name: string | null;
   app_name: string | null;
   meta_title: string | null;
@@ -61,6 +64,8 @@ export interface CmsTenant {
   /** The tab / Home Screen icon and the browser-bar colour, for the root layout's metadata. */
   favicon_url: string | null;
   primary_color: string | null;
+  /** On a v1 company's v2 link: `primary_color` is the colour its v1 site wears (shared/portal-v2/v1-look.ts). */
+  v1_look?: boolean;
   /**
    * The company's own contact details, from the portal's Settings > General >
    * Company details. `loadSiteContact` fills Site settings' blanks with them.
@@ -90,12 +95,12 @@ export const resolveTenant = cache(async (): Promise<CmsTenant | null> => {
     const { data, error } = await supabase
       .from("tenants")
       .select(
-        "id, currency_code, company_name, app_name, meta_title, meta_description, og_image_url, maintenance_banner_enabled, maintenance_banner_message, logo_url, favicon_url, primary_color, contact_email, contact_phone, phone, address",
+        "id, status, currency_code, company_name, app_name, meta_title, meta_description, og_image_url, maintenance_banner_enabled, maintenance_banner_message, logo_url, favicon_url, primary_color, secondary_color, accent_color, light_primary_color, light_secondary_color, light_accent_color, dark_accent_color, customer_theme_mode, contact_email, contact_phone, phone, address",
       )
       .eq("slug", slug)
       .in("status", ["active", "suspended"])
       .maybeSingle()
-      .overrideTypes<CmsTenant, { merge: false }>();
+      .overrideTypes<CmsTenant & V1LookColors, { merge: false }>();
 
     if (error) {
       console.error("[cms] tenant lookup failed", {
@@ -106,6 +111,10 @@ export const resolveTenant = cache(async (): Promise<CmsTenant | null> => {
       return null;
     }
 
+    // The middleware sets this header on a v2 link only, and strips a visitor's own.
+    if (data && (await headers()).get("x-v2-link") === "1") {
+      return { ...data, primary_color: v1LookColor(data, "site"), v1_look: true };
+    }
     return data ?? null;
   } catch (cause) {
     console.error("[cms] tenant lookup threw", { slug, cause });

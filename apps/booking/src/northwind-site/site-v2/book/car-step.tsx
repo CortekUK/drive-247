@@ -59,7 +59,7 @@ export function CarStep({ flow }: { flow: BookingFlow }) {
             type="search"
             value={flow.filters.search}
             onChange={(event) => flow.setFilters({ ...flow.filters, search: event.target.value })}
-            placeholder="Search brand, model or colour…"
+            placeholder="Search brand, model or color…"
             aria-label="Search the cars"
             className={cn(PILL, "w-full pl-10 pr-11 placeholder:text-pv-muted-fg/80 [&::-webkit-search-cancel-button]:hidden")}
           />

@@ -196,7 +196,7 @@ export function useActionItems(): { items: AlertBarItem[]; isLoading: boolean } 
       key: 'verify',
       variant: 'grey',
       title: 'Verify your ID before pickup',
-      description: 'Your driving licence and a selfie, about two minutes',
+      description: 'Your driver’s license and a selfie, about two minutes',
       action: { label: 'Verify', href: '/portal/settings?section=verification' },
     });
   }

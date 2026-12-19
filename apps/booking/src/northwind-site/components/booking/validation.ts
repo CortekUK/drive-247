@@ -188,7 +188,7 @@ export function validateBooking(input: BookingValidationInput): BookingValidatio
     if (!form.pickupLocationId) {
       errors.pickupLocation = "Choose where you will collect the vehicle.";
     }
-    if (!form.sameAsPickup && !form.returnLocationId) {
+    if (!form.sameAsPickup && !form.returnLocationId && !form.returnToBase) {
       errors.returnLocation = "Choose where you will return the vehicle.";
     }
   } else if (mode === "area") {
@@ -247,7 +247,7 @@ export function validateBooking(input: BookingValidationInput): BookingValidatio
     errors.agreeTerms = "Please accept the rental terms.";
   }
   if (!form.agreeCharges) {
-    errors.agreeCharges = "Please authorise post-rental charges.";
+    errors.agreeCharges = "Please authorize post-rental charges.";
   }
 
   return {

@@ -40,14 +40,14 @@ export const HOW_IT_WORKS: (Omit<Question, 'own'> & { topic: RegExp })[] = [
     topic: /what (do|will) i need|bring with|documents?|licen[cs]e/i,
     question: 'What do I need to rent a car?',
     answer:
-      'Your driving licence and a payment card in your name. The name on both needs to match. You add your licence online when you book, so we can check it before you arrive.',
+      'Your driver’s license and a payment card in your name. The name on both needs to match. You check your license online after you book, so we have it before you arrive.',
   },
   {
     id: 'site-book',
     topic: /how (do|can) i book|booking work|make a booking/i,
     question: 'How do I book?',
     answer:
-      'Choose your dates and where you want to collect the car, pick a car, add your details and any extras, then pay and sign your agreement. It all happens online, on your phone or computer.',
+      'Choose your dates and where you want to collect the car, pick a car and pay. Then check your license, add cover and sign your agreement from your phone. It all happens online.',
   },
   {
     id: 'site-price',
@@ -59,7 +59,7 @@ export const HOW_IT_WORKS: (Omit<Question, 'own'> & { topic: RegExp })[] = [
     id: 'site-pay',
     topic: /how (do|can) i pay|payment|credit card|debit card/i,
     question: 'How do I pay?',
-    answer: 'By card, online, as the last step of booking. The card needs to be in your name.',
+    answer: 'By card, online, when you book. The card needs to be in your name.',
   },
   {
     id: 'site-account',
@@ -73,7 +73,7 @@ export const HOW_IT_WORKS: (Omit<Question, 'own'> & { topic: RegExp })[] = [
     topic: /return|drop.?off|different (place|location)/i,
     question: 'Can I return the car somewhere else?',
     answer:
-      'When you search, choose a different drop-off place from the list. If a place is not listed, ask us before you book.',
+      'The car comes back to the place shown when you book. If you need to return it somewhere else, ask us before you book.',
   },
 ];
 

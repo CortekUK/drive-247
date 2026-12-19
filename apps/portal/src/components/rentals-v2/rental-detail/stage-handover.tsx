@@ -46,7 +46,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { excessMileageState, expectedHoldCents } from "@/lib/handover-money";
+import { excessMileageState, expectedHoldCents, unlikelyMiles } from "@/lib/handover-money";
 import {
   AlertTriangle,
   Camera,
@@ -567,6 +567,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
         onDelete={(photo) => deletePhoto.mutate(photo)}
         minMileage={givingHandover?.mileage ?? null}
         minMileageWhy="the reading when it went out"
+        doubtful={(reading) => unlikelyMiles(givingHandover?.mileage, reading, rental.start_date, new Date().toISOString())}
         onMileage={(m) => updateMileage.mutate({ type: "receiving", mileage: m })}
         onNotes={(notes) => updateNotes.mutate({ type: "receiving", notes })}
         onUndo={() => unmarkKeyHanded.mutate("receiving")}
@@ -963,7 +964,10 @@ function HandoverCard({
   undoing,
   minMileage,
   minMileageWhy,
+  doubtful,
 }: {
+  /** The miles a reading would mean when that cannot be right, else null. Asked about before saving. */
+  doubtful?: (reading: number) => number | null;
   /** The lowest reading that makes sense here (QA R10.4). */
   minMileage?: number | null;
   minMileageWhy?: string;
@@ -997,7 +1001,9 @@ function HandoverCard({
   const [notes, setNotes] = useState(handover?.notes ?? "");
 
   const [odometerProblem, setOdometerProblem] = useState<string | null>(null);
-  const commitOdometer = () => {
+  const [doubt, setDoubt] = useState<number | null>(null);
+  const commitOdometer = (sure = false) => {
+    setDoubt(null);
     const trimmed = odometer.trim();
     const next = trimmed === "" ? null : Number(trimmed);
     if (next !== null && !Number.isFinite(next)) return;
@@ -1012,7 +1018,13 @@ function HandoverCard({
       return;
     }
     setOdometerProblem(null);
-    if ((handover?.mileage ?? null) !== next) onMileage(next);
+    if ((handover?.mileage ?? null) === next) return;
+    const miles = next !== null && !sure ? (doubtful?.(next) ?? null) : null;
+    if (miles !== null) {
+      setDoubt(miles);
+      return;
+    }
+    onMileage(next);
   };
 
   const commitNotes = () => {
@@ -1144,10 +1156,10 @@ function HandoverCard({
                   type="number"
                   value={odometer}
                   onChange={(e) => setOdometer(e.target.value)}
-                  onBlur={commitOdometer}
+                  onBlur={() => commitOdometer()}
                   placeholder={giving ? "Mileage at pickup" : "Mileage at return"}
                   aria-label={giving ? "Mileage at pickup" : "Mileage at return"}
-                  aria-invalid={odometerProblem ? true : undefined}
+                  aria-invalid={odometerProblem || doubt !== null ? true : undefined}
                   className={cn(inputCls, "pl-9", odometerProblem && "border-destructive")}
                 />
               </div>
@@ -1155,6 +1167,18 @@ function HandoverCard({
                 <p role="alert" className="mt-1.5 text-xs font-medium text-destructive">
                   {odometerProblem}
                 </p>
+              ) : doubt !== null ? (
+                <div role="alert" className="mt-1.5 text-xs font-medium text-destructive" data-mileage-doubt>
+                  That is {doubt.toLocaleString("en-US")} miles on this rental. Check the dashboard. Not saved.{" "}
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => commitOdometer(true)}
+                    className="cursor-pointer underline underline-offset-2"
+                  >
+                    It is right, save it
+                  </button>
+                </div>
               ) : minMileage != null ? (
                 <p className="mt-1.5 text-xs text-muted-foreground">
                   At least {minMileage.toLocaleString()} ({minMileageWhy}).

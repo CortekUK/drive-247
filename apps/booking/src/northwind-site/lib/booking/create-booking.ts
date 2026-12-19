@@ -252,6 +252,17 @@ export async function createBooking(
 
   /* ── 2. Is the car still on the road? ──────────────────────────────────── */
 
+  // A car on a rental that renews by itself is out until that rental stops, even
+  // though its end date is only this week's. The database's overlap check sees
+  // just the date, so the car could be sold twice (19 Dec 2026).
+  const renewing = await (db as unknown as {
+    rpc: (name: string, args: object) => PromiseLike<{ data: { vehicle_id: string; start_date: string }[] | null; error: { message: string } | null }>;
+  }).rpc("public_renewing_rentals", { p_tenant_id: tenantId });
+  if (renewing.error) return writeFailed("renewing rentals check", renewing.error.message);
+  if ((renewing.data ?? []).some((r) => r.vehicle_id === vehicleId && r.start_date <= form.dropoffDate)) {
+    return taken("the car is out on a rental that renews by itself");
+  }
+
   // Checked BEFORE the customer is written: a refused booking used to leave a
   // customer row behind (ray2, 7 Dec).
   //

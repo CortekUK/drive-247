@@ -111,7 +111,7 @@ const STEPS: Step[] = [
     narrow: true,
     art: AddCustomerWhoArt,
     title: "Who's renting?",
-    line: "Their full name, as it appears on their licence. The ID check reads the rest.",
+    line: "Their full name, as it appears on their license. The ID check reads the rest.",
     fields: ["name"],
   },
   {
@@ -591,7 +591,7 @@ export function CustomerFormDialogV2({
                 <AddCustomerAddedArt className="max-w-[230px]" />
                 <h3 className="mt-5 text-2xl font-medium text-foreground [text-wrap:balance]">{created.name} is in.</h3>
                 <p className="mx-auto mt-1.5 max-w-[26rem] text-sm leading-relaxed text-muted-foreground [text-wrap:balance]">
-                  How should I check their ID? Either way they photograph their licence and take a selfie.
+                  How should I check their ID? Either way they photograph their license and take a selfie.
                 </p>
 
                 <div className="mt-6 grid w-full max-w-[520px] grid-cols-2 gap-3 max-[359px]:grid-cols-1">

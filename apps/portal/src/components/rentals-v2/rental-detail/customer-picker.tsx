@@ -260,7 +260,7 @@ export function CustomerPicker({
                         {id.label}
                       </p>
                       <p className="truncate text-[11px] text-muted-foreground max-lg:whitespace-normal">
-                        {c.license_number ? "Licence on file" : "No licence on file"}
+                        {c.license_number ? "License on file" : "No license on file"}
                       </p>
                     </div>
 

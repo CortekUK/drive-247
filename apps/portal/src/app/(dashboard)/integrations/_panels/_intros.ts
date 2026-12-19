@@ -133,13 +133,13 @@ export const INTEGRATION_INTROS: Record<string, IntroSpec> = {
     slides: [
       {
         art: DocumentsEmptyArt,
-        title: "Check every driver's licence.",
-        body: "CheckMyDriver confirms a renter's licence is genuine, current and theirs — before the keys change hands.",
+        title: "Check every driver's license.",
+        body: "CheckMyDriver confirms a renter's license is genuine, current and theirs — before the keys change hands.",
       },
       {
         art: UsersEmptyArt,
         title: "The renter does the work.",
-        body: "They get a secure link and photograph their licence on their own phone. The answer — valid, invalid or expired — lands on their rental.",
+        body: "They get a secure link and photograph their license on their own phone. The answer — valid, invalid or expired — lands on their rental.",
       },
       {
         art: RemindersEmptyArt,

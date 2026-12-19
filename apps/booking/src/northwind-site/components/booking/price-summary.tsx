@@ -183,7 +183,7 @@ export function PriceSummary({
 
         {!collectPaymentUpfront ? (
           <Note>
-            This is an enquiry — nothing is charged now. We will confirm and take
+            This is an inquiry — nothing is charged now. We will confirm and take
             payment separately.
           </Note>
         ) : quote.payableNow !== quote.grandTotal ? (

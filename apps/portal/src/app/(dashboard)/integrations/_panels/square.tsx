@@ -109,7 +109,7 @@ import { QuotesEmptyArt } from "@/components/illustrations-v2/scenes/quotes";
 /* ─────────────────────────────── helpers ────────────────────────────────── */
 
 const fmtDate = (iso: string | null | undefined) =>
-  iso && !Number.isNaN(new Date(iso).getTime()) ? format(new Date(iso), "d MMM yyyy") : "—";
+  iso && !Number.isNaN(new Date(iso).getTime()) ? format(new Date(iso), "MMM d, yyyy") : "—";
 
 const fmtAgo = (iso: string | null | undefined) =>
   iso && !Number.isNaN(new Date(iso).getTime())

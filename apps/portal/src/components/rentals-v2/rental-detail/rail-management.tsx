@@ -15,6 +15,7 @@
  * the stack read, so adding a card kind is adding entries to it.
  */
 
+import { shortDay } from "@/lib/short-day";
 import { cn } from "@/lib/utils";
 import { CalendarPlus, Plus, Repeat } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -26,6 +27,7 @@ import { useV2 } from "@/lib/v2-context";
 import { fmtDate, money } from "./_kit";
 import type { RentalDetailV2 } from "./use-rental-detail-v2";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
+import { RenewalCard } from "./renewal-card";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -65,7 +67,7 @@ const CARD = "rounded-2xl bg-card p-4 ring-1 ring-foreground/5 dark:ring-foregro
 /** "Mar 1" — a calendar day at local midnight (see `fmtDate`). */
 const day = (iso: string | null) =>
   iso
-    ? new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+    ? shortDay(new Date(`${String(iso).slice(0, 10)}T00:00:00`))
     : "Open-ended";
 
 /** The charges that make up the booking itself (not what was added after it). */
@@ -326,6 +328,8 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
             short stub floating in the gap. */}
         {!draft && <span aria-hidden className="min-h-4 w-px flex-1 shrink-0 self-center bg-primary/25 dark:bg-[hsl(var(--v2-link,var(--primary))/0.35)]" />}
       </div>
+
+      {!draft && <RenewalCard detail={detail} canWrite={canWrite} />}
 
       {/* The one place a new period is added: a later return day. Not a plan,
           so it never counts toward Overview; hidden while one is being set up. */}

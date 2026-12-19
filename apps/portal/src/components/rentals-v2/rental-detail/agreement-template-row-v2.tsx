@@ -180,7 +180,7 @@ export type RentalTemplateChoiceV2 = ReturnType<typeof useRentalTemplateChoiceV2
 
 /** The customer columns occurrence-config-dialog.tsx fills the same preview from. */
 const PREVIEW_CUSTOMER_COLUMNS =
-  "id, name, email, phone, customer_type, date_of_birth, address, address_street, address_city, address_state, address_zip, license_number, license_state, id_number, nok_full_name, nok_phone, is_gig_driver";
+  "id, name, email, phone, customer_type, date_of_birth, address_street, address_city, address_state, address_zip, license_number, license_state, id_number, nok_full_name, nok_phone, is_gig_driver";
 /** The vehicle columns `buildTemplateData` reads. */
 const PREVIEW_VEHICLE_COLUMNS = "id, reg, make, model, year, color, vin, fuel_type, daily_rent, weekly_rent, monthly_rent";
 /** The company columns /api/esign reads for the company variables. */

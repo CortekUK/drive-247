@@ -59,7 +59,7 @@ export async function submitContact(values: ContactValues, recipient: ContactRec
       name: values.fullName,
       email: values.email,
       phone: values.phone,
-      subject: `Vehicle enquiry: ${vehicle}`,
+      subject: `Vehicle inquiry: ${vehicle}`,
       message: values.details?.trim() || "No additional details.",
       adminEmail: recipient.email,
       tenantId: recipient.tenantId ?? undefined,

@@ -40,13 +40,13 @@ const CAPABILITIES: Array<{ Icon: typeof IdCard; title: string; body: string }> 
     Icon: Send,
     title: "The renter does the work, not you",
     body:
-      "A secure link goes out by email or SMS. They photograph their licence on their own phone; you never handle the document or type anything in.",
+      "A secure link goes out by email or SMS. They photograph their license on their own phone; you never handle the document or type anything in.",
   },
   {
     Icon: IdCard,
-    title: "Confirms the licence is real and current",
+    title: "Confirms the license is real and current",
     body:
-      "Comes back as Valid, Invalid or Expired, with the licence number, expiry date, holder name and address read straight off the document.",
+      "Comes back as Valid, Invalid or Expired, with the license number, expiry date, holder name and address read straight off the document.",
   },
   {
     Icon: Timer,
@@ -68,7 +68,7 @@ export default function CheckMyDriverPanel(_props: IntegrationPanelProps) {
       <p className="text-sm leading-relaxed text-muted-foreground">
         CheckMyDriver verifies that a renter&rsquo;s driving licence is genuine, still valid, and
         belongs to the person in front of you &mdash; before the keys change hands. It replaces
-        eyeballing a licence at the counter with a checked answer you can keep on file.
+        eyeballing a license at the counter with a checked answer you can keep on file.
       </p>
 
       <PanelSection title="What it will do">

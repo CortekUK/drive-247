@@ -39,7 +39,7 @@ import { DateField } from "./date-field";
 type Row = { chargeId: string; label: string; remaining: number; pending: number; checked: boolean; paying: string };
 type How = "card" | "link" | "manual";
 
-const MANUAL_METHODS = ["Cash", "Bank transfer", "Zelle", "Card (in person)", "Cheque", "Other"];
+const MANUAL_METHODS = ["Cash", "Bank transfer", "Zelle", "Card (in person)", "Check", "Other"];
 const TODAY = "2026-09-28";
 
 export function PayInvoiceDialog({

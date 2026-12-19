@@ -68,6 +68,13 @@ export interface BookingFormState {
   /** Return happens wherever pickup did — the common case, so it defaults on. */
   sameAsPickup: boolean;
   /**
+   * Collected at a pickup point that does not take cars back: the car returns to
+   * the company's own address, and only the pickup is charged for.
+   */
+  returnToBase: boolean;
+  /** Kilometres from the company to the address picked for delivery. Null until one is picked. */
+  deliveryKm: number | null;
+  /**
    * The fee each leg contributed, mirrored out of the live quote. Held here so
    * a later checkout step can post what the customer was actually shown rather
    * than recomputing it and risking a different answer.
@@ -141,6 +148,8 @@ const INITIAL: BookingFormState = {
   pickupAddress: "",
   returnAddress: "",
   sameAsPickup: true,
+  returnToBase: false,
+  deliveryKm: null,
   pickupDeliveryFee: 0,
   returnDeliveryFee: 0,
 
@@ -209,6 +218,8 @@ function toFormState(raw: unknown): BookingFormState {
     pickupAddress: str(p.pickupAddress, ""),
     returnAddress: str(p.returnAddress, ""),
     sameAsPickup: bool(p.sameAsPickup, true),
+    returnToBase: bool(p.returnToBase, false),
+    deliveryKm: typeof p.deliveryKm === "number" && Number.isFinite(p.deliveryKm) && p.deliveryKm >= 0 ? p.deliveryKm : null,
     pickupDeliveryFee: money(p.pickupDeliveryFee),
     returnDeliveryFee: money(p.returnDeliveryFee),
 
@@ -244,6 +255,8 @@ function pickFormState(state: BookingStore): BookingFormState {
     pickupAddress: state.pickupAddress,
     returnAddress: state.returnAddress,
     sameAsPickup: state.sameAsPickup,
+    returnToBase: state.returnToBase,
+    deliveryKm: state.deliveryKm,
     pickupDeliveryFee: state.pickupDeliveryFee,
     returnDeliveryFee: state.returnDeliveryFee,
     customerName: state.customerName,

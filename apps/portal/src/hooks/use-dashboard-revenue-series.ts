@@ -100,6 +100,28 @@ function bucketsBetween(from: Date, to: Date, bucket: "day" | "week" | "month"):
   return keys;
 }
 
+/** What a set of payments brought in: refunds taken off, to the cent. */
+export function netCollected(rows: readonly { amount: number | null; refund_amount: number | null }[]): number {
+  const cents = rows.reduce((sum, r) => sum + Math.round(Number(r.amount ?? 0) * 100) - Math.round(Number(r.refund_amount ?? 0) * 100), 0);
+  return cents / 100;
+}
+
+/**
+ * Money collected since the 1st of this month, by the same rule as the chart.
+ * `dashboard-kpis` has a monthly figure too, but it is never sent the dates it
+ * needs, so it is always 0: Trax told every company it had brought in $0.
+ */
+export const useCollectedThisMonth = ({ enabled = true }: { enabled?: boolean } = {}) => {
+  const { tenant } = useTenant();
+  const from = dayKey(startOfMonth(new Date()));
+  return useQuery({
+    queryKey: ["collected-this-month", tenant?.id, from],
+    queryFn: async () => netCollected(await fetchPayments(tenant!.id, from)),
+    enabled: enabled && !!tenant,
+    staleTime: 60 * 1000,
+  });
+};
+
 export const useDashboardRevenueSeries = (range: RevenueRange = "30d") => {
   const { tenant } = useTenant();
 

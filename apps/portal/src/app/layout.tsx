@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { Manrope } from "next/font/google";
 import { Providers } from "./providers";
 import { v2BrandVars } from "@/lib/appearance/color";
+import { v1LookVars } from "@portal-v2-shared/v1-look";
 import "@/global.css";
 // Scoped v2 design tokens. Inert unless <body> carries `v2-theme`, which is
 // decided per-tenant below — so importing it changes nothing for v1 tenants.
@@ -15,7 +16,7 @@ import "@/styles/booking-flow.css";
 // does not wrap a region in <AutoSkeleton>.
 import "@/styles/auto-skeleton.css";
 import { V2Provider } from "@/lib/v2-context";
-import { readPortalTenant } from "@/lib/portal-tenant";
+import { readPortalTenant, readV1LookColor } from "@/lib/portal-tenant";
 import { pwaIconPath, pwaIconVersion } from "@/lib/pwa-manifest";
 import { resolvePortalGates } from "@/lib/v2-server";
 import { PWA_INSTALL_PROMPT_STASH_SCRIPT } from "@/lib/pwa-install-stash";
@@ -172,7 +173,7 @@ export default async function RootLayout({
   //
   // Client components read these through useV2() / useIsLean() instead of
   // looking the tenant up again — see lib/v2-context and lib/lean-context.
-  const { tenantSlug, onV2, flags: v2Flags, lean } = await resolvePortalGates();
+  const { tenantSlug, onV2, flags: v2Flags, lean, v2Link } = await resolvePortalGates();
 
   const themeClass = v2Flags.theme ? "v2-theme" : undefined;
   // The font variable rides with the theme gate, so v1 tenants are untouched.
@@ -187,8 +188,11 @@ export default async function RootLayout({
   let brandStyle: CSSProperties | undefined;
   if (v2Flags.theme && tenantSlug) {
     try {
-      const tenant = await readPortalTenant(tenantSlug);
-      const vars = v2BrandVars(tenant?.light_primary_color || tenant?.primary_color);
+      const tenant = v2Link ? null : await readPortalTenant(tenantSlug);
+      // A v1 company on its v2 link wears its v1 colour.
+      const vars = v2Link
+        ? v1LookVars(await readV1LookColor(tenantSlug))
+        : v2BrandVars(tenant?.light_primary_color || tenant?.primary_color);
       brandStyle = vars ? (vars as CSSProperties) : undefined;
     } catch {
       brandStyle = undefined;
@@ -243,7 +247,7 @@ export default async function RootLayout({
             LEAN_TENANTS slug list. The lean-area hooks in lib/lean-context read
             it, so a self-serve tenant's hidden areas resolve on the server with
             the rest of the gates and nothing re-queries per component. */}
-        <V2Provider flags={v2Flags} experience={{ onV2, lean }}>
+        <V2Provider flags={v2Flags} experience={{ onV2, lean, v2Link }}>
           <Providers>{children}</Providers>
         </V2Provider>
       </body>

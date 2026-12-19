@@ -381,7 +381,7 @@ function CardForm({
         not seen a card at that point.
       */}
       <p className="mt-3 rounded-[10px] border border-brand-border-soft bg-brand-stone/45 px-3 py-2.5 text-[11px] leading-relaxed text-brand-text-soft">
-        By paying you authorise{" "}
+        By paying you authorize{" "}
         <strong className="font-medium text-brand-text">{tenant?.company_name || "the rental company"}</strong>{" "}
         {text.mandate}
       </p>

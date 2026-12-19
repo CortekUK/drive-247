@@ -15,6 +15,7 @@
  * its insurance and its payments.
  */
 
+import { shortDay as shortDayOf } from "@/lib/short-day";
 import type { ComponentType } from "react";
 import { CalendarDays, CreditCard, FileSignature, ShieldCheck } from "lucide-react";
 
@@ -65,7 +66,7 @@ export function extensionHref(rentalId: string, s: ExtensionState): string {
 /** "Mar 8" at local midnight — rental dates are calendar days. */
 export const shortDay = (iso: string | null | undefined) =>
   iso
-    ? new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+    ? shortDayOf(new Date(`${String(iso).slice(0, 10)}T00:00:00`))
     : "—";
 
 /** What each step says in the rail; null while it is still asking. */

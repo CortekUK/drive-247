@@ -919,7 +919,7 @@ function HandoffInstructions({
           </Step>
         </PanelCard>
         <PanelNote>
-          Share Access only works between Namecheap accounts. If Namecheap does not recognise that
+          Share Access only works between Namecheap accounts. If Namecheap does not recognize that
           email, or you would rather not share, email us anyway: we send you the exact records to
           add under <span className="text-foreground">Advanced DNS</span> on the same Manage page
           — a two-minute job — or, if your plan needs it, nameservers to set under{" "}

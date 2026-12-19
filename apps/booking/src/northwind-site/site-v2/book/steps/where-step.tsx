@@ -61,17 +61,24 @@ export function deliveryLegsFor(vehicle: Vehicle, s: BookingFormState, setup: Wh
   const pinned = carPickupArrangement(vehicle.pickupLocationId, setup.pickupLocations, setup.returnLocations);
   const mode: DeliveryOption = pinned ? "location" : currentMode(s.deliveryOption, setup.modes);
   const pickupId = pinned ? pinned.location.id : s.pickupLocationId;
-  const sameAsPickup = pinned && pinned.returnLocations.length === 1 ? true : s.sameAsPickup;
+  const sameAsPickup = pinned?.location.isReturnEnabled ? true : s.sameAsPickup;
   const leg = (locationId: string | null, address: string): QuoteDeliverySelection => {
     if (mode === "fixed") return { mode: "fixed" };
     if (mode === "location") {
       const location = locationId ? setup.locationsById.get(locationId) : undefined;
       return { mode: "location", fee: location ? location.deliveryFee : null };
     }
-    return { mode: "area", addressSelected: !setup.tiersActive && address.trim() !== "", distanceKm: null };
+    return {
+      mode: "area",
+      addressSelected: address.trim() !== "" && (!setup.tiersActive || s.deliveryKm !== null),
+      distanceKm: s.deliveryKm,
+    };
   };
   const pickup = leg(pickupId, s.pickupAddress);
-  return { pickup, return: sameAsPickup ? pickup : leg(s.returnLocationId, s.returnAddress) };
+  if (sameAsPickup) return { pickup, return: pickup };
+  // Collected at a pickup-only point and brought back to the company's own address.
+  if (mode === "location" && s.returnToBase) return { pickup, return: { mode: "fixed" as const } };
+  return { pickup, return: leg(s.returnLocationId, s.returnAddress) };
 }
 
 /** The arrangement on screen: the stored one while the tenant still offers it, else the first. */
@@ -185,7 +192,7 @@ export function WhereStep({ setup }: { setup: WhereSetup }) {
           label="Delivery address"
           value={form.pickupAddress}
           onChange={(value) => form.set("pickupAddress", value)}
-          placeholder="Street, city, postcode"
+          placeholder="Street, city, ZIP code"
           autoComplete="street-address"
           required
         />
@@ -223,7 +230,7 @@ export function WhereStep({ setup }: { setup: WhereSetup }) {
             label={mode === "area" ? "Collection address" : "Return address"}
             value={form.returnAddress}
             onChange={(value) => form.set("returnAddress", value)}
-            placeholder={rules.fixedReturnAddress ?? rules.fixedPickupAddress ?? "Street, city, postcode"}
+            placeholder={rules.fixedReturnAddress ?? rules.fixedPickupAddress ?? "Street, city, ZIP code"}
             autoComplete="street-address"
             required={required.return}
             optional={!required.return}

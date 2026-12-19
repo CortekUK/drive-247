@@ -485,7 +485,7 @@ function blockingAlert(c: CustomerRecord): { title: string; body: string; sectio
   }
   if (expiryOf(c.licence.expiry).state === "expired") {
     return {
-      title: "Their licence has expired",
+      title: "Their license has expired",
       body: `It ran out on ${fmtDate(c.licence.expiry)}. A car cannot legally go out against it.`,
       section: "licence",
     };

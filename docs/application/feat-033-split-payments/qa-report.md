@@ -165,3 +165,104 @@ Staging has Split payments ON for Northwind, every 7 days, from that walk. Card 
 - **Do:** After the relay, switch Split payments on for Northwind, book a short split rental with a real card, then cancel and refund it the same day and switch the setting back.
 - **You should see:** The first part charged, the plan shown, the refund back the same day, and no other company's setting changed.
 - [ ] Checked
+
+## Fixes of 19 December 2026 (before Kristen gets her v2 link)
+
+All are v2 only. v1 screens, jobs and prices are not touched.
+
+1. **A car on a weekly renewing rental is not offered.** On a v2 booking site, pick dates after the current week of a rental with auto extension on: the car is not in the list. Pause the renewals: it is back after the end date.
+- [ ] Checked
+2. **No new-company question on a v2 link.** Open `v2-<slug>.portal...` of a company on v1: no "How many vehicles are you starting with?" and no "first booking" pop-up. The tour is still in the menu.
+- [ ] Checked
+3. **Customers checked in v1 read Verified in v2.** Open a rental of a customer verified in v1, on the v2 link.
+- [ ] Checked
+4. **Airport price.** A place listed twice, $65 to hand over and $10 to collect, adds $75, not $130.
+- [ ] Checked
+5. **No late-days button on a rental made in v1.** Open an old v1 rental past its return date on the v2 link.
+- [ ] Checked
+6. **Home's overdue figure counts renewals, tax and fines.** Add up the late charges of the open rentals by hand and compare.
+- [ ] Checked
+7. **Deliver to my address.** With "Area around" on and one flat price: type an address inside the area, pick it, and the price goes up by the fee twice. An address outside the area is refused.
+- [ ] Checked
+
+
+## Eleven v2 improvements of 19 December 2026
+
+On any company's v2 address. v1 must look exactly as before.
+
+33. Booking page, a pickup place that does not take cars back: its fee is in the bill once, and the page says the car returns to the company's own address.
+- [ ] Checked
+34. Booking page, a company that prices delivery by distance: "Deliver to my address" shows "from $X". Pick a near address and a far one: the price follows the distance bands, both ways. An address beyond their limit is refused.
+- [ ] Checked
+35. Car list: the price is the rental only, with "+ $X refundable deposit" under it. The payment screen's total is the two together (redo one on a calculator).
+- [ ] Checked
+36. Portal, Vehicles: a car whose inspection or registration date has passed is named in a box above the list, with the date. Put in a new date: it leaves the box and shows on the website.
+- [ ] Checked
+37. Portal, Dashboard and Pending Bookings: no request for a rental that is closed, cancelled or long over.
+- [ ] Checked
+38. Portal, Rentals, "Close finished rentals": only rentals that owe nothing and have no deposit waiting are ticked. Close them: the rest stay, and nobody is charged.
+- [ ] Checked
+39. Portal, a rental with a credit on it: Payments and Finances show the same amount owed, and "Take a payment" opens on that amount.
+- [ ] Checked
+40. Portal, a rental that renews by itself, Management: pause it and turn it on again; "Send reminder" emails a link for what is owed; "Charge now" bills one more period within 15 minutes, once.
+- [ ] Checked
+41. Website, a company that has written nothing: no founding year, years in business or rating that we made up, on Home, About and Reviews.
+- [ ] Checked
+42. Website and portal: license, color, ZIP code, Gas, "Tue, Jan 12", and calendars that start on Sunday on the booking page.
+- [ ] Checked
+43. Website, a company with a white or faint logo: it sits on a dark ground. Other logos are unchanged.
+- [ ] Checked
+44. Website, Home, "How renting works": dates and place, car, pay, license, cover and sign, keys, as a real booking goes.
+- [ ] Checked
+
+## Found while checking every v1 company, 19 December 2026
+
+45. Website, a company with old rentals nobody closed (Moore Luxe, Paramount): their cars can be booked. A car whose rental is only a few days late, or renews by itself, still cannot.
+- [ ] Checked
+46. Website, a company that rents by the week only (Flow Auto): all its cars show with "a week" on Home, Fleet, the booking list and the car's window, and 7 days can be booked at the weekly price.
+- [ ] Checked
+47. Website, any company with its own color: the page opens in that color, with no flash of ours first.
+- [ ] Checked
+48. Super admin, suspend a test company: every page of its v2 website says "Currently unavailable". Make it active again: the site is back.
+- [ ] Checked
+49. Portal, a rental that is out, type a return mileage with one digit too many: it asks before saving and bills nothing. "It is right, save it" saves it.
+- [ ] Checked
+50. Portal, Dashboard, "We've brought in $X so far this month": redo it on a calculator from this month's payments, refunds taken off.
+- [ ] Checked
+51. Portal, a rental from last year: its dates on Payments and Management say the year.
+- [ ] Checked
+52. Portal, v1 and v2: staff can still open, sign, remind and void an agreement. A link to the same agreement without signing in is refused.
+- [ ] Checked
+53. Super admin, Rental Companies: the list, its filters, add, suspend and delete work as before.
+- [ ] Checked
+54. A live company misses a payment, or its subscription ends: the team's billing address gets one email. A test-mode payment sends none.
+- [ ] Checked
+
+## A v1 company's v2 link looks like its v1, 19 December 2026
+
+55. Website on the v2 link: buttons and highlights are the color the company's v1 website uses, and its logo is at the top. Try a black brand (Clutch Motors is red on its site), a white one (Condello) and RevTek.
+- [ ] Checked
+56. Portal on the v2 link: the sign-in page shows the company's own logo, not ours, and the portal is in its v1 color. A black brand stays black. The top of the menu shows its icon or logo.
+- [ ] Checked
+57. Sign in on the v2 link with the email and password used on v1: it opens. Northwind, and any company already on v2, looks as it did.
+- [ ] Checked
+58. Website on the v2 link, the documents page after a booking: the licence step opens the Didit check, not the old photo step.
+- [ ] Checked
+
+## Feedback, 19 December 2026
+
+59. Portal v2, any page: a Feedback button sits beside Help (the icon alone on a phone). Send a message with it: it is in super admin under Feedbacks, with the company and the page.
+- [ ] Checked
+60. The same message reaches the inbox of every super admin and manager on our team within a minute.
+- [ ] Checked
+
+## "Drive247 V2 is here" in the v1 portal, 19 December 2026
+
+Only the v1 company `test` sees it until Ghulam opens it to every company on v1 (`V2_INVITE_FOR` in `apps/portal/src/lib/v2-invite.ts`).
+
+61. Sign in to the test company's v1 portal: the strip is at the top of every page, stays when you scroll and has no close button. Nothing of the page hides under it, on a laptop and a phone.
+- [ ] Checked
+62. The dialog opens by itself after signing in. Close it and reload: it stays away. Sign out and in, or come back after 24 hours: it opens again. "View details" opens it at any time.
+- [ ] Checked
+63. Both links in the dialog open that company's own v2 portal and website, and Copy copies them. Any other v1 company, and the v2 portal, show neither the strip nor the dialog.
+- [ ] Checked

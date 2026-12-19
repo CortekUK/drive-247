@@ -154,6 +154,27 @@ export const EMAIL_TEMPLATE_VARIABLES: EmailTemplateVariable[] = [
     sample: 'January 20, 2025',
     category: 'email',
   },
+  {
+    key: 'invoice',
+    label: 'Invoice',
+    description: 'The whole final invoice: every charge, payment and the balance due (final_invoice only)',
+    sample: '[The final invoice appears here]',
+    category: 'email',
+  },
+  {
+    key: 'invoice_total',
+    label: 'Invoice Total',
+    description: 'Total of the final invoice (final_invoice only)',
+    sample: '$500.00',
+    category: 'email',
+  },
+  {
+    key: 'balance_due',
+    label: 'Balance Due',
+    description: 'What is still unpaid (final_invoice only)',
+    sample: '$120.00',
+    category: 'email',
+  },
 ];
 
 // Email template types with metadata
@@ -163,6 +184,8 @@ export interface EmailTemplateType {
   description: string;
   defaultSubject: string;
   availableVariables: string[]; // Keys of variables available for this template type
+  /** The screen that sends it exists in v1 only, so v2 does not list it. */
+  v1Only?: boolean;
 }
 
 export const EMAIL_TEMPLATE_TYPES: EmailTemplateType[] = [
@@ -216,6 +239,14 @@ export const EMAIL_TEMPLATE_TYPES: EmailTemplateType[] = [
     availableVariables: ['customer_name', 'customer_email', 'vehicle_make', 'vehicle_model', 'vehicle_reg', 'rental_number', 'rental_start_date', 'rental_end_date', 'company_name', 'company_email', 'company_phone'],
   },
   {
+    key: 'final_invoice',
+    name: 'Final Invoice',
+    description: 'Sent by you from a completed rental with "Send Final Invoice". {{invoice}} is where the invoice goes.',
+    defaultSubject: 'Your Final Invoice - {{rental_number}} | {{company_name}}',
+    availableVariables: ['invoice', 'invoice_total', 'balance_due', 'customer_name', 'customer_email', 'vehicle_make', 'vehicle_model', 'vehicle_reg', 'rental_number', 'rental_start_date', 'rental_end_date', 'company_name', 'company_email', 'company_phone'],
+    v1Only: true,
+  },
+  {
     key: 'return_due',
     name: 'Return Due',
     description: 'Reminder that vehicle return is due soon',
@@ -237,6 +268,9 @@ export const EMAIL_TEMPLATE_TYPES: EmailTemplateType[] = [
     availableVariables: ['customer_name', 'customer_email', 'rental_number', 'refund_amount', 'company_name', 'company_email', 'company_phone'],
   },
 ];
+
+/** What v2 lists. */
+export const EMAIL_TEMPLATE_TYPES_V2 = EMAIL_TEMPLATE_TYPES.filter((t) => !t.v1Only);
 
 // Get variables grouped by category
 export function getEmailVariablesByCategory(): Record<string, EmailTemplateVariable[]> {

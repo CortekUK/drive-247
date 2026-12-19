@@ -41,6 +41,7 @@ import { Loader2, AlertCircle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useRateLimiting } from "@/hooks/use-rate-limiting";
 import { supabase } from "@/integrations/supabase/client";
+import { CompanyMark } from "./company-mark";
 import { ForgotPasswordDialogV2 } from "./forgot-password-dialog-v2";
 import { SignInCodeDialog } from "./sign-in-code-dialog";
 import { HeroTypedHeadline } from "@/components/shared/layout/hero-typed-headline";
@@ -55,6 +56,7 @@ import { useTenantBranding } from "@/hooks/use-tenant-branding";
 import { useTenant } from "@/contexts/TenantContext";
 import { WRONG_PORTAL_MESSAGE, flagWrongPortal, isWrongPortal, takeWrongPortal } from "@/lib/wrong-portal";
 import { useIsAreaHidden } from "@/lib/lean-context";
+import { usePortalExperience } from "@/lib/v2-context";
 import { usePinnedLightTheme } from "@/hooks/use-pinned-light-theme";
 
 import { PLATFORM_PRIVACY_URL, PLATFORM_TERMS_URL } from "@/lib/legal/urls";
@@ -142,6 +144,8 @@ function LoginV2Content() {
   const brandReady = hasBrandingData || !!brandingError;
   const brandFade = `${FADE_CLASSES} ${brandReady ? "opacity-100" : "opacity-0"}`;
   const { tenant, tenantSlug } = useTenant();
+  // A company still on v1, on its v2 link: its own logo, not ours (company-mark.tsx).
+  const { v2Link } = usePortalExperience();
   // Read here and CLOSED OVER by getRedirectPath() below, which is a plain
   // function and not a position a hook can be called from.
   const reportsHidden = useIsAreaHidden("reports");
@@ -557,11 +561,15 @@ function LoginV2Content() {
             app rather than a URL out of their row, so there is no missing case
             left to catch. */}
         <div className="relative z-10">
-          <img
-            src={heroLogo}
-            alt="Drive247"
-            className="h-14 w-auto max-w-[220px] object-contain"
-          />
+          {v2Link ? (
+            <CompanyMark />
+          ) : (
+            <img
+              src={heroLogo}
+              alt="Drive247"
+              className="h-14 w-auto max-w-[220px] object-contain"
+            />
+          )}
         </div>
 
         {/* The whole middle band is one line of copy. The Trax chip and the
@@ -604,11 +612,15 @@ function LoginV2Content() {
           390px screen. `w-auto` keeps the ratio and `max-w` catches the
           narrowest phones. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center pt-8 lg:hidden">
-        <img
-          src={mobileOnDark ? PLATFORM_LOGO_DARK_GROUND : PLATFORM_LOGO_LIGHT_GROUND}
-          alt="Drive247"
-          className="h-8 w-auto max-w-[180px] object-contain"
-        />
+        {v2Link ? (
+          <CompanyMark small />
+        ) : (
+          <img
+            src={mobileOnDark ? PLATFORM_LOGO_DARK_GROUND : PLATFORM_LOGO_LIGHT_GROUND}
+            alt="Drive247"
+            className="h-8 w-auto max-w-[180px] object-contain"
+          />
+        )}
       </div>
 
       {/* `min-h-screen` so the form centres on a phone too. Below `lg` the

@@ -48,3 +48,25 @@ export function excessMileageState(
   if (charges.length === 0) return "not_added";
   return charges.some((c) => Math.round(Number(c.remaining_amount || 0) * 100) > 0) ? "owed" : "paid";
 }
+
+/** More than this a day, on average, is asked about before it is saved. */
+export const LIKELY_MILES_PER_DAY = 1000;
+
+/**
+ * A return reading that cannot be right for the days the car was out, as the
+ * number of miles it would mean; null when it is believable. Saving a reading
+ * bills the excess mileage by itself, so one wrong digit became a $1,141,680
+ * charge at a real company (Sep 2026).
+ */
+export function unlikelyMiles(
+  readingOut: number | null | undefined,
+  readingBack: number,
+  startDate: string | null | undefined,
+  today: string,
+): number | null {
+  if (readingOut == null || !Number.isFinite(readingBack)) return null;
+  const driven = readingBack - readingOut;
+  const start = Date.parse(String(startDate ?? "").slice(0, 10));
+  const days = Number.isFinite(start) ? Math.max(1, Math.round((Date.parse(today.slice(0, 10)) - start) / 86_400_000) + 1) : 1;
+  return driven > LIKELY_MILES_PER_DAY * days ? driven : null;
+}

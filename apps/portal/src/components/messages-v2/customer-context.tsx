@@ -344,7 +344,7 @@ export function CustomerContext({ channel }: { channel: ChatChannel }) {
               <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <CalendarDays className="h-3 w-3 shrink-0" />
                 <span className="truncate">
-                  {current.vehicle?.reg} · {format(new Date(current.start_date), "d MMM")}
+                  {current.vehicle?.reg} · {format(new Date(current.start_date), "MMM d")}
                   {current.end_date ? ` – ${format(new Date(current.end_date), "d MMM")}` : ""}
                 </span>
               </p>
@@ -360,7 +360,7 @@ export function CustomerContext({ channel }: { channel: ChatChannel }) {
                 the same facts in half the height. */}
             <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
               {[
-                { k: "Started", v: format(new Date(channel.created_at), "d MMM yyyy") },
+                { k: "Started", v: format(new Date(channel.created_at), "MMM d, yyyy") },
                 { k: "Messages", v: `${convo.count} recent` },
                 { k: "Last heard", v: convo.lastCustomerAt ? formatDistanceToNowStrict(convo.lastCustomerAt, { addSuffix: true }) : "—" },
                 { k: "You reply in", v: convo.typicalReply != null ? minutesLabel(convo.typicalReply) : "—" },

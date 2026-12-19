@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { readTenantOnV2ById } from '../_shared/lean-tenants.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -34,6 +35,46 @@ function getCacheKey(scope: string, from?: string | null, to?: string | null, ti
 
 function isCacheValid(entry: { timestamp: number; ttl: number }): boolean {
   return Date.now() - entry.timestamp < entry.ttl;
+}
+
+/**
+ * What is late and what is due today, over EVERY charge: rent, tax, extensions, fines.
+ * Counting only "Rental" left out each renewal, so a company renting by the week read
+ * $1,304 overdue when it was owed $9,481 (19 Dec 2026). A cancelled or rejected rental
+ * owes nothing. The charges of one rental due on one day are one payment: a week's rent
+ * and its tax. Null when the rows cannot be read, and the old figure stands.
+ */
+async function owedOnEveryCharge(
+  supabase: any,
+  tenantId: string,
+  today: string,
+): Promise<{ overdue: { count: number; amount: number }; today: { count: number; amount: number } } | null> {
+  const rows: any[] = [];
+  for (let page = 0; page < 20; page += 1) {
+    const { data, error } = await supabase
+      .from('ledger_entries')
+      .select('id, remaining_amount, due_date, rental_id, rentals(status)')
+      .eq('tenant_id', tenantId)
+      .eq('type', 'Charge')
+      .gt('remaining_amount', 0)
+      .lte('due_date', today)
+      .order('id')
+      .range(page * 1000, page * 1000 + 999);
+    if (error) {
+      console.error('Owed charges could not be read:', error);
+      return null;
+    }
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  const add = (late: boolean) => {
+    const mine = rows.filter((r) => (r.due_date < today) === late && !['Cancelled', 'Rejected'].includes(r.rentals?.status ?? ''));
+    return {
+      count: new Set(mine.map((r) => `${r.rental_id ?? r.id}:${r.due_date}`)).size,
+      amount: Math.round(mine.reduce((sum, r) => sum + Number(r.remaining_amount || 0), 0) * 100) / 100,
+    };
+  };
+  return { overdue: add(true), today: add(false) };
 }
 
 serve(async (req) => {
@@ -74,7 +115,7 @@ serve(async (req) => {
     const url = new URL(req.url);
     const from = url.searchParams.get('from');
     const to = url.searchParams.get('to');
-    const timezone = url.searchParams.get('tz') || 'Europe/London';
+    let timezone = url.searchParams.get('tz') || 'Europe/London';
 
     // Validate date parameters
     if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) {
@@ -92,7 +133,15 @@ serve(async (req) => {
     }
 
     // Check cache first
-    const cacheKey = getCacheKey(tenantId ?? 'platform', from, to, timezone);
+    // v2 counts every charge that is late. v1 keeps counting the "Rental" ones only.
+    const onV2 = await readTenantOnV2ById(supabase, tenantId, req);
+    // v2 goes by the company's own clock. The portal never sends `tz`, so "today" was
+    // London's, and from 7 PM in New York everything due today already read overdue.
+    if (onV2 && tenantId) {
+      const { data: company } = await supabase.from('tenants').select('timezone').eq('id', tenantId).maybeSingle();
+      if (company?.timezone) timezone = company.timezone;
+    }
+    const cacheKey = getCacheKey(tenantId ?? 'platform', from, to, timezone) + (onV2 ? ':v2' : '');
     const cached = cache.get(cacheKey);
     if (cached && isCacheValid(cached)) {
       return new Response(JSON.stringify(cached.data), {
@@ -171,13 +220,23 @@ serve(async (req) => {
 
     // Calculate overdue payments
     const overdueData = processResult(overdueResult, { data: [] });
-    const overdueCount = overdueData.data?.length || 0;
-    const overdueAmount = overdueData.data?.reduce((sum: number, entry: any) => sum + Number(entry.remaining_amount || 0), 0) || 0;
+    let overdueCount = overdueData.data?.length || 0;
+    let overdueAmount = overdueData.data?.reduce((sum: number, entry: any) => sum + Number(entry.remaining_amount || 0), 0) || 0;
 
     // Calculate due today
     const dueTodayData = processResult(dueTodayResult, { data: [] });
-    const dueTodayCount = dueTodayData.data?.length || 0;
-    const dueTodayAmount = dueTodayData.data?.reduce((sum: number, entry: any) => sum + Number(entry.remaining_amount || 0), 0) || 0;
+    let dueTodayCount = dueTodayData.data?.length || 0;
+    let dueTodayAmount = dueTodayData.data?.reduce((sum: number, entry: any) => sum + Number(entry.remaining_amount || 0), 0) || 0;
+
+    if (onV2 && tenantId) {
+      const owed = await owedOnEveryCharge(supabase, tenantId, today);
+      if (owed) {
+        overdueCount = owed.overdue.count;
+        overdueAmount = owed.overdue.amount;
+        dueTodayCount = owed.today.count;
+        dueTodayAmount = owed.today.amount;
+      }
+    }
 
     // Active rentals count
     const activeRentalsData = processResult(activeRentalsResult, { count: 0 });
