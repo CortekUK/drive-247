@@ -46,6 +46,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { dayCount, fmtDate } from "./kit";
 import type { Drift } from "./kit";
 import { ledgerTotals, moneyIn, readinessOf, reviewAverage } from "./derive";
@@ -180,8 +181,10 @@ function CustomerOverview({
   currency: string;
   saving: boolean;
 }) {
+  const { canSeePayments } = useManagerPermissions();
   const money = moneyIn(currency);
-  const checks = readinessOf(c, verifyDrift, currency);
+  // "Nothing owed" says what they owe: not for someone without payments access.
+  const checks = readinessOf(c, verifyDrift, currency).filter((k) => canSeePayments || k.id !== "money");
   const required = checks.filter((k) => k.required);
   /**
    * Only a REQUIRED row can say "cannot rent". An earlier version counted every
@@ -341,7 +344,7 @@ function CustomerOverview({
         {/* ── money ───────────────────────────────────────────────────── */}
         <Group label="Money">
           <div className="space-y-0.5">
-            <Line
+            {canSeePayments && <Line
               icon={CreditCard}
               label="Net position"
               value={
@@ -349,8 +352,8 @@ function CustomerOverview({
               }
               tone={totals.net > 0 ? "warning" : "success"}
               onClick={() => onJump("money")}
-            />
-            {totals.credit > 0 && (
+            />}
+            {canSeePayments && totals.credit > 0 && (
               <Line label="Credit held" value={money(totals.credit)} tone="muted" onClick={() => onJump("money")} />
             )}
             <Line
@@ -360,7 +363,7 @@ function CustomerOverview({
               tone={unpaidFines.length ? "warning" : "muted"}
               onClick={() => onJump("fines")}
             />
-            <Line
+            {canSeePayments && <Line
               label="Billing"
               value={
                 c.billing.stripeCustomerId
@@ -371,7 +374,7 @@ function CustomerOverview({
               }
               tone={c.billing.stripeCustomerId ? undefined : "muted"}
               onClick={() => onJump("money")}
-            />
+            />}
           </div>
         </Group>
 
@@ -381,7 +384,7 @@ function CustomerOverview({
             <Line
               icon={Car}
               label="Rentals"
-              value={c.rentals.length ? `${c.rentals.length} · ${money(lifetime)}` : "None yet"}
+              value={c.rentals.length ? canSeePayments ? `${c.rentals.length} · ${money(lifetime)}` : String(c.rentals.length) : "None yet"}
               tone={c.rentals.length ? undefined : "muted"}
               onClick={() => onJump("rentals")}
             />

@@ -9,7 +9,10 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/stores/auth-store";
 import { useTenant } from "@/contexts/TenantContext";
+import { useManagerPermissions } from "@/hooks/use-manager-permissions";
+import { withoutAmounts } from "@/lib/payment-notices";
 import {
+  applyAccess,
   applyFilter,
   applyScope,
   applyUnread,
@@ -52,6 +55,19 @@ const listKey = (tenantId?: string, userId?: string, filter: NotificationFilter 
   ["notifications", tenantId, userId, filter] as const;
 const countsKey = (tenantId?: string, userId?: string) =>
   ["notification-counts", tenantId, userId] as const;
+
+/** What this person may be told about, and whether that is known yet. */
+export function useNoticeAccess() {
+  const { canView, isManager, isLoading } = useManagerPermissions();
+  const payments = canView("payments");
+  const fines = canView("fines");
+  const can = useMemo(() => ({ payments, fines }), [payments, fines]);
+  return { can, ready: !isManager || !isLoading, key: `${payments}-${fines}` };
+}
+
+/** A notice as this person may read it: no amounts without Payments. */
+export const readable = (n: Notification, can: { payments: boolean }): Notification =>
+  can.payments ? n : { ...n, title: withoutAmounts(n.title) || "Notification", message: withoutAmounts(n.message) };
 
 /* ────────────────────────────────────────────────────────────────────────────
    Realtime, subscribed ONCE per tenant+user for the whole app.
@@ -138,10 +154,12 @@ export function useNotificationCounts() {
   const tenantId = tenant?.id;
   const userId = appUser?.id;
 
+  const { can, ready, key: accessKey } = useNoticeAccess();
+
   useNotificationsRealtime(tenantId, userId);
 
   return useQuery({
-    queryKey: countsKey(tenantId, userId),
+    queryKey: [...countsKey(tenantId, userId), accessKey],
     queryFn: async (): Promise<NotificationCounts> => {
       if (!tenantId || !userId) {
         return { all: 0, payments: 0, rentals: 0, customers: 0, system: 0, critical: 0, unread: 0 };
@@ -150,6 +168,7 @@ export function useNotificationCounts() {
       const countOf = async (filter: NotificationFilter, unreadOnly = false) => {
         let q = supabase.from("notifications").select("id", { count: "exact", head: true });
         q = applyScope(q, tenantId, userId);
+        q = applyAccess(q, can);
         q = applyFilter(q, filter);
         if (unreadOnly) q = applyUnread(q);
         const { count, error } = await q;
@@ -168,7 +187,7 @@ export function useNotificationCounts() {
       });
       return out;
     },
-    enabled: !!tenantId && !!userId,
+    enabled: !!tenantId && !!userId && ready,
     refetchInterval: 30000,
     staleTime: 10000,
     retry: 1,
@@ -188,6 +207,7 @@ export function useNotifications({
   const queryClient = useQueryClient();
   const tenantId = tenant?.id;
   const userId = appUser?.id;
+  const { can, ready, key: accessKey } = useNoticeAccess();
 
   useNotificationsRealtime(tenantId, userId);
 
@@ -197,12 +217,13 @@ export function useNotifications({
   }, [queryClient, tenantId, userId]);
 
   const query = useInfiniteQuery({
-    queryKey: listKey(tenantId, userId, filter),
+    queryKey: [...listKey(tenantId, userId, filter), accessKey],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       if (!tenantId || !userId) return [] as Notification[];
       let q = supabase.from("notifications").select("*");
       q = applyScope(q, tenantId, userId);
+      q = applyAccess(q, can);
       q = applyFilter(q, filter);
       const { data, error } = await q
         .order("created_at", { ascending: false })
@@ -214,13 +235,13 @@ export function useNotifications({
         .range(pageParam as number, (pageParam as number) + NOTIFICATION_PAGE_SIZE - 1);
 
       if (error) throw new Error(error.message || "Failed to fetch notifications");
-      return (data ?? []) as Notification[];
+      return ((data ?? []) as Notification[]).map((n) => readable(n, can));
     },
     getNextPageParam: (lastPage, allPages) =>
       lastPage.length < NOTIFICATION_PAGE_SIZE
         ? undefined
         : allPages.reduce((n, p) => n + p.length, 0),
-    enabled: enabled && !!tenantId && !!userId,
+    enabled: enabled && !!tenantId && !!userId && ready,
     refetchInterval: 30000,
     staleTime: 10000,
     retry: 1,
@@ -266,6 +287,7 @@ export function useNotifications({
       if (!tenantId || !userId) return;
       let q = supabase.from("notifications").update({ is_read: true });
       q = applyScope(q, tenantId, userId);
+      q = applyAccess(q, can);
       /* Only the unread ones, and `applyUnread` catches NULL as well as false —
          `.eq("is_read", false)` used to leave NULL-read rows unread forever,
          i.e. a badge the "mark all as read" button could not clear.
@@ -296,6 +318,7 @@ export function useNotifications({
       if (!tenantId || !userId) return;
       let q = supabase.from("notifications").delete();
       q = applyScope(q, tenantId, userId);
+      q = applyAccess(q, can);
       const { error } = await q;
       if (error) throw error;
     },

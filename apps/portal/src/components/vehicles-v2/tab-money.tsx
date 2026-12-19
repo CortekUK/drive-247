@@ -40,6 +40,7 @@ import {
   todayISO,
   useFmt,
 } from "./kit";
+import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { VehicleExpensesSection } from "./vehicle-expenses-section";
 import type { VehiclePL, VehicleRecord, VehicleRental } from "./use-vehicle-record";
 
@@ -94,6 +95,7 @@ export function MoneyTab({
   costReadOnly?: boolean;
 }) {
   const fmt = useFmt();
+  const { canSeePayments } = useManagerPermissions();
   const ahead = pl.net >= 0;
 
   const term = Number(vehicle.term_months) || 0;
@@ -135,7 +137,7 @@ export function MoneyTab({
 
   return (
     <Panel title="Money" description="What this car has brought in, what it cost, and whether it is ahead.">
-      <Surface className="flex gap-8 max-lg:flex-col max-lg:gap-4">
+      {canSeePayments && <Surface className="flex gap-8 max-lg:flex-col max-lg:gap-4">
         <Stat
           label="Brought in"
           value={fmt.money(pl.earned)}
@@ -155,7 +157,7 @@ export function MoneyTab({
         />
         <StatDivider />
         <Stat label={ahead ? "Ahead by" : "Behind by"} value={fmt.money(Math.abs(pl.net))} hint="from the ledger" />
-      </Surface>
+      </Surface>}
 
       <Section title="Rentals" hint="Every hire this car has been on, newest first.">
         {rentals.length === 0 ? (
@@ -171,6 +173,7 @@ export function MoneyTab({
                 right={
                   <div className="flex items-center gap-4 max-sm:justify-between">
                     <span
+                      hidden={!canSeePayments}
                       className={cn(
                         "text-sm font-medium tabular-nums",
                         r.status === "Cancelled" && "text-muted-foreground line-through",
@@ -302,7 +305,7 @@ export function MoneyTab({
         </div>
       </Section>
 
-      {pl.byCategory.length > 0 && (
+      {canSeePayments && pl.byCategory.length > 0 && (
         <Section title="Where it came from and went" hint="Straight from this car's P&L ledger.">
           <List>
             {pl.byCategory.map((c) => (

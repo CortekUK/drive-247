@@ -5,6 +5,11 @@ import { getBoldSignApiKey, getBoldSignBaseUrl, getTenantBoldSignMode } from '..
 import type { BoldSignMode } from '../_shared/boldsign-client.ts';
 import { handleIndividualEvent } from '../agreements-v2/webhook-event.ts';
 import { agreementEmailSender } from '../agreements-v2/send-email.ts';
+import { signingRecordEmail } from '../agreements-v2/emails.ts';
+import { downloadSigningRecord } from '../agreements-v2/provider.ts';
+import { bytesToBase64 } from '../agreements-v2/pdf-input.ts';
+import { INDIVIDUAL_TABLE } from '../agreements-v2/tables.ts';
+import { getTenantNotificationRecipient } from '../_shared/resend-service.ts';
 
 interface BoldSignEvent {
   event: {
@@ -420,6 +425,47 @@ async function handleBoldSignWebhook(supabaseClient: ReturnType<typeof createCli
   }
 }
 
+/**
+ * Email the rental company the signing record of an agreement just completed
+ * (Ghulam, 19 Dec 2026). One email per document: the idempotency key refuses a
+ * repeated message. A failure never fails the webhook; the same record can be
+ * downloaded from the Agreements page.
+ */
+async function emailSigningRecord(client: ReturnType<typeof createClient>, documentId: string): Promise<void> {
+  const { data: rental } = await client
+    .from('rental_agreements')
+    .select('tenant_id, agreement_type, boldsign_mode, rentals!rental_agreements_rental_id_fkey(rental_number, customers!rentals_customer_id_fkey(name))')
+    .eq('document_id', documentId)
+    .maybeSingle();
+  const { data: individual } = rental
+    ? { data: null }
+    : await client.from(INDIVIDUAL_TABLE).select('tenant_id, title, recipient_name, boldsign_mode').eq('document_id', documentId).maybeSingle();
+  const row = (rental ?? individual) as any;
+  if (!row) return;
+
+  const to = await getTenantNotificationRecipient(client, row.tenant_id);
+  if (!to) return;
+  const mode: BoldSignMode =
+    row.boldsign_mode === 'test' || row.boldsign_mode === 'live' ? row.boldsign_mode : await getTenantBoldSignMode(client, row.tenant_id);
+  const record = await downloadSigningRecord(documentId, getBoldSignApiKey(mode), {
+    fetch: (input, init) => fetch(input, init),
+    env: (key) => Deno.env.get(key) ?? undefined,
+  });
+  if (!record.ok) throw new Error(`BoldSign signing record failed: ${record.status}`);
+
+  const title = rental
+    ? [row.agreement_type === 'extension' ? 'Extension agreement' : 'Rental agreement', row.rentals?.rental_number].filter(Boolean).join(' ')
+    : String(row.title ?? 'Agreement');
+  const sent = await agreementEmailSender(client)(row.tenant_id, signingRecordEmail({
+    documentId,
+    to,
+    customerName: String((rental ? row.rentals?.customers?.name : row.recipient_name) ?? ''),
+    title,
+    pdfBase64: bytesToBase64(new Uint8Array(await record.arrayBuffer())),
+  }));
+  if (!sent.ok) throw new Error(sent.error ?? 'The signing record email was not sent');
+}
+
 // Helper: resolve BoldSign mode from agreement/rental/tenant
 async function resolveMode(
   supabaseClient: ReturnType<typeof createClient>,
@@ -540,6 +586,11 @@ Deno.serve(async (req) => {
     }
 
     const result = await handleBoldSignWebhook(supabaseClient, event);
+    if (result.ok && event.event?.eventType === 'Completed') {
+      await emailSigningRecord(supabaseClient, event.document.documentId).catch((e) =>
+        console.error('Signing record email:', e instanceof Error ? e.message : e),
+      );
+    }
 
     await recordWebhookDelivery(supabaseClient, {
       platform: 'boldsign',

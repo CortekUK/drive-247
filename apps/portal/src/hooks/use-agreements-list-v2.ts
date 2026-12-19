@@ -16,9 +16,9 @@ import { isMissingTableError, toStatusV2 } from '@/lib/agreements-v2/status';
  *    NOT YET APPLIED). While that table does not exist it contributes nothing,
  *    and that is not an error: the list is simply the rental agreements.
  *
- * Both map to `AgreementRowV2` through `toStatusV2` (D16). Rows that come out
- * 'hidden' (voided/revoked: superseded by a resend) are dropped. Newest sent
- * first.
+ * Both map to `AgreementRowV2` through `toStatusV2` (D16). A voided agreement
+ * is listed as Voided (Ghulam, 19 Dec 2026), unless a newer copy replaced it: a
+ * resend voids the old copy, and that one is dropped. Newest sent first.
  *
  * Only columns that exist in the live schema are selected. In particular NOT
  * `rental_agreements.email_provider_message_id`: it is in the generated types
@@ -94,9 +94,26 @@ export interface IndividualAgreementListRow {
   created_at: string | null;
 }
 
-export function toRentalRowV2(row: RentalAgreementListRow): AgreementRowV2 | null {
-  const status = toStatusV2(row.document_status);
-  if (status === 'hidden') return null;
+/** Ids of the copies a later one replaced: the same rental and type, or a resend. */
+export function replacedAgreementIds(rental: RentalAgreementListRow[], individual: IndividualAgreementListRow[]): Set<string> {
+  const replaced = new Set<string>();
+  for (const r of individual) if (r.resent_from_id) replaced.add(r.resent_from_id);
+  const newest = new Map<string, RentalAgreementListRow>();
+  for (const r of rental) {
+    if (!r.rental_id) continue;
+    const key = `${r.rental_id}:${r.agreement_type ?? 'original'}`;
+    const other = newest.get(key);
+    const later = !other || (r.created_at ?? '') > (other.created_at ?? '');
+    if (other) replaced.add(later ? other.id : r.id);
+    if (later) newest.set(key, r);
+  }
+  return replaced;
+}
+
+export function toRentalRowV2(row: RentalAgreementListRow, replaced?: ReadonlySet<string>): AgreementRowV2 | null {
+  const mapped = toStatusV2(row.document_status);
+  if (mapped === 'hidden' && replaced?.has(row.id)) return null;
+  const status = mapped === 'hidden' ? 'voided' : mapped;
   const rental = one(row.rentals);
   const customer = one(rental?.customers);
   const rentalId = row.rental_id ?? rental?.id ?? null;
@@ -123,9 +140,10 @@ export function toRentalRowV2(row: RentalAgreementListRow): AgreementRowV2 | nul
   };
 }
 
-export function toIndividualRowV2(row: IndividualAgreementListRow): AgreementRowV2 | null {
-  const status = toStatusV2(row.document_status);
-  if (status === 'hidden') return null;
+export function toIndividualRowV2(row: IndividualAgreementListRow, replaced?: ReadonlySet<string>): AgreementRowV2 | null {
+  const mapped = toStatusV2(row.document_status);
+  if (mapped === 'hidden' && replaced?.has(row.id)) return null;
+  const status = mapped === 'hidden' ? 'voided' : mapped;
   return {
     id: row.id,
     kind: 'individual',
@@ -215,14 +233,15 @@ export async function fetchAgreementRowsV2(client: any, tenantId: string): Promi
   if (rental.error) throw rental.error;
   if (individual.error && !isMissingTableError(individual.error)) throw individual.error;
 
+  const replaced = replacedAgreementIds(rental.rows, individual.error ? [] : individual.rows);
   const rows: AgreementRowV2[] = [];
   for (const r of rental.rows) {
-    const mapped = toRentalRowV2(r);
+    const mapped = toRentalRowV2(r, replaced);
     if (mapped) rows.push(mapped);
   }
   if (!individual.error) {
     for (const r of individual.rows) {
-      const mapped = toIndividualRowV2(r);
+      const mapped = toIndividualRowV2(r, replaced);
       if (mapped) rows.push(mapped);
     }
   }

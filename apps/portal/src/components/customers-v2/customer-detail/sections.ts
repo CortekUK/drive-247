@@ -95,6 +95,10 @@ export const SECTION_GROUPS: readonly { label: string; items: readonly Section[]
 /** Flat, in rail order. Derived, so the groups stay the single definition. */
 export const SECTIONS: readonly Section[] = SECTION_GROUPS.flatMap((g) => g.items);
 
+/** The same without Money, for a manager without Payments. */
+export const sectionGroupsFor = (canSeePayments: boolean): typeof SECTION_GROUPS =>
+  canSeePayments ? SECTION_GROUPS : SECTION_GROUPS.map((g) => ({ ...g, items: g.items.filter((s) => s.id !== "money") }));
+
 /** The section a record opens on when the URL says nothing. */
 export const DEFAULT_SECTION: SectionId = "identity";
 

@@ -56,7 +56,8 @@ import Link from "next/link";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui-v2/button";
 import { useCustomerDetailV2 } from "./use-customer-detail-v2";
-import { SECTIONS, SECTION_GROUPS, readSectionFrom, sectionHref, type SectionId, type SectionProps } from "./sections";
+import { SECTIONS, readSectionFrom, sectionGroupsFor, sectionHref, type SectionId, type SectionProps } from "./sections";
+import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { SectionIdentity } from "./section-identity";
 import { SectionLicence } from "./section-licence";
 import { SectionDocuments } from "./section-documents";
@@ -214,6 +215,7 @@ export function CustomerDetailV2() {
   const searchParams = useSearchParams();
 
   const id = (params?.id as string) ?? "";
+  const { canSeePayments } = useManagerPermissions();
   const section = readSectionFrom(searchParams.get("section"), searchParams.get("tab"));
 
   const {
@@ -348,7 +350,11 @@ export function CustomerDetailV2() {
             panel's min-content, which ran the section off a phone screen. */}
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] max-md:grid-rows-[auto]">
           <AutoSkeleton loading={isLoading} className="h-full min-h-0 min-w-0">
-          {View ? (
+          {section === "money" && !canSeePayments ? (
+            <Panel title={meta.label} description="">
+              <EmptyHint>You do not have access to payments. Ask an admin if you need it.</EmptyHint>
+            </Panel>
+          ) : View ? (
             <View {...props} />
           ) : (
             <Panel title={meta.label} description="">
@@ -420,7 +426,7 @@ export function CustomerDetailV2() {
                 description: "Every part of this customer's record. You are on " + meta.label + ".",
                 content: (close: () => void) => (
                   <RecordDockNav
-                    groups={SECTION_GROUPS}
+                    groups={sectionGroupsFor(canSeePayments)}
                     current={section}
                     hrefFor={(next: SectionId) => sectionHref(id, next)}
                     close={close}

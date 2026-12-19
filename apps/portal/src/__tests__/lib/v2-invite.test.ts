@@ -25,11 +25,13 @@ describe("the V2 invitation", () => {
     expect(v2InviteDue({ signIn: monday, at: now + 48 * HOUR }, monday, now)).toBe(true);
   });
 
-  it("is for companies on v1 only, and only the test company until it is opened to everyone", () => {
-    expect(seesV2Invite("test", false)).toBe(true);
-    expect(seesV2Invite("test", true)).toBe(false);
+  it("is for every company on v1, and never for one on v2", () => {
+    expect(V2_INVITE_FOR).toBe("everyone");
+    for (const slug of ["test", "revtekrentals", "jangramrentals"]) {
+      expect(seesV2Invite(slug, false)).toBe(true);
+      expect(seesV2Invite(slug, true)).toBe(false);
+    }
     expect(seesV2Invite(null, false)).toBe(false);
-    if (V2_INVITE_FOR !== "everyone") expect(seesV2Invite("revtekrentals", false)).toBe(false);
   });
 
   it("gives the company its own two addresses, on the site it is on", () => {

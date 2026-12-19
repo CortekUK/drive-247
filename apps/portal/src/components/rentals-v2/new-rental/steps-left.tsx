@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchStaffBookingSteps, nextStep, type BookingStepKey } from "@nw/site-v2/book-simple/api";
 import { STEP_NAMES, StepMark, stateWords } from "@nw/site-v2/book-simple/step-marks";
 import { Button } from "@/components/ui-v2/button";
+import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useTenant } from "@/contexts/TenantContext";
 import { cn } from "@/lib/utils";
 import type { StageId } from "../rental-detail/stages";
@@ -23,6 +24,7 @@ const STAGE_OF: Record<BookingStepKey, StageId> = { id: "customer", protection: 
 export function StepsLeft({ rentalId, stage, onStage }: { rentalId: string; stage: StageId; onStage: (stage: StageId) => void }) {
   const { tenant } = useTenant();
   const on = useStaffFlow();
+  const { canSeePayments } = useManagerPermissions();
   const { data, isPending } = useQuery({
     queryKey: ["staff-booking-steps", rentalId],
     queryFn: () => fetchStaffBookingSteps(tenant!.id, rentalId),
@@ -56,7 +58,7 @@ export function StepsLeft({ rentalId, stage, onStage }: { rentalId: string; stag
           </li>
         ))}
       </ol>
-      {next && STAGE_OF[next] !== stage ? (
+      {next && STAGE_OF[next] !== stage && (next !== "card" || canSeePayments) ? (
         <Button className="h-9 shrink-0 rounded-full px-5 max-sm:w-full" onClick={() => onStage(STAGE_OF[next])}>
           {next === "card" ? STEP_NAMES.card : `Continue to ${next === "id" ? "ID verification" : STEP_NAMES[next].toLowerCase()}`}
         </Button>

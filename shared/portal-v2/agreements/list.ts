@@ -10,7 +10,7 @@ import type { HeroMetric } from "../hero-chart";
 import type { V2ListTone } from "../list-styles";
 
 export type AgreementKind = "rental" | "individual";
-export type AgreementStatus = "signed" | "pending" | "failed";
+export type AgreementStatus = "signed" | "pending" | "failed" | "voided";
 
 /**
  * The fields the list, its graph and the agreement drawer read. The operator's
@@ -38,11 +38,12 @@ export interface AgreementListRow {
   signedAt: string | null;
 }
 
-/** The three statuses as the list prints them (D16), and their hue. */
+/** The statuses as the list prints them (D16), and their hue. Only the operator's list shows Voided. */
 export const AGREEMENT_STATUS_LABEL: Record<AgreementStatus, string> = {
   signed: "Signed",
   pending: "Pending",
   failed: "Failed",
+  voided: "Voided",
 };
 
 /**
@@ -70,6 +71,7 @@ export const AGREEMENT_STATUS_TONE: Record<AgreementStatus, V2ListTone> = {
   signed: "success",
   pending: "warning",
   failed: "danger",
+  voided: "muted",
 };
 
 /** What an agreement is linked to: its rental, or (sent from the tab) the customer. */
