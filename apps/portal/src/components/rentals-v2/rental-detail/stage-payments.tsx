@@ -868,7 +868,7 @@ function SummaryCard({
       }}
       className={cn(
         cardCls,
-        "group flex min-h-0 cursor-pointer flex-col p-5 text-left outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+        "group flex min-h-48 cursor-pointer flex-col p-5 pb-2 text-left max-lg:pb-5 outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
         className
       )}
     >
@@ -880,7 +880,10 @@ function SummaryCard({
           className="size-4 shrink-0 text-muted-foreground transition-colors duration-200 ease-out group-hover:text-foreground motion-reduce:transition-none"
         />
       </div>
-      <div className="mt-2 min-h-0 flex-1 overflow-hidden">{children}</div>
+      {/* More rows than fit: they scroll, and fade at the edge instead of being sliced. */}
+      <div className="mt-2 min-h-0 flex-1 overflow-y-auto pb-5 pr-1 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.25rem),transparent)] [scrollbar-width:thin] max-lg:overflow-visible max-lg:pb-0 max-lg:[mask-image:none]">
+        {children}
+      </div>
     </div>
   );
 }
@@ -1093,9 +1096,13 @@ function PaymentsList({
   onReceipt?: (paymentId: string) => void;
   onRefund?: (paymentId: string) => void;
 }) {
+  // On the card, a link still waiting to be paid reads first: it is the one to act on.
+  const rows = detailed
+    ? ledger.payments
+    : [...ledger.payments].sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending"));
   return (
     <ul className={cn(detailed && "divide-y divide-foreground/5")}>
-      {ledger.payments.map((p) => {
+      {rows.map((p) => {
         const fp = asFinancePayment(p);
         const refund = refundOf(fp);
         const went = p.allocations
