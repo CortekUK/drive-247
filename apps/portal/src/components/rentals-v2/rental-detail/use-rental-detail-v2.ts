@@ -27,6 +27,7 @@
  * missing `date_of_birth` with no error anywhere.
  */
 
+import { shortDay } from "@/lib/short-day";
 import { useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -114,13 +115,10 @@ export type RentalDetailV2 = {
 
 /* ── derivation ─────────────────────────────────────────────────────────── */
 
-/** "4 Sep" — built at LOCAL midnight, see `fmtDate` in `_kit.tsx`. */
+/** "Sep 4", with the year when it is not this one — built at LOCAL midnight, see `fmtDate` in `_kit.tsx`. */
 const shortDate = (iso: string | null | undefined) =>
   iso
-    ? new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString("en-US", {
-        day: "numeric",
-        month: "short",
-      })
+    ? shortDay(new Date(`${String(iso).slice(0, 10)}T00:00:00`))
     : null;
 
 const longDate = (iso: string | null | undefined) =>

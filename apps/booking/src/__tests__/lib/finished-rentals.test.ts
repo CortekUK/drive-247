@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FINISHED_AFTER_DAYS, finishedRentalIds, proofFrom, type PastRental } from '@nw/lib/vehicles/finished-rentals';
+import { FINISHED_AFTER_DAYS, finishedRentalIds, proofFrom, wentOutAgain, type PastRental } from '@nw/lib/vehicles/finished-rentals';
 import { openingPeriod, openingRate, type FleetVehicle } from '@nw/components/fleet/fleet-vehicle';
 import { isSellableOnline } from '@nw/lib/vehicles/sellable';
 
@@ -35,6 +35,14 @@ describe('finished rentals that were never closed', () => {
     const portal = readFileSync(new URL('../../../../portal/src/hooks/use-finished-rentals.ts', import.meta.url), 'utf8');
     expect(portal).toContain(`FINISHED_AFTER_DAYS = ${FINISHED_AFTER_DAYS};`);
   });
+});
+
+describe('a car that looks late but came back', () => {
+  const late = r('R-26512a', '2026-11-20', '2026-11-26');
+  it('it went out again on Dec 2 (Moore Luxe, a BMW X4)', () => expect(wentOutAgain(late, [r('R-685ed4', '2026-12-02', '2027-01-01')], TODAY)).toBe(true));
+  it('nothing since: it may really be late', () => expect(wentOutAgain(late, [late, r('x', '2026-12-02', '2027-01-01', 'Active', 'other')], TODAY)).toBe(false));
+  it('a booking that is only Pending does not prove it', () => expect(wentOutAgain(late, [r('p', '2026-12-02', '2026-12-05', 'Pending')], TODAY)).toBe(false));
+  it('a rental with no car cannot be judged', () => expect(wentOutAgain({ ...late, vehicle_id: null }, [r('y', '2026-12-02', '2026-12-05')], TODAY)).toBe(false));
 });
 
 describe('a car that can be sold online', () => {

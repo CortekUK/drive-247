@@ -39,6 +39,25 @@ function daysBefore(isoDate: string, days: number): string {
 /** How far back to read closed rentals as proof that a car went out again. */
 export const proofFrom = (today: string): string => daysBefore(today, 60);
 
+/**
+ * The same car has really gone out since this rental ended, so it came back.
+ * The portal's "cars that haven't come back" asks this too (use-today-operations.ts).
+ */
+export function wentOutAgain(rental: PastRental, all: readonly PastRental[], today: string): boolean {
+  const end = rental.end_date;
+  if (end === null || !rental.vehicle_id) return false;
+  return all.some(
+    (other) =>
+      other.id !== rental.id &&
+      other.vehicle_id === rental.vehicle_id &&
+      !!other.status &&
+      WENT_OUT.has(other.status) &&
+      other.start_date >= end &&
+      other.start_date > rental.start_date &&
+      other.start_date <= today,
+  );
+}
+
 /** Ids of past rentals that no longer hold their car. `all` may include closed ones, as proof. */
 export function finishedRentalIds(all: readonly PastRental[], renewing: ReadonlySet<string>, today: string): Set<string> {
   const lateSince = daysBefore(today, FINISHED_AFTER_DAYS);
@@ -48,18 +67,7 @@ export function finishedRentalIds(all: readonly PastRental[], renewing: Readonly
     if (end === null || end >= today) continue;
     // A booking that never started has nothing to renew.
     const renews = renewing.has(rental.id) && rental.status !== 'Pending';
-    const wentOutAgain = all.some(
-      (other) =>
-        other.id !== rental.id &&
-        !!rental.vehicle_id &&
-        other.vehicle_id === rental.vehicle_id &&
-        !!other.status &&
-        WENT_OUT.has(other.status) &&
-        other.start_date >= end &&
-        other.start_date > rental.start_date &&
-        other.start_date <= today,
-    );
-    if (wentOutAgain || (!renews && end < lateSince)) finished.add(rental.id);
+    if (wentOutAgain(rental, all, today) || (!renews && end < lateSince)) finished.add(rental.id);
   }
   return finished;
 }
