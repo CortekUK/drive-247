@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 
+import { CompanyMark } from "@/components/auth-v2/company-mark";
 import { useTenantBranding } from "@/hooks/use-tenant-branding";
+import { usePortalExperience } from "@/lib/v2-context";
 import {
   brandInk,
   brandSurface,
@@ -42,6 +44,8 @@ const PLATFORM_LOGO_DARK_GROUND = "/drive247-logo-dark.png";
 
 export function AuthBrandShell({ children }: { children: React.ReactNode }) {
   const { branding, hasBrandingData, error: brandingError } = useTenantBranding();
+  // A company still on v1, on its v2 link: its own logo, not ours (company-mark.tsx).
+  const { v2Link } = usePortalExperience();
   // Until the tenant's own branding row arrives, `branding` is the placeholder
   // built from TenantContext — which carries no colour columns, so every colour
   // falls back to the hook's DEFAULT_BRANDING (a gold accent). Painting that and
@@ -136,7 +140,7 @@ export function AuthBrandShell({ children }: { children: React.ReactNode }) {
           {/* A file that ships with the app, not a URL out of the tenant row —
               a broken-image glyph where the brand should be is worse than a
               generic mark. */}
-          <img src={heroLogo} alt={appName} className="h-14 w-auto max-w-[220px] object-contain" />
+          {v2Link ? <CompanyMark /> : <img src={heroLogo} alt={appName} className="h-14 w-auto max-w-[220px] object-contain" />}
         </div>
         <p
           className={`relative z-10 text-xs ${
@@ -148,11 +152,15 @@ export function AuthBrandShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center pt-8 lg:hidden">
-        <img
-          src={mobileOnDark ? PLATFORM_LOGO_DARK_GROUND : PLATFORM_LOGO_LIGHT_GROUND}
-          alt={appName}
-          className="h-8 w-auto max-w-[180px] object-contain"
-        />
+        {v2Link ? (
+          <CompanyMark small />
+        ) : (
+          <img
+            src={mobileOnDark ? PLATFORM_LOGO_DARK_GROUND : PLATFORM_LOGO_LIGHT_GROUND}
+            alt={appName}
+            className="h-8 w-auto max-w-[180px] object-contain"
+          />
+        )}
       </div>
 
       <main className="relative flex min-h-screen items-start justify-center px-6 pt-[104px] pb-10 sm:px-10 lg:items-center lg:py-12">

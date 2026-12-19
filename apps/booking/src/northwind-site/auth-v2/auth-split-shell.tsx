@@ -82,7 +82,7 @@ function SplitShell({ children }: { children: ReactNode }) {
 
   const heroLogo = (heroOnDark ? tenant?.dark_logo_url || tenant?.logo_url : tenant?.logo_url) || null;
   const mobileLogo = (mobileOnDark ? tenant?.dark_logo_url || tenant?.logo_url : tenant?.logo_url) || null;
-  const brandVars = brandHslVars(tenant?.primary_color);
+  const brandVars = brandHslVars(tenant?.primary_color, tenant?.v1_look);
 
   return (
     <div

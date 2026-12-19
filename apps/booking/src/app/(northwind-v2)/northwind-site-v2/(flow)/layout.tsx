@@ -17,7 +17,7 @@ export default async function BookingFlowLayout({ children }: { children: React.
   return (
     <>
       <VisitorNotice enabled={tenant?.maintenance_banner_enabled} message={tenant?.maintenance_banner_message} />
-      <BookingFlowShell fontClass={manrope.variable} brandColor={tenant?.primary_color ?? null}>{children}</BookingFlowShell>
+      <BookingFlowShell fontClass={manrope.variable} brandColor={tenant?.primary_color ?? null} v1Look={tenant?.v1_look}>{children}</BookingFlowShell>
     </>
   );
 }

@@ -61,7 +61,7 @@ import { LOGO_PREVIEW_HEIGHT, PortalNamePreview, portalTabTitle } from '@/compon
 import { useTenantBranding, type TenantBranding } from '@/hooks/use-tenant-branding';
 import { useTenant } from '@/contexts/TenantContext';
 import { tenantDarkIconKey, useTenantDarkIcon } from '@/hooks/use-tenant-dark-icon';
-import { useV2 } from '@/lib/v2-context';
+import { usePortalExperience, useV2 } from '@/lib/v2-context';
 import { useManagerPermissions } from '@/hooks/use-manager-permissions';
 import { useThemePreview } from '@/hooks/use-theme-preview';
 import { toast } from '@/hooks/use-toast';
@@ -652,6 +652,7 @@ function AppearanceFormV2({
   // here as part of the theme and kept by Save changes too.
   const { theme: themeSetting, setTheme } = useTheme();
   const savedMode: PortalMode = themeSetting === 'dark' || themeSetting === 'system' ? themeSetting : 'light';
+  const { v2Link } = usePortalExperience();
   const [pendingMode, setPendingMode] = useState<PortalMode | null>(null);
   const mode = pendingMode ?? savedMode;
   const modeDirty = !readOnly && pendingMode !== null && pendingMode !== savedMode;
@@ -665,7 +666,8 @@ function AppearanceFormV2({
    * that changes nothing. None of the five presets land here.
    */
   const brandHsl = hexInvalid ? null : hexToHsl(form.light_primary_color);
-  const brandUnusable = !!brandHsl && !isUsableV2Brand(brandHsl);
+  // A v1 company's v2 link wears black and grey brands too.
+  const brandUnusable = !v2Link && !!brandHsl && !isUsableV2Brand(brandHsl);
 
   useEffect(() => {
     setSaveError(null);

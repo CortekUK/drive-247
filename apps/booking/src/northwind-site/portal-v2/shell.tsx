@@ -221,7 +221,7 @@ function PortalV2Shell({ fontClass, children }: { fontClass: string; children: R
     resetDismissedAlerts();
     return () => resetDismissedAlerts();
   }, []);
-  const brandVars = brandHslVars(tenant?.primary_color);
+  const brandVars = brandHslVars(tenant?.primary_color, tenant?.v1_look);
 
   const onMessages = isPortalV2Active('/portal/messages', pathname);
   const messages = useUnreadMessageCount(onMessages);

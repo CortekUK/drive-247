@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { isV2Experience } from '@/lib/v2';
+import { V1_LOOK_COLUMNS, v1LookColor, type V1LookColors } from '@portal-v2-shared/v1-look';
 
 /**
  * THE one server-side read of the portal's tenant row.
@@ -188,6 +189,20 @@ export const readPortalTenant = cache(
     return (third.data as unknown as PortalTenantRow | null) ?? null;
   }
 );
+
+/**
+ * The colour a v1 company's portal wears, for the first paint of its v2 link
+ * (shared/portal-v2/v1-look.ts). A read of its own, made on v2 links only, so
+ * the read above keeps its fixed column list for everybody else.
+ */
+export const readV1LookColor = cache(async (tenantSlug: string): Promise<string | null> => {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return null;
+  const { data, error } = await createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ).from('tenants').select(V1_LOOK_COLUMNS).eq('slug', tenantSlug).maybeSingle();
+  return error ? null : v1LookColor(data as unknown as V1LookColors | null, 'portal');
+});
 
 /**
  * Is this tenant on the v2 portal experience, per its row?

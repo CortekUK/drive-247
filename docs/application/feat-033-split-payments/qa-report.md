@@ -237,3 +237,14 @@ On any company's v2 address. v1 must look exactly as before.
 - [ ] Checked
 54. A live company misses a payment, or its subscription ends: the team's billing address gets one email. A test-mode payment sends none.
 - [ ] Checked
+
+## A v1 company's v2 link looks like its v1, 19 December 2026
+
+55. Website on the v2 link: buttons and highlights are the color the company's v1 website uses, and its logo is at the top. Try a black brand (Clutch Motors is red on its site), a white one (Condello) and RevTek.
+- [ ] Checked
+56. Portal on the v2 link: the sign-in page shows the company's own logo, not ours, and the portal is in its v1 color. A black brand stays black. The top of the menu shows its icon or logo.
+- [ ] Checked
+57. Sign in on the v2 link with the email and password used on v1: it opens. Northwind, and any company already on v2, looks as it did.
+- [ ] Checked
+58. Website on the v2 link, the documents page after a booking: the licence step opens the Didit check, not the old photo step.
+- [ ] Checked

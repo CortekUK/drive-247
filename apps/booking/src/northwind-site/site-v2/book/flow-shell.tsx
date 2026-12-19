@@ -13,14 +13,16 @@ import { brandHslVars } from "@nw/portal-v2/brand";
  * Drive247 signup. The same tokens, font and brand colour as the site shell
  * (site-shell.tsx), without its header and footer, over the signup's wash.
  */
-export function BookingFlowShell({ fontClass, brandColor = null, children }: {
+export function BookingFlowShell({ fontClass, brandColor = null, v1Look = false, children }: {
   fontClass: string;
   /** The server's `tenants.primary_color`, so the first HTML is already in the company's colour. */
   brandColor?: string | null;
+  /** The server's `v1_look`: this is a v1 company's v2 link. */
+  v1Look?: boolean;
   children: React.ReactNode;
 }) {
   const { tenant } = useTenant();
-  const brandVars = brandHslVars(tenant?.primary_color ?? brandColor);
+  const brandVars = brandHslVars(tenant?.primary_color ?? brandColor, tenant?.v1_look ?? v1Look);
   const { status: customerStatus } = useCustomer();
   useTrackVisits(customerStatus === "loading" ? null : customerStatus === "authenticated", false);
 
@@ -35,7 +37,7 @@ export function BookingFlowShell({ fontClass, brandColor = null, children }: {
       body.classList.remove(...classes);
       for (const [name] of entries) body.style.removeProperty(name);
     };
-  }, [fontClass, brandVars?.["--brand-h"], brandVars?.["--brand-s"], brandVars?.["--brand-l"]]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fontClass, brandVars?.["--brand-h"], brandVars?.["--brand-s"], brandVars?.["--brand-l"], brandVars?.["--brand-fg"]]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className={cn("pv2 relative min-h-dvh overflow-x-clip", fontClass)} style={(brandVars ?? undefined) as React.CSSProperties | undefined}>
