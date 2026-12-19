@@ -115,7 +115,7 @@ serve(async (req) => {
     const url = new URL(req.url);
     const from = url.searchParams.get('from');
     const to = url.searchParams.get('to');
-    const timezone = url.searchParams.get('tz') || 'Europe/London';
+    let timezone = url.searchParams.get('tz') || 'Europe/London';
 
     // Validate date parameters
     if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) {
@@ -135,6 +135,12 @@ serve(async (req) => {
     // Check cache first
     // v2 counts every charge that is late. v1 keeps counting the "Rental" ones only.
     const onV2 = await readTenantOnV2ById(supabase, tenantId, req);
+    // v2 goes by the company's own clock. The portal never sends `tz`, so "today" was
+    // London's, and from 7 PM in New York everything due today already read overdue.
+    if (onV2 && tenantId) {
+      const { data: company } = await supabase.from('tenants').select('timezone').eq('id', tenantId).maybeSingle();
+      if (company?.timezone) timezone = company.timezone;
+    }
     const cacheKey = getCacheKey(tenantId ?? 'platform', from, to, timezone) + (onV2 ? ':v2' : '');
     const cached = cache.get(cacheKey);
     if (cached && isCacheValid(cached)) {

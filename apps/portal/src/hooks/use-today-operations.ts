@@ -14,7 +14,7 @@ import { wentOutAgain, type PastRental } from '@nw/lib/vehicles/finished-rentals
  * comparison — but it has to be the TENANT's today. An operator in Denver
  * opening the portal at 11pm UK time must still see Denver's Tuesday, so the
  * date is formatted in the tenant's configured timezone rather than the
- * browser's. Same timezone source as useDashboardKPIs, so the two panels can
+ * browser's. `dashboard-kpis` uses the same one for v2, so the two panels can
  * never disagree about what day it is.
  *
  * TENANT ISOLATION: RLS is OFF on `rentals` (V2_PLAN §5). Every one of the four
@@ -113,7 +113,9 @@ function toMovement(row: any, kind: MovementKind, today: string): Movement {
 export function useTodayOperations() {
   const { tenant } = useTenant();
   const { settings } = useSettings();
-  const timezone = settings?.timezone || 'America/New_York';
+  // The company's own clock. The settings row is missing for every company, and
+  // its default is London: from 7 PM in New York "today" was already tomorrow.
+  const timezone = tenant?.timezone || settings?.timezone || 'America/New_York';
   const today = todayIn(timezone);
 
   const query = useQuery({

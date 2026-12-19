@@ -123,7 +123,7 @@ const carName = (v: any) => [v?.make, v?.model].filter(Boolean).join(' ') || v?.
 export function useFleetWeek() {
   const { tenant } = useTenant();
   const { settings } = useSettings();
-  const today = todayIn(settings?.timezone || 'America/New_York');
+  const today = todayIn(tenant?.timezone || settings?.timezone || 'America/New_York');
   const windowEnd = addDays(today, WEEK_DAYS - 1);
 
   const query = useQuery({
