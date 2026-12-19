@@ -82,6 +82,22 @@ export function useUpcomingPayments(rentalId: string): number {
   return data.rows.filter((r) => r.state === 'scheduled').reduce((sum, r) => sum + amountToCents(r.total_amount), 0) / 100;
 }
 
+/**
+ * The extra days agreed after booking: the ones not on the bill yet (a charged
+ * one is already in the rental's ledger), and the return day the booking was
+ * priced to, which is the day the first extra days start.
+ */
+export function useExtraDays(rentalId: string): { toCome: Array<{ id: string; label: string; amount: number }>; bookedUntil: string | null } {
+  const { data } = useRentalPlan(rentalId);
+  const extra = (data?.rows ?? []).filter((r) => r.kind === 'extension');
+  return {
+    toCome: data?.plan?.status === 'void' ? [] : extra
+      .filter((r) => r.state === 'scheduled')
+      .map((r) => ({ id: r.id, label: `Extra days · ${formatDate(r.period_start)} to ${formatDate(r.period_end)}`, amount: amountToCents(r.total_amount) / 100 })),
+    bookedUntil: extra.reduce<string | null>((first, r) => (first === null || r.period_start < first ? r.period_start : first), null),
+  };
+}
+
 const WORDS: Record<SplitState, { word: string; tone: string }> = {
   paid: { word: 'Paid', tone: 'text-pv-success' },
   due: { word: 'Due now', tone: 'text-pv-warning' },
@@ -142,7 +158,9 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
   };
 
   const showEnd = live && (asking || pending !== null || plan?.end_answer === 'return' || picking);
-  if (!showEnd && !isSplit && !(live && plan)) return null;
+  // A "no" is said here too, not only by email, whether or not the end question is showing.
+  const refusal = declined ? `Your last request, to ${formatDate(declined.requested_end_date)}, could not be agreed.${declined.note ? ` ${declined.note}` : ''}` : null;
+  if (!showEnd && !isSplit && !(live && (plan || refusal))) return null;
 
   return (
     <>
@@ -166,6 +184,7 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
                 <p className="text-sm text-pv-muted-fg">
                   It is due back {when}. {company} will say yes or no.{rate > 0 ? ` Extra days are ${formatCurrency(rate)} a day, the price of this rental.` : ''}
                 </p>
+                {refusal ? <p className="text-sm text-pv-muted-fg">{refusal}</p> : null}
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="date"
@@ -196,7 +215,7 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
                   {daysLeft < 0 ? `Your car was due back ${when}` : `Your rental ends ${when}`}
                 </p>
                 <p className="text-sm text-pv-muted-fg">Keep it longer, or return it? Let {company} know, so the car is ready for whoever has it next.</p>
-                {declined ? <p className="text-sm text-pv-muted-fg">Your last request, to {formatDate(declined.requested_end_date)}, could not be agreed.{declined.note ? ` ${declined.note}` : ''}</p> : null}
+                {refusal ? <p className="text-sm text-pv-muted-fg">{refusal}</p> : null}
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={busy !== null} className={V2_BUTTON_DEFAULT_SM} onClick={() => setPicking(true)}>Keep it longer</button>
                   <button type="button" disabled={busy !== null} className={V2_BUTTON_OUTLINE_SM}
@@ -206,6 +225,13 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
                 </div>
               </>
             )}
+          </div>
+        </Card>
+      ) : live && refusal ? (
+        <Card className="gap-0 py-0">
+          <div className="flex flex-col gap-1 px-6 py-5">
+            <p className="font-heading text-base font-semibold text-pv-fg">Your car is still due back {when}</p>
+            <p className="text-sm text-pv-muted-fg">{refusal}</p>
           </div>
         </Card>
       ) : null}
