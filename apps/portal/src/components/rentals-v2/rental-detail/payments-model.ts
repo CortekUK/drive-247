@@ -53,6 +53,7 @@
  * below is where that reality is stated once.
  */
 
+import { shortDay } from "@/lib/short-day";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -92,7 +93,7 @@ export const parseAt = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:
 
 /** "Aug 31" — US ordering like the rest of the app. */
 export const day = (iso: string | null | undefined) =>
-  iso ? parseAt(String(iso)).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "—";
+  iso ? shortDay(parseAt(String(iso))) : "—";
 
 export const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
 

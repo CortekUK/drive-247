@@ -15,6 +15,7 @@
  * the stack read, so adding a card kind is adding entries to it.
  */
 
+import { shortDay } from "@/lib/short-day";
 import { cn } from "@/lib/utils";
 import { CalendarPlus, Plus, Repeat } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -66,7 +67,7 @@ const CARD = "rounded-2xl bg-card p-4 ring-1 ring-foreground/5 dark:ring-foregro
 /** "Mar 1" — a calendar day at local midnight (see `fmtDate`). */
 const day = (iso: string | null) =>
   iso
-    ? new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+    ? shortDay(new Date(`${String(iso).slice(0, 10)}T00:00:00`))
     : "Open-ended";
 
 /** The charges that make up the booking itself (not what was added after it). */

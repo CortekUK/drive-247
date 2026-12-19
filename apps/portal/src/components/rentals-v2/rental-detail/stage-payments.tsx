@@ -54,6 +54,7 @@
  * plain.
  */
 
+import { shortDay as shortDayOf } from "@/lib/short-day";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Ban, ChevronRight, CornerDownRight, CreditCard, ExternalLink, Loader2, Lock, Plus, ReceiptText, ShieldAlert, Trash2, Undo2 } from "lucide-react";
 import { CancelRentalDialog } from "@/components/shared/dialogs/cancel-rental-dialog";
@@ -669,7 +670,7 @@ const Op = ({ children }: { children: string }) => (
 );
 
 /** "Sep 30". */
-const shortDay = (iso: string) => format(new Date(iso), "MMM d");
+const shortDay = (iso: string) => shortDayOf(new Date(iso));
 
 /**
  * A tree node, its connector drawn by the <li> itself — the Finances invoice
