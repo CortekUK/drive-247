@@ -264,5 +264,5 @@ Only the v1 company `test` sees it until Ghulam opens it to every company on v1 
 - [ ] Checked
 62. The dialog opens by itself after signing in. Close it and reload: it stays away. Sign out and in, or come back after 24 hours: it opens again. "View details" opens it at any time.
 - [ ] Checked
-63. Both links in the dialog open that company's own v2 portal and website, and Copy copies them. Any other v1 company, and the v2 portal, show neither the strip nor the dialog.
+63. The dialog is four slides in Drive's indigo, each with its picture: Next, Back, the dots and the arrow keys move, "Skip to my links" goes to the last one, and nothing scrolls on a laptop or a phone. Both links on the last slide open that company's own v2 portal and website, and Copy copies them. Any other v1 company, and the v2 portal, show neither the strip nor the dialog.
 - [ ] Checked
