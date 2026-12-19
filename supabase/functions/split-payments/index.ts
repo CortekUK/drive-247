@@ -12,6 +12,7 @@
 //
 //   THE CUSTOMER (signed in, their own rental) — staff may use these too
 //   pay-early       { split_id }                 put their next payment on the bill now; they then pay it as usual
+//   put-back        { split_id }                 they closed the card form without paying: that payment waits for its own day again
 //   ask-extension   { rental_id, new_end }       ask to keep the car until a later day
 //   answer          { rental_id, answer }        "return" (I'll return it) or "withdraw" (take the request back)
 //
@@ -21,9 +22,9 @@
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
 import { readTenantOnV2ById } from '../_shared/lean-tenants.ts';
-import { amountToCents } from '../_shared/split-payments-rules.ts';
+import { amountToCents, todayIn } from '../_shared/split-payments-rules.ts';
 import {
-  chargeCardOnFile, closeLinksIfSettled, emailCustomer, esc, history, loadRentalCtx, owedCents, prettyDay, splitRows, tellCompany, type RentalCtx, type Row,
+  cancelOpenCardForms, chargeCardOnFile, closeLinksIfSettled, emailCustomer, esc, history, loadRentalCtx, owedCents, prettyDay, splitRows, tellCompany, type RentalCtx, type Row,
 } from '../_shared/split-payments-server.ts';
 
 type Sb = SupabaseClient;
@@ -96,6 +97,44 @@ Deno.serve(async (req) => {
       if (!data?.ok) return refuse(409, 'refused', data?.reason ?? 'That payment could not be brought forward.');
       const ctx = await loadRentalCtx(sb, data.rental_id);
       return jsonResponse({ ok: true, rentalId: data.rental_id, owedCents: ctx ? await owedCents(sb, ctx.rental.id) : amountToCents(data.total) });
+    }
+
+    if (action === 'put-back') {
+      const splitId = text(body.split_id);
+      if (!UUID_RE.test(splitId)) return refuse(400, 'bad_request', 'The request could not be read.');
+      const { data: found } = await sb.from('rental_split_payments').select('rental_id').eq('id', splitId).maybeSingle();
+      if (!found) return NOT_FOUND();
+      const { data: renter } = await asUser.rpc('v2_is_renter_of', { p_rental_id: found.rental_id });
+      if (renter !== true) return NOT_FOUND();
+      const ctx = await loadRentalCtx(sb, found.rental_id);
+      if (!ctx) return NOT_FOUND();
+      const left = () => jsonResponse({ ok: true, putBack: false });
+      const rows = await splitRows(sb, found.rental_id);
+      const row = rows.find((r) => r.id === splitId);
+      // Only a payment brought forward and untouched since: its own day is still to come, nothing
+      // of it is paid, no card was tried for it, and nothing after it is on the bill.
+      if (!row || row.status !== 'billed' || (row.seq === 1 && row.kind !== 'extension') || Number(row.attempts) > 0) return left();
+      if (row.charge_on <= todayIn(ctx.timeZone, Date.now())) return left();
+      if (amountToCents(row.remaining_amount) !== amountToCents(row.total_amount)) return left();
+      if (rows.some((r) => r.seq > row.seq && r.status === 'billed')) return left();
+      if (!(await cancelOpenCardForms(sb, ctx))) return left();
+
+      // Off the bill first, and only charges nobody paid towards; then the payment waits again.
+      const ids = [row.rental_charge_id, row.tax_charge_id].filter(Boolean) as string[];
+      const { data: charges } = await sb.from('ledger_entries').select('id, amount, remaining_amount').in('id', ids);
+      if (!ids.length || charges?.length !== ids.length || charges.some((c) => amountToCents(c.amount) !== amountToCents(c.remaining_amount))) return left();
+      const { data: waiting, error: backError } = await sb.from('rental_split_payments')
+        .update({ status: 'scheduled', billed_at: null, rental_charge_id: null, tax_charge_id: null, updated_at: new Date().toISOString() })
+        .eq('id', splitId).eq('status', 'billed').eq('attempts', 0).select('id');
+      if (backError) throw backError;
+      if (!waiting?.length) return left();
+      const { error: offError } = await sb.from('ledger_entries').delete().in('id', ids).eq('rental_id', found.rental_id).eq('type', 'Charge');
+      if (offError) {
+        // Still on the bill: say so on the plan too, or it would be billed twice.
+        await sb.from('rental_split_payments').update({ status: 'billed', billed_at: row.billed_at, rental_charge_id: row.rental_charge_id, tax_charge_id: row.tax_charge_id }).eq('id', splitId);
+        throw offError;
+      }
+      return jsonResponse({ ok: true, putBack: true });
     }
 
     if (action === 'ask-extension') {
@@ -231,6 +270,11 @@ Deno.serve(async (req) => {
       const { data, error } = await asUser.rpc('v2_decline_extension', { p_request_id: requestId, p_note: text(body.note) || null });
       if (error) throw error;
       if (!data?.ok) return refuse(409, 'refused', data?.reason ?? 'That request could not be answered.');
+      // Asking to stay longer counted as their answer. It was refused, so the question is open again
+      // and the hourly job still asks before the car is due back.
+      const { error: openError } = await sb.from('rental_payment_plans').update({ end_answer: null, end_answered_at: null, updated_at: new Date().toISOString() })
+        .eq('rental_id', request.rental_id).eq('end_answer', 'keep');
+      if (openError) console.error('[split-payments] answer not cleared:', request.rental_id, openError.message);
       const ctx = await loadRentalCtx(sb, request.rental_id);
       if (ctx) {
         const note = text(body.note).slice(0, 300);

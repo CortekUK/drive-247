@@ -121,13 +121,20 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
   const [picking, setPicking] = useState(fromEmail === 'keep');
   const [day, setDay] = useState('');
   // A payment was just brought forward: open the card form as soon as it shows as owed.
-  const [payNext, setPayNext] = useState(false);
+  const [payNext, setPayNext] = useState<string | null>(null);
   const owed = payableFor(rental.id);
   useEffect(() => {
     if (!payNext || !owed) return;
-    setPayNext(false);
-    pay(rental.id);
-  }, [payNext, owed, pay, rental.id]);
+    const splitId = payNext;
+    setPayNext(null);
+    pay(rental.id, () => {
+      // Closed without paying: it is not owed early after all, so it goes back to its own day.
+      setBusy('back');
+      void ask({ action: 'put-back', split_id: splitId })
+        .then(() => Promise.all([query.refetch(), refetchMoney(), queryClient.invalidateQueries({ queryKey: ['nw-rental-charged-cents', rental.id] })]))
+        .finally(() => setBusy(null));
+    });
+  }, [payNext, owed, pay, rental.id, query, queryClient, refetchMoney]);
 
   const data = query.data;
   const live = rental.lifecycle === 'on_rent' || rental.lifecycle === 'upcoming' || rental.lifecycle === 'pending';
@@ -266,7 +273,7 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
                   </span>
                   {live && next?.id === row.id ? (
                     <button type="button" disabled={busy !== null} className={V2_BUTTON_OUTLINE_SM}
-                      onClick={() => void run(`early:${row.id}`, { action: 'pay-early', split_id: row.id }, 'Ready to pay', () => { void refetchMoney().then(() => setPayNext(true)); })}>
+                      onClick={() => void run(`early:${row.id}`, { action: 'pay-early', split_id: row.id }, 'Ready to pay', () => { void refetchMoney().then(() => setPayNext(row.id)); })}>
                       {busy === `early:${row.id}` ? 'One moment…' : 'Pay now'}
                     </button>
                   ) : null}
