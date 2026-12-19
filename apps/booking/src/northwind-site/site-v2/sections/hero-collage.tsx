@@ -26,11 +26,12 @@
 
 import { Check, IdCard, KeyRound } from 'lucide-react-nw';
 
+import { RATE_PERIOD_EACH, type RatePeriod } from '@nw/components/fleet/fleet-vehicle';
 import { formatMoney } from '@nw/components/fleet/format';
 import { cn } from '@nw/lib/utils';
 import { CarFloor, IllustratedCar } from '@nw/site-v2/illustrations/home-scenes';
 
-export type HeroCar = { id: string; name: string; label: string | null; dailyRent: number | null };
+export type HeroCar = { id: string; name: string; label: string | null; rate: { amount: number; period: RatePeriod } | null };
 
 const CARD =
   'nw-float absolute rounded-[1.4em] border border-pv-border bg-pv-card px-[1.3em] py-[1.1em] shadow-[0_1.8em_3.6em_-1.6em_rgb(15_15_40/0.35)]';
@@ -109,12 +110,12 @@ export function HeroCollage({ cars, currencyCode, className }: { cars: HeroCar[]
               </span>
             ))}
           </span>
-          {car?.dailyRent != null ? (
+          {car?.rate ? (
             <span className="mt-[1em] flex items-baseline justify-between">
               <span className="text-[1.15em] text-pv-muted-fg">Price</span>
               <span className="text-[1.5em] font-extrabold tracking-[-0.02em] text-pv-fg">
-                {formatMoney(car.dailyRent, currencyCode)}
-                <span className="text-[0.75em] font-medium text-pv-muted-fg"> a day</span>
+                {formatMoney(car.rate.amount, currencyCode)}
+                <span className="text-[0.75em] font-medium text-pv-muted-fg"> {RATE_PERIOD_EACH[car.rate.period]}</span>
               </span>
             </span>
           ) : null}

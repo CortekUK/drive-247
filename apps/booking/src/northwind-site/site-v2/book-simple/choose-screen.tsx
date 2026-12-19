@@ -5,7 +5,7 @@ import { CalendarDays, Check, ChevronDown, Search } from "lucide-react-nw";
 
 import { formatClockLabel } from "@nw/components/booking/time-utils";
 import { EMPTY_FILTERS, filterVehicles } from "@nw/components/fleet/fleet-filters";
-import { toFleetVehicle, type FleetVehicle } from "@nw/components/fleet/fleet-vehicle";
+import { openingRate, RATE_PERIOD_EACH, toFleetVehicle, type FleetVehicle } from "@nw/components/fleet/fleet-vehicle";
 import { Skeleton } from "@nw/components/ui/skeleton";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
 import { useVehicles } from "@nw/hooks/use-vehicles";
@@ -118,7 +118,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
   const fuels = useMemo(() => optionsOf(here, (car) => car.fleet.fuelType).filter((value) => !types.includes(value)), [here, types]);
 
   const shown = useMemo(() => {
-    const price = (car: CarItem) => (car.quote ? rentalPrice(car.quote) : (car.fleet.dailyRent ?? Number.POSITIVE_INFINITY));
+    const price = (car: CarItem) => (car.quote ? rentalPrice(car.quote) : (openingRate(car.fleet)?.amount ?? Number.POSITIVE_INFINITY));
     const found = new Set(filterVehicles(here.map((car) => car.fleet), { ...EMPTY_FILTERS, search }).map((v) => v.id));
     return here
       .filter(
@@ -380,7 +380,8 @@ function CarCard({ car, selected, onOpen, onSelect }: {
   onSelect: () => void;
 }) {
   const { formatCurrency } = useTenantBranding();
-  const price = car.quote ? rentalPrice(car.quote) : car.fleet.dailyRent;
+  const rate = openingRate(car.fleet);
+  const price = car.quote ? rentalPrice(car.quote) : rate?.amount;
   const deposit = car.quote ? depositOf(car.quote) : 0;
   // A photo that no longer loads falls back to the drawing, never to an empty box.
   const [broken, setBroken] = useState(false);
@@ -428,7 +429,7 @@ function CarCard({ car, selected, onOpen, onSelect }: {
           </span>
           {price ? (
             <span className="mt-0.5 block text-[14px] font-semibold tabular-nums text-pv-fg">
-              {formatCurrency(price)} <span className="font-normal text-pv-muted-fg">{car.quote ? "total" : "a day"}</span>
+              {formatCurrency(price)} <span className="font-normal text-pv-muted-fg">{car.quote ? "total" : rate ? RATE_PERIOD_EACH[rate.period] : null}</span>
             </span>
           ) : null}
           {deposit > 0 ? <span className="block text-[12px] tabular-nums text-pv-muted-fg">+ {formatCurrency(deposit)} refundable deposit</span> : null}

@@ -25,7 +25,7 @@ import {
   type FleetFilters,
   type FleetSort,
 } from '@nw/components/fleet/fleet-filters';
-import { rateForPeriod, toFleetVehicle, type FleetSeed, type FleetVehicle, type RatePeriod } from '@nw/components/fleet/fleet-vehicle';
+import { openingPeriod, rateForPeriod, toFleetVehicle, type FleetSeed, type FleetVehicle, type RatePeriod } from '@nw/components/fleet/fleet-vehicle';
 import { useFleetView } from '@nw/components/fleet/use-fleet-view';
 
 const NO_VEHICLES: FleetVehicle[] = [];
@@ -49,7 +49,8 @@ export function useFleetBrowser(seed: FleetSeed | null, layout?: FleetLayout, ed
 
   const [filters, setFilters] = useState<FleetFilters>(EMPTY_FILTERS);
   const [sort, setSort] = useState<FleetSort>(DEFAULT_SORT);
-  const [period, setPeriod] = useState<RatePeriod>('day');
+  // Null until the customer picks a tab.
+  const [pickedPeriod, setPeriod] = useState<RatePeriod | null>(null);
   const { view, setView } = useFleetView();
 
   // Seeded empty on server and first client pass; read from the URL after mount.
@@ -73,6 +74,8 @@ export function useFleetBrowser(seed: FleetSeed | null, layout?: FleetLayout, ed
     const hidden = new Set(hiddenKey ? hiddenKey.split(',') : []);
     return editing ? all : all.filter((vehicle) => !hidden.has(vehicle.id));
   }, [all, hiddenKey, editing]);
+
+  const period = useMemo(() => pickedPeriod ?? openingPeriod(source), [pickedPeriod, source]);
 
   const currencyCode = tenant?.currency_code ?? seed?.currencyCode ?? null;
   const distanceUnit = tenant?.distance_unit ?? seed?.distanceUnit ?? null;

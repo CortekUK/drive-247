@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FINISHED_AFTER_DAYS, finishedRentalIds, proofFrom, type PastRental } from '@nw/lib/vehicles/finished-rentals';
+import { openingPeriod, openingRate, type FleetVehicle } from '@nw/components/fleet/fleet-vehicle';
 import { isSellableOnline } from '@nw/lib/vehicles/sellable';
 
 const TODAY = '2026-12-19';
@@ -49,5 +50,22 @@ describe('a car that can be sold online', () => {
     expect(isSellableOnline(car)).toBe(false);
     expect(isSellableOnline({ ...car, dailyRent: 0, weeklyRent: '0' })).toBe(false);
     expect(isSellableOnline({ ...car, weeklyRent: 400, certificatesExpired: true })).toBe(false);
+  });
+});
+
+describe('the price shown before dates are chosen', () => {
+  const car = (over: Partial<FleetVehicle>) => ({ dailyRent: 60, weeklyRent: 350, monthlyRent: 1200, availableDaily: true, availableWeekly: true, availableMonthly: true, ...over }) as FleetVehicle;
+  const weeklyOnly = car({ dailyRent: null, monthlyRent: null, availableDaily: false, availableMonthly: false });
+  it('is the shortest length the car is let for', () => {
+    expect(openingRate(car({}))).toEqual({ amount: 60, period: 'day' });
+    expect(openingRate(car({ availableDaily: false }))).toEqual({ amount: 350, period: 'week' });
+    expect(openingRate(weeklyOnly)).toEqual({ amount: 350, period: 'week' });
+  });
+  it('falls back to the daily price when the offered length has none of its own', () =>
+    expect(openingRate(car({ availableDaily: false, weeklyRent: null, monthlyRent: null }))).toEqual({ amount: 60, period: 'day' }));
+  it('the Fleet page opens on the first length that has a car', () => {
+    expect(openingPeriod([weeklyOnly])).toBe('week');
+    expect(openingPeriod([weeklyOnly, car({})])).toBe('day');
+    expect(openingPeriod([])).toBe('day');
   });
 });

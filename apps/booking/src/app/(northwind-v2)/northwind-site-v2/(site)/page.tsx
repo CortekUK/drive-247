@@ -1,4 +1,5 @@
 import { loadFleetSeed } from "@nw/components/fleet/fleet-seed";
+import { openingRate } from "@nw/components/fleet/fleet-vehicle";
 import { pageMetadata } from "@nw/lib/cms/metadata";
 import { getTenantSlug } from "@nw/lib/cms/server";
 import { SiteV2Hero } from "@nw/site-v2/home";
@@ -33,7 +34,7 @@ async function heroCars() {
       id: vehicle.id,
       name: vehicle.name,
       label: [vehicle.categoryLabel, vehicle.year].filter(Boolean).join(' · ') || null,
-      dailyRent: vehicle.dailyRent,
+      rate: openingRate(vehicle),
     }));
   return { cars, currencyCode: seed?.currencyCode ?? null };
 }

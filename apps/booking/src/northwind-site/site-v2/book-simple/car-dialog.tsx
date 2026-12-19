@@ -4,6 +4,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 
 import { useTenant } from "@nw/contexts/TenantContext";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
+import { openingRate, RATE_PERIOD_EACH } from "@nw/components/fleet/fleet-vehicle";
 import { mileageFacts } from "@nw/lib/booking/mileage-facts";
 import { cn } from "@nw/lib/utils";
 import { PvDialogContent } from "@nw/portal-v2/dialog";
@@ -26,6 +27,7 @@ export function CarDialog({ car, tripLabel, selected, hasDates, minimumAge, onSe
 }) {
   const { formatCurrency } = useTenantBranding();
   const { tenant } = useTenant();
+  const rate = car ? openingRate(car.fleet) : null;
   return (
     <DialogPrimitive.Root open={car !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
       {car ? (
@@ -66,7 +68,7 @@ export function CarDialog({ car, tripLabel, selected, hasDates, minimumAge, onSe
           <div className="flex items-center justify-between gap-4 border-t border-pv-border px-5 py-4 sm:px-6">
             <div className="min-w-0">
               <p className="text-[20px] font-semibold tabular-nums tracking-[-0.02em] text-pv-fg">
-                {car.quote ? `${formatCurrency(rentalPrice(car.quote))} total` : car.fleet.dailyRent ? `${formatCurrency(car.fleet.dailyRent)} a day` : null}
+                {car.quote ? `${formatCurrency(rentalPrice(car.quote))} total` : rate ? `${formatCurrency(rate.amount)} ${RATE_PERIOD_EACH[rate.period]}` : null}
               </p>
               {car.quote && depositOf(car.quote) > 0 ? <p className="text-[13px] tabular-nums text-pv-muted-fg">+ {formatCurrency(depositOf(car.quote))} refundable deposit</p> : null}
               {car.quote ? <p className="truncate text-[13px] text-pv-muted-fg">{tripLabel}</p> : null}
