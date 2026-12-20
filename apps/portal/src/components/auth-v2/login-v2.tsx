@@ -303,8 +303,19 @@ function LoginV2Content() {
     }
   }, [user, wrongPortal, loading, router]);
 
+  // Signed in and on the way to the dashboard.
+  const goingIn = !!user && !!appUser?.is_active && !wrongPortal;
+
+  // Once the form has been on screen it stays there until the dashboard replaces
+  // it. Signing in sets `loading`, which used to swap the form for the blank
+  // loading screen and back again: the flashing screens reported on iPhone.
+  const [formShown, setFormShown] = useState(false);
+  useEffect(() => {
+    if (!loading && !goingIn) setFormShown(true);
+  }, [loading, goingIn]);
+
   // Show loading screen while checking auth
-  if (loading) {
+  if (!formShown && (loading || goingIn)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="flex items-center gap-2">
@@ -697,7 +708,7 @@ function LoginV2Content() {
                           type="email"
                           className={FIELD_CLASS}
                           placeholder="Enter your email"
-                          disabled={isSubmitting || isLocked}
+                          disabled={isSubmitting || goingIn || isLocked}
                           autoComplete="email"
                           autoFocus
                           {...field}
@@ -718,7 +729,7 @@ function LoginV2Content() {
                         <PasswordInput
                           className={FIELD_CLASS}
                           placeholder="Enter your password"
-                          disabled={isSubmitting || isLocked}
+                          disabled={isSubmitting || goingIn || isLocked}
                           autoComplete="current-password"
                           {...field}
                         />
@@ -735,7 +746,7 @@ function LoginV2Content() {
                   className="-mt-2 h-auto px-0 py-1 text-sm max-sm:min-h-11"
                   style={{ color: ink }}
                   onClick={() => { setError(""); setCodeOpen(true); }}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || goingIn}
                 >
                   Email me a sign-in code
                 </Button>
@@ -756,7 +767,7 @@ function LoginV2Content() {
                             className={CHECKBOX_CLASS}
                             checked={field.value}
                             onCheckedChange={field.onChange}
-                            disabled={isSubmitting || isLocked}
+                            disabled={isSubmitting || goingIn || isLocked}
                           />
                         </FormControl>
                         <FormLabel className="text-sm font-normal cursor-pointer">
@@ -771,7 +782,7 @@ function LoginV2Content() {
                     className="px-0 text-sm"
                     style={{ color: ink }}
                     onClick={handleForgotPassword}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || goingIn}
                   >
                     Forgot password?
                   </Button>
@@ -793,7 +804,7 @@ function LoginV2Content() {
                             className={CHECKBOX_CLASS}
                             checked={field.value}
                             onCheckedChange={field.onChange}
-                            disabled={isSubmitting || isLocked}
+                            disabled={isSubmitting || goingIn || isLocked}
                           />
                         </FormControl>
                         <div className="space-y-1 leading-none">
@@ -816,9 +827,9 @@ function LoginV2Content() {
                 <Button
                   type="submit"
                   className="h-12 w-full rounded-2xl text-base"
-                  disabled={isSubmitting || !form.formState.isValid || (requiresPolicyAcceptance && !form.watch("acceptPolicies"))}
+                  disabled={isSubmitting || goingIn || !form.formState.isValid || (requiresPolicyAcceptance && !form.watch("acceptPolicies"))}
                 >
-                  {isSubmitting ? (
+                  {isSubmitting || goingIn ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       Signing in...
@@ -857,7 +868,7 @@ function LoginV2Content() {
                          tint and not a fill: password is the primary action on
                          this screen and the hierarchy should still say so. */
                       className="h-12 w-full gap-3 rounded-2xl border-primary/20 bg-primary/[0.06] text-base shadow-sm hover:border-primary/30 hover:bg-primary/[0.12] dark:bg-primary/10 dark:hover:bg-primary/20"
-                      disabled={google.busy || isSubmitting}
+                      disabled={google.busy || isSubmitting || goingIn}
                       onClick={() => void google.start("google")}
                     >
                       {google.busy && google.via === "google" ? (
@@ -884,7 +895,7 @@ function LoginV2Content() {
                         type="button"
                         data-testid="portal-apple-sign-in"
                         className="h-12 w-full gap-3 rounded-2xl bg-black text-base text-white shadow-sm hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
-                        disabled={google.busy || isSubmitting}
+                        disabled={google.busy || isSubmitting || goingIn}
                         onClick={() => void google.start("apple")}
                       >
                         {google.busy && google.via === "apple" ? (

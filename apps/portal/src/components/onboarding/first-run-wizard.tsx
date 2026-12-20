@@ -92,7 +92,7 @@ import {
  * for a screen that covers everything anyway.
  *
  * SUPPRESSION. The caller passes `suppressed` while the subscription paywall
- * owns the screen, exactly as `FeedbackForcePrompt` and `WelcomePackPrompt` do.
+ * owns the screen, exactly as `WelcomePackPrompt` does.
  * Two non-dismissible full-screen surfaces stacked on each other leave the
  * operator unable to act on either.
  *

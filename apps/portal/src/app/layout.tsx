@@ -248,7 +248,7 @@ export default async function RootLayout({
             it, so a self-serve tenant's hidden areas resolve on the server with
             the rest of the gates and nothing re-queries per component. */}
         <V2Provider flags={v2Flags} experience={{ onV2, lean, v2Link }}>
-          <Providers>{children}</Providers>
+          <Providers lightByDefault={v2Flags.theme}>{children}</Providers>
         </V2Provider>
       </body>
     </html>

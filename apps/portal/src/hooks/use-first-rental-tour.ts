@@ -459,8 +459,9 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
     clearAll();
   }, [appUserId, clearAll]);
 
-  /** Close, Esc, Skip, Later. Every run can be closed, the required one too. */
+  /** Close, Esc, Skip, Later. A required run only ends from its last card. */
   const end = useCallback(() => {
+    if (requiredRef.current && indexRef.current < stepsRef.current.length - 1) return;
     finish();
   }, [finish]);
 

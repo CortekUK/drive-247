@@ -58,7 +58,6 @@ import { GlobalVoiceCallProvider } from "@/components/voice/global-voice-call-pr
 import { DevBillingStatePill } from "@/components/dev/dev-billing-escape";
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog";
 import { FeedbackDialogV2 } from "@/components/feedback/feedback-dialog-v2";
-import { FeedbackForcePrompt } from "@/components/feedback/feedback-force-prompt";
 import { WelcomePackPrompt } from "@/components/welcome/welcome-pack-prompt";
 import { FirstRunWizard } from "@/components/onboarding/first-run-wizard";
 import { VerifyAccountDialogV2 } from "@/components/onboarding/verify-account-dialog-v2";
@@ -998,11 +997,8 @@ export default function DashboardLayout({
         {!fakeTourQuiet && <MigrationBlockerDialog />}
 
         {/* Staff feedback channel. One dialog, mounted once here and driven
-            from three places (sidebar button, rental-completion follow-up,
-            forced prompt) via `useFeedbackStore`. The force prompt is
-            suppressed while the paywall owns the screen — a dismissible
-            feedback modal stacked on a non-dismissible one leaves the operator
-            unable to act on either.
+            from two places (sidebar button, rental-completion follow-up) via
+            `useFeedbackStore`. It no longer opens by itself at sign-in.
 
             TWO COMPONENTS SINCE Sep 20 2026, and this branch is the whole of
             it. v2 asks for a rating and a few words; v1 keeps its four
@@ -1017,13 +1013,12 @@ export default function DashboardLayout({
             workspaces (Messages, Trax, Support), whose own composers own the
             bottom edge. */}
         {v2Chrome && !isBoundedHeight && <MobileTabBar />}
-        <FeedbackForcePrompt suppressed={promptsSuppressed || fakeTourQuiet} />
 
         {/* First-login nudge toward the welcome pack. Dismissible, and
             suppressed while the paywall owns the screen — this is the fifth
             dialog mounted here, and a new operator can already meet the
             subscription gate, the policy gate and the setup reminder before
-            seeing a single screen. Same rule as FeedbackForcePrompt above. */}
+            seeing a single screen. Same rule for every prompt here. */}
         <WelcomePackPrompt suppressed={promptsSuppressed || fakeTourQuiet} />
 
         {/* First-run onboarding wizard — step 5 of the signup flow, between
