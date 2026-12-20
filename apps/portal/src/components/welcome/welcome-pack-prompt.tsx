@@ -27,8 +27,7 @@ const DISMISS_KEY = 'welcome-pack-prompt-dismissed-v';
  * the migration blocker and the feedback prompt; a new operator can meet three
  * of them before seeing a single screen. An operator who cannot get past four
  * consecutive dialogs concludes the software is broken, not that the reading is
- * important. `FeedbackForcePrompt` already takes a `suppressed` prop for
- * exactly this reason — this follows the same rule.
+ * important. The `suppressed` prop is for exactly this reason.
  *
  * Dismissal is remembered per version in localStorage so it does not reappear
  * on every navigation in a session, while a genuine completion (written to the

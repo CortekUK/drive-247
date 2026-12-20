@@ -38,7 +38,16 @@ function GlobalKeyboardShortcuts({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  children,
+  lightByDefault = false,
+}: {
+  children: React.ReactNode;
+  /** v2: light until the person picks a theme (light-until-chosen.tsx), from the
+   *  first paint. Without it a phone in dark mode drew the loading screen dark
+   *  and then switched to the light dashboard. */
+  lightByDefault?: boolean;
+}) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -66,7 +75,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             <AuthInitializer>
               <ThemeProvider
                 attribute="class"
-                defaultTheme="system"
+                defaultTheme={lightByDefault ? "light" : "system"}
                 enableSystem
                 disableTransitionOnChange
               >
