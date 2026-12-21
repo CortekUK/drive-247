@@ -469,7 +469,7 @@ export function PasswordResetPanel({
             <span className="font-medium break-all text-foreground max-sm:[word-break:normal] max-sm:[overflow-wrap:break-word]">{email}</span>{" "}
             {welcome
               ? "has a signup, a 6-digit code is on its way. Enter it and choose a password to carry on. If your account is already set up, the email has a button to your dashboard instead."
-              : "can be reset from here, a 6-digit code is on its way. Enter it below with your new password."}
+              : "has an account, we have emailed it. If you never set a password, the email has a 6-digit code: enter it below with a new password. If your account is already set up, it has a button that opens your dashboard."}
           </p>
 
           {resent && !error && (
