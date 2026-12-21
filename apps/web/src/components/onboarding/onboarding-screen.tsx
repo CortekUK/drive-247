@@ -177,7 +177,11 @@ export function OnboardingScreen() {
   const pageScrollRef = useRef(0);
   useEffect(() => {
     if (open) return;
-    const keep = () => { pageScrollRef.current = window.scrollY; };
+    const keep = () => {
+      // Once the lock lands the page reads 0; that is not where the person was.
+      if (document.querySelector("[data-signup-overlay]")) return;
+      pageScrollRef.current = window.scrollY;
+    };
     keep();
     window.addEventListener("scroll", keep, { passive: true });
     return () => window.removeEventListener("scroll", keep);
@@ -188,7 +192,16 @@ export function OnboardingScreen() {
     document.documentElement.style.setProperty("--signup-scroll-y", y + "px");
     return () => {
       document.documentElement.style.removeProperty("--signup-scroll-y");
-      requestAnimationFrame(() => window.scrollTo(0, y));
+      // Put the page back once the signup has finished closing and the lock is off.
+      let tries = 0;
+      const back = () => {
+        if (document.querySelector("[data-signup-overlay]") && tries++ < 120) {
+          requestAnimationFrame(back);
+          return;
+        }
+        window.scrollTo(0, y);
+      };
+      requestAnimationFrame(back);
     };
   }, [open]);
 
