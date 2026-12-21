@@ -214,3 +214,18 @@ html:has([data-signup-overlay]) body {
 body:has([data-signup-overlay]) > :not([data-signup-overlay]):not(:has([data-signup-overlay])) {
   visibility: hidden;
 }
+
+/* The page behind the signup cannot scroll at all, also on iPhone Safari,
+   where overflow alone is ignored. Its place is kept in --signup-scroll-y. */
+html:has([data-signup-overlay]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html:has([data-signup-overlay]) body {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--signup-scroll-y, 0px));
+  width: 100%;
+  overflow: hidden;
+}

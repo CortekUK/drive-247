@@ -171,6 +171,26 @@ export function OnboardingScreen() {
   // The provisioning and done steps are owned by the full-screen boot overlay,
   // so this screen closes itself the moment the flow reaches them.
   const open = isOpen && dialogStep !== null && plan !== null;
+  // The page behind is locked by CSS while the signup is open (globals.css);
+  // remember where it was so closing the signup puts it back there.
+  // Read before the lock lands: once the page is pinned, scrollY reads 0.
+  const pageScrollRef = useRef(0);
+  useEffect(() => {
+    if (open) return;
+    const keep = () => { pageScrollRef.current = window.scrollY; };
+    keep();
+    window.addEventListener("scroll", keep, { passive: true });
+    return () => window.removeEventListener("scroll", keep);
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const y = pageScrollRef.current;
+    document.documentElement.style.setProperty("--signup-scroll-y", y + "px");
+    return () => {
+      document.documentElement.style.removeProperty("--signup-scroll-y");
+      requestAnimationFrame(() => window.scrollTo(0, y));
+    };
+  }, [open]);
 
   // A fresh start is always page one: closing, or a sign-in panel arriving or
   // leaving ("Use a different email" lands back on the first page).
