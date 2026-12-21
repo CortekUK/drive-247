@@ -131,7 +131,28 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
     tourEligible ? TOUR_QUIET_MS : 0,
   );
 
-  const pending = needsSignupVerify(user);
+  // Hamza, 22 Dec: the saved session's copy of the flags can be old (a password
+  // reset on the landing site confirms the email after this browser signed in),
+  // which flashed the window open and shut. Ask the server first, and only open
+  // the window on what it says; refresh the session when the two differ.
+  const [fresh, setFresh] = useState<{ id: string; pending: boolean; emailPending: boolean } | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    void supabase.auth.getUser().then(({ data }) => {
+      if (!alive || !data.user || data.user.id !== user.id) return;
+      const next = { id: data.user.id, pending: needsSignupVerify(data.user), emailPending: isEmailPending(data.user) };
+      setFresh(next);
+      if (next.pending !== needsSignupVerify(user) || next.emailPending !== isEmailPending(user)) {
+        void supabase.auth.refreshSession().catch(() => undefined);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [user]);
+  const checked = !!user && fresh?.id === user.id;
+  const pending = checked && fresh.pending;
   const overdue = !!user?.created_at && isSignupVerifyOverdue(user.created_at);
   const left = user?.created_at ? timeLeftText(user.created_at) : null;
 
@@ -152,8 +173,8 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
   // Where the window starts: the code, unless the email is already proved.
   useEffect(() => {
     if (user?.email) setEmail(user.email);
-    if (user && !isEmailPending(user)) setStage("password");
-  }, [user]);
+    if (checked && !fresh.emailPending) setStage("password");
+  }, [user, checked, fresh]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
