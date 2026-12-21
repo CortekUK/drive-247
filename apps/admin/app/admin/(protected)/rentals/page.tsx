@@ -25,7 +25,8 @@ import SalesCredentialsDialog, { type SalesCredentialsTarget } from '@/component
 import { credentialsForSubmission, type OnboardingSubmissionForCredentials } from '@/lib/sales-credentials';
 import { EmptyState, NoMatchState } from '@/components/admin/empty-state';
 import { CompaniesEmptyArt } from '@/components/admin/illustrations/scenes/admin-scenes';
-import { Plus, Star, Check, ContactRound, CreditCard, ExternalLink, MoreHorizontal, Trash2 } from 'lucide-react';
+import { Plus, Star, Check, ContactRound, CreditCard, MoreHorizontal, Trash2 } from 'lucide-react';
+import { SubscriptionsView } from '@/components/admin/subscriptions-view';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -89,7 +90,7 @@ const shortDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : null;
 
 /** Which extra column set the listing is focused on. Mutually exclusive. */
-type ViewMode = 'default';
+type ViewMode = 'default' | 'subscriptions';
 
 /**
  * The views, as the sidebar lists them (Ghulam, 10 Dec 2026): opening Rental
@@ -100,9 +101,13 @@ type ViewMode = 'default';
  * The Migration and Subscription views were removed the same day (Ghulam); they
  * are in git history before this change. A new view is a row here plus its
  * columns in the table.
+ *
+ * Subscriptions came back on 21 Dec 2026 (Ghulam) as its own screen, laid out
+ * like Stripe's Subscriptions page: components/admin/subscriptions-view.tsx.
  */
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'default', label: 'All companies' },
+  { id: 'subscriptions', label: 'Subscriptions' },
 ];
 const VIEW_PARAM = 'view';
 const isViewMode = (v: string | null): v is ViewMode => VIEWS.some((x) => x.id === v);
@@ -253,6 +258,8 @@ export default function RentalCompaniesPage() {
       return 0; // preserve original order otherwise
     });
 
+  if (viewMode === 'subscriptions') return <SubscriptionsView />;
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -378,9 +385,6 @@ export default function RentalCompaniesPage() {
               <TableHead className="w-10"></TableHead>
               <TableHead>Company</TableHead>
               {billing && <TableHead>Billing</TableHead>}
-              {billing && <TableHead className="whitespace-nowrap">Rentals 30d</TableHead>}
-              {billing && <TableHead>Stripe</TableHead>}
-              <TableHead>Created</TableHead>
               <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
@@ -430,40 +434,18 @@ export default function RentalCompaniesPage() {
                 </TableCell>
                 {billing && (
                   <TableCell className="whitespace-nowrap">
+                    {/* The chip above already says which group this is; the label
+                        word shows only under All, where the rows are mixed. */}
                     {style ? (
                       <>
-                        <span className={cn('text-[11px] font-semibold uppercase tracking-wide', style.className)}>{style.text}</span>
-                        {detail && <span className="block text-xs text-muted-foreground">{detail}</span>}
+                        {billingFilter === 'all' && (
+                          <span className={cn('block text-[11px] font-semibold uppercase tracking-wide', style.className)}>{style.text}</span>
+                        )}
+                        <span className="block text-xs text-muted-foreground">{detail || (billingFilter === 'all' ? '' : style.text)}</span>
                       </>
                     ) : <span className="text-muted-foreground">—</span>}
                   </TableCell>
                 )}
-                {billing && (
-                  <TableCell className={cn('tabular-nums', b && b.rentals_30d > 0 ? 'font-medium text-foreground' : 'text-muted-foreground')}>
-                    {b ? b.rentals_30d : '—'}
-                  </TableCell>
-                )}
-                {billing && (
-                  <TableCell className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                    {b?.stripe_subscription_id ? (
-                      // Opens the same subscription in Stripe. Two Stripe
-                      // accounts (UAE, UK): be signed in to the one shown.
-                      <a
-                        href={`https://dashboard.stripe.com/${b.stripe_mode === 'test' ? 'test/' : ''}subscriptions/${b.stripe_subscription_id}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={b.stripe_subscription_id}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline dark:text-[hsl(var(--v2-link,var(--primary)))]"
-                      >
-                        {(b.stripe_account ?? '').toUpperCase()}{b.stripe_mode === 'test' ? ' test' : ''} · …{b.stripe_subscription_id.slice(-6)}
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    ) : <span className="text-xs text-muted-foreground">none</span>}
-                  </TableCell>
-                )}
-                <TableCell className="font-medium tabular-nums text-foreground max-md:whitespace-nowrap">
-                  {new Date(tenant.created_at).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' })}
-                </TableCell>
                 <TableCell className="w-12 whitespace-nowrap pl-0 text-right" onClick={(e) => e.stopPropagation()}>
                   {/* Everything else about a row lives in one menu. */}
                   <DropdownMenu>
