@@ -201,3 +201,20 @@
     @apply bg-background text-foreground;
   }
 }
+/*
+ * While the signup is open, the landing page underneath is hidden and the page
+ * colour matches the signup. iPhone Safari shows whatever is under the signup
+ * through its see-through address bar and keyboard bar; now that is plain
+ * off-white. Pure CSS, nothing to run (Hamza, 22 Dec).
+ */
+html:has([data-signup-overlay]),
+html:has([data-signup-overlay]) body {
+  background: #fafafc;
+}
+html.dark:has([data-signup-overlay]),
+html.dark:has([data-signup-overlay]) body {
+  background: #0e0e14;
+}
+body:has([data-signup-overlay]) > :not([data-signup-overlay]):not(:has([data-signup-overlay])) {
+  visibility: hidden;
+}
