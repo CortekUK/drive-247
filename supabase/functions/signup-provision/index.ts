@@ -1138,7 +1138,11 @@ Deno.serve(async (req) => {
     // portal.ray2.drive-247.com), picked from the fixed list in
     // _shared/drive247-sites.ts only; anything else is PORTAL_ROOT_DOMAIN as before.
     const portalUrl = portalUrlForSignup(req.headers.get("origin"), slug, portalBaseUrl);
-    const bookingUrl = `https://${slug}.drive-247.com`;
+    // The booking site sits beside the portal: slug.drive-247.com in production,
+    // slug.ray2.drive-247.com on a ray site (the portal address minus ".portal").
+    const bookingUrl = portalUrl.includes(".portal.")
+      ? portalUrl.replace(".portal.", ".").replace(/\/+$/, "")
+      : `https://${slug}.drive-247.com`;
     const isProduction = mode === "live";
 
     // stripe_mode (booking payments) and bonzah_mode stay on their 'test' DB
@@ -1973,7 +1977,9 @@ Deno.serve(async (req) => {
         }
       }
       const oauthProvider = user?.app_metadata?.provider;
-      const viaOauth = oauthProvider === "google" ? " using Google" : oauthProvider === "apple" ? " using Apple" : null;
+      // No password was set at signup (the flag is still on): do not mention one.
+      const noPassword = user?.app_metadata?.["d247_signup_password_pending"] === true;
+      const viaOauth = oauthProvider === "google" ? " using Google" : oauthProvider === "apple" ? " using Apple" : noPassword ? "" : null;
       const emailHtml = renderDrive247Email({
         preheader: trialEndText
           ? `Your free trial is on. Nothing is charged until ${trialEndText}.`
@@ -2006,7 +2012,7 @@ Deno.serve(async (req) => {
         callout: {
           title: "Free 30-minute onboarding call with Bryan",
           text: "Bryan will set up the essentials with you, from your cars to payments, so you can take bookings sooner. It&rsquo;s free and optional.",
-          link: { label: "Book your free call", href: escapeHtml(onboardingCallLink(meta.email)) },
+          link: { label: "Book your free call", href: escapeHtml(`${portalUrl.replace(/\/+$/, "")}/?book-call=1`) },
         },
         note: `You sign in with <strong>${escapeHtml(meta.email)}</strong>${viaOauth ?? " and the password you chose"}. Keep this email so you always have your links.`,
       });
