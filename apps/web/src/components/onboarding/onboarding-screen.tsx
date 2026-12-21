@@ -140,6 +140,32 @@ export function OnboardingScreen() {
   const inAppPayChoice = Boolean(inAppBrowser) && phonePlatform() !== "other";
 
   const contentRef = useRef<HTMLDivElement>(null);
+  // Ghulam, 21 Dec: on a phone the screen stays centred and the close button
+  // sits in the same row as the screen's heading, wherever that lands.
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const [closeTop, setCloseTop] = useState<number | null>(null);
+  useEffect(() => {
+    const content = contentRef.current;
+    const btn = closeRef.current;
+    const frame = btn?.parentElement;
+    if (!content || !btn || !frame) return;
+    const phone = window.matchMedia("(max-width: 639px)");
+    const place = () => {
+      const head = content.querySelector<HTMLElement>("h2, h3");
+      if (!phone.matches || !head) { setCloseTop(null); return; }
+      const line = parseFloat(getComputedStyle(head).lineHeight) || 36;
+      const top = head.getBoundingClientRect().top - frame.getBoundingClientRect().top + frame.scrollTop;
+      setCloseTop(Math.max(4, Math.round(top + Math.min(line, head.offsetHeight) / 2 - btn.offsetHeight / 2)));
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(content);
+    ro.observe(frame);
+    const mo = new MutationObserver(place);
+    mo.observe(content, { childList: true, subtree: true });
+    phone.addEventListener("change", place);
+    return () => { ro.disconnect(); mo.disconnect(); phone.removeEventListener("change", place); };
+  });
 
   /**
    * The account step's password-reset detour, mirrored up here because the two
@@ -535,6 +561,8 @@ export function OnboardingScreen() {
           </p>
 
           <button
+            ref={closeRef}
+            style={closeTop != null ? { top: closeTop } : undefined}
             type="button"
             onClick={onCloseButton}
             disabled={state.busy || resolving || accountReset.busy || offerApplying}
@@ -574,7 +602,7 @@ export function OnboardingScreen() {
           <div className="relative flex min-h-full w-full flex-col px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(min-height:701px)_and_(max-height:880px)]:pt-10 [@media(max-height:700px)]:pt-6">
             {/* Centred (Ghulam, 2026-11-23): each screen sits in the middle of
                 the window, both ways. */}
-            <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 max-sm:justify-start [@media(max-height:880px)]:pb-3">
+            <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 max-sm:[&_h2]:px-9 max-sm:[&_h3]:px-9 [@media(max-height:880px)]:pb-3">
               <FooterSlotProvider value={footerSlot}>
                 {exitOffer ? (
                   <div key="offer">
