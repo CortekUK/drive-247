@@ -174,11 +174,17 @@ export function OnboardingScreen() {
   // The provisioning and done steps are owned by the full-screen boot overlay,
   // so this screen closes itself the moment the flow reaches them.
   const open = isOpen && dialogStep !== null && plan !== null;
+  const [closeMounted, setCloseMounted] = useState(0);
   useEffect(() => {
+    if (!open) return;
     const content = contentRef.current;
     const btn = closeRef.current;
     const frame = btn?.parentElement;
-    if (!content || !btn || !frame) return;
+    // The signup is drawn in a portal a moment after it opens: try again then.
+    if (!content || !btn || !frame) {
+      const t = window.setTimeout(() => setCloseMounted((n) => (n < 20 ? n + 1 : n)), 50);
+      return () => window.clearTimeout(t);
+    }
     const phone = window.matchMedia("(max-width: 639px)");
     const place = () => {
       const head = content.querySelector<HTMLElement>("h2, h3");
@@ -197,7 +203,7 @@ export function OnboardingScreen() {
     mo.observe(content, { childList: true, subtree: true });
     phone.addEventListener("change", place);
     return () => { window.clearTimeout(later); content.removeEventListener("animationend", place); ro.disconnect(); mo.disconnect(); phone.removeEventListener("change", place); };
-  }, [open]);
+  }, [open, closeMounted]);
   // iPhone Safari scrolls the page behind an overlay (seen through its
   // see-through address bar when the keyboard is open). Pin the page in place
   // while signup is open, and put it back where it was afterwards.
