@@ -8,7 +8,6 @@ import { cn } from '@/lib/utils';
 import { FilterChip, FilterSearch, FilterSection } from '@/components/admin/filter-primitives';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -26,7 +25,7 @@ import SalesCredentialsDialog, { type SalesCredentialsTarget } from '@/component
 import { credentialsForSubmission, type OnboardingSubmissionForCredentials } from '@/lib/sales-credentials';
 import { EmptyState, NoMatchState } from '@/components/admin/empty-state';
 import { CompaniesEmptyArt } from '@/components/admin/illustrations/scenes/admin-scenes';
-import { Plus, Star, Building2, Boxes, Activity, Check, ChevronDown, ContactRound, RotateCcw, Trash2, CreditCard } from 'lucide-react';
+import { Plus, Star, Check, ContactRound, CreditCard, ExternalLink, MoreHorizontal, Trash2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -64,6 +63,9 @@ interface CompanyBilling {
   last_paid_at: string | null;
   has_card: boolean;
   rentals_30d: number;
+  stripe_subscription_id: string | null;
+  stripe_account: string | null;
+  stripe_mode: string | null;
 }
 const BILLING_FILTERS: { id: BillingLabel | 'all'; label: string }[] = [
   { id: 'paying', label: 'Paying' },
@@ -132,8 +134,6 @@ export default function RentalCompaniesPage() {
   const [credentialsTarget, setCredentialsTarget] = useState<SalesCredentialsTarget | null>(null);
   /** The company the Delete dialog is open for (from a row's ⋯ menu). */
   const [deleting, setDeleting] = useState<{ id: string; company_name: string } | null>(null);
-  const [typeFilter, setTypeFilter] = useState<'all' | 'production' | 'test'>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended'>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('default');
   // Opens on Paying: the companies that really pay us. Falls back to All when
   // the labels cannot be loaded, so the page never looks empty by mistake.
@@ -171,7 +171,7 @@ export default function RentalCompaniesPage() {
 
   useEffect(() => {
     loadTenants();
-  }, [typeFilter, statusFilter]);
+  }, []);
 
   const loadTenants = async () => {
     try {
@@ -183,15 +183,6 @@ export default function RentalCompaniesPage() {
         // (Ghulam, 10 Dec 2026).
         .neq('slug', 'northwind')
         .order('created_at', { ascending: false });
-
-      // Type (production/test) and status (active/suspended) are independent
-      // axes and combine with AND, so e.g. "Production + Suspended" works.
-      if (typeFilter !== 'all') {
-        query = query.eq('tenant_type', typeFilter);
-      }
-      if (statusFilter !== 'all') {
-        query = query.eq('status', statusFilter);
-      }
 
       const [{ data, error }, subs, bill] = await Promise.all([
         query,
@@ -325,13 +316,6 @@ export default function RentalCompaniesPage() {
     }
   };
 
-  /* Every axis currently narrowing the list; Reset shows only above zero. */
-  const activeFilterCount =
-    (showFavoritesOnly ? 1 : 0) +
-    (billing && billingFilter !== 'paying' ? 1 : 0) +
-    (typeFilter !== 'all' ? 1 : 0) +
-    (statusFilter !== 'all' ? 1 : 0);
-
   return (
     <div className="space-y-6">
       {/* Header — on a phone, the add button sits at the end of the description line. */}
@@ -364,82 +348,24 @@ export default function RentalCompaniesPage() {
         placeholder="Search by name, slug, or email..."
       />
 
-      {/* Filters, always shown, in one row above the table. */}
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
-        <FilterSection
-          icon={<Star className="size-3 text-warning" />}
-          tint="bg-warning/10"
-          title="Shortlist"
-        >
-          <FilterChip
-            active={showFavoritesOnly}
-            onClick={() => setShowFavoritesOnly(!showFavoritesOnly)}
-          >
-            {`Favourites${favorites.size > 0 ? ` (${favorites.size})` : ''}`}
+      {/* One filter: what the company is to us in Stripe (Ghulam, 21 Dec 2026:
+          the Type and Status rows were too many). Favourites sits at the end. */}
+      <FilterSection
+        icon={<CreditCard className="size-3 text-success" />}
+        tint="bg-success/10"
+        title="Show"
+      >
+        <div className="flex flex-wrap gap-1.5">
+          {billing && BILLING_FILTERS.map((b) => (
+            <FilterChip key={b.id} active={billingFilter === b.id} onClick={() => setBillingFilter(b.id)}>
+              {b.id === 'all' ? `All (${tenants.length})` : `${b.label} (${billingCount(b.id)})`}
+            </FilterChip>
+          ))}
+          <FilterChip active={showFavoritesOnly} onClick={() => setShowFavoritesOnly(!showFavoritesOnly)}>
+            {`★ Favourites${favorites.size > 0 ? ` (${favorites.size})` : ''}`}
           </FilterChip>
-        </FilterSection>
-
-        {billing && (
-          <FilterSection
-            icon={<CreditCard className="size-3 text-success" />}
-            tint="bg-success/10"
-            title="Billing"
-          >
-            <div className="flex flex-wrap gap-1.5">
-              {BILLING_FILTERS.map((b) => (
-                <FilterChip key={b.id} active={billingFilter === b.id} onClick={() => setBillingFilter(b.id)}>
-                  {b.id === 'all' ? b.label : `${b.label} (${billingCount(b.id)})`}
-                </FilterChip>
-              ))}
-            </div>
-          </FilterSection>
-        )}
-
-        <FilterSection
-          icon={<Boxes className="size-3 text-primary" />}
-          tint="bg-primary/10"
-          title="Type"
-        >
-          <div className="flex flex-wrap gap-1.5">
-            {(['all', 'production', 'test'] as const).map((type) => (
-              <FilterChip key={type} active={typeFilter === type} onClick={() => setTypeFilter(type)}>
-                <span className="capitalize">{type}</span>
-              </FilterChip>
-            ))}
-          </div>
-        </FilterSection>
-
-        <FilterSection
-          icon={<Activity className="size-3 text-success" />}
-          tint="bg-success/10"
-          title="Status"
-        >
-          <div className="flex flex-wrap gap-1.5">
-            {(['all', 'active', 'suspended'] as const).map((status) => (
-              <FilterChip key={status} active={statusFilter === status} onClick={() => setStatusFilter(status)}>
-                <span className="capitalize">{status === 'all' ? 'Any status' : status}</span>
-              </FilterChip>
-            ))}
-          </div>
-        </FilterSection>
-
-        {activeFilterCount > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setShowFavoritesOnly(false);
-              setTypeFilter('all');
-              setStatusFilter('all');
-              if (billing) setBillingFilter('paying');
-            }}
-            className="h-7 px-2 text-xs text-muted-foreground"
-          >
-            <RotateCcw className="mr-1 size-3" />
-            Reset
-          </Button>
-        )}
-      </div>
+        </div>
+      </FilterSection>
 
       {/* Table */}
       {/* On a phone the table scrolls sideways inside its card rather than
@@ -450,17 +376,30 @@ export default function RentalCompaniesPage() {
             <TableRow>
               <TableHead className="w-10"></TableHead>
               <TableHead>Company</TableHead>
-              <TableHead>Owner</TableHead>
               {billing && <TableHead>Billing</TableHead>}
               {billing && <TableHead className="whitespace-nowrap">Rentals 30d</TableHead>}
-              <TableHead>Type</TableHead>
-              <TableHead>Status</TableHead>
+              {billing && <TableHead>Stripe</TableHead>}
               <TableHead>Created</TableHead>
               <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredTenants.map((tenant) => (
+            {filteredTenants.map((tenant) => {
+              const b = billing?.get(tenant.id);
+              const style = b ? BILLING_STYLE[b.label] : null;
+              const plan = b ? money(b.plan_amount_cents) : null;
+              const detail = !b
+                ? ''
+                : b.label === 'paying'
+                  ? [plan && `${plan}/mo`, b.last_paid_at && `last paid ${shortDate(b.last_paid_at)}`].filter(Boolean).join(' · ')
+                  : b.label === 'trial'
+                    ? (b.has_card ? 'card added' : 'no card')
+                    : b.label === 'failed'
+                      ? (b.paid_total_cents > 0 ? `paid ${money(b.paid_total_cents)} before` : 'never paid')
+                      : tenant.status === 'suspended' ? 'suspended by us' : '';
+              const sub = onboardings.get(tenant.id);
+              const credentials = sub ? credentialsForSubmission(sub, tenant) : null;
+              return (
               <TableRow
                 key={tenant.id}
                 onClick={() => router.push(`/admin/rentals/${tenant.id}`)}
@@ -482,131 +421,92 @@ export default function RentalCompaniesPage() {
                     />
                   </button>
                 </TableCell>
-                <TableCell className="font-semibold text-foreground max-md:whitespace-nowrap">{tenant.company_name}</TableCell>
-                <TableCell className="whitespace-nowrap font-medium text-foreground">
-                  {tenant.admin_name || '—'}
+                <TableCell className="max-md:whitespace-nowrap">
+                  <span className="block font-semibold text-foreground">{tenant.company_name}</span>
+                  {tenant.admin_name && <span className="block text-xs text-muted-foreground">{tenant.admin_name}</span>}
                 </TableCell>
-                {billing && (() => {
-                  const b = billing.get(tenant.id);
-                  if (!b) return (<><TableCell className="text-muted-foreground">—</TableCell><TableCell className="text-muted-foreground">—</TableCell></>);
-                  const style = BILLING_STYLE[b.label];
-                  const plan = money(b.plan_amount_cents);
-                  const detail =
-                    b.label === 'paying'
-                      ? [plan && `${plan}/mo`, b.last_paid_at && `last paid ${shortDate(b.last_paid_at)}`].filter(Boolean).join(' · ')
-                      : b.label === 'trial'
-                        ? (b.has_card ? 'card added' : 'no card')
-                        : b.label === 'failed'
-                          ? (b.paid_total_cents > 0 ? `paid ${money(b.paid_total_cents)} before` : 'never paid')
-                          : '';
-                  return (
-                    <>
-                      <TableCell className="whitespace-nowrap">
+                {billing && (
+                  <TableCell className="whitespace-nowrap">
+                    {style ? (
+                      <>
                         <span className={cn('text-[11px] font-semibold uppercase tracking-wide', style.className)}>{style.text}</span>
                         {detail && <span className="block text-xs text-muted-foreground">{detail}</span>}
-                      </TableCell>
-                      <TableCell className={cn('tabular-nums', b.rentals_30d > 0 ? 'font-medium text-foreground' : 'text-muted-foreground')}>
-                        {b.rentals_30d}
-                      </TableCell>
-                    </>
-                  );
-                })()}
-                <TableCell onClick={(e) => e.stopPropagation()}>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button type="button" className="group/pill inline-flex items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
-                        {tenant.tenant_type ? (
-                          // Coloured text, no ground: production in the brand
-                          // indigo, test in amber, so the two read apart at a glance.
-                          <span
-                            className={cn(
-                              'inline-flex cursor-pointer items-center gap-0.5 text-[11px] font-semibold uppercase tracking-wide',
-                              tenant.tenant_type === 'production'
-                                ? 'text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]'
-                                : 'text-amber-600 dark:text-amber-400',
-                            )}
-                          >
-                            {tenant.tenant_type}
-                            <ChevronDown className="hidden h-2.5 w-2.5 group-hover/pill:inline" />
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="w-40">
-                      {(['production', 'test'] as const).map((type) => (
-                        <DropdownMenuItem
-                          key={type}
-                          onClick={() => void changeType(tenant, type)}
-                          className="cursor-pointer capitalize"
-                        >
-                          <span className="flex-1">{type}</span>
-                          {tenant.tenant_type === type && <Check className="h-4 w-4 text-primary" />}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>
-                  {/* The pill is the switch: pick a status from it. */}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button type="button" className="group/pill inline-flex items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
-                        <Badge variant={tenant.status === 'active' ? 'success' : 'destructive'} className="cursor-pointer gap-1 whitespace-nowrap capitalize">
-                          {tenant.status}
-                          <ChevronDown className="ml-0.5 hidden h-3 w-3 group-hover/pill:inline" />
-                        </Badge>
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="w-40">
-                      {(['active', 'suspended'] as const).map((status) => (
-                        <DropdownMenuItem
-                          key={status}
-                          onClick={() => void changeStatus(tenant, status)}
-                          className="cursor-pointer capitalize"
-                        >
-                          <span className="flex-1">{status}</span>
-                          {tenant.status === status && <Check className="h-4 w-4 text-primary" />}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
+                      </>
+                    ) : <span className="text-muted-foreground">—</span>}
+                  </TableCell>
+                )}
+                {billing && (
+                  <TableCell className={cn('tabular-nums', b && b.rentals_30d > 0 ? 'font-medium text-foreground' : 'text-muted-foreground')}>
+                    {b ? b.rentals_30d : '—'}
+                  </TableCell>
+                )}
+                {billing && (
+                  <TableCell className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    {b?.stripe_subscription_id ? (
+                      // Opens the same subscription in Stripe. Two Stripe
+                      // accounts (UAE, UK): be signed in to the one shown.
+                      <a
+                        href={`https://dashboard.stripe.com/${b.stripe_mode === 'test' ? 'test/' : ''}subscriptions/${b.stripe_subscription_id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={b.stripe_subscription_id}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline dark:text-[hsl(var(--v2-link,var(--primary)))]"
+                      >
+                        {(b.stripe_account ?? '').toUpperCase()}{b.stripe_mode === 'test' ? ' test' : ''} · …{b.stripe_subscription_id.slice(-6)}
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ) : <span className="text-xs text-muted-foreground">none</span>}
+                  </TableCell>
+                )}
                 <TableCell className="font-medium tabular-nums text-foreground max-md:whitespace-nowrap">
                   {new Date(tenant.created_at).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' })}
                 </TableCell>
-                <TableCell className="w-20 whitespace-nowrap pl-0 text-right" onClick={(e) => e.stopPropagation()}>
-                  {/* The onboarding hand-over (login, password, links), for
-                      companies that came through Onboarding. */}
-                  {(() => {
-                    const sub = onboardings.get(tenant.id);
-                    const target = sub ? credentialsForSubmission(sub, tenant) : null;
-                    return target ? (
+                <TableCell className="w-12 whitespace-nowrap pl-0 text-right" onClick={(e) => e.stopPropagation()}>
+                  {/* Everything else about a row lives in one menu. */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
                       <button
                         type="button"
-                        onClick={() => setCredentialsTarget(target)}
-                        aria-label={`Credentials for ${tenant.company_name}`}
-                        title="Login details"
-                        className="-my-1.5 inline-flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-3 focus-visible:ring-primary/30 dark:hover:text-[hsl(var(--v2-link,var(--primary)))]"
+                        aria-label={`More for ${tenant.company_name}`}
+                        className="-my-1.5 inline-flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30"
                       >
-                        <ContactRound className="h-4 w-4" />
+                        <MoreHorizontal className="h-4 w-4" />
                       </button>
-                    ) : null;
-                  })()}
-                  {/* Status and type are changed from their own pills. */}
-                  <button
-                    type="button"
-                    onClick={() => setDeleting({ id: tenant.id, company_name: tenant.company_name })}
-                    aria-label={`Delete ${tenant.company_name}`}
-                    title="Delete company"
-                    className="-my-1.5 inline-flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-3 focus-visible:ring-destructive/30"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-48">
+                      {credentials && (
+                        <DropdownMenuItem onClick={() => setCredentialsTarget(credentials)} className="cursor-pointer">
+                          <ContactRound className="h-4 w-4" />
+                          Login details
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem
+                        onClick={() => void changeType(tenant, tenant.tenant_type === 'test' ? 'production' : 'test')}
+                        className="cursor-pointer"
+                      >
+                        <Check className={cn('h-4 w-4', tenant.tenant_type === 'test' ? 'text-amber-600' : 'opacity-0')} />
+                        {tenant.tenant_type === 'test' ? 'Marked as test (undo)' : 'Mark as test'}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => void changeStatus(tenant, tenant.status === 'suspended' ? 'active' : 'suspended')}
+                        className="cursor-pointer"
+                      >
+                        <Check className={cn('h-4 w-4', tenant.status === 'suspended' ? 'text-destructive' : 'opacity-0')} />
+                        {tenant.status === 'suspended' ? 'Suspended (activate)' : 'Suspend'}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => setDeleting({ id: tenant.id, company_name: tenant.company_name })}
+                        className="cursor-pointer text-destructive focus:text-destructive"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        Delete company
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </TableCell>
               </TableRow>
-            ))}
+              );
+            })}
           </TableBody>
         </Table>
 
@@ -631,8 +531,6 @@ export default function RentalCompaniesPage() {
               onClear={() => {
                 setSearchQuery('');
                 setShowFavoritesOnly(false);
-                setTypeFilter('all');
-                setStatusFilter('all');
                 setBillingFilter('all');
               }}
             />
