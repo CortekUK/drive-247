@@ -216,7 +216,7 @@ export function PhoneHeadingRow({ children }: { children: ReactNode }) {
   const close = useContext(PhoneCloseContext);
   if (!close) return <>{children}</>;
   return (
-    <div className="relative w-full max-sm:px-10">
+    <div className="relative w-full max-sm:px-9">
       {children}
       <button
         type="button"
@@ -251,7 +251,7 @@ export function ScreenHead({
     <div className="flex flex-col items-center gap-4 text-center">
       {audience ? <AudienceLabel className={cn(SIGNUP_RISE, "-mb-1")} /> : null}
       <PhoneHeadingRow>
-        <h2 id={titleId} className={cn(SIGNUP_TITLE, SIGNUP_RISE, "mx-auto max-w-[22ch] max-sm:text-[25px] max-sm:leading-tight")}>
+        <h2 id={titleId} className={cn(SIGNUP_TITLE, SIGNUP_RISE, "mx-auto max-w-[22ch] max-sm:text-[23px] max-sm:leading-tight")}>
           {title}
         </h2>
       </PhoneHeadingRow>
