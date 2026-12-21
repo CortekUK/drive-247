@@ -274,6 +274,8 @@ export function LeadsPage({ view = 'leads' }: { view?: LeadsView }) {
                                 <Pill className={SENT}><MessageSquare className="mr-1 inline h-3 w-3" />Text</Pill>
                               )}
                             </div>
+                          ) : r.added_by ? (
+                            <span className="text-xs text-muted-foreground">Not for leads added by hand</span>
                           ) : due && due > Date.now() ? (
                             <span className="text-xs text-muted-foreground">Goes {inLabel(r.dropoff_due_at!)}</span>
                           ) : r.email || r.phone ? (
