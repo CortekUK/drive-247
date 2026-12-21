@@ -214,6 +214,31 @@ export function OnboardingScreen() {
       window.scrollTo(0, y);
     };
   }, [open]);
+  // With the keyboard up, the signup fits the part of the screen still
+  // visible, so there is no empty stretch to scroll into under the form.
+  useEffect(() => {
+    if (!open) return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    let frame: HTMLElement | null = null;
+    const fit = () => {
+      frame = frame ?? closeRef.current?.parentElement ?? null;
+      if (!frame) return;
+      const keyboard = window.innerHeight - vv.height > 120;
+      frame.style.height = keyboard ? `${vv.height}px` : "";
+      frame.style.top = keyboard ? `${vv.offsetTop}px` : "";
+      frame.style.bottom = keyboard ? "auto" : "";
+    };
+    const raf = requestAnimationFrame(fit);
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    return () => {
+      cancelAnimationFrame(raf);
+      vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
+      if (frame) { frame.style.height = ""; frame.style.top = ""; frame.style.bottom = ""; }
+    };
+  }, [open]);
 
   // A fresh start is always page one: closing, or a sign-in panel arriving or
   // leaving ("Use a different email" lands back on the first page).
