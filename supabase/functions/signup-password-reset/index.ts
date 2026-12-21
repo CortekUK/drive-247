@@ -47,6 +47,7 @@ import {
   signupError,
 } from "../_shared/signup-state.ts";
 import { sendResendEmail } from "../_shared/resend-service.ts";
+import { portalUrlForReturn } from "../_shared/drive247-sites.ts";
 import { PENDING_EMAIL, PENDING_PASSWORD } from "../_shared/signup-account-rules.ts";
 
 const LOG = "[signup-password-reset]";
@@ -181,7 +182,7 @@ async function findAuthUser(_admin: any, email: string): Promise<any | null> {
 
 type Eligibility =
   | { kind: "eligible"; user: any }
-  | { kind: "refer_portal"; user: any; portalUrl: string | null; ownSignup: boolean }
+  | { kind: "refer_portal"; user: any; portalUrl: string | null; slug: string | null; ownSignup: boolean }
   /**
    * `reason` never reaches the caller — the HTTP response is identical for all
    * of these. It only decides which email (if any) is dispatched:
@@ -251,7 +252,7 @@ async function classify(admin: any, user: any): Promise<Eligibility> {
       portalUrl = `https://${meta.slug}.portal.drive-247.com/login`;
     }
     // ownSignup: the company this signup created (not staff of someone else's).
-    return { kind: "refer_portal", user, portalUrl, ownSignup: Boolean(meta.tenantId) };
+    return { kind: "refer_portal", user, portalUrl, slug: meta.slug ?? null, ownSignup: Boolean(meta.tenantId) };
   }
 
   return { kind: "eligible", user };
@@ -504,9 +505,16 @@ Deno.serve(async (req) => {
           // own company's owner gets a one-time sign-in button (to this inbox
           // only, like any emailed sign-in link) instead of a plain address.
           let signInLink: string | null = null;
-          if (verdict.ownSignup && verdict.portalUrl) {
+          // The portal of the site this request came from (ray2, staging, live),
+          // not the address saved at signup: all the test sites share one
+          // database, and an address the sign-in service will not redirect to
+          // sends the button to the bare staging site, where it does nothing.
+          const portalNow = verdict.slug
+            ? portalUrlForReturn(req.headers.get("origin"), verdict.slug, verdict.portalUrl, (s) => `https://${s}.portal.drive-247.com`)
+            : verdict.portalUrl;
+          if (verdict.ownSignup && portalNow) {
             try {
-              const base = verdict.portalUrl.replace(/\/login\/?$/, "").replace(/\/+$/, "");
+              const base = portalNow.replace(/\/login\/?$/, "").replace(/\/+$/, "");
               const { data: link, error: linkErr } = await admin.auth.admin.generateLink({
                 type: "magiclink",
                 email,
@@ -521,7 +529,7 @@ Deno.serve(async (req) => {
           if (signInLink) {
             dispatchEmail(email, "Open your Drive247 dashboard", dashboardEmailHtml(signInLink));
           } else {
-            dispatchEmail(email, "About your Drive247 account", referEmailHtml(verdict.portalUrl));
+            dispatchEmail(email, "About your Drive247 account", referEmailHtml(portalNow));
           }
         }
       } else if (user && verdict.reason === "ineligible") {
