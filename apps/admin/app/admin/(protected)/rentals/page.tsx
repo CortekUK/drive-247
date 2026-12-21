@@ -27,6 +27,7 @@ import { EmptyState, NoMatchState } from '@/components/admin/empty-state';
 import { CompaniesEmptyArt } from '@/components/admin/illustrations/scenes/admin-scenes';
 import { Plus, Star, Check, ContactRound, CreditCard, MoreHorizontal, Trash2 } from 'lucide-react';
 import { SubscriptionsView } from '@/components/admin/subscriptions-view';
+import { CompanyFocusView } from '@/components/admin/company-focus-view';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,7 +91,7 @@ const shortDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : null;
 
 /** Which extra column set the listing is focused on. Mutually exclusive. */
-type ViewMode = 'default' | 'subscriptions';
+type ViewMode = 'default' | 'subscriptions' | 'trial' | 'no_card';
 
 /**
  * The views, as the sidebar lists them (Ghulam, 10 Dec 2026): opening Rental
@@ -104,10 +105,14 @@ type ViewMode = 'default' | 'subscriptions';
  *
  * Subscriptions came back on 21 Dec 2026 (Ghulam) as its own screen, laid out
  * like Stripe's Subscriptions page: components/admin/subscriptions-view.tsx.
+ * Trial and No card were added the same day (Haris): short lists for chasing
+ * sign-ups, components/admin/company-focus-view.tsx.
  */
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'default', label: 'All companies' },
   { id: 'subscriptions', label: 'Subscriptions' },
+  { id: 'trial', label: 'Trial' },
+  { id: 'no_card', label: 'No card' },
 ];
 const VIEW_PARAM = 'view';
 const isViewMode = (v: string | null): v is ViewMode => VIEWS.some((x) => x.id === v);
@@ -286,6 +291,10 @@ export default function RentalCompaniesPage() {
         </Card>
       </div>
     );
+  }
+
+  if (viewMode === 'trial' || viewMode === 'no_card') {
+    return <CompanyFocusView key={viewMode} mode={viewMode} tenants={tenants} billing={billing} />;
   }
 
   /* Status and type, changed from the row. Shared with the company page
