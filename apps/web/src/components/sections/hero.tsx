@@ -75,10 +75,21 @@ export function Hero({ trialDays = 0 }: { trialDays?: number }) {
         <p className="hg-sub text-base leading-relaxed text-white/85 sm:text-lg">
           {/* Spans so phones can stack it as a pyramid, each line shorter (hero.css .hg-line). */}
           <span className="hg-line">For <b className="hg-who">independent car rental operators</b>.</span>{" "}
-          <span className="hg-line">Bookings, payments, agreements,</span>{" "}
-          <span className="hg-line">your website and Trax,</span>{" "}
+          <span className="hg-line">Take bookings and payments,</span>{" "}
+          <span className="hg-line">sign agreements and run</span>{" "}
+          <span className="hg-line">your own booking website,</span>{" "}
           <span className="hg-line">all in one place.</span>
         </p>
+
+        {/* The trial again, under the headline, so nobody has to find it in the corner (Neema, 20 Dec). */}
+        <div className="hg-cta">
+          <Button asChild size="lg" className="hg-primary hg-cta-btn">
+            <StartTrialLink>Start your free trial</StartTrialLink>
+          </Button>
+          <p className="hg-cta-note">
+            {trialDays > 0 ? `${trialDays} days free · ` : ""}No credit card required
+          </p>
+        </div>
 
         <ul className="hg-proof" aria-label="What you get">
           {proof.map((point) => (
