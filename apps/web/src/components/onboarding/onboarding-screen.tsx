@@ -574,7 +574,7 @@ export function OnboardingScreen() {
           <div className="relative flex min-h-full w-full flex-col px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(min-height:701px)_and_(max-height:880px)]:pt-10 [@media(max-height:700px)]:pt-6">
             {/* Centred (Ghulam, 2026-11-23): each screen sits in the middle of
                 the window, both ways. */}
-            <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 [@media(max-height:880px)]:pb-3">
+            <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 max-sm:justify-start [@media(max-height:880px)]:pb-3">
               <FooterSlotProvider value={footerSlot}>
                 {exitOffer ? (
                   <div key="offer">

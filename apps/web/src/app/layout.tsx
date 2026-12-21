@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Manrope } from "next/font/google";
 import { JsonLd } from "@/components/shared/json-ld";
 import { ThemeProvider } from "@/components/shared/theme-provider";
@@ -39,6 +39,14 @@ const signupDisplay = Manrope({
   display: "swap",
   preload: false,
 });
+
+// Ghulam, 21 Dec: on a phone the keyboard opens OVER the page (as on Stripe)
+// instead of shrinking it, so the signup form does not jump up under it.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  interactiveWidget: "overlays-content",
+};
 
 export const metadata: Metadata = {
   title: SITE_META.title,
