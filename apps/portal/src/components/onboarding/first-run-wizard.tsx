@@ -121,7 +121,8 @@ const PROMPT_CLASS =
 const HELP_CLASS =
   'max-w-[52ch] text-[15px] leading-relaxed text-muted-foreground';
 const OPTION_LABEL_CLASS = 'font-heading text-[17px] leading-snug sm:text-lg';
-const OPTION_ROW_CLASS = 'flex items-center gap-3.5 py-2 pl-1 pr-4 text-left';
+const OPTION_ROW_CLASS =
+  'flex w-full max-w-[30rem] items-center gap-3.5 rounded-xl border bg-white px-4 py-3 text-left dark:bg-white/[0.04]';
 
 export function FirstRunWizard({ suppressed = false }: { suppressed?: boolean }) {
   const { shouldShow, save, isLoading: wizardLoading } = useFirstRunWizard();
@@ -362,9 +363,9 @@ export function FirstRunWizard({ suppressed = false }: { suppressed?: boolean })
          replaced the portal. A heavy blur behind a near-opaque scrim keeps the
          operator's sense of place — they can tell their portal is still there —
          while nothing behind resolves sharply enough to compete for attention. */
-      className="fixed inset-0 z-[70] overflow-y-auto bg-background/85 outline-none supports-[backdrop-filter]:bg-background/75 supports-[backdrop-filter]:backdrop-blur-2xl supports-[backdrop-filter]:backdrop-saturate-150"
+      // Plain off-white, like the signup form screens (Neema, 20 Dec, item 10).
+      className="fixed inset-0 z-[70] overflow-y-auto bg-[#FAFAFC] outline-none dark:bg-background"
     >
-      <LiquidWash step={step} reduced={reduced} />
 
       <div className="relative mx-auto flex min-h-full w-full max-w-[76rem] flex-col px-6 pb-10 pt-14 sm:px-10 sm:pt-20 lg:px-16">
         {/* One grid cell, two occupants: the question that is leaving and the
@@ -505,9 +506,9 @@ export function FirstRunWizard({ suppressed = false }: { suppressed?: boolean })
                 // button sitting next to "Skip for now" rather than as the way
                 // on. `bg-primary` also means it follows the tenant's own
                 // accent instead of hardcoding indigo.
-                'h-11 rounded-full bg-primary px-7 text-sm font-medium text-primary-foreground outline-none transition-all',
+                'h-12 rounded-full bg-primary px-8 text-[15px] font-semibold text-primary-foreground outline-none transition-all',
                 'hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/30 active:translate-y-px',
-                'disabled:pointer-events-none disabled:bg-primary/25 disabled:text-primary-foreground/70',
+                'disabled:pointer-events-none disabled:bg-primary/40 disabled:text-primary-foreground/90',
               )}
             >
               {isLast ? 'Go to my dashboard' : 'Continue'}
@@ -750,17 +751,12 @@ function QuestionField({
           aria-describedby={helpId}
           onChange={(e) => onSelect(e.target.value)}
           className={cn(
-            'peer w-full border-0 bg-transparent px-0 pb-3 font-heading text-2xl font-normal tracking-tight sm:text-3xl',
-            'text-foreground caret-primary outline-none placeholder:text-foreground/25',
+            'peer w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 font-heading text-xl font-normal tracking-tight sm:text-2xl dark:border-white/20 dark:bg-white/[0.04]',
+            'text-foreground caret-primary outline-none placeholder:text-foreground/35 focus:border-primary focus:ring-[3px] focus:ring-primary/15',
           )}
         />
         {/* The rule IS the field, and its accent half IS the focus indicator —
             there is no box to outline. */}
-        <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-foreground/15" />
-        <span
-          aria-hidden
-          className="absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-primary transition-transform duration-500 ease-out peer-focus:scale-x-100 motion-reduce:transition-none"
-        />
       </motion.div>
     );
   }
@@ -822,15 +818,15 @@ function QuestionField({
             onClick={() => (multi ? onToggle(option.value) : onSelect(option.value))}
             className={cn(
               OPTION_ROW_CLASS,
-              'group/opt -ml-1 rounded-full outline-none transition-colors',
+              'group/opt outline-none transition-colors',
               'focus-visible:ring-3 focus-visible:ring-ring/30',
               // Chosen rows carry a light wash of the accent rather than a
               // neutral outline. The tint has to stay light: the label sits on
               // top of it, and this is the one place on the screen where colour
               // means "this is your answer" rather than decoration.
               isOn
-                ? 'bg-primary/[0.08] ring-1 ring-primary/25'
-                : 'hover:bg-foreground/[0.03]',
+                ? 'border-primary bg-primary/[0.06]'
+                : 'border-zinc-300 hover:border-zinc-400 dark:border-white/20',
             )}
           >
             <span
@@ -839,16 +835,16 @@ function QuestionField({
             >
               <span
                 className={cn(
-                  'size-[10px] ring-1 transition-colors',
+                  'size-4 ring-[1.5px] ring-inset transition-colors',
                   multi ? 'rounded-[3px]' : 'rounded-full',
                   isOn
                     ? 'ring-transparent'
-                    : 'ring-foreground/30 group-hover/opt:ring-foreground/55',
+                    : 'ring-zinc-400 group-hover/opt:ring-zinc-500',
                 )}
               />
               {isOn ? (
                 multi ? (
-                  <span className="absolute flex size-[15px] items-center justify-center rounded-[5px] bg-primary text-primary-foreground">
+                  <span className="absolute flex size-4 items-center justify-center rounded-[3px] bg-primary text-primary-foreground">
                     <Check className="size-2.5" strokeWidth={3} />
                   </span>
                 ) : (
@@ -867,7 +863,7 @@ function QuestionField({
                 'transition-colors',
                 isOn
                   ? 'font-medium text-foreground'
-                  : 'text-foreground/60 group-hover/opt:text-foreground/90',
+                  : 'text-foreground/85 group-hover/opt:text-foreground',
               )}
             >
               {option.label}
