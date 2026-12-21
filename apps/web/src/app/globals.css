@@ -229,3 +229,8 @@ html:has([data-signup-overlay]) body {
   width: 100%;
   overflow: hidden;
 }
+
+/* Phone keyboard up: the signup form sits at the top, right above the keyboard. */
+@media (max-width: 639px) {
+  [data-signup-overlay][data-keyboard] [data-signup-frame] { justify-content: flex-start; }
+}

@@ -174,43 +174,33 @@ export function OnboardingScreen() {
   // The page behind is locked by CSS while the signup is open (globals.css);
   // remember where it was so closing the signup puts it back there.
   // Read before the lock lands: once the page is pinned, scrollY reads 0.
-  // Phone keyboard up: the signup is only as tall as the part of the screen
-  // above it, so there is no empty stretch behind the keyboard to scroll into.
-  // It goes back to full height the moment no field has focus, not when the
-  // keyboard has finished closing, so nothing drops in late.
+  // Phone keyboard up: the form moves to the top instead of the middle, so it
+  // sits right above the keyboard. Nothing is resized; it only marks the
+  // overlay with data-keyboard and the CSS does the rest.
   useEffect(() => {
     if (!open) return;
     const vv = window.visualViewport;
     if (!vv) return;
-    const frame = () => document.querySelector<HTMLElement>("[data-signup-overlay]");
+    const overlay = () => document.querySelector<HTMLElement>("[data-signup-overlay]");
     const typing = () => {
       const el = document.activeElement as HTMLElement | null;
       return !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
     };
-    // The full screen height, remembered: iPhone Safari does not always change
-    // innerHeight when the keyboard opens, so it cannot be the yardstick.
     let full = Math.max(window.innerHeight, document.documentElement.clientHeight, vv.height);
-    const fit = () => {
-      const el = frame();
+    const mark = () => {
+      const el = overlay();
       if (!el) return;
       if (!typing()) full = Math.max(full, vv.height);
-      const keyboardUp = typing() && full - vv.height > 150;
-      el.style.height = keyboardUp ? Math.round(vv.height) + "px" : "";
-      el.style.top = keyboardUp ? Math.round(vv.offsetTop) + "px" : "";
-      el.style.bottom = keyboardUp ? "auto" : "";
+      if (typing() && full - vv.height > 150) el.setAttribute("data-keyboard", "");
+      else el.removeAttribute("data-keyboard");
     };
-    const left = () => window.setTimeout(() => { if (!typing()) fit(); }, 0);
-    vv.addEventListener("resize", fit);
-    vv.addEventListener("scroll", fit);
-    document.addEventListener("focusin", fit);
+    const left = () => window.setTimeout(mark, 0);
+    vv.addEventListener("resize", mark);
     document.addEventListener("focusout", left);
     return () => {
-      vv.removeEventListener("resize", fit);
-      vv.removeEventListener("scroll", fit);
-      document.removeEventListener("focusin", fit);
+      vv.removeEventListener("resize", mark);
       document.removeEventListener("focusout", left);
-      const el = frame();
-      if (el) { el.style.height = ""; el.style.top = ""; el.style.bottom = ""; }
+      overlay()?.removeAttribute("data-keyboard");
     };
   }, [open]);
   const pageScrollRef = useRef(0);
@@ -648,7 +638,7 @@ export function OnboardingScreen() {
           {/* ── the screen ────────────────────────────────────────────────── */}
           {/* The questions' frame: the same width, gutters and top air, the
               content ranged left, and the footer row at the bottom. */}
-          <div className="relative flex min-h-full w-full flex-col max-sm:justify-center max-sm:pt-6 px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(min-height:701px)_and_(max-height:880px)]:pt-10 [@media(max-height:700px)]:pt-6">
+          <div data-signup-frame="" className="relative flex min-h-full w-full flex-col max-sm:justify-center max-sm:pt-6 px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(min-height:701px)_and_(max-height:880px)]:pt-10 [@media(max-height:700px)]:pt-6">
             {/* Centred (Ghulam, 2026-11-23): each screen sits in the middle of
                 the window, both ways. */}
             <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 max-sm:flex-none max-sm:pb-0 [@media(max-height:880px)]:pb-3">
