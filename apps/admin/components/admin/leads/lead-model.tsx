@@ -81,8 +81,8 @@ export const PLACEHOLDERS: Array<{ key: string; hint: string }> = [
  */
 export function posthogRecordingUrl(r: Pick<LeadRow, 'posthog_session_ids' | 'posthog_distinct_id'>): string | null {
   const sessions = r.posthog_session_ids ?? [];
-  if (sessions.length) return `https://us.posthog.com/replay/${encodeURIComponent(sessions[sessions.length - 1])}`;
-  if (r.posthog_distinct_id) return `https://us.posthog.com/person/${encodeURIComponent(r.posthog_distinct_id)}#activeTab=sessionRecordings`;
+  if (sessions.length) return `https://us.posthog.com/project/734795/replay/${encodeURIComponent(sessions[sessions.length - 1])}`;
+  if (r.posthog_distinct_id) return `https://us.posthog.com/project/734795/person/${encodeURIComponent(r.posthog_distinct_id)}#activeTab=sessionRecordings`;
   return null;
 }
 
