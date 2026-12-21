@@ -66,8 +66,8 @@ import {
 } from "@/lib/signup-device";
 import {
   attributionFromDraft,
-  EMPTY_ATTRIBUTION,
   validateAttribution,
+  EMPTY_ATTRIBUTION,
   type AttributionDraft,
   type AttributionField,
 } from "@/lib/signup-attribution";
@@ -706,7 +706,6 @@ export function AccountStep({
     // rule is left out of the check.
     const all: FieldErrors<AccountField> = {
       ...withoutPassword(validateAccount({ fullName, email, password: "", ...tenantValue })),
-      ...validateAttribution(attribution),
       ...(page === BUSINESS_PAGE ? (tenantErrors(repairedSlug) ?? {}) : {}),
     };
     const pageErrors: FieldErrors<AccountField> = {};
@@ -748,7 +747,6 @@ export function AccountStep({
     // hold an error the visitor never saw (an answer changed by Back).
     const nextErrors: FieldErrors<AccountField> = {
       ...withoutPassword(validateAccount({ fullName, email, password: "", ...tenantValue })),
-      ...validateAttribution(attribution),
       ...(tenantErrors(repairedSlug) ?? {}),
     };
     setErrors(nextErrors);
@@ -1484,7 +1482,8 @@ export function AccountStep({
               ) : null}
             </div>
 
-            {attributionFields(false)}
+            {/* "How did you hear about us?" and the phone are no longer asked here:
+                where someone came from is read from the ad link (Neema, 20 Dec, item 2). */}
           </div>
 
           {/*
