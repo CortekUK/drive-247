@@ -210,9 +210,16 @@ export function OnboardingScreen() {
     const prev = { position: b.position, top: b.top, left: b.left, right: b.right, width: b.width, overflow: b.overflow, htmlOverflow: html.overflow };
     b.position = "fixed"; b.top = `-${y}px`; b.left = "0"; b.right = "0"; b.width = "100%"; b.overflow = "hidden"; html.overflow = "hidden";
     const prevBg = html.backgroundColor; html.backgroundColor = "#FAFAFC";
+    // A solid sheet over the page, under the signup, reaching past the screen
+    // edges, so nothing of the page shows through Safari's see-through bar.
+    const sheet = document.createElement("div");
+    sheet.setAttribute("aria-hidden", "true");
+    sheet.style.cssText = "position:fixed;left:0;right:0;top:-100vh;bottom:-100vh;z-index:199;background:#FAFAFC;pointer-events:none";
+    document.body.appendChild(sheet);
     return () => {
       b.position = prev.position; b.top = prev.top; b.left = prev.left; b.right = prev.right; b.width = prev.width; b.overflow = prev.overflow; html.overflow = prev.htmlOverflow;
       html.backgroundColor = prevBg;
+      sheet.remove();
       window.scrollTo(0, y);
     };
   }, [open]);
