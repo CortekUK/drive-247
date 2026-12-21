@@ -456,6 +456,8 @@ export interface TenantFormValues {
   brandColor?: string;
   /** The picked booking site theme. Optional for the same reason. */
   siteTheme?: SiteTheme;
+  /** The owner's name, asked when Apple or Google sent none (Neema, 20 Dec, item 9). */
+  ownerName?: string;
 }
 
 /**

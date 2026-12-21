@@ -55,6 +55,8 @@ export interface PaymentIntentRequest {
 }
 export interface ProvisionRequest {
   companyName: string;
+  /** The owner's name typed on the business page, when the provider sent none. */
+  fullName?: string;
   /**
    * The address the operator chose on the account step, and the reason this is
    * sent again.

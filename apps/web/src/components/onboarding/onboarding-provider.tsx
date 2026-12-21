@@ -674,6 +674,7 @@ function buildProvisionRequest(v: TenantFormValues): ProvisionRequest {
     ...(v.brandColor ? { brandColor: v.brandColor } : {}),
     ...(v.siteTheme ? { siteTheme: v.siteTheme } : {}),
     tracking: readMetaSignals(),
+    ...(v.ownerName ? { fullName: v.ownerName } : {}),
     // feat-021: "Skip for now". The server honours it only while the switch is on.
     ...(isCardSkipRequested() ? { skipCard: true } : {}),
   };
@@ -3440,6 +3441,16 @@ export function OnboardingProvider({
       markPaidInFlightRef.current = false;
     }
   }, [continueToProvisioning]);
+
+  // No payment page at signup (Neema, 20 Dec, item 6): as soon as the trial is
+  // set up, go straight on to building the workspace with no card.
+  const autoSkippedRef = useRef(false);
+  useEffect(() => {
+    if (state.step !== "payment" || isMockSignup()) return;
+    if (!state.payment.clientSecret || state.payment.paid || autoSkippedRef.current) return;
+    autoSkippedRef.current = true;
+    void skipCard();
+  }, [state.step, state.payment.clientSecret, state.payment.paid, skipCard]);
 
   const updateBusiness = useCallback((patch: Partial<BusinessDraft>) => {
     dispatch({ type: "business", patch });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isMockSignup } from "./mock-signup";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { ChevronLeft, Info, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
 
@@ -654,7 +655,12 @@ export function OnboardingScreen() {
                         />
                       ) : null}
 
-                      {dialogStep === "payment" ? (
+                      {dialogStep === "payment" && !isMockSignup() ? (
+                        <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-center" role="status">
+                          <div className="size-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent motion-reduce:animate-none" />
+                          <p className="text-[15px] text-muted-foreground">Starting your free trial…</p>
+                        </div>
+                      ) : dialogStep === "payment" ? (
                         <PaymentStep
                           plan={plan}
                           clientSecret={state.payment.clientSecret}

@@ -668,6 +668,9 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Apple often sends no name; the business page then asks (Neema, 20 Dec, item 9).
+    const typedName = clean(body.fullName, MAX.companyName);
+    if (typedName.length >= 2) meta = { ...meta, fullName: typedName };
     const companyName = clean(body.companyName, MAX.companyName);
     if (companyName.length < 2) {
       return await fail("VALIDATION_FAILED", "Please enter your business name", 400, {
@@ -899,7 +902,8 @@ Deno.serve(async (req) => {
     if (!isSecured(subscription) && (body.skipCard === true || meta.cardSkipped === true)) {
       cardSkipped = maySkipCard({
         skipRequested: true,
-        switchOn: await readCardSkipSwitch(supabase),
+        // Signup has no payment page any more (Neema, 20 Dec, item 6): always allowed.
+        switchOn: true,
         subscriptionStatus: subscription.status,
       });
       if (cardSkipped) console.log(`${LOG} ${authUserId} skipped the card (trial ${subscription.id})`);
