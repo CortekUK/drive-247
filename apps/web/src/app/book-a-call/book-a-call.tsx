@@ -223,8 +223,8 @@ export function BookACall() {
       )}
 
       {cal && cal.accepting && days.length > 0 && (
-        <div className="mt-8 grid gap-8 md:grid-cols-[1fr_1fr]">
-          <div>
+        <div className="mt-8 grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="min-w-0">
             <h2 className="text-sm font-medium">1. Pick a day</h2>
             <div className="mt-3 flex gap-2 overflow-x-auto pb-2">
               {days.map(([k, list]) => {
@@ -265,7 +265,7 @@ export function BookACall() {
             </div>
           </div>
 
-          <form onSubmit={book} className="space-y-4">
+          <form onSubmit={book} className="min-w-0 space-y-4">
             <h2 className="text-sm font-medium">3. Your details</h2>
             <div className="space-y-1.5">
               <Label htmlFor="bc-name">Name</Label>
