@@ -68,10 +68,11 @@ export default function ResetPasswordPage() {
 
       toast({
         title: "Password updated",
-        description: "You can now sign in with your new password.",
+        description: "Use your new password next time you sign in.",
       });
-      await supabase.auth.signOut({ scope: "local" });
-      router.replace("/login");
+      // Hamza, 22 Dec: straight on to the dashboard, still signed in, rather
+      // than back to the login to type the password just chosen.
+      router.replace("/");
     } catch (err: any) {
       setError(err?.message || "Could not update your password. Please request a new link.");
     } finally {

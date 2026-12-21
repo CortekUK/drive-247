@@ -161,9 +161,9 @@ export function PasswordResetPanel({
   // typed here when Sign in had none.
   const [email, setEmail] = React.useState(initialEmail);
   const [emailError, setEmailError] = React.useState<string | null>(null);
-  // Neema, 7 Dec: a finished account is emailed a button to its dashboard, not a
-  // code. So after sending, the screen says so, and the code fields only open
-  // for someone who got a code (an unfinished signup).
+  // A finished account is emailed a reset link (Hamza, 22 Dec), not a code. So
+  // after sending, the screen says so, and the code fields only open for
+  // someone who got a code (an unfinished signup).
   const [codeOpen, setCodeOpen] = React.useState(welcome);
 
   const [code, setCode] = React.useState("");
@@ -303,7 +303,7 @@ export function PasswordResetPanel({
           setStatus(
             welcome
               ? "Enter the 6-digit code we emailed, then choose your new password."
-              : "Check your email. If this address has an account, we have emailed it a button that opens your dashboard.",
+              : "Check your email. If this address has an account, we have emailed it a link to reset your password.",
           );
         }
       } catch (e) {
@@ -427,7 +427,7 @@ export function PasswordResetPanel({
           <p className={cn(SIGNUP_LEAD, "mx-auto mt-4 text-center")}>
             {welcome
               ? "Enter your email and we'll send you a 6-digit code so you can pick up where you left off. It expires in 15 minutes."
-              : "Enter your email. We'll send you a button that opens your dashboard."}
+              : "Enter your email and we'll send you a link to reset your password."}
           </p>
 
           <form
@@ -523,7 +523,7 @@ export function PasswordResetPanel({
           <p className={cn(SIGNUP_LEAD, "mx-auto mt-4 text-center")}>
             If{" "}
             <span className="font-medium break-all text-foreground max-sm:[word-break:normal] max-sm:[overflow-wrap:break-word]">{email}</span>{" "}
-            has an account, we&apos;ve emailed it a button that opens your dashboard. Press it to sign in.
+            has an account, we&apos;ve emailed it a link to reset your password. Open it, choose a new password, and your dashboard opens.
           </p>
           <p className="mx-auto mt-3 max-w-[28rem] text-center text-sm text-muted-foreground">
             Got a 6-digit code instead? Your signup isn&apos;t finished yet: tap &quot;I have a 6-digit code&quot;.

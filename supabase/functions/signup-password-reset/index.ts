@@ -275,17 +275,22 @@ function codeEmailHtml(code: string): string {
 </div>`;
 }
 
-/** A finished signup's way back in: one button, signed in, on the dashboard. */
+/**
+ * A finished signup's password reset (Hamza, 22 Dec): one button that opens the
+ * portal's "Set a new password" page, signed in by the link; after saving they
+ * land on their dashboard. Replaces the 7 Dec "Open my dashboard" button, which
+ * signed them in but left them with no password.
+ */
 function dashboardEmailHtml(signInLink: string): string {
   return `
 <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;color:#0f172a">
-  <h1 style="font-size:20px;font-weight:600;margin:0 0 8px">Welcome back</h1>
+  <h1 style="font-size:20px;font-weight:600;margin:0 0 8px">Reset your password</h1>
   <p style="font-size:14px;line-height:1.6;color:#475569">
-    Your Drive247 account is already set up. Press the button to open your dashboard.
-    It signs you in, so you don't need a password.
+    Press the button to choose a new password for your Drive247 account.
+    Once it is saved, your dashboard opens.
   </p>
   <p style="margin:20px 0">
-    <a href="${signInLink}" style="display:inline-block;padding:12px 22px;background:#4f46e5;color:#ffffff;font-weight:600;font-size:15px;text-decoration:none;border-radius:10px">Open my dashboard</a>
+    <a href="${signInLink}" style="display:inline-block;padding:12px 22px;background:#4f46e5;color:#ffffff;font-weight:600;font-size:15px;text-decoration:none;border-radius:10px">Reset my password</a>
   </p>
   <p style="font-size:13px;line-height:1.6;color:#64748b">
     The button works once and stops working within an hour. If this wasn't you,
@@ -516,18 +521,18 @@ Deno.serve(async (req) => {
             try {
               const base = portalNow.replace(/\/login\/?$/, "").replace(/\/+$/, "");
               const { data: link, error: linkErr } = await admin.auth.admin.generateLink({
-                type: "magiclink",
+                type: "recovery",
                 email,
-                options: { redirectTo: `${base}/login` },
+                options: { redirectTo: `${base}/reset-password` },
               });
               if (linkErr) throw linkErr;
               signInLink = (link as any)?.properties?.action_link ?? null;
             } catch (e) {
-              console.warn(`${LOG} dashboard sign-in link failed (plain portal link instead):`, e);
+              console.warn(`${LOG} reset link failed (plain portal link instead):`, e);
             }
           }
           if (signInLink) {
-            dispatchEmail(email, "Open your Drive247 dashboard", dashboardEmailHtml(signInLink));
+            dispatchEmail(email, "Reset your Drive247 password", dashboardEmailHtml(signInLink));
           } else {
             dispatchEmail(email, "About your Drive247 account", referEmailHtml(portalNow));
           }
