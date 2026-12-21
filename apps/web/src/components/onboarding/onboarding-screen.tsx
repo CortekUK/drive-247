@@ -174,6 +174,36 @@ export function OnboardingScreen() {
   // The page behind is locked by CSS while the signup is open (globals.css);
   // remember where it was so closing the signup puts it back there.
   // Read before the lock lands: once the page is pinned, scrollY reads 0.
+  // Phone keyboard up: the signup is only as tall as the part of the screen
+  // above it, so there is no empty stretch behind the keyboard to scroll into.
+  // It goes back to full height the moment no field has focus, not when the
+  // keyboard has finished closing, so nothing drops in late.
+  useEffect(() => {
+    if (!open) return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const frame = () => document.querySelector<HTMLElement>("[data-signup-overlay]");
+    const typing = () => {
+      const el = document.activeElement as HTMLElement | null;
+      return !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+    };
+    const fit = () => {
+      const el = frame();
+      if (!el) return;
+      const keyboardUp = typing() && window.innerHeight - vv.height > 150;
+      el.style.height = keyboardUp ? Math.round(vv.height) + "px" : "";
+      el.style.bottom = keyboardUp ? "auto" : "";
+    };
+    const left = () => window.setTimeout(() => { if (!typing()) fit(); }, 0);
+    vv.addEventListener("resize", fit);
+    document.addEventListener("focusout", left);
+    return () => {
+      vv.removeEventListener("resize", fit);
+      document.removeEventListener("focusout", left);
+      const el = frame();
+      if (el) { el.style.height = ""; el.style.bottom = ""; }
+    };
+  }, [open]);
   const pageScrollRef = useRef(0);
   useEffect(() => {
     if (open) return;
