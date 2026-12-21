@@ -196,12 +196,12 @@ export function OnboardingScreen() {
       let tries = 0;
       const back = () => {
         if (document.querySelector("[data-signup-overlay]") && tries++ < 120) {
-          requestAnimationFrame(back);
+          window.setTimeout(back, 20);
           return;
         }
         window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior });
       };
-      requestAnimationFrame(back);
+      window.setTimeout(back, 20);
     };
   }, [open]);
 
