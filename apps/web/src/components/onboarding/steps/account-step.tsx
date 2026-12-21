@@ -1361,17 +1361,6 @@ export function AccountStep({
             Neema, 7 Dec: the way back in sits at the top, where a returning
             operator on a phone sees it before scrolling (it was under Sign up).
           */}
-          <p className="signup-rise signup-rise-1 mt-3 text-center text-sm text-muted-foreground [@media(max-height:619px)]:mt-1">
-            Already started?{" "}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={signInFromForm}
-              className="font-semibold text-indigo-600 underline-offset-4 hover:underline disabled:opacity-50 dark:text-indigo-400"
-            >
-              Sign in
-            </button>
-          </p>
 
           {/*
             Google first (Ghulam, 2026-11-23): one click and they are in, so
@@ -1533,8 +1522,19 @@ export function AccountStep({
           */}
           <ColumnActions>
             <ColumnButton busy={false} disabled={busy}>Sign up</ColumnButton>
-
           </ColumnActions>
+          {/* Ghulam, 21 Dec: the way back in sits at the very bottom. */}
+          <p className="mt-5 text-center text-sm text-muted-foreground">
+            Already have an account?{" "}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={signInFromForm}
+              className="font-semibold text-indigo-600 underline-offset-4 hover:underline disabled:opacity-50 dark:text-indigo-400"
+            >
+              Sign in
+            </button>
+          </p>
         </div>
       )}
 
