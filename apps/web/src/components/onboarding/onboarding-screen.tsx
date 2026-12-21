@@ -199,7 +199,7 @@ export function OnboardingScreen() {
           requestAnimationFrame(back);
           return;
         }
-        window.scrollTo(0, y);
+        window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior });
       };
       requestAnimationFrame(back);
     };
