@@ -58,38 +58,15 @@ const PAID_FAILURE_COPY =
  * no emojis, and every line still says what is really happening.
  */
 const CARD_STEP_LINES: Record<ProvisionMilestone, { title: string; line: string }> = {
-  validated: {
-    title: "Reading your details very carefully",
-    line: "Twice, actually. I like to be thorough.",
-  },
-  payment_verified: {
-    title: "Tucking your card away",
-    line: "Safe and sound. Nothing is charged today.",
-  },
-  brand_ready: {
-    title: "Picking your colours",
-    line: "I've ruled out beige. You deserve better than beige.",
-  },
-  workspace_created: {
-    title: "Building your workspace",
-    line: "Desks, drawers, a very nice chair. Digitally speaking.",
-  },
-  account_linked: {
-    title: "Making you the boss",
-    line: "Every key to every door. Try not to lose them.",
-  },
-  billing_ready: {
-    title: "Sorting out the paperwork",
-    line: "So that you never have to. That's rather the point.",
-  },
-  subscription_linked: {
-    title: "Flicking the big switch",
-    line: "It makes a very satisfying click.",
-  },
-  site_published: {
-    title: "Putting your site on the internet",
-    line: "The whole internet. Even the quiet corners.",
-  },
+  // Plain lines, fewer jokes (Neema, 20 Dec, item 8).
+  validated: { title: "Checking your details", line: "Making sure everything is in order." },
+  payment_verified: { title: "Saving your card", line: "Nothing is charged today." },
+  brand_ready: { title: "Setting your colours", line: "Your brand on every page." },
+  workspace_created: { title: "Building your workspace", line: "Where you run your rentals." },
+  account_linked: { title: "Setting up your account", line: "You have full access." },
+  billing_ready: { title: "Setting up billing", line: "Ready for when you need it." },
+  subscription_linked: { title: "Starting your trial", line: "14 days, free." },
+  site_published: { title: "Publishing your booking site", line: "Live for your customers." },
 };
 
 /** feat-021: someone who pressed "Skip for now" gave no card, so the first line says so. */
@@ -109,10 +86,10 @@ const STEP_LINES = new Proxy(CARD_STEP_LINES, {
  * only says "You're live." once it has shown them all. A failure is shown at
  * once: nobody should wait to hear that.
  */
-const STEP_DWELL_MS = 2800;
+const STEP_DWELL_MS = 450;
 
 /** The finished scene ("You're live.") stays up this long before moving on. */
-const DONE_HOLD_MS = 1600;
+const DONE_HOLD_MS = 500;
 /** When Bryan slides in: once the first scene has played. */
 const BRYAN_AFTER_MS = 2500;
 
@@ -187,7 +164,9 @@ export function ProvisioningScreen() {
     return () => window.clearTimeout(t);
   }, [failed, paused, shownDone, stepLimit]);
 
-  const succeeded = serverSucceeded && shownDone >= PROVISION_MILESTONES.length;
+  // In as soon as the build is ready, without waiting for the steps to play out
+  // (Neema, 20 Dec, item 8). The localhost rehearsal still walks every step.
+  const succeeded = serverSucceeded && (!rehearsal || shownDone >= PROVISION_MILESTONES.length);
   const running = !succeeded && !failed;
 
   // A 1 s heartbeat, only while work is actually in flight. It exists solely so
@@ -284,8 +263,10 @@ export function ProvisioningScreen() {
   useEffect(() => {
     if (!finished) return;
     const t = window.setTimeout(() => {
-      if (bryanRef.current === "no") enterPortal();
-      else setAfter("call");
+      // Bryan never holds anyone up (Neema, 20 Dec, item 7): only someone who
+      // said "Book a call" sees his calendar; everyone else goes straight in.
+      if (bryanRef.current === "yes") setAfter("call");
+      else enterPortal();
     }, DONE_HOLD_MS);
     return () => window.clearTimeout(t);
   }, [finished, enterPortal]);

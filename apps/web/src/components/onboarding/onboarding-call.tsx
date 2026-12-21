@@ -102,7 +102,7 @@ export function BryanNudge({
   return (
     <aside
       aria-label="A message from Bryan"
-      className="signup-slide-in fixed inset-x-3 bottom-3 z-30 rounded-[28px] bg-white p-5 shadow-[0_24px_60px_-24px_rgba(30,27,75,0.35)] ring-1 ring-foreground/10 sm:inset-x-auto sm:right-8 sm:bottom-8 sm:w-[23rem] dark:bg-[#17171f] dark:ring-white/10"
+      className="signup-slide-in fixed inset-x-3 bottom-3 z-30 rounded-[28px] bg-white p-4 sm:p-5 shadow-[0_24px_60px_-24px_rgba(30,27,75,0.35)] ring-1 ring-foreground/10 sm:inset-x-auto sm:right-8 sm:bottom-8 sm:w-[23rem] dark:bg-[#17171f] dark:ring-white/10"
     >
       <button
         type="button"
@@ -132,12 +132,11 @@ export function BryanNudge({
       ) : (
         <>
           <p className="mt-4 text-[14px] leading-relaxed text-foreground">
-            Hi{first ? ` ${first}` : ""}, I&apos;m Bryan. While your portal is being built: want a free {CALL_MINUTES}-minute
-            call? I&apos;ll help you add your first car and connect payments, so you&apos;re ready to take bookings.
+            Hi{first ? ` ${first}` : ""}, I&apos;m Bryan. Want a free {CALL_MINUTES}-minute setup call? You can also book it later from your portal.
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
             <button type="button" className={cn(SIGNUP_PRIMARY, "h-10 px-5 text-[14px]")} onClick={() => onAnswer("yes")}>
-              Yes, let&apos;s book a time
+              Book a call
             </button>
             <button type="button" className={SIGNUP_QUIET} onClick={() => onAnswer("no")}>
               Not now
