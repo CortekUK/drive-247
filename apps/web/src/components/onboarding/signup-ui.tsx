@@ -189,6 +189,8 @@ const audienceFont = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["800"], di
 export const AUDIENCE_LABEL = "Built for independent rental operators";
 
 export function AudienceLabel({ className }: { className?: string }) {
+  // Ghulam, 21 Dec: the pill had no purpose; it is no longer shown.
+  if (AUDIENCE_LABEL) return null;
   return (
     <p
       data-testid="signup-audience-label"
