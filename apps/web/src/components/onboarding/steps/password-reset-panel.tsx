@@ -161,6 +161,10 @@ export function PasswordResetPanel({
   // typed here when Sign in had none.
   const [email, setEmail] = React.useState(initialEmail);
   const [emailError, setEmailError] = React.useState<string | null>(null);
+  // Neema, 7 Dec: a finished account is emailed a button to its dashboard, not a
+  // code. So after sending, the screen says so, and the code fields only open
+  // for someone who got a code (an unfinished signup).
+  const [codeOpen, setCodeOpen] = React.useState(welcome);
 
   const [code, setCode] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -264,7 +268,7 @@ export function PasswordResetPanel({
     } else {
       headingRef.current?.focus();
     }
-  }, [view]);
+  }, [view, codeOpen]);
 
   const requestCode = React.useCallback(
     async (isResend: boolean) => {
@@ -419,8 +423,9 @@ export function PasswordResetPanel({
             </h3>
           </PhoneHeadingRow>
           <p className={cn(SIGNUP_LEAD, "mx-auto mt-4 text-center")}>
-            Enter your email and we&apos;ll send you a 6-digit code
-            {welcome ? " so you can pick up where you left off" : ""}. It expires in 15 minutes.
+            {welcome
+              ? "Enter your email and we'll send you a 6-digit code so you can pick up where you left off. It expires in 15 minutes."
+              : "Enter your email. We'll send you a button that opens your dashboard."}
           </p>
 
           <form
@@ -464,7 +469,7 @@ export function PasswordResetPanel({
           {/* One column like every signup screen (Ghulam, 2026-11-23). */}
           <ColumnActions>
             <ColumnButton type="button" busy={busy} onClick={() => void requestCode(false)}>
-              {busy ? "Sending…" : welcome ? "Email me a code" : "Send reset code"}
+              {busy ? "Sending…" : welcome ? "Email me a code" : "Send email"}
             </ColumnButton>
             <ColumnLinks>
             {/*
@@ -485,17 +490,80 @@ export function PasswordResetPanel({
                 setEmail(address);
                 onEmailChange?.(address);
                 setStatus("Enter the code you already have, then choose your new password.");
+                setCodeOpen(true);
                 onViewChange("verify");
               }}
               className={cn(SIGNUP_HIT, "text-sm font-medium text-indigo-600 underline-offset-4 hover:underline disabled:opacity-50 dark:text-indigo-400")}
             >
-              I already have a code
+              I have a 6-digit code
             </button>
             <button type="button" disabled={busy} onClick={onCancel} className={cn(SIGNUP_QUIET, SIGNUP_HIT)}>
               {welcome ? "Sign in with my password" : "Back to sign in"}
             </button>
             </ColumnLinks>
           </ColumnActions>
+        </div>
+      ) : !codeOpen ? (
+        // View 2a — sent. Most people get a dashboard button, so no fields here.
+        <div
+          key="sent"
+          className="animate-in fade-in-0 slide-in-from-bottom-3 duration-200 ease-out motion-reduce:animate-none"
+        >
+          <PhoneHeadingRow>
+            <h3
+              ref={headingRef}
+              tabIndex={-1}
+              className={cn(SIGNUP_TITLE, "rounded-sm text-center focus-visible:ring-[3px] focus-visible:ring-ring/50")}
+            >
+              Check your email
+            </h3>
+          </PhoneHeadingRow>
+          <p className={cn(SIGNUP_LEAD, "mx-auto mt-4 text-center")}>
+            If{" "}
+            <span className="font-medium break-all text-foreground max-sm:[word-break:normal] max-sm:[overflow-wrap:break-word]">{email}</span>{" "}
+            has an account, we&apos;ve emailed it a button that opens your dashboard. Press it to sign in.
+          </p>
+          <p className="mx-auto mt-3 max-w-[28rem] text-center text-sm text-muted-foreground">
+            Got a 6-digit code instead? Your signup isn&apos;t finished yet: tap &quot;I have a 6-digit code&quot;.
+          </p>
+          {resent && !error && (
+            <p className="mx-auto mt-4 flex max-w-[28rem] items-start gap-2 rounded-md bg-indigo-50 px-3 py-2 text-sm text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">
+              <MailCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              Sent again, if this address has an account. Use the newest email.
+            </p>
+          )}
+          {errorBanner}
+          <ColumnActions>
+            <ColumnButton type="button" onClick={() => { setStatus("Enter the 6-digit code from your email, then choose your new password."); setCodeOpen(true); }}>
+              I have a 6-digit code
+            </ColumnButton>
+            <ColumnLinks>
+              <button
+                type="button"
+                aria-disabled={busy || cooling}
+                onClick={() => {
+                  if (busy || cooling) {
+                    setStatus(`You can ask for another email in ${remaining} seconds.`);
+                    return;
+                  }
+                  void requestCode(true);
+                }}
+                className={cn(
+                  SIGNUP_HIT,
+                  "text-sm font-medium text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400",
+                  (busy || cooling) && "opacity-60 hover:no-underline",
+                )}
+              >
+                {cooling ? `Resend email in ${remaining}s` : "Resend email"}
+              </button>
+              <button type="button" disabled={busy} onClick={onCancel} className={cn(SIGNUP_QUIET, SIGNUP_HIT)}>
+                Back to sign in
+              </button>
+            </ColumnLinks>
+          </ColumnActions>
+          <p className="mx-auto mt-2 max-w-[28rem] text-center text-xs text-muted-foreground">
+            Emails take a moment to arrive. Check your spam folder first.
+          </p>
         </div>
       ) : (
         // ---------------------------------------------------------------------
@@ -530,7 +598,7 @@ export function PasswordResetPanel({
             <span className="font-medium break-all text-foreground max-sm:[word-break:normal] max-sm:[overflow-wrap:break-word]">{email}</span>{" "}
             {welcome
               ? "has a signup, a 6-digit code is on its way. Enter it and choose a password to carry on. If your account is already set up, the email has a button to your dashboard instead."
-              : "has an account, we have emailed it. If your account is already set up, it has a button that opens your dashboard. If your signup isn't finished, it has a 6-digit code: enter it below with a new password."}
+              : "has a signup that isn't finished, we've emailed it a 6-digit code. Enter it below with a new password."}
           </p>
 
           {resent && !error && (
