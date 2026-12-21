@@ -515,6 +515,10 @@ export function OnboardingScreen() {
             // The questions' screen: the whole viewport, scrolling as one page
             // when a screen is taller than the window (a phone, the card form).
             "fixed inset-0 z-[200] overflow-y-auto overscroll-contain bg-[#FAFAFC] text-foreground outline-none dark:bg-[#0e0e14]",
+            // iPhone Safari draws the page under its see-through address bar and
+            // keyboard bar, outside this box. A wide solid shadow in the same colour
+            // paints over that strip so the landing page never shows there.
+            "shadow-[0_0_0_100vmax_#FAFAFC] dark:shadow-[0_0_0_100vmax_#0e0e14]",
             "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-200 data-[state=open]:ease-out",
             "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-200 data-[state=closed]:ease-in",
             "motion-reduce:animate-none!",
