@@ -49,8 +49,13 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setError("");
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
+    // The same rule as the portal's Forgot password and Change password.
+    if (password.length < 12) {
+      setError("Password must be at least 12 characters long.");
+      return;
+    }
+    if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
+      setError("Password must contain an uppercase letter, a lowercase letter and a number.");
       return;
     }
     if (password !== confirm) {
@@ -124,7 +129,11 @@ export default function ResetPasswordPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             disabled={submitting}
+            aria-describedby="new-password-rule"
           />
+          <p id="new-password-rule" className="text-xs text-muted-foreground">
+            At least 12 characters, with an uppercase letter, a lowercase letter and a number.
+          </p>
         </div>
 
         <div className="space-y-2">
