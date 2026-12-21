@@ -575,7 +575,7 @@ export function OnboardingScreen() {
           {/* ── the screen ────────────────────────────────────────────────── */}
           {/* The questions' frame: the same width, gutters and top air, the
               content ranged left, and the footer row at the bottom. */}
-          <div className="relative flex min-h-full w-full flex-col max-sm:justify-center max-sm:pt-6 max-sm:has-[input:focus]:justify-start px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(min-height:701px)_and_(max-height:880px)]:pt-10 [@media(max-height:700px)]:pt-6">
+          <div className="relative flex min-h-full w-full flex-col max-sm:justify-center max-sm:pt-6 max-sm:has-[input:focus]:justify-start! px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(min-height:701px)_and_(max-height:880px)]:pt-10 [@media(max-height:700px)]:pt-6">
             {/* Centred (Ghulam, 2026-11-23): each screen sits in the middle of
                 the window, both ways. */}
             <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 max-sm:flex-none max-sm:pb-0 [@media(max-height:880px)]:pb-3">
@@ -750,7 +750,7 @@ export function OnboardingScreen() {
                   a sideways scrollbar. */}
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-y-0 -inset-x-6 -z-10 bg-linear-to-t from-white/90 from-50% to-transparent sm:-inset-x-10 lg:-inset-x-12 dark:from-[#0e0e14]/90"
+                className="pointer-events-none absolute inset-y-0 -inset-x-6 -z-10 max-sm:hidden bg-linear-to-t from-white/90 from-50% to-transparent sm:-inset-x-10 lg:-inset-x-12 dark:from-[#0e0e14]/90"
               />
               {/* Centred: the progress in the middle, the arrows still in the corner. */}
               <div aria-hidden className="max-sm:hidden" />
