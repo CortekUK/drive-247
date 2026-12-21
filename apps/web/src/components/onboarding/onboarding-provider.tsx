@@ -1638,20 +1638,8 @@ export function OnboardingProvider({
         // that closed the question screen and came back, or a signup from before
         // the phone became required (2026-11-24). Ask once, then carry on. "How
         // did you hear about us?" stays optional and never stops anyone here.
-        if (
-          signup.resumeStep === "payment" &&
-          !signup.paid &&
-          !attributionAnsweredRef.current &&
-          !hasCompleteAttribution(freshMeta ?? (await fetchSignupMeta()))
-        ) {
-          dispatch({ type: "setAccount", account: { fullName: signup.fullName, email: signup.email } });
-          dispatch({ type: "signInPrompt", prompt: null });
-          afterAttributionRef.current = () =>
-            hydrateFromResume(signup, stateRef.current.planId ?? requestedPlanId, { passwordFirst });
-          setAccountMode("attribution");
-          dispatch({ type: "resumeTo", step: "account" });
-          return;
-        }
+        // (No longer asked: "How did you hear about us?" and the phone are not
+        // part of signup any more, Neema, 20 Dec, item 2.)
 
         hydrateFromResume(signup, requestedPlanId, { passwordFirst });
       } catch (e) {
@@ -1993,13 +1981,7 @@ export function OnboardingProvider({
         // The phone number is required (2026-11-24) and Google skips the form
         // that asks for it. One typed before pressing the button was saved
         // above; without one, the short question screen comes first.
-        if (!hasCompleteAttribution(meta)) {
-          afterAttributionRef.current = carryOn;
-          setAccountMode("attribution");
-          dispatch({ type: "resumeTo", step: "account" });
-          return;
-        }
-
+        // Google signups are no longer asked for a phone or where they heard of us.
         await carryOn();
       } catch (e) {
         const error = toOnboardingError(e);
