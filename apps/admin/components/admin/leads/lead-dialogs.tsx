@@ -135,7 +135,7 @@ const STATUS_PILL: Record<LeadEvent['status'], { label: string; className: strin
 
 function channelIcon(e: LeadEvent) {
   const cls = 'h-4 w-4';
-  if (e.kind === 'offer_created') return <Gift className={cls} />;
+  if (e.kind === 'offer_created' || e.kind === 'offer_removed') return <Gift className={cls} />;
   if (e.kind === 'contact_call') return <Phone className={cls} />;
   switch (e.channel) {
     case 'email':

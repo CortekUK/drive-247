@@ -9,6 +9,9 @@
 //   { action: "sms", leadId, text }             a text from the lead line
 //   { action: "call", leadId, outcome, notes }  a call Bryan made, with his notes
 //   { action: "offer", leadId, offer }          a one-time promo code for this
+//   { action: "remove_offer", leadId }          turns the lead's code off (not
+//                                               once it has been used). A new
+//                                               offer also turns the old one off.
 //                                               lead: percent10 | free1 | free2
 //   { action: "move", leadId, contacted }       move between Leads and Contacted
 //   { action: "add", fullName, email, phone?, note? }  a lead added by hand
@@ -70,7 +73,7 @@ Deno.serve(async (req) => {
     const leadId = String(body.leadId ?? "");
     const { data: lead } = await supabase
       .from("signup_leads_contact")
-      .select("id, email, full_name, phone, contacted_at")
+      .select("id, email, full_name, phone, contacted_at, offer_code, offer_label")
       .eq("id", leadId)
       .maybeSingle();
     if (!lead) return jsonResponse({ success: false, error: "Lead not found" }, 404);
@@ -93,7 +96,7 @@ Deno.serve(async (req) => {
         const r = await sendResendEmail({
           to: lead.email,
           subject,
-          html: renderDrive247Email({ intro: textToHtml(text), framed: true }),
+          html: renderDrive247Email({ preheader: text.replace(/\s+/g, " ").slice(0, 120), intro: textToHtml(text), framed: true }),
           text,
           ...DRIVE247_SENDER,
           ...(host.email ? { replyTo: host.email } : {}),
@@ -144,6 +147,10 @@ Deno.serve(async (req) => {
         const key = String(body.offer ?? "") as OfferKey;
         const offer = OFFERS[key];
         if (!offer) return jsonResponse({ success: false, error: "Pick an offer" }, 400);
+        // Changing the offer: the old code stops working first, so a lead
+        // never holds two (Ghulam, 22 Dec).
+        const old = await retireOffer(supabase, lead.offer_code);
+        if (old === "used") return jsonResponse({ success: false, error: `${lead.offer_code} has already been used, so it can't be changed` }, 409);
         const base = (firstName(lead.full_name).replace(/[^a-z]/gi, "").toUpperCase() || "LEAD").slice(0, 10);
         const base2 = base === "THERE" ? "LEAD" : base;
         const expires = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
@@ -170,10 +177,23 @@ Deno.serve(async (req) => {
         const link = `${siteUrl()}/r/${code}`;
         await log({
           kind: "offer_created", channel: "system", status: "ok",
-          summary: `Promo code ${code}: ${offer.label}`,
-          detail: { code, offer: key, label: offer.label, link, expires_at: expires, uses: 1 },
+          summary: old === "removed" ? `Offer changed to ${code}: ${offer.label} (${lead.offer_code} turned off)` : `Promo code ${code}: ${offer.label}`,
+          detail: { code, offer: key, label: offer.label, link, expires_at: expires, uses: 1, replaced: old === "removed" ? lead.offer_code : null },
         });
         return jsonResponse({ success: true, code, label: offer.label, link, expires_at: expires });
+      }
+
+      case "remove_offer": {
+        if (!lead.offer_code) return jsonResponse({ success: false, error: "This lead has no offer" }, 400);
+        const old = await retireOffer(supabase, lead.offer_code);
+        if (old === "used") return jsonResponse({ success: false, error: `${lead.offer_code} has already been used, so it can't be removed` }, 409);
+        await supabase.from("signup_leads").update({ offer_code: null, offer_label: null }).eq("id", lead.id);
+        await log({
+          kind: "offer_removed", channel: "system", status: "ok",
+          summary: `Offer removed: ${lead.offer_code} no longer works`,
+          detail: { code: lead.offer_code, label: lead.offer_label },
+        });
+        return jsonResponse({ success: true });
       }
 
       case "move": {
@@ -242,4 +262,20 @@ async function superAdmin(req: Request, supabase: any): Promise<{ email: string 
     .maybeSingle();
   if (appUser?.is_super_admin === true && appUser?.is_active !== false) return { email: appUser.email ?? user.email ?? null };
   return null;
+}
+
+/**
+ * Turns a lead's promo code off. "used" when someone already redeemed it: their
+ * discount is on a live subscription, so the code stays as it is.
+ */
+// deno-lint-ignore no-explicit-any
+async function retireOffer(supabase: any, code: string | null | undefined): Promise<"none" | "removed" | "used"> {
+  if (!code) return "none";
+  const { data: row } = await supabase.from("platform_promo_codes").select("id, status").eq("code", code).eq("status", "active").maybeSingle();
+  if (!row) return "removed";
+  const { count } = await supabase.from("promo_code_redemptions").select("id", { count: "exact", head: true }).eq("promo_code_id", row.id);
+  if ((count ?? 0) > 0) return "used";
+  const { error } = await supabase.from("platform_promo_codes").update({ status: "inactive" }).eq("id", row.id);
+  if (error) throw new Error(error.message);
+  return "removed";
 }

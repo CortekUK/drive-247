@@ -18,7 +18,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Copy, Gift, Loader2, Mail, MessageSquare, Phone } from 'lucide-react';
+import { AlertTriangle, Copy, Gift, Loader2, Mail, MessageSquare, Phone, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -32,9 +32,9 @@ import { EMAIL_RE, EmailPreview, LeadTimeline, SmsPreview, useLeadEvents } from 
 import type { LeadRow } from './lead-model';
 
 const OFFERS = [
-  { key: 'percent10', label: '10% off the first 3 months' },
-  { key: 'free1', label: 'First month free' },
-  { key: 'free2', label: 'First 2 months free' },
+  { key: 'percent10', label: '10% off the first 3 months', given: '10% off your first 3 months' },
+  { key: 'free1', label: 'First month free', given: 'Your first month free' },
+  { key: 'free2', label: 'First 2 months free', given: 'Your first 2 months free' },
 ];
 
 const OUTCOMES = [
@@ -139,7 +139,16 @@ export function LeadContactDialog({
     setBusy(false);
     if (!r.ok) return toast.error(r.data.error ?? 'Could not make the code');
     setOffer({ code: r.data.code, label: r.data.label, link: r.data.link });
-    done(`Code ${r.data.code} made`);
+    done(offer ? `Offer changed. ${offer.code} no longer works; the new code is ${r.data.code}` : `Code ${r.data.code} made`);
+  };
+  const removeOffer = async () => {
+    if (!offer || !window.confirm(`Remove ${offer.code}? The code and its link stop working.`)) return;
+    setBusy(true);
+    const r = await call({ action: 'remove_offer', leadId: lead.lead_id });
+    setBusy(false);
+    if (!r.ok) return toast.error(r.data.error ?? 'Could not remove the offer');
+    setOffer(null);
+    done(`${offer.code} removed`);
   };
   const offerLine = offer ? `\n\nHere's ${offer.label.charAt(0).toLowerCase() + offer.label.slice(1)}, just for you: ${offer.link} (code ${offer.code}).` : '';
 
@@ -267,14 +276,20 @@ export function LeadContactDialog({
                     <Copy className="h-3.5 w-3.5" /> Copy
                   </Button>
                 </div>
-                <p className="text-xs text-muted-foreground">One use, good for 30 days. Add it to an email or text from those tabs.</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">One use, good for 30 days. Add it to an email or text from those tabs.</p>
+                  <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-destructive hover:text-destructive" disabled={busy} onClick={() => void removeOffer()}>
+                    <Trash2 className="h-3.5 w-3.5" /> Remove offer
+                  </Button>
+                </div>
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">Make a code just for this lead. It works once, for 30 days.</p>
             )}
+            {offer && <p className="pt-1 text-xs text-muted-foreground">Change it to another offer. {offer.code} stops working and the lead gets a new code.</p>}
             <div className="flex flex-wrap gap-2">
               {OFFERS.map((o) => (
-                <Button key={o.key} type="button" variant="outline" disabled={busy} onClick={() => void makeOffer(o.key)}>
+                <Button key={o.key} type="button" variant="outline" disabled={busy || o.given === offer?.label} onClick={() => void makeOffer(o.key)}>
                   {o.label}
                 </Button>
               ))}
