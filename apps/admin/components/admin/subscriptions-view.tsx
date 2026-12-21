@@ -4,8 +4,9 @@
  * Rental Companies → Subscriptions (Ghulam, 21 Dec 2026).
  *
  * Every platform subscription, laid out like Stripe's own Subscriptions page
- * so the two can be compared row for row: one Stripe account at a time (UAE or
- * UK, as Stripe's account switcher), live mode only, and the same tabs: All,
+ * so the two can be compared row for row: both Stripe accounts in one list
+ * (the UAE/UK switch was removed the same day, Ghulam; each row says which
+ * account in its Stripe link), live mode only, and the same tabs: All,
  * Active, Paused, Canceled. "Active" counts exactly what Stripe's Active tab
  * counts (status active, collection-paused ones included, with a badge).
  * "Paused" is everyone whose billing is paused: Stripe's paused status, a
@@ -146,7 +147,6 @@ export function SubscriptionsView() {
   const router = useRouter();
   const [rows, setRows] = useState<SubscriptionRow[] | null>(null);
   const [lastRun, setLastRun] = useState<SyncRun | null>(null);
-  const [account, setAccount] = useState<'uae' | 'uk'>('uae');
   const [tab, setTab] = useState<Tab>('active');
   const [search, setSearch] = useState('');
   const [syncing, setSyncing] = useState(false);
@@ -213,24 +213,24 @@ export function SubscriptionsView() {
     }
   };
 
-  // Live mode only, one Stripe account at a time: what Stripe's page shows.
+  // Live mode only, both Stripe accounts together.
   // Stripe also still holds subscriptions of companies deleted here; the last
   // sync lists them, and they are shown too, so the counts match Stripe's.
   const inAccount = useMemo(() => {
-    const ours = (rows ?? []).filter((r) => r.stripe_mode === 'live' && r.stripe_account === account);
+    const ours = (rows ?? []).filter((r) => r.stripe_mode === 'live');
     const known = new Set((rows ?? []).map((r) => r.stripe_subscription_id));
     const stripeOnly: SubscriptionRow[] = [
       ...(lastRun?.detail?.orphans ?? []),
       ...(lastRun?.detail?.retiredUk ?? []).map((o) => ({ ...o, status: o.stripe_status })),
     ]
-      .filter((o) => o.mode === 'live' && o.account === account && !known.has(o.stripe_subscription_id))
+      .filter((o) => o.mode === 'live' && !known.has(o.stripe_subscription_id))
       .map((o) => ({
         id: o.stripe_subscription_id,
         tenant_id: null,
         company_name: null,
         stripe_subscription_id: o.stripe_subscription_id,
         stripe_customer_id: o.stripe_customer_id,
-        stripe_account: account,
+        stripe_account: (o.account === 'uk' ? 'uk' : 'uae') as 'uae' | 'uk',
         stripe_mode: 'live' as const,
         status: o.status,
         pause_collection: null,
@@ -244,7 +244,7 @@ export function SubscriptionsView() {
       }));
     return [...ours, ...stripeOnly].sort((a, b) =>
       (b.stripe_created_at ?? '').localeCompare(a.stripe_created_at ?? ''));
-  }, [rows, lastRun, account]);
+  }, [rows, lastRun]);
   const count = (t: Tab) => inAccount.filter((r) => inTab(r, t)).length;
   const visible = inAccount.filter((r) => {
     if (!inTab(r, tab)) return false;
@@ -261,27 +261,11 @@ export function SubscriptionsView() {
         <div className={PAGE_HEADER_TEXT}>
           <h1 className={cn('text-2xl sm:text-3xl font-bold tracking-tight', PAGE_TITLE)}>Subscriptions</h1>
           <p className={cn('text-sm text-muted-foreground', PAGE_DESCRIPTION)}>
-            {rows ? `${count('active')} active in Stripe ${account.toUpperCase()}` : 'Loading…'}
+            {rows ? `${count('active')} active` : 'Loading…'}
             {lastRun?.finished_at && ` · checked against Stripe ${ago(lastRun.finished_at)}`}
           </p>
         </div>
         <div className={HEADER_ACTIONS}>
-          {/* Which Stripe account, as Stripe's own account switcher. */}
-          <div className="inline-flex h-8 items-center rounded-full border bg-background p-0.5 text-xs font-medium">
-            {(['uae', 'uk'] as const).map((a) => (
-              <button
-                key={a}
-                type="button"
-                onClick={() => setAccount(a)}
-                className={cn(
-                  'h-full rounded-full px-3 transition-colors',
-                  account === a ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                Stripe {a.toUpperCase()}
-              </button>
-            ))}
-          </div>
           <Button variant="outline" className="h-8 gap-2 rounded-full" onClick={() => void syncWithStripe()} disabled={syncing}>
             {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <StripeMark className="h-4 w-4" />}
             {syncing ? 'Syncing…' : 'Sync with Stripe'}
@@ -361,7 +345,7 @@ export function SubscriptionsView() {
                         title={r.stripe_subscription_id}
                         className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline dark:text-[hsl(var(--v2-link,var(--primary)))]"
                       >
-                        Open in Stripe
+                        Open in Stripe{r.stripe_account === 'uk' ? ' UK' : ''}
                         <ExternalLink className="h-3 w-3" />
                       </a>
                     </TableCell>
