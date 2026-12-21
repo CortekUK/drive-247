@@ -29,9 +29,16 @@ import {
   SIGNUP_PRIMARY,
   SIGNUP_TITLE,
 } from "@/components/onboarding/signup-ui";
-import { isPasswordAcceptable, passwordRuleState } from "@/lib/signup-validation";
-
 const PASSWORD_MAX_LENGTH = 72;
+
+// The portal's rule for a new password (its Forgot password and Change password),
+// not signup's: this is the password they sign in to the portal with (Hamza, 22 Dec).
+const PORTAL_PASSWORD_RULES: ReadonlyArray<{ label: string; test: (p: string) => boolean }> = [
+  { label: "12 characters or more", test: (p) => p.length >= 12 },
+  { label: "An uppercase letter", test: (p) => /[A-Z]/.test(p) },
+  { label: "A lowercase letter", test: (p) => /[a-z]/.test(p) },
+  { label: "A number", test: (p) => /\d/.test(p) },
+];
 
 type Phase = "form" | "opening" | "saved-no-portal";
 
@@ -66,9 +73,9 @@ export function ResetPasswordScreen() {
     setTokenHash(hash && p.get("type") === "recovery" ? hash : null);
   }, []);
 
-  const rules = passwordRuleState(password);
+  const rules = PORTAL_PASSWORD_RULES.map((rule) => ({ rule, met: rule.test(password) }));
   const tooLong = password.length > PASSWORD_MAX_LENGTH;
-  const passwordOk = isPasswordAcceptable(password) && !tooLong;
+  const passwordOk = rules.every((r) => r.met) && !tooLong;
   const confirmOk = confirm.length > 0 && confirm === password;
   const showMismatch = touchedConfirm && confirm.length > 0 && !confirmOk;
 
@@ -77,7 +84,7 @@ export function ResetPasswordScreen() {
     if (busy || !tokenHash) return;
     setError(null);
     if (!passwordOk) {
-      setError(tooLong ? "Use at most 72 characters." : "Use at least 8 characters, with a letter and a number.");
+      setError(tooLong ? "Use at most 72 characters." : "Use at least 12 characters, with an uppercase letter, a lowercase letter and a number.");
       return;
     }
     if (!confirmOk) {
@@ -192,7 +199,7 @@ export function ResetPasswordScreen() {
                 name="new-password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="new-password"
-                placeholder="Your new password"
+                placeholder="At least 12 characters"
                 value={password}
                 disabled={busy}
                 onChange={(e) => {
