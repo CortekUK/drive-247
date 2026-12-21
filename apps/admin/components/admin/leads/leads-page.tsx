@@ -178,29 +178,19 @@ export function LeadsPage() {
         <span className="flex items-center gap-1.5 px-1 text-xs font-medium text-muted-foreground">
           <SlidersHorizontal className="h-3.5 w-3.5" /> Filter
         </span>
-        <FilterSelect value={step} onChange={setStep} label="Stopped at">
-          <SelectItem value="any">Any step</SelectItem>
-          {Object.entries(STEP).map(([k, v]) => (
-            <SelectItem key={k} value={k}>
-              Stopped at {v.label}
-            </SelectItem>
-          ))}
-        </FilterSelect>
-        <FilterSelect value={source} onChange={setSource} label="Source">
-          <SelectItem value="any">Any source</SelectItem>
-          {sources.map((k) => (
-            <SelectItem key={k} value={k}>
-              {sourceOf({ source: k }).label}
-            </SelectItem>
-          ))}
-        </FilterSelect>
-        <FilterSelect value={status} onChange={(v) => setStatus(v as Status)} label="Status">
-          {STATUSES.map((s) => (
-            <SelectItem key={s.value} value={s.value}>
-              {s.label}
-            </SelectItem>
-          ))}
-        </FilterSelect>
+        <FilterSelect
+          value={step}
+          onChange={setStep}
+          label="Stopped at"
+          options={[{ value: 'any', label: 'Any step' }, ...Object.entries(STEP).map(([k, v]) => ({ value: k, label: `Stopped at ${v.label}` }))]}
+        />
+        <FilterSelect
+          value={source}
+          onChange={setSource}
+          label="Source"
+          options={[{ value: 'any', label: 'Any source' }, ...sources.map((k) => ({ value: k, label: sourceOf({ source: k }).label }))]}
+        />
+        <FilterSelect value={status} onChange={(v) => setStatus(v as Status)} label="Status" options={STATUSES} />
         {filtered && (
           <button type="button" onClick={clear} className="ml-auto px-2 text-xs text-muted-foreground hover:text-foreground">
             Clear
@@ -328,7 +318,8 @@ export function LeadsPage() {
   );
 }
 
-function FilterSelect({ value, onChange, label, children }: { value: string; onChange: (v: string) => void; label: string; children: React.ComponentProps<typeof SelectContent>['children'] }) {
+/** One filter: a small pill-shaped dropdown. Options are data, so the items are drawn here. */
+function FilterSelect({ value, onChange, label, options }: { value: string; onChange: (v: string) => void; label: string; options: Array<{ value: string; label: string }> }) {
   const active = value !== 'any';
   return (
     <Select value={value} onValueChange={onChange}>
@@ -341,7 +332,13 @@ function FilterSelect({ value, onChange, label, children }: { value: string; onC
       >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>{children}</SelectContent>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
     </Select>
   );
 }
