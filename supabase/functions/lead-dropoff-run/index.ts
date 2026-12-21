@@ -236,7 +236,7 @@ async function handle(supabase: any, st: LeadOutreachSettings, hostName: string,
   if (how === "admin") {
     await supabase.from("signup_leads").update({ dropoff_sent_at: new Date().toISOString() }).eq("id", lead.id);
   }
-  return { lead: lead.id, email: emailOutcome, sms: smsOutcome, alerts: (st.alert_emails ?? []).length };
+  return { lead: lead.id, email: emailOutcome, sms: smsOutcome, alerts: only ? 0 : (st.alert_emails ?? []).length };
 }
 
 type Who = { kind: "system" } | { kind: "admin"; email: string | null };
