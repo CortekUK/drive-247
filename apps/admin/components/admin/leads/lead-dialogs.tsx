@@ -260,22 +260,30 @@ export function SmsPreview({ text, from }: { text: string; from?: string }) {
   );
 }
 
-/** The email roughly as it lands: from line, subject, message, Bryan's button. */
+/**
+ * The email roughly as it lands: a plain letter with the Drive247 logo (no
+ * card, Ghulam 22 Dec), the button above the sign-off.
+ */
 export function EmailPreview({ subject, body, button }: { subject: string; body: string; button?: string }) {
+  const paras = body.split(/\n{2,}/).filter((p) => p.trim());
+  const signoff = button && paras.length > 1 && /^(thanks|thank you|best|cheers|regards|kind regards|all the best)\b/i.test(paras[paras.length - 1].trim()) ? 1 : 0;
+  const para = (p: string, i: number) => <p key={i} className="whitespace-pre-wrap">{p}</p>;
   return (
     <div className="overflow-hidden rounded-lg border bg-background">
       <div className="space-y-0.5 border-b bg-muted/40 px-4 py-2.5 text-xs">
         <div className="text-muted-foreground">From Drive247 &lt;support@drive-247.com&gt;</div>
         <div className="font-medium text-foreground">{subject || 'No subject'}</div>
       </div>
-      <div className="space-y-3 px-4 py-4 text-sm leading-relaxed text-foreground/80">
-        {body
-          .split(/\n{2,}/)
-          .filter((p) => p.trim())
-          .map((p, i) => (
-            <p key={i} className="whitespace-pre-wrap">{p}</p>
-          ))}
-        {button && <span className="inline-block rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{button}</span>}
+      <div className="space-y-3 bg-white px-4 py-4 text-sm leading-relaxed text-[#2b2b38]">
+        <div className="pb-1">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="https://www.drive-247.com/logo-light.png" alt="Drive247" className="h-auto w-[92px]" />
+          <div className="mt-2 h-[3px] w-8 rounded bg-[#4f46e5]" />
+        </div>
+        {paras.slice(0, paras.length - signoff).map(para)}
+        {button && <span className="inline-block rounded-md bg-[#4f46e5] px-4 py-2 text-sm font-semibold text-white">{button}</span>}
+        {paras.slice(paras.length - signoff).map((p, i) => para(p, 1000 + i))}
+        <div className="border-t pt-2 text-[11px] text-[#9a9aac]">Drive247 · drive-247.com · support@drive-247.com</div>
       </div>
     </div>
   );

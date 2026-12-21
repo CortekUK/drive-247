@@ -20,7 +20,7 @@
 // SMS is then logged as "not sent" with the reason, never attempted.
 // =============================================================================
 
-import { escapeHtml, renderDrive247Email } from "./drive247-email.ts";
+import { escapeHtml, renderDrive247PlainEmail } from "./drive247-email.ts";
 import { TELNYX_API } from "./telnyx-client.ts";
 
 export interface LeadOutreachSettings {
@@ -118,11 +118,14 @@ export function renderDropoffEmail(st: LeadOutreachSettings, lead: LeadLike, hos
   const values = placeholders(lead, hostName);
   const subject = fill(st.email_subject, values).replace(/\s+/g, " ").trim();
   const text = fill(st.email_body, values);
-  const html = renderDrive247Email({
+  // The button goes above the sign-off ("Thanks, …"), as in a letter.
+  const paras = textToHtml(text);
+  const signoff = paras.length > 1 && /^(thanks|thank you|best|cheers|regards|kind regards|all the best)\b/i.test(paras[paras.length - 1]) ? 1 : 0;
+  const html = renderDrive247PlainEmail({
     preheader: `Book a free call with ${hostName} and we'll finish your setup with you.`,
-    intro: textToHtml(text),
+    intro: paras.slice(0, paras.length - signoff),
+    outro: paras.slice(paras.length - signoff),
     cta: { label: `Book a call with ${hostName}`, href: values.booking_link },
-    framed: true,
   });
   return { subject, html, text: `${text}\n\nBook a call with ${hostName}: ${values.booking_link}` };
 }
@@ -148,7 +151,7 @@ export function renderTeamAlert(lead: LeadLike, sent: { email: string; sms: stri
   const link = `${adminUrl()}/admin/leads?lead=${encodeURIComponent(lead.id)}`;
   return {
     subject: `Lead dropped off: ${name} stopped at ${stepLabel(lead.last_step)}`,
-    html: renderDrive247Email({
+    html: renderDrive247PlainEmail({
       preheader: `${name} stopped at ${stepLabel(lead.last_step)}.`,
       eyebrow: "Leads",
       title: `${escapeHtml(name)} stopped at ${escapeHtml(stepLabel(lead.last_step))}`,

@@ -25,7 +25,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { sendResendEmail } from "../_shared/resend-service.ts";
-import { DRIVE247_SENDER, renderDrive247Email } from "../_shared/drive247-email.ts";
+import { DRIVE247_SENDER, renderDrive247PlainEmail } from "../_shared/drive247-email.ts";
 import { firstName, sendLeadLineSms, siteUrl, textToHtml } from "../_shared/lead-outreach.ts";
 
 const LOG = "[lead-contact]";
@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
         const r = await sendResendEmail({
           to: lead.email,
           subject,
-          html: renderDrive247Email({ preheader: text.replace(/\s+/g, " ").slice(0, 120), intro: textToHtml(text), framed: true }),
+          html: renderDrive247PlainEmail({ preheader: text.replace(/\s+/g, " ").slice(0, 120), intro: textToHtml(text) }),
           text,
           ...DRIVE247_SENDER,
           ...(host.email ? { replyTo: host.email } : {}),

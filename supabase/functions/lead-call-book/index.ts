@@ -19,7 +19,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { checkThrottle, clientIp, recordAttempt } from "../_shared/signup-state.ts";
 import { sendResendEmail } from "../_shared/resend-service.ts";
-import { DRIVE247_SENDER, escapeHtml, renderDrive247Email } from "../_shared/drive247-email.ts";
+import { DRIVE247_SENDER, escapeHtml, renderDrive247PlainEmail } from "../_shared/drive247-email.ts";
 import { adminUrl, firstName } from "../_shared/lead-outreach.ts";
 
 const LOG = "[lead-call-book]";
@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
 
   // 1. The lead's confirmation.
   const meeting = typeof b.meeting_url === "string" && b.meeting_url ? b.meeting_url : null;
-  const html = renderDrive247Email({
+  const html = renderDrive247PlainEmail({
     preheader: `Your call with ${hostFirst} is booked for ${when(String(b.starts_at), leadTz)}.`,
     eyebrow: b.moved ? "Call moved" : "Call booked",
     title: `See you soon, ${escapeHtml(firstName(name))}`,
@@ -126,7 +126,6 @@ Deno.serve(async (req) => {
     ],
     ...(meeting ? { cta: { label: "Join the call", href: meeting } } : {}),
     note: "Need another time? Just reply to this email.",
-    framed: true,
   });
   const r1 = await sendResendEmail({
     to: email,
@@ -149,7 +148,7 @@ Deno.serve(async (req) => {
       .filter((e): e is string => typeof e === "string" && e.includes("@"))
       .map((e) => e.toLowerCase()),
   );
-  const teamHtml = renderDrive247Email({
+  const teamHtml = renderDrive247PlainEmail({
     preheader: `${name} booked a call for ${when(String(b.starts_at), String(b.timezone ?? leadTz))}.`,
     eyebrow: "Leads",
     title: `${escapeHtml(name)} ${b.moved ? "moved their" : "booked a"} call`,
