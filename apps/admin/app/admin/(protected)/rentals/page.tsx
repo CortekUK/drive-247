@@ -61,6 +61,7 @@ interface CompanyBilling {
   plan_amount_cents: number | null;
   paid_total_cents: number;
   last_paid_at: string | null;
+  last_paid_cents: number | null;
   has_card: boolean;
   rentals_30d: number;
   stripe_subscription_id: string | null;
@@ -85,7 +86,7 @@ const BILLING_STYLE: Record<BillingLabel, { text: string; className: string }> =
 const money = (cents: number | null) =>
   cents == null ? null : `${(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 const shortDate = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null;
+  iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : null;
 
 /** Which extra column set the listing is focused on. Mutually exclusive. */
 type ViewMode = 'default';
@@ -391,7 +392,9 @@ export default function RentalCompaniesPage() {
               const detail = !b
                 ? ''
                 : b.label === 'paying'
-                  ? [plan && `${plan}/mo`, b.last_paid_at && `last paid ${shortDate(b.last_paid_at)}`].filter(Boolean).join(' · ')
+                  // What Stripe actually took, on Stripe's invoice date (UTC, as
+                  // Stripe shows it), then the plan price: a discount makes them differ.
+                  ? [b.last_paid_at && `paid ${money(b.last_paid_cents)} on ${shortDate(b.last_paid_at)}`, plan && `plan ${plan}/mo`].filter(Boolean).join(' · ')
                   : b.label === 'trial'
                     ? (b.has_card ? 'card added' : 'no card')
                     : b.label === 'failed'
