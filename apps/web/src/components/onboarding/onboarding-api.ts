@@ -521,11 +521,19 @@ export function signupBegin(b: SignupBeginRequest): Promise<SignupBeginResponse>
  * Authoritative resume state. A pure read that re-verifies money against Stripe,
  * so it is both safe and worth retrying when the network hiccups.
  */
-export function signupResume(): Promise<SignupResumeResponse> {
+export function signupResume(opts: { portalSignIn?: boolean } = {}): Promise<SignupResumeResponse> {
+  // `portalSignIn`: also make a fresh one-time sign-in to the portal. Ask for it
+  // only right before opening the portal: each new one cancels the last.
   return callFunction<SignupResumeResponse>(
     "signup-resume",
-    {},
-    { auth: "session", timeoutMs: 25_000, retries: 2, dedupeKey: "signup-resume", nearDatabase: true },
+    opts.portalSignIn ? { portalSignIn: true } : {},
+    {
+      auth: "session",
+      timeoutMs: 25_000,
+      retries: opts.portalSignIn ? 0 : 2,
+      dedupeKey: opts.portalSignIn ? "signup-resume:portal" : "signup-resume",
+      nearDatabase: true,
+    },
   );
 }
 

@@ -538,6 +538,23 @@ function sanitiseMilestones(raw: unknown): ProvisionMilestone[] {
   return PROVISION_MILESTONES.filter((m) => seen.has(m));
 }
 
+/**
+ * A finished signup that just signed in on this site: a fresh one-time sign-in
+ * to its portal, made now (each new one cancels the last), else the portal's
+ * own sign-in with the email filled in (Hamza, 22 Dec).
+ */
+async function openPortalSignedIn(portalUrl: string, email: string): Promise<void> {
+  let signIn: string | null = null;
+  try {
+    const res = await signupResume({ portalSignIn: true });
+    const fresh = res.signup?.result?.portalSignInUrl;
+    if (fresh && /^https:\/\//.test(fresh)) signIn = fresh;
+  } catch (e) {
+    console.warn("[onboarding] could not make a portal sign-in link", e);
+  }
+  window.location.assign(signIn ?? `${portalUrl}/login?email=${encodeURIComponent(email)}`);
+}
+
 function stripTrailingSlash(url: string): string {
   return url.endsWith("/") ? url.slice(0, -1) : url;
 }
@@ -885,6 +902,8 @@ export function OnboardingProvider({
   }
   const [hasResumableSignup, setHasResumableSignup] = useState(false);
   const [resolving, setResolving] = useState(false);
+  // A finished signup that signed in: the portal is opening (see hydrateFromResume).
+  const [openingPortal, setOpeningPortal] = useState(false);
   const [planSwitchBlocked, setPlanSwitchBlocked] = useState<SignupPlanId | null>(null);
   const [accountMode, setAccountMode] = useState<AccountStepMode>("create");
   const [verifySentAt, setVerifySentAt] = useState<number | null>(null);
@@ -1569,21 +1588,19 @@ export function OnboardingProvider({
           void runProvision(null);
           break;
         case "done": {
-          dispatch({ type: "resumeTo", step: "done" });
-          dispatch({ type: "provisioning", patch: { phase: "succeeded" } });
           const openPortal = openPortalOnDoneRef.current;
           openPortalOnDoneRef.current = false;
           const portalUrl = dto.result?.portalUrl ? stripTrailingSlash(dto.result.portalUrl) : null;
           if (openPortal && portalUrl && /^https:\/\//.test(portalUrl)) {
-            // A fresh one-time sign-in from signup-resume, else the portal's
-            // own sign-in with the email filled in.
-            const signIn = dto.result?.portalSignInUrl;
-            window.location.assign(
-              signIn && /^https:\/\//.test(signIn)
-                ? signIn
-                : `${portalUrl}/login?email=${encodeURIComponent(dto.email ?? "")}`,
-            );
+            // Hamza, 22 Dec: straight to the portal, with "Checking your setup"
+            // kept on screen (no build screen in between), and a one-time
+            // sign-in made at this moment, so no other resume can cancel it.
+            setOpeningPortal(true);
+            void openPortalSignedIn(portalUrl, dto.email ?? "");
+            break;
           }
+          dispatch({ type: "resumeTo", step: "done" });
+          dispatch({ type: "provisioning", patch: { phase: "succeeded" } });
           break;
         }
         case "account":
@@ -3673,7 +3690,7 @@ export function OnboardingProvider({
 
   const shellValue = useMemo<OnboardingShellValue>(
     () => ({
-      resolving,
+      resolving: resolving || openingPortal,
       planSwitchBlocked,
       plans,
       accountMode,
@@ -3696,6 +3713,7 @@ export function OnboardingProvider({
     }),
     [
       resolving,
+      openingPortal,
       planSwitchBlocked,
       plans,
       accountMode,
