@@ -476,30 +476,13 @@ export function PasswordResetPanel({
             </ColumnButton>
             <ColumnLinks>
             {/*
-              Without this, a user holding a code from an email they already have
-              is forced to request another one to reach the box they need — and
-              inside the server's 60 s window that request sends nothing at all.
+              No "I have a 6-digit code" here any more (Hamza, 22 Dec): before
+              anything is sent, it invited the portal's "verification code" (an
+              email-confirmation code), which a reset can never accept. A code
+              from an earlier reset email is still usable: Send email always
+              lands on the sent screen, which has the code button, even when the
+              60 s cooldown means nothing new was sent.
             */}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                // The code belongs to an address, so it is needed here too.
-                const address = email.trim().toLowerCase();
-                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
-                  setEmailError(address ? "Please enter a valid email address." : "Please enter your email address.");
-                  return;
-                }
-                setEmail(address);
-                onEmailChange?.(address);
-                setStatus("Enter the code you already have, then choose your new password.");
-                setCodeOpen(true);
-                onViewChange("verify");
-              }}
-              className={cn(SIGNUP_HIT, "text-sm font-medium text-indigo-600 underline-offset-4 hover:underline disabled:opacity-50 dark:text-indigo-400")}
-            >
-              I have a 6-digit code
-            </button>
             <button type="button" disabled={busy} onClick={onCancel} className={cn(SIGNUP_QUIET, SIGNUP_HIT)}>
               {welcome ? "Sign in with my password" : "Back to sign in"}
             </button>
