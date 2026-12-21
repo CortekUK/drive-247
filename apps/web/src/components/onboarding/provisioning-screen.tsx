@@ -284,8 +284,10 @@ export function ProvisioningScreen() {
   useEffect(() => {
     if (!finished) return;
     const t = window.setTimeout(() => {
-      if (bryanRef.current === "no") enterPortal();
-      else setAfter("call");
+      // Bryan never holds anyone up (Neema, 20 Dec, item 7): only someone who
+      // said "Book a call" sees his calendar; everyone else goes straight in.
+      if (bryanRef.current === "yes") setAfter("call");
+      else enterPortal();
     }, DONE_HOLD_MS);
     return () => window.clearTimeout(t);
   }, [finished, enterPortal]);
