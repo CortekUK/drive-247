@@ -144,30 +144,6 @@ export function OnboardingScreen() {
   // sits in the same row as the screen's heading, wherever that lands.
   const closeRef = useRef<HTMLButtonElement>(null);
   const [closeTop, setCloseTop] = useState<number | null>(null);
-  useEffect(() => {
-    const content = contentRef.current;
-    const btn = closeRef.current;
-    const frame = btn?.parentElement;
-    if (!content || !btn || !frame) return;
-    const phone = window.matchMedia("(max-width: 639px)");
-    const place = () => {
-      const head = content.querySelector<HTMLElement>("h2, h3");
-      if (!phone.matches || !head) { setCloseTop(null); return; }
-      const line = parseFloat(getComputedStyle(head).lineHeight) || 36;
-      const top = head.getBoundingClientRect().top - frame.getBoundingClientRect().top + frame.scrollTop;
-      setCloseTop(Math.max(4, Math.round(top + Math.min(line, head.offsetHeight) / 2 - btn.offsetHeight / 2)));
-    };
-    place();
-    // The headings rise in; measure again once they have settled.
-    const later = window.setTimeout(place, 500);
-    content.addEventListener("animationend", place);
-    const ro = new ResizeObserver(place);
-    ro.observe(content);
-    const mo = new MutationObserver(place);
-    mo.observe(content, { childList: true, subtree: true });
-    phone.addEventListener("change", place);
-    return () => { window.clearTimeout(later); content.removeEventListener("animationend", place); ro.disconnect(); mo.disconnect(); phone.removeEventListener("change", place); };
-  }, [open]);
 
   /**
    * The account step's password-reset detour, mirrored up here because the two
@@ -198,6 +174,30 @@ export function OnboardingScreen() {
   // The provisioning and done steps are owned by the full-screen boot overlay,
   // so this screen closes itself the moment the flow reaches them.
   const open = isOpen && dialogStep !== null && plan !== null;
+  useEffect(() => {
+    const content = contentRef.current;
+    const btn = closeRef.current;
+    const frame = btn?.parentElement;
+    if (!content || !btn || !frame) return;
+    const phone = window.matchMedia("(max-width: 639px)");
+    const place = () => {
+      const head = content.querySelector<HTMLElement>("h2, h3");
+      if (!phone.matches || !head) { setCloseTop(null); return; }
+      const line = parseFloat(getComputedStyle(head).lineHeight) || 36;
+      const top = head.getBoundingClientRect().top - frame.getBoundingClientRect().top + frame.scrollTop;
+      setCloseTop(Math.max(4, Math.round(top + Math.min(line, head.offsetHeight) / 2 - btn.offsetHeight / 2)));
+    };
+    place();
+    // The headings rise in; measure again once they have settled.
+    const later = window.setTimeout(place, 500);
+    content.addEventListener("animationend", place);
+    const ro = new ResizeObserver(place);
+    ro.observe(content);
+    const mo = new MutationObserver(place);
+    mo.observe(content, { childList: true, subtree: true });
+    phone.addEventListener("change", place);
+    return () => { window.clearTimeout(later); content.removeEventListener("animationend", place); ro.disconnect(); mo.disconnect(); phone.removeEventListener("change", place); };
+  }, [open]);
   // iPhone Safari scrolls the page behind an overlay (seen through its
   // see-through address bar when the keyboard is open). Pin the page in place
   // while signup is open, and put it back where it was afterwards.
