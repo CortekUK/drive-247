@@ -209,8 +209,10 @@ export function OnboardingScreen() {
     const html = document.documentElement.style;
     const prev = { position: b.position, top: b.top, left: b.left, right: b.right, width: b.width, overflow: b.overflow, htmlOverflow: html.overflow };
     b.position = "fixed"; b.top = `-${y}px`; b.left = "0"; b.right = "0"; b.width = "100%"; b.overflow = "hidden"; html.overflow = "hidden";
+    const prevBg = html.backgroundColor; html.backgroundColor = "#FAFAFC";
     return () => {
       b.position = prev.position; b.top = prev.top; b.left = prev.left; b.right = prev.right; b.width = prev.width; b.overflow = prev.overflow; html.overflow = prev.htmlOverflow;
+      html.backgroundColor = prevBg;
       window.scrollTo(0, y);
     };
   }, [open]);
@@ -228,6 +230,8 @@ export function OnboardingScreen() {
       frame.style.height = keyboard ? `${vv.height}px` : "";
       frame.style.top = keyboard ? `${vv.offsetTop}px` : "";
       frame.style.bottom = keyboard ? "auto" : "";
+      // Keyboard up: drop the progress row and the air under the form.
+      if (keyboard) frame.dataset.keyboard = "1"; else delete frame.dataset.keyboard;
     };
     const raf = requestAnimationFrame(fit);
     vv.addEventListener("resize", fit);
@@ -236,7 +240,7 @@ export function OnboardingScreen() {
       cancelAnimationFrame(raf);
       vv.removeEventListener("resize", fit);
       vv.removeEventListener("scroll", fit);
-      if (frame) { frame.style.height = ""; frame.style.top = ""; frame.style.bottom = ""; }
+      if (frame) { frame.style.height = ""; frame.style.top = ""; frame.style.bottom = ""; delete frame.dataset.keyboard; }
     };
   }, [open]);
 
@@ -645,7 +649,7 @@ export function OnboardingScreen() {
           <div className="relative flex min-h-full w-full flex-col px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(min-height:701px)_and_(max-height:880px)]:pt-10 [@media(max-height:700px)]:pt-6">
             {/* Centred (Ghulam, 2026-11-23): each screen sits in the middle of
                 the window, both ways. */}
-            <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 max-sm:[&_h2]:text-[25px] max-sm:[&_h3]:text-[25px] max-sm:[&_h2]:leading-tight max-sm:[&_h3]:leading-tight [@media(max-height:880px)]:pb-3">
+            <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 [[data-keyboard]_&]:pb-4 max-sm:[&_h2]:text-[25px] max-sm:[&_h3]:text-[25px] max-sm:[&_h2]:leading-tight max-sm:[&_h3]:leading-tight [@media(max-height:880px)]:pb-3">
               <FooterSlotProvider value={footerSlot}>
                 {exitOffer ? (
                   <div key="offer">
@@ -807,7 +811,7 @@ export function OnboardingScreen() {
               the window; a fade keeps a long screen (a phone, Stripe's card
               form) readable as it scrolls under it.
             */}
-            <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-8 sm:grid sm:grid-cols-[1fr_auto_1fr] pb-[max(20px,env(safe-area-inset-bottom))] sm:pb-7 [@media(max-height:880px)]:pt-3 [@media(max-height:880px)]:pb-[max(12px,env(safe-area-inset-bottom))]">
+            <footer className="[[data-keyboard]_&]:hidden sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-8 sm:grid sm:grid-cols-[1fr_auto_1fr] pb-[max(20px,env(safe-area-inset-bottom))] sm:pb-7 [@media(max-height:880px)]:pt-3 [@media(max-height:880px)]:pb-[max(12px,env(safe-area-inset-bottom))]">
               {/* The fade, edge to edge: it spans the frame's own padding. It was
                   w-screen, which counts the scrollbar too and gave the card step
                   a sideways scrollbar. */}
