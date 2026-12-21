@@ -1019,6 +1019,7 @@ export function AccountStep({
             </Label>
             <Input
               id="signup-signin-email"
+              placeholder="you@yourcompany.com"
               name="email"
               type="email"
               autoComplete="username"
@@ -1042,6 +1043,7 @@ export function AccountStep({
               <Input
                 ref={signInPasswordRef}
                 id="signup-signin-password"
+                placeholder="Your password"
                 name="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
