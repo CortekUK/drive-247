@@ -441,7 +441,16 @@ export function AccountStep({
    * `slug` overrides the box: an address `repairSlug` rebuilt this submit,
    * which the provider's draft only receives on the next render.
    */
+  // Apple often sends no name, and the server then falls back to the start of
+  // the email ("neemaseifzadeh"). Ask for it instead (Neema, 20 Dec, item 9).
+  const [needsName] = React.useState(() => {
+    const name = initialValues.fullName.trim();
+    const local = (initialValues.email.split("@")[0] ?? "").trim().toLowerCase();
+    return !name || (!/\s/.test(name) && name.toLowerCase() === local);
+  });
+  const [ownerName, setOwnerName] = React.useState("");
   const tenantValues = (slug?: string): TenantFormValues => ({
+    ...(needsName && ownerName.trim().length >= 2 ? { ownerName: ownerName.trim() } : {}),
     companyName: tenant.companyName.trim(),
     slug: normalizeSlugClient(slug ?? tenant.slug),
     acceptedTerms: tenant.acceptedTerms,
@@ -1099,6 +1108,22 @@ export function AccountStep({
         />
 
         <div className={cn(SIGNUP_FIELDS, ONE_COLUMN, UNDER_HEAD)}>
+          {needsName && (
+            <div>
+              <Label htmlFor="signup-owner-name" className={SIGNUP_LABEL}>
+                Your name
+              </Label>
+              <Input
+                id="signup-owner-name"
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                autoComplete="name"
+                placeholder="e.g. Jordan Miller"
+                disabled={busy}
+                className={cn(SIGNUP_INPUT, "mt-1")}
+              />
+            </div>
+          )}
           <TenantIdentityFields
             value={tenant}
             busy={busy}
