@@ -297,11 +297,13 @@ export function PasswordResetPanel({
           setCode("");
           setResent(true);
           setStatus(
-            "A new code is on its way if this address can be reset. The code box has been cleared — enter the most recent code.",
+            "Sent again, if this address has an account. Use the newest email.",
           );
         } else {
           setStatus(
-            "Enter the 6-digit code we emailed, then choose your new password.",
+            welcome
+              ? "Enter the 6-digit code we emailed, then choose your new password."
+              : "Check your email. If this address has an account, we have emailed it a button that opens your dashboard.",
           );
         }
       } catch (e) {
