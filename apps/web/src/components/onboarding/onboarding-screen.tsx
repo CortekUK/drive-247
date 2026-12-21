@@ -158,13 +158,16 @@ export function OnboardingScreen() {
       setCloseTop(Math.max(4, Math.round(top + Math.min(line, head.offsetHeight) / 2 - btn.offsetHeight / 2)));
     };
     place();
+    // The headings rise in; measure again once they have settled.
+    const later = window.setTimeout(place, 500);
+    content.addEventListener("animationend", place);
     const ro = new ResizeObserver(place);
     ro.observe(content);
     ro.observe(frame);
     const mo = new MutationObserver(place);
     mo.observe(content, { childList: true, subtree: true });
     phone.addEventListener("change", place);
-    return () => { ro.disconnect(); mo.disconnect(); phone.removeEventListener("change", place); };
+    return () => { window.clearTimeout(later); content.removeEventListener("animationend", place); ro.disconnect(); mo.disconnect(); phone.removeEventListener("change", place); };
   });
 
   /**
@@ -567,7 +570,7 @@ export function OnboardingScreen() {
             onClick={onCloseButton}
             disabled={state.busy || resolving || accountReset.busy || offerApplying}
             aria-label={dialogStep === "account" ? "Close" : "Finish later"}
-            className="absolute top-4 right-4 z-10 flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 ease-out max-sm:top-2 max-sm:right-2 max-sm:size-11 hover:bg-foreground/[0.05] hover:text-foreground disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none sm:top-6 sm:right-8"
+            className="absolute top-4 right-4 z-10 flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 ease-out max-sm:top-2 max-sm:right-1 max-sm:size-11 hover:bg-foreground/[0.05] hover:text-foreground disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none sm:top-6 sm:right-8"
           >
             <X className="h-[18px] w-[18px]" />
           </button>
@@ -602,7 +605,7 @@ export function OnboardingScreen() {
           <div className="relative flex min-h-full w-full flex-col px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(min-height:701px)_and_(max-height:880px)]:pt-10 [@media(max-height:700px)]:pt-6">
             {/* Centred (Ghulam, 2026-11-23): each screen sits in the middle of
                 the window, both ways. */}
-            <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 max-sm:[&_h2]:px-9 max-sm:[&_h3]:px-9 [@media(max-height:880px)]:pb-3">
+            <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 max-sm:[&_h2]:text-[25px] max-sm:[&_h3]:text-[25px] max-sm:[&_h2]:leading-tight max-sm:[&_h3]:leading-tight [@media(max-height:880px)]:pb-3">
               <FooterSlotProvider value={footerSlot}>
                 {exitOffer ? (
                   <div key="offer">
