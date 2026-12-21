@@ -204,6 +204,7 @@ export function LeadSettingsDialog({
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testPhone, setTestPhone] = useState('');
+  const [testEmail, setTestEmail] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -265,9 +266,14 @@ export function LeadSettingsDialog({
   };
 
   const sendTest = async () => {
+    const to = testEmail.trim();
+    if (to && !EMAIL_RE.test(to)) {
+      toast.error('That is not an email address');
+      return;
+    }
     setTesting(true);
     const { data, error } = await supabase.functions.invoke('lead-dropoff-run', {
-      body: { action: 'test', ...(testPhone.trim() ? { phone: testPhone.trim() } : {}) },
+      body: { action: 'test', ...(to ? { email: to } : {}), ...(testPhone.trim() ? { phone: testPhone.trim() } : {}) },
     });
     setTesting(false);
     if (error || !data?.success) {
@@ -408,9 +414,10 @@ export function LeadSettingsDialog({
             <section className={cn('space-y-2 rounded-md border p-3')}>
               <h3 className="text-sm font-medium">Send me a test</h3>
               <p className="text-xs text-muted-foreground">
-                The saved email (and SMS, if you type a phone) to you, with sample answers. Save first to test your changes.
+                The saved email (and SMS, if you type a phone) with sample answers. Leave the email empty to send it to yourself. Save first to test your changes.
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input type="email" placeholder="Email to send it to" value={testEmail} onChange={(e) => setTestEmail(e.target.value)} />
                 <Input placeholder="Phone for the SMS (optional)" value={testPhone} onChange={(e) => setTestPhone(e.target.value)} />
                 <Button type="button" variant="outline" onClick={() => void sendTest()} disabled={testing}>
                   {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Send test'}
