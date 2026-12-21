@@ -27,7 +27,6 @@ import { OpenInBrowserPanel } from "./open-in-browser-panel";
 import { VerifyStep } from "./steps/verify-step";
 import {
   FooterSlotProvider,
-  SignupWash,
   StepLines,
   SIGNUP_ENTER,
 } from "./signup-ui";
@@ -513,7 +512,7 @@ export function OnboardingScreen() {
           className={cn(
             // The questions' screen: the whole viewport, scrolling as one page
             // when a screen is taller than the window (a phone, the card form).
-            "fixed inset-0 z-[200] overflow-y-auto overscroll-contain bg-white text-foreground outline-none dark:bg-[#0e0e14]",
+            "fixed inset-0 z-[200] overflow-y-auto overscroll-contain bg-[#FAFAFC] text-foreground outline-none dark:bg-[#0e0e14]",
             "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-200 data-[state=open]:ease-out",
             "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-200 data-[state=closed]:ease-in",
             "motion-reduce:animate-none!",
@@ -521,8 +520,8 @@ export function OnboardingScreen() {
             "[&_button:not(:disabled)]:cursor-pointer [&_a[href]]:cursor-pointer [&_[role=checkbox]:not(:disabled)]:cursor-pointer",
           )}
         >
-          {/* The portal's page wash: the one under the onboarding questions. */}
-          <SignupWash />
+          {/* The form screens are plain off-white; the lavender wash is kept for the
+              workspace build screen only (Neema, 20 Dec, item 10). */}
 
           {/* The title a screen reader announces for the whole takeover. */}
           <DialogPrimitive.Title className="sr-only">Set up your Drive247 portal</DialogPrimitive.Title>

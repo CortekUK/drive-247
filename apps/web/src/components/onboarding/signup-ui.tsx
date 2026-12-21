@@ -61,11 +61,11 @@ export const SIGNUP_LEAD = "max-w-[52ch] text-[15px] leading-relaxed text-pretty
  * phones, or iOS zooms the page into the field).
  */
 export const SIGNUP_INPUT =
-  "h-12 [@media(max-height:880px)]:h-10 [@media(max-height:700px)]:mt-0 rounded-none border-0 border-b border-foreground/15 bg-transparent px-0 text-[18px] shadow-none md:text-[18px] max-sm:text-[17px] caret-indigo-600 placeholder:text-foreground/25 focus-visible:border-indigo-600 focus-visible:ring-0 focus-visible:shadow-[inset_0_-1px_0_0_var(--color-indigo-600)] aria-invalid:border-red-500 aria-invalid:ring-0 dark:bg-transparent dark:border-white/15 dark:caret-indigo-400 dark:placeholder:text-white/25 dark:focus-visible:border-indigo-400 dark:focus-visible:shadow-[inset_0_-1px_0_0_var(--color-indigo-400)] dark:aria-invalid:ring-0";
+  "h-12 [@media(max-height:880px)]:h-11 [@media(max-height:700px)]:mt-0 rounded-xl border border-zinc-300 bg-white px-3.5 text-[18px] shadow-none md:text-[18px] max-sm:text-[17px] caret-indigo-600 placeholder:text-foreground/25 focus-visible:border-indigo-600 focus-visible:ring-[3px] focus-visible:ring-indigo-600/15 focus-visible:shadow-none aria-invalid:border-red-500 aria-invalid:ring-0 dark:bg-white/[0.04] dark:border-white/20 dark:caret-indigo-400 dark:placeholder:text-white/25 dark:focus-visible:border-indigo-400 dark:focus-visible:shadow-none dark:aria-invalid:ring-0";
 
 /** The one forward action per screen: the questions' accent pill. */
 export const SIGNUP_PRIMARY =
-  "h-11 rounded-full bg-indigo-600 px-7 text-[15px] font-medium text-white shadow-none transition-[background-color,transform] duration-200 ease-out hover:bg-indigo-700 active:translate-y-px focus-visible:ring-[3px] focus-visible:ring-indigo-500/30 disabled:pointer-events-none disabled:bg-indigo-600/25 disabled:text-white/80 disabled:opacity-100 motion-reduce:transition-none dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:disabled:bg-indigo-500/25";
+  "h-11 rounded-full bg-[#4F2FE8] px-7 text-[15px] font-semibold text-white shadow-none transition-[background-color,transform] duration-200 ease-out hover:bg-[#3F22CC] active:translate-y-px focus-visible:ring-[3px] focus-visible:ring-indigo-500/30 disabled:pointer-events-none disabled:bg-[#4F2FE8]/40 disabled:text-white/90 disabled:opacity-100 motion-reduce:transition-none dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:disabled:bg-indigo-500/25";
 
 /**
  * The footer's two angle brackets (Ghulam, 2026-11-23: "just the angle
