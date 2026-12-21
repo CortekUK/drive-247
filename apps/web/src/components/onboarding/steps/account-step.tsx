@@ -345,11 +345,6 @@ export function AccountStep({
    * password was updated and that it does not work.
    */
   const openReset = () => {
-    // The code goes to the email above, so it is needed first.
-    if (!normalizeEmail(signInEmail)) {
-      setSignInError("Enter your email address first, then tap \"Forgot password?\".");
-      return;
-    }
     onClearError?.();
     setSignInError(null);
     setResetDoneFor(null);
@@ -1024,6 +1019,7 @@ export function AccountStep({
       return (
         <PasswordResetPanel
           email={promptEmail}
+          onEmailChange={setSignInEmail}
           view={resetView}
           onViewChange={setResetView}
           cooldownUntil={resetCooldownUntil}

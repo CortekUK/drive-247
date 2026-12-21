@@ -107,8 +107,10 @@ const PASSWORD_MAX_LENGTH = 72;
 export type PasswordResetView = "request" | "verify";
 
 interface PasswordResetPanelProps {
-  /** The address the sign-in branch was already showing. Never editable here. */
+  /** The address typed on Sign in, if any. Editable on the first reset screen. */
   email: string;
+  /** The address the code was sent to, so Sign in shows it too. */
+  onEmailChange?: (email: string) => void;
   /** Which half of the detour to show. Owned by the parent so it survives a cancel. */
   view: PasswordResetView;
   onViewChange(view: PasswordResetView): void;
@@ -141,7 +143,8 @@ interface PasswordResetPanelProps {
 }
 
 export function PasswordResetPanel({
-  email,
+  email: initialEmail,
+  onEmailChange,
   view,
   onViewChange,
   cooldownUntil,
@@ -154,6 +157,10 @@ export function PasswordResetPanel({
 }: PasswordResetPanelProps) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // Hamza, 22 Dec: "Forgot password?" always opens this screen; the email is
+  // typed here when Sign in had none.
+  const [email, setEmail] = React.useState(initialEmail);
+  const [emailError, setEmailError] = React.useState<string | null>(null);
 
   const [code, setCode] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -262,12 +269,20 @@ export function PasswordResetPanel({
   const requestCode = React.useCallback(
     async (isResend: boolean) => {
       if (busy || cooling) return;
+      const address = email.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+        setEmailError(address ? "Please enter a valid email address." : "Please enter your email address.");
+        return;
+      }
+      setEmailError(null);
+      if (address !== email) setEmail(address);
+      onEmailChange?.(address);
       setBusy(true);
       setError(null);
       setResent(false);
       setStatus(isResend ? "Requesting a new code." : "Requesting your reset code.");
       try {
-        await signupResetRequest(email);
+        await signupResetRequest(address);
         if (gone()) return;
         onCooldownUntilChange(Date.now() + RESEND_COOLDOWN_MS);
         onViewChange("verify");
@@ -294,14 +309,14 @@ export function PasswordResetPanel({
         if (!gone()) setBusy(false);
       }
     },
-    [busy, cooling, email, gone, onCooldownUntilChange, onViewChange],
+    [busy, cooling, email, gone, onCooldownUntilChange, onEmailChange, onViewChange],
   );
 
   // Neema, 7 Dec: the code goes out as the panel opens. Once per panel; inside
   // the resend window the code already sent is the one to type.
   const autoSentRef = React.useRef(false);
   React.useEffect(() => {
-    if (!autoSend || autoSentRef.current || view !== "request") return;
+    if (!autoSend || !email || autoSentRef.current || view !== "request") return;
     autoSentRef.current = true;
     if (cooldownUntil > Date.now()) {
       onViewChange("verify");
@@ -404,12 +419,45 @@ export function PasswordResetPanel({
             </h3>
           </PhoneHeadingRow>
           <p className={cn(SIGNUP_LEAD, "mx-auto mt-4 text-center")}>
-            We&apos;ll email a 6-digit code to{" "}
-            {/* break-all: a long address must not push the dialog sideways at 375px. */}
-            <span className="font-medium break-all text-foreground max-sm:[word-break:normal] max-sm:[overflow-wrap:break-word]">{email}</span>
-            {welcome ? " so you can pick up where you left off. " : ". "}
-            It expires in 15 minutes.
+            Enter your email and we&apos;ll send you a 6-digit code
+            {welcome ? " so you can pick up where you left off" : ""}. It expires in 15 minutes.
           </p>
+
+          <form
+            noValidate
+            className="mx-auto mt-8 w-full max-w-md"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void requestCode(false);
+            }}
+          >
+            <Label htmlFor="signup-reset-request-email" className={SIGNUP_LABEL}>
+              Email
+            </Label>
+            <Input
+              id="signup-reset-request-email"
+              name="email"
+              type="email"
+              autoComplete="username"
+              placeholder="you@yourcompany.com"
+              value={email}
+              disabled={busy}
+              autoFocus={!email}
+              aria-invalid={emailError ? true : undefined}
+              aria-describedby={emailError ? "signup-reset-request-email-error" : undefined}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setEmailError(null);
+              }}
+              className={cn(SIGNUP_INPUT, "mt-1", emailError && "border-destructive")}
+            />
+            {emailError ? (
+              <p id="signup-reset-request-email-error" role="alert" className="mt-1.5 text-sm text-destructive">
+                {emailError}
+              </p>
+            ) : null}
+            <button type="submit" hidden aria-hidden tabIndex={-1} />
+          </form>
 
           {errorBanner}
 
@@ -428,6 +476,14 @@ export function PasswordResetPanel({
               type="button"
               disabled={busy}
               onClick={() => {
+                // The code belongs to an address, so it is needed here too.
+                const address = email.trim().toLowerCase();
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+                  setEmailError(address ? "Please enter a valid email address." : "Please enter your email address.");
+                  return;
+                }
+                setEmail(address);
+                onEmailChange?.(address);
                 setStatus("Enter the code you already have, then choose your new password.");
                 onViewChange("verify");
               }}
