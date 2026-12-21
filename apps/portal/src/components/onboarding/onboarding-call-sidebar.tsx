@@ -45,6 +45,7 @@ import { AddToCalendar, OnboardingCallBooking } from "@/components/onboarding/on
 import { Textarea } from "@/components/ui-v2/textarea";
 import { formatCallFull } from "@/lib/onboarding-call-time";
 import { HOME_PALETTE } from "@/components/dashboard-v2/home/ui";
+import { setOnboardingCallOpen } from "@/lib/onboarding-call-open";
 
 export function OnboardingCallSidebarCard({ collapsed = false }: { collapsed?: boolean }) {
   const { tenant } = useTenant();
@@ -62,6 +63,12 @@ export function OnboardingCallSidebarCard({ collapsed = false }: { collapsed?: b
   const first = useFirstSteps();
   const { callState: state, mark, fake } = first;
   const { cancel } = useOnboardingCallCalendar({ enabled: false });
+
+  // The quick tour waits while the calendar is open.
+  useEffect(() => {
+    setOnboardingCallOpen(calendarOpen);
+    return () => setOnboardingCallOpen(false);
+  }, [calendarOpen]);
 
   // The "Book Your Free Onboarding Call" emails link to `/?book-call=1`: open
   // the calendar on arrival, once, and drop the flag so a refresh does not.
