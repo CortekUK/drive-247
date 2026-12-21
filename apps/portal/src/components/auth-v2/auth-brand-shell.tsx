@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { CompanyMark } from "@/components/auth-v2/company-mark";
+import { HeroTypedHeadline } from "@/components/shared/layout/hero-typed-headline";
 import { useTenantBranding } from "@/hooks/use-tenant-branding";
 import { usePortalExperience } from "@/lib/v2-context";
 import {
@@ -84,6 +85,8 @@ export function AuthBrandShell({ children }: { children: React.ReactNode }) {
   const heroImage = branding?.hero_background_url || null;
   const heroOnDark = !!heroImage || !hero.isLight;
   const heroLogo = heroOnDark ? PLATFORM_LOGO_DARK_GROUND : PLATFORM_LOGO_LIGHT_GROUND;
+  // The headline in the accent, readable on its own tint (as on the login).
+  const accentInk = brandInk(accentSource, heroOnDark);
 
   const mobile = brandSurface(accentSource, isDarkMode);
   const mobileOnDark = !mobile.isLight;
@@ -141,6 +144,10 @@ export function AuthBrandShell({ children }: { children: React.ReactNode }) {
               a broken-image glyph where the brand should be is worse than a
               generic mark. */}
           {v2Link ? <CompanyMark /> : <img src={heroLogo} alt={appName} className="h-14 w-auto max-w-[220px] object-contain" />}
+        </div>
+        {/* Hamza, 22 Dec: the same typed headline as the login, so this side is not empty. */}
+        <div className="relative z-10">
+          <HeroTypedHeadline appName={appName} accentInk={accentInk} onDark={heroOnDark} />
         </div>
         <p
           className={`relative z-10 text-xs ${
