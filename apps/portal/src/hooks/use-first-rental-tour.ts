@@ -25,6 +25,7 @@ import {
   getSystemAnnouncementPriority,
   useSystemAnnouncementPriority,
 } from '@/lib/announcements/system-priority';
+import { isOnboardingCallOpen, useOnboardingCallOpen } from '@/lib/onboarding-call-open';
 import {
   AUTOSTART_DELAY_MS,
   REPLAY_TOUR_EVENT,
@@ -307,7 +308,9 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
   const [current, setCurrent] = useState<ResolvedStep | null>(null);
 
   // A system announcement dialog is due or on screen: it goes first.
-  const systemBusy = useSystemAnnouncementPriority() !== 'idle';
+  // Bryan's calendar open counts as busy too: the tour waits for it to close.
+  const callOpen = useOnboardingCallOpen();
+  const systemBusy = useSystemAnnouncementPriority() !== 'idle' || callOpen;
   /** Set while the run on screen launched by itself and is still untouched. */
   const [autoRun, setAutoRunState] = useState<AutoRun | null>(null);
   const autoRunRef = useRef<AutoRun | null>(null);
@@ -798,7 +801,7 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
     const wait = AUTOSTART_DELAY_MS + arrivalHoldMs();
     const timer = setTimeout(() => {
       if (autostartDone.current || phaseRef.current !== 'idle') return;
-      if (getSystemAnnouncementPriority() !== 'idle') return;
+      if (getSystemAnnouncementPriority() !== 'idle' || isOnboardingCallOpen()) return;
       if (launch({ markSeen: true, auto: 'autostart', required: isNewCompany })) autostartDone.current = true;
     }, wait);
     return () => clearTimeout(timer);
