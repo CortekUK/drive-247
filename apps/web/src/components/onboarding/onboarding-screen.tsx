@@ -187,10 +187,14 @@ export function OnboardingScreen() {
       const el = document.activeElement as HTMLElement | null;
       return !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
     };
+    // The full screen height, remembered: iPhone Safari does not always change
+    // innerHeight when the keyboard opens, so it cannot be the yardstick.
+    let full = Math.max(window.innerHeight, document.documentElement.clientHeight, vv.height);
     const fit = () => {
       const el = frame();
       if (!el) return;
-      const keyboardUp = typing() && window.innerHeight - vv.height > 150;
+      if (!typing()) full = Math.max(full, vv.height);
+      const keyboardUp = typing() && full - vv.height > 150;
       el.style.height = keyboardUp ? Math.round(vv.height) + "px" : "";
       el.style.top = keyboardUp ? Math.round(vv.offsetTop) + "px" : "";
       el.style.bottom = keyboardUp ? "auto" : "";
@@ -198,10 +202,12 @@ export function OnboardingScreen() {
     const left = () => window.setTimeout(() => { if (!typing()) fit(); }, 0);
     vv.addEventListener("resize", fit);
     vv.addEventListener("scroll", fit);
+    document.addEventListener("focusin", fit);
     document.addEventListener("focusout", left);
     return () => {
       vv.removeEventListener("resize", fit);
       vv.removeEventListener("scroll", fit);
+      document.removeEventListener("focusin", fit);
       document.removeEventListener("focusout", left);
       const el = frame();
       if (el) { el.style.height = ""; el.style.top = ""; el.style.bottom = ""; }
