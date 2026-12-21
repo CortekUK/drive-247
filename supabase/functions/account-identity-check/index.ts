@@ -22,19 +22,12 @@ import postgres from "https://deno.land/x/postgresjs@v3.4.5/mod.js";
 import { decide, PASSWORD_SET, type IdentityState } from "../_shared/account-identity-rules.ts";
 import { PENDING_EMAIL, PENDING_PASSWORD } from "../_shared/signup-account-rules.ts";
 
-/**
- * How this session was signed in, from the token's `amr` claim. getUser() has
- * already checked the token, so reading its payload here is safe.
- */
-function signInMethods(jwt: string): string[] {
-  try {
-    const part = jwt.split(".")[1] ?? "";
-    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "="));
-    const amr = JSON.parse(json)?.amr;
-    return Array.isArray(amr) ? amr.map((a: any) => String(a?.method ?? a)) : [];
-  } catch {
-    return [];
-  }
+/** A reset link's proof is good for an hour after the email was sent. */
+const RESET_PROOF_MS = 60 * 60 * 1000;
+
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 const LOG = "[account-identity-check]";
@@ -106,12 +99,18 @@ Deno.serve(async (req) => {
     // 3-step signup who chose a password in the profile rather than in the
     // verify window still read as "no password": Disconnect Google and email
     // changes were refused, and the window kept asking (review finding 1).
-    // The email flag is left alone, unless this session came from a password-
-    // reset link (amr "recovery"): that link was emailed to this address, so
-    // opening it proves the inbox just as the window's code does (Hamza, 22 Dec).
+    // The email flag is left alone, unless the page passes the one-time proof
+    // from an emailed reset link (signup-password-reset): that link reached
+    // this inbox, so it proves the address just as the window's code does
+    // (Hamza, 22 Dec). The proof is spent here.
     if (action === "password_set") {
-      const fromResetLink = signInMethods(bearer).includes("recovery");
       const appMeta = (who.user.app_metadata ?? {}) as Record<string, any>;
+      const pw = appMeta.d247_pwreset && typeof appMeta.d247_pwreset === "object" ? appMeta.d247_pwreset : {};
+      const proof = typeof body.resetProof === "string" ? body.resetProof : "";
+      const proofAt = pw.proofAt ? Date.parse(pw.proofAt) : NaN;
+      const fromResetLink = !!proof && !!pw.proofHash &&
+        Number.isFinite(proofAt) && Date.now() - proofAt < RESET_PROOF_MS &&
+        (await sha256Hex(proof)) === pw.proofHash;
       const signup = appMeta.d247_signup && typeof appMeta.d247_signup === "object" ? appMeta.d247_signup : null;
       const emailProof = fromResetLink && appMeta[PENDING_EMAIL] === true
         ? (() => {
@@ -123,6 +122,7 @@ Deno.serve(async (req) => {
               [PASSWORD_SET]: true,
               [PENDING_PASSWORD]: false,
               [PENDING_EMAIL]: false,
+              d247_pwreset: { ...pw, proofHash: null, proofAt: null },
               ...(signup ? { d247_signup: { ...rest, emailVerifiedAt: now, updatedAt: now } } : {}),
             },
           };

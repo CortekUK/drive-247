@@ -859,8 +859,12 @@ export function signupResetComplete(b: {
 }
 
 /** After a password is set from the emailed reset link: clears the signup's "password still owed" flag. */
-export function accountPasswordSet(): Promise<unknown> {
-  return callFunction<unknown>("account-identity-check", { action: "password_set" }, { auth: "session", timeoutMs: 15_000 });
+export function accountPasswordSet(resetProof?: string | null): Promise<unknown> {
+  return callFunction<unknown>(
+    "account-identity-check",
+    resetProof ? { action: "password_set", resetProof } : { action: "password_set" },
+    { auth: "session", timeoutMs: 15_000 },
+  );
 }
 
 /**

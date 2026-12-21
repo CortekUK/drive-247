@@ -44,6 +44,8 @@ type Phase = "form" | "opening" | "saved-no-portal";
 
 export function ResetPasswordScreen() {
   const [tokenHash, setTokenHash] = React.useState<string | null | undefined>(undefined);
+  /** The link's one-time proof of the inbox; saving with it also confirms the email. */
+  const [resetProof, setResetProof] = React.useState<string | null>(null);
   const [password, setPassword] = React.useState("");
   const [confirm, setConfirm] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
@@ -71,6 +73,7 @@ export function ResetPasswordScreen() {
     const p = new URLSearchParams(raw);
     const hash = p.get("token_hash");
     setTokenHash(hash && p.get("type") === "recovery" ? hash : null);
+    setResetProof(p.get("proof"));
   }, []);
 
   const rules = PORTAL_PASSWORD_RULES.map((rule) => ({ rule, met: rule.test(password) }));
@@ -118,7 +121,7 @@ export function ResetPasswordScreen() {
         return;
       }
       setPhase("opening");
-      await accountPasswordSet().catch((err) => console.warn("[reset-password] password flag not cleared", err));
+      await accountPasswordSet(resetProof).catch((err) => console.warn("[reset-password] password flag not cleared", err));
       let target: string | null = null;
       try {
         const res = await signupResume({ portalSignIn: true });
