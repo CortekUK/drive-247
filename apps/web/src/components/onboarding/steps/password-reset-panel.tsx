@@ -65,15 +65,7 @@ import {
   toOnboardingError,
 } from "@/components/onboarding/onboarding-api";
 import type { SignupErrorCode } from "@/components/onboarding/onboarding-types";
-import {
-  PasswordToggle,
-  STRENGTH_BAR_CLASS,
-} from "@/components/onboarding/password-toggle";
-import {
-  isPasswordAcceptable,
-  passwordRuleState,
-  passwordStrength,
-} from "@/lib/signup-validation";
+import { PasswordToggle } from "@/components/onboarding/password-toggle";
 
 /**
  * Any thrown value -> the server's code plus a sentence to show.
@@ -103,6 +95,16 @@ const RESEND_COOLDOWN_MS = 60_000;
  * a password the server was always going to reject.
  */
 const PASSWORD_MAX_LENGTH = 72;
+
+// The portal's rule for a new password (its Forgot password and Change password,
+// and the landing site's reset page): this is the password they sign in to the
+// portal with (Hamza, 22 Dec). Signup itself keeps its own rule.
+const RESET_PASSWORD_RULES: ReadonlyArray<{ id: string; label: string; test: (p: string) => boolean }> = [
+  { id: "length", label: "12 characters or more", test: (p) => p.length >= 12 },
+  { id: "upper", label: "An uppercase letter", test: (p) => /[A-Z]/.test(p) },
+  { id: "lower", label: "A lowercase letter", test: (p) => /[a-z]/.test(p) },
+  { id: "number", label: "A number", test: (p) => /\d/.test(p) },
+];
 
 export type PasswordResetView = "request" | "verify";
 
@@ -332,10 +334,9 @@ export function PasswordResetPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSend]);
 
-  const rules = passwordRuleState(password);
-  const strength = passwordStrength(password);
+  const rules = RESET_PASSWORD_RULES.map((rule) => ({ rule, met: rule.test(password) }));
   const tooLong = password.length > PASSWORD_MAX_LENGTH;
-  const passwordOk = isPasswordAcceptable(password) && !tooLong;
+  const passwordOk = rules.every((r) => r.met) && !tooLong;
   const confirmOk = confirm.length > 0 && confirm === password;
   const showMismatch = touched.confirm && confirm.length > 0 && !confirmOk;
   const canSubmit = !busy && code.length === 6 && passwordOk && confirmOk;
@@ -730,22 +731,6 @@ export function PasswordResetPanel({
                   </p>
                 ))}
 
-                {password.length > 0 && (
-                  <div className="col-span-2 flex items-center gap-2 pt-0.5">
-                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-                      <div
-                        className={cn(
-                          "h-full rounded-full transition-all duration-300",
-                          STRENGTH_BAR_CLASS[strength.score],
-                        )}
-                        style={{ width: `${strength.percent}%` }}
-                      />
-                    </div>
-                    <span className="text-xs text-muted-foreground">
-                      {strength.label}
-                    </span>
-                  </div>
-                )}
               </div>
 
               {/*

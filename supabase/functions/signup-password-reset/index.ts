@@ -611,12 +611,14 @@ Deno.serve(async (req) => {
   // endpoint that is anon-callable must not be a softer door into the same
   // account than the one that created it — otherwise the reset becomes a
   // password-policy downgrade you can drive from curl.
-  // 8 since 2026-11-25, the same rule as the signup form.
-  if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+  // The portal's rule since 22 Dec 2026 (Hamza): 12+ characters with an
+  // uppercase letter, a lowercase letter and a number, as its Forgot password
+  // and Change password ask. (8 with a letter and a number from 2026-11-25.)
+  if (newPassword.length < 12 || !/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/\d/.test(newPassword)) {
     return done(
       signupError(
         "RESET_PASSWORD_WEAK",
-        "Use at least 8 characters, including a letter and a number.",
+        "Use at least 12 characters, with an uppercase letter, a lowercase letter and a number.",
         400,
       ),
     );
