@@ -91,7 +91,7 @@ const shortDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : null;
 
 /** Which extra column set the listing is focused on. Mutually exclusive. */
-type ViewMode = 'default' | 'subscriptions' | 'leads' | 'contacted';
+type ViewMode = 'default' | 'subscriptions' | 'leads';
 
 /**
  * The views, as the sidebar lists them (Ghulam, 10 Dec 2026): opening Rental
@@ -108,15 +108,15 @@ type ViewMode = 'default' | 'subscriptions' | 'leads' | 'contacted';
  * Trial and No card were rail tabs for an hour the same day; they are now
  * filters inside Subscriptions (Ghulam).
  *
- * Leads and Contacted (22 Dec 2026, Ghulam): Bryan's leads live here too, so
- * everyone we sell to is in one place (components/admin/leads). /admin/leads
- * redirects to ?view=leads.
+ * Leads (22 Dec 2026, Ghulam): Bryan's leads live here too, so everyone we sell
+ * to is in one place (components/admin/leads). /admin/leads redirects to
+ * ?view=leads; one lead opens at /admin/leads/<id>. There is no Contacted tab
+ * (Ghulam, 22 Dec): the Leads list filters by it.
  */
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'default', label: 'All companies' },
   { id: 'subscriptions', label: 'Subscriptions' },
   { id: 'leads', label: 'Leads' },
-  { id: 'contacted', label: 'Contacted' },
 ];
 const VIEW_PARAM = 'view';
 const isViewMode = (v: string | null): v is ViewMode => VIEWS.some((x) => x.id === v);
@@ -159,7 +159,9 @@ export default function RentalCompaniesPage() {
   // which would need a Suspense boundary around the whole page.
   useEffect(() => {
     const v = new URL(window.location.href).searchParams.get(VIEW_PARAM);
-    if (isViewMode(v)) setViewMode(v);
+    // The Contacted tab is gone (22 Dec): old links open Leads.
+    if (v === 'contacted') setViewMode('leads');
+    else if (isViewMode(v)) setViewMode(v);
   }, []);
   /* Picking a view in the sidebar. Rewrites the link without a navigation.
      Stable, because the sidebar registration depends on it. */
@@ -268,7 +270,7 @@ export default function RentalCompaniesPage() {
     });
 
   if (viewMode === 'subscriptions') return <SubscriptionsView />;
-  if (viewMode === 'leads' || viewMode === 'contacted') return <LeadsPage view={viewMode} />;
+  if (viewMode === 'leads') return <LeadsPage />;
 
   if (loading) {
     return (

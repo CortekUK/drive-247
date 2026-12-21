@@ -16,7 +16,9 @@
 //
 // Calls:
 //   {}                                pg_cron, every 10 minutes (x-platform-secret)
-//   { action: "send_now", leadId }    a super admin, from the lead's row
+//   { action: "send_now", leadId, only? } a super admin, from the lead's row;
+//                                     only "email" or "sms" sends that one alone
+//                                     (the Email / SMS pills) and tells nobody
 //   { action: "test", email?, phone?} a super admin: the email/SMS with sample
 //                                     answers, to them; nothing is logged on a lead
 //
@@ -103,7 +105,10 @@ Deno.serve(async (req) => {
     if (!lead) return jsonResponse({ error: "Unknown lead" }, 404);
     const { data: portal } = await supabase.rpc("signup_lead_has_portal", { p_auth_user: lead.auth_user_id, p_email: lead.email });
     if (portal === true) return jsonResponse({ error: "This person already has a portal: they are a customer now." }, 409);
-    const result = await handle(supabase, st as LeadOutreachSettings, hostName, lead, "admin");
+    const only = body.only === "email" || body.only === "sms" ? body.only : undefined;
+    if (only === "email" && !lead.email) return jsonResponse({ error: "This lead has no email" }, 400);
+    if (only === "sms" && !lead.phone) return jsonResponse({ error: "This lead has no phone number" }, 400);
+    const result = await handle(supabase, st as LeadOutreachSettings, hostName, lead, "admin", only);
     return jsonResponse({ success: true, result });
   }
 
@@ -135,7 +140,7 @@ Deno.serve(async (req) => {
 });
 
 // deno-lint-ignore no-explicit-any
-async function handle(supabase: any, st: LeadOutreachSettings, hostName: string, lead: any, how: "auto" | "admin") {
+async function handle(supabase: any, st: LeadOutreachSettings, hostName: string, lead: any, how: "auto" | "admin", only?: "email" | "sms") {
   // Claim first, so two runs never message the same person twice.
   const { data: claimed } = await supabase
     .from("signup_leads")
@@ -151,7 +156,7 @@ async function handle(supabase: any, st: LeadOutreachSettings, hostName: string,
 
   // 1. Email.
   let emailOutcome = "No email on the lead";
-  if (lead.email) {
+  if (lead.email && only !== "sms") {
     const mail = renderDropoffEmail(st, lead, hostName);
     const r = await sendResendEmail({
       to: lead.email,
@@ -173,7 +178,9 @@ async function handle(supabase: any, st: LeadOutreachSettings, hostName: string,
 
   // 2. SMS.
   let smsOutcome = "No phone on the lead";
-  if (lead.phone && st.sms_enabled) {
+  if (only === "email") {
+    smsOutcome = "Not sent this time";
+  } else if (lead.phone && (st.sms_enabled || only === "sms")) {
     const text = renderDropoffSms(st, lead, hostName);
     const r = await sendLeadLineSms(st.lead_line_number, lead.phone, text);
     smsOutcome = r.status === "sent" ? "Sent" : `${r.status === "skipped" ? "Not sent" : "Failed"}: ${r.reason}`;
@@ -188,9 +195,9 @@ async function handle(supabase: any, st: LeadOutreachSettings, hostName: string,
     log({ kind: "dropoff_sms", channel: "sms", recipient: lead.phone, status: "skipped", summary: "Drop-off SMS not sent (turned off)" });
   }
 
-  // 3. Team alert emails.
+  // 3. Team alert emails (not for a single message sent from a pill).
   const alert = renderTeamAlert(lead, { email: emailOutcome, sms: smsOutcome });
-  for (const to of (st.alert_emails ?? []).filter((e) => typeof e === "string" && e.includes("@"))) {
+  for (const to of only ? [] : (st.alert_emails ?? []).filter((e) => typeof e === "string" && e.includes("@"))) {
     const r = await sendResendEmail({
       to,
       subject: alert.subject,
@@ -208,14 +215,14 @@ async function handle(supabase: any, st: LeadOutreachSettings, hostName: string,
 
   // 4. Push to super admins' phones (PWA), through the audit log trigger.
   const name = String(lead.full_name ?? "").trim() || lead.email || "Someone";
-  const { error: auditError } = await supabase.from("audit_logs").insert({
+  const { error: auditError } = only ? { error: null } : await supabase.from("audit_logs").insert({
     action: "lead_dropped_off",
     entity_type: "signup_lead",
     entity_id: lead.id,
     is_super_admin_action: false,
     details: { reference: `${name} · stopped at ${stepLabel(lead.last_step)}`, lead_id: lead.id, email: lead.email },
   });
-  log({
+  if (!only) log({
     kind: "team_push", channel: "push",
     status: auditError ? "failed" : "ok",
     summary: auditError ? "Phone notification could not be queued" : "Phone notification sent to the team (those who turned it on)",

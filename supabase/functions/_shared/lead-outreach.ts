@@ -148,7 +148,7 @@ export function renderTeamAlert(lead: LeadLike, sent: { email: string; sms: stri
     { label: "Drop-off email", value: escapeHtml(sent.email) },
     { label: "Drop-off SMS", value: escapeHtml(sent.sms) },
   ];
-  const link = `${adminUrl()}/admin/leads?lead=${encodeURIComponent(lead.id)}`;
+  const link = `${adminUrl()}/admin/leads/${encodeURIComponent(lead.id)}`;
   return {
     subject: `Lead dropped off: ${name} stopped at ${stepLabel(lead.last_step)}`,
     html: renderDrive247PlainEmail({

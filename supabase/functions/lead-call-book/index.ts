@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
         { label: "Notes", value: escapeHtml(str(body.notes, 1000) || "—") },
       ],
     },
-    cta: { label: "Open the lead", href: `${adminUrl()}/admin/leads${b.lead_id ? `?lead=${b.lead_id}` : ""}` },
+    cta: { label: "Open the lead", href: `${adminUrl()}/admin/${b.lead_id ? `leads/${b.lead_id}` : "rentals?view=leads"}` },
   });
   for (const to of team) {
     const r = await sendResendEmail({

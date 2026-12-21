@@ -1,72 +1,58 @@
 'use client';
 
 /**
- * Leads and Contacted — two tabs of Rental Companies (Ghulam, 21–22 Dec 2026).
+ * Leads — a tab of Rental Companies (Ghulam, 21–22 Dec 2026).
  *
  * A LEAD started the drive-247.com signup and has no portal yet, card or not.
- * Once their portal exists they are a customer and leave both lists for good:
- * public.admin_leads() checks for the company every time. They then show under
- * Subscriptions (trial).
+ * Once their portal exists they are a customer and leave this list for good:
+ * public.admin_leads() checks for the company every time.
  *
- * Leads: people nobody on our side has contacted yet. Each row is kept simple
- * (Ghulam, 22 Dec): the name, an Info button (everything else, in a dialog),
- * where they came from, the step they stopped at, when they dropped off, which
- * automatic messages went (an Email and a Text pill, or Send now), the PostHog
- * recording, the log, and Contact.
+ * The table is kept quiet (Ghulam, 22 Dec): the name, where they came from,
+ * the step they stopped at, the day and time they dropped off, the automatic
+ * message as two pills (Email, SMS: grey until sent, press one to send it), when
+ * Bryan last got in touch, and Contact, which opens the lead's own page
+ * (/admin/leads/<id>). Info, the PostHog recording and the log sit in the ⋯
+ * menu. Filters are dropdowns in one bar, so more can join without clutter.
  *
- * Contacted: leads Bryan emailed, texted or called (lead-contact), with their
- * last contact and the promo code he gave them.
- *
- * Data: admin_leads(), admin_lead_events(), lead_outreach_settings.
- * Sending: lead-dropoff-run (automatic, every 10 minutes) and lead-contact.
+ * Data: admin_leads(). Sending: lead-dropoff-run (send_now, one channel).
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarCheck, Info, Loader2, Mail, MessageSquare, PlayCircle, RefreshCw, ScrollText, Send, Settings2, UserPlus } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { Check, Info, Loader2, Mail, MessageSquare, MoreHorizontal, RefreshCw, ScrollText, Settings2, SlidersHorizontal, UserPlus } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { FilterChip, FilterSearch } from '@/components/admin/filter-primitives';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { FilterSearch } from '@/components/admin/filter-primitives';
 import { HEADER_ACTIONS, PAGE_DESCRIPTION, PAGE_HEADER, PAGE_HEADER_TEXT, PAGE_TITLE } from '@/components/admin/header-buttons';
 import { NoMatchState } from '@/components/admin/empty-state';
 import { toast } from '@/components/ui/sonner';
 import { LeadInfoDialog, LeadLogDialog, LeadSettingsDialog } from './lead-dialogs';
-import { AddLeadDialog, LeadContactDialog } from './lead-contact';
-import { ago, Pill, posthogRecordingUrl, shortDateTime, sourceOf, STEP, type LeadRow } from './lead-model';
+import { AddLeadDialog } from './lead-contact';
+import { PostHogLogo } from './posthog-logo';
+import { STEP, dayTime, posthogRecordingUrl, sourceOf, type LeadRow } from './lead-model';
 
-export type LeadsView = 'leads' | 'contacted';
+type Status = 'any' | 'new' | 'contacted' | 'call' | 'offer';
+const STATUSES: Array<{ value: Status; label: string }> = [
+  { value: 'any', label: 'Anyone' },
+  { value: 'new', label: 'Not contacted yet' },
+  { value: 'contacted', label: 'Contacted' },
+  { value: 'call', label: 'Call booked' },
+  { value: 'offer', label: 'Given an offer' },
+];
 
-type Chip = 'all' | 'details' | 'business' | 'card' | 'call' | 'offer' | 'meta' | 'google';
-
-const CHIPS: Record<LeadsView, Array<{ id: Chip; label: string }>> = {
-  leads: [
-    { id: 'all', label: 'All' },
-    { id: 'details', label: 'Stopped at details' },
-    { id: 'business', label: 'Stopped at business' },
-    { id: 'card', label: 'Stopped at card' },
-    { id: 'meta', label: 'Meta ads' },
-    { id: 'google', label: 'Google ads' },
-    { id: 'call', label: 'Call booked' },
-  ],
-  contacted: [
-    { id: 'all', label: 'All' },
-    { id: 'offer', label: 'Given an offer' },
-    { id: 'call', label: 'Call booked' },
-  ],
-};
-
-function inChip(r: LeadRow, chip: Chip): boolean {
-  switch (chip) {
-    case 'details':
-    case 'business':
-    case 'card':
-      return (r.last_step ?? 'details') === chip;
-    case 'meta':
-    case 'google':
-      return r.source === chip;
+function inStatus(r: LeadRow, s: Status) {
+  switch (s) {
+    case 'new':
+      return !r.contacted_at;
+    case 'contacted':
+      return !!r.contacted_at;
     case 'call':
       return !!r.next_call_at;
     case 'offer':
@@ -76,25 +62,22 @@ function inChip(r: LeadRow, chip: Chip): boolean {
   }
 }
 
-const CONTACT_KIND: Record<string, string> = {
-  contact_email: 'Emailed',
-  contact_sms: 'Texted',
-  contact_call: 'Called',
-};
+const CONTACT_WORD: Record<string, string> = { contact_email: 'Emailed', contact_sms: 'Texted', contact_call: 'Called' };
 
-const SENT = 'border-success/30 bg-success/10 text-success';
-
-export function LeadsPage({ view = 'leads' }: { view?: LeadsView }) {
+export function LeadsPage() {
+  const router = useRouter();
   const [rows, setRows] = useState<LeadRow[] | null>(null);
-  const [chip, setChip] = useState<Chip>('all');
   const [search, setSearch] = useState('');
+  const [step, setStep] = useState('any');
+  const [source, setSource] = useState('any');
+  const [status, setStatus] = useState<Status>('any');
   const [refreshing, setRefreshing] = useState(false);
   const [infoFor, setInfoFor] = useState<LeadRow | null>(null);
   const [logFor, setLogFor] = useState<LeadRow | null>(null);
-  const [contactFor, setContactFor] = useState<LeadRow | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [sending, setSending] = useState<string | null>(null);
+  const [smsOn, setSmsOn] = useState(true);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('admin_leads');
@@ -109,18 +92,19 @@ export function LeadsPage({ view = 'leads' }: { view?: LeadsView }) {
 
   useEffect(() => {
     void load();
+    void supabase
+      .from('lead_outreach_settings')
+      .select('sms_enabled')
+      .eq('id', true)
+      .maybeSingle()
+      .then(({ data }) => setSmsOn((data as { sms_enabled?: boolean } | null)?.sms_enabled !== false));
   }, [load]);
-  useEffect(() => setChip('all'), [view]);
 
-  // ?lead=<id> (from the team alert email) opens that lead's log. Read from the
-  // address bar: this renders inside Rental Companies, which has no Suspense
-  // boundary for useSearchParams.
+  // ?lead=<id> (older team emails) opens that lead's page.
   useEffect(() => {
-    if (!rows) return;
     const wanted = new URL(window.location.href).searchParams.get('lead');
-    const hit = wanted ? rows.find((r) => r.lead_id === wanted) : null;
-    if (hit) setLogFor(hit);
-  }, [rows]);
+    if (wanted) router.replace(`/admin/leads/${encodeURIComponent(wanted)}`);
+  }, [router]);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -128,54 +112,52 @@ export function LeadsPage({ view = 'leads' }: { view?: LeadsView }) {
     setRefreshing(false);
   };
 
-  const sendNow = async (r: LeadRow) => {
-    setSending(r.lead_id);
-    const { data, error } = await supabase.functions.invoke('lead-dropoff-run', {
-      body: { action: 'send_now', leadId: r.lead_id },
-    });
+  /** One pill: the drop-off email or text, sent now by hand. */
+  const sendOne = async (r: LeadRow, only: 'email' | 'sms') => {
+    const what = only === 'email' ? 'drop-off email' : 'drop-off text';
+    if (!window.confirm(`Send the ${what} to ${r.full_name || r.email} now?`)) return;
+    setSending(`${r.lead_id}:${only}`);
+    const { data, error } = await supabase.functions.invoke('lead-dropoff-run', { body: { action: 'send_now', leadId: r.lead_id, only } });
     setSending(null);
-    if (error || !data?.success) {
-      toast.error(data?.error ?? 'Could not send the messages');
-      return;
-    }
-    toast.success(`Email: ${data.result?.email ?? '—'}. Text: ${data.result?.sms ?? '—'}.`);
+    const outcome = only === 'email' ? data?.result?.email : data?.result?.sms;
+    if (error || !data?.success) return toast.error(data?.error ?? `Could not send the ${what}`);
+    if (outcome === 'Sent') toast.success(`${only === 'email' ? 'Email' : 'Text'} sent`);
+    else toast.error(String(outcome ?? 'Not sent'));
     void load();
   };
 
-  // Keep an open contact window on the fresh row after a send.
-  useEffect(() => {
-    if (!rows) return;
-    setContactFor((c) => (c ? rows.find((r) => r.lead_id === c.lead_id) ?? c : c));
-  }, [rows]);
-
   const q = search.trim().toLowerCase();
-  const mine = useMemo(
+  const visible = useMemo(
     () =>
       (rows ?? []).filter(
         (r) =>
-          (view === 'contacted' ? !!r.contacted_at : !r.contacted_at) &&
+          (step === 'any' || (r.last_step ?? 'details') === step) &&
+          (source === 'any' || (r.source ?? 'direct') === source) &&
+          inStatus(r, status) &&
           (!q || [r.full_name, r.email, r.phone, r.city_state].some((v) => (v ?? '').toLowerCase().includes(q))),
       ),
-    [rows, q, view],
+    [rows, q, step, source, status],
   );
-  const visible = mine.filter((r) => inChip(r, chip));
-  const count = (c: Chip) => mine.filter((r) => inChip(r, c)).length;
+  const sources = useMemo(() => Array.from(new Set((rows ?? []).map((r) => r.source ?? 'direct'))).sort(), [rows]);
+  const filtered = step !== 'any' || source !== 'any' || status !== 'any';
+  const clear = () => {
+    setStep('any');
+    setSource('any');
+    setStatus('any');
+    setSearch('');
+  };
 
   return (
     <div className="space-y-6">
       <div className={cn('flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between', PAGE_HEADER)}>
         <div className={PAGE_HEADER_TEXT}>
           <div className="flex items-center gap-2">
-            <h1 className={cn('text-2xl sm:text-3xl font-bold tracking-tight', PAGE_TITLE)}>{view === 'contacted' ? 'Contacted' : 'Leads'}</h1>
-            <Button variant="ghost" size="sm" className="h-8 w-8 rounded-full p-0" onClick={() => void refresh()} disabled={refreshing} aria-label="Refresh">
+            <h1 className={cn('text-2xl sm:text-3xl font-bold tracking-tight', PAGE_TITLE)}>Leads</h1>
+            <Button variant="ghost" size="sm" className="h-8 w-8 rounded-full p-0 text-muted-foreground" onClick={() => void refresh()} disabled={refreshing} aria-label="Refresh">
               <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
             </Button>
           </div>
-          <p className={cn('text-sm text-muted-foreground', PAGE_DESCRIPTION)}>
-            {view === 'contacted'
-              ? 'Leads we have emailed, texted or called. Once they make their portal they move to Subscriptions.'
-              : 'People who started signing up and have no portal yet.'}
-          </p>
+          <p className={cn('text-sm text-muted-foreground', PAGE_DESCRIPTION)}>People who started signing up and have no portal yet.</p>
         </div>
         <div className={HEADER_ACTIONS}>
           <Button variant="outline" className="h-8 gap-2 rounded-full" onClick={() => setAddOpen(true)}>
@@ -189,14 +171,41 @@ export function LeadsPage({ view = 'leads' }: { view?: LeadsView }) {
         </div>
       </div>
 
-      <FilterSearch scopeLabel={view === 'contacted' ? 'Contacted' : 'Leads'} value={search} onChange={setSearch} placeholder="Search by name, email, phone or city..." />
+      <FilterSearch scopeLabel="Leads" value={search} onChange={setSearch} placeholder="Search by name, email, phone or city..." />
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        {CHIPS[view].map((c) => (
-          <FilterChip key={c.id} active={chip === c.id} onClick={() => setChip(c.id)}>
-            {`${c.label}${rows ? ` (${count(c.id)})` : ''}`}
-          </FilterChip>
-        ))}
+      {/* One filter bar of dropdowns: a new filter is one more dropdown here. */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-foreground/10 bg-card px-3 py-2">
+        <span className="flex items-center gap-1.5 px-1 text-xs font-medium text-muted-foreground">
+          <SlidersHorizontal className="h-3.5 w-3.5" /> Filter
+        </span>
+        <FilterSelect value={step} onChange={setStep} label="Stopped at">
+          <SelectItem value="any">Any step</SelectItem>
+          {Object.entries(STEP).map(([k, v]) => (
+            <SelectItem key={k} value={k}>
+              Stopped at {v.label}
+            </SelectItem>
+          ))}
+        </FilterSelect>
+        <FilterSelect value={source} onChange={setSource} label="Source">
+          <SelectItem value="any">Any source</SelectItem>
+          {sources.map((k) => (
+            <SelectItem key={k} value={k}>
+              {sourceOf({ source: k }).label}
+            </SelectItem>
+          ))}
+        </FilterSelect>
+        <FilterSelect value={status} onChange={(v) => setStatus(v as Status)} label="Status">
+          {STATUSES.map((s) => (
+            <SelectItem key={s.value} value={s.value}>
+              {s.label}
+            </SelectItem>
+          ))}
+        </FilterSelect>
+        {filtered && (
+          <button type="button" onClick={clear} className="ml-auto px-2 text-xs text-muted-foreground hover:text-foreground">
+            Clear
+          </button>
+        )}
       </div>
 
       <Card className="overflow-hidden">
@@ -206,128 +215,102 @@ export function LeadsPage({ view = 'leads' }: { view?: LeadsView }) {
           </div>
         ) : visible.length === 0 ? (
           <div className="p-6">
-            <NoMatchState noun={view === 'contacted' ? 'contacted leads' : 'leads'} onClear={() => { setSearch(''); setChip('all'); }} />
+            <NoMatchState noun="leads" onClear={clear} />
           </div>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead>Info</TableHead>
                 <TableHead>Source</TableHead>
-                {view === 'leads' ? (
-                  <>
-                    <TableHead>Stopped at</TableHead>
-                    <TableHead>Dropped off</TableHead>
-                    <TableHead>Automatic message</TableHead>
-                  </>
-                ) : (
-                  <>
-                    <TableHead>Last contact</TableHead>
-                    <TableHead>Offer</TableHead>
-                  </>
-                )}
-                <TableHead>Recording</TableHead>
-                <TableHead className="text-right">Log</TableHead>
-                <TableHead className="text-right"><span className="sr-only">Contact</span></TableHead>
+                <TableHead>Stopped at</TableHead>
+                <TableHead>Dropped off</TableHead>
+                <TableHead>Automatic message</TableHead>
+                <TableHead>Contacted</TableHead>
+                <TableHead className="w-px"><span className="sr-only">Actions</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {visible.map((r) => {
-                const step = STEP[r.last_step ?? 'details'] ?? STEP.details;
-                const src = sourceOf(r);
                 const rec = posthogRecordingUrl(r);
-                const due = r.dropoff_due_at && !r.dropoff_sent_at ? new Date(r.dropoff_due_at).getTime() : null;
+                const manual = !!r.added_by;
+                const busyEmail = sending === `${r.lead_id}:email`;
+                const busySms = sending === `${r.lead_id}:sms`;
                 return (
                   <TableRow key={r.lead_id}>
-                    <TableCell className="font-medium text-foreground">
-                      {r.full_name || r.email || 'No name'}
-                      {r.next_call_at && (
-                        <div className="mt-0.5 flex items-center gap-1 text-xs font-normal text-success">
-                          <CalendarCheck className="h-3 w-3" /> Call {shortDateTime(r.next_call_at)}
-                        </div>
-                      )}
+                    <TableCell className="font-medium">
+                      <Link href={`/admin/leads/${r.lead_id}`} className="hover:underline">
+                        {r.full_name || r.email || 'No name'}
+                      </Link>
                     </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{sourceOf(r).label}</TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{(STEP[r.last_step ?? 'details'] ?? STEP.details).label}</TableCell>
+                    <TableCell className="whitespace-nowrap text-sm">{dayTime(r.updated_at)}</TableCell>
                     <TableCell>
-                      <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={() => setInfoFor(r)}>
-                        <Info className="h-3.5 w-3.5" /> Info
-                      </Button>
+                      <div className="flex gap-1.5">
+                        <MsgPill
+                          icon={<Mail className="h-3 w-3" />}
+                          label="Email"
+                          sentAt={r.dropoff_email_at}
+                          busy={busyEmail}
+                          disabled={manual || !r.email || sending !== null}
+                          why={manual ? 'Added by hand: no automatic messages' : !r.email ? 'No email' : undefined}
+                          onSend={() => void sendOne(r, 'email')}
+                        />
+                        <MsgPill
+                          icon={<MessageSquare className="h-3 w-3" />}
+                          label="SMS"
+                          sentAt={r.dropoff_sms_at}
+                          busy={busySms}
+                          disabled={manual || !r.phone || !smsOn || sending !== null}
+                          why={manual ? 'Added by hand: no automatic messages' : !r.phone ? 'No phone number' : !smsOn ? 'Texts are turned off in Automatic messages' : undefined}
+                          onSend={() => void sendOne(r, 'sms')}
+                        />
+                      </div>
                     </TableCell>
-                    <TableCell>
-                      <Pill className={src.className}>{src.label}</Pill>
-                    </TableCell>
-                    {view === 'leads' ? (
-                      <>
-                        <TableCell>
-                          <Pill className={step.className}>{step.label}</Pill>
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-sm" title={shortDateTime(r.updated_at)}>
-                          {ago(r.updated_at)}
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap">
-                          {r.dropoff_email_at || r.dropoff_sms_at ? (
-                            <div className="flex flex-wrap gap-1">
-                              {r.dropoff_email_at && (
-                                <Pill className={SENT}><Mail className="mr-1 inline h-3 w-3" />Email</Pill>
-                              )}
-                              {r.dropoff_sms_at && (
-                                <Pill className={SENT}><MessageSquare className="mr-1 inline h-3 w-3" />Text</Pill>
-                              )}
-                            </div>
-                          ) : r.added_by ? (
-                            <span className="text-xs text-muted-foreground">Not for leads added by hand</span>
-                          ) : due && due > Date.now() ? (
-                            <span className="text-xs text-muted-foreground">Goes {inLabel(r.dropoff_due_at!)}</span>
-                          ) : r.email || r.phone ? (
-                            <Button variant="outline" size="sm" className="h-7 gap-1.5" disabled={sending !== null} onClick={() => void sendNow(r)}>
-                              {sending === r.lead_id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                              Send now
-                            </Button>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">No email or phone</span>
-                          )}
-                        </TableCell>
-                      </>
-                    ) : (
-                      <>
-                        <TableCell className="whitespace-nowrap text-sm">
-                          {r.last_contact_at ? (
-                            <>
-                              {CONTACT_KIND[r.last_contact_kind ?? ''] ?? 'Contacted'}{' '}
-                              <span className="text-muted-foreground">{ago(r.last_contact_at)}</span>
-                            </>
-                          ) : (
-                            <span className="text-muted-foreground">Moved here {ago(r.contacted_at!)}</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap">
-                          {r.offer_code ? (
-                            <Pill className="border-primary/30 bg-primary/10 font-mono text-primary" >{r.offer_code}</Pill>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                      </>
-                    )}
-                    <TableCell className="whitespace-nowrap">
-                      {rec ? (
-                        <a href={rec} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-                          <PlayCircle className="h-3.5 w-3.5" /> Watch
-                        </a>
+                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                      {r.next_call_at ? (
+                        <span className="text-foreground">Call {dayTime(r.next_call_at)}</span>
+                      ) : r.last_contact_at ? (
+                        <>
+                          {CONTACT_WORD[r.last_contact_kind ?? ''] ?? 'Contacted'} · {dayTime(r.last_contact_at).split(' · ')[0]}
+                        </>
                       ) : (
-                        <span className="text-xs text-muted-foreground" title="This visit is not in PostHog">None</span>
+                        '—'
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm" className="h-7 gap-1.5" onClick={() => setLogFor(r)}>
-                        <ScrollText className="h-3.5 w-3.5" />
-                        {r.event_count ? r.event_count : ''}
-                      </Button>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button size="sm" className="h-7" onClick={() => setContactFor(r)}>
-                        Contact
-                      </Button>
+                    <TableCell className="whitespace-nowrap pl-0 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button size="sm" variant="outline" className="h-8" asChild>
+                          <Link href={`/admin/leads/${r.lead_id}`}>Contact</Link>
+                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label={`More for ${r.full_name || r.email}`}
+                              className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30"
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-52">
+                            <DropdownMenuItem className="cursor-pointer" onClick={() => setInfoFor(r)}>
+                              <Info className="h-4 w-4" /> Info
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="cursor-pointer" disabled={!rec} onClick={() => rec && window.open(rec, '_blank', 'noopener')}>
+                              <PostHogLogo className="h-4 w-auto" /> {rec ? 'Watch recording' : 'No recording'}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="cursor-pointer" onClick={() => setLogFor(r)}>
+                              <ScrollText className="h-4 w-4" /> Log
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="cursor-pointer" onClick={() => router.push(`/admin/leads/${r.lead_id}`)}>
+                              Open their page
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -339,16 +322,72 @@ export function LeadsPage({ view = 'leads' }: { view?: LeadsView }) {
 
       <LeadInfoDialog lead={infoFor} onOpenChange={(o) => !o && setInfoFor(null)} />
       <LeadLogDialog lead={logFor} onOpenChange={(o) => !o && setLogFor(null)} />
-      <LeadContactDialog lead={contactFor} onOpenChange={(o) => !o && setContactFor(null)} onChanged={() => void load()} />
       <LeadSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} onSaved={() => void load()} />
-      <AddLeadDialog open={addOpen} onOpenChange={setAddOpen} onAdded={() => void load()} />
+      <AddLeadDialog open={addOpen} onOpenChange={setAddOpen} onAdded={(id) => router.push(`/admin/leads/${id}`)} />
     </div>
   );
 }
 
-function inLabel(iso: string): string {
-  const mins = Math.max(1, Math.round((new Date(iso).getTime() - Date.now()) / 60000));
-  if (mins < 60) return `in ${mins} min`;
-  const h = Math.round(mins / 60);
-  return `in ${h} hour${h === 1 ? '' : 's'}`;
+function FilterSelect({ value, onChange, label, children }: { value: string; onChange: (v: string) => void; label: string; children: ReactNode }) {
+  const active = value !== 'any';
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger
+        aria-label={label}
+        className={cn(
+          'h-8 w-auto gap-1.5 rounded-full border px-3 text-xs',
+          active ? 'border-primary/40 bg-primary/[0.06] text-foreground' : 'border-foreground/15 bg-transparent text-muted-foreground',
+        )}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>{children}</SelectContent>
+    </Select>
+  );
+}
+
+/**
+ * The automatic email or text for one lead. Sent: a filled pill with a tick.
+ * Not sent: a grey dashed pill; press it to send now. No phone (or no email):
+ * faded and not pressable.
+ */
+function MsgPill({
+  icon,
+  label,
+  sentAt,
+  busy,
+  disabled,
+  why,
+  onSend,
+}: {
+  icon: ReactNode;
+  label: string;
+  sentAt: string | null;
+  busy: boolean;
+  disabled: boolean;
+  why?: string;
+  onSend: () => void;
+}) {
+  if (sentAt) {
+    return (
+      <span title={`Sent ${dayTime(sentAt)}`} className="inline-flex h-6 items-center gap-1 rounded-full bg-foreground/[0.08] px-2.5 text-[11px] font-medium text-foreground">
+        <Check className="h-3 w-3" /> {label}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      title={why ?? `Not sent. Press to send the ${label === 'SMS' ? 'text' : 'email'} now`}
+      disabled={disabled}
+      onClick={onSend}
+      className={cn(
+        'inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-foreground/20 px-2.5 text-[11px] font-medium text-muted-foreground transition-colors',
+        'enabled:hover:border-primary/50 enabled:hover:text-primary disabled:cursor-not-allowed',
+        disabled && !busy && 'opacity-40',
+      )}
+    >
+      {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : icon} {label}
+    </button>
+  );
 }

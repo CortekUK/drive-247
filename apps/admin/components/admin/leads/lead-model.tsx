@@ -72,25 +72,36 @@ export interface LeadSettings {
   updated_at: string;
 }
 
-export const STEP: Record<string, { label: string; className: string }> = {
-  details: { label: 'Your details', className: 'border-border bg-muted text-muted-foreground' },
-  business: { label: 'Business', className: 'border-warning/30 bg-warning/10 text-warning' },
-  card: { label: 'Card', className: 'border-primary/30 bg-primary/10 text-primary' },
+/**
+ * Stopped at and Source are plain words, no colours (Ghulam, 22 Dec: "either
+ * give every one a colour or none; my advice, none").
+ */
+export const STEP: Record<string, { label: string }> = {
+  details: { label: 'Your details' },
+  business: { label: 'Business' },
+  card: { label: 'Card' },
 };
 
 /** Where a lead came from (admin_leads().source). */
-export const SOURCE: Record<string, { label: string; className: string }> = {
-  meta: { label: 'Meta ad', className: 'border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400' },
-  google: { label: 'Google ad', className: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' },
-  tiktok: { label: 'TikTok ad', className: 'border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400' },
-  organic: { label: 'Search', className: 'border-border bg-muted text-muted-foreground' },
-  direct: { label: 'Direct', className: 'border-border bg-muted text-muted-foreground' },
-  manual: { label: 'Added by hand', className: 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400' },
+export const SOURCE: Record<string, { label: string }> = {
+  meta: { label: 'Meta ad' },
+  google: { label: 'Google ad' },
+  tiktok: { label: 'TikTok ad' },
+  organic: { label: 'Search' },
+  direct: { label: 'Direct' },
+  manual: { label: 'Added by hand' },
 };
 export function sourceOf(r: Pick<LeadRow, 'source'>) {
   const k = (r.source ?? 'direct').toLowerCase();
-  return SOURCE[k] ?? { label: k.charAt(0).toUpperCase() + k.slice(1), className: 'border-border bg-muted text-muted-foreground' };
+  return SOURCE[k] ?? { label: k.charAt(0).toUpperCase() + k.slice(1) };
 }
+
+/** The three offers Bryan can give (lead-contact OFFERS; `given` is its label). */
+export const OFFERS = [
+  { key: 'percent10', label: '10% off the first 3 months', given: '10% off your first 3 months' },
+  { key: 'free1', label: 'First month free', given: 'Your first month free' },
+  { key: 'free2', label: 'First 2 months free', given: 'Your first 2 months free' },
+] as const;
 
 /**
  * The saved messages keep {{first_name}}-style keys (the sender fills them in).
@@ -151,6 +162,12 @@ export function ago(iso: string) {
   if (h < 24) return `${h} h ago`;
   const d = Math.round(h / 24);
   return d < 14 ? `${d} day${d === 1 ? '' : 's'} ago` : new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+/** "Mon, Dec 22 · 1:46 AM": the day, the date and the time (Ghulam, 22 Dec). */
+export function dayTime(iso: string) {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
 }
 
 export function shortDateTime(iso: string) {
