@@ -823,9 +823,10 @@ export function OnboardingScreen() {
             <footer
               className={cn(
                 "sticky bottom-0 max-sm:static max-sm:pt-6 max-sm:pb-4 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-8 sm:grid sm:grid-cols-[1fr_auto_1fr] pb-[max(20px,env(safe-area-inset-bottom))] sm:pb-7 [@media(max-height:880px)]:pt-3 [@media(max-height:880px)]:pb-[max(12px,env(safe-area-inset-bottom))]",
-                // Hamza, 22 Dec: step lines on the two sign-up screens only.
-                dialogStep === "account" && !onSignupScreen && "hidden",
               )}
+              // Hamza, 22 Dec: step lines on the two sign-up screens only. An inline
+              // style, because the class 'hidden' lost to sm:grid above a phone.
+              style={dialogStep === "account" && !onSignupScreen ? { display: "none" } : undefined}
             >
               {/* The fade, edge to edge: it spans the frame's own padding. It was
                   w-screen, which counts the scrollbar too and gave the card step
