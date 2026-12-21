@@ -121,7 +121,7 @@ export function ResetPasswordScreen() {
       await accountPasswordSet().catch((err) => console.warn("[reset-password] password flag not cleared", err));
       let target: string | null = null;
       try {
-        const res = await signupResume();
+        const res = await signupResume({ portalSignIn: true });
         const result = res.signup?.result ?? null;
         const signIn = result?.portalSignInUrl;
         const portal = result?.portalUrl?.replace(/\/+$/, "");
