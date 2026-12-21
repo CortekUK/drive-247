@@ -30,6 +30,18 @@ export interface LeadRow {
   followup_status: string | null;
   next_call_at: string | null;
   event_count: number;
+  /** meta | google | tiktok | organic | direct | manual | another utm_source. */
+  source: string | null;
+  dropoff_email_at: string | null;
+  dropoff_sms_at: string | null;
+  /** Set once Bryan emailed, texted or called them: the Contacted tab. */
+  contacted_at: string | null;
+  last_contact_at: string | null;
+  last_contact_kind: string | null;
+  offer_code: string | null;
+  offer_label: string | null;
+  /** Who added the lead by hand; null for a lead from the signup. */
+  added_by: string | null;
 }
 
 /** One row of public.lead_events. */
@@ -66,14 +78,51 @@ export const STEP: Record<string, { label: string; className: string }> = {
   card: { label: 'Card', className: 'border-primary/30 bg-primary/10 text-primary' },
 };
 
-export const PLACEHOLDERS: Array<{ key: string; hint: string }> = [
-  { key: 'first_name', hint: 'Their first name' },
-  { key: 'full_name', hint: 'Their full name' },
-  { key: 'step', hint: 'The step they stopped at' },
-  { key: 'host_name', hint: "Bryan's name, from Call Calendar" },
-  { key: 'booking_link', hint: "The booking page on Bryan's calendar" },
-  { key: 'signup_link', hint: 'The signup page' },
+/** Where a lead came from (admin_leads().source). */
+export const SOURCE: Record<string, { label: string; className: string }> = {
+  meta: { label: 'Meta ad', className: 'border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400' },
+  google: { label: 'Google ad', className: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' },
+  tiktok: { label: 'TikTok ad', className: 'border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400' },
+  organic: { label: 'Search', className: 'border-border bg-muted text-muted-foreground' },
+  direct: { label: 'Direct', className: 'border-border bg-muted text-muted-foreground' },
+  manual: { label: 'Added by hand', className: 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400' },
+};
+export function sourceOf(r: Pick<LeadRow, 'source'>) {
+  const k = (r.source ?? 'direct').toLowerCase();
+  return SOURCE[k] ?? { label: k.charAt(0).toUpperCase() + k.slice(1), className: 'border-border bg-muted text-muted-foreground' };
+}
+
+/**
+ * The saved messages keep {{first_name}}-style keys (the sender fills them in).
+ * Nobody types those (Ghulam, 22 Dec): the editor shows them as plain words in
+ * square brackets, and turns them back on save.
+ */
+const WORDS: Array<[string, string]> = [
+  ['first_name', '[First name]'],
+  ['full_name', '[Full name]'],
+  ['step', '[Step they stopped at]'],
+  ['host_name', '[Bryan]'],
+  ['booking_link', '[Booking link]'],
+  ['signup_link', '[Signup link]'],
 ];
+export function toWords(template: string): string {
+  return WORDS.reduce((t, [k, w]) => t.replace(new RegExp(`\\{\\{\\s*${k}\\s*\\}\\}`, 'g'), w), template);
+}
+export function fromWords(text: string): string {
+  return WORDS.reduce((t, [k, w]) => t.split(w).join(`{{${k}}}`), text);
+}
+/** The message as a lead would see it, with sample answers. */
+export function sampleFill(text: string, host = 'Bryan'): string {
+  const v: Record<string, string> = {
+    '[First name]': 'Maria',
+    '[Full name]': 'Maria Lopez',
+    '[Step they stopped at]': 'Business',
+    '[Bryan]': host,
+    '[Booking link]': 'drive-247.com/book-a-call',
+    '[Signup link]': 'drive-247.com/signup',
+  };
+  return Object.entries(v).reduce((t, [w, x]) => t.split(w).join(x), text);
+}
 
 /**
  * The PostHog recording for this lead: their latest session, else every

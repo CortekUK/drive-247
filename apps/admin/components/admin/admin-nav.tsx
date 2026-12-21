@@ -25,7 +25,6 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   ArrowUpCircle,
-  UserPlus,
   Eye,
   FlaskConical,
   Rocket,
@@ -169,8 +168,7 @@ function useBuildNav(): AdminNav {
       // inbound queues. Each user can still rearrange it (Customise sidebar).
       { name: 'Dashboard', href: '/admin/dashboard', icon: LayoutGrid },
       { name: 'Rental Companies', href: '/admin/rentals', icon: Building2 },
-      // Brian's leads: started the signup, no portal yet (Ghulam, 21 Dec 2026).
-      ...(isSuper ? [{ name: 'Leads', href: '/admin/leads', icon: UserPlus }] : []),
+      // Brian's leads are tabs of Rental Companies (Ghulam, 22 Dec 2026).
       // Bryan's booking calendar for the free onboarding call: his hours and
       // who has booked (23 Nov 2026). Replaces the GoHighLevel calendar.
       ...(isSuper ? [{ name: 'Call Calendar', href: '/admin/call-calendar', icon: CalendarDays }] : []),

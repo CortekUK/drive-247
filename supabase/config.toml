@@ -641,3 +641,6 @@ verify_jwt = false
 
 [functions.lead-call-book]
 verify_jwt = false
+
+[functions.lead-contact]
+verify_jwt = false

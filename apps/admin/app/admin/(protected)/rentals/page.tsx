@@ -27,6 +27,7 @@ import { EmptyState, NoMatchState } from '@/components/admin/empty-state';
 import { CompaniesEmptyArt } from '@/components/admin/illustrations/scenes/admin-scenes';
 import { Plus, Star, Check, ContactRound, CreditCard, MoreHorizontal, Trash2 } from 'lucide-react';
 import { SubscriptionsView } from '@/components/admin/subscriptions-view';
+import { LeadsPage } from '@/components/admin/leads/leads-page';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,7 +91,7 @@ const shortDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : null;
 
 /** Which extra column set the listing is focused on. Mutually exclusive. */
-type ViewMode = 'default' | 'subscriptions';
+type ViewMode = 'default' | 'subscriptions' | 'leads' | 'contacted';
 
 /**
  * The views, as the sidebar lists them (Ghulam, 10 Dec 2026): opening Rental
@@ -106,10 +107,16 @@ type ViewMode = 'default' | 'subscriptions';
  * like Stripe's Subscriptions page: components/admin/subscriptions-view.tsx.
  * Trial and No card were rail tabs for an hour the same day; they are now
  * filters inside Subscriptions (Ghulam).
+ *
+ * Leads and Contacted (22 Dec 2026, Ghulam): Bryan's leads live here too, so
+ * everyone we sell to is in one place (components/admin/leads). /admin/leads
+ * redirects to ?view=leads.
  */
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'default', label: 'All companies' },
   { id: 'subscriptions', label: 'Subscriptions' },
+  { id: 'leads', label: 'Leads' },
+  { id: 'contacted', label: 'Contacted' },
 ];
 const VIEW_PARAM = 'view';
 const isViewMode = (v: string | null): v is ViewMode => VIEWS.some((x) => x.id === v);
@@ -261,6 +268,7 @@ export default function RentalCompaniesPage() {
     });
 
   if (viewMode === 'subscriptions') return <SubscriptionsView />;
+  if (viewMode === 'leads' || viewMode === 'contacted') return <LeadsPage view={viewMode} />;
 
   if (loading) {
     return (

@@ -102,7 +102,7 @@ export function fill(template: string, values: Record<string, string>): string {
 }
 
 /** Plain text → HTML paragraphs, with links made clickable. Input is escaped first. */
-function textToHtml(text: string): string[] {
+export function textToHtml(text: string): string[] {
   return text
     .split(/\n{2,}/)
     .map((p) => p.trim())

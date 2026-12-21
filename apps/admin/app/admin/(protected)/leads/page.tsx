@@ -1,17 +1,18 @@
 'use client';
 
 /**
- * /admin/leads — people who started signing up and have no portal yet
- * (Ghulam, 21 Dec 2026). See components/admin/leads/leads-page.tsx.
+ * /admin/leads moved into Rental Companies as its Leads tab (Ghulam, 22 Dec
+ * 2026). Old links, and the team alert emails' ?lead=<id>, land there.
  */
 
-import { Suspense } from 'react';
-import { LeadsPage } from '@/components/admin/leads/leads-page';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
-export default function LeadsRoute() {
-  return (
-    <Suspense fallback={null}>
-      <LeadsPage />
-    </Suspense>
-  );
+export default function LeadsRedirect() {
+  const router = useRouter();
+  useEffect(() => {
+    const lead = new URL(window.location.href).searchParams.get('lead');
+    router.replace(`/admin/rentals?view=leads${lead ? `&lead=${encodeURIComponent(lead)}` : ''}`);
+  }, [router]);
+  return null;
 }
