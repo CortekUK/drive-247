@@ -132,7 +132,7 @@ export const SIGNUP_ERROR_COPY: Record<SignupErrorCode, string> = {
     // password (that happens in the portal), so say how to get in without one.
     // Also shown from "Sign in with my password" to a finished account, so it
     // must not say the signup is unfinished (Haris's QA, 8 Dec).
-    "Enter your password to sign in. If you haven't chosen one yet, tap \"Forgot password?\" and we'll email you a code.",
+    "Enter your email and password. Never set a password? Tap \"Forgot password?\" and we'll email you a code.",
   EMAIL_EXISTS_SIGN_IN:
     "An account already exists for this email. Enter your password to continue, or use a different email address.",
   ALREADY_PROVISIONED: "Your portal is already set up.",
@@ -140,7 +140,7 @@ export const SIGNUP_ERROR_COPY: Record<SignupErrorCode, string> = {
     "We're already building your portal. Give it a moment — this page will update on its own.",
   UNAUTHENTICATED: "Your session expired. Please sign in again to continue.",
   SIGNUP_NOT_FOUND: "We couldn't find a signup in progress for this account.",
-  SIGN_IN_FAILED: "That password doesn't match. Please try again.",
+  SIGN_IN_FAILED: "Wrong email or password. Please try again, or create an account if you're new.",
   PAYMENT_REQUIRED: "We couldn't confirm your payment. Please complete the payment step.",
   PAYMENT_INCOMPLETE:
     "Your payment hasn't finished going through yet. Please complete it to continue.",

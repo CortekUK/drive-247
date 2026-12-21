@@ -3133,8 +3133,8 @@ export function OnboardingProvider({
    * where they left off rather than a generic "account exists" message.
    */
   const signInInstead = useCallback((email: string) => {
+    // An empty email is fine: the sign-in screen asks for it.
     const normalised = email.trim().toLowerCase();
-    if (!normalised) return;
     dispatch({ type: "error", error: null });
     dispatch({
       type: "signInPrompt",

@@ -279,6 +279,8 @@ export function AccountStep({
   // Password for the "you already started / already exist" sign-in panel. Kept
   // separate from `password` so switching panels never leaks one into the other.
   const [signInPassword, setSignInPassword] = React.useState("");
+  /** The sign-in screen's email: editable, filled from the prompt. */
+  const [signInEmail, setSignInEmail] = React.useState("");
   const [signInError, setSignInError] = React.useState<string | null>(null);
 
   // Password-recovery detour. Local to this step on purpose — a reset is not a
@@ -343,6 +345,11 @@ export function AccountStep({
    * password was updated and that it does not work.
    */
   const openReset = () => {
+    // The code goes to the email above, so it is needed first.
+    if (!normalizeEmail(signInEmail)) {
+      setSignInError("Enter your email address first, then tap \"Forgot password?\".");
+      return;
+    }
     onClearError?.();
     setSignInError(null);
     setResetDoneFor(null);
@@ -358,6 +365,11 @@ export function AccountStep({
     onClearError?.();
   };
 
+  // The sign-in screen's email follows whatever address the prompt carries.
+  React.useEffect(() => {
+    if (signInPrompt) setSignInEmail(normalizeEmail(signInPrompt.email));
+  }, [signInPrompt]);
+
   // An existing email was entered (or remembered): open the code, once per
   // address, so "Sign in with my password" is not reopened behind them.
   React.useEffect(() => {
@@ -370,9 +382,9 @@ export function AccountStep({
     setSignInError(null);
     setResetDoneFor(null);
     setResetView("request");
-    setAutoSend(rememberedRef.current !== promptEmail);
-    setWelcomeCode(true);
-    setResetOpen(true);
+    // Ghulam, 21 Dec: an existing account signs in with email and password.
+    // No code and no "new password" unless they press "Forgot password?".
+    setSignInEmail(promptEmail);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signInPrompt]);
 
@@ -399,18 +411,8 @@ export function AccountStep({
 
   /** "Already started? Sign in": the email typed below, or a nudge to type it. */
   const signInFromForm = () => {
-    const typed = normalizeEmail(email);
-    if (!typed) {
-      // Nothing to sign in AS. Point at the field rather than opening a panel
-      // with an empty, read-only address.
-      setErrors((prev) => ({
-        ...prev,
-        email: "Enter your email address, then press Sign in.",
-      }));
-      emailRef.current?.focus();
-      return;
-    }
-    onSignInInstead(typed);
+    // An empty email is fine: the sign-in screen asks for it.
+    onSignInInstead(normalizeEmail(email));
   };
 
   const honeypotRef = React.useRef<HTMLInputElement>(null);
@@ -907,6 +909,10 @@ export function AccountStep({
   const handleSignIn = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
+    if (!normalizeEmail(signInEmail)) {
+      setSignInError("Please enter your email address.");
+      return;
+    }
     if (!signInPassword) {
       setSignInError("Please enter your password.");
       signInPasswordRef.current?.focus();
@@ -914,7 +920,7 @@ export function AccountStep({
     }
     setSignInError(null);
     onSignIn({
-      email: normalizeEmail(signInPrompt?.email ?? email),
+      email: normalizeEmail(signInEmail),
       password: signInPassword,
     });
   };
@@ -955,7 +961,7 @@ export function AccountStep({
   // Branch: sign in to continue (§5 rows 3, 4, 5 and 57).
   // -------------------------------------------------------------------------
   if (signInPrompt) {
-    const promptEmail = normalizeEmail(signInPrompt.email);
+    const promptEmail = normalizeEmail(signInEmail || signInPrompt.email);
 
     // The reset detour replaces the sign-in form entirely rather than rendering
     // beneath it: leaving a live password field behind a reset panel invites the
@@ -973,7 +979,8 @@ export function AccountStep({
           autoSend={autoSend}
           welcome={welcomeCode}
           onDone={(newPassword) => {
-            const signInNow = welcomeCode && Boolean(newPassword);
+            // A new password was just set: sign straight in to their portal.
+            const signInNow = Boolean(newPassword);
             leaveReset();
             // "Welcome back": straight in with the password just chosen, on to
             // the card step (or the dashboard when the signup is finished).
@@ -1015,9 +1022,14 @@ export function AccountStep({
               name="email"
               type="email"
               autoComplete="username"
-              value={signInPrompt.email}
-              readOnly
-              disabled
+              value={signInEmail}
+              disabled={busy}
+              autoFocus={!signInEmail}
+              onChange={(e) => {
+                setSignInEmail(e.target.value);
+                setSignInError(null);
+                setResetDoneFor(null);
+              }}
               className={cn(SIGNUP_INPUT, "mt-1")}
             />
           </div>
@@ -1033,7 +1045,7 @@ export function AccountStep({
                 name="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
-                autoFocus
+                autoFocus={Boolean(signInEmail)}
                 value={signInPassword}
                 disabled={busy}
                 aria-invalid={Boolean(inlineSignInError)}
@@ -1065,7 +1077,7 @@ export function AccountStep({
               Forgot password?
             </button>
             <button type="button" disabled={busy} onClick={useDifferentEmail} className={cn(SIGNUP_QUIET, SIGNUP_HIT, "max-sm:whitespace-nowrap")}>
-              Use a different email
+              New here? Create an account
             </button>
           </ColumnLinks>
         </ColumnActions>
@@ -1679,7 +1691,7 @@ function signInPanelCopy(reason: string): { title: string; body: string } {
   switch (reason) {
     case "EMAIL_IN_SIGNUP":
       return {
-        title: "Welcome back",
+        title: "Sign in",
         body: SIGNUP_ERROR_COPY.EMAIL_IN_SIGNUP,
       };
     case "EMAIL_EXISTS_SIGN_IN":
