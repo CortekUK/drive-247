@@ -634,3 +634,10 @@ verify_jwt = false
 # service role, or a super admin; checked in code).
 [functions.split-payments-run]
 verify_jwt = false
+
+# Leads (Ghulam, 21 Dec 2026): pg_cron / super admin, and the public booking page.
+[functions.lead-dropoff-run]
+verify_jwt = false
+
+[functions.lead-call-book]
+verify_jwt = false
