@@ -328,7 +328,7 @@ export function LeadsPage() {
   );
 }
 
-function FilterSelect({ value, onChange, label, children }: { value: string; onChange: (v: string) => void; label: string; children: ReactNode }) {
+function FilterSelect({ value, onChange, label, children }: { value: string; onChange: (v: string) => void; label: string; children: React.ComponentProps<typeof SelectContent>['children'] }) {
   const active = value !== 'any';
   return (
     <Select value={value} onValueChange={onChange}>
