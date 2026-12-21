@@ -98,7 +98,8 @@ Deno.serve(async (req) => {
   if (body.action === "send_now") {
     if (who.kind !== "admin") return jsonResponse({ error: "Only a super admin can send" }, 403);
     const leadId = typeof body.leadId === "string" ? body.leadId : "";
-    const { data: lead } = await supabase.from("signup_leads").select("*").eq("id", leadId).maybeSingle();
+    // The lead with name, email and phone filled from their login when the row has none.
+    const { data: lead } = await supabase.from("signup_leads_contact").select("*").eq("id", leadId).maybeSingle();
     if (!lead) return jsonResponse({ error: "Unknown lead" }, 404);
     const { data: portal } = await supabase.rpc("signup_lead_has_portal", { p_auth_user: lead.auth_user_id, p_email: lead.email });
     if (portal === true) return jsonResponse({ error: "This person already has a portal: they are a customer now." }, 409);
@@ -113,8 +114,16 @@ Deno.serve(async (req) => {
     console.error(`${LOG} lead_dropoff_due failed`, dueError);
     return jsonResponse({ error: dueError.message }, 500);
   }
+  const ids = (due ?? []) as string[];
+  const { data: leads, error: leadsError } = ids.length
+    ? await supabase.from("signup_leads_contact").select("*").in("id", ids)
+    : { data: [], error: null };
+  if (leadsError) {
+    console.error(`${LOG} signup_leads_contact failed`, leadsError);
+    return jsonResponse({ error: leadsError.message }, 500);
+  }
   const results = [];
-  for (const lead of due ?? []) {
+  for (const lead of leads ?? []) {
     try {
       results.push(await handle(supabase, st as LeadOutreachSettings, hostName, lead, "auto"));
     } catch (e) {
