@@ -102,7 +102,7 @@ export function BryanNudge({
   return (
     <aside
       aria-label="A message from Bryan"
-      className="signup-slide-in fixed inset-x-3 bottom-3 z-30 rounded-[28px] bg-white p-4 sm:p-5 shadow-[0_24px_60px_-24px_rgba(30,27,75,0.35)] ring-1 ring-foreground/10 sm:inset-x-auto sm:right-8 sm:bottom-8 sm:w-[23rem] dark:bg-[#17171f] dark:ring-white/10"
+      className="signup-slide-in fixed inset-x-3 bottom-3 z-30 rounded-[24px] bg-white p-3.5 sm:rounded-[28px] sm:p-5 shadow-[0_24px_60px_-24px_rgba(30,27,75,0.35)] ring-1 ring-foreground/10 sm:inset-x-auto sm:right-8 sm:bottom-8 sm:w-[23rem] dark:bg-[#17171f] dark:ring-white/10"
     >
       <button
         type="button"
@@ -113,7 +113,9 @@ export function BryanNudge({
         <X className="size-4" />
       </button>
 
-      <div className="flex items-center gap-3">
+      {/* On a phone the header is dropped so the popup stays short and the
+          build screen's heading stays clear above it. */}
+      <div className="flex items-center gap-3 max-sm:hidden">
         <BryanAvatar />
         <div>
           <p className="text-[15px] font-medium text-foreground">Bryan</p>
@@ -122,20 +124,20 @@ export function BryanNudge({
       </div>
 
       {answer === "yes" ? (
-        <p className="mt-4 text-[14px] leading-relaxed text-foreground animate-in fade-in-0 duration-200">
+        <p className="mt-4 text-[14px] leading-relaxed text-foreground max-sm:mt-0 max-sm:pr-8 max-sm:text-[13px] max-sm:leading-snug animate-in fade-in-0 duration-200">
           Great. My calendar opens as soon as your portal is ready, so you can pick a time that suits you.
         </p>
       ) : answer === "no" ? (
-        <p className="mt-4 text-[14px] leading-relaxed text-foreground animate-in fade-in-0 duration-200">
+        <p className="mt-4 text-[14px] leading-relaxed text-foreground max-sm:mt-0 max-sm:pr-8 max-sm:text-[13px] max-sm:leading-snug animate-in fade-in-0 duration-200">
           No problem. You can book a call with me any time from your portal.
         </p>
       ) : (
         <>
-          <p className="mt-4 text-[14px] leading-relaxed text-foreground">
+          <p className="mt-4 text-[14px] leading-relaxed text-foreground max-sm:mt-0 max-sm:pr-8 max-sm:text-[13px] max-sm:leading-snug">
             Hi{first ? ` ${first}` : ""}, I&apos;m Bryan. Want a free {CALL_MINUTES}-minute setup call? You can also book it later from your portal.
           </p>
-          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-            <button type="button" className={cn(SIGNUP_PRIMARY, "h-10 px-5 text-[14px]")} onClick={() => onAnswer("yes")}>
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 max-sm:mt-3">
+            <button type="button" className={cn(SIGNUP_PRIMARY, "h-10 px-5 text-[14px] max-sm:h-9 max-sm:px-4 max-sm:text-[13px]")} onClick={() => onAnswer("yes")}>
               Book a call
             </button>
             <button type="button" className={SIGNUP_QUIET} onClick={() => onAnswer("no")}>
