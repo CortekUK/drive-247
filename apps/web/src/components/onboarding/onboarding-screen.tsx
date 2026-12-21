@@ -62,7 +62,9 @@ import {
  * Google skips the code and the password.
  */
 // feat-001: three steps. The email code and the password moved into the portal.
-const PROGRESS_LABELS = ["You", "Your business", "Card"] as const;
+// Two since the card left signup (Neema, 20 Dec, item 6; Hamza, 22 Dec): the
+// trial starts with no card, so a third line was a step nobody ever reaches.
+const PROGRESS_LABELS = ["You", "Your business"] as const;
 
 type DialogStep = "account" | "payment";
 
@@ -531,7 +533,7 @@ export function OnboardingScreen() {
   // 3-step change; they sit between the business and the card (index 1).
   const progressIndex =
     dialogStep === "payment"
-      ? 2
+      ? 1
       : onPasswordScreen || step === "verify" || accountMode === "tenant"
         ? 1
         : paging
