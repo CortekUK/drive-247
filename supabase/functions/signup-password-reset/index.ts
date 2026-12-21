@@ -90,6 +90,15 @@ interface ResetMeta {
   attempts?: number;
   /** ISO of the last code issued, for the resend cooldown. */
   lastRequestAt?: string;
+  /** SHA-256 of the one-time proof in the last emailed reset link (Hamza, 22 Dec). */
+  proofHash?: string;
+  /** ISO of when that link was sent; the proof is good for an hour. */
+  proofAt?: string;
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /**
@@ -531,8 +540,20 @@ Deno.serve(async (req) => {
               });
               if (linkErr) throw linkErr;
               const hash = (link as any)?.properties?.hashed_token as string | undefined;
+              // A one-time proof that the person opened this email. Saving the
+              // new password with it also confirms the email, so the portal
+              // stops asking for its code (Hamza, 22 Dec). Only its hash is kept.
+              const proof = crypto.randomUUID();
+              if (hash) {
+                await writeResetMeta(admin, verdict.user, {
+                  ...prior,
+                  lastRequestAt: new Date().toISOString(),
+                  proofHash: await sha256Hex(proof),
+                  proofAt: new Date().toISOString(),
+                });
+              }
               signInLink = hash
-                ? `${site.replace(/\/+$/, "")}/reset-password#token_hash=${encodeURIComponent(hash)}&type=recovery`
+                ? `${site.replace(/\/+$/, "")}/reset-password#token_hash=${encodeURIComponent(hash)}&type=recovery&proof=${proof}`
                 : null;
             } catch (e) {
               console.warn(`${LOG} reset link failed (plain portal link instead):`, e);
