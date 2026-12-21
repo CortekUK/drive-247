@@ -71,8 +71,8 @@ export function LeadDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  title: ReactNode;
-  line?: ReactNode;
+  title: string;
+  line?: string;
   width?: string;
   footer?: ReactNode;
   children: ReactNode;
@@ -82,7 +82,7 @@ export function LeadDialog({
       <DialogContent className={cn('flex max-h-[88vh] flex-col gap-0 overflow-hidden p-0 max-sm:p-0', width)} style={FORM_DIALOG_WASH}>
         <div className="shrink-0 px-6 pb-4 pt-6 sm:px-8 sm:pt-7">
           <DialogTitle className="pr-8 text-xl font-semibold tracking-tight">{title}</DialogTitle>
-          {line ? <DialogDescription className="mt-1 text-sm text-muted-foreground">{line}</DialogDescription> : <DialogDescription className="sr-only">{String(title)}</DialogDescription>}
+          {line ? <DialogDescription className="mt-1 text-sm text-muted-foreground">{line}</DialogDescription> : <DialogDescription className="sr-only">{title}</DialogDescription>}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 sm:px-8">{children}</div>
         {footer && <div className="flex shrink-0 items-center gap-2 border-t border-foreground/10 bg-background/60 px-6 py-4 backdrop-blur sm:px-8">{footer}</div>}
