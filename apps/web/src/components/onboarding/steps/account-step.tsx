@@ -1123,7 +1123,7 @@ export function AccountStep({
 
         <ColumnActions>
           <ColumnButton busy={busy} disabled={!tenant.acceptedTerms}>
-            {busy ? (paid ? "Setting up…" : "Saving…") : paid ? "Build my portal" : "Continue to payment"}
+            {busy ? (paid ? "Setting up…" : "Saving…") : paid ? "Build my portal" : "Create my workspace"}
           </ColumnButton>
         </ColumnActions>
       </form>
@@ -1537,6 +1537,7 @@ export function AccountStep({
               autoFocusCompanyName
               askCityState
               cityStateRef={cityStateRef}
+              hideSlug
             />
           </div>
 
@@ -1544,7 +1545,7 @@ export function AccountStep({
             {/* Greyed out until the Terms are ticked, as the arrow was. */}
             <ColumnButton busy={busy} disabled={!tenant.acceptedTerms}>
               {/* Review 1 (V8): no code is sent at signup any more. */}
-              {busy ? "Saving…" : "Continue"}
+              {busy ? "Saving…" : "Create my workspace"}
             </ColumnButton>
             <button
               type="button"

@@ -186,7 +186,7 @@ const audienceFont = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["800"], di
  * written, in capitals; one line on phones (10px below 360px wide, where 11px
  * no longer fits). No question, field or step is added.
  */
-export const AUDIENCE_LABEL = "For car rental businesses & Turo hosts";
+export const AUDIENCE_LABEL = "Built for independent rental operators";
 
 export function AudienceLabel({ className }: { className?: string }) {
   return (
