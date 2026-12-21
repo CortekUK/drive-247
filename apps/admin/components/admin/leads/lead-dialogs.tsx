@@ -126,11 +126,11 @@ export function LeadFacts({ lead, compact = false }: { lead: LeadRow; compact?: 
         <dd>
           {rec ? (
             <a href={rec} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline">
-              <PostHogLogo className="h-3.5 w-auto" /> Watch in PostHog
+              <PostHogLogo className="h-3 w-[22px] shrink-0" /> Watch in PostHog
             </a>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-              <PostHogLogo className="h-3.5 w-auto opacity-40 grayscale" /> Not in PostHog
+              <PostHogLogo className="h-3 w-[22px] shrink-0 opacity-40 grayscale" /> Not in PostHog
             </span>
           )}
         </dd>

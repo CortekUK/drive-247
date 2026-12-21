@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Check, Info, Loader2, Mail, MessageSquare, MoreHorizontal, RefreshCw, ScrollText, Settings2, SlidersHorizontal, UserPlus } from 'lucide-react';
+import { ArrowUpRight, Check, Info, Loader2, Mail, MessageSquare, MoreHorizontal, RefreshCw, ScrollText, Settings2, SlidersHorizontal, UserPlus } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -121,7 +121,12 @@ export function LeadsPage() {
     setSending(null);
     const outcome = only === 'email' ? data?.result?.email : data?.result?.sms;
     if (error || !data?.success) return toast.error(data?.error ?? `Could not send the ${what}`);
-    if (outcome === 'Sent') toast.success(`${only === 'email' ? 'Email' : 'Text'} sent`);
+    if (outcome === 'Sent') {
+      toast.success(`${only === 'email' ? 'Email' : 'Text'} sent`);
+      // Show the pill as sent at once; the reload below confirms it.
+      const now = new Date().toISOString();
+      setRows((rs) => rs?.map((x) => (x.lead_id === r.lead_id ? { ...x, [only === 'email' ? 'dropoff_email_at' : 'dropoff_sms_at']: now } : x)) ?? rs);
+    }
     else toast.error(String(outcome ?? 'Not sent'));
     void load();
   };
@@ -285,18 +290,18 @@ export function LeadsPage() {
                             </button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-52">
-                            <DropdownMenuItem className="cursor-pointer" onClick={() => setInfoFor(r)}>
-                              <Info className="h-4 w-4" /> Info
+                            <DropdownMenuItem className="cursor-pointer gap-2.5" onClick={() => setInfoFor(r)}>
+                              <MenuIcon><Info className="h-4 w-4" /></MenuIcon> Info
                             </DropdownMenuItem>
-                            <DropdownMenuItem className="cursor-pointer" disabled={!rec} onClick={() => rec && window.open(rec, '_blank', 'noopener')}>
-                              <PostHogLogo className="h-4 w-auto" /> {rec ? 'Watch recording' : 'No recording'}
+                            <DropdownMenuItem className="cursor-pointer gap-2.5" disabled={!rec} onClick={() => rec && window.open(rec, '_blank', 'noopener')}>
+                              <MenuIcon><PostHogLogo className="h-[11px] w-5" /></MenuIcon> {rec ? 'Watch recording' : 'No recording'}
                             </DropdownMenuItem>
-                            <DropdownMenuItem className="cursor-pointer" onClick={() => setLogFor(r)}>
-                              <ScrollText className="h-4 w-4" /> Log
+                            <DropdownMenuItem className="cursor-pointer gap-2.5" onClick={() => setLogFor(r)}>
+                              <MenuIcon><ScrollText className="h-4 w-4" /></MenuIcon> Log
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem className="cursor-pointer" onClick={() => router.push(`/admin/leads/${r.lead_id}`)}>
-                              Open their page
+                            <DropdownMenuItem className="cursor-pointer gap-2.5" onClick={() => router.push(`/admin/leads/${r.lead_id}`)}>
+                              <MenuIcon><ArrowUpRight className="h-4 w-4" /></MenuIcon> Open their page
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -316,6 +321,11 @@ export function LeadsPage() {
       <AddLeadDialog open={addOpen} onOpenChange={setAddOpen} onAdded={(id) => router.push(`/admin/leads/${id}`)} />
     </div>
   );
+}
+
+/** A fixed slot so menu words line up whatever the icon's width. */
+function MenuIcon({ children }: { children: ReactNode }) {
+  return <span className="flex w-5 shrink-0 items-center justify-center text-muted-foreground">{children}</span>;
 }
 
 /** One filter: a small pill-shaped dropdown. Options are data, so the items are drawn here. */
