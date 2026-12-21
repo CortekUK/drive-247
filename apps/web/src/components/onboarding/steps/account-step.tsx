@@ -282,6 +282,8 @@ export function AccountStep({
   /** The sign-in screen's email: editable, filled from the prompt. */
   const [signInEmail, setSignInEmail] = React.useState("");
   const [signInError, setSignInError] = React.useState<string | null>(null);
+  // An email problem is shown under the email, not under the password.
+  const [signInEmailError, setSignInEmailError] = React.useState<string | null>(null);
 
   // Password-recovery detour. Local to this step on purpose — a reset is not a
   // signup step, and adding it to the provider's reducer would put a state in
@@ -958,10 +960,14 @@ export function AccountStep({
   const handleSignIn = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
-    if (!normalizeEmail(signInEmail)) {
-      setSignInError("Please enter your email address.");
+    const typedEmail = normalizeEmail(signInEmail);
+    if (!typedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typedEmail)) {
+      setSignInError(null);
+      setSignInEmailError(typedEmail ? "Please enter a valid email address." : "Please enter your email address.");
+      document.getElementById("signup-signin-email")?.focus();
       return;
     }
+    setSignInEmailError(null);
     if (!signInPassword) {
       setSignInError("Please enter your password.");
       signInPasswordRef.current?.focus();
@@ -1078,13 +1084,19 @@ export function AccountStep({
               value={signInEmail}
               disabled={busy}
               autoFocus={!signInEmail}
+              aria-invalid={signInEmailError ? true : undefined}
+              aria-describedby={signInEmailError ? "signup-signin-email-error" : undefined}
               onChange={(e) => {
                 setSignInEmail(e.target.value);
                 setSignInError(null);
+                setSignInEmailError(null);
                 setResetDoneFor(null);
               }}
               className={cn(SIGNUP_INPUT, "mt-1")}
             />
+            {signInEmailError && (
+              <FieldError id="signup-signin-email-error">{signInEmailError}</FieldError>
+            )}
           </div>
 
           <div>
