@@ -115,6 +115,12 @@ export default function RootLayout({
         {/* The privacy gate (lib/privacy-choices.ts) comes first: every tag below waits for it. Ad tags
             load only for a visitor who has not opted out (Do Not Sell / Global Privacy Control) and,
             in the UK/EU, has accepted cookies; PostHog only after that acceptance in the UK/EU. */}
+        {/* The password-reset link's token, taken off the address before any tag below can read it. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `if(location.pathname==="/reset-password"&&location.hash.indexOf("token_hash=")>-1){window.__d247Reset=location.hash.slice(1);try{sessionStorage.setItem("d247-reset",window.__d247Reset)}catch(e){}history.replaceState(null,"",location.pathname)}`,
+          }}
+        />
         <script dangerouslySetInnerHTML={{ __html: privacyGateScript() }} />
         <script dangerouslySetInnerHTML={{ __html: gatedScript("ads", META_PIXEL_LOADER) }} />
         {GOOGLE_TAG_SCRIPT && <script dangerouslySetInnerHTML={{ __html: gatedScript("ads", GOOGLE_TAG_SCRIPT) }} />}

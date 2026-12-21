@@ -47,7 +47,7 @@ import {
   signupError,
 } from "../_shared/signup-state.ts";
 import { sendResendEmail } from "../_shared/resend-service.ts";
-import { portalUrlForReturn } from "../_shared/drive247-sites.ts";
+import { DEFAULT_SITE_URL, portalUrlForReturn, siteForOrigin } from "../_shared/drive247-sites.ts";
 import { PENDING_EMAIL, PENDING_PASSWORD } from "../_shared/signup-account-rules.ts";
 
 const LOG = "[signup-password-reset]";
@@ -519,14 +519,21 @@ Deno.serve(async (req) => {
             : verdict.portalUrl;
           if (verdict.ownSignup && portalNow) {
             try {
-              const base = portalNow.replace(/\/login\/?$/, "").replace(/\/+$/, "");
+              // Ghulam, 22 Dec: the new password is chosen on the site the
+              // request came from (ray2, staging, drive-247.com), then that
+              // page signs them in to their portal. The link carries only the
+              // token's hash; the page spends it when they press Save, so a
+              // mail scanner opening the link cannot use it up.
+              const site = siteForOrigin(req.headers.get("origin"))?.siteUrl ?? DEFAULT_SITE_URL;
               const { data: link, error: linkErr } = await admin.auth.admin.generateLink({
                 type: "recovery",
                 email,
-                options: { redirectTo: `${base}/reset-password` },
               });
               if (linkErr) throw linkErr;
-              signInLink = (link as any)?.properties?.action_link ?? null;
+              const hash = (link as any)?.properties?.hashed_token as string | undefined;
+              signInLink = hash
+                ? `${site.replace(/\/+$/, "")}/reset-password#token_hash=${encodeURIComponent(hash)}&type=recovery`
+                : null;
             } catch (e) {
               console.warn(`${LOG} reset link failed (plain portal link instead):`, e);
             }

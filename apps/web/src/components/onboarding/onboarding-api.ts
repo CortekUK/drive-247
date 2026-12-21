@@ -850,6 +850,11 @@ export function signupResetComplete(b: {
   );
 }
 
+/** After a password is set from the emailed reset link: clears the signup's "password still owed" flag. */
+export function accountPasswordSet(): Promise<unknown> {
+  return callFunction<unknown>("account-identity-check", { action: "password_set" }, { auth: "session", timeoutMs: 15_000 });
+}
+
 /**
  * The long one. 3 minutes because it inserts a tenant, calls OpenAI, seeds ~10
  * CMS pages and makes several Stripe round trips; a shorter timeout would abort
