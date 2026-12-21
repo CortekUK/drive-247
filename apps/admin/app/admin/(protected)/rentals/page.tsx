@@ -26,7 +26,7 @@ import SalesCredentialsDialog, { type SalesCredentialsTarget } from '@/component
 import { credentialsForSubmission, type OnboardingSubmissionForCredentials } from '@/lib/sales-credentials';
 import { EmptyState, NoMatchState } from '@/components/admin/empty-state';
 import { CompaniesEmptyArt } from '@/components/admin/illustrations/scenes/admin-scenes';
-import { Plus, Star, Building2, Boxes, Activity, Check, ChevronDown, ContactRound, RotateCcw, Trash2 } from 'lucide-react';
+import { Plus, Star, Building2, Boxes, Activity, Check, ChevronDown, ContactRound, RotateCcw, Trash2, CreditCard } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,6 +48,42 @@ interface Tenant {
   created_at: string;
   tenant_type: 'production' | 'test' | null;
 }
+
+/**
+ * One billing label per company, from public.admin_company_billing() (Bryan,
+ * 21 Dec 2026). Worked out on every load from what Stripe has told us, so
+ * "Paying" really means paying: see the migration for the rules.
+ */
+type BillingLabel = 'paying' | 'trial' | 'failed' | 'ended' | 'test';
+interface CompanyBilling {
+  tenant_id: string;
+  label: BillingLabel;
+  subscription_status: string | null;
+  plan_amount_cents: number | null;
+  paid_total_cents: number;
+  last_paid_at: string | null;
+  has_card: boolean;
+  rentals_30d: number;
+}
+const BILLING_FILTERS: { id: BillingLabel | 'all'; label: string }[] = [
+  { id: 'paying', label: 'Paying' },
+  { id: 'trial', label: 'Trial' },
+  { id: 'failed', label: 'Payment failed' },
+  { id: 'ended', label: 'Ended' },
+  { id: 'test', label: 'Test' },
+  { id: 'all', label: 'All' },
+];
+const BILLING_STYLE: Record<BillingLabel, { text: string; className: string }> = {
+  paying: { text: 'Paying', className: 'text-success' },
+  trial: { text: 'Trial', className: 'text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]' },
+  failed: { text: 'Payment failed', className: 'text-destructive' },
+  ended: { text: 'Ended', className: 'text-muted-foreground' },
+  test: { text: 'Test', className: 'text-amber-600 dark:text-amber-400' },
+};
+const money = (cents: number | null) =>
+  cents == null ? null : `${(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+const shortDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null;
 
 /** Which extra column set the listing is focused on. Mutually exclusive. */
 type ViewMode = 'default';
@@ -99,6 +135,10 @@ export default function RentalCompaniesPage() {
   const [typeFilter, setTypeFilter] = useState<'all' | 'production' | 'test'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended'>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('default');
+  // Opens on Paying: the companies that really pay us. Falls back to All when
+  // the labels cannot be loaded, so the page never looks empty by mistake.
+  const [billingFilter, setBillingFilter] = useState<BillingLabel | 'all'>('paying');
+  const [billing, setBilling] = useState<Map<string, CompanyBilling> | null>(null);
 
   // The view, read once from the link. window rather than useSearchParams,
   // which would need a Suspense boundary around the whole page.
@@ -153,7 +193,7 @@ export default function RentalCompaniesPage() {
         query = query.eq('status', statusFilter);
       }
 
-      const [{ data, error }, subs] = await Promise.all([
+      const [{ data, error }, subs, bill] = await Promise.all([
         query,
         // Newest first, so the first row seen per tenant is its latest onboarding.
         (supabase as any)
@@ -161,6 +201,7 @@ export default function RentalCompaniesPage() {
           .select('tenant_id, first_name, business_name, slug, business_email, generated_email, subscription_amount, subscription_currency')
           .not('tenant_id', 'is', null)
           .order('created_at', { ascending: false }),
+        (supabase as any).rpc('admin_company_billing'),
       ]);
       if (error) throw error;
       setTenants(data || []);
@@ -170,6 +211,15 @@ export default function RentalCompaniesPage() {
         if (!byTenant.has(row.tenant_id)) byTenant.set(row.tenant_id, row);
       }
       setOnboardings(byTenant);
+      if (bill?.error || !Array.isArray(bill?.data)) {
+        console.error('Billing labels unavailable:', bill?.error);
+        setBilling(null);
+        setBillingFilter('all');
+      } else {
+        setBilling(new Map((bill.data as CompanyBilling[]).map((b) => [b.tenant_id, b])));
+        // Nobody paying (staging): open on All rather than an empty list.
+        if (!(bill.data as CompanyBilling[]).some((b) => b.label === 'paying')) setBillingFilter((f) => (f === 'paying' ? 'all' : f));
+      }
     } catch (error) {
       console.error('Error loading tenants:', error);
     } finally {
@@ -187,8 +237,12 @@ export default function RentalCompaniesPage() {
     });
   };
 
+  const billingCount = (label: BillingLabel) =>
+    billing ? tenants.filter((t) => billing.get(t.id)?.label === label).length : 0;
+
   const filteredTenants = tenants
     .filter((t) => {
+      if (billing && billingFilter !== 'all' && billing.get(t.id)?.label !== billingFilter) return false;
       if (showFavoritesOnly && !favorites.has(t.id)) return false;
       if (!searchQuery) return true;
       const q = searchQuery.toLowerCase();
@@ -245,6 +299,8 @@ export default function RentalCompaniesPage() {
     try {
       await setTenantStatus(tenant.id, status);
       toast.success(`${tenant.company_name} ${status === 'active' ? 'activated' : 'suspended'}`);
+      // Suspending or marking Test changes the billing label too.
+      void loadTenants();
     } catch (error: any) {
       setTenants((rows) => rows.map((t) => (t.id === tenant.id ? { ...t, status: previous } : t)));
       toast.error(`Error updating status: ${error.message}`);
@@ -261,6 +317,8 @@ export default function RentalCompaniesPage() {
     try {
       await setTenantType(tenant.id, tenantType);
       toast.success(`${tenant.company_name} marked as ${tenantType}`);
+      // Suspending or marking Test changes the billing label too.
+      void loadTenants();
     } catch (error: any) {
       setTenants((rows) => rows.map((t) => (t.id === tenant.id ? { ...t, tenant_type: previous } : t)));
       toast.error(`Error updating tenant type: ${error.message}`);
@@ -270,6 +328,7 @@ export default function RentalCompaniesPage() {
   /* Every axis currently narrowing the list; Reset shows only above zero. */
   const activeFilterCount =
     (showFavoritesOnly ? 1 : 0) +
+    (billing && billingFilter !== 'paying' ? 1 : 0) +
     (typeFilter !== 'all' ? 1 : 0) +
     (statusFilter !== 'all' ? 1 : 0);
 
@@ -281,7 +340,9 @@ export default function RentalCompaniesPage() {
           <div className={PAGE_HEADER_TEXT}>
             <h1 className={cn('text-2xl sm:text-3xl font-bold tracking-tight', PAGE_TITLE)}>Rental Companies</h1>
             <p className={cn('text-sm text-muted-foreground', PAGE_DESCRIPTION)}>
-              Manage all rental companies · {tenants.length} total
+              {billing
+                ? `${billingCount('paying')} paying · ${billingCount('trial')} on trial · ${billingCount('failed')} payment failed · ${tenants.length} total`
+                : `Manage all rental companies · ${tenants.length} total`}
             </p>
           </div>
         </div>
@@ -317,6 +378,22 @@ export default function RentalCompaniesPage() {
             {`Favourites${favorites.size > 0 ? ` (${favorites.size})` : ''}`}
           </FilterChip>
         </FilterSection>
+
+        {billing && (
+          <FilterSection
+            icon={<CreditCard className="size-3 text-success" />}
+            tint="bg-success/10"
+            title="Billing"
+          >
+            <div className="flex flex-wrap gap-1.5">
+              {BILLING_FILTERS.map((b) => (
+                <FilterChip key={b.id} active={billingFilter === b.id} onClick={() => setBillingFilter(b.id)}>
+                  {b.id === 'all' ? b.label : `${b.label} (${billingCount(b.id)})`}
+                </FilterChip>
+              ))}
+            </div>
+          </FilterSection>
+        )}
 
         <FilterSection
           icon={<Boxes className="size-3 text-primary" />}
@@ -354,6 +431,7 @@ export default function RentalCompaniesPage() {
               setShowFavoritesOnly(false);
               setTypeFilter('all');
               setStatusFilter('all');
+              if (billing) setBillingFilter('paying');
             }}
             className="h-7 px-2 text-xs text-muted-foreground"
           >
@@ -373,6 +451,8 @@ export default function RentalCompaniesPage() {
               <TableHead className="w-10"></TableHead>
               <TableHead>Company</TableHead>
               <TableHead>Owner</TableHead>
+              {billing && <TableHead>Billing</TableHead>}
+              {billing && <TableHead className="whitespace-nowrap">Rentals 30d</TableHead>}
               <TableHead>Type</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Created</TableHead>
@@ -406,6 +486,31 @@ export default function RentalCompaniesPage() {
                 <TableCell className="whitespace-nowrap font-medium text-foreground">
                   {tenant.admin_name || '—'}
                 </TableCell>
+                {billing && (() => {
+                  const b = billing.get(tenant.id);
+                  if (!b) return (<><TableCell className="text-muted-foreground">—</TableCell><TableCell className="text-muted-foreground">—</TableCell></>);
+                  const style = BILLING_STYLE[b.label];
+                  const plan = money(b.plan_amount_cents);
+                  const detail =
+                    b.label === 'paying'
+                      ? [plan && `${plan}/mo`, b.last_paid_at && `last paid ${shortDate(b.last_paid_at)}`].filter(Boolean).join(' · ')
+                      : b.label === 'trial'
+                        ? (b.has_card ? 'card added' : 'no card')
+                        : b.label === 'failed'
+                          ? (b.paid_total_cents > 0 ? `paid ${money(b.paid_total_cents)} before` : 'never paid')
+                          : '';
+                  return (
+                    <>
+                      <TableCell className="whitespace-nowrap">
+                        <span className={cn('text-[11px] font-semibold uppercase tracking-wide', style.className)}>{style.text}</span>
+                        {detail && <span className="block text-xs text-muted-foreground">{detail}</span>}
+                      </TableCell>
+                      <TableCell className={cn('tabular-nums', b.rentals_30d > 0 ? 'font-medium text-foreground' : 'text-muted-foreground')}>
+                        {b.rentals_30d}
+                      </TableCell>
+                    </>
+                  );
+                })()}
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -528,6 +633,7 @@ export default function RentalCompaniesPage() {
                 setShowFavoritesOnly(false);
                 setTypeFilter('all');
                 setStatusFilter('all');
+                setBillingFilter('all');
               }}
             />
           ))}
