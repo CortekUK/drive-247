@@ -7,7 +7,7 @@
  * so the two can be compared row for row: both Stripe accounts in one list
  * (the UAE/UK switch was removed the same day, Ghulam; each row says which
  * account in its Stripe link), live mode only, and the same tabs: All,
- * Active, Paused, Canceled. "Active" counts exactly what Stripe's Active tab
+ * Active, Paused, Canceled, plus Trial and No card. "Active" counts exactly what Stripe's Active tab
  * counts (status active, collection-paused ones included, with a badge).
  * "Paused" is everyone whose billing is paused: Stripe's paused status, a
  * collection pause in Stripe, or a pause booked from our side.
@@ -53,6 +53,9 @@ interface SubscriptionRow {
   due_cents: number | null;
   stripe_created_at: string | null;
   last_synced_at: string | null;
+  /** From tenant_subscriptions; unknown (undefined) for Stripe-only rows. */
+  has_card?: boolean;
+  trial_end?: string | null;
 }
 
 interface SyncRun {
@@ -84,20 +87,32 @@ interface StripeOnly {
   stripe_created_at?: string | null;
 }
 
-type Tab = 'all' | 'active' | 'paused' | 'canceled';
+/* Trial and No card (Ghulam, 21 Dec 2026; they were rail tabs for an hour):
+   Trial is Stripe's "trialing" status. No card is a trial of a company here
+   with no card on file: the sign-ups who skipped the card step. Paying
+   subscriptions are never "No card", since Stripe is taking their money. */
+type Tab = 'all' | 'active' | 'trial' | 'no_card' | 'paused' | 'canceled';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'active', label: 'Active' },
+  { id: 'trial', label: 'Trial' },
+  { id: 'no_card', label: 'No card' },
   { id: 'paused', label: 'Paused' },
   { id: 'canceled', label: 'Canceled' },
 ];
 
 const isPaused = (r: SubscriptionRow) => r.status === 'paused' || !!r.pause_collection || r.paused_by_us;
+const noCard = (r: SubscriptionRow) => r.status === 'trialing' && !!r.tenant_id && r.has_card === false;
 const inTab = (r: SubscriptionRow, tab: Tab) =>
   tab === 'all' ? true
     : tab === 'active' ? r.status === 'active'
-      : tab === 'paused' ? isPaused(r)
-        : r.status === 'canceled';
+      : tab === 'trial' ? r.status === 'trialing'
+        : tab === 'no_card' ? noCard(r)
+          : tab === 'paused' ? isPaused(r)
+            : r.status === 'canceled';
+
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 /** Stripe's own wording and colours for a subscription status. */
 const STATUS: Record<string, { label: string; className: string }> = {
@@ -153,8 +168,9 @@ export function SubscriptionsView() {
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
-    const [subs, run] = await Promise.all([
+    const [subs, run, cards] = await Promise.all([
       (supabase as any).rpc('admin_subscriptions'),
+      (supabase as any).from('tenant_subscriptions').select('id, card_last4, trial_end'),
       (supabase as any)
         .from('stripe_sync_runs')
         .select('*')
@@ -168,7 +184,12 @@ export function SubscriptionsView() {
       toast.error('Could not load subscriptions');
       setRows([]);
     } else {
-      setRows(subs.data as SubscriptionRow[]);
+      const extra = new Map<string, { card_last4: string | null; trial_end: string | null }>(
+        ((cards?.data ?? []) as { id: string; card_last4: string | null; trial_end: string | null }[]).map((c) => [c.id, c]));
+      setRows((subs.data as SubscriptionRow[]).map((r) => {
+        const e = extra.get(r.id);
+        return e ? { ...r, has_card: !!e.card_last4, trial_end: e.trial_end } : r;
+      }));
     }
     if (!run.error) setLastRun(run.data as SyncRun | null);
   }, []);
@@ -335,7 +356,13 @@ export function SubscriptionsView() {
                         {r.paused_by_us && !r.pause_collection && r.status !== 'paused' && (
                           <Pill className="border-border bg-muted text-muted-foreground">Paused</Pill>
                         )}
+                        {noCard(r) && (
+                          <Pill className="border-destructive/30 bg-destructive/10 text-destructive">No card</Pill>
+                        )}
                       </div>
+                      {r.status === 'trialing' && r.trial_end && (
+                        <span className="mt-1 block text-xs text-muted-foreground whitespace-nowrap">Trial ends {shortDate(r.trial_end)}</span>
+                      )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <a
