@@ -230,7 +230,11 @@ html:has([data-signup-overlay]) body {
   overflow: hidden;
 }
 
-/* Phone keyboard up: the signup form sits at the top, right above the keyboard. */
+/* Phone keyboard up: Safari lets you scroll to the bottom of the screen behind the
+   keyboard, so the form sits at the bottom and scrolling ends at its last line.
+   The spacer, not justify-content:flex-end, so a form taller than the screen
+   still starts at the top instead of being cut off. */
 @media (max-width: 639px) {
-  [data-signup-overlay][data-keyboard] [data-signup-frame] { justify-content: flex-start; }
+  [data-signup-overlay][data-keyboard] [data-signup-frame] { justify-content: flex-start; padding-bottom: 16px; }
+  [data-signup-overlay][data-keyboard] [data-signup-frame]::before { content: ""; flex: 1 1 0; }
 }
