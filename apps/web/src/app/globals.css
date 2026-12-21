@@ -211,10 +211,6 @@ html:has([data-signup-overlay]),
 html:has([data-signup-overlay]) body {
   background: #fafafc;
 }
-html.dark:has([data-signup-overlay]),
-html.dark:has([data-signup-overlay]) body {
-  background: #0e0e14;
-}
 body:has([data-signup-overlay]) > :not([data-signup-overlay]):not(:has([data-signup-overlay])) {
   visibility: hidden;
 }
