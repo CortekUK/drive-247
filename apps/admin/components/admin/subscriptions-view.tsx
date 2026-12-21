@@ -87,32 +87,37 @@ interface StripeOnly {
   stripe_created_at?: string | null;
 }
 
-/* Trial and No card (Ghulam, 21 Dec 2026; they were rail tabs for an hour):
-   Trial is Stripe's "trialing" status. No card is a trial of a company here
-   with no card on file: the sign-ups who skipped the card step. Paying
-   subscriptions are never "No card", since Stripe is taking their money. */
-type Tab = 'all' | 'active' | 'trial' | 'no_card' | 'paused' | 'canceled';
+/* Trial (Ghulam, 21 Dec 2026): Stripe's "trialing" status. Under this filter
+   the Status column says only Card or No card (the filter already says
+   trialing), and a Trial ends column gives the date and the days left,
+   soonest first. The separate No card filter was dropped the same day. */
+type Tab = 'all' | 'active' | 'trial' | 'paused' | 'canceled';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'active', label: 'Active' },
   { id: 'trial', label: 'Trial' },
-  { id: 'no_card', label: 'No card' },
   { id: 'paused', label: 'Paused' },
   { id: 'canceled', label: 'Canceled' },
 ];
 
 const isPaused = (r: SubscriptionRow) => r.status === 'paused' || !!r.pause_collection || r.paused_by_us;
-const noCard = (r: SubscriptionRow) => r.status === 'trialing' && !!r.tenant_id && r.has_card === false;
 const inTab = (r: SubscriptionRow, tab: Tab) =>
   tab === 'all' ? true
     : tab === 'active' ? r.status === 'active'
       : tab === 'trial' ? r.status === 'trialing'
-        : tab === 'no_card' ? noCard(r)
-          : tab === 'paused' ? isPaused(r)
-            : r.status === 'canceled';
+        : tab === 'paused' ? isPaused(r)
+          : r.status === 'canceled';
 
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/** "4 days left", counted in whole days from now. */
+function daysLeft(iso: string) {
+  const d = Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
+  if (d < 0) return 'ended';
+  if (d === 0) return 'ends today';
+  return d === 1 ? '1 day left' : `${d} days left`;
+}
 
 /** Stripe's own wording and colours for a subscription status. */
 const STATUS: Record<string, { label: string; className: string }> = {
@@ -285,6 +290,9 @@ export function SubscriptionsView() {
     return [r.customer_email, r.customer_name, r.company_name, r.stripe_subscription_id]
       .some((v) => v?.toLowerCase().includes(q));
   });
+  if (tab === 'trial') {
+    visible.sort((a, b) => (a.trial_end ?? '9999').localeCompare(b.trial_end ?? '9999'));
+  }
   const unlinked = inAccount.filter((r) => !r.tenant_id).length;
 
   return (
@@ -338,6 +346,7 @@ export function SubscriptionsView() {
                 <TableHead>Customer email</TableHead>
                 <TableHead>Company</TableHead>
                 <TableHead>Status</TableHead>
+                {tab === 'trial' && <TableHead>Trial ends</TableHead>}
                 <TableHead>Stripe</TableHead>
                 <TableHead>Balance</TableHead>
               </TableRow>
@@ -359,6 +368,13 @@ export function SubscriptionsView() {
                         : <span className="text-muted-foreground italic">Deleted company</span>}
                     </TableCell>
                     <TableCell>
+                      {tab === 'trial' ? (
+                        r.has_card === undefined
+                          ? <span className="text-muted-foreground">—</span>
+                          : r.has_card
+                            ? <Pill className="border-success/30 bg-success/10 text-success">Card</Pill>
+                            : <Pill className="border-destructive/30 bg-destructive/10 text-destructive">No card</Pill>
+                      ) : (
                       <div className="flex flex-wrap gap-1">
                         <Pill className={st.className}>{st.label}</Pill>
                         {r.pause_collection && r.status !== 'paused' && (
@@ -367,14 +383,16 @@ export function SubscriptionsView() {
                         {r.paused_by_us && !r.pause_collection && r.status !== 'paused' && (
                           <Pill className="border-border bg-muted text-muted-foreground">Paused</Pill>
                         )}
-                        {noCard(r) && (
-                          <Pill className="border-destructive/30 bg-destructive/10 text-destructive">No card</Pill>
-                        )}
                       </div>
-                      {r.status === 'trialing' && r.trial_end && (
-                        <span className="mt-1 block text-xs text-muted-foreground whitespace-nowrap">Trial ends {shortDate(r.trial_end)}</span>
                       )}
                     </TableCell>
+                    {tab === 'trial' && (
+                      <TableCell className="whitespace-nowrap text-sm">
+                        {r.trial_end
+                          ? <>{shortDate(r.trial_end)}<span className="text-muted-foreground"> · {daysLeft(r.trial_end)}</span></>
+                          : <span className="text-muted-foreground">—</span>}
+                      </TableCell>
+                    )}
                     <TableCell className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <a
                         href={`https://dashboard.stripe.com/subscriptions/${r.stripe_subscription_id}`}
