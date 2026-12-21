@@ -192,16 +192,19 @@ export function OnboardingScreen() {
       if (!el) return;
       const keyboardUp = typing() && window.innerHeight - vv.height > 150;
       el.style.height = keyboardUp ? Math.round(vv.height) + "px" : "";
+      el.style.top = keyboardUp ? Math.round(vv.offsetTop) + "px" : "";
       el.style.bottom = keyboardUp ? "auto" : "";
     };
     const left = () => window.setTimeout(() => { if (!typing()) fit(); }, 0);
     vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
     document.addEventListener("focusout", left);
     return () => {
       vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
       document.removeEventListener("focusout", left);
       const el = frame();
-      if (el) { el.style.height = ""; el.style.bottom = ""; }
+      if (el) { el.style.height = ""; el.style.top = ""; el.style.bottom = ""; }
     };
   }, [open]);
   const pageScrollRef = useRef(0);
@@ -808,7 +811,13 @@ export function OnboardingScreen() {
               the window; a fade keeps a long screen (a phone, Stripe's card
               form) readable as it scrolls under it.
             */}
-            <footer className="sticky bottom-0 max-sm:static max-sm:pt-6 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-8 sm:grid sm:grid-cols-[1fr_auto_1fr] pb-[max(20px,env(safe-area-inset-bottom))] sm:pb-7 [@media(max-height:880px)]:pt-3 [@media(max-height:880px)]:pb-[max(12px,env(safe-area-inset-bottom))]">
+            <footer
+              className={cn(
+                "sticky bottom-0 max-sm:static max-sm:pt-6 max-sm:pb-4 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-8 sm:grid sm:grid-cols-[1fr_auto_1fr] pb-[max(20px,env(safe-area-inset-bottom))] sm:pb-7 [@media(max-height:880px)]:pt-3 [@media(max-height:880px)]:pb-[max(12px,env(safe-area-inset-bottom))]",
+                // Hamza, 22 Dec: no step dots on Sign in or the password reset.
+                dialogStep === "account" && state.signInPrompt && "hidden",
+              )}
+            >
               {/* The fade, edge to edge: it spans the frame's own padding. It was
                   w-screen, which counts the scrollbar too and gave the card step
                   a sideways scrollbar. */}
