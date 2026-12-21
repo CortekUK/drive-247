@@ -526,6 +526,15 @@ export function OnboardingScreen() {
   if (!plan || !dialogStep) return null;
 
   const paging = dialogStep === "account" && step !== "verify" && !state.signInPrompt && accountMode === "create";
+  // The step lines belong to the two sign-up screens only (You, Your business),
+  // never to Sign in, password reset, code entry or a loader (Hamza, 22 Dec).
+  const onSignupScreen =
+    dialogStep === "account" &&
+    !resolving &&
+    !state.signInPrompt &&
+    !accountReset.open &&
+    step !== "verify" &&
+    (accountMode === "create" || accountMode === "tenant");
   const onPasswordScreen =
     dialogStep === "account" && step !== "verify" && !state.signInPrompt && accountMode === "password";
 
@@ -814,8 +823,8 @@ export function OnboardingScreen() {
             <footer
               className={cn(
                 "sticky bottom-0 max-sm:static max-sm:pt-6 max-sm:pb-4 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-8 sm:grid sm:grid-cols-[1fr_auto_1fr] pb-[max(20px,env(safe-area-inset-bottom))] sm:pb-7 [@media(max-height:880px)]:pt-3 [@media(max-height:880px)]:pb-[max(12px,env(safe-area-inset-bottom))]",
-                // Hamza, 22 Dec: no step dots on Sign in or the password reset.
-                dialogStep === "account" && state.signInPrompt && "hidden",
+                // Hamza, 22 Dec: step lines on the two sign-up screens only.
+                dialogStep === "account" && !onSignupScreen && "hidden",
               )}
             >
               {/* The fade, edge to edge: it spans the frame's own padding. It was
