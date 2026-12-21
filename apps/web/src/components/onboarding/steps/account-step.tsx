@@ -1079,7 +1079,8 @@ export function AccountStep({
               Forgot password?
             </button>
             <button type="button" disabled={busy} onClick={useDifferentEmail} className={cn(SIGNUP_QUIET, SIGNUP_HIT, "max-sm:whitespace-nowrap")}>
-              New here? Create an account
+              New here?{" "}
+              <span className="font-semibold text-indigo-600 dark:text-indigo-400">Create an account</span>
             </button>
           </ColumnLinks>
         </ColumnActions>
