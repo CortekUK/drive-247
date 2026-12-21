@@ -185,7 +185,7 @@ export interface SmsResult {
 /** One SMS from the lead line. Never throws. */
 export async function sendLeadLineSms(from: string, to: string, text: string): Promise<SmsResult> {
   if (isPlaceholderNumber(from)) {
-    return { status: "skipped", httpStatus: null, reason: "The lead line is a placeholder number; set the real number in Leads → Messages." };
+    return { status: "skipped", httpStatus: null, reason: "The lead line is a placeholder number; set the real number in Leads → Automatic messages." };
   }
   const key = Deno.env.get("LEAD_LINE_TELNYX_API_KEY") ?? "";
   if (!key) return { status: "skipped", httpStatus: null, reason: "No Telnyx key for the lead line yet (LEAD_LINE_TELNYX_API_KEY)." };

@@ -210,7 +210,7 @@ async function addLead(supabase: any, body: Record<string, unknown>, by: string)
   if (error) throw new Error(error.message);
   await supabase.from("lead_events").insert({
     lead_id: data.id, kind: "lead_added", channel: "system", status: "ok",
-    summary: `Added by hand by ${by}`, detail: { by, note: note || null },
+    summary: "Added by hand", detail: { by, note: note || null },
   });
   return jsonResponse({ success: true, leadId: data.id });
 }

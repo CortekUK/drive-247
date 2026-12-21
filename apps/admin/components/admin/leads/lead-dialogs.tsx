@@ -404,7 +404,7 @@ export function LeadSettingsDialog({
               </Label>
               <div className="flex items-center gap-3">
                 <Select value={String(s.delay_minutes)} onValueChange={(v) => set('delay_minutes', Number(v))}>
-                  <SelectTrigger className="h-8 w-44">
+                  <SelectTrigger className="h-8 w-60">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
