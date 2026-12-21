@@ -115,6 +115,11 @@ export interface TenantIdentityFieldsProps {
    * screen's "pick another address" panel.
    */
   askLook?: boolean;
+  /**
+   * Do not show the web address. It is made from the business name, and a taken
+   * one is swapped for the first free suggestion (Neema, 20 Dec, item 4).
+   */
+  hideSlug?: boolean;
 }
 
 export function TenantIdentityFields({
@@ -132,6 +137,7 @@ export function TenantIdentityFields({
   askCityState = false,
   cityStateRef,
   askLook = false,
+  hideSlug = false,
 }: TenantIdentityFieldsProps) {
   const [slugState, setSlugState] = React.useState<SlugState>({ kind: "idle" });
 
@@ -225,6 +231,13 @@ export function TenantIdentityFields({
   };
 
   const slugError = errors.slug;
+  // Hidden address: a taken one quietly becomes the first free suggestion.
+  React.useEffect(() => {
+    if (!hideSlug || slugState.kind !== "unavailable" || slugState.suggestions.length === 0) return;
+    onClearError("slug");
+    onChange({ slug: slugState.suggestions[0], slugTouched: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hideSlug, slugState]);
   const showSuggestions =
     !slugError && slugState.kind === "unavailable" && slugState.suggestions.length > 0;
 
@@ -294,6 +307,13 @@ export function TenantIdentityFields({
       {/* The full width of the grid: a hostname needs the room. `col-span-full`,
           not `col-span-2`, which forced a second column into the one-column
           screens. */}
+      {hideSlug ? (
+        slugError ? (
+          <p className="col-span-full -mt-1 text-sm text-red-600 dark:text-red-400" role="alert">
+            {slugError}
+          </p>
+        ) : null
+      ) : (
       <div className="col-span-full">
         <div className="flex items-center gap-1.5">
           {/* Neema, 11 Dec 2026: 3 of 4 people who reached this page closed it. Many small
@@ -437,6 +457,7 @@ export function TenantIdentityFields({
           )}
         </div>
       </div>
+      )}
 
       {/* The colour and the booking site's light or dark, quietly, under the
           address they belong to (brand-look-field.tsx). */}

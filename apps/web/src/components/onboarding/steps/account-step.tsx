@@ -1537,6 +1537,7 @@ export function AccountStep({
               autoFocusCompanyName
               askCityState
               cityStateRef={cityStateRef}
+              hideSlug
             />
           </div>
 
