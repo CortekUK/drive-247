@@ -627,7 +627,9 @@ export function OnboardingScreen() {
               <ChevronLeft className="size-5" aria-hidden />
               Back
             </button>
-          ) : dialogStep === "payment" && !exitOffer ? (
+          ) : dialogStep === "payment" && !exitOffer && isMockSignup() ? (
+            // Only the localhost rehearsal still has a card page; everywhere else
+            // this step is the "Starting your free trial" loader (Hamza, 22 Dec).
             <div className="absolute top-6 left-6 z-10 max-sm:top-[18px] max-sm:left-5 sm:left-10">
               <StepLines
                 total={PROGRESS_LABELS.length}
