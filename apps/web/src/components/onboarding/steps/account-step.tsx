@@ -906,6 +906,60 @@ export function AccountStep({
 
   const oauthEnabled = googleEnabled || appleEnabled;
 
+  // Google and Apple, then "or": on the signup screen and, so someone who
+  // signed up with Google or Apple finds it there too, on Sign in (Hamza, 22 Dec).
+  const oauthBlock = oauthEnabled ? (
+            <div className={cn("signup-rise signup-rise-2 mt-12 [@media(min-height:701px)_and_(max-height:880px)]:mt-10 [@media(min-height:620px)_and_(max-height:700px)]:mt-10 [@media(max-height:619px)]:mt-5", ONE_COLUMN_WIDTH)}>
+              {/*
+                Google's sign-in branding: white with a #747775 hairline and
+                #1F1F1F Roboto Medium in light, #131314 / #8E918F / #E3E3E3
+                in dark, the full-colour "G" at 18px. The pill is one of
+                Google's own button shapes.
+              */}
+              {googleEnabled && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => handleOauth("google")}
+                className={cn(
+                  roboto.className,
+                  "h-11 [@media(max-height:700px)]:h-10 w-full gap-2.5 rounded-full border-[#747775] bg-white px-6 text-[15px] font-medium text-[#1F1F1F] shadow-none transition-colors duration-200 ease-out hover:bg-[#f2f2f2] hover:text-[#1F1F1F] motion-reduce:transition-none dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#2a2a2c] dark:hover:text-[#E3E3E3]",
+                )}
+              >
+                <GoogleMark />
+                Continue with Google
+              </Button>
+              )}
+              {/*
+                Apple's sign-in branding: a black button with the white mark
+                (white with the black mark in dark), same shape as Google's.
+                Shown once Apple is switched on in Supabase (lib/apple-sign-in.ts).
+              */}
+              {appleEnabled && (
+                <Button
+                  type="button"
+                  disabled={busy}
+                  data-testid="signup-apple"
+                  onClick={() => handleOauth("apple")}
+                  className={cn(
+                    "h-11 [@media(max-height:700px)]:h-10 w-full gap-2.5 rounded-full bg-black px-6 text-[15px] font-medium text-white shadow-none transition-colors duration-200 ease-out hover:bg-zinc-800 motion-reduce:transition-none dark:bg-white dark:text-black dark:hover:bg-zinc-200",
+                    googleEnabled && "mt-3",
+                  )}
+                >
+                  <AppleMark />
+                  Continue with Apple
+                </Button>
+              )}
+              {/* "OR", clear of the button and easy to see (Ghulam, 2026-11-23). */}
+              <div role="separator" aria-label="or" className="mt-8 [@media(min-height:701px)_and_(max-height:880px)]:mt-6 [@media(min-height:620px)_and_(max-height:700px)]:mt-6 [@media(max-height:619px)]:mt-4 flex items-center gap-4 text-sm leading-none font-semibold tracking-[0.12em] text-foreground/70 uppercase dark:text-white/70">
+                <span aria-hidden className="h-px flex-1 bg-foreground/20 dark:bg-white/20" />
+                <span aria-hidden>or</span>
+                <span aria-hidden className="h-px flex-1 bg-foreground/20 dark:bg-white/20" />
+              </div>
+            </div>
+  ) : null;
+
   const handleSignIn = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
@@ -1012,7 +1066,9 @@ export function AccountStep({
 
         {resetDoneFor === promptEmail && <PasswordResetSuccessNote />}
 
-        <div className={cn(SIGNUP_FIELDS, ONE_COLUMN, UNDER_HEAD)}>
+        {oauthBlock}
+
+        <div className={cn(SIGNUP_FIELDS, ONE_COLUMN, oauthEnabled ? "mt-8 [@media(max-height:880px)]:mt-6" : UNDER_HEAD)}>
           <div>
             <Label htmlFor="signup-signin-email" className={SIGNUP_LABEL}>
               Email
@@ -1369,57 +1425,7 @@ export function AccountStep({
             Google first (Ghulam, 2026-11-23): one click and they are in, so
             it leads, and "or" separates it from the form below.
           */}
-          {oauthEnabled && (
-            <div className={cn("signup-rise signup-rise-2 mt-12 [@media(min-height:701px)_and_(max-height:880px)]:mt-10 [@media(min-height:620px)_and_(max-height:700px)]:mt-10 [@media(max-height:619px)]:mt-5", ONE_COLUMN_WIDTH)}>
-              {/*
-                Google's sign-in branding: white with a #747775 hairline and
-                #1F1F1F Roboto Medium in light, #131314 / #8E918F / #E3E3E3
-                in dark, the full-colour "G" at 18px. The pill is one of
-                Google's own button shapes.
-              */}
-              {googleEnabled && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => handleOauth("google")}
-                className={cn(
-                  roboto.className,
-                  "h-11 [@media(max-height:700px)]:h-10 w-full gap-2.5 rounded-full border-[#747775] bg-white px-6 text-[15px] font-medium text-[#1F1F1F] shadow-none transition-colors duration-200 ease-out hover:bg-[#f2f2f2] hover:text-[#1F1F1F] motion-reduce:transition-none dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#2a2a2c] dark:hover:text-[#E3E3E3]",
-                )}
-              >
-                <GoogleMark />
-                Continue with Google
-              </Button>
-              )}
-              {/*
-                Apple's sign-in branding: a black button with the white mark
-                (white with the black mark in dark), same shape as Google's.
-                Shown once Apple is switched on in Supabase (lib/apple-sign-in.ts).
-              */}
-              {appleEnabled && (
-                <Button
-                  type="button"
-                  disabled={busy}
-                  data-testid="signup-apple"
-                  onClick={() => handleOauth("apple")}
-                  className={cn(
-                    "h-11 [@media(max-height:700px)]:h-10 w-full gap-2.5 rounded-full bg-black px-6 text-[15px] font-medium text-white shadow-none transition-colors duration-200 ease-out hover:bg-zinc-800 motion-reduce:transition-none dark:bg-white dark:text-black dark:hover:bg-zinc-200",
-                    googleEnabled && "mt-3",
-                  )}
-                >
-                  <AppleMark />
-                  Continue with Apple
-                </Button>
-              )}
-              {/* "OR", clear of the button and easy to see (Ghulam, 2026-11-23). */}
-              <div role="separator" aria-label="or" className="mt-8 [@media(min-height:701px)_and_(max-height:880px)]:mt-6 [@media(min-height:620px)_and_(max-height:700px)]:mt-6 [@media(max-height:619px)]:mt-4 flex items-center gap-4 text-sm leading-none font-semibold tracking-[0.12em] text-foreground/70 uppercase dark:text-white/70">
-                <span aria-hidden className="h-px flex-1 bg-foreground/20 dark:bg-white/20" />
-                <span aria-hidden>or</span>
-                <span aria-hidden className="h-px flex-1 bg-foreground/20 dark:bg-white/20" />
-              </div>
-            </div>
-          )}
+          {oauthBlock}
 
           {/* One column (Ghulam, 2026-11-23), with its own Sign up under it. */}
           <div className={cn(SIGNUP_FIELDS, ONE_COLUMN, oauthEnabled ? "mt-8 [@media(min-height:701px)_and_(max-height:880px)]:mt-6 [@media(min-height:620px)_and_(max-height:700px)]:mt-6 [@media(max-height:619px)]:mt-4" : "mt-10 [@media(max-height:880px)]:mt-6")}>
