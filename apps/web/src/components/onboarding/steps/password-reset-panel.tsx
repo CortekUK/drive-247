@@ -57,6 +57,7 @@ import {
   SIGNUP_LEAD,
   SIGNUP_QUIET,
   SIGNUP_TITLE,
+  PhoneHeadingRow,
 } from "@/components/onboarding/signup-ui";
 import {
   signupResetComplete,
@@ -390,16 +391,18 @@ export function PasswordResetPanel({
           <div className="mb-4 text-center">
             <AudienceLabel />
           </div>
+          <PhoneHeadingRow>
           <h3
-            ref={headingRef}
-            tabIndex={-1}
-            // No `outline-none`: this heading is focused programmatically, and
-            // suppressing the indicator on the one element focus lands on leaves
-            // a keyboard user with no idea where they are.
-            className={cn(SIGNUP_TITLE, "rounded-sm text-center focus-visible:ring-[3px] focus-visible:ring-ring/50")}
-          >
-            {welcome ? "Welcome back" : "Reset your password"}
-          </h3>
+              ref={headingRef}
+              tabIndex={-1}
+              // No `outline-none`: this heading is focused programmatically, and
+              // suppressing the indicator on the one element focus lands on leaves
+              // a keyboard user with no idea where they are.
+              className={cn(SIGNUP_TITLE, "rounded-sm text-center focus-visible:ring-[3px] focus-visible:ring-ring/50")}
+            >
+              {welcome ? "Welcome back" : "Reset your password"}
+            </h3>
+          </PhoneHeadingRow>
           <p className={cn(SIGNUP_LEAD, "mx-auto mt-4 text-center")}>
             We&apos;ll email a 6-digit code to{" "}
             {/* break-all: a long address must not push the dialog sideways at 375px. */}
@@ -456,9 +459,11 @@ export function PasswordResetPanel({
           <div className="mb-4 text-center">
             <AudienceLabel />
           </div>
+          <PhoneHeadingRow>
           <h3 className={cn(SIGNUP_TITLE, "text-center")}>
-            {welcome ? "Welcome back" : "Check your email"}
-          </h3>
+              {welcome ? "Welcome back" : "Check your email"}
+            </h3>
+          </PhoneHeadingRow>
           {/*
             Carefully worded. The server responds identically for an unknown or
             ineligible address, so promising "we sent you a code" would be a lie in

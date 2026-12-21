@@ -206,6 +206,31 @@ export function AudienceLabel({ className }: { className?: string }) {
   );
 }
 
+/**
+ * The close button on a phone, drawn in the heading's own row (Hamza, 22 Dec)
+ * rather than pinned to the top corner, so the screen can stay centred.
+ */
+export const PhoneCloseContext = createContext<{ onClose: () => void; disabled: boolean } | null>(null);
+
+export function PhoneHeadingRow({ children }: { children: ReactNode }) {
+  const close = useContext(PhoneCloseContext);
+  if (!close) return <>{children}</>;
+  return (
+    <div className="relative w-full max-sm:px-10">
+      {children}
+      <button
+        type="button"
+        aria-label="Close"
+        onClick={close.onClose}
+        disabled={close.disabled}
+        className="absolute top-1/2 right-0 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground disabled:opacity-40 sm:hidden"
+      >
+        <svg aria-hidden viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+      </button>
+    </div>
+  );
+}
+
 export function ScreenHead({
   title,
   lead,
@@ -225,9 +250,11 @@ export function ScreenHead({
   return (
     <div className="flex flex-col items-center gap-4 text-center">
       {audience ? <AudienceLabel className={cn(SIGNUP_RISE, "-mb-1")} /> : null}
-      <h2 id={titleId} className={cn(SIGNUP_TITLE, SIGNUP_RISE, "max-w-[22ch]")}>
-        {title}
-      </h2>
+      <PhoneHeadingRow>
+        <h2 id={titleId} className={cn(SIGNUP_TITLE, SIGNUP_RISE, "mx-auto max-w-[22ch] max-sm:text-[25px] max-sm:leading-tight")}>
+          {title}
+        </h2>
+      </PhoneHeadingRow>
       {lead ? <p className={cn(SIGNUP_LEAD, SIGNUP_RISE, "signup-rise-2 mx-auto", leadClassName)}>{lead}</p> : null}
     </div>
   );
