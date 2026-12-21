@@ -168,9 +168,19 @@ export function SubscriptionsView() {
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
+    try {
+      await loadOnce();
+    } catch (e) {
+      // Never leave the page on "Loading…": show an empty list and say so.
+      console.error('Subscriptions failed to load:', e);
+      toast.error('Could not load subscriptions');
+      setRows((r) => r ?? []);
+    }
+  }, []);
+
+  const loadOnce = async () => {
     const [subs, run, cards] = await Promise.all([
       (supabase as any).rpc('admin_subscriptions'),
-      (supabase as any).from('tenant_subscriptions').select('id, card_last4, trial_end'),
       (supabase as any)
         .from('stripe_sync_runs')
         .select('*')
@@ -178,6 +188,7 @@ export function SubscriptionsView() {
         .order('started_at', { ascending: false })
         .limit(1)
         .maybeSingle(),
+      (supabase as any).from('tenant_subscriptions').select('id, card_last4, trial_end'),
     ]);
     if (subs.error) {
       console.error('Subscriptions unavailable:', subs.error);
@@ -185,14 +196,14 @@ export function SubscriptionsView() {
       setRows([]);
     } else {
       const extra = new Map<string, { card_last4: string | null; trial_end: string | null }>(
-        ((cards?.data ?? []) as { id: string; card_last4: string | null; trial_end: string | null }[]).map((c) => [c.id, c]));
+        ((Array.isArray(cards?.data) ? cards.data : []) as { id: string; card_last4: string | null; trial_end: string | null }[]).map((c) => [c.id, c]));
       setRows((subs.data as SubscriptionRow[]).map((r) => {
         const e = extra.get(r.id);
         return e ? { ...r, has_card: !!e.card_last4, trial_end: e.trial_end } : r;
       }));
     }
     if (!run.error) setLastRun(run.data as SyncRun | null);
-  }, []);
+  };
 
   useEffect(() => {
     void load();
