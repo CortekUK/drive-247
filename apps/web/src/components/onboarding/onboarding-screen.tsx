@@ -199,6 +199,21 @@ export function OnboardingScreen() {
   // The provisioning and done steps are owned by the full-screen boot overlay,
   // so this screen closes itself the moment the flow reaches them.
   const open = isOpen && dialogStep !== null && plan !== null;
+  // iPhone Safari scrolls the page behind an overlay (seen through its
+  // see-through address bar when the keyboard is open). Pin the page in place
+  // while signup is open, and put it back where it was afterwards.
+  useEffect(() => {
+    if (!open) return;
+    const y = window.scrollY;
+    const b = document.body.style;
+    const html = document.documentElement.style;
+    const prev = { position: b.position, top: b.top, left: b.left, right: b.right, width: b.width, overflow: b.overflow, htmlOverflow: html.overflow };
+    b.position = "fixed"; b.top = `-${y}px`; b.left = "0"; b.right = "0"; b.width = "100%"; b.overflow = "hidden"; html.overflow = "hidden";
+    return () => {
+      b.position = prev.position; b.top = prev.top; b.left = prev.left; b.right = prev.right; b.width = prev.width; b.overflow = prev.overflow; html.overflow = prev.htmlOverflow;
+      window.scrollTo(0, y);
+    };
+  }, [open]);
 
   // A fresh start is always page one: closing, or a sign-in panel arriving or
   // leaving ("Use a different email" lands back on the first page).
