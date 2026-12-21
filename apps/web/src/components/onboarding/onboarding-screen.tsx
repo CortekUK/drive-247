@@ -30,6 +30,7 @@ import {
   FooterSlotProvider,
   StepLines,
   SIGNUP_ENTER,
+  PhoneCloseContext,
 } from "./signup-ui";
 
 /**
@@ -140,10 +141,6 @@ export function OnboardingScreen() {
   const inAppPayChoice = Boolean(inAppBrowser) && phonePlatform() !== "other";
 
   const contentRef = useRef<HTMLDivElement>(null);
-  // Ghulam, 21 Dec: on a phone the screen stays centred and the close button
-  // sits in the same row as the screen's heading, wherever that lands.
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const [closeTop, setCloseTop] = useState<number | null>(null);
 
   /**
    * The account step's password-reset detour, mirrored up here because the two
@@ -174,60 +171,6 @@ export function OnboardingScreen() {
   // The provisioning and done steps are owned by the full-screen boot overlay,
   // so this screen closes itself the moment the flow reaches them.
   const open = isOpen && dialogStep !== null && plan !== null;
-  const [closeMounted, setCloseMounted] = useState(0);
-  useEffect(() => {
-    if (!open) return;
-    const content = contentRef.current;
-    const btn = closeRef.current;
-    const frame = btn?.parentElement;
-    // The signup is drawn in a portal a moment after it opens: try again then.
-    if (!content || !btn || !frame) {
-      const t = window.setTimeout(() => setCloseMounted((n) => (n < 20 ? n + 1 : n)), 50);
-      return () => window.clearTimeout(t);
-    }
-    const phone = window.matchMedia("(max-width: 639px)");
-    const place = () => {
-      const head = content.querySelector<HTMLElement>("h2, h3");
-      if (!phone.matches || !head) { setCloseTop(null); return; }
-      const line = parseFloat(getComputedStyle(head).lineHeight) || 36;
-      const top = head.getBoundingClientRect().top - frame.getBoundingClientRect().top + frame.scrollTop;
-      setCloseTop(Math.max(4, Math.round(top + Math.min(line, head.offsetHeight) / 2 - btn.offsetHeight / 2)));
-    };
-    place();
-    // The headings rise in; measure again once they have settled.
-    const later = window.setTimeout(place, 500);
-    content.addEventListener("animationend", place);
-    const ro = new ResizeObserver(place);
-    ro.observe(content);
-    const mo = new MutationObserver(place);
-    mo.observe(content, { childList: true, subtree: true });
-    phone.addEventListener("change", place);
-    return () => { window.clearTimeout(later); content.removeEventListener("animationend", place); ro.disconnect(); mo.disconnect(); phone.removeEventListener("change", place); };
-  }, [open, closeMounted]);
-  // iPhone Safari scrolls the page behind an overlay (seen through its
-  // see-through address bar when the keyboard is open). Pin the page in place
-  // while signup is open, and put it back where it was afterwards.
-  useEffect(() => {
-    if (!open) return;
-    const y = window.scrollY;
-    const b = document.body.style;
-    const html = document.documentElement.style;
-    const prev = { position: b.position, top: b.top, left: b.left, right: b.right, width: b.width, overflow: b.overflow, htmlOverflow: html.overflow };
-    b.position = "fixed"; b.top = `-${y}px`; b.left = "0"; b.right = "0"; b.width = "100%"; b.overflow = "hidden"; html.overflow = "hidden";
-    const prevBg = html.backgroundColor; html.backgroundColor = "#FAFAFC";
-    // A solid sheet over the page, under the signup, reaching past the screen
-    // edges, so nothing of the page shows through Safari's see-through bar.
-    const sheet = document.createElement("div");
-    sheet.setAttribute("aria-hidden", "true");
-    sheet.style.cssText = "position:fixed;left:0;right:0;top:-100vh;bottom:-100vh;z-index:199;background:#FAFAFC;pointer-events:none";
-    document.body.appendChild(sheet);
-    return () => {
-      b.position = prev.position; b.top = prev.top; b.left = prev.left; b.right = prev.right; b.width = prev.width; b.overflow = prev.overflow; html.overflow = prev.htmlOverflow;
-      html.backgroundColor = prevBg;
-      sheet.remove();
-      window.scrollTo(0, y);
-    };
-  }, [open]);
 
   // A fresh start is always page one: closing, or a sign-in panel arriving or
   // leaving ("Use a different email" lands back on the first page).
@@ -593,13 +536,14 @@ export function OnboardingScreen() {
           </p>
 
           <button
-            ref={closeRef}
-            style={closeTop != null ? { top: closeTop } : undefined}
             type="button"
             onClick={onCloseButton}
             disabled={state.busy || resolving || accountReset.busy || offerApplying}
             aria-label={dialogStep === "account" ? "Close" : "Finish later"}
-            className="absolute top-4 right-4 z-10 flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 ease-out max-sm:top-2 max-sm:right-1 max-sm:size-11 hover:bg-foreground/[0.05] hover:text-foreground disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none sm:top-6 sm:right-8"
+            className={cn(
+              "absolute top-4 right-4 z-10 flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 ease-out max-sm:top-2 max-sm:right-2 max-sm:size-11 hover:bg-foreground/[0.05] hover:text-foreground disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none sm:top-6 sm:right-8",
+              dialogStep === "account" && "max-sm:hidden",
+            )}
           >
             <X className="h-[18px] w-[18px]" />
           </button>
@@ -631,10 +575,13 @@ export function OnboardingScreen() {
           {/* ── the screen ────────────────────────────────────────────────── */}
           {/* The questions' frame: the same width, gutters and top air, the
               content ranged left, and the footer row at the bottom. */}
-          <div className="relative flex min-h-full w-full flex-col max-sm:justify-center px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(min-height:701px)_and_(max-height:880px)]:pt-10 [@media(max-height:700px)]:pt-6">
+          <div className="relative flex min-h-full w-full flex-col max-sm:justify-center max-sm:pt-6 max-sm:has-[input:focus]:justify-start px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(min-height:701px)_and_(max-height:880px)]:pt-10 [@media(max-height:700px)]:pt-6">
             {/* Centred (Ghulam, 2026-11-23): each screen sits in the middle of
                 the window, both ways. */}
-            <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 max-sm:flex-none max-sm:[&_h2]:text-[25px] max-sm:[&_h3]:text-[25px] max-sm:[&_h2]:leading-tight max-sm:[&_h3]:leading-tight [@media(max-height:880px)]:pb-3">
+            <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 max-sm:flex-none max-sm:pb-0 [@media(max-height:880px)]:pb-3">
+              <PhoneCloseContext.Provider
+                value={dialogStep === "account" ? { onClose: onCloseButton, disabled: state.busy || resolving || accountReset.busy || offerApplying } : null}
+              >
               <FooterSlotProvider value={footerSlot}>
                 {exitOffer ? (
                   <div key="offer">
@@ -788,6 +735,7 @@ export function OnboardingScreen() {
                   </div>
                 </div>
               </FooterSlotProvider>
+              </PhoneCloseContext.Provider>
             </div>
 
             {/*
@@ -796,7 +744,7 @@ export function OnboardingScreen() {
               the window; a fade keeps a long screen (a phone, Stripe's card
               form) readable as it scrolls under it.
             */}
-            <footer className="sticky bottom-0 max-sm:static z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-8 sm:grid sm:grid-cols-[1fr_auto_1fr] pb-[max(20px,env(safe-area-inset-bottom))] sm:pb-7 [@media(max-height:880px)]:pt-3 [@media(max-height:880px)]:pb-[max(12px,env(safe-area-inset-bottom))]">
+            <footer className="sticky bottom-0 max-sm:static max-sm:pt-6 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-8 sm:grid sm:grid-cols-[1fr_auto_1fr] pb-[max(20px,env(safe-area-inset-bottom))] sm:pb-7 [@media(max-height:880px)]:pt-3 [@media(max-height:880px)]:pb-[max(12px,env(safe-area-inset-bottom))]">
               {/* The fade, edge to edge: it spans the frame's own padding. It was
                   w-screen, which counts the scrollbar too and gave the card step
                   a sideways scrollbar. */}
