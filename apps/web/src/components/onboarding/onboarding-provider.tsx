@@ -539,7 +539,20 @@ function sanitiseMilestones(raw: unknown): ProvisionMilestone[] {
 }
 
 /**
- * A finished signup that just signed in on this site: a fresh one-time sign-in
+ * The signup is over and this tab is leaving for the portal: coming back to
+ * this site must show the page, not reopen the signup (Hamza, 22 Dec).
+ */
+export function forgetOpenSignup(): void {
+  try {
+    window.sessionStorage.removeItem(OPEN_PLAN_KEY);
+    window.sessionStorage.removeItem(PLAN_PICKED_KEY);
+  } catch {
+    /* storage blocked: nothing was remembered */
+  }
+}
+
+/**
+ * A finished signup signed in on this site: a fresh one-time sign-in
  * to its portal, made now (each new one cancels the last), else the portal's
  * own sign-in with the email filled in (Hamza, 22 Dec).
  */
@@ -552,6 +565,7 @@ async function openPortalSignedIn(portalUrl: string, email: string): Promise<voi
   } catch (e) {
     console.warn("[onboarding] could not make a portal sign-in link", e);
   }
+  forgetOpenSignup();
   window.location.assign(signIn ?? `${portalUrl}/login?email=${encodeURIComponent(email)}`);
 }
 
@@ -981,14 +995,6 @@ export function OnboardingProvider({
   /** The business values typed before the code; saved once a session exists. */
   const pendingTenantRef = useRef<TenantFormValues | null>(null);
   const resumeHintRef = useRef<ClientSignupMeta | null>(null);
-  /**
-   * Neema, 7 Dec: someone who signs in to a signup that is already finished
-   * goes straight to their portal's dashboard, not the success screen. Set by
-   * the sign-ins (password, "Welcome back" code, Google), read once by the
-   * resume's "done" branch.
-   */
-  const openPortalOnDoneRef = useRef(false);
-
   /** Where the flow carries on once "How did you hear about us?" is answered. */
   const afterAttributionRef = useRef<(() => void | Promise<void>) | null>(null);
   /**
@@ -1588,10 +1594,8 @@ export function OnboardingProvider({
           void runProvision(null);
           break;
         case "done": {
-          const openPortal = openPortalOnDoneRef.current;
-          openPortalOnDoneRef.current = false;
           const portalUrl = dto.result?.portalUrl ? stripTrailingSlash(dto.result.portalUrl) : null;
-          if (openPortal && portalUrl && /^https:\/\//.test(portalUrl)) {
+          if (portalUrl && /^https:\/\//.test(portalUrl)) {
             // Hamza, 22 Dec: straight to the portal, with "Checking your setup"
             // kept on screen (no build screen in between), and a one-time
             // sign-in made at this moment, so no other resume can cancel it.
@@ -1743,9 +1747,17 @@ export function OnboardingProvider({
 
       const current = stateRef.current;
 
-      // Finished earlier in this page session: straight back to the success panel.
+      // Already finished: their portal, signed in. The saved result carries no
+      // sign-in link, so without a fresh one they met the portal's own sign-in
+      // page, asking for a password a new owner never set (Hamza, 22 Dec).
       if (current.result) {
         dispatch({ type: "setPlan", planId: current.planId ?? planId });
+        if (current.step !== "done" && /^https:\/\//.test(current.result.portalUrl)) {
+          setOpeningPortal(true);
+          dispatch({ type: "resumeTo", step: "account" });
+          void openPortalSignedIn(current.result.portalUrl, current.account?.email ?? "");
+          return;
+        }
         dispatch({ type: "goto", step: "done" });
         return;
       }
@@ -1979,7 +1991,6 @@ export function OnboardingProvider({
           // Asking for a business name here threw the answer away (found on
           // ray2, 28 Nov), as one account has one business.
           if (meta?.status === "provisioned" && meta.tenantId) {
-            openPortalOnDoneRef.current = true;
             await resolveResume(stateRef.current.planId ?? pending.planId);
             return;
           }
@@ -3098,8 +3109,6 @@ export function OnboardingProvider({
         // We now hold a session; the server decides where they belong.
         resumeHintRef.current = await fetchSignupMeta();
         rememberSignupEmail(values.email);
-        // A finished signup opens its dashboard (Neema, 7 Dec).
-        openPortalOnDoneRef.current = true;
         dispatch({ type: "signInPrompt", prompt: null });
         const planId = s.planId;
         if (!planId) {
