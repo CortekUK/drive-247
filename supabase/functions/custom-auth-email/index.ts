@@ -104,8 +104,9 @@ function bookingSiteSlug(url: string | undefined): string | null {
 }
 
 /**
- * A new owner who signs in with an emailed code has proved their email with it,
- * so the portal must not ask for a second code (Hamza, 22 Dec). While the email
+ * A new owner who signs in, or resets their password, with an emailed code has
+ * proved their email with it, so the portal must not ask for a second code
+ * (Hamza, 22 Dec). While the email
  * is still to confirm, the code just sent is kept (hashed) as the signup's own
  * confirmation code; the portal then hands it to signup-verify-email, which
  * checks it by the usual rules. If this fails, the portal's window asks for a
@@ -650,7 +651,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    if (isStaff && actionType === "magiclink" && asCode && email_data.token) {
+    if (isStaff && (actionType === "magiclink" || actionType === "recovery") && asCode && email_data.token) {
       // After the answer: Supabase is still saving this same account while it waits for us.
       const keep = keepAsConfirmationCode(supabaseAdmin, user.id, email_data.token);
       // deno-lint-ignore no-explicit-any

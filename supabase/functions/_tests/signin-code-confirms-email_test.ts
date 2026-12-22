@@ -52,8 +52,8 @@ const reset = (pending = true, isStaff = true) => {
   emails = 0;
   account = { id: ID, email: "new@example.com", aud: "authenticated", app_metadata: { d247_signup_email_pending: pending, d247_signup_password_pending: true, d247_signup: { v: 1, slug: "keep-me" } } };
 };
-async function sendCode(token: string, type = "magiclink") {
-  const body = JSON.stringify({ user: { id: ID, email: account.email, user_metadata: {} }, email_data: { token, token_hash: "h", redirect_to: "https://x.portal.drive-247.com/login?otp=1", email_action_type: type, site_url: "https://drive-247.com" } });
+async function sendCode(token: string, type = "magiclink", path = "/login?otp=1") {
+  const body = JSON.stringify({ user: { id: ID, email: account.email, user_metadata: {} }, email_data: { token, token_hash: "h", redirect_to: `https://x.portal.drive-247.com${path}`, email_action_type: type, site_url: "https://drive-247.com" } });
   const at = new Date();
   const sig = new Webhook(SECRET).sign("msg_1", at, body);
   const r = await handlers.get("custom-auth-email")!(new Request("http://supabase.test/f", { method: "POST", body, headers: { "webhook-id": "msg_1", "webhook-timestamp": String(Math.floor(at.getTime() / 1000)), "webhook-signature": sig } }));
@@ -82,7 +82,13 @@ Deno.test("a wrong code is refused and the email stays unconfirmed", async () =>
   eq([r.status, r.attemptsRemaining], [400, 4], "refused");
   eq(account.app_metadata.d247_signup_email_pending, true, "still pending");
 });
-Deno.test("nothing is kept for a confirmed owner, a customer, or a password reset", async () => {
+Deno.test("a Forgot password code confirms the email too", async () => {
+  reset();
+  await sendCode("739201", "recovery", "/reset-password?otp=1");
+  eq((await verify("739201")).ok, true, "accepted");
+  eq(account.app_metadata.d247_signup_email_pending, false, "email confirmed");
+});
+Deno.test("nothing is kept for a confirmed owner, a customer, or a reset link", async () => {
   reset(false);
   await sendCode("482913");
   eq(account.app_metadata.d247_signup.otp, undefined, "confirmed owner");
@@ -90,6 +96,6 @@ Deno.test("nothing is kept for a confirmed owner, a customer, or a password rese
   await sendCode("482913");
   eq(account.app_metadata.d247_signup.otp, undefined, "customer");
   reset();
-  await sendCode("482913", "recovery");
-  eq(account.app_metadata.d247_signup.otp, undefined, "reset");
+  await sendCode("482913", "recovery", "/reset-password");
+  eq(account.app_metadata.d247_signup.otp, undefined, "reset link");
 });
