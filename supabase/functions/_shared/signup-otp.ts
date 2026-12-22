@@ -95,18 +95,20 @@ export function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export async function mintOtp(): Promise<{ code: string; otp: SignupOtp }> {
-  const code = generateCode();
+/** What is stored for a code sent just now: its hash and its rules, never the code. */
+export async function otpForCode(code: string): Promise<SignupOtp> {
   const now = Date.now();
   return {
-    code,
-    otp: {
-      hash: await hashCode(code),
-      expiresAt: new Date(now + OTP_TTL_MS).toISOString(),
-      attempts: 0,
-      sentAt: new Date(now).toISOString(),
-    },
+    hash: await hashCode(code),
+    expiresAt: new Date(now + OTP_TTL_MS).toISOString(),
+    attempts: 0,
+    sentAt: new Date(now).toISOString(),
   };
+}
+
+export async function mintOtp(): Promise<{ code: string; otp: SignupOtp }> {
+  const code = generateCode();
+  return { code, otp: await otpForCode(code) };
 }
 
 export type OtpVerdict =
