@@ -55,6 +55,17 @@ export function noCardPhoneLine(trialEndMs: number, nowMs: number, percentOff?: 
   return percentOff ? `${lead} · ${percentOff}% off saved` : lead;
 }
 
+/**
+ * The same one line once a card is saved: "Trial ends Jan 5, then $103.20"
+ * (Hamza, 22 Dec 2026). The price is the first charge as Stripe will make it,
+ * and is left out until it is known.
+ */
+export function cardOnFilePhoneLine(o: { endsOn: string | null; daysLeft: number; price: string | null; cancelling: boolean }): string {
+  const when = o.daysLeft <= 0 ? "today" : (o.endsOn ?? "soon");
+  if (o.cancelling) return `Cancelled · access ends ${when}`;
+  return `Trial ends ${when}${o.price ? `, then ${o.price}` : ""}`;
+}
+
 /** Where the card form was opened from (PostHog `card_added_later.source`). */
 export type CardSource = "banner" | "email_day1" | "email_day7" | "email_day12" | "email_day13" | "publish" | "bryan" | "billing";
 

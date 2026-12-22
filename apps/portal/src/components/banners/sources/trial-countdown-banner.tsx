@@ -23,6 +23,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
+import { cardOnFilePhoneLine } from "@/lib/card-skip";
 import { fingerprint, type AppBanner } from "../banner-types";
 
 function money(cents: number | null | undefined, currency: string | null | undefined): string | null {
@@ -102,6 +103,8 @@ export function useTrialCountdownBanner(): AppBanner[] {
           </>
         ),
         plainTitle: `Free trial, ${leftText}. ${consequence}`,
+        phoneLine: cardOnFilePhoneLine({ endsOn, daysLeft: left, price, cancelling }),
+        phoneActionLabel: "Manage",
         action: { label: "Manage plan", href: "/subscription" },
         // One dismissal per day of the trial: closing it on day 2 brings it
         // back on day 3, so the countdown keeps counting.
