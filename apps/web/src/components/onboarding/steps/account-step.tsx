@@ -58,6 +58,7 @@ import {
 } from "@/lib/analytics";
 import { readLead, saveLead } from "@/lib/signup-lead";
 import { isMockSignup } from "@/components/onboarding/mock-signup";
+import { signupEmailRefusal } from "@/components/onboarding/onboarding-api";
 import {
   forgetSignupEmail,
   markWelcomeBackShown,
@@ -122,6 +123,8 @@ const roboto = Roboto({ subsets: ["latin"], weight: ["500"], display: "swap" });
  * B2's shell renders, so a code we do not know about is still shown somewhere.
  */
 const SERVER_FIELD_ERRORS: Partial<Record<string, AccountField>> = {
+  EMAIL_IN_SIGNUP: "email",
+  EMAIL_EXISTS_SIGN_IN: "email",
   EMAIL_INVALID: "email",
   EMAIL_DISPOSABLE: "email",
   EMAIL_IS_CUSTOMER: "email",
@@ -133,6 +136,9 @@ const SERVER_FIELD_ERRORS: Partial<Record<string, AccountField>> = {
   SLUG_TAKEN: "slug",
   TERMS_NOT_ACCEPTED: "acceptedTerms",
 };
+
+/** Under the email on step 1, with "Sign in" beside it (Hamza, 22 Dec). */
+const EMAIL_TAKEN = "This email is already associated with an account.";
 
 /** What the shell needs to know about the password-reset detour. */
 export interface ResetShellState {
@@ -646,7 +652,8 @@ export function AccountStep({
     if (!field) return {};
     // Prefer our own copy for codes we know; fall back to the server message
     // for forward compatibility.
-    const copy = SIGNUP_ERROR_COPY[error.code] ?? error.message;
+    const taken = error.code === "EMAIL_IN_SIGNUP" || error.code === "EMAIL_EXISTS_SIGN_IN";
+    const copy = taken ? EMAIL_TAKEN : (SIGNUP_ERROR_COPY[error.code] ?? error.message);
     return { [field]: copy } as FieldErrors<AccountField>;
   }, [error, staleServerError]);
 
@@ -698,8 +705,12 @@ export function AccountStep({
   // Submit
   // -------------------------------------------------------------------------
 
-  const handleCreateAccount = (event: React.FormEvent<HTMLFormElement>) => {
+  /** Step 1 is asking the server whether the email is free. */
+  const [checkingEmail, setCheckingEmail] = React.useState(false);
+
+  const handleCreateAccount = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (checkingEmail) return;
     // `busy` is set synchronously by the provider before it awaits, so this
     // guard plus the disabled footer button makes a double-submit impossible
     // even on a fast double-click or an Enter key held down.
@@ -731,6 +742,20 @@ export function AccountStep({
       // A rebuilt address has not been looked at yet; the verdict the field
       // reported was about the old one, so it must not block the last page.
       if (repairedSlug !== undefined) setSlugState({ kind: "idle" });
+      // Before anything else is asked: an email with an account stops here.
+      if (page === 0) {
+        setCheckingEmail(true);
+        const refusal = await signupEmailRefusal(email);
+        setCheckingEmail(false);
+        if (refusal) {
+          const refused: FieldErrors<AccountField> = {
+            email: refusal === "taken" ? EMAIL_TAKEN : SIGNUP_ERROR_COPY[refusal],
+          };
+          setErrors(refused);
+          reportErrors(refused);
+          return;
+        }
+      }
       captureStepCompleted(PAGE_STEP[page]);
       // The lead: saved the moment the first page is done, before any account
       // exists, so Bryan can call someone who stops here (lib/signup-lead.ts).
@@ -894,7 +919,7 @@ export function AccountStep({
    * skips the second screen entirely.
    */
   const handleOauth = (provider: OauthProvider) => {
-    if (busy) return;
+    if (busy || checkingEmail) return;
     setErrors({});
     // An answer given before pressing the button crosses the redirect, so they
     // are not asked twice. Without one, the question comes straight after sign-in.
@@ -1463,7 +1488,7 @@ export function AccountStep({
                 autoFocus
                 placeholder="Jordan Miller"
                 value={fullName}
-                disabled={busy}
+                disabled={busy || checkingEmail}
                 maxLength={FIELD_MAX.fullName}
                 aria-invalid={Boolean(nameError)}
                 aria-describedby={nameError ? "signup-full-name-error" : undefined}
@@ -1493,7 +1518,7 @@ export function AccountStep({
                 spellCheck={false}
                 placeholder="you@yourcompany.com"
                 value={email}
-                disabled={busy}
+                disabled={busy || checkingEmail}
                 aria-invalid={Boolean(emailError)}
                 aria-describedby={
                   emailError
@@ -1514,7 +1539,21 @@ export function AccountStep({
                 className={cn(SIGNUP_INPUT, "mt-1")}
               />
               {emailError ? (
-                <FieldError id="signup-email-error">{emailError}</FieldError>
+                <FieldError id="signup-email-error">
+                  {emailError}
+                  {emailError === EMAIL_TAKEN ? (
+                    <>
+                      {" "}
+                      <button
+                        type="button"
+                        onClick={signInFromForm}
+                        className="font-semibold text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400"
+                      >
+                        Sign in
+                      </button>
+                    </>
+                  ) : null}
+                </FieldError>
               ) : emailSuggestion ? (
                 <p
                   id="signup-email-suggestion"
@@ -1550,14 +1589,14 @@ export function AccountStep({
             already started comes after it.
           */}
           <ColumnActions>
-            <ColumnButton busy={false} disabled={busy}>Sign up</ColumnButton>
+            <ColumnButton busy={checkingEmail} disabled={busy}>{checkingEmail ? "Checking…" : "Sign up"}</ColumnButton>
           </ColumnActions>
           {/* Ghulam, 21 Dec: the way back in sits at the very bottom. */}
           <p className="mt-5 text-center text-sm text-muted-foreground">
             Already have an account?{" "}
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || checkingEmail}
               onClick={signInFromForm}
               className="font-semibold text-indigo-600 underline-offset-4 hover:underline disabled:opacity-50 dark:text-indigo-400"
             >

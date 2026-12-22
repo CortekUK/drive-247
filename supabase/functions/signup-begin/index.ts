@@ -59,6 +59,12 @@ const MIN_DWELL_MS = 1500;
 const HOUR_MS = 60 * 60 * 1000;
 
 interface BeginRequest {
+  /**
+   * "Is this email free?", asked when step 1 is submitted (Hamza, 22 Dec), so
+   * nobody fills in their business only to learn they already have an account.
+   * Same probes and answers as a real signup; nothing is created or emailed.
+   */
+  checkOnly?: boolean;
   fullName?: string;
   email?: string;
   password?: string;
@@ -141,7 +147,8 @@ Deno.serve(async (req) => {
     const fullName = clean(body.fullName, MAX.firstName);
     const email = clean(body.email, MAX.email).toLowerCase();
     const password = typeof body.password === "string" ? body.password : "";
-    const plan = await fetchSignupPlan(supabase, body.planId);
+    const checkOnly = body.checkOnly === true;
+    const plan = checkOnly ? null : await fetchSignupPlan(supabase, body.planId);
 
     // -----------------------------------------------------------------------
     // Honeypot. Repo precedent: submit-application returns a silent success so
@@ -171,7 +178,9 @@ Deno.serve(async (req) => {
     // same submission passes.
     // -----------------------------------------------------------------------
     const startedAt = typeof body.formStartedAt === "number" ? body.formStartedAt : null;
-    if (startedAt === null) {
+    if (checkOnly) {
+      // The question itself: no dwell time to judge.
+    } else if (startedAt === null) {
       console.log(`${LOG} no formStartedAt supplied — dwell check skipped`);
     } else {
       const dwell = Date.now() - startedAt;
@@ -189,10 +198,10 @@ Deno.serve(async (req) => {
     // Validation. Everything the client already checked, re-checked here — the
     // client is not a trust boundary.
     // -----------------------------------------------------------------------
-    if (!plan) {
+    if (!checkOnly && !plan) {
       return signupError("PLAN_UNKNOWN", "Unknown plan", 400);
     }
-    if (fullName.length < 2) {
+    if (!checkOnly && fullName.length < 2) {
       return signupError("VALIDATION_FAILED", "Please enter your full name", 400, {
         field: "fullName",
       });
@@ -211,7 +220,7 @@ Deno.serve(async (req) => {
     // is typed once and then used to sign into a portal, and every extra rule
     // pushes operators towards reusing one they already have.
     // 8 since 2026-11-25, the same rule as the signup form's password screen.
-    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    if (!checkOnly && (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password))) {
       return signupError("WEAK_PASSWORD", "Password does not meet the requirements", 400, {
         field: "password",
       });
@@ -220,7 +229,11 @@ Deno.serve(async (req) => {
     // -----------------------------------------------------------------------
     // Throttle. IP first (the cheap, broad control), then email.
     // -----------------------------------------------------------------------
-    const rules = [
+    // The question has its own count, so asking never uses up a real signup's tries.
+    const rules = checkOnly ? [
+      ...(ip ? [{ scope: "signup_check_ip", key: ip, limit: 30, windowMs: HOUR_MS }] : []),
+      { scope: "signup_check_email", key: email, limit: 20, windowMs: HOUR_MS },
+    ] : [
       // Raised by 10 each on 2026-10-28 (5 -> 15, 3 -> 13): three tries an hour
       // locked out a real person who restarted a few times.
       ...(ip ? [{ scope: "signup_begin_ip", key: ip, limit: 15, windowMs: HOUR_MS }] : []),
@@ -231,12 +244,12 @@ Deno.serve(async (req) => {
     // The gate row is what the NEXT caller counts, so it is written for a block
     // as well as an allow — otherwise a blocked flood would never accumulate.
     await recordAttempt(supabase, {
-      scope: "begin",
+      scope: checkOnly ? "check" : "begin",
       ip_address: ip,
       email,
-      plan_id: plan.id,
+      plan_id: plan?.id ?? null,
       outcome: allowed ? "allowed" : "blocked",
-      metadata: { fullNameLength: fullName.length },
+      metadata: checkOnly ? {} : { fullNameLength: fullName.length },
       // EVERY rule, not just one. On the `login_attempts` fallback ledger each
       // rule is counted under its own `signup:<scope>:<key>` username, so
       // recording only the IP rule left the per-email rule counting zero for
@@ -326,6 +339,10 @@ Deno.serve(async (req) => {
       // address, and we cannot mint a second account for it.
       return emailTaken("auth user with no profile");
     }
+
+    // Free. The question stops here; only a real signup goes on to create.
+    // (`!plan` was refused above for a real one; it narrows the type.)
+    if (checkOnly || !plan) return jsonResponse({ success: true, available: true });
 
     // -----------------------------------------------------------------------
     // Create the account.

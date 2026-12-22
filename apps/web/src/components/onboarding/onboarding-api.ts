@@ -518,6 +518,31 @@ export function signupBegin(b: SignupBeginRequest): Promise<SignupBeginResponse>
 }
 
 /**
+ * Step 1's question: does this email already have an account? Creates nothing.
+ * Returns the refusal, or null to carry on. A check that cannot be made (no
+ * connection, too many tries) is null too: the last step still checks it.
+ */
+export async function signupEmailRefusal(
+  email: string,
+): Promise<"taken" | "EMAIL_INVALID" | "EMAIL_DISPOSABLE" | null> {
+  const address = email.trim().toLowerCase();
+  try {
+    await callFunction<{ success: true }>("signup-begin", { checkOnly: true, email: address }, {
+      auth: "anon",
+      timeoutMs: 8_000,
+      dedupeKey: `signup-begin-check:${address}`,
+      nearDatabase: true,
+    });
+    return null;
+  } catch (e) {
+    const { code } = toOnboardingError(e);
+    if (code === "EMAIL_EXISTS_SIGN_IN" || code === "EMAIL_IN_SIGNUP") return "taken";
+    if (code === "EMAIL_INVALID" || code === "EMAIL_DISPOSABLE") return code;
+    return null;
+  }
+}
+
+/**
  * Authoritative resume state. A pure read that re-verifies money against Stripe,
  * so it is both safe and worth retrying when the network hiccups.
  */

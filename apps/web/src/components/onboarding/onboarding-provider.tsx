@@ -2709,13 +2709,10 @@ export function OnboardingProvider({
             // nothing about this account.
           }
 
-          // Not an unverified signup — swap the form for the sign-in panel,
-          // which carries its own copy.
-          dispatch({
-            type: "signInPrompt",
-            prompt: { email, reason: error.code },
-          });
-          dispatch({ type: "error", error: null });
+          // Step 1 asks this first, so it is rare here (that check could not be
+          // made, or the account appeared since). Back to step 1 with the reason
+          // under the email, never a silent jump to Sign in (Hamza, 22 Dec).
+          dispatch({ type: "error", error });
         } else {
           dispatch({ type: "error", error });
         }
