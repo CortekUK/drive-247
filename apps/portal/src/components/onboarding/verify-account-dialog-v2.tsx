@@ -9,7 +9,7 @@
  *      tries left; "Send a new code" (60 s apart); "Wrong email?" corrects the
  *      address and sends the code there.
  *   2. "Choose a password": the portal's own rule (12+, upper, lower, number), drawn by
- *      the portal's own PasswordChangePanelV2 in its password-only mode.
+ *      the portal's one password form, PasswordChangePanelV2.
  *
  * When it shows (spec 04): on every visit while a flag is set, after the
  * first-run questions. The email code can't be skipped: there is no "Not now",
@@ -318,11 +318,8 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
               </DialogDescription>
             </DialogHeader>
             <PasswordChangePanelV2
-              email={email}
-              passwordOnly
               required={overdue}
-              onSendCode={async () => null}
-              onSave={(password) => savePassword(password)}
+              onSubmit={savePassword}
               onCancel={() => !overdue && setDismissed(true)}
             />
           </>

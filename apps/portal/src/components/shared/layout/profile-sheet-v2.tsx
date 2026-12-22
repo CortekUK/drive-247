@@ -20,7 +20,7 @@ import {
 } from "@/components/ui-v2/dialog";
 import { toast } from "@/hooks/use-toast";
 import { AvatarCropDialogV2 } from "./avatar-crop-dialog-v2";
-import { PasswordChangePanelV2 } from "./password-change-panel-v2";
+import { ChangePasswordDialogV2 } from "./change-password-dialog-v2";
 import { SignInMethodsV2, useSignInMethods } from "./sign-in-methods-v2";
 import { callAccountFn } from "@/lib/account-functions";
 
@@ -73,13 +73,7 @@ import { callAccountFn } from "@/lib/account-functions";
  * is gone could otherwise never move their account. Turning it back on means
  * restoring the second code box here.
  *
- * PASSWORD — proven with a sign-in code to the account's own address
- * (`signInWithOtp`, `shouldCreateUser: false`), checked with
- * `verifyOtp({ type: "email" })`, and only then `updateUser({ password })`.
- * Supabase's own reauthentication nonce was not used: with "Secure password
- * change" it is only enforced for sessions older than 24h, so a code asked for
- * every time would go unchecked most of the time. This one is always checked.
- * It also works for someone who signed up with Google and has no password yet.
+ * PASSWORD — its own window, change-password-dialog-v2.tsx (Ghulam, 22 Dec 2026).
  *
  * `app_users.email` is a SEPARATE copy of the auth address, and it is what the
  * portal displays. It is written the moment the change completes here, and the
@@ -366,70 +360,15 @@ export function ProfileSheetV2({
     }
   };
 
-  /** The address the account signs in with — where the password code goes. */
-  const authEmail = async () => {
-    const { data } = await supabase.auth.getUser();
-    return data?.user?.email ?? appUser?.email ?? "";
-  };
-
-  /** Step one: email the code to the account's address. Nothing changes yet. */
-  const sendPasswordCode = async (): Promise<string | null> => {
-    try {
-      const address = await authEmail();
-      const { error } = await supabase.auth.signInWithOtp({
-        email: address,
-        options: { shouldCreateUser: false, emailRedirectTo: codeRedirect() },
-      });
-      if (error) throw error;
-      return null;
-    } catch (error: any) {
-      return error?.message || "I couldn't send the code. Please try again.";
-    }
-  };
-
-  /** Step two: check the code, then set the password. */
-  const savePassword = async (password: string, code: string): Promise<string | null> => {
-    try {
-      const { error: codeError } = await supabase.auth.verifyOtp({
-        type: "email",
-        email: await authEmail(),
-        token: code,
-      });
-      if (codeError) return "That code didn't work. Check it, or send a new one.";
-
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) throw error;
-
-      if (appUser?.id) {
-        await (supabase as any)
-          .from("app_users")
-          .update({ must_change_password: false })
-          .eq("id", appUser.id);
-        useAuthStore.setState({ appUser: { ...appUser, must_change_password: false } });
-      }
-
-      // 07.2: a Google-only account now has a password too.
-      // It also ends a signup's "password still owed" flag; the refresh brings
-      // that into this session so the verify window stops asking.
-      await callAccountFn("account-identity-check", { action: "password_set" });
-      await supabase.auth.refreshSession().catch(() => {});
-      void refreshMethods();
-
-      toast({ title: "Password updated", description: "Your new password is live." });
-      setShowPassword(false);
-      return null;
-    } catch (error: any) {
-      return error?.message || "I couldn't update your password. Please try again.";
-    }
-  };
-
   if (!appUser) return null;
 
   const emailChanged = email.trim().toLowerCase() !== (appUser.email ?? "").toLowerCase();
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* Steps aside for the password window, and is back, with anything typed
+          here still in it, if that one is cancelled. */}
+      <Dialog open={open && !showPassword} onOpenChange={onOpenChange}>
         {/* `max-h` + `overflow-y-auto` so a small laptop screen still reaches
             the password section rather than clipping it. */}
         <DialogContent
@@ -592,34 +531,30 @@ export function ProfileSheetV2({
                 <Label>
                   Password
                 </Label>
-                {!showPassword ? (
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start"
-                    onClick={() => setShowPassword(true)}
-                  >
-                    <Key className="mr-2 h-4 w-4" />
-                    Change password
-                    {appUser.must_change_password && (
-                      <Badge variant="destructive" className="ml-auto px-1.5 py-0 text-[10px]">
-                        Required
-                      </Badge>
-                    )}
-                  </Button>
-                ) : (
-                  <PasswordChangePanelV2
-                    email={appUser.email ?? ""}
-                    required={appUser.must_change_password}
-                    onSendCode={sendPasswordCode}
-                    onSave={savePassword}
-                    onCancel={() => setShowPassword(false)}
-                  />
-                )}
+                <Button variant="outline" className="w-full justify-start" onClick={() => setShowPassword(true)}>
+                  <Key className="mr-2 h-4 w-4" />
+                  Change password
+                  {appUser.must_change_password && (
+                    <Badge variant="destructive" className="ml-auto px-1.5 py-0 text-[10px]">
+                      Required
+                    </Badge>
+                  )}
+                </Button>
               </div>
             )}
           </div>
         </DialogContent>
       </Dialog>
+
+      <ChangePasswordDialogV2
+        open={open && showPassword}
+        hasPassword={methods?.password !== false}
+        onCancel={() => setShowPassword(false)}
+        onDone={() => {
+          setShowPassword(false);
+          onOpenChange(false);
+        }}
+      />
 
       <AvatarCropDialogV2
         open={showCrop}
