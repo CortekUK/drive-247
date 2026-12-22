@@ -18,6 +18,7 @@ import { readUtm } from "@/lib/meta-tracking";
 import { readSignupSource } from "@/lib/signup-source";
 import { readReferralCodeFromDocument } from "@/lib/referral-cookie";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
+import { posthogIds } from "@/lib/analytics";
 
 export type LeadStep = "details" | "business" | "email_code" | "password" | "card" | "done";
 
@@ -190,6 +191,7 @@ export async function saveLead(
       ...(inAppBrowser() ? { inAppBrowser: inAppBrowser() } : {}),
       ...(promoCode ? { promoCode } : {}),
       ...(utm ? { utm } : {}),
+      posthog: posthogIds(),
     },
     bearer,
   );

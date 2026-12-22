@@ -68,6 +68,11 @@ export const ACTION_GROUPS: ActionGroup[] = [
     ],
   },
   {
+    label: 'Leads',
+    hint: 'Someone started signing up and stopped (Leads page)',
+    actions: [{ key: 'lead_dropped_off', label: 'Lead dropped off' }],
+  },
+  {
     label: 'Platform & billing',
     actions: [
       { key: 'subscription_activated', label: 'Subscription activated' },
