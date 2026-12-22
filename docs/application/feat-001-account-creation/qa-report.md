@@ -460,7 +460,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Where:** as item 45
 - **Why by hand:** PRD story 21
 - **Do:** "Connect Google" → pick a Google account with another email.
-- **You should see:** "This Google account uses a different email from your Drive247 account." Nothing connected.
+- **You should see:** "You chose <the Google email>. Please choose <your email> instead, the email you use here." Nothing connected.
 - **How to be sure:** Signing in with that Google account does not open this portal account.
 - [ ] Checked
 

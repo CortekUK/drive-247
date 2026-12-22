@@ -94,7 +94,7 @@ The same work also makes sure everything a person does with their account afterw
 18. **An operator who signed up with Google adds a password.** From their profile they set a password. From then on they can sign in either with Google or with their email and password.
 19. **An operator who signed up with Google stops using Google.** From their profile they tap "Disconnect Google". This only works once they have a password; until then they are told to set one first.
 20. **An operator who signed up with their email adds Google.** From their profile they tap "Connect Google" and pick a Google account with the same email. From then on they can sign in either way.
-21. **They pick a Google account with a different email.** It is refused: "This Google account uses a different email from your Drive247 account." Nothing is connected. This keeps two people from ending up in the same account.
+21. **They pick a Google account with a different email.** It is refused, and the message names both emails: the one they chose and the one to choose instead. Nothing is connected. This keeps two people from ending up in the same account.
 22. **They try to remove their only way of signing in.** It is refused with a message saying they need another way in first.
 23. **An operator with Google connected changes their email.** Google is disconnected, because it no longer matches, and they are told so. They sign in with the new email and their password, and can connect a Google account with the new email if they want.
 

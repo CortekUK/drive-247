@@ -28,6 +28,9 @@ export const isInAppBrowser = () =>
 /** Marker on the way back from Google, so the return can be told apart. */
 const RETURN_FLAG = "google_link";
 
+/** The refusal names two emails: longer on screen than the usual 5 seconds. */
+const REFUSED_MS = 10_000;
+
 export type SignInMethods = { password: boolean; google: string | null };
 
 export function useSignInMethods(enabled: boolean) {
@@ -40,7 +43,7 @@ export function useSignInMethods(enabled: boolean) {
     // server before anything is shown.
     const checked = await callAccountFn("account-identity-check", { action: "check_google" });
     if (checked.code === "GOOGLE_EMAIL_MISMATCH") {
-      toast({ title: "Google not connected", description: checked.error, variant: "destructive" });
+      toast({ title: "Google not connected", description: checked.error, variant: "destructive", duration: REFUSED_MS });
     }
     const r = await callAccountFn("account-identity-check", { action: "status" });
     if (!r.ok) {
@@ -218,7 +221,7 @@ export function GoogleLinkReturn() {
       if (!wrong) return;
       const r = await callAccountFn("account-identity-check", { action: "check_google" });
       if (r.code === "GOOGLE_EMAIL_MISMATCH") {
-        toast({ title: "Google disconnected", description: r.error, variant: "destructive" });
+        toast({ title: "Google disconnected", description: r.error, variant: "destructive", duration: REFUSED_MS });
       }
     })();
   }, []);
@@ -251,7 +254,7 @@ export function GoogleLinkReturn() {
       if (r.ok && r.google !== null && r.google !== undefined) {
         toast({ title: "Google connected", description: "You can now sign in with Google as well." });
       } else if (!r.ok) {
-        toast({ title: "Google not connected", description: r.error || "Please try again.", variant: "destructive" });
+        toast({ title: "Google not connected", description: r.error || "Please try again.", variant: "destructive", duration: REFUSED_MS });
       }
     })();
   }, []);

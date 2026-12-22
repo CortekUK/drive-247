@@ -15,8 +15,8 @@ them add or remove Google and a password.
   Afterwards both ways sign in.
 - 07.3 "Connect Google" links a Google account whose email is the same as the account's email
   (compared lowercase, trimmed). Afterwards both ways sign in.
-- 07.4 A Google account with a different email is refused: "This Google account uses a different
-  email from your Drive247 account." Nothing is linked.
+- 07.4 A Google account with a different email is refused, naming both: "You chose <Google email>.
+  Please choose <account email> instead, the email you use here." Nothing is linked.
 - 07.5 A Google account that is already linked to another Drive247 user is refused.
 - 07.6 "Disconnect Google" is refused while the account has no password, with "Set a password
   first."
