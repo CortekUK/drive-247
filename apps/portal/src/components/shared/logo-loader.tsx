@@ -23,8 +23,11 @@ export function LogoLoader() {
   return (
     <div
       role="status"
-      className="fixed inset-0 flex flex-col items-center justify-center gap-5 bg-background bg-app-gradient text-center"
+      className="fixed inset-0 flex flex-col items-center justify-center gap-5 overflow-hidden bg-background bg-app-gradient text-center"
     >
+      {/* The signup wash's two soft blobs (apps/web SignupWash), for the same purple. */}
+      <div aria-hidden className="pointer-events-none absolute -right-48 -top-48 size-[44rem] rounded-full bg-[hsl(var(--v2-wash)/0.08)] blur-[130px]" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-48 -left-48 size-[44rem] rounded-full bg-[hsl(var(--chart-3)/0.07)] blur-[130px]" />
       <div aria-hidden ref={keepInStep} className="logo-loader">
         <span className="logo-loader-ring" />
         {v2Link ? null : (
@@ -34,7 +37,7 @@ export function LogoLoader() {
           </span>
         )}
       </div>
-      <p className="text-[15px] text-muted-foreground">Opening your portal…</p>
+      <p className="relative text-[15px] text-muted-foreground">Opening your portal…</p>
     </div>
   );
 }
