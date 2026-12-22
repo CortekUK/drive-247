@@ -24,6 +24,7 @@ import {
   FileAudio,
   Loader2,
   Mail,
+  MessageCircle,
   MessageSquare,
   Paperclip,
   Phone,
@@ -52,6 +53,19 @@ function first(name: string | null) {
 type Channel = 'sms' | 'email' | 'call';
 type Attachment = { filename: string; content: string; contentType: string; size: number };
 type Summary = { summary: string; points: string[]; next: string; generated_at: string } | null;
+
+/** The portal Messages composer: a white slab with an indigo rim and layered indigo shadow. */
+const COMPOSER =
+  'rounded-3xl border border-primary/30 border-b-primary/45 bg-card focus-within:border-primary/55 ' +
+  'shadow-[inset_0_1px_0_hsl(0_0%_100%/0.9),0_1px_2px_hsl(var(--foreground)/0.08),0_4px_8px_-2px_hsl(var(--primary)/0.14),0_16px_32px_-12px_hsl(var(--primary)/0.38),0_28px_56px_-28px_hsl(var(--primary)/0.3)] ' +
+  'dark:shadow-[inset_0_1px_0_hsl(0_0%_100%/0.06),0_1px_2px_hsl(0_0%_0%/0.4),0_16px_32px_-12px_hsl(0_0%_0%/0.6)] ' +
+  'transition-[box-shadow,border-color] duration-200 ease-out';
+
+/** The faint line grid behind the portal's conversation, faded at the edges. */
+const GRID =
+  'pointer-events-none absolute inset-0 -z-10 bg-[size:32px_32px] ' +
+  'bg-[linear-gradient(to_right,hsl(var(--primary)/0.07)_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--primary)/0.07)_1px,transparent_1px)] ' +
+  '[mask-image:radial-gradient(ellipse_75%_70%_at_50%_45%,black_35%,transparent_100%)]';
 
 const MAX_ATTACH = 7 * 1024 * 1024;
 const MAX_RECORDING = 24 * 1024 * 1024;
@@ -211,20 +225,15 @@ function Conversation({
   const [recording, setRecording] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const thread = useMemo(() => (events ?? []).filter((e) => THREAD_KINDS.has(e.kind)), [events]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' });
+    // The thread only: scrollIntoView would also move the page.
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [thread.length]);
-
-  const placeholder =
-    channel === 'call'
-      ? `How did the call with ${name} go? Notes for later...`
-      : channel === 'email'
-        ? `Hi ${name}, I'm Bryan from Drive247...`
-        : `Hi ${name}, it's Bryan from Drive247...`;
 
   const canSend =
     !busy &&
@@ -281,89 +290,140 @@ function Conversation({
   };
 
   return (
-    <section className="flex h-[calc(100vh-220px)] min-h-[600px] flex-col overflow-hidden rounded-3xl border border-foreground/10 bg-card">
-      <div className="flex-1 space-y-4 overflow-y-auto px-6 py-6">
+    <section className="relative isolate flex h-[calc(100vh-200px)] min-h-[600px] flex-col">
+      {/* The faint line grid of the portal's Messages screen, faded out toward
+          the edges, so the middle reads as a surface without a card frame. */}
+      <div aria-hidden className={GRID} />
+
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pb-4 pt-2 sm:px-6">
         {events === null ? (
           <div className="space-y-3">
             <Skeleton className="ml-auto h-20 w-2/3 rounded-2xl" />
             <Skeleton className="ml-auto h-16 w-1/2 rounded-2xl" />
           </div>
         ) : thread.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center text-center">
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-              <MessageSquare className="h-6 w-6" />
-            </span>
-            <p className="mt-4 font-semibold">No messages yet</p>
-            <p className="mt-1 max-w-xs text-sm text-muted-foreground">Say hello to {name}. Pick SMS, Email or Call below.</p>
+          <div className="flex h-full flex-col items-center justify-center px-4 text-center">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <MessageCircle className="h-5 w-5" />
+            </div>
+            <h3 className="text-[15px] font-semibold tracking-tight">No messages yet</h3>
+            <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-muted-foreground">
+              Say hello to {name}. Pick a channel below — they will get it wherever they are.
+            </p>
           </div>
         ) : (
           thread.map((e) => <ThreadItem key={e.id} e={e} />)
         )}
-        <div ref={endRef} />
       </div>
 
-      {/* The composer */}
-      <div className="p-4 pt-0">
-        <div className="rounded-2xl border border-foreground/15 bg-background/60 shadow-sm focus-within:border-primary/40">
-          {channel === 'email' && (
-            <input
-              aria-label="Subject"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              placeholder="Subject"
-              className="w-full border-b border-foreground/10 bg-transparent px-4 py-3 text-sm font-medium outline-none placeholder:text-muted-foreground/70"
-            />
-          )}
-          {channel === 'call' && (
-            <div className="flex flex-wrap items-center gap-1.5 border-b border-foreground/10 px-4 py-2.5">
-              {lead.phone && (
-                <a href={`tel:${lead.phone}`} className="mr-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-                  <Phone className="h-3.5 w-3.5" /> {lead.phone}
-                </a>
-              )}
-              {CALL_OUTCOMES.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  onClick={() => setOutcome(o.value)}
-                  className={cn(
-                    'rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
-                    outcome === o.value ? 'border-primary/40 bg-primary/10 text-primary' : 'border-foreground/15 text-muted-foreground hover:text-foreground',
+      {/* ONE raised surface: what you write on top, how it is sent along its
+          bottom edge (the portal's Messages composer). */}
+      <div className="shrink-0 px-0 pb-1 pt-2 sm:px-2">
+        <div className={COMPOSER}>
+          {channel === 'email' ? (
+            <div className="space-y-1 px-5 pt-4">
+              <div className="flex items-center gap-3 text-[13px]">
+                <span className="w-14 shrink-0 text-muted-foreground">To</span>
+                <span className="truncate font-medium">{lead.email}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="w-14 shrink-0 text-[13px] text-muted-foreground">Subject</span>
+                <input
+                  aria-label="Subject"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="What is this about?"
+                  className="h-9 w-full bg-transparent text-[14px] font-medium outline-none placeholder:text-muted-foreground/70"
+                />
+              </div>
+              <textarea
+                aria-label="Message"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={`Write to ${name}…`}
+                className="block min-h-[140px] w-full resize-y bg-transparent py-2 text-[14px] leading-relaxed outline-none placeholder:text-muted-foreground/70"
+              />
+            </div>
+          ) : channel === 'call' ? (
+            <div className="px-5 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[14px] font-medium">Call {name}</p>
+                  {lead.phone && (
+                    <a href={`tel:${lead.phone}`} className="mt-0.5 inline-block text-[12.5px] text-primary hover:underline">
+                      {lead.phone}
+                    </a>
                   )}
-                >
-                  {o.label}
-                </button>
-              ))}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {CALL_OUTCOMES.map((o) => (
+                    <button
+                      key={o.value}
+                      type="button"
+                      onClick={() => setOutcome(o.value)}
+                      className={cn(
+                        'h-7 rounded-full px-3 text-[12px] font-medium transition-colors',
+                        outcome === o.value ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <textarea
+                aria-label="Call notes"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={`How did it go? Notes for later…`}
+                className="mt-2 block min-h-[64px] w-full resize-none bg-transparent py-1 text-[14px] leading-5 outline-none placeholder:text-muted-foreground/70"
+              />
+            </div>
+          ) : (
+            <div className="relative">
+              <span aria-hidden className="pointer-events-none absolute left-5 top-4 flex size-5 items-center justify-center rounded-full bg-primary/15 text-primary">
+                <Sparkles className="h-3 w-3" />
+              </span>
+              <textarea
+                aria-label="Message"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && canSend) {
+                    e.preventDefault();
+                    void send();
+                  }
+                }}
+                placeholder={`Hi ${name}, it's Bryan from Drive247…`}
+                className="block max-h-48 min-h-[76px] w-full resize-none bg-transparent pb-1 pl-[50px] pr-5 pt-4 text-[14px] leading-5 outline-none placeholder:text-muted-foreground/70"
+              />
             </div>
           )}
-          <textarea
-            aria-label={channel === 'call' ? 'Call notes' : 'Message'}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={placeholder}
-            rows={channel === 'email' ? 5 : 3}
-            className="block w-full resize-none bg-transparent px-4 py-3 text-sm leading-relaxed outline-none placeholder:text-muted-foreground/70"
-          />
+
           {(files.length > 0 || recording) && (
-            <div className="flex flex-wrap gap-1.5 px-4 pb-2">
+            <div className="flex flex-wrap gap-1.5 px-5 pb-1">
               {files.map((f, i) => (
                 <FileChip key={f.filename + i} name={f.filename} size={f.size} onRemove={() => setFiles(files.filter((_, j) => j !== i))} />
               ))}
               {recording && <FileChip audio name={recording.name} size={recording.size} onRemove={() => setRecording(null)} />}
             </div>
           )}
-          <div className="flex items-center gap-1 px-2.5 pb-2.5">
-            <ChannelPill icon={<MessageSquare />} label="SMS" active={channel === 'sms'} disabled={!lead.phone} onClick={() => setChannel('sms')} />
-            <ChannelPill icon={<Mail />} label="Email" active={channel === 'email'} disabled={!lead.email} onClick={() => setChannel('email')} />
-            <ChannelPill icon={<Phone />} label="Call" active={channel === 'call'} onClick={() => setChannel('call')} />
-            <div className="ml-auto flex items-center gap-1">
+
+          <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1.5">
+            <div className="flex min-w-0 items-center gap-0.5">
+              <ChannelPill icon={<MessageSquare />} label="SMS" active={channel === 'sms'} disabled={!lead.phone} why="No phone number" onClick={() => setChannel('sms')} />
+              <ChannelPill icon={<Mail />} label="Email" active={channel === 'email'} disabled={!lead.email} why="No email" onClick={() => setChannel('email')} />
+              <ChannelPill icon={<Phone />} label="Call" active={channel === 'call'} onClick={() => setChannel('call')} />
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
               {offer && channel !== 'call' && !text.includes(offer.link) && (
                 <button
                   type="button"
+                  title={`Add ${offer.label.toLowerCase()} (${offer.code})`}
                   onClick={() => setText((t) => `${t}${t && !t.endsWith('\n') ? '\n\n' : ''}${offer.label}, just for you: ${offer.link}`)}
-                  className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium text-muted-foreground hover:text-foreground"
                 >
-                  <BadgePercent className="h-3.5 w-3.5" /> {offer.code}
+                  <BadgePercent className="h-4 w-4" /> Offer
                 </button>
               )}
               {channel !== 'sms' && (
@@ -382,9 +442,9 @@ function Conversation({
                   <button
                     type="button"
                     aria-label={channel === 'call' ? 'Add the call recording' : 'Attach files'}
-                    title={channel === 'call' ? 'Add the call recording: we write the transcript' : 'Attach files (up to 7 MB)'}
+                    title={channel === 'call' ? 'Add the call recording: the transcript is written for you' : 'Attach files (up to 7 MB)'}
                     onClick={() => fileRef.current?.click()}
-                    className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                    className="inline-flex size-9 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
                   >
                     <Paperclip className="h-4 w-4" />
                   </button>
@@ -392,24 +452,24 @@ function Conversation({
               )}
               <button
                 type="button"
-                aria-label={channel === 'call' ? 'Save call' : 'Send'}
+                aria-label={channel === 'call' ? 'Save call' : channel === 'email' ? 'Send email' : 'Send'}
                 title={channel === 'call' ? 'Save call' : 'Send'}
                 disabled={!canSend}
                 onClick={() => void send()}
-                className="inline-flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                className="inline-flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : channel === 'call' ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
               </button>
             </div>
           </div>
         </div>
-        <p className="mt-2 px-1 text-[11px] text-muted-foreground">
+        <p className="mt-2 px-3 text-[11.5px] text-muted-foreground">
           {channel === 'email'
             ? 'Replies go to Bryan.'
             : channel === 'sms'
-              ? 'Sent from our lead line.'
+              ? 'Enter sends · Shift + Enter for a new line.'
               : busy && recording
-                ? 'Writing the transcript...'
+                ? 'Writing the transcript…'
                 : 'Add the recording with the paperclip and the transcript is written for you.'}
         </p>
       </div>
@@ -417,16 +477,17 @@ function Conversation({
   );
 }
 
-function ChannelPill({ icon, label, active, disabled, onClick }: { icon: ReactNode; label: string; active: boolean; disabled?: boolean; onClick: () => void }) {
+function ChannelPill({ icon, label, active, disabled, why, onClick }: { icon: ReactNode; label: string; active: boolean; disabled?: boolean; why?: string; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
       aria-pressed={active}
+      title={disabled ? why : undefined}
       className={cn(
-        'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors [&_svg]:size-3.5 disabled:cursor-not-allowed disabled:opacity-40',
-        active ? 'bg-primary/10 text-primary' : 'text-muted-foreground enabled:hover:text-foreground',
+        'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-ring/40 [&_svg]:size-4',
+        active ? 'bg-primary/10 text-primary' : disabled ? 'cursor-not-allowed text-muted-foreground/40' : 'text-muted-foreground hover:text-foreground',
       )}
     >
       {icon}
