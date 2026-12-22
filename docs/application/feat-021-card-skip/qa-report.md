@@ -93,7 +93,7 @@ Super admin switch: **Settings → Signup → Card step → "Let new signups Ski
 - **Where:** a portal on `ray2` whose trial has no card
 - **Why by hand:** spec 03, a screen
 - **Do:** Press **Add card** on the banner. Look on a computer and on a phone. Add the test card.
-- **You should see:** A wide window: the Drive247 logo and "Add a card" on a soft purple panel, the card form beside it (under it on a phone). Nothing is cut off; on a short screen it scrolls. After adding the card: "Card added. You're all set." and the banner goes.
+- **You should see:** A wide window: the Drive247 logo and "Add a card" on a soft purple panel, the card form beside it (under it on a phone). Nothing is cut off; on a short screen it scrolls. After adding the card: the window closes, "Card added. You're all set." shows, and the banner goes. No other window opens.
 - **How to be sure:** The trial end date on Billing is the same as before.
 - [ ] Checked
 
