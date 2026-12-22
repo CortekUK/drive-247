@@ -14,6 +14,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useRegisterSidebarSections } from '@/components/admin/sidebar-sections';
 import {
   ArrowLeft,
   BadgePercent,
@@ -61,11 +63,11 @@ const COMPOSER =
   'dark:shadow-[inset_0_1px_0_hsl(0_0%_100%/0.06),0_1px_2px_hsl(0_0%_0%/0.4),0_16px_32px_-12px_hsl(0_0%_0%/0.6)] ' +
   'transition-[box-shadow,border-color] duration-200 ease-out';
 
-/** The faint line grid behind the portal's conversation, faded at the edges. */
-const GRID =
-  'pointer-events-none absolute inset-0 -z-10 bg-[size:32px_32px] ' +
-  'bg-[linear-gradient(to_right,hsl(var(--primary)/0.07)_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--primary)/0.07)_1px,transparent_1px)] ' +
-  '[mask-image:radial-gradient(ellipse_75%_70%_at_50%_45%,black_35%,transparent_100%)]';
+const RAIL = [
+  { id: 'default', label: 'All companies' },
+  { id: 'subscriptions', label: 'Subscriptions' },
+  { id: 'leads', label: 'Leads' },
+];
 
 const MAX_ATTACH = 7 * 1024 * 1024;
 const MAX_RECORDING = 24 * 1024 * 1024;
@@ -86,27 +88,21 @@ function kb(n: number) {
   return n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 }
 
-function Panel({ title, icon, action, children, className }: { title: string; icon?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <section className={cn('rounded-3xl border border-foreground/10 bg-card p-6', className)}>
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-base font-semibold">
-          {icon}
-          {title}
-        </h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
 export function LeadDetailPage({ leadId }: { leadId: string }) {
   const [lead, setLead] = useState<LeadRow | null | undefined>(undefined);
   const [reload, setReload] = useState(0);
   const events = useLeadEvents(lead ? leadId : null, reload);
   const [busy, setBusy] = useState<string | null>(null);
-  const [tab, setTab] = useState<'activity' | 'details' | 'summary'>('activity');
+  const [tab, setTab] = useState<'offer' | 'activity' | 'details' | 'summary'>('offer');
+  const router = useRouter();
+
+  // The Rental Companies rail (All companies · Subscriptions · Leads), with
+  // Leads lit, as on the list this page opens from.
+  const goView = useCallback(
+    (id: string) => router.push(id === 'default' ? '/admin/rentals' : `/admin/rentals?view=${id}`),
+    [router],
+  );
+  useRegisterSidebarSections('/admin/rentals', RAIL, 'leads', goView);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('admin_leads');
@@ -163,43 +159,62 @@ export function LeadDetailPage({ leadId }: { leadId: string }) {
   const offer = lead.offer_code ? { code: lead.offer_code, label: lead.offer_label ?? '', link: `https://www.drive-247.com/r/${lead.offer_code}` } : null;
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-3">
-        <BackLink />
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0 space-y-4">
         <div className="min-w-0">
           <h1 className="truncate text-3xl font-semibold tracking-tight">{lead.full_name || lead.email || 'Lead'}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {[lead.email, lead.phone].filter(Boolean).join(' · ')}
-            {lead.contacted_at && <span> · Contacted</span>}
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            {lead.email && <CopyText value={lead.email} />}
+            {lead.phone && <CopyText value={lead.phone} />}
+            {lead.contacted_at && <span>Contacted</span>}
+          </div>
         </div>
-      </div>
-
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <Conversation lead={lead} events={events} offer={offer} onSent={changed} />
-
-        <div className="space-y-6">
-          <OfferPanel leadId={leadId} offer={offer} busy={busy} run={run} />
-
-          <section className="rounded-3xl border border-foreground/10 bg-card p-5">
-            <Segmented
-              value={tab}
-              options={[
-                { value: 'activity', label: 'Activity' },
-                { value: 'details', label: 'Details' },
-                { value: 'summary', label: 'Summary' },
-              ] as const}
-              onChange={setTab}
-            />
-            <div className="mt-5 max-h-[560px] overflow-y-auto pr-1">
-              {tab === 'activity' && <LeadTimeline events={events ? [...events].reverse() : null} />}
-              {tab === 'details' && <LeadFacts lead={lead} compact />}
-              {tab === 'summary' && <SummaryTab leadId={leadId} events={events} reloadKey={reload} />}
-            </div>
-          </section>
-        </div>
       </div>
+
+      <section className="rounded-3xl border border-foreground/10 bg-card p-5 lg:sticky lg:top-4">
+        <Segmented
+          value={tab}
+          options={[
+            { value: 'offer', label: 'Offer' },
+            { value: 'activity', label: 'Activity' },
+            { value: 'details', label: 'Details' },
+            { value: 'summary', label: 'Summary' },
+          ] as const}
+          onChange={setTab}
+        />
+        <div className="mt-5 max-h-[calc(100vh-180px)] overflow-y-auto pr-1">
+          {tab === 'offer' && <OfferBody leadId={leadId} offer={offer} busy={busy} run={run} />}
+          {tab === 'activity' && <LeadTimeline events={events ? [...events].reverse() : null} />}
+          {tab === 'details' && <LeadFacts lead={lead} compact />}
+          {tab === 'summary' && <SummaryTab leadId={leadId} events={events} reloadKey={reload} />}
+        </div>
+      </section>
     </div>
+  );
+}
+
+/** An email or phone number with a small copy button after it. */
+function CopyText({ value }: { value: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <span className="inline-flex items-center gap-1">
+      {value}
+      <button
+        type="button"
+        aria-label={`Copy ${value}`}
+        title="Copy"
+        onClick={() =>
+          void navigator.clipboard.writeText(value).then(() => {
+            setDone(true);
+            setTimeout(() => setDone(false), 1500);
+          })
+        }
+        className="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+      >
+        {done ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+      </button>
+    </span>
   );
 }
 
@@ -290,10 +305,7 @@ function Conversation({
   };
 
   return (
-    <section className="relative isolate flex h-[calc(100vh-200px)] min-h-[600px] flex-col">
-      {/* The faint line grid of the portal's Messages screen, faded out toward
-          the edges, so the middle reads as a surface without a card frame. */}
-      <div aria-hidden className={GRID} />
+    <section className="flex h-[calc(100vh-190px)] min-h-[560px] flex-col">
 
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pb-4 pt-2 sm:px-6">
         {events === null ? (
@@ -694,7 +706,7 @@ function SummaryTab({ leadId, events, reloadKey }: { leadId: string; events: Lea
 
 // ── Offer ───────────────────────────────────────────────────────────────────
 
-function OfferPanel({
+function OfferBody({
   leadId,
   offer,
   busy,
@@ -706,7 +718,7 @@ function OfferPanel({
   run: (key: string, body: Record<string, unknown>, ok: string) => Promise<boolean>;
 }) {
   return (
-    <Panel title="Offer" icon={<BadgePercent className="h-4 w-4 text-primary" />}>
+    <>
       {offer ? (
         <div className="space-y-4">
           <div>
@@ -772,7 +784,7 @@ function OfferPanel({
           <p className="pt-1 text-xs text-muted-foreground">A code just for them. One use, 30 days.</p>
         </div>
       )}
-    </Panel>
+    </>
   );
 }
 
