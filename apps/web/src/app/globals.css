@@ -211,7 +211,10 @@ html:has([data-signup-overlay]),
 html:has([data-signup-overlay]) body {
   background: #fafafc !important;
 }
-body:has([data-signup-overlay]) > :not([data-signup-overlay]):not(:has([data-signup-overlay])) {
+/* Only the page: dropdowns (the location list) and windows opened from the signup
+   are also placed straight in <body>, and must stay visible. */
+body:has([data-signup-overlay])
+  > :not([data-signup-overlay], [data-radix-popper-content-wrapper], [role="dialog"]):not(:has([data-signup-overlay])) {
   visibility: hidden;
 }
 
