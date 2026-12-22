@@ -123,7 +123,23 @@ export function ForgotPasswordDialogV2({
       }
 
       const { error: updateError } = await supabase.auth.updateUser({ password });
-      if (updateError) throw updateError;
+      // The code has already signed them in, so the login page is on its way to
+      // the dashboard and this window with it: an error shown in here vanished
+      // before it could be read (Hamza, 22 Dec). Typing the password they already
+      // have is no failure, it still works; anything else is said in a toast,
+      // which stays on screen over the dashboard.
+      const samePassword =
+        updateError?.code === "same_password" || /different from the old/i.test(updateError?.message ?? "");
+      if (updateError && !samePassword) {
+        await supabase.auth.refreshSession().catch(() => {});
+        toast({
+          title: "Your password was not changed",
+          description: "You're signed in, but the new password could not be saved. You can change it in your profile.",
+          variant: "destructive",
+        });
+        onOpenChange(false);
+        return;
+      }
 
       // feat-001: a password now exists. Tell the server (it also ends a 3-step
       // signup's "password still owed" flag) and bring that into the session,
@@ -131,7 +147,11 @@ export function ForgotPasswordDialogV2({
       await callAccountFn("account-identity-check", { action: "password_set" });
       await supabase.auth.refreshSession().catch(() => {});
 
-      toast({ title: "Password updated", description: "You're signed in with your new password." });
+      toast(
+        samePassword
+          ? { title: "You're signed in", description: "That is already your password, so nothing changed." }
+          : { title: "Password updated", description: "You're signed in with your new password." },
+      );
       onOpenChange(false);
     } catch (e: any) {
       setError(e?.message || "Something went wrong. Please try again.");
