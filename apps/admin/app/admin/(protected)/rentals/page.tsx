@@ -28,7 +28,6 @@ import { CompaniesEmptyArt } from '@/components/admin/illustrations/scenes/admin
 import { Plus, Star, Check, ContactRound, CreditCard, MoreHorizontal, Trash2 } from 'lucide-react';
 import { SubscriptionsView } from '@/components/admin/subscriptions-view';
 import { LeadsPage } from '@/components/admin/leads/leads-page';
-import { CancelRequestsView } from '@/components/admin/cancel-requests-view';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -92,7 +91,7 @@ const shortDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : null;
 
 /** Which extra column set the listing is focused on. Mutually exclusive. */
-type ViewMode = 'default' | 'subscriptions' | 'cancel-requests' | 'leads';
+type ViewMode = 'default' | 'subscriptions' | 'leads';
 
 /**
  * The views, as the sidebar lists them (Ghulam, 10 Dec 2026): opening Rental
@@ -116,12 +115,12 @@ type ViewMode = 'default' | 'subscriptions' | 'cancel-requests' | 'leads';
  *
  * Cancel requests (22 Dec 2026): every company that asked to cancel, with a
  * button that cancels in Stripe and Drive247 together
- * (components/admin/cancel-requests-view.tsx).
+ * (components/admin/cancel-requests-view.tsx). On 23 Dec (Ghulam) it became
+ * the "Cancel requests" filter inside Subscriptions, and its tab was removed.
  */
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'default', label: 'All companies' },
   { id: 'subscriptions', label: 'Subscriptions' },
-  { id: 'cancel-requests', label: 'Cancel requests' },
   { id: 'leads', label: 'Leads' },
 ];
 const VIEW_PARAM = 'view';
@@ -167,6 +166,8 @@ export default function RentalCompaniesPage() {
     const v = new URL(window.location.href).searchParams.get(VIEW_PARAM);
     // The Contacted tab is gone (22 Dec): old links open Leads.
     if (v === 'contacted') setViewMode('leads');
+    // The Cancel requests tab is gone (23 Dec): old links open Subscriptions.
+    else if (v === 'cancel-requests') setViewMode('subscriptions');
     else if (isViewMode(v)) setViewMode(v);
   }, []);
   /* Picking a view in the sidebar. Rewrites the link without a navigation.
@@ -276,7 +277,6 @@ export default function RentalCompaniesPage() {
     });
 
   if (viewMode === 'subscriptions') return <SubscriptionsView />;
-  if (viewMode === 'cancel-requests') return <CancelRequestsView />;
   if (viewMode === 'leads') return <LeadsPage />;
 
   if (loading) {

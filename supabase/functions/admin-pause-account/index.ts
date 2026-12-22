@@ -23,11 +23,29 @@
 // open-ended in the audit row; staff end it from Pausing Accounts when the
 // company comes back.
 //
+// 23 Dec 2026 (Ghulam): the page moved into Rental Companies → Subscriptions,
+// where every row has Activate, Pause and Cancel buttons. Activate is here too:
+//
+//   POST { action: "resume", tenantId }
+//
+// It undoes every kind of pause at once, so the company is billed again and
+// shows as Active everywhere:
+//   • billing is switched back on in Stripe (pause_collection cleared), whether
+//     a booked pause, Suspend or a person in the Stripe Dashboard paused it;
+//   • every booked or running pause in Pausing Accounts is ended, and the days
+//     used after a bill skipped by the pause are charged, as when "End pause"
+//     is pressed there (v2 companies only, as always);
+//   • a suspended company is switched back on (tenants.status "active").
+// Stripe goes first: if it refuses, nothing here changes.
+//
 // Super admins only.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { getSubscriptionStripeClientForAccount } from "../_shared/subscription-stripe.ts";
-import { addMonths, toYmd } from "../_shared/subscription-pause.ts";
+import { addMonths, chargeDaysUsedAfterPause, errText, toYmd } from "../_shared/subscription-pause.ts";
+
+/** Set by admin-tenant-status when Suspend paused the billing. */
+const SUSPEND_MARK = "d247_suspended_pause";
 
 /** Longest pause staff can book here (DB check: months 1..24, 731 days). */
 const MAX_MONTHS = 24;
@@ -52,9 +70,13 @@ Deno.serve(async (req) => {
     if (!staff || staff.is_active === false) return errorResponse("Only Drive247 super admins can pause an account", 403);
 
     const body = await req.json().catch(() => ({})) as {
-      tenantId?: string; months?: number; openEnded?: boolean; note?: string;
+      action?: string; tenantId?: string; months?: number; openEnded?: boolean; note?: string;
     };
     const tenantId = typeof body.tenantId === "string" ? body.tenantId : "";
+    if (body.action === "resume") {
+      if (!tenantId) return errorResponse("Pick a company", 400);
+      return await resumeAccount(db, staff.id as string, tenantId);
+    }
     const openEnded = body.openEnded === true;
     const months = openEnded ? MAX_MONTHS : Number(body.months);
     const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
@@ -172,3 +194,104 @@ Deno.serve(async (req) => {
     return errorResponse((e as Error)?.message ?? String(e), 500);
   }
 });
+
+/** Activate: billing back on in Stripe and here, pauses ended, suspension lifted. */
+// deno-lint-ignore no-explicit-any
+async function resumeAccount(db: any, staffId: string, tenantId: string): Promise<Response> {
+  const now = new Date();
+  const nowIso = now.toISOString();
+
+  const { data: tenant } = await db.from("tenants").select("id, company_name, status").eq("id", tenantId).maybeSingle();
+  if (!tenant) return errorResponse("No company with that id", 404);
+
+  const { data: sub } = await db
+    .from("tenant_subscriptions")
+    .select("id, stripe_subscription_id, stripe_account, stripe_mode, status, pause_collection")
+    .eq("tenant_id", tenantId)
+    .in("status", ["active", "trialing", "past_due"])
+    .maybeSingle();
+  const { data: pauses } = await db
+    .from("tenant_subscription_pauses")
+    .select("id, starts_at, ends_at, status, stripe_status, stripe_subscription_id")
+    .eq("tenant_id", tenantId)
+    .in("status", ["scheduled", "active"]);
+  const suspended = tenant.status === "suspended";
+  const subId: string | null = sub?.stripe_subscription_id?.startsWith("sub_") ? sub.stripe_subscription_id : null;
+
+  if (!subId && !suspended && !(pauses ?? []).length) {
+    return errorResponse(`${tenant.company_name} has nothing paused or suspended to switch back on`, 409);
+  }
+
+  // 1. Stripe first: billing back on, whoever paused it.
+  let stripeResumed = false;
+  if (subId) {
+    const stripe = getSubscriptionStripeClientForAccount(
+      sub.stripe_account === "uk" ? "uk" : "uae",
+      sub.stripe_mode === "test" ? "test" : "live",
+    );
+    try {
+      const live = await stripe.subscriptions.retrieve(subId);
+      if (!live.pause_collection && !live.metadata?.[SUSPEND_MARK] && !(pauses ?? []).length && !suspended && !sub.pause_collection) {
+        return errorResponse(`${tenant.company_name} is not paused or suspended; billing is already on`, 409);
+      }
+      if (live.pause_collection || live.metadata?.[SUSPEND_MARK]) {
+        await stripe.subscriptions.update(subId, {
+          pause_collection: "",
+          metadata: { [SUSPEND_MARK]: "" },
+        });
+        stripeResumed = !!live.pause_collection;
+      }
+    } catch (e) {
+      return errorResponse(`Stripe refused to switch billing back on: ${errText(e)}. Nothing was changed.`, 502);
+    }
+    await db.from("tenant_subscriptions").update({ pause_collection: null, updated_at: nowIso }).eq("id", sub.id);
+  }
+
+  // 2. Every booked or running pause ends, as "End pause" does.
+  const ended: Array<Record<string, unknown>> = [];
+  for (const p of pauses ?? []) {
+    const running = new Date(p.starts_at).getTime() <= now.getTime();
+    const patch: Record<string, unknown> = {
+      status: running ? "ended" : "cancelled",
+      ended_at: nowIso,
+      ended_by: staffId,
+      updated_at: nowIso,
+      stripe_status: p.stripe_status === "applied" ? "resumed" : p.stripe_status === "pending" ? "not_needed" : p.stripe_status,
+      stripe_error: null,
+    };
+    let daysUsed: string | null = null;
+    if (running && p.stripe_status === "applied" && subId) {
+      try {
+        daysUsed = await chargeDaysUsedAfterPause(
+          db,
+          tenantId,
+          { stripe_subscription_id: p.stripe_subscription_id ?? subId, stripe_account: sub?.stripe_account ?? null },
+          p,
+          now,
+        );
+      } catch (e) {
+        patch.stripe_error = `Days used charge: ${errText(e)}`;
+      }
+    }
+    await db.from("tenant_subscription_pauses").update(patch).eq("id", p.id);
+    ended.push({ pause_id: p.id, status: patch.status, days_used: daysUsed, error: patch.stripe_error });
+  }
+
+  // 3. A suspended company can log in again.
+  if (suspended) {
+    const { error } = await db.from("tenants").update({ status: "active" }).eq("id", tenantId);
+    if (error) return errorResponse(`Billing is back on, but the company could not be switched back on: ${error.message}`, 500);
+  }
+
+  await db.from("audit_logs").insert({
+    action: "subscription_resumed_by_staff",
+    entity_type: "tenant",
+    entity_id: tenantId,
+    tenant_id: tenantId,
+    actor_id: staffId,
+    is_super_admin_action: true,
+    details: { stripe_subscription_id: subId, stripe_resumed: stripeResumed, pauses: ended, unsuspended: suspended },
+  });
+
+  return jsonResponse({ ok: true, stripeResumed, pausesEnded: ended.length, unsuspended: suspended });
+}

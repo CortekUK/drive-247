@@ -18,11 +18,23 @@
  * repairs on demand. The run is recorded in stripe_sync_runs, which is how the
  * page knows when the data was last checked and what Stripe has that no
  * company here owns.
+ *
+ * 23 Dec 2026 (Ghulam): the Cancel requests screen was folded in here.
+ *   - Paused now means every company whose billing is off, for whatever reason:
+ *     a booked pause, a pause made in Stripe, or a suspended company. Such a
+ *     row shows only under Paused, never under Active or Trial.
+ *   - "Cancel requests" filter: one row per company that asked to cancel, with
+ *     the date, whether it was handled, and its reason (click it to read it all).
+ *   - A company with a waiting request has a small red S after its name; it
+ *     opens Cancel subscription for that company.
+ *   - The Stripe column became Action: the Stripe logo opens the subscription
+ *     in Stripe, then Activate, Pause and Cancel (subscription-actions.tsx),
+ *     each named on hover. Each one changes Stripe and Drive247 together.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ExternalLink, Loader2 } from 'lucide-react';
+import { Ban, Loader2, Pause, Play } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -33,6 +45,16 @@ import { FilterChip, FilterSearch } from '@/components/admin/filter-primitives';
 import { HEADER_ACTIONS, PAGE_DESCRIPTION, PAGE_HEADER, PAGE_HEADER_TEXT, PAGE_TITLE } from '@/components/admin/header-buttons';
 import { NoMatchState } from '@/components/admin/empty-state';
 import { toast } from '@/components/ui/sonner';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+  activateAccount,
+  CancelDialog,
+  type CancelRequest,
+  longDate,
+  PauseDialog,
+  type PlanInfo,
+  RequestDialog,
+} from '@/components/admin/subscription-actions';
 
 interface SubscriptionRow {
   id: string;
@@ -56,6 +78,16 @@ interface SubscriptionRow {
   /** From tenant_subscriptions; unknown (undefined) for Stripe-only rows. */
   has_card?: boolean;
   trial_end?: string | null;
+  currency?: string | null;
+  interval?: string | null;
+  current_period_end?: string | null;
+  cancel_at?: string | null;
+  /** The company is suspended (tenants.status). */
+  suspended?: boolean;
+  /** End of the booked pause, when there is one. */
+  paused_until?: string | null;
+  /** The company's latest cancel request, if it ever asked. */
+  request?: CancelRequest | null;
 }
 
 interface SyncRun {
@@ -91,22 +123,32 @@ interface StripeOnly {
    the Status column says only Card or No card (the filter already says
    trialing), and a Trial ends column gives the date and the days left,
    soonest first. The separate No card filter was dropped the same day. */
-type Tab = 'all' | 'active' | 'trial' | 'paused' | 'canceled';
+type Tab = 'all' | 'active' | 'trial' | 'paused' | 'canceled' | 'requests';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'active', label: 'Active' },
   { id: 'trial', label: 'Trial' },
   { id: 'paused', label: 'Paused' },
   { id: 'canceled', label: 'Canceled' },
+  { id: 'requests', label: 'Cancel requests' },
 ];
 
-const isPaused = (r: SubscriptionRow) => r.status === 'paused' || !!r.pause_collection || r.paused_by_us;
-const inTab = (r: SubscriptionRow, tab: Tab) =>
+/** Over for good: nothing to pause, activate or cancel. */
+const ENDED = ['canceled', 'incomplete_expired'];
+/** A plan that can be paused from here (admin-pause-account takes these). */
+const PAUSABLE = ['active', 'trialing', 'past_due'];
+
+/** Billing is off for any reason: Stripe, a booked pause, or a suspended company. */
+const isPaused = (r: SubscriptionRow) =>
+  !ENDED.includes(r.status) &&
+  (r.status === 'paused' || !!r.pause_collection || r.paused_by_us || !!r.suspended);
+const inTab = (r: SubscriptionRow, tab: Tab, requestRows: Set<string>) =>
   tab === 'all' ? true
-    : tab === 'active' ? r.status === 'active'
-      : tab === 'trial' ? r.status === 'trialing'
+    : tab === 'active' ? r.status === 'active' && !isPaused(r)
+      : tab === 'trial' ? r.status === 'trialing' && !isPaused(r)
         : tab === 'paused' ? isPaused(r)
-          : r.status === 'canceled';
+          : tab === 'requests' ? requestRows.has(r.id)
+            : r.status === 'canceled';
 
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -171,6 +213,11 @@ export function SubscriptionsView() {
   const [search, setSearch] = useState('');
   const [syncing, setSyncing] = useState(false);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The Action dialogs.
+  const [cancelling, setCancelling] = useState<{ plan: PlanInfo; requestId?: string } | null>(null);
+  const [pausing, setPausing] = useState<PlanInfo | null>(null);
+  const [reading, setReading] = useState<SubscriptionRow | null>(null);
+  const [busyTenant, setBusyTenant] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -184,7 +231,7 @@ export function SubscriptionsView() {
   }, []);
 
   const loadOnce = async () => {
-    const [subs, run, cards] = await Promise.all([
+    const [subs, run, extraRows, tenants, pauses, requests] = await Promise.all([
       (supabase as any).rpc('admin_subscriptions'),
       (supabase as any)
         .from('stripe_sync_runs')
@@ -193,18 +240,62 @@ export function SubscriptionsView() {
         .order('started_at', { ascending: false })
         .limit(1)
         .maybeSingle(),
-      (supabase as any).from('tenant_subscriptions').select('id, card_last4, trial_end'),
+      (supabase as any)
+        .from('tenant_subscriptions')
+        .select('id, card_last4, trial_end, currency, interval, current_period_end, cancel_at'),
+      (supabase as any).from('tenants').select('id, status'),
+      (supabase as any)
+        .from('tenant_subscription_pauses')
+        .select('tenant_id, ends_at')
+        .in('status', ['scheduled', 'active']),
+      (supabase as any)
+        .from('go_live_requests')
+        .select('id, tenant_id, status, note, admin_note, created_at, reviewed_at, requester:requested_by (name, email)')
+        .eq('integration_type', 'subscription_cancellation')
+        .order('created_at', { ascending: false }),
     ]);
     if (subs.error) {
       console.error('Subscriptions unavailable:', subs.error);
       toast.error('Could not load subscriptions');
       setRows([]);
     } else {
-      const extra = new Map<string, { card_last4: string | null; trial_end: string | null }>(
-        ((Array.isArray(cards?.data) ? cards.data : []) as { id: string; card_last4: string | null; trial_end: string | null }[]).map((c) => [c.id, c]));
+      const list = <T,>(x: any): T[] => (Array.isArray(x?.data) ? x.data : []);
+      const extra = new Map(list<any>(extraRows).map((c) => [c.id as string, c]));
+      const suspended = new Set(list<any>(tenants).filter((t) => t.status === 'suspended').map((t) => t.id as string));
+      const pausedUntil = new Map(list<any>(pauses).map((p) => [p.tenant_id as string, p.ends_at as string]));
+      // Newest first, so the first one seen is the company's latest request.
+      const latestRequest = new Map<string, CancelRequest>();
+      for (const q of list<any>(requests)) {
+        if (latestRequest.has(q.tenant_id)) continue;
+        latestRequest.set(q.tenant_id, {
+          id: q.id,
+          tenant_id: q.tenant_id,
+          status: q.status,
+          note: q.note,
+          admin_note: q.admin_note,
+          created_at: q.created_at,
+          reviewed_at: q.reviewed_at,
+          requester_name: q.requester?.name ?? null,
+          requester_email: q.requester?.email ?? null,
+        });
+      }
       setRows((subs.data as SubscriptionRow[]).map((r) => {
         const e = extra.get(r.id);
-        return e ? { ...r, has_card: !!e.card_last4, trial_end: e.trial_end } : r;
+        const t = r.tenant_id;
+        return {
+          ...r,
+          ...(e ? {
+            has_card: !!e.card_last4,
+            trial_end: e.trial_end,
+            currency: e.currency,
+            interval: e.interval,
+            current_period_end: e.current_period_end,
+            cancel_at: e.cancel_at,
+          } : {}),
+          suspended: t ? suspended.has(t) : false,
+          paused_until: t ? pausedUntil.get(t) ?? null : null,
+          request: t ? latestRequest.get(t) ?? null : null,
+        };
       }));
     }
     if (!run.error) setLastRun(run.data as SyncRun | null);
@@ -282,9 +373,22 @@ export function SubscriptionsView() {
     return [...ours, ...stripeOnly].sort((a, b) =>
       (b.stripe_created_at ?? '').localeCompare(a.stripe_created_at ?? ''));
   }, [rows, lastRun]);
-  const count = (t: Tab) => inAccount.filter((r) => inTab(r, t)).length;
+
+  // Cancel requests: one row per company that asked, its running plan if it
+  // has one, else its newest.
+  const requestRows = useMemo(() => {
+    const pick = new Map<string, SubscriptionRow>();
+    for (const r of inAccount) {
+      if (!r.tenant_id || !r.request) continue;
+      const cur = pick.get(r.tenant_id);
+      if (!cur || (ENDED.includes(cur.status) && !ENDED.includes(r.status))) pick.set(r.tenant_id, r);
+    }
+    return new Set([...pick.values()].map((r) => r.id));
+  }, [inAccount]);
+
+  const count = (t: Tab) => inAccount.filter((r) => inTab(r, t, requestRows)).length;
   const visible = inAccount.filter((r) => {
-    if (!inTab(r, tab)) return false;
+    if (!inTab(r, tab, requestRows)) return false;
     if (!search) return true;
     const q = search.toLowerCase();
     return [r.customer_email, r.customer_name, r.company_name, r.stripe_subscription_id]
@@ -293,7 +397,36 @@ export function SubscriptionsView() {
   if (tab === 'trial') {
     visible.sort((a, b) => (a.trial_end ?? '9999').localeCompare(b.trial_end ?? '9999'));
   }
+  if (tab === 'requests') {
+    // Waiting first, then newest request first.
+    visible.sort((a, b) =>
+      Number(b.request?.status === 'pending') - Number(a.request?.status === 'pending')
+      || (b.request?.created_at ?? '').localeCompare(a.request?.created_at ?? ''));
+  }
   const unlinked = inAccount.filter((r) => !r.tenant_id).length;
+  const waiting = new Set(inAccount.filter((r) => r.request?.status === 'pending').map((r) => r.tenant_id)).size;
+
+  const planOf = (r: SubscriptionRow): PlanInfo => ({
+    tenantId: r.tenant_id!,
+    companyName: r.company_name ?? r.customer_name ?? 'This company',
+    amountCents: r.amount_cents,
+    currency: r.currency ?? 'usd',
+    interval: r.interval ?? 'month',
+    periodEnd: r.current_period_end ?? null,
+    owedCents: r.due_cents ?? 0,
+  });
+  /** The running plan of the company, which is what Cancel acts on. */
+  const canCancel = (r: SubscriptionRow) => !!r.tenant_id && !ENDED.includes(r.status);
+
+  const activate = async (r: SubscriptionRow) => {
+    if (!r.tenant_id) return;
+    setBusyTenant(r.tenant_id);
+    const done = await activateAccount(planOf(r).companyName, r.tenant_id, !!r.suspended);
+    setBusyTenant(null);
+    if (done) void load();
+  };
+
+  const onDone = () => { setCancelling(null); setPausing(null); setReading(null); void load(); };
 
   return (
     <div className="space-y-6">
@@ -303,6 +436,11 @@ export function SubscriptionsView() {
           <p className={cn('text-sm text-muted-foreground', PAGE_DESCRIPTION)}>
             {rows ? `${count('active')} active` : 'Loading…'}
             {lastRun?.finished_at && ` · checked against Stripe ${ago(lastRun.finished_at)}`}
+            {waiting > 0 && (
+              <button type="button" className="text-destructive hover:underline" onClick={() => setTab('requests')}>
+                {` · ${waiting} waiting to cancel`}
+              </button>
+            )}
           </p>
         </div>
         <div className={HEADER_ACTIONS}>
@@ -347,20 +485,49 @@ export function SubscriptionsView() {
                 <TableHead>Company</TableHead>
                 <TableHead>Status</TableHead>
                 {tab === 'trial' && <TableHead>Trial ends</TableHead>}
-                <TableHead>Stripe</TableHead>
+                {tab === 'requests' && <TableHead>Asked</TableHead>}
+                {tab === 'requests' && <TableHead>Reason</TableHead>}
                 <TableHead>Balance</TableHead>
+                <TableHead className="text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {visible.map((r) => {
                 const st = STATUS[r.status] ?? { label: r.status, className: 'border-border bg-muted text-muted-foreground' };
+                const paused = isPaused(r);
+                const req = r.request ?? null;
+                const pendingReq = req?.status === 'pending';
+                const busy = !!r.tenant_id && busyTenant === r.tenant_id;
                 return (
                   <TableRow
                     key={r.id}
                     className={r.tenant_id ? 'cursor-pointer' : undefined}
                     onClick={() => r.tenant_id && router.push(`/admin/rentals/${r.tenant_id}`)}
                   >
-                    <TableCell className="font-medium text-foreground whitespace-nowrap">{r.customer_name ?? '—'}</TableCell>
+                    <TableCell className="font-medium text-foreground whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5">
+                        {r.customer_name ?? '—'}
+                        {pendingReq && req && (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label="Asked to cancel: cancel their subscription"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (canCancel(r)) setCancelling({ plan: planOf(r), requestId: req.id });
+                                  else setReading(r);
+                                }}
+                                className="inline-flex h-4 w-4 items-center justify-center rounded bg-destructive text-[10px] font-bold leading-none text-destructive-foreground hover:opacity-80"
+                              >
+                                S
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent>Asked to cancel on {longDate(req.created_at)}. Click to cancel.</TooltipContent>
+                          </Tooltip>
+                        )}
+                      </span>
+                    </TableCell>
                     <TableCell className="text-muted-foreground whitespace-nowrap">{r.customer_email ?? '—'}</TableCell>
                     <TableCell className="whitespace-nowrap">
                       {r.tenant_id
@@ -376,12 +543,19 @@ export function SubscriptionsView() {
                             : <Pill className="border-destructive/30 bg-destructive/10 text-destructive">No card</Pill>
                       ) : (
                       <div className="flex flex-wrap gap-1">
-                        <Pill className={st.className}>{st.label}</Pill>
-                        {r.pause_collection && r.status !== 'paused' && (
-                          <Pill className="border-border bg-muted text-muted-foreground">Collection paused</Pill>
+                        {paused ? (
+                          <>
+                            <Pill className={STATUS.paused.className}>Paused</Pill>
+                            {r.suspended && <Pill className="border-destructive/30 bg-destructive/10 text-destructive">Suspended</Pill>}
+                            {r.paused_until && (
+                              <Pill className="border-border bg-muted text-muted-foreground">until {shortDate(r.paused_until)}</Pill>
+                            )}
+                          </>
+                        ) : (
+                          <Pill className={st.className}>{st.label}</Pill>
                         )}
-                        {r.paused_by_us && !r.pause_collection && r.status !== 'paused' && (
-                          <Pill className="border-border bg-muted text-muted-foreground">Paused</Pill>
+                        {r.cancel_at && !ENDED.includes(r.status) && (
+                          <Pill className="border-border bg-muted text-muted-foreground">Ends {shortDate(r.cancel_at)}</Pill>
                         )}
                       </div>
                       )}
@@ -393,24 +567,88 @@ export function SubscriptionsView() {
                           : <span className="text-muted-foreground">—</span>}
                       </TableCell>
                     )}
-                    <TableCell className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                      <a
-                        href={`https://dashboard.stripe.com/subscriptions/${r.stripe_subscription_id}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={r.stripe_subscription_id}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline dark:text-[hsl(var(--v2-link,var(--primary)))]"
-                      >
-                        Open in Stripe{r.stripe_account === 'uk' ? ' UK' : ''}
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </TableCell>
+                    {tab === 'requests' && (
+                      <TableCell className="whitespace-nowrap text-sm">
+                        {req ? shortDate(req.created_at) : '—'}
+                        {req && (
+                          <div className="mt-1">
+                            {req.status === 'pending'
+                              ? <Pill className="border-destructive/30 bg-destructive/10 text-destructive">Waiting</Pill>
+                              : <Pill className="border-border bg-muted text-muted-foreground">
+                                  {req.status === 'approved' ? 'Cancelled' : 'Declined'}
+                                  {req.reviewed_at ? ` ${shortDate(req.reviewed_at)}` : ''}
+                                </Pill>}
+                          </div>
+                        )}
+                      </TableCell>
+                    )}
+                    {tab === 'requests' && (
+                      <TableCell className="max-w-[260px]" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => setReading(r)}
+                          className="block w-full text-left text-sm text-primary hover:underline"
+                        >
+                          <span className="line-clamp-2">{req?.note?.trim() || 'No reason given'}</span>
+                        </button>
+                      </TableCell>
+                    )}
                     <TableCell className="whitespace-nowrap text-xs font-medium">
                       {r.due_cents == null
                         ? <span className="text-muted-foreground">—</span>
                         : r.due_cents > 0
                           ? <span className="text-destructive">{money(r.due_cents)} due</span>
                           : <span className="text-success">Nothing due</span>}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
+                      <div className="inline-flex items-center gap-1">
+                        <ActionButton label={`Open in Stripe${r.stripe_account === 'uk' ? ' (UK account)' : ''}`}>
+                          <a
+                            href={`https://dashboard.stripe.com/subscriptions/${r.stripe_subscription_id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label="Open in Stripe"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-full hover:bg-muted"
+                          >
+                            <StripeMark className="h-4 w-4" />
+                          </a>
+                        </ActionButton>
+                        {r.tenant_id && (
+                          <>
+                            <ActionButton label={paused ? 'Activate' : 'Activate (already active)'}>
+                              <IconButton
+                                disabled={!paused || busy}
+                                className="text-success hover:bg-success/10"
+                                onClick={() => void activate(r)}
+                              >
+                                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                              </IconButton>
+                            </ActionButton>
+                            <ActionButton
+                              label={paused ? 'Pause / suspend (already paused)'
+                                : r.cancel_at ? 'Pause / suspend (already set to end)'
+                                  : PAUSABLE.includes(r.status) ? 'Pause / suspend' : 'Pause / suspend (no running plan)'}
+                            >
+                              <IconButton
+                                disabled={paused || !!r.cancel_at || !PAUSABLE.includes(r.status) || busy}
+                                className="text-primary hover:bg-primary/10"
+                                onClick={() => setPausing(planOf(r))}
+                              >
+                                <Pause className="h-3.5 w-3.5" />
+                              </IconButton>
+                            </ActionButton>
+                            <ActionButton label={canCancel(r) ? 'Cancel subscription' : 'Cancel subscription (already ended)'}>
+                              <IconButton
+                                disabled={!canCancel(r) || busy}
+                                className="text-destructive hover:bg-destructive/10"
+                                onClick={() => setCancelling({ plan: planOf(r), requestId: pendingReq ? req?.id : undefined })}
+                              >
+                                <Ban className="h-3.5 w-3.5" />
+                              </IconButton>
+                            </ActionButton>
+                          </>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -419,9 +657,67 @@ export function SubscriptionsView() {
           </Table>
         )}
         {rows && visible.length === 0 && (
-          <NoMatchState noun="subscriptions" onClear={() => { setSearch(''); setTab('all'); }} />
+          tab === 'requests' && !search
+            ? <p className="p-8 text-center text-sm text-muted-foreground">No company has asked to cancel.</p>
+            : <NoMatchState noun="subscriptions" onClear={() => { setSearch(''); setTab('all'); }} />
         )}
       </Card>
+
+      <CancelDialog
+        plan={cancelling?.plan ?? null}
+        requestId={cancelling?.requestId}
+        onClose={() => setCancelling(null)}
+        onDone={onDone}
+      />
+      <PauseDialog plan={pausing} onClose={() => setPausing(null)} onDone={onDone} />
+      <RequestDialog
+        request={reading?.request ?? null}
+        companyName={reading ? planOf(reading).companyName : ''}
+        canCancel={!!reading && canCancel(reading)}
+        onClose={() => setReading(null)}
+        onCancel={() => {
+          if (!reading?.request) return;
+          const r = reading;
+          setReading(null);
+          setCancelling({ plan: planOf(r), requestId: r.request!.id });
+        }}
+        onDone={onDone}
+      />
     </div>
+  );
+}
+
+/** A small round icon button for the Action column. */
+function IconButton({ disabled, className, onClick, children }: {
+  disabled?: boolean;
+  className?: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        'inline-flex h-7 w-7 items-center justify-center rounded-full border border-border transition-colors',
+        'disabled:pointer-events-none disabled:opacity-35',
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Names the button on hover. The span keeps the hover working on a disabled button. */
+function ActionButton({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex" aria-label={label}>{children}</span>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
