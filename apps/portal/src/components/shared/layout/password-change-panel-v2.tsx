@@ -133,7 +133,7 @@ function RuleList({ rules, password, className }: { rules: ReadonlyArray<Passwor
             <span
               aria-hidden
               className={cn(
-                "flex size-4 items-center justify-center rounded-full transition-colors duration-200 motion-reduce:transition-none",
+                "flex size-4 shrink-0 items-center justify-center rounded-full transition-colors duration-200 motion-reduce:transition-none",
                 ok ? "bg-emerald-500 text-white" : "border border-border",
               )}
             >
@@ -243,7 +243,7 @@ export function PasswordChangePanelV2({
             {mismatch ? "The two passwords are different." : ""}
           </p>
         </div>
-        <RuleList rules={PASSWORD_RULES} password={password} className="grid grid-cols-2 gap-x-4 gap-y-1.5" />
+        <RuleList rules={PASSWORD_RULES} password={password} className="grid grid-cols-[auto_auto] gap-x-3 gap-y-1.5 max-[374px]:grid-cols-1 sm:grid-cols-2" />
         {error && (
           <p role="alert" className="text-[13px] text-destructive">
             {error}
