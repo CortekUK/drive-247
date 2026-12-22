@@ -34,6 +34,9 @@ the portal waits for it.
 - 04.8 The deadline is checked on the server too: after it, `signup-verify-otp` and
   `signup-set-password` are the only signup-flag functions a pending account may call, and the
   dashboard data still loads behind the window (nothing is deleted).
+- 04.9 While the "Add a card" window is open the window waits, and opens about 4 seconds after the
+  card window closes. Together, the code window sat behind the card window and the card could not be
+  typed in (22 Dec 2026).
 
 ## Worked examples
 
@@ -68,7 +71,7 @@ The trial keeps running whether or not the window is done; nothing is charged or
 | 04.4 (worked examples) | `evals/04-reminder-and-block.test.ts` (Vitest) |
 | 04.7 | `evals/04-reminder-and-block.test.ts` |
 | 04.2 | `evals/04-reminder-and-block.test.ts` (the dialog's source), QA report item 33 |
-| 04.1, 04.3, 04.5, 04.6, 04.8 | QA report (a flow across visits; the clock is moved on a test account) |
+| 04.1, 04.3, 04.5, 04.6, 04.8, 04.9 | QA report (a flow across visits; the clock is moved on a test account) |
 
 ## Not in this spec
 

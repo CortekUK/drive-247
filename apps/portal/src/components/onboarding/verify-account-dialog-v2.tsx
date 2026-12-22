@@ -30,6 +30,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { callAccountFn, type AccountAnswer } from "@/lib/account-functions";
 import { useAuth } from "@/stores/auth-store";
 import { toast } from "@/hooks/use-toast";
+import { useAddCardOpen } from "@/lib/add-card-open";
 import { useFirstRunWizard } from "@/hooks/use-first-run-wizard";
 import { useFirstRentalTourEligible } from "@/hooks/use-first-rental-tour";
 import { hasSeenTour, readTourProgress } from "@/lib/first-rental-tour";
@@ -136,8 +137,10 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
   const tourBusy = useTourBusy(appUser?.id ?? null, tourEligible && !v2Link && (onDashboard || !overdue));
   // A system notice someone is reading is not covered: this opens after it.
   const noticeOpen = useSystemAnnouncementPriority() === "open";
+  // Nor is the card window: two windows at once left the card form dead.
+  const cardOpen = useAddCardOpen();
   const tourSettled = useQuietFor(
-    suppressed || firstRunShowing || firstRunLoading || noticeOpen || (tourEligible && tourBusy),
+    suppressed || firstRunShowing || firstRunLoading || noticeOpen || cardOpen || (tourEligible && tourBusy),
     tourEligible ? TOUR_QUIET_MS : 0,
   );
 
@@ -196,7 +199,7 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
   // The email part can never be closed; the password part only once overdue.
   const mustFinish = overdue || stage !== "password";
   // `tourSettled` waits for the paywall, the first-run questions and the tour.
-  const ahead = suppressed || firstRunShowing || firstRunLoading;
+  const ahead = suppressed || firstRunShowing || firstRunLoading || cardOpen;
   const open = pending && !ahead && tourSettled && (!dismissed || mustFinish);
 
   /** The token's copy of app_metadata is stale after a change: fetch a fresh one. */
