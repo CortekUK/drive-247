@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { callAccountFn } from "@/lib/account-functions";
+import { isEmailPending } from "@/lib/signup-verify";
 import { Button } from "@/components/ui-v2/button";
 import { Input } from "@/components/ui-v2/input";
 import { CodeInput } from "@/components/ui-v2/code-input";
@@ -108,12 +109,18 @@ export function ForgotPasswordDialogV2({
     setError("");
     setBusy(true);
     try {
-      const { error: codeError } = await supabase.auth.verifyOtp({
+      const { data: verified, error: codeError } = await supabase.auth.verifyOtp({
         type: "recovery",
         email: email.trim(),
         token: code.trim(),
       });
       if (codeError) throw new Error("That code didn't work. Check it, or send a new one.");
+
+      // For a new owner whose email is still to confirm, this code confirms it
+      // too, so the dashboard does not ask for another one (Hamza, 22 Dec).
+      if (isEmailPending(verified.user)) {
+        await callAccountFn("signup-verify-email", { action: "verify", code: code.trim() });
+      }
 
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) throw updateError;
