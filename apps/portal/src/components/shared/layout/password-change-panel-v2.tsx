@@ -80,6 +80,7 @@ function PasswordField({
   placeholder,
   autoFocus,
   invalid,
+  tall,
 }: {
   id: string;
   label: string;
@@ -88,6 +89,8 @@ function PasswordField({
   placeholder: string;
   autoFocus?: boolean;
   invalid?: boolean;
+  /** 44px, for the signup window: a thumb, not a cursor. */
+  tall?: boolean;
 }) {
   const [shown, setShown] = useState(false);
   return (
@@ -103,7 +106,7 @@ function PasswordField({
           placeholder={placeholder}
           autoFocus={autoFocus}
           aria-invalid={invalid || undefined}
-          className="pr-10"
+          className={cn("pr-10", tall && "h-11")}
         />
         <button
           type="button"
@@ -116,6 +119,32 @@ function PasswordField({
         </button>
       </div>
     </div>
+  );
+}
+
+/** The rules, each ticking off as the password meets it. */
+function RuleList({ rules, password, className }: { rules: ReadonlyArray<PasswordRule>; password: string; className: string }) {
+  return (
+    <ul className={className}>
+      {rules.map((rule) => {
+        const ok = rule.test(password);
+        return (
+          <li key={rule.label} className={cn("flex items-center gap-2 whitespace-nowrap text-[12.5px]", ok ? "text-foreground" : "text-muted-foreground")}>
+            <span
+              aria-hidden
+              className={cn(
+                "flex size-4 items-center justify-center rounded-full transition-colors duration-200 motion-reduce:transition-none",
+                ok ? "bg-emerald-500 text-white" : "border border-border",
+              )}
+            >
+              {ok && <Check className="size-2.5" strokeWidth={3.5} />}
+            </span>
+            {rule.label}
+            <span className="sr-only">{ok ? "(met)" : "(not met yet)"}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -198,9 +227,49 @@ export function PasswordChangePanelV2({
     [busy, onSave, password],
   );
 
+  // The first password (Ghulam, 21 Dec 2026: "password, then confirm password,
+  // then the rules below", the rules on one line): a plain form, one field under
+  // the other, with no box inside the window, no strength bar and no side column.
+  if (passwordOnly) {
+    return (
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void sendCode();
+        }}
+      >
+        <PasswordField id="new-password" label="Password" value={password} onChange={setPassword} placeholder="Type a password" autoFocus tall />
+        <div className="space-y-1.5">
+          <PasswordField id="confirm-password" label="Confirm password" value={confirm} onChange={setConfirm} placeholder="Type it again" invalid={mismatch} tall />
+          <p className="text-[12.5px] text-destructive empty:hidden" aria-live="polite">
+            {mismatch ? "The two passwords are different." : ""}
+          </p>
+        </div>
+        <RuleList rules={rules} password={password} className="flex flex-wrap gap-x-4 gap-y-1.5 max-sm:gap-x-3" />
+        {error && (
+          <p role="alert" className="text-[13px] text-destructive">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2 pt-1 max-sm:flex-col-reverse">
+          {!required && (
+            <Button type="button" variant="outline" className="min-h-11 sm:min-h-10" onClick={onCancel} disabled={busy}>
+              Not now
+            </Button>
+          )}
+          <Button type="submit" className="min-h-11 sm:min-h-10" disabled={!rulesMet || !matches || busy}>
+            {busy && <Loader2 className="animate-spin" aria-hidden />}
+            {busy ? "Saving…" : "Save password"}
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
   return (
     <div className="space-y-5 rounded-xl border border-border p-4">
-      {!passwordOnly && <Stepper step={step} />}
+      <Stepper step={step} />
 
       {step === 1 ? (
         <form
@@ -214,10 +283,10 @@ export function PasswordChangePanelV2({
             <div className="space-y-2.5">
               <PasswordField
                 id="new-password"
-                label={passwordOnly ? "Password" : "New password"}
+                label="New password"
                 value={password}
                 onChange={setPassword}
-                placeholder={passwordOnly ? "At least 8 characters" : "At least 12 characters"}
+                placeholder="At least 12 characters"
                 autoFocus
               />
               <div className="flex items-center gap-2" aria-live="polite">
@@ -246,28 +315,9 @@ export function PasswordChangePanelV2({
             </div>
           </div>
 
-          <ul className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
-            {rules.map((rule) => {
-              const ok = rule.test(password);
-              return (
-                <li key={rule.label} className={cn("flex items-center gap-2 text-[12.5px]", ok ? "text-foreground" : "text-muted-foreground")}>
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "flex size-4 items-center justify-center rounded-full transition-colors duration-200 motion-reduce:transition-none",
-                      ok ? "bg-emerald-500 text-white" : "border border-border",
-                    )}
-                  >
-                    {ok && <Check className="size-2.5" strokeWidth={3.5} />}
-                  </span>
-                  {rule.label}
-                  <span className="sr-only">{ok ? "(met)" : "(not met yet)"}</span>
-                </li>
-              );
-            })}
-          </ul>
+          <RuleList rules={rules} password={password} className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2" />
 
-          {required && !passwordOnly && <p className="text-[12px] font-medium text-destructive">A password change is required before continuing.</p>}
+          {required && <p className="text-[12px] font-medium text-destructive">A password change is required before continuing.</p>}
           {error && (
             <p role="alert" className="text-[12px] text-destructive">
               {error}
@@ -275,21 +325,14 @@ export function PasswordChangePanelV2({
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-            {passwordOnly ? (
-              <p className="text-[12px] text-muted-foreground">You&apos;ll sign in with {email} and this password.</p>
-            ) : (
-              <p className="text-[12px] text-muted-foreground">Next, I email a code to {email} to confirm it&apos;s you.</p>
-            )}
+            <p className="text-[12px] text-muted-foreground">Next, I email a code to {email} to confirm it&apos;s you.</p>
             <div className="ml-auto flex gap-2">
-              {!(passwordOnly && required) && (
-                <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={busy} className={passwordOnly ? "max-sm:min-h-11" : undefined}>
-                  {passwordOnly ? "Not now" : "Cancel"}
-                </Button>
-              )}
-              {/* 44px on a phone in the signup window: a thumb, not a cursor. */}
-              <Button type="submit" size="sm" disabled={!rulesMet || !matches || busy} className={passwordOnly ? "max-sm:min-h-11" : undefined}>
+              <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={busy}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={!rulesMet || !matches || busy}>
                 {busy && <Loader2 className="animate-spin" aria-hidden />}
-                {passwordOnly ? (busy ? "Saving…" : "Save password") : busy ? "Sending code…" : "Continue"}
+                {busy ? "Sending code…" : "Continue"}
               </Button>
             </div>
           </div>
