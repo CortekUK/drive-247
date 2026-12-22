@@ -221,7 +221,7 @@ body:has([data-signup-build])
 }
 /* The purple screens (the loader and the workspace build): on a phone the page
    colour is the purple's own bottom colour, for the space under Safari's address
-   bar. The strip behind the clock is in SignupWash (Ghulam, 22 Dec). */
+   bar (Ghulam, 22 Dec). */
 @media (max-width: 639px) {
   html:has(:is([data-signup-overlay], [data-signup-build]) [data-signup-wash]),
   html:has(:is([data-signup-overlay], [data-signup-build]) [data-signup-wash]) body {
