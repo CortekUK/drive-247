@@ -286,10 +286,13 @@ function LoginV2Content() {
   // lib/wrong-portal.ts): never redirect it in; sign it out here instead.
   const wrongPortal = isWrongPortal(appUser, tenant?.id);
   useEffect(() => {
+    // Forgot password is still open: the code signed them in, and they are
+    // choosing the password. They go in when that window closes.
+    if (forgotOpen) return;
     if (user && appUser && appUser.is_active && !loading && !wrongPortal) {
       router.replace(from);
     }
-  }, [user, appUser, loading, router, from, wrongPortal]);
+  }, [user, appUser, loading, router, from, wrongPortal, forgotOpen]);
 
   useEffect(() => {
     if (takeWrongPortal() || searchParams.get("error") === "wrong_portal") setError(WRONG_PORTAL_MESSAGE);
