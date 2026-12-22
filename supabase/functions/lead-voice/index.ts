@@ -17,6 +17,8 @@
 //   step=leg         the lead's leg: ringing / answered / completed, and how long
 //   step=done        the inbound <Dial> finished (answered or missed)
 //   step=app_status  the whole call ended (catches a mobile Bryan never answered)
+//   step=sms         a text to the line (the line's messaging profile webhook):
+//                    a reply from a lead goes on that lead's log
 //   step=rec         the recording is ready → Whisper transcript → the lead's log
 //                    and AI summary
 //
@@ -59,8 +61,13 @@ Deno.serve(async (req) => {
   if ((url.searchParams.get("t") ?? "") !== (await lineToken())) return new Response("Forbidden", { status: 403 });
 
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const p = parseParams(await req.text(), req.headers.get("content-type"));
+  const raw = await req.text();
   const step = url.searchParams.get("step") ?? "voice";
+  if (step === "sms") {
+    later(textIn(supabase, raw));
+    return ok();
+  }
+  const p = parseParams(raw, req.headers.get("content-type"));
   const callId = url.searchParams.get("call") ?? "";
 
   try {
@@ -244,4 +251,25 @@ async function leadByPhone(supabase: Any, phone: string): Promise<{ id: string }
     .order("created_at", { ascending: false }).limit(50);
   const hit = (data ?? []).find((r: Any) => String(r.phone ?? "").replace(/\D/g, "").endsWith(last10));
   return hit ? { id: hit.id } : null;
+}
+
+/** A text reaching the line. A reply from a lead goes on the lead's log. */
+async function textIn(supabase: Any, raw: string) {
+  let body: Any = null;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  const ev = body?.data;
+  if (ev?.event_type !== "message.received") return;
+  const from = normalizeE164(String(ev?.payload?.from?.phone_number ?? ""));
+  const text = String(ev?.payload?.text ?? "").slice(0, 2000);
+  const lead = await leadByPhone(supabase, from);
+  console.log(LOG, "text in", lead ? "from a lead" : "from an unknown number");
+  if (!lead) return;
+  await supabase.from("lead_events").insert({
+    lead_id: lead.id, kind: "reply_sms", channel: "sms", recipient: from, status: "ok",
+    summary: "Text from the lead", detail: { by: "lead line", text, message_id: ev?.payload?.id ?? null },
+  });
 }

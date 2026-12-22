@@ -77,7 +77,7 @@ const MAX_ATTACH = 7 * 1024 * 1024;
 const MAX_RECORDING = 24 * 1024 * 1024;
 
 /** The events that belong in the conversation, as opposed to the full log. */
-const THREAD_KINDS = new Set(['contact_email', 'contact_sms', 'contact_call', 'dropoff_email', 'dropoff_sms', 'call_booked', 'offer_created', 'offer_removed', 'lead_added']);
+const THREAD_KINDS = new Set(['contact_email', 'contact_sms', 'contact_call', 'dropoff_email', 'dropoff_sms', 'call_booked', 'offer_created', 'offer_removed', 'lead_added', 'reply_sms']);
 
 function toBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -658,6 +658,23 @@ function ThreadItem({ e }: { e: LeadEvent }) {
 
   if (e.kind === 'contact_call') {
     return <CallCard e={e} />;
+  }
+
+  // A text the lead sent back to the line: on the left, like a chat.
+  if (e.kind === 'reply_sms') {
+    return (
+      <div className="flex justify-start">
+        <div className="max-w-[80%]">
+          <div className="rounded-2xl rounded-bl-md border border-foreground/10 bg-card px-4 py-3 text-sm">
+            <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              <MessageSquare className="h-3 w-3" /> SMS reply
+            </div>
+            <div className="whitespace-pre-wrap leading-relaxed">{String(d.text ?? '')}</div>
+          </div>
+          <div className="mt-1 px-1 text-[11px] text-muted-foreground">{when}</div>
+        </div>
+      </div>
+    );
   }
 
   if (e.kind === 'offer_created' || e.kind === 'offer_removed' || e.kind === 'call_booked' || e.kind === 'lead_added') {

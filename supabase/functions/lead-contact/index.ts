@@ -34,7 +34,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import {
-  createTelephonyCredential, ensureCredentialConnection, ensureOutboundVoiceProfile, ensureTexmlApp, findOwnedNumber,
+  assignNumberToMessagingProfile, createTelephonyCredential, ensureCredentialConnection, ensureMessagingProfile, ensureOutboundVoiceProfile, ensureTexmlApp, findOwnedNumber,
   normalizeE164, placeTexmlCall, setNumberVoiceConnection, telephonyCredentialToken,
 } from "../_shared/telnyx-client.ts";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
@@ -429,7 +429,7 @@ function attachmentsOf(raw: unknown): Array<{ filename: string; content: string;
 // deno-lint-ignore no-explicit-any
 async function lineSettings(supabase: any): Promise<Record<string, any>> {
   const { data } = await supabase.from("lead_outreach_settings")
-    .select("lead_line_number, lead_line_ovp_id, lead_line_texml_app_id, lead_line_cred_conn_id, lead_line_sip_subdomain")
+    .select("lead_line_number, lead_line_ovp_id, lead_line_texml_app_id, lead_line_cred_conn_id, lead_line_sip_subdomain, lead_line_msg_profile_id")
     .eq("id", true).maybeSingle();
   return data ?? {};
 }
@@ -455,11 +455,16 @@ async function lineSetup(supabase: any) {
   });
   const conn = await ensureCredentialConnection(key, st.lead_line_cred_conn_id ?? null, "Drive247 lead line browsers", ovp);
   await setNumberVoiceConnection(key, owned.id, app);
+  // The line's own texting profile: UK texts go out as "Drive247" (Telnyx
+  // refuses them from a US number), and replies come to lead-voice.
+  const msg = await ensureMessagingProfile(key, st.lead_line_msg_profile_id ?? null, await lineUrl("sms"), "Drive247 lead line", "Drive247");
+  await assignNumberToMessagingProfile(key, owned.id, msg);
   await supabase.from("lead_outreach_settings").update({
     lead_line_ovp_id: ovp, lead_line_texml_app_id: app, lead_line_cred_conn_id: conn, lead_line_sip_subdomain: sub,
+    lead_line_msg_profile_id: msg,
   }).eq("id", true);
   console.log(LOG, "line set up", number, app);
-  return jsonResponse({ success: true, number, app, sipDomain: `${sub}.sip.telnyx.com` });
+  return jsonResponse({ success: true, number, app, messagingProfile: msg, sipDomain: `${sub}.sip.telnyx.com` });
 }
 
 /** A browser-phone login for this super admin (one Telnyx credential each, made on first use). */
