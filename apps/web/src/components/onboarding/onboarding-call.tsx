@@ -113,8 +113,12 @@ export function BryanNudge({
         <X className="size-4" />
       </button>
 
-      {/* On a phone the header is dropped so the popup stays short and the
-          build screen's heading stays clear above it. */}
+      {/* On a phone Bryan's face sits beside the message (Ghulam, 22 Dec); the name
+          row is dropped so the popup stays short and the build screen's
+          heading stays clear above it. */}
+      <div className="absolute top-3.5 left-3.5 sm:hidden">
+        <BryanAvatar size="size-10" />
+      </div>
       <div className="flex items-center gap-3 max-sm:hidden">
         <BryanAvatar />
         <div>
@@ -124,19 +128,19 @@ export function BryanNudge({
       </div>
 
       {answer === "yes" ? (
-        <p className="mt-4 text-[14px] leading-relaxed text-foreground max-sm:mt-0 max-sm:pr-8 max-sm:text-[13px] max-sm:leading-snug animate-in fade-in-0 duration-200">
+        <p className="mt-4 text-[14px] leading-relaxed text-foreground max-sm:mt-0 max-sm:min-h-10 max-sm:pl-[3.25rem] max-sm:pr-8 max-sm:text-[13px] max-sm:leading-snug animate-in fade-in-0 duration-200">
           Great. My calendar opens as soon as your portal is ready, so you can pick a time that suits you.
         </p>
       ) : answer === "no" ? (
-        <p className="mt-4 text-[14px] leading-relaxed text-foreground max-sm:mt-0 max-sm:pr-8 max-sm:text-[13px] max-sm:leading-snug animate-in fade-in-0 duration-200">
+        <p className="mt-4 text-[14px] leading-relaxed text-foreground max-sm:mt-0 max-sm:min-h-10 max-sm:pl-[3.25rem] max-sm:pr-8 max-sm:text-[13px] max-sm:leading-snug animate-in fade-in-0 duration-200">
           No problem. You can book a call with me any time from your portal.
         </p>
       ) : (
         <>
-          <p className="mt-4 text-[14px] leading-relaxed text-foreground max-sm:mt-0 max-sm:pr-8 max-sm:text-[13px] max-sm:leading-snug">
+          <p className="mt-4 text-[14px] leading-relaxed text-foreground max-sm:mt-0 max-sm:min-h-10 max-sm:pl-[3.25rem] max-sm:pr-8 max-sm:text-[13px] max-sm:leading-snug">
             Hi{first ? ` ${first}` : ""}, I&apos;m Bryan. Want a free {CALL_MINUTES}-minute setup call? You can also book it later from your portal.
           </p>
-          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 max-sm:mt-3">
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 max-sm:mt-3 max-sm:pl-[3.25rem]">
             <button type="button" className={cn(SIGNUP_PRIMARY, "h-10 px-5 text-[14px] max-sm:h-9 max-sm:px-4 max-sm:text-[13px]")} onClick={() => onAnswer("yes")}>
               Book a call
             </button>
