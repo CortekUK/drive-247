@@ -1,6 +1,6 @@
 // feat-021 · spec 03 · The banner and "Add card" in the portal.
 import { describe, expect, it } from "vitest";
-import { addCardWords, cardSourceFromQuery, needsCard, noCardBanner } from "../../../../apps/portal/src/lib/card-skip";
+import { addCardWords, cardSourceFromQuery, needsCard, noCardBanner, noCardPhoneLine } from "../../../../apps/portal/src/lib/card-skip";
 import { src } from "./_src";
 
 const END = Date.parse("2026-12-17T12:00:00Z");
@@ -15,9 +15,9 @@ const trial = (card: string | null, end = END) => ({ status: "trialing", card_la
 
 describe("03 the banner and Add card", () => {
   it.each([
-    [1, "2026-12-03T12:00:00Z", "Your free trial ends on 17 December (14 days left). Add a card to keep your account and booking site.", false],
-    [2, "2026-12-14T12:01:00Z", "Your account closes on 17 December (3 days left). Add a card to keep your account and booking site.", true],
-    [3, "2026-12-16T13:00:00Z", "Your account closes on 17 December (1 day left). Add a card to keep your account and booking site.", true],
+    [1, "2026-12-03T12:00:00Z", "Your free trial ends on December 17 (14 days left). Add a card to keep your account and booking site.", false],
+    [2, "2026-12-14T12:01:00Z", "Your account closes on December 17 (3 days left). Add a card to keep your account and booking site.", true],
+    [3, "2026-12-16T13:00:00Z", "Your account closes on December 17 (1 day left). Add a card to keep your account and booking site.", true],
   ])("03.1 #%i now %s: %s", (_n, now, text, amber) => {
     const nowMs = Date.parse(now as string);
     expect(needsCard(trial(null), nowMs)).toBe(true);
@@ -43,6 +43,18 @@ describe("03 the banner and Add card", () => {
     // v1: the banner row. v2: the strip at the top of the page. One of the two, never both.
     expect(BANNERS).toContain("const trialNotice = onV2 ? [] : noCard.length ? noCard : trial;");
     expect(src("apps/portal/src/components/banners/trial-top-strip.tsx")).toContain("const banners = noCard.length ? noCard : trial;");
+  });
+
+  it.each([
+    [1, "2026-12-03T12:00:00Z", 20, "Trial ends Dec 17 · 20% off saved"],
+    [2, "2026-12-14T12:01:00Z", 20, "Account closes Dec 17 · 20% off saved"],
+    [3, "2026-12-03T12:00:00Z", null, "Trial ends Dec 17"],
+  ])("03.10 #%i on a phone, now %s with %s off: %s", (_n, now, off, line) => {
+    expect(noCardPhoneLine(END, Date.parse(now), off, TZ)).toBe(line);
+  });
+
+  it("03.10 the strip carries the phone line", () => {
+    expect(BANNER).toContain("phoneLine: noCardPhoneLine(end, now, offer?.percent)");
   });
 
   it("03.3 the same form as the signup: Payment Element with card, Apple Pay, Google Pay", () => {
@@ -82,6 +94,6 @@ describe("03 the banner and Add card", () => {
     expect(HOST).toContain('params.delete("addCard");');
     expect(cardSourceFromQuery("email_day7")).toBe("email_day7");
     expect(cardSourceFromQuery("evil")).toBe("banner");
-    expect(addCardWords("publish", END, TZ)).toEqual({ title: "Add a card to go live", line: "No charge until 17 December." });
+    expect(addCardWords("publish", END, TZ)).toEqual({ title: "Add a card to go live", line: "No charge until December 17." });
   });
 });
