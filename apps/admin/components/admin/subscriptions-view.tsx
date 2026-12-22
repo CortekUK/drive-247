@@ -34,7 +34,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Ban, Loader2, Pause, Play } from 'lucide-react';
+import { Ban, Loader2, Pause, Phone, Play } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -149,6 +149,17 @@ const inTab = (r: SubscriptionRow, tab: Tab, requestRows: Set<string>) =>
         : tab === 'paused' ? isPaused(r)
           : tab === 'requests' ? requestRows.has(r.id)
             : r.status === 'canceled';
+
+/**
+ * A request's note starts with the portal's label, e.g. "CALL REQUESTED — " or
+ * "CANCELLATION — ". The table shows the words only (a phone icon when they
+ * asked for a call); the dialog shows the note as written.
+ */
+function splitReason(note: string | null | undefined) {
+  const raw = note ?? '';
+  const m = /^\s*(CALL REQUESTED|CANCELLATION)\s*[—-]\s*/i.exec(raw);
+  return { call: !!m && /call/i.test(m[1]), text: (m ? raw.slice(m[0].length) : raw).trim() };
+}
 
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -480,8 +491,7 @@ export function SubscriptionsView() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Customer name</TableHead>
-                <TableHead>Customer email</TableHead>
+                <TableHead>Customer</TableHead>
                 <TableHead>Company</TableHead>
                 <TableHead>Status</TableHead>
                 {tab === 'trial' && <TableHead>Trial ends</TableHead>}
@@ -498,14 +508,24 @@ export function SubscriptionsView() {
                 const req = r.request ?? null;
                 const pendingReq = req?.status === 'pending';
                 const busy = !!r.tenant_id && busyTenant === r.tenant_id;
+                // One pill and one muted note per row, never a stack of pills.
+                const pill = paused
+                  ? r.suspended
+                    ? { label: 'Suspended', className: 'border-destructive/30 bg-destructive/10 text-destructive' }
+                    : { label: 'Paused', className: STATUS.paused.className }
+                  : st;
+                const statusNote = paused && r.paused_until
+                  ? `until ${shortDate(r.paused_until)}`
+                  : r.cancel_at && !ENDED.includes(r.status) ? `ends ${shortDate(r.cancel_at)}` : null;
+                const reason = splitReason(req?.note);
                 return (
                   <TableRow
                     key={r.id}
                     className={r.tenant_id ? 'cursor-pointer' : undefined}
                     onClick={() => r.tenant_id && router.push(`/admin/rentals/${r.tenant_id}`)}
                   >
-                    <TableCell className="font-medium text-foreground whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5">
+                    <TableCell className="whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                         {r.customer_name ?? '—'}
                         {pendingReq && req && (
                           <Tooltip>
@@ -527,8 +547,8 @@ export function SubscriptionsView() {
                           </Tooltip>
                         )}
                       </span>
+                      <div className="text-xs text-muted-foreground">{r.customer_email ?? '—'}</div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap">{r.customer_email ?? '—'}</TableCell>
                     <TableCell className="whitespace-nowrap">
                       {r.tenant_id
                         ? (r.company_name ?? '—')
@@ -542,21 +562,9 @@ export function SubscriptionsView() {
                             ? <Pill className="border-success/30 bg-success/10 text-success">Card</Pill>
                             : <Pill className="border-destructive/30 bg-destructive/10 text-destructive">No card</Pill>
                       ) : (
-                      <div className="flex flex-wrap gap-1">
-                        {paused ? (
-                          <>
-                            <Pill className={STATUS.paused.className}>Paused</Pill>
-                            {r.suspended && <Pill className="border-destructive/30 bg-destructive/10 text-destructive">Suspended</Pill>}
-                            {r.paused_until && (
-                              <Pill className="border-border bg-muted text-muted-foreground">until {shortDate(r.paused_until)}</Pill>
-                            )}
-                          </>
-                        ) : (
-                          <Pill className={st.className}>{st.label}</Pill>
-                        )}
-                        {r.cancel_at && !ENDED.includes(r.status) && (
-                          <Pill className="border-border bg-muted text-muted-foreground">Ends {shortDate(r.cancel_at)}</Pill>
-                        )}
+                      <div className="flex items-center gap-1.5 whitespace-nowrap">
+                        <Pill className={pill.className}>{pill.label}</Pill>
+                        {statusNote && <span className="text-xs text-muted-foreground">{statusNote}</span>}
                       </div>
                       )}
                     </TableCell>
@@ -571,25 +579,24 @@ export function SubscriptionsView() {
                       <TableCell className="whitespace-nowrap text-sm">
                         {req ? shortDate(req.created_at) : '—'}
                         {req && (
-                          <div className="mt-1">
+                          <div className={cn('text-xs', req.status === 'pending' ? 'font-medium text-destructive' : 'text-muted-foreground')}>
                             {req.status === 'pending'
-                              ? <Pill className="border-destructive/30 bg-destructive/10 text-destructive">Waiting</Pill>
-                              : <Pill className="border-border bg-muted text-muted-foreground">
-                                  {req.status === 'approved' ? 'Cancelled' : 'Declined'}
-                                  {req.reviewed_at ? ` ${shortDate(req.reviewed_at)}` : ''}
-                                </Pill>}
+                              ? 'Waiting'
+                              : `${req.status === 'approved' ? 'Cancelled' : 'Declined'}${req.reviewed_at ? ` ${shortDate(req.reviewed_at)}` : ''}`}
                           </div>
                         )}
                       </TableCell>
                     )}
                     {tab === 'requests' && (
-                      <TableCell className="max-w-[260px]" onClick={(e) => e.stopPropagation()}>
+                      <TableCell className="max-w-[240px]" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
+                          title="Read the full reason"
                           onClick={() => setReading(r)}
-                          className="block w-full text-left text-sm text-primary hover:underline"
+                          className="flex w-full items-center gap-1.5 text-left text-sm text-muted-foreground hover:text-foreground"
                         >
-                          <span className="line-clamp-2">{req?.note?.trim() || 'No reason given'}</span>
+                          {reason.call && <Phone className="h-3.5 w-3.5 shrink-0 text-primary" aria-label="Asked for a call" />}
+                          <span className="truncate underline decoration-dotted underline-offset-4">{reason.text || 'No reason given'}</span>
                         </button>
                       </TableCell>
                     )}
@@ -598,7 +605,7 @@ export function SubscriptionsView() {
                         ? <span className="text-muted-foreground">—</span>
                         : r.due_cents > 0
                           ? <span className="text-destructive">{money(r.due_cents)} due</span>
-                          : <span className="text-success">Nothing due</span>}
+                          : <span className="font-normal text-muted-foreground">Nothing due</span>}
                     </TableCell>
                     <TableCell className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <div className="inline-flex items-center gap-1">
@@ -700,8 +707,8 @@ function IconButton({ disabled, className, onClick, children }: {
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'inline-flex h-7 w-7 items-center justify-center rounded-full border border-border transition-colors',
-        'disabled:pointer-events-none disabled:opacity-35',
+        'inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors',
+        'disabled:pointer-events-none disabled:opacity-25',
         className,
       )}
     >
