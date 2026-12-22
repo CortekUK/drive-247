@@ -8,7 +8,7 @@ The banner on every portal page while there is no card, and the card form it ope
 
 ## Behaviour
 
-- **03.1** While the Drive247 subscription is `trialing` with no card and the trial has not ended (`needsCard`), every portal page shows: "Your free trial ends on [date] ([n] days left). Add a card to keep your account and booking site." with **Add card**. It cannot be dismissed.
+- **03.1** While the Drive247 subscription is `trialing` with no card and the trial has not ended (`needsCard`), every portal page shows: "Your free trial ends on [date] ([n] days left). Add a card to keep your account and booking site." with **Add card**. It cannot be dismissed. On v2 it is a strip across the very top of the page, end to end, above the sidebar and the search bar (Ghulam, 21 Dec 2026; `components/banners/trial-top-strip.tsx`); the trial countdown for someone with a card sits in the same place.
 - **03.2** In the last 3 days it is amber and says "Your account closes on [date] ([n] days left). …". The usual trial countdown banner (which talks about charging the card) stands down while this one shows.
 - **03.3** **Add card** opens the same card form as the signup: Stripe's Payment Element with card, Apple Pay and Google Pay (`auto`), on a setup intent from `platform-card` `start` (the subscription's own pending setup intent when still usable, else a new one for the same customer). The portal's address is registered with Stripe for Apple Pay on the way.
 - **03.4** When Stripe says the card is saved, `platform-card` `finish` sets it as the default on **both** the Stripe customer and the subscription, writes the card to `tenant_subscriptions`, and never sends a trial end: the trial end date stays and the trial never restarts.

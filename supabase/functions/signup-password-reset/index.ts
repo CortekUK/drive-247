@@ -49,6 +49,7 @@ import {
 import { sendResendEmail } from "../_shared/resend-service.ts";
 import { DEFAULT_SITE_URL, portalUrlForReturn, siteForOrigin } from "../_shared/drive247-sites.ts";
 import { PENDING_EMAIL, PENDING_PASSWORD } from "../_shared/signup-account-rules.ts";
+import { emailLink, renderDrive247Email } from "../_shared/drive247-email.ts";
 
 const LOG = "[signup-password-reset]";
 
@@ -268,20 +269,14 @@ async function classify(admin: any, user: any): Promise<Eligibility> {
 }
 
 function codeEmailHtml(code: string): string {
-  return `
-<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;color:#0f172a">
-  <h1 style="font-size:20px;font-weight:600;margin:0 0 8px">Reset your Drive247 password</h1>
-  <p style="font-size:14px;line-height:1.6;color:#475569;margin:0 0 24px">
-    Enter this code in the signup window to choose a new password. It expires in 15 minutes.
-  </p>
-  <div style="font-size:32px;font-weight:700;letter-spacing:8px;text-align:center;padding:20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;color:#4f46e5">
-    ${code}
-  </div>
-  <p style="font-size:13px;line-height:1.6;color:#64748b;margin:24px 0 0">
-    If you didn't ask for this, you can ignore this email — your password will not change.
-    Never share this code with anyone, including someone claiming to be from Drive247.
-  </p>
-</div>`;
+  return renderDrive247Email({
+    preheader: `Your Drive247 password reset code is ${code}. It expires in 15 minutes.`,
+    title: "Reset your Drive247 password",
+    intro: ["Enter this code in the signup window to choose a new password:"],
+    code,
+    outro: ["This code expires in 15 minutes."],
+    note: "If you didn't ask for this, you can ignore this email: your password will not change. Never share this code with anyone, including someone claiming to be from Drive247.",
+  });
 }
 
 /**
@@ -291,41 +286,25 @@ function codeEmailHtml(code: string): string {
  * signed them in but left them with no password.
  */
 function dashboardEmailHtml(signInLink: string): string {
-  return `
-<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;color:#0f172a">
-  <h1 style="font-size:20px;font-weight:600;margin:0 0 8px">Reset your password</h1>
-  <p style="font-size:14px;line-height:1.6;color:#475569">
-    Press the button to choose a new password for your Drive247 account.
-    Once it is saved, your dashboard opens.
-  </p>
-  <p style="margin:20px 0">
-    <a href="${signInLink}" style="display:inline-block;padding:12px 22px;background:#4f46e5;color:#ffffff;font-weight:600;font-size:15px;text-decoration:none;border-radius:10px">Reset my password</a>
-  </p>
-  <p style="font-size:13px;line-height:1.6;color:#64748b">
-    The button works once and stops working within an hour. If this wasn't you,
-    ignore this email: nothing has changed.
-  </p>
-</div>`;
+  return renderDrive247Email({
+    preheader: "Choose a new password for your Drive247 account.",
+    title: "Reset your password",
+    intro: ["Press the button to choose a new password for your Drive247 account. Once it is saved, your dashboard opens."],
+    cta: { label: "Reset my password", href: signInLink },
+    note: "The button works once and stops working within an hour. If this wasn't you, ignore this email: nothing has changed.",
+  });
 }
 
 function referEmailHtml(portalUrl: string | null): string {
-  const target = portalUrl
-    ? `<p style="font-size:14px;line-height:1.6;color:#475569">Sign in to your portal here: <a href="${portalUrl}" style="color:#4f46e5">${portalUrl}</a></p>`
-    : "";
-  return `
-<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;color:#0f172a">
-  <h1 style="font-size:20px;font-weight:600;margin:0 0 8px">About your Drive247 account</h1>
-  <p style="font-size:14px;line-height:1.6;color:#475569">
-    Someone asked to reset a password for this address from drive-247.com. This
-    account already has a Drive247 portal, so its password is managed there rather
-    than from the signup window.
-  </p>
-  ${target}
-  <p style="font-size:13px;line-height:1.6;color:#64748b;margin-top:24px">
-    If this wasn't you, no action is needed — nothing has changed. If you cannot get
-    into your account, reply to this email and we'll help.
-  </p>
-</div>`;
+  return renderDrive247Email({
+    preheader: "Your password is managed in your Drive247 portal.",
+    title: "About your Drive247 account",
+    intro: [
+      "Someone asked to reset a password for this address from drive-247.com. This account already has a Drive247 portal, so its password is managed there rather than from the signup window.",
+      ...(portalUrl ? [`Sign in to your portal here: ${emailLink(portalUrl, portalUrl.replace(/^https?:\/\//, ""))}`] : []),
+    ],
+    note: "If this wasn't you, no action is needed: nothing has changed. If you cannot get into your account, reply to this email and we'll help.",
+  });
 }
 
 /**
@@ -500,7 +479,7 @@ Deno.serve(async (req) => {
             lastRequestAt: new Date().toISOString(),
           });
 
-          dispatchEmail(email, "Your Drive247 password reset code", codeEmailHtml(code));
+          dispatchEmail(email, `${code} is your Drive247 password reset code`, codeEmailHtml(code));
         }
       } else if (verdict.kind === "refer_portal") {
         // Cooldown-gated exactly like the eligible branch. Without it this arm

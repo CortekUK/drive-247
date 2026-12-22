@@ -116,7 +116,7 @@ New York is UTC minus 5 in December.
 
 - **Why by hand:** PRD story 6, brief item 3. The eval builds it but does not open it in a mail app.
 - **Do:** open the email sent to your Gmail after booking, on your phone.
-- **You should see:** subject "Your onboarding call with Bryan: Tue 8 Dec, 7:00 PM Karachi time" (your day and time). The date tile, the time with the city, Join the call, Add to calendar, "Move or cancel your call". It reads well on the phone.
+- **You should see:** subject "Your onboarding call with Bryan: Tue 8 Dec, 7:00 PM Karachi time" (your day and time). The date and time with the city, Join the call, Add to calendar, "Move or cancel your call". It reads well on the phone.
 - **How to be sure:** the invite is attached and Gmail shows the event card with Yes, Maybe, No.
 - [ ] Checked
 

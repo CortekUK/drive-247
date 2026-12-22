@@ -40,7 +40,9 @@ describe("03 the banner and Add card", () => {
 
   it("03.2 amber in the last 3 days; the charge countdown stands down while it shows", () => {
     expect(BANNER).toContain('severity: closing ? "warning" : "info"');
-    expect(BANNERS).toContain("...(noCard.length ? [] : trial)");
+    // v1: the banner row. v2: the strip at the top of the page. One of the two, never both.
+    expect(BANNERS).toContain("const trialNotice = onV2 ? [] : noCard.length ? noCard : trial;");
+    expect(src("apps/portal/src/components/banners/trial-top-strip.tsx")).toContain("const banners = noCard.length ? noCard : trial;");
   });
 
   it("03.3 the same form as the signup: Payment Element with card, Apple Pay, Google Pay", () => {

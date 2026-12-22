@@ -27,6 +27,7 @@ import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { notifyOperatorsInApp } from "../_shared/notify-inapp.ts";
 import { sendResendEmail } from "../_shared/resend-service.ts";
 import { escapeHtml, portalBaseUrl } from "../_shared/subscription-link.ts";
+import { renderDrive247Email } from "../_shared/drive247-email.ts";
 import {
   computeReferrerStanding,
   discoverRedemption,
@@ -36,7 +37,6 @@ import {
   loadProgramSettings,
   logReferralEvent,
   PROMO_CODE_COLUMNS,
-  platformEmailShell,
   reconcileTierOnSubscription,
   recordRedemption,
   attachReferral,
@@ -383,10 +383,13 @@ async function notifyTierChange(
 
   if (t.contact_email) {
     const portal = portalBaseUrl(t.slug);
-    const html = platformEmailShell(`
-<p style="font-size:18px;font-weight:600;color:#0f172a;margin:0 0 12px">${escapeHtml(title)}</p>
-<p style="margin:0 0 20px;line-height:1.6">${escapeHtml(message)}</p>
-<a href="${portal}/referrals" style="display:block;text-align:center;background:#0f172a;color:#fff;text-decoration:none;padding:13px 20px;border-radius:8px;font-weight:500">See your referrals</a>`);
+    const html = renderDrive247Email({
+      preheader: escapeHtml(message),
+      title: escapeHtml(title),
+      intro: [escapeHtml(message)],
+      cta: { label: "See your referrals", href: `${portal}/referrals` },
+      note: "Sent by Drive247 about your referral programme.",
+    });
     const r = await sendResendEmail({
       to: t.contact_email,
       subject: `${title} — Drive247`,

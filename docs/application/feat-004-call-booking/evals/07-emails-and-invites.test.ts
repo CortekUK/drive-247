@@ -65,14 +65,18 @@ describe("07 the emails and the invites", () => {
     expect(html).toContain("Tue 8 Dec, 7:00 PM Karachi time for them");
   });
 
-  it("07.6 #1 every email uses the framed Drive247 look", () => {
-    for (const k of kinds) expect(build(k).html, k).toContain('class="d-frame"');
+  it("07.6 #1 every email is Drive247's plain letter: the logo, no card, no panel", () => {
+    for (const k of kinds) {
+      const html = build(k).html;
+      expect(html, k).toContain('alt="Drive247"');
+      expect(html, k).not.toMatch(/d-frame|d-card|border-radius:1[0-9]px/);
+    }
   });
 
-  it("07.7 #1 the confirmation has the date tile, the time, Join, add to calendar and the move line", () => {
+  it("07.7 #1 the confirmation has the date and time, how long, Join, add to calendar and the move line", () => {
     const html = build("booked_company").html;
-    expect(html).toContain(">DEC<");
-    expect(html).toContain(">8<");
+    expect(html).toContain("Tuesday, 8 December at 7:00 PM, Karachi time");
+    expect(html).toContain("30 minutes, video call");
     expect(html).toContain("Join the call");
     expect(html).toContain("https://meet.example.com/bryan");
     expect(html).toContain("calendar.google.com");

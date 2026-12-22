@@ -3,7 +3,7 @@
 // booking. The mailer (onboarding-call-mailer) sends what this returns.
 
 import { emailLink, escapeHtml, renderDrive247Email, SUPPORT_EMAIL } from "./drive247-email.ts";
-import { dateTile, formatCallFull, formatCallShort, zoneLabel } from "./onboarding-call-time.ts";
+import { formatCallFull, formatCallShort, zoneLabel } from "./onboarding-call-time.ts";
 
 export type CallEmailKind =
   | "booked_company"
@@ -186,21 +186,13 @@ export function buildCallIcs(
 
 // ── The emails ─────────────────────────────────────────────────────────────
 
-function tile(at: string, ends: string, tz: string): string {
-  const t = dateTile(at, tz);
+function when(at: string, ends: string, tz: string): string {
   const mins = Math.round((new Date(ends).getTime() - new Date(at).getTime()) / 60_000);
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;"><tr>
-    <td style="width:64px;border:1px solid #ddd6fe;border-radius:12px;text-align:center;padding:8px 0;font-family:Arial,sans-serif;">
-      <div style="font-size:11px;letter-spacing:1px;font-weight:700;color:#4f46e5;">${t.month}</div>
-      <div style="font-size:26px;line-height:30px;font-weight:700;color:#111827;">${t.day}</div>
-    </td>
-    <td style="padding-left:14px;font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111827;">
-      <strong>${escapeHtml(formatCallFull(at, tz))}</strong><br><span style="color:#6b7280;">${mins} minutes, video call</span>
-    </td></tr></table>`;
+  return para(`<strong class="d-ink" style="color:#0b0b1a;">${escapeHtml(formatCallFull(at, tz))}</strong><br>${mins} minutes, video call`);
 }
 
 function para(html: string): string {
-  return `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#4a4a5c;">${html}</p>`;
+  return `<p class="d-body" style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#2b2b38;">${html}</p>`;
 }
 
 function noLinkLine(): string {
@@ -269,11 +261,10 @@ export function buildCallEmail(kind: CallEmailKind, p: CallEmailPayload, links: 
     case "booked_company":
     case "moved_company":
       html = renderDrive247Email({
-        framed: true,
         preheader: `${kind === "moved_company" ? "Your call has moved to" : "You are booked for"} ${formatCallFull(p.starts_at, cz)}`,
         eyebrow: kind === "moved_company" ? "Call moved" : "Call booked",
         title: kind === "moved_company" ? "Your call has a new time" : "You are booked with Bryan",
-        bodyHtml: oldTime + tile(p.starts_at, p.ends_at, cz) + (join ? "" : noLinkLine()) + calendarLine(p, links) + moveLine,
+        bodyHtml: oldTime + when(p.starts_at, p.ends_at, cz) + (join ? "" : noLinkLine()) + calendarLine(p, links) + moveLine,
         cta: join,
       });
       ics = invite("REQUEST");
@@ -281,7 +272,6 @@ export function buildCallEmail(kind: CallEmailKind, p: CallEmailPayload, links: 
     case "booked_host":
     case "moved_host":
       html = renderDrive247Email({
-        framed: true,
         preheader: `${p.company_name}, ${formatCallFull(p.starts_at, p.host_timezone)}`,
         eyebrow: kind === "moved_host" ? "Call moved" : "New onboarding call",
         title: escapeHtml(p.company_name),
@@ -303,7 +293,6 @@ export function buildCallEmail(kind: CallEmailKind, p: CallEmailPayload, links: 
     case "cancelled_company":
     case "cancelled_host":
       html = renderDrive247Email({
-        framed: true,
         preheader: whoCancelled(p, forHost).replace(/&amp;/g, "&"),
         eyebrow: "Call cancelled",
         title: forHost ? escapeHtml(p.company_name) : "Your call is cancelled",
@@ -319,17 +308,15 @@ export function buildCallEmail(kind: CallEmailKind, p: CallEmailPayload, links: 
     case "reminder_day":
     case "reminder_hour":
       html = renderDrive247Email({
-        framed: true,
         preheader: formatCallFull(p.starts_at, cz),
         eyebrow: kind === "reminder_day" ? "Tomorrow" : "In one hour",
         title: "Your onboarding call with Bryan",
-        bodyHtml: tile(p.starts_at, p.ends_at, cz) + (join ? "" : noLinkLine()) + moveLine,
+        bodyHtml: when(p.starts_at, p.ends_at, cz) + (join ? "" : noLinkLine()) + moveLine,
         cta: join,
       });
       break;
     case "missed":
       html = renderDrive247Email({
-        framed: true,
         preheader: "Pick a new time for your free onboarding call.",
         eyebrow: "Onboarding call",
         title: "Sorry we missed you",
