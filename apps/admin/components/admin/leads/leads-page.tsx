@@ -62,7 +62,6 @@ function inStatus(r: LeadRow, s: Status) {
   }
 }
 
-const CONTACT_WORD: Record<string, string> = { contact_email: 'Emailed', contact_sms: 'Texted', contact_call: 'Called' };
 
 export function LeadsPage() {
   const router = useRouter();
@@ -253,7 +252,6 @@ export function LeadsPage() {
                 <TableHead>Stopped at</TableHead>
                 <TableHead>Dropped off</TableHead>
                 <TableHead>Automatic message</TableHead>
-                <TableHead>Contacted</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -302,15 +300,6 @@ export function LeadsPage() {
                           onSend={() => void sendOne(r, 'sms')}
                         />
                       </div>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                      {r.next_call_at ? (
-                        <span className="text-foreground">Call {dayDate(r.next_call_at)}</span>
-                      ) : r.last_contact_at ? (
-                        <>{CONTACT_WORD[r.last_contact_kind ?? ''] ?? 'Contacted'} · {dayDate(r.last_contact_at)}</>
-                      ) : (
-                        '—'
-                      )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap py-2 text-right">
                       <div className="inline-flex items-center gap-0.5">
