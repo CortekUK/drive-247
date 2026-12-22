@@ -33,6 +33,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Drive247Panel } from "@/components/shared/drive247-panel";
+import { markSubscriptionGreeted } from "@/components/subscription/subscription-activated-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
@@ -77,7 +78,7 @@ async function functionError(error: unknown): Promise<string> {
 
 export function AddCardHost() {
   const { tenant } = useTenant();
-  const { refetch } = useTenantSubscription();
+  const { subscription, refetch } = useTenantSubscription();
   const queryClient = useQueryClient();
   const { resolvedTheme } = useTheme();
   const [open, setOpen] = useState(false);
@@ -181,6 +182,7 @@ export function AddCardHost() {
                 <CardForm
                   source={source}
                   tenantId={tenant?.id ?? null}
+                  subscriptionId={subscription?.stripe_subscription_id ?? null}
                   onSaved={() => {
                     addedRef.current = true;
                     refetch();
@@ -207,7 +209,17 @@ const Opening = () => (
   </div>
 );
 
-function CardForm({ source, tenantId, onSaved }: { source: CardSource; tenantId: string | null; onSaved: () => void }) {
+function CardForm({
+  source,
+  tenantId,
+  subscriptionId,
+  onSaved,
+}: {
+  source: CardSource;
+  tenantId: string | null;
+  subscriptionId: string | null;
+  onSaved: () => void;
+}) {
   const stripe = useStripe();
   const elements = useElements();
   const [busy, setBusy] = useState(false);
@@ -242,6 +254,10 @@ function CardForm({ source, tenantId, onSaved }: { source: CardSource; tenantId:
         setError("That card didn't go through. Try another card.");
         return;
       }
+      // "Card added" is the message for this. `finish` writes the card, and the
+      // page hears of it before the answer is back, so "Your free trial is on"
+      // would open on top of this window (Hamza, 22 Dec 2026).
+      markSubscriptionGreeted(subscriptionId);
       const { error: finishError } = await supabase.functions.invoke("platform-card", {
         body: { action: "finish", tenantId, setupIntentId: setupIntent.id, source },
       });

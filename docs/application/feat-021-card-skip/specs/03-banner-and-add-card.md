@@ -16,6 +16,7 @@ The banner on every portal page while there is no card, and the card form it ope
 - **03.6** A card that is declined or fails 3-D Secure shows Stripe's message on the form; nothing is cancelled and the trial carries on with no card.
 - **03.7** Only an admin of the company (or a super admin) can add the card; a setup intent from another customer is refused.
 - **03.8** `?addCard=1&src=<source>` on any portal page opens the form (the emails' button lands there); the parameters are taken off the address first.
+- **03.9** After the card is saved the window closes with "Card added. You're all set." (from Publish: "Card added. Your booking site is going live."). The "Your free trial is on" confirmation does not open for it as well.
 
 ## Worked examples
 
@@ -49,7 +50,7 @@ Saving a card charges nothing. The trial end date is never sent to Stripe, so it
 |---|---|
 | 03.1, 03.2 and every worked example | `evals/03-banner-and-add-card.test.ts` (Vitest: `needsCard`, `noCardBanner`) |
 | 03.3–03.5, 03.7 | `evals/03-banner-and-add-card.test.ts` (source); `evals/staging.mjs` (a real card on staging: defaults, trial end, coupon) |
-| 03.6, 03.8 | QA report (a declined test card; the emails' link) |
+| 03.6, 03.8, 03.9 | QA report (a declined test card; the emails' link; the messages after saving) |
 
 ## Not in this spec
 
