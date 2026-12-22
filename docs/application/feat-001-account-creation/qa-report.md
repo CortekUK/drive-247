@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 7 of 66 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 7 of 67 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 7 of 66 |
+| 1. Full check | `ray2` only, never localhost | 7 of 67 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -173,7 +173,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Where:** ray2
 - **Why by hand:** PRD story 5, found while testing (27 Nov)
 - **Do:** Sign out (private window), sign up again with the same `+N` address, through Business.
-- **You should see:** "Welcome back. You already started signing up with this email. Enter your password, or if you haven't chosen one yet, tap "Forgot password?" and we'll email you a code."
+- **You should see:** "Welcome back" and, under it, "No password yet? Tap "Forgot password?"".
 - **How to be sure:** Item 16 gets you in without ever having chosen a password.
 - [ ] Checked
 
@@ -615,6 +615,15 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **You should see:** Pressing Back on the card step opens "Your Black Friday price is saved until Monday".
 - [x] Checked · Hamza · 29 Nov 2026 · on a real iPhone, https://ray2.drive-247.com
 - **They said:** "Back on the card step opening the popup … this is done"
+
+#### 67. The cross, the logo loader and the Sign in screen (Ghulam's video, 22 Dec)
+
+- **Where:** a real iPhone and a computer, https://ray2.drive-247.com
+- **Why by hand:** three looks changed on 22 Dec after Ghulam's review of the iPhone recording
+- **Do:** Open the signup, then "Sign in", then "Forgot password?". Sign up with a new `+N` address to the end.
+- **You should see:** The cross in the top right corner of every one of those screens. On Sign in: "Welcome back", one short line, "Forgot password?" on the password's line, and "New here? Create an account" alone under the button. After the last question: the Drive247 mark with a ring turning round it on the light purple background, which goes straight into "Checking your details".
+- **How to be sure:** Tap a field on the iPhone: the keyboard and Safari's bars behave as before, and the page behind never shows.
+- [ ] Checked
 
 ### H. Phones and emails as received
 

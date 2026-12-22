@@ -833,7 +833,7 @@ export function OnboardingScreen() {
                   a sideways scrollbar. */}
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-y-0 -inset-x-6 -z-10 max-sm:hidden bg-linear-to-t from-white/90 from-50% to-transparent sm:-inset-x-10 lg:-inset-x-12 dark:from-[#0e0e14]/90"
+                className={cn("pointer-events-none absolute inset-y-0 -inset-x-6 -z-10 max-sm:hidden bg-linear-to-t from-white/90 from-50% to-transparent sm:-inset-x-10 lg:-inset-x-12 dark:from-[#0e0e14]/90", startingTrial && "opacity-0")}
               />
               {/* Centred: the progress in the middle, the arrows still in the corner. */}
               <div aria-hidden className="max-sm:hidden" />
