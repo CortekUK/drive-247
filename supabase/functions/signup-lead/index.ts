@@ -9,6 +9,7 @@
 //   { action: "save", token, step, details? }  → upsert the lead row; `details`
 //        (name, email, phone, fleet size, how they heard, city and state, plan)
 //        are written when present. `last_step` only ever moves forward.
+//        `posthog` { distinctId, sessionId } is kept too (Leads, 21 Dec 2026).
 //   { action: "read", token }                  → the details back, so a visitor
 //        whose in-app browser (Instagram, Facebook) reloaded the page picks up
 //        where they left off. Only the token's holder can read it.
@@ -120,6 +121,8 @@ interface LeadBody {
   companyWebsite?: string;
   promoCode?: string;
   utm?: Record<string, unknown>;
+  /** PostHog ids of this browser (Leads, 21 Dec 2026): admin opens the person's recording. */
+  posthog?: { distinctId?: unknown; sessionId?: unknown };
   details?: {
     fullName?: string;
     email?: string;
@@ -234,12 +237,23 @@ Deno.serve(async (req) => {
 
   const { data: existing, error: readError } = await supabase
     .from("signup_leads")
-    .select("id, last_step_order")
+    .select("id, last_step_order, posthog_session_ids")
     .eq("token_hash", tokenHash)
     .maybeSingle();
   if (readError) {
     console.error(`${LOG} lookup failed:`, readError.message);
     return signupError("LEAD_UNAVAILABLE", "Could not save the answers.", 500);
+  }
+
+  // PostHog ids (Leads, Ghulam 21 Dec 2026): the distinct id and every session
+  // (replay) id this lead was saved from, so admin opens that person's own
+  // recording. Opaque ids only, nothing typed.
+  const phId = clean(body.posthog?.distinctId, 200);
+  if (/^[\w.:@$-]{1,200}$/.test(phId)) patch.posthog_distinct_id = phId;
+  const phSession = clean(body.posthog?.sessionId, 100);
+  if (/^[\w-]{8,100}$/.test(phSession)) {
+    const seen: string[] = Array.isArray(existing?.posthog_session_ids) ? existing.posthog_session_ids : [];
+    if (!seen.includes(phSession)) patch.posthog_session_ids = [...seen, phSession].slice(-20);
   }
 
   const order = STEP_ORDER[step];

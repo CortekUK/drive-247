@@ -72,6 +72,8 @@ export interface Drive247Email {
    * existing email keeps the logo floating above the card on the grey page.
    */
   framed?: boolean;
+  /** Plain layout only: paragraphs after the button, such as "Thanks, Bryan". */
+  outro?: string[];
 }
 
 /** Drive247-branded email HTML. */
@@ -209,6 +211,125 @@ export function renderDrive247Email(e: Drive247Email): string {
           <td align="center" class="d-muted" style="padding:20px 0 0;font-family:${FONT};font-size:12px;line-height:1.7;color:#9a9aac;">
             Questions? Write to us at <a href="mailto:${SUPPORT_EMAIL}" class="d-muted" style="color:#9a9aac;">${SUPPORT_EMAIL}</a><br>
             Drive247 · <a href="https://www.drive-247.com" class="d-muted" style="color:#9a9aac;text-decoration:none;">drive-247.com</a>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>`;
+}
+
+/**
+ * The same email as a plain letter (Ghulam, 22 Dec 2026, the lead emails): no
+ * grey page and no card, just the logo, a short indigo line and the text line
+ * by line down the left like a normal email, with the button and a small
+ * footer. Takes the same fields as renderDrive247Email; `framed` is ignored.
+ */
+export function renderDrive247PlainEmail(e: Drive247Email): string {
+  const p = (html: string, extra = "") =>
+    `<p class="d-body" style="margin:0 0 14px;font-family:${FONT};font-size:15px;line-height:1.6;color:#2b2b38;${extra}">${html}</p>`;
+
+  const cta = e.cta
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px;">
+        <tr><td bgcolor="${ACCENT}" style="background-color:${ACCENT};border-radius:8px;">
+          <a href="${e.cta.href}" style="display:inline-block;padding:12px 22px;font-family:${FONT};font-size:15px;font-weight:600;line-height:1;color:#ffffff;text-decoration:none;border-radius:8px;">${e.cta.label}</a>
+        </td>${
+          e.secondaryCta
+            ? `<td style="width:14px;font-size:0;">&nbsp;</td>
+        <td style="font-family:${FONT};font-size:15px;"><a href="${e.secondaryCta.href}" class="d-link" style="color:${ACCENT};font-weight:600;text-decoration:none;">${e.secondaryCta.label} &rarr;</a></td>`
+            : ""
+        }</tr>
+      </table>`
+    : "";
+
+  const details = e.details
+    ? `${e.details.heading ? p(`<strong class="d-ink" style="color:#0b0b1a;">${e.details.heading}</strong>`, "margin-top:6px;") : ""}
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;">
+        ${e.details.rows
+          .map(
+            (r) => `<tr>
+          <td class="d-muted" style="padding:3px 18px 3px 0;font-family:${FONT};font-size:14px;line-height:1.5;color:#7a7a8c;vertical-align:top;white-space:nowrap;">${r.label}</td>
+          <td class="d-ink" style="padding:3px 0;font-family:${FONT};font-size:14px;line-height:1.5;color:#0b0b1a;">${r.value}</td>
+        </tr>`,
+          )
+          .join("")}
+      </table>`
+    : "";
+
+  const steps = e.steps
+    ? `${p(`<strong class="d-ink" style="color:#0b0b1a;">${e.steps.heading}</strong>`)}
+      <ol style="margin:0 0 18px;padding-left:20px;font-family:${FONT};font-size:15px;line-height:1.6;color:#2b2b38;" class="d-body">
+        ${e.steps.items.map((i) => `<li style="margin:0 0 6px;">${i}</li>`).join("")}
+      </ol>`
+    : "";
+
+  const callout = e.callout
+    ? p(`<strong class="d-ink" style="color:#0b0b1a;">${e.callout.title}</strong><br>${e.callout.text}${
+        e.callout.link ? `<br><a href="${e.callout.link.href}" class="d-link" style="color:${ACCENT};font-weight:600;text-decoration:none;">${e.callout.link.label} &rarr;</a>` : ""
+      }`)
+    : "";
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>${e.title ?? "Drive247"}</title>
+<style>
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  .d-logo { display:none; max-height:0; overflow:hidden; mso-hide:all; }
+  @media (prefers-color-scheme: dark) {
+    .d-page { background:#0e0e16 !important; }
+    .d-ink { color:#ededf3 !important; }
+    .d-body { color:#c9c9d6 !important; }
+    .d-muted { color:#8a8aa0 !important; }
+    .d-link { color:#a5b4fc !important; }
+    .d-rule { border-color:#262633 !important; }
+    .l-logo { display:none !important; max-height:0 !important; }
+    .d-logo { display:block !important; max-height:none !important; overflow:visible !important; }
+  }
+  [data-ogsc] .d-ink { color:#ededf3 !important; }
+  [data-ogsc] .d-body { color:#c9c9d6 !important; }
+  [data-ogsc] .d-muted { color:#8a8aa0 !important; }
+  [data-ogsc] .d-link { color:#a5b4fc !important; }
+  [data-ogsc] .l-logo { display:none !important; }
+  [data-ogsc] .d-logo { display:block !important; max-height:none !important; }
+</style>
+</head>
+<body class="d-page" style="margin:0;padding:0;background:#ffffff;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${e.preheader}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="d-page" style="background:#ffffff;">
+  <tr>
+    <td align="left" style="padding:28px 24px 32px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:640px;">
+        <tr>
+          <td align="left" style="padding:0 0 10px;">
+            <img class="l-logo" src="${LOGO_LIGHT}" width="112" height="25" alt="Drive247" style="display:block;border:0;width:112px;height:auto;${LOGO_ALT_STYLE}">
+            <img class="d-logo" src="${LOGO_DARK}" width="112" height="25" alt="Drive247" style="border:0;width:112px;height:auto;${LOGO_ALT_STYLE}">
+          </td>
+        </tr>
+        <tr><td style="padding:0 0 24px;"><div style="width:40px;height:3px;line-height:3px;font-size:0;background:${ACCENT};border-radius:2px;">&nbsp;</div></td></tr>
+        <tr>
+          <td style="font-family:${FONT};">
+            ${e.eyebrow ? `<p class="d-link" style="margin:0 0 6px;font-family:${FONT};font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${ACCENT};">${e.eyebrow}</p>` : ""}
+            ${e.title ? `<h1 class="d-ink" style="margin:0 0 16px;font-family:${FONT};font-size:20px;line-height:1.35;font-weight:600;color:#0b0b1a;">${e.title}</h1>` : ""}
+            ${(e.intro ?? []).map((x) => p(x)).join("")}
+            ${e.bodyHtml ?? ""}
+            ${cta}
+            ${(e.outro ?? []).map((x) => p(x)).join("")}
+            ${details}
+            ${steps}
+            ${callout}
+            ${e.note ? p(e.note, "font-size:14px;color:#7a7a8c;") : ""}
+          </td>
+        </tr>
+        <tr>
+          <td class="d-muted" style="padding:14px 0 0;border-top:1px solid #ececf3;font-family:${FONT};font-size:12px;line-height:1.7;color:#9a9aac;" >
+            Drive247 · <a href="https://www.drive-247.com" class="d-muted" style="color:#9a9aac;text-decoration:none;">drive-247.com</a> · <a href="mailto:${SUPPORT_EMAIL}" class="d-muted" style="color:#9a9aac;text-decoration:none;">${SUPPORT_EMAIL}</a>
           </td>
         </tr>
       </table>

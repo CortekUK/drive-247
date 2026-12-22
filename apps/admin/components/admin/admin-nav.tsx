@@ -168,6 +168,7 @@ function useBuildNav(): AdminNav {
       // inbound queues. Each user can still rearrange it (Customise sidebar).
       { name: 'Dashboard', href: '/admin/dashboard', icon: LayoutGrid },
       { name: 'Rental Companies', href: '/admin/rentals', icon: Building2 },
+      // Brian's leads are tabs of Rental Companies (Ghulam, 22 Dec 2026).
       // Bryan's booking calendar for the free onboarding call: his hours and
       // who has booked (23 Nov 2026). Replaces the GoHighLevel calendar.
       ...(isSuper ? [{ name: 'Call Calendar', href: '/admin/call-calendar', icon: CalendarDays }] : []),
