@@ -71,8 +71,10 @@ const ONBOARDING_MARKERS = [
 /**
  * The first-run confetti. Feature dialogs only: the tour autostarts once it
  * has fallen, and a feature dialog opened under it was shut again by the tour.
+ * The same for a new owner's email and password window while it is still to come
+ * (verify-account-dialog-v2.tsx).
  */
-const FEATURE_ONLY_MARKERS = ['data-first-run-confetti'] as const;
+const FEATURE_ONLY_MARKERS = ['data-first-run-confetti', 'data-account-setup-due'] as const;
 
 /** Every onboarding surface. Feature dialogs wait for all of them. */
 export const ANNOUNCEMENT_BLOCKING_MARKERS = [...ONBOARDING_MARKERS, ...FEATURE_ONLY_MARKERS]
