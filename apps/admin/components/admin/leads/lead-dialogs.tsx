@@ -42,7 +42,7 @@ export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const AREA = CONTROL.replace('h-11', 'min-h-[7rem] py-3 leading-relaxed') + ' resize-y';
 
 /** One call to lead-contact. A 4xx/5xx still carries our { error } body. */
-export async function leadAction<T = Record<string, unknown>>(body: Record<string, unknown>): Promise<{ ok: boolean; data: T & { error?: string } }> {
+export async function leadAction<T = Record<string, unknown>>(body: Record<string, unknown> | FormData): Promise<{ ok: boolean; data: T & { error?: string } }> {
   const { data, error } = await supabase.functions.invoke('lead-contact', { body });
   if (error) {
     let msg = 'Something went wrong';
@@ -172,7 +172,8 @@ export function useLeadEvents(leadId: string | null, reloadKey = 0): LeadEvent[]
         setEvents([]);
         return;
       }
-      setEvents(Array.isArray(data) ? (data as LeadEvent[]) : []);
+      // The AI summary is kept as a hidden event; it has its own tab.
+      setEvents(Array.isArray(data) ? (data as LeadEvent[]).filter((e) => e.kind !== 'ai_summary') : []);
     });
     return () => {
       live = false;
