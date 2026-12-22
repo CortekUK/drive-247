@@ -28,6 +28,7 @@ import { ArrowLeft, Loader2, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { callAccountFn, type AccountAnswer } from "@/lib/account-functions";
 import { useAuth } from "@/stores/auth-store";
+import { toast } from "@/hooks/use-toast";
 import { useFirstRunWizard } from "@/hooks/use-first-run-wizard";
 import { useFirstRentalTourEligible } from "@/hooks/use-first-rental-tour";
 import { readTourProgress } from "@/lib/first-rental-tour";
@@ -263,6 +264,8 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       if (signInError) await refresh();
       setDismissed(true);
+      // The window just closed with no word that it had worked (Ghulam, 21 Dec).
+      toast({ title: "Password saved", description: "You can now sign in with it from any device." });
       return null;
     },
     [email, refresh],
