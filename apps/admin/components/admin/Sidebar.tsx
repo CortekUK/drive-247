@@ -531,7 +531,9 @@ function SectionRail({
   /* A record below its list goes back to the list ("All rental companies"),
      as Northwind's "All customers" does. A top-level page like Promo Codes has
      no list above it, so "back" there means the navigation again. */
-  const isRecord = !!pathname && pathname !== registration.href;
+  // A lead's page (/admin/leads/<id>) wears the Rental Companies rail exactly
+  // as the list does: Main menu, no subtitle (Ghulam, 22 Dec 2026).
+  const isRecord = !!pathname && pathname !== registration.href && !pathname.startsWith('/admin/leads/');
   const backLabel = isRecord && owner ? `All ${owner.name.toLowerCase()}` : 'Main menu';
 
   const backInner = (
