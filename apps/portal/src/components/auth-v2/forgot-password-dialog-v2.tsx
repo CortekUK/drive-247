@@ -6,6 +6,9 @@ import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { callAccountFn } from "@/lib/account-functions";
 import { isEmailPending } from "@/lib/signup-verify";
+import { isWrongPortal } from "@/lib/wrong-portal";
+import { fetchAppUserResult, useAuthStore } from "@/stores/auth-store";
+import { useTenant } from "@/contexts/TenantContext";
 import { Button } from "@/components/ui-v2/button";
 import { Input } from "@/components/ui-v2/input";
 import { CodeInput } from "@/components/ui-v2/code-input";
@@ -23,19 +26,21 @@ import { toast } from "@/hooks/use-toast";
 /**
  * Forgot password on the v2 login — a six-digit code, not a link.
  *
- * Two screens in one dialog:
+ * Three screens in one dialog:
  *   1. the address → `resetPasswordForEmail` with `?otp=1` on the redirect,
  *      which tells `custom-auth-email` to send a code instead of a button;
- *   2. the code + the new password → `verifyOtp({ type: "recovery" })`, which
- *      is Supabase checking the code itself, then `updateUser({ password })`.
+ *   2. the code → `verifyOtp({ type: "recovery" })`, which is Supabase checking
+ *      the code itself. A login from another company stops here with the login
+ *      page's own message, its password untouched (Hamza, 22 Dec);
+ *   3. the new password → `updateUser({ password })`.
  *
- * Checking the code signs the person in, so the login page's own redirect takes
- * them into the portal once the password is set. The new password is typed
- * BEFORE the code is checked, so that redirect can never land someone inside
- * with the reset half done.
+ * Checking the code signs the person in. The login page holds its redirect
+ * while this window is open, so the password can be chosen (and any error read)
+ * before the dashboard takes over.
  *
- * Step one always reports success: saying whether an address exists would let
- * anyone list a tenant's staff.
+ * Step one always reports success: saying whether an address exists, or whose it
+ * is, would let anyone list a tenant's staff. That is why the company is checked
+ * after the code and not before.
  *
  * v1's login is untouched and still sends the link to /reset-password.
  */
@@ -49,7 +54,9 @@ export function ForgotPasswordDialogV2({
   initialEmail: string;
 }) {
   const [email, setEmail] = useState("");
+  const { tenant } = useTenant();
   const [codeSent, setCodeSent] = useState(false);
+  const [codeOk, setCodeOk] = useState(false);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -60,6 +67,7 @@ export function ForgotPasswordDialogV2({
     if (!open) return;
     setEmail(initialEmail);
     setCodeSent(false);
+    setCodeOk(false);
     setCode("");
     setPassword("");
     setConfirm("");
@@ -90,8 +98,61 @@ export function ForgotPasswordDialogV2({
     }
   };
 
+  const checkCode = async (value = code) => {
+    if (busy) return;
+    if (value.trim().length < 6) {
+      setError("Enter the six-digit code from your email.");
+      return;
+    }
+    setError("");
+    setBusy(true);
+    try {
+      const { data: verified, error: codeError } = await supabase.auth.verifyOtp({
+        type: "recovery",
+        email: email.trim(),
+        token: value.trim(),
+      });
+      if (codeError || !verified.user) {
+        setCode("");
+        setError("That code didn't work. Check it, or send a new one.");
+        return;
+      }
+
+      // The same checks as the emailed sign-in code (sign-in-code-dialog).
+      const profile = await fetchAppUserResult(verified.user);
+      if (profile.status !== "ok" || (!profile.appUser.is_super_admin && !profile.appUser.is_active)) {
+        await supabase.auth.signOut({ scope: "local" });
+        setCode("");
+        setError(
+          profile.status === "unavailable"
+            ? "We could not load your account just now. Please send a new code and try again."
+            : profile.status === "absent"
+              ? "There is no portal account for this email. Ask your administrator to invite you."
+              : "Your account has been deactivated. Please contact your system administrator.",
+        );
+        return;
+      }
+      if (isWrongPortal(profile.appUser, tenant?.id)) {
+        // The login page signs them out and shows its message.
+        useAuthStore.setState({ user: verified.user, appUser: profile.appUser, loading: false, initialized: true });
+        onOpenChange(false);
+        return;
+      }
+
+      // For a new owner whose email is still to confirm, this code confirms it
+      // too, so the dashboard does not ask for another one (Hamza, 22 Dec).
+      if (isEmailPending(verified.user)) {
+        await callAccountFn("signup-verify-email", { action: "verify", code: value.trim() });
+      }
+      setCodeOk(true);
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const problem = (): string | null => {
-    if (code.trim().length < 6) return "Enter the six-digit code from your email.";
     if (password !== confirm) return "Passwords do not match.";
     if (password.length < 12) return "Password must be at least 12 characters long.";
     if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
@@ -109,37 +170,11 @@ export function ForgotPasswordDialogV2({
     setError("");
     setBusy(true);
     try {
-      const { data: verified, error: codeError } = await supabase.auth.verifyOtp({
-        type: "recovery",
-        email: email.trim(),
-        token: code.trim(),
-      });
-      if (codeError) throw new Error("That code didn't work. Check it, or send a new one.");
-
-      // For a new owner whose email is still to confirm, this code confirms it
-      // too, so the dashboard does not ask for another one (Hamza, 22 Dec).
-      if (isEmailPending(verified.user)) {
-        await callAccountFn("signup-verify-email", { action: "verify", code: code.trim() });
-      }
-
       const { error: updateError } = await supabase.auth.updateUser({ password });
-      // The code has already signed them in, so the login page is on its way to
-      // the dashboard and this window with it: an error shown in here vanished
-      // before it could be read (Hamza, 22 Dec). Typing the password they already
-      // have is no failure, it still works; anything else is said in a toast,
-      // which stays on screen over the dashboard.
+      // Typing the password they already have is no failure: it still works.
       const samePassword =
         updateError?.code === "same_password" || /different from the old/i.test(updateError?.message ?? "");
-      if (updateError && !samePassword) {
-        await supabase.auth.refreshSession().catch(() => {});
-        toast({
-          title: "Your password was not changed",
-          description: "You're signed in, but the new password could not be saved. You can change it in your profile.",
-          variant: "destructive",
-        });
-        onOpenChange(false);
-        return;
-      }
+      if (updateError && !samePassword) throw updateError;
 
       // feat-001: a password now exists. Tell the server (it also ends a 3-step
       // signup's "password still owed" flag) and bring that into the session,
@@ -166,9 +201,11 @@ export function ForgotPasswordDialogV2({
         <DialogHeader>
           <DialogTitle>Reset your password</DialogTitle>
           <DialogDescription>
-            {codeSent
-              ? `Enter the code I sent to ${email.trim()} and choose a new password.`
-              : "I'll email you a six-digit code to confirm it's you."}
+            {codeOk
+              ? "Choose a new password for your account."
+              : codeSent
+                ? `Enter the code I sent to ${email.trim()}.`
+                : "I'll email you a six-digit code to confirm it's you."}
           </DialogDescription>
         </DialogHeader>
 
@@ -187,12 +224,28 @@ export function ForgotPasswordDialogV2({
                 autoFocus
               />
             </div>
+          ) : !codeOk ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="reset-code">Six-digit code</Label>
+              <CodeInput
+                id="reset-code"
+                value={code}
+                onChange={setCode}
+                onComplete={(v) => void checkCode(v)}
+                disabled={busy}
+                autoFocus
+              />
+              <button
+                type="button"
+                className="text-[12px] font-medium text-foreground underline-offset-2 hover:underline"
+                onClick={sendCode}
+                disabled={busy}
+              >
+                Send a new code
+              </button>
+            </div>
           ) : (
             <>
-              <div className="space-y-1.5">
-                <Label htmlFor="reset-code">Six-digit code</Label>
-                <CodeInput id="reset-code" value={code} onChange={setCode} disabled={busy} autoFocus />
-              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="reset-password">New password</Label>
                 <PasswordInput
@@ -201,6 +254,7 @@ export function ForgotPasswordDialogV2({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="At least 12 characters"
+                  autoFocus
                 />
               </div>
               <div className="space-y-1.5">
@@ -215,26 +269,20 @@ export function ForgotPasswordDialogV2({
               </div>
               <p className="text-[12px] text-muted-foreground">
                 At least 12 characters, with an uppercase letter, a lowercase letter and a
-                number.{" "}
-                <button
-                  type="button"
-                  className="font-medium text-foreground underline-offset-2 hover:underline"
-                  onClick={sendCode}
-                  disabled={busy}
-                >
-                  Send a new code
-                </button>
+                number.
               </p>
             </>
           )}
 
           {error && <p className="text-[13px] text-destructive">{error}</p>}
 
-          <Button onClick={codeSent ? resetPassword : sendCode} disabled={busy} className="w-full">
+          <Button onClick={() => void (codeOk ? resetPassword() : codeSent ? checkCode() : sendCode())} disabled={busy} className="w-full">
             {busy ? (
               <Loader2 className="h-4 w-4 animate-spin" />
-            ) : codeSent ? (
+            ) : codeOk ? (
               "Reset password"
+            ) : codeSent ? (
+              "Continue"
             ) : (
               "Send code"
             )}
