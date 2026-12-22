@@ -313,6 +313,8 @@ export function ProvisioningScreen() {
           // The content covers the whole viewport, so there is no "outside" to
           // click — but a stray pointer/focus event must never dismiss it.
           onInteractOutside={(e) => e.preventDefault()}
+          // Hides the landing page underneath (globals.css).
+          data-signup-build=""
           /*
             `items-start` + `my-auto` on the child, not `items-center`:
             `align-items: center` on a scroll container pushes overflow past the
