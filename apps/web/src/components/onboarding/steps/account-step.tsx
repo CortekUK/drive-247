@@ -1142,7 +1142,7 @@ export function AccountStep({
                 onClick={openReset}
                 className={cn(
                   SIGNUP_QUIET,
-                  "relative text-[13px] leading-none font-medium whitespace-nowrap max-sm:after:absolute max-sm:after:-inset-x-2 max-sm:after:-top-4 max-sm:after:-bottom-1 max-sm:after:content-['']",
+                  "relative text-[13px] leading-normal font-medium whitespace-nowrap max-sm:after:absolute max-sm:after:-inset-x-2 max-sm:after:-top-3 max-sm:after:-bottom-1 max-sm:after:content-['']",
                 )}
               >
                 Forgot password?
