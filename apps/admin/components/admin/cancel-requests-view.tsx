@@ -10,10 +10,6 @@
  * reaches a company that has left. "At the end of the paid period" is there for
  * a company that paid for the month and keeps it.
  *
- * A request that came by text, call or email has no row of its own, so
- * "Cancel a company" picks any company whose subscription is still running and
- * records the request as it cancels.
- *
  * Decline answers a request without touching the subscription
  * (approve-cancellation-request, decision "reject").
  */
@@ -27,11 +23,10 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FilterChip, FilterSearch } from '@/components/admin/filter-primitives';
-import { HEADER_ACTIONS, PAGE_DESCRIPTION, PAGE_HEADER, PAGE_HEADER_TEXT, PAGE_TITLE } from '@/components/admin/header-buttons';
+import { PAGE_DESCRIPTION, PAGE_HEADER, PAGE_HEADER_TEXT, PAGE_TITLE } from '@/components/admin/header-buttons';
 import { NoMatchState } from '@/components/admin/empty-state';
 import { confirmDialog } from '@/components/ui/confirm';
 import { toast } from '@/components/ui/sonner';
@@ -115,15 +110,13 @@ export function CancelRequestsView() {
   const [requests, setRequests] = useState<RequestRow[] | null>(null);
   const [subs, setSubs] = useState<Map<string, Sub>>(new Map());
   const [due, setDue] = useState<Map<string, number>>(new Map());
-  const [companies, setCompanies] = useState<{ id: string; company_name: string }[]>([]);
   const [tab, setTab] = useState<Tab>('waiting');
   const [search, setSearch] = useState('');
   const [target, setTarget] = useState<Target | null>(null);
-  const [picking, setPicking] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [{ data: reqs, error }, { data: liveSubs }, { data: openBills }, { data: tenants }] = await Promise.all([
+    const [{ data: reqs, error }, { data: liveSubs }, { data: openBills }] = await Promise.all([
       (supabase as any)
         .from('go_live_requests')
         .select('id, tenant_id, status, note, admin_note, created_at, reviewed_at, tenants:tenant_id (company_name), requester:requested_by (name, email)')
@@ -137,7 +130,6 @@ export function CancelRequestsView() {
         .from('tenant_subscription_invoices')
         .select('tenant_id, amount_due, amount_paid')
         .eq('status', 'open'),
-      (supabase as any).from('tenants').select('id, company_name').order('company_name'),
     ]);
     if (error) {
       toast.error(`Could not load the requests: ${error.message}`);
@@ -157,8 +149,6 @@ export function CancelRequestsView() {
     }
     setSubs(byTenant);
     setDue(owed);
-    setCompanies(((tenants ?? []) as { id: string; company_name: string }[])
-      .filter((t) => LIVE.includes(byTenant.get(t.id)?.status ?? '')));
     setRequests(((reqs ?? []) as any[]).map((r) => ({
       id: r.id,
       tenant_id: r.tenant_id,
@@ -212,11 +202,6 @@ export function CancelRequestsView() {
           <p className={cn('text-sm text-muted-foreground', PAGE_DESCRIPTION)}>
             {requests ? `${count('waiting')} waiting` : 'Loading…'} · cancelling here stops billing in Stripe and in Drive247
           </p>
-        </div>
-        <div className={HEADER_ACTIONS}>
-          <Button variant="outline" className="h-8 rounded-full" onClick={() => setPicking(true)}>
-            Cancel a company
-          </Button>
         </div>
       </div>
 
@@ -332,12 +317,6 @@ export function CancelRequestsView() {
         )}
       </Card>
 
-      <PickCompanyDialog
-        open={picking}
-        companies={companies}
-        onClose={() => setPicking(false)}
-        onPick={(c) => { setPicking(false); setTarget({ tenantId: c.id, companyName: c.company_name }); }}
-      />
       <CancelDialog
         target={target}
         sub={target ? subs.get(target.tenantId) ?? null : null}
@@ -346,43 +325,6 @@ export function CancelRequestsView() {
         onDone={() => { setTarget(null); void load(); }}
       />
     </div>
-  );
-}
-
-/** For a request that came by text, call or email: any company still billed. */
-function PickCompanyDialog({ open, companies, onClose, onPick }: {
-  open: boolean;
-  companies: { id: string; company_name: string }[];
-  onClose: () => void;
-  onPick: (c: { id: string; company_name: string }) => void;
-}) {
-  const [q, setQ] = useState('');
-  useEffect(() => { if (open) setQ(''); }, [open]);
-  const list = companies.filter((c) => c.company_name.toLowerCase().includes(q.toLowerCase())).slice(0, 50);
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Cancel a company</DialogTitle>
-          <DialogDescription>For a cancellation asked by text, call or email. Only companies that are still being billed are listed.</DialogDescription>
-        </DialogHeader>
-        <Input autoFocus placeholder="Search companies..." value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="max-h-72 overflow-y-auto rounded-md border">
-          {list.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">No company matches.</p>
-          ) : list.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className="block w-full border-b px-3 py-2 text-left text-sm last:border-b-0 hover:bg-muted"
-              onClick={() => onPick(c)}
-            >
-              {c.company_name}
-            </button>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
 
