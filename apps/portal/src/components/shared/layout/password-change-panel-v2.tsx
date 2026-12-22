@@ -36,10 +36,10 @@ export const PASSWORD_RULES: ReadonlyArray<{ label: string; test: (password: str
 
 type PasswordRule = { label: string; test: (password: string) => boolean };
 
-function strengthOf(password: string, rules: ReadonlyArray<PasswordRule> = PASSWORD_RULES): { score: 0 | 1 | 2 | 3 | 4; label: string } {
+function strengthOf(password: string): { score: 0 | 1 | 2 | 3 | 4; label: string } {
   if (!password) return { score: 0, label: "" };
-  const met = rules.filter((rule) => rule.test(password)).length;
-  if (met < rules.length) return { score: met <= 1 ? 1 : 2, label: met <= 1 ? "Weak" : "Fair" };
+  const met = PASSWORD_RULES.filter((rule) => rule.test(password)).length;
+  if (met < PASSWORD_RULES.length) return { score: met <= 1 ? 1 : 2, label: met <= 1 ? "Weak" : "Fair" };
   const extra = password.length >= 16 || /[^A-Za-z0-9]/.test(password);
   return extra ? { score: 4, label: "Strong" } : { score: 3, label: "Good" };
 }
@@ -154,7 +154,6 @@ export function PasswordChangePanelV2({
   onSendCode,
   onSave,
   onCancel,
-  rules = PASSWORD_RULES,
   passwordOnly = false,
 }: {
   /** Where the code goes. */
@@ -164,8 +163,6 @@ export function PasswordChangePanelV2({
   onSendCode: (password: string) => Promise<string | null>;
   onSave: (password: string, code: string) => Promise<string | null>;
   onCancel: () => void;
-  /** The rule list to tick off. Defaults to the portal's own. */
-  rules?: ReadonlyArray<PasswordRule>;
   /**
    * feat-001: the first password after signup. The email is already proved
    * (its code came first), so there is no code step: "Save password" calls
@@ -187,8 +184,8 @@ export function PasswordChangePanelV2({
     return () => clearTimeout(timer);
   }, [cooldown]);
 
-  const strength = strengthOf(password, rules);
-  const rulesMet = rules.every((rule) => rule.test(password));
+  const strength = strengthOf(password);
+  const rulesMet = PASSWORD_RULES.every((rule) => rule.test(password));
   const matches = confirm.length > 0 && confirm === password;
   const mismatch = confirm.length > 0 && confirm !== password && !password.startsWith(confirm);
 
@@ -228,7 +225,7 @@ export function PasswordChangePanelV2({
   );
 
   // The first password (Ghulam, 21 Dec 2026: "password, then confirm password,
-  // then the rules below", the rules on one line): a plain form, one field under
+  // then the rules below"): a plain form, one field under
   // the other, with no box inside the window, no strength bar and no side column.
   if (passwordOnly) {
     return (
@@ -246,7 +243,7 @@ export function PasswordChangePanelV2({
             {mismatch ? "The two passwords are different." : ""}
           </p>
         </div>
-        <RuleList rules={rules} password={password} className="flex flex-wrap gap-x-4 gap-y-1.5 max-sm:gap-x-3" />
+        <RuleList rules={PASSWORD_RULES} password={password} className="grid grid-cols-2 gap-x-4 gap-y-1.5" />
         {error && (
           <p role="alert" className="text-[13px] text-destructive">
             {error}
@@ -315,7 +312,7 @@ export function PasswordChangePanelV2({
             </div>
           </div>
 
-          <RuleList rules={rules} password={password} className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2" />
+          <RuleList rules={PASSWORD_RULES} password={password} className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2" />
 
           {required && <p className="text-[12px] font-medium text-destructive">A password change is required before continuing.</p>}
           {error && (

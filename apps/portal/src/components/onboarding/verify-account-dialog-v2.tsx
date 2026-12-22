@@ -8,7 +8,7 @@
  *   1. "Check your email": the 6-digit code signup-begin emailed. Wrong code →
  *      tries left; "Send a new code" (60 s apart); "Wrong email?" corrects the
  *      address and sends the code there.
- *   2. "Choose a password": the signup rule (8+, a letter, a number), drawn by
+ *   2. "Choose a password": the portal's own rule (12+, upper, lower, number), drawn by
  *      the portal's own PasswordChangePanelV2 in its password-only mode.
  *
  * When it shows (spec 04): on every visit while a flag is set, after the
@@ -46,7 +46,6 @@ import {
   isEmailPending,
   isSignupVerifyOverdue,
   needsSignupVerify,
-  SIGNUP_PASSWORD_RULES,
   timeLeftText,
 } from "@/lib/signup-verify";
 
@@ -322,7 +321,6 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
               email={email}
               passwordOnly
               required={overdue}
-              rules={SIGNUP_PASSWORD_RULES}
               onSendCode={async () => null}
               onSave={(password) => savePassword(password)}
               onCancel={() => !overdue && setDismissed(true)}

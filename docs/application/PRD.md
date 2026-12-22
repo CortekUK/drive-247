@@ -105,7 +105,7 @@ The same work also makes sure everything a person does with their account afterw
 ### The rules
 
 - Signup has three steps: about you, business, card. The about you, business and card screens look the same as before.
-- A password has at least 8 characters, with at least one letter and one number.
+- A password has at least 12 characters, with an uppercase letter, a lowercase letter and a number.
 - An email code has 6 digits, lasts 30 minutes, and allows 5 tries. A new one can be sent; it replaces the old one.
 - Confirming the email and choosing a password are required for everyone who signs up with an email. The reminder shows on every visit. Three days after signup, the portal is blocked until it is done.
 - Someone who signed up with Google never needs a code or a password, unless they choose to add one.

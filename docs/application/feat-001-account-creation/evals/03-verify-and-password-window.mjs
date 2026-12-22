@@ -21,13 +21,13 @@ const setPassword = (password, token) => fn("signup-set-password", { password },
 statement("03.1", "The window's functions refuse someone who is not signed in", async () => {
   const a = await fn("signup-verify-email", { action: "verify", code: "123456" });
   ok(a.status === 401 || a.status === 403, `signup-verify-email let a visitor in (${a.status})`);
-  const b = await fn("signup-set-password", { password: "Chosen12345" });
+  const b = await fn("signup-set-password", { password: "Chosen123456" });
   ok(b.status === 401 || b.status === 403, `signup-set-password let a visitor in (${b.status})`);
 });
 
 statement("03.2", "A password is only set after the code", async () => {
   const u = await newOperator("order");
-  equal((await setPassword("Chosen12345", u.token)).data?.code, "EMAIL_NOT_CONFIRMED", "code");
+  equal((await setPassword("Chosen123456", u.token)).data?.code, "EMAIL_NOT_CONFIRMED", "code");
 });
 
 statement("03.4", "The right code clears the email flag and records when", async () => {
@@ -87,18 +87,18 @@ statement("03.9", "The email cannot be changed this way once it is verified", as
 
 statement("03.10", "A password that breaks the rule is refused", async () => {
   const u = await newOperator("rule", { [PENDING_PASSWORD]: true });
-  for (const bad of ["short1", "allletters", "12345678"]) {
+  for (const bad of ["short1", "Eleven12345", "alllower12345", "ALLUPPER12345", "NoNumbersHere"]) {
     equal((await setPassword(bad, u.token)).data?.code, "PASSWORD_RULE", `"${bad}"`);
   }
 });
 
 statement("03.11", "Saving the password clears the flag and the stand-in stops working", async () => {
   const u = await newOperator("save", { [PENDING_PASSWORD]: true });
-  const res = await setPassword("Chosen12345", u.token);
+  const res = await setPassword("Chosen123456", u.token);
   ok(res.status < 300, `the password was refused: ${JSON.stringify(res.data)}`);
   equal((await findUserByEmail(u.email)).app_meta?.[PENDING_PASSWORD] ?? false, false, PENDING_PASSWORD);
   ok((await passwordSignIn(u.email, STAND_IN)).status >= 400, "the stand-in still signs in");
-  equal((await passwordSignIn(u.email, "Chosen12345")).status, 200, "the new password");
+  equal((await passwordSignIn(u.email, "Chosen123456")).status, 200, "the new password");
 });
 
 statement("03.13", "The window reuses PasswordChangePanelV2", async () => {

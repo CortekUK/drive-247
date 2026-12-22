@@ -27,7 +27,8 @@ spec 04.
   already belongs to another account, or is not a valid email. Otherwise the account's email is
   changed, a new code goes to the new address, and the old address gets nothing more.
 - 03.9 The email can only be corrected this way while `d247_signup_email_pending` is true.
-- 03.10 The password must be at least 8 characters with a letter and a number. A password that
+- 03.10 The password must be at least 12 characters with an uppercase letter, a lowercase letter and
+  a number, the same rule as the portal's profile and reset screens. A password that
   breaks the rule is refused with the rule shown.
 - 03.11 Saving the password clears `d247_signup_password_pending`. The stand-in password stops
   working at that moment.
@@ -42,8 +43,9 @@ spec 04.
   *(Found testing step 5.)*
 - 03.17 A taken address is recognised by looking it up before the change, not from Supabase's
   error, which for this kind of update is a bare "Error updating user". *(Found testing step 5.)*
-- 03.18 The password part uses the signup rule (8+ characters, a letter and a number), not the
-  portal's own 12-character rule for changing a password from the profile.
+- 03.18 ~~The password part uses the signup rule (8+ characters, a letter and a number), not the
+  portal's own 12-character rule for changing a password from the profile.~~ Replaced by 03.10 on
+  22 Dec 2026: one rule everywhere in the portal.
 
 ## Worked examples
 
