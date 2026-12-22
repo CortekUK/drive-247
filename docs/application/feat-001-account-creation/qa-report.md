@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 8 of 74 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 9 of 84 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 8 of 74 |
+| 1. Full check | `ray2` only, never localhost | 9 of 84 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -687,6 +687,97 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** Open the dashboard of No Questions Test or Welcome Mail Test (a test feature is published for these two only).
 - **You should see:** The "Expense Tracker" card on the dashboard; pressing it opens its window.
 - **How to be sure:** No other window opens over it.
+- [ ] Checked
+
+#### 75. Bryan's face on phones (Ghulam's video, 22 Dec)
+
+- **Where:** ray2, on a real iPhone
+- **Why by hand:** Ghulam's video, 22 Dec (0:00), a screen
+- **Do:** Sign up on a phone and wait for the build screen.
+- **You should see:** Bryan's photo beside the call offer.
+- **How to be sure:** The photo is whole, not cut or squashed.
+- [ ] Checked
+
+#### 76. No white strip at the bottom on an iPhone (Ghulam's video, 22 Dec)
+
+- **Where:** ray2, on a real iPhone
+- **Why by hand:** Ghulam's video, 22 Dec (0:35), a screen
+- **Do:** Sign up on an iPhone and watch the bottom of the purple build screen.
+- **You should see:** Purple down to the bottom edge, and no landing page showing under it.
+- **How to be sure:** The strip at the top, behind the clock, stays: it is Safari's own area.
+- [ ] Checked
+
+#### 77. The build screen's steps on phones (Ghulam's video, 22 Dec)
+
+- **Where:** ray2, on a real iPhone
+- **Why by hand:** Ghulam's video, 22 Dec (1:03), a screen
+- **Do:** Look at the step lines while the workspace is built.
+- **You should see:** The lines are centred, and there is no "Step 8 of 8".
+- **How to be sure:** A computer looks the same as before.
+- [ ] Checked
+
+#### 78. No cross on "You're live" on phones (Ghulam's video, 22 Dec)
+
+- **Where:** ray2, on a real iPhone
+- **Why by hand:** Ghulam's video, 22 Dec (1:37), a screen
+- **Do:** Finish a signup on a phone.
+- **You should see:** "You're live" with no cross in the corner.
+- **How to be sure:** On a computer the cross is still there.
+- [ ] Checked
+
+#### 79. The free trial strip is one line on phones (Ghulam's video, 22 Dec)
+
+- **Where:** ray2, on a real iPhone
+- **Why by hand:** Ghulam's video, 22 Dec (2:15), a screen
+- **Do:** Open the dashboard of a company on its trial, with no card, on a phone.
+- **You should see:** One line, such as "Trial ends Jan 5 · 20% off saved · Add card".
+- **How to be sure:** Add card opens the Add a card window.
+- [ ] Checked
+
+#### 80. The Connect Stripe box is one line on phones (Ghulam's video, 22 Dec)
+
+- **Where:** ray2, on a real iPhone
+- **Why by hand:** Ghulam's video, 22 Dec (4:12), a screen
+- **Do:** Open the dashboard of a company that has not connected Stripe, on a phone.
+- **You should see:** One line: "Connect Stripe to get paid directly".
+- **How to be sure:** Tapping it opens Stripe in Integrations.
+- [ ] Checked
+
+#### 81. One logo loader from signup to the dashboard (Ghulam's video, 22 Dec)
+
+- **Where:** ray2, on a real iPhone
+- **Why by hand:** Ghulam's video, 22 Dec (4:49), a flow through several screens
+- **Do:** Sign up and go on to the portal.
+- **You should see:** The same Drive247 logo loader on the same light purple each time something loads.
+- **How to be sure:** No white "Loading" screen and no small spinning circle in between.
+- [ ] Checked
+
+#### 82. The tour highlight sits evenly (Ghulam's video, 22 Dec)
+
+- **Where:** ray2, on a real iPhone
+- **Why by hand:** Ghulam's video, 22 Dec (5:39), a screen
+- **Do:** Start the quick tour on a phone and look at "Start with a vehicle" and "Then a customer".
+- **You should see:** The clear box stays inside the bottom bar, with the same space above and below.
+- **How to be sure:** On the other steps the space is equal on opposite sides.
+- [x] Checked · Hamza · 22 Dec 2026 · on a real iPhone, ray2
+- **They said:** "Looks right"
+
+#### 83. An email that already has an account (found while testing, 22 Dec)
+
+- **Where:** ray2
+- **Why by hand:** found while testing, a screen
+- **Do:** Start a signup with an email that already has an account and press Continue on step 1.
+- **You should see:** "This email is already associated with an account." under the email, with a Sign in link.
+- **How to be sure:** The business page never opens.
+- [ ] Checked
+
+#### 84. The card window and the email code window (found while testing, 22 Dec)
+
+- **Where:** ray2, on a phone
+- **Why by hand:** spec 04.9, two windows on one screen
+- **Do:** On an account whose email is not confirmed yet, press Add card and leave the window open for 15 seconds. Then close it.
+- **You should see:** No code window while the card window is open. It opens a few seconds after you close the card window.
+- **How to be sure:** You can type in the card form the whole time.
 - [ ] Checked
 
 ### H. Phones and emails as received
