@@ -23,7 +23,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { useOnboarding } from "./onboarding-provider";
+import { forgetOpenSignup, useOnboarding } from "./onboarding-provider";
 import { TenantIdentityFields } from "./tenant-identity-fields";
 import { BuildArt } from "./signup-art";
 import { BryanNudge, CallScreen, type BryanAnswer } from "./onboarding-call";
@@ -257,6 +257,7 @@ export function ProvisioningScreen() {
   const enterPortal = useCallback(() => {
     if (!portalHref) return;
     setAfter("entering");
+    forgetOpenSignup();
     window.location.assign(portalHref);
   }, [portalHref]);
   const finished = succeeded && result !== null;
