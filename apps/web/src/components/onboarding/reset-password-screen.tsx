@@ -28,6 +28,8 @@ import {
   SIGNUP_LEAD,
   SIGNUP_PRIMARY,
   SIGNUP_TITLE,
+  SignupLogoLoader,
+  SignupWash,
 } from "@/components/onboarding/signup-ui";
 const PASSWORD_MAX_LENGTH = 72;
 
@@ -148,7 +150,7 @@ export function ResetPasswordScreen() {
 
   let body: React.ReactNode;
   if (tokenHash === undefined) {
-    body = <Loader2 className="mx-auto size-6 animate-spin text-indigo-600" aria-label="Loading" />;
+    body = <SignupLogoLoader label="Loading…" />;
   } else if (!tokenHash || linkDead) {
     body = (
       <div className="text-center">
@@ -162,14 +164,14 @@ export function ResetPasswordScreen() {
       </div>
     );
   } else if (phase === "opening") {
-    body = (
-      <div className="text-center">
-        <Loader2 className="mx-auto size-7 animate-spin text-indigo-600" aria-hidden />
-        <h1 className={cn(SIGNUP_TITLE, "mt-6 text-center")}>Password saved</h1>
-        <p className={cn(SIGNUP_LEAD, "mx-auto mt-4 text-center")} role="status">
-          Opening your dashboard…
-        </p>
-      </div>
+    // The portal's own loader follows this one, so it is the same full screen.
+    return (
+      <main className="fixed inset-0 flex items-center justify-center bg-white text-foreground">
+        <SignupWash />
+        <div className="relative">
+          <SignupLogoLoader label="Password saved. Opening your dashboard…" />
+        </div>
+      </main>
     );
   } else if (phase === "saved-no-portal") {
     body = (

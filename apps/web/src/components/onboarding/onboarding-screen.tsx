@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isMockSignup } from "./mock-signup";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { ChevronLeft, Info, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { ChevronLeft, Info, RotateCcw, TriangleAlert, X } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
@@ -601,9 +601,9 @@ export function OnboardingScreen() {
           )}
         >
           {/* The form screens are plain off-white; the lavender wash is kept for the
-              workspace build screen (Neema, 20 Dec, item 10) and the loader that
-              opens it. */}
-          {startingTrial ? <SignupWash /> : null}
+              workspace build screen (Neema, 20 Dec, item 10) and the logo loaders
+              (Ghulam, 22 Dec). */}
+          {startingTrial || (resolving && exitOffer === null) ? <SignupWash /> : null}
 
           {/* The title a screen reader announces for the whole takeover. */}
           <DialogPrimitive.Title className="sr-only">Set up your Drive247 portal</DialogPrimitive.Title>
@@ -687,10 +687,7 @@ export function OnboardingScreen() {
                 */}
                 <div hidden={exitOffer !== null}>
                   {resolving ? (
-                    <div className="flex items-center justify-center gap-3 py-24" aria-live="polite">
-                      <Loader2 className="h-5 w-5 animate-spin text-indigo-600 dark:text-indigo-400" />
-                      <p className="text-sm text-muted-foreground">Checking your setup…</p>
-                    </div>
+                    <SignupLogoLoader label="Checking your setup…" />
                   ) : (
                     // Keyed per screen so each one rises in on entry (its heading
                     // and fields carry the rise). Within a screen the key is

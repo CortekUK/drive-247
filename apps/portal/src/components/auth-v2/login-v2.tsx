@@ -42,6 +42,7 @@ import { toast } from "@/hooks/use-toast";
 import { useRateLimiting } from "@/hooks/use-rate-limiting";
 import { supabase } from "@/integrations/supabase/client";
 import { CompanyMark } from "./company-mark";
+import { LogoLoader } from "@/components/shared/logo-loader";
 import { ForgotPasswordDialogV2 } from "./forgot-password-dialog-v2";
 import { SignInCodeDialog } from "./sign-in-code-dialog";
 import { HeroTypedHeadline } from "@/components/shared/layout/hero-typed-headline";
@@ -319,14 +320,7 @@ function LoginV2Content() {
 
   // Show loading screen while checking auth
   if (!formShown && (loading || goingIn)) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="flex items-center gap-2">
-          <Loader2 className="h-6 w-6 animate-spin" />
-          <span className="text-muted-foreground">Loading...</span>
-        </div>
-      </div>
-    );
+    return <LogoLoader />;
   }
 
   const onSubmit = async (data: LoginFormValues) => {
@@ -946,19 +940,11 @@ function LoginV2Content() {
 /**
  * `useSearchParams` needs a Suspense boundary of its own. v1's page provides
  * one; this component is rendered from inside v1's `LoginPage` *before* that
- * boundary, so it carries its own — with the identical fallback, so the two
- * paths look the same while they load.
+ * boundary, so it carries its own.
  */
 export function LoginV2() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="flex items-center gap-2">
-          <Loader2 className="h-6 w-6 animate-spin" />
-          <span className="text-muted-foreground">Loading...</span>
-        </div>
-      </div>
-    }>
+    <Suspense fallback={<LogoLoader />}>
       <LoginV2Content />
     </Suspense>
   );
