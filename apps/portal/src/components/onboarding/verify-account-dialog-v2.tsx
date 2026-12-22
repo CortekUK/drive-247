@@ -293,7 +293,7 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
         showCloseButton={!mustFinish}
         // minmax(0,1fr): the content may shrink to the window, so nothing in it
         // (code boxes, a long email) can push past the edge on a 360px phone.
-        className="grid-cols-[minmax(0,1fr)] sm:max-w-lg max-sm:px-5"
+        className="grid-cols-[minmax(0,1fr)] sm:max-w-md max-sm:px-5"
         onEscapeKeyDown={(e) => mustFinish && e.preventDefault()}
         onPointerDownOutside={(e) => mustFinish && e.preventDefault()}
         onInteractOutside={(e) => mustFinish && e.preventDefault()}
@@ -372,17 +372,20 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
           </>
         ) : (
           <>
-            <DialogHeader>
+            <DialogHeader className="items-center gap-2 text-center">
+              <span aria-hidden className="mb-1 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Mail className="size-5" />
+              </span>
               <DialogTitle className="text-xl">Check your email</DialogTitle>
               <DialogDescription>
-                <Mail aria-hidden className="mr-1 inline size-3.5 align-[-2px]" />
-                We sent a 6-digit code to <span className="font-medium text-foreground [overflow-wrap:anywhere]">{email}</span>. Enter it to keep using your portal.
+                Enter the 6-digit code we sent to
+                <span className="block font-medium text-foreground [overflow-wrap:anywhere]">{email}</span>
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4">
+            <div className="space-y-5">
               <CodeInput id="verify-code" className="mx-auto" value={code} onChange={setCode} onComplete={(v) => void verify(v)} disabled={busy} autoFocus />
               {message && (
-                <p role={message.tone === "error" ? "alert" : "status"} className={message.tone === "error" ? "text-[13px] text-destructive" : "text-[13px] text-muted-foreground"}>
+                <p role={message.tone === "error" ? "alert" : "status"} className={message.tone === "error" ? "text-center text-[13px] text-destructive" : "text-center text-[13px] text-muted-foreground"}>
                   {message.text}
                 </p>
               )}
@@ -390,7 +393,7 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
                 {busy && <Loader2 className="animate-spin" aria-hidden />}
                 {busy ? "Checking…" : "Verify"}
               </Button>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+              <div className="-my-2 flex flex-wrap items-center justify-center gap-x-6 text-[13px]">
                 <button
                   type="button"
                   onClick={() => void resend()}

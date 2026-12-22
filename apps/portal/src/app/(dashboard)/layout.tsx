@@ -54,6 +54,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TraxAIDialog } from "@/components/chat";
 import { MaintenanceBanner } from "@/components/dashboard/maintenance-banner";
 import { AppBannerStack } from "@/components/banners/app-banner-stack";
+import { TrialTopStrip } from "@/components/banners/trial-top-strip";
 import { GlobalVoiceCallProvider } from "@/components/voice/global-voice-call-provider";
 import { DevBillingStatePill } from "@/components/dev/dev-billing-escape";
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog";
@@ -681,6 +682,8 @@ export default function DashboardLayout({
       {/* v1 only: "Drive247 V2 is here", a strip that stays and a dialog with the
           company's v2 links. Who sees it is lib/v2-invite.ts; nothing for the rest. */}
       {!v2Chrome && <V2Invite showGate={showGate} suppressed={promptsSuppressed} />}
+      {/* v2 only: the free-trial strip, in the same place, across the whole page. */}
+      {v2Chrome && <TrialTopStrip />}
       {/* The v2 page tint lives HERE, on the sidebar wrapper, exactly as it
           does on `improv/portal-side` — `<SidebarProvider className="bg-background
           bg-app-gradient">`. It is not a token: `--background` is plain white in
