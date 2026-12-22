@@ -9,7 +9,6 @@ import { BonzahPendingAlert } from "@/components/dashboard/bonzah-pending-alert"
 import { HomeBands } from "@/components/dashboard-v2/home/home-bands";
 import { WebinarPopup } from "@/components/dashboard-v2/webinar-popup";
 import { StripeConnectBanner } from "@/components/dashboard-v2/stripe-connect-banner";
-import { OnboardingCallBanner } from "@/components/dashboard-v2/onboarding-call-banner";
 import { HOME_PALETTE } from "@/components/dashboard-v2/home/ui";
 import { useFakeQuickTourQuiet } from "@/lib/fake-quick-tour";
 
@@ -69,7 +68,6 @@ export function DashboardV2() {
             rental, as one quiet line until it is done (23 Nov 2026). The free
             call with Bryan lives in the top bar, beside Help. */}
         <StripeConnectBanner />
-        <OnboardingCallBanner />
         <HomeBands />
         {/* Webinar invitation popup — a portal, so it takes no space here. */}
         {!fakeTourQuiet && <WebinarPopup />}
