@@ -30,7 +30,9 @@ import {
   FooterSlotProvider,
   StepLines,
   SIGNUP_ENTER,
-  PhoneCloseContext,
+  PhoneHeadingRoomContext,
+  SignupLogoLoader,
+  SignupWash,
 } from "./signup-ui";
 
 /**
@@ -535,6 +537,8 @@ export function OnboardingScreen() {
     !accountReset.open &&
     step !== "verify" &&
     (accountMode === "create" || accountMode === "tenant");
+  // The last question is answered and the build screen is about to open.
+  const startingTrial = dialogStep === "payment" && !isMockSignup() && !resolving && !exitOffer;
   const onPasswordScreen =
     dialogStep === "account" && step !== "verify" && !state.signInPrompt && accountMode === "password";
 
@@ -597,7 +601,9 @@ export function OnboardingScreen() {
           )}
         >
           {/* The form screens are plain off-white; the lavender wash is kept for the
-              workspace build screen only (Neema, 20 Dec, item 10). */}
+              workspace build screen (Neema, 20 Dec, item 10) and the loader that
+              opens it. */}
+          {startingTrial ? <SignupWash /> : null}
 
           {/* The title a screen reader announces for the whole takeover. */}
           <DialogPrimitive.Title className="sr-only">Set up your Drive247 portal</DialogPrimitive.Title>
@@ -616,7 +622,6 @@ export function OnboardingScreen() {
             aria-label={dialogStep === "account" ? "Close" : "Finish later"}
             className={cn(
               "absolute top-4 right-4 z-10 flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 ease-out max-sm:top-2 max-sm:right-2 max-sm:size-11 hover:bg-foreground/[0.05] hover:text-foreground disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none sm:top-6 sm:right-8",
-              dialogStep === "account" && "max-sm:hidden",
             )}
           >
             <X className="h-[18px] w-[18px]" />
@@ -655,9 +660,7 @@ export function OnboardingScreen() {
             {/* Centred (Ghulam, 2026-11-23): each screen sits in the middle of
                 the window, both ways. */}
             <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 max-sm:flex-none max-sm:pb-0 [@media(max-height:880px)]:pb-3">
-              <PhoneCloseContext.Provider
-                value={dialogStep === "account" ? { onClose: onCloseButton, disabled: state.busy || resolving || accountReset.busy || offerApplying } : null}
-              >
+              <PhoneHeadingRoomContext.Provider value={dialogStep === "account"}>
               <FooterSlotProvider value={footerSlot}>
                 {exitOffer ? (
                   <div key="offer">
@@ -739,10 +742,7 @@ export function OnboardingScreen() {
                       ) : null}
 
                       {dialogStep === "payment" && !isMockSignup() ? (
-                        <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-center" role="status">
-                          <div className="size-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent motion-reduce:animate-none" />
-                          <p className="text-[15px] text-muted-foreground">Starting your free trial…</p>
-                        </div>
+                        <SignupLogoLoader label="Starting your free trial…" />
                       ) : dialogStep === "payment" ? (
                         <PaymentStep
                           plan={plan}
@@ -811,7 +811,7 @@ export function OnboardingScreen() {
                   </div>
                 </div>
               </FooterSlotProvider>
-              </PhoneCloseContext.Provider>
+              </PhoneHeadingRoomContext.Provider>
             </div>
 
             {/*

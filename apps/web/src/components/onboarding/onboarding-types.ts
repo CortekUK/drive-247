@@ -132,7 +132,8 @@ export const SIGNUP_ERROR_COPY: Record<SignupErrorCode, string> = {
     // password (that happens in the portal), so say how to get in without one.
     // Also shown from "Sign in with my password" to a finished account, so it
     // must not say the signup is unfinished (Haris's QA, 8 Dec).
-    "Enter your email and password. Never set a password? Tap \"Forgot password?\" and we'll email you a code.",
+    // One short line (Ghulam, 22 Dec).
+    'No password yet? Tap "Forgot password?"',
   EMAIL_EXISTS_SIGN_IN:
     "An account already exists for this email. Enter your password to continue, or use a different email address.",
   ALREADY_PROVISIONED: "Your portal is already set up.",

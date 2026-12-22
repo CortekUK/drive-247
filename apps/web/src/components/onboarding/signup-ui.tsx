@@ -16,6 +16,7 @@
 
 import { createContext, forwardRef, useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import Image from "next/image";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Loader2 } from "lucide-react";
 
@@ -207,26 +208,32 @@ export function AudienceLabel({ className }: { className?: string }) {
 }
 
 /**
- * The close button on a phone, drawn in the heading's own row (Hamza, 22 Dec)
- * rather than pinned to the top corner, so the screen can stay centred.
+ * On for the account screens: their headings keep some room at each side on a
+ * phone. The close button is in the screen's top right corner on every size
+ * (Ghulam, 22 Dec), not in the heading's row.
  */
-export const PhoneCloseContext = createContext<{ onClose: () => void; disabled: boolean } | null>(null);
+export const PhoneHeadingRoomContext = createContext(false);
 
 export function PhoneHeadingRow({ children }: { children: ReactNode }) {
-  const close = useContext(PhoneCloseContext);
-  if (!close) return <>{children}</>;
+  if (!useContext(PhoneHeadingRoomContext)) return <>{children}</>;
+  return <div className="relative w-full max-sm:px-9">{children}</div>;
+}
+
+/**
+ * The wait between the last question and the build screen: the Drive247 mark
+ * with a ring turning round it. Shown on `SignupWash`, the build screen's own
+ * background, so the two read as one screen (Ghulam, 22 Dec).
+ */
+export function SignupLogoLoader({ label }: { label: string }) {
   return (
-    <div className="relative w-full max-sm:px-9">
-      {children}
-      <button
-        type="button"
-        aria-label="Close"
-        onClick={close.onClose}
-        disabled={close.disabled}
-        className="absolute top-1/2 right-0 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground disabled:opacity-40 sm:hidden"
-      >
-        <svg aria-hidden viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
-      </button>
+    <div role="status" className="flex min-h-[40vh] flex-col items-center justify-center gap-5 text-center">
+      <div aria-hidden className="signup-logo-loader">
+        <span className="signup-logo-loader-ring" />
+        <span className="signup-logo-loader-mark">
+          <Image src="/apple-touch-icon.png" alt="" width={180} height={180} priority />
+        </span>
+      </div>
+      <p className="text-[15px] text-muted-foreground">{label}</p>
     </div>
   );
 }
