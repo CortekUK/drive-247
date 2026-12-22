@@ -13,8 +13,8 @@
  * Decline answers a request without touching the subscription
  * (approve-cancellation-request, decision "reject").
  *
- * "Pause account" (purple, top right) pauses any company with a running plan
- * for 1, 2, 3 or 6 months, or with no end date known yet, in Stripe and in
+ * "Pause account" (top right) pauses any company with a running plan for any
+ * number of months up to 24, or with no end date known yet, in Stripe and in
  * Drive247 together (admin-pause-account).
  */
 
@@ -210,7 +210,7 @@ export function CancelRequestsView() {
           </p>
         </div>
         <div className={HEADER_ACTIONS}>
-          <Button className="h-8 rounded-full bg-violet-600 text-white hover:bg-violet-700" onClick={() => setPausing(true)}>
+          <Button className="h-8 rounded-full" onClick={() => setPausing(true)}>
             <PauseCircle className="mr-1.5 h-4 w-4" />
             Pause account
           </Button>
@@ -427,14 +427,10 @@ function CancelDialog({ target, sub, owed, onClose, onDone }: {
   );
 }
 
-/** Durations staff can pick. "Don't know yet" books the longest pause, 6 months. */
-const DURATIONS: { id: string; label: string; months: number; openEnded?: boolean }[] = [
-  { id: '1', label: '1 month', months: 1 },
-  { id: '2', label: '2 months', months: 2 },
-  { id: '3', label: '3 months', months: 3 },
-  { id: '6', label: '6 months', months: 6 },
-  { id: 'open', label: "Don't know yet", months: 6, openEnded: true },
-];
+/** Longest pause staff can book (admin-pause-account and the DB both cap it). */
+const MAX_PAUSE_MONTHS = 24;
+/** Quick picks; any other number is typed in. "Don't know yet" books the longest pause. */
+const QUICK_MONTHS = [1, 2, 3, 6, 12];
 
 const addMonthsUtc = (d: Date, months: number) => {
   const r = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months, 1));
@@ -463,13 +459,14 @@ function PauseDialog({ open, onClose, onDone }: { open: boolean; onClose: () => 
   const [companies, setCompanies] = useState<PauseCompany[] | null>(null);
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<PauseCompany | null>(null);
-  const [duration, setDuration] = useState('1');
+  const [months, setMonths] = useState('1');
+  const [openEnded, setOpenEnded] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    setPicked(null); setQuery(''); setDuration('1'); setNote(''); setCompanies(null);
+    setPicked(null); setQuery(''); setMonths('1'); setOpenEnded(false); setNote(''); setCompanies(null);
     void (async () => {
       const [{ data: tenants }, { data: subs }, { data: pauses }] = await Promise.all([
         (supabase as any).from('tenants').select('id, company_name').order('company_name'),
@@ -509,14 +506,15 @@ function PauseDialog({ open, onClose, onDone }: { open: boolean; onClose: () => 
     return (companies ?? []).filter((c) => !q || c.company_name.toLowerCase().includes(q));
   }, [companies, query]);
 
-  const choice = DURATIONS.find((d) => d.id === duration) ?? DURATIONS[0];
-  const until = shortDate(addMonthsUtc(new Date(), choice.months).toISOString());
+  const n = openEnded ? MAX_PAUSE_MONTHS : Number(months);
+  const valid = Number.isInteger(n) && n >= 1 && n <= MAX_PAUSE_MONTHS;
+  const until = valid ? shortDate(addMonthsUtc(new Date(), n).toISOString()) : null;
 
   const submit = async () => {
-    if (!picked) return;
+    if (!picked || !valid) return;
     setBusy(true);
     const { data, error } = await supabase.functions.invoke('admin-pause-account', {
-      body: { tenantId: picked.id, months: choice.months, openEnded: !!choice.openEnded, note },
+      body: { tenantId: picked.id, months: n, openEnded, note },
     });
     setBusy(false);
     if (error || data?.error) {
@@ -524,7 +522,7 @@ function PauseDialog({ open, onClose, onDone }: { open: boolean; onClose: () => 
       return;
     }
     toast.success(
-      choice.openEnded
+      openEnded
         ? `${picked.company_name} paused in Stripe and Drive247. End it in Pausing Accounts when they come back.`
         : `${picked.company_name} paused in Stripe and Drive247 until ${data?.endsAt ? shortDate(data.endsAt) : until}. Nothing is charged meanwhile.`,
     );
@@ -585,32 +583,59 @@ function PauseDialog({ open, onClose, onDone }: { open: boolean; onClose: () => 
             </DialogHeader>
             <div className="space-y-2">
               <div className="text-sm font-medium">For how long?</div>
-              <div className="grid grid-cols-2 gap-2">
-                {DURATIONS.map((d) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => setDuration(d.id)}
-                    className={cn(
-                      'rounded-lg border px-3 py-2 text-left text-sm transition-colors',
-                      d.openEnded && 'col-span-2',
-                      duration === d.id ? 'border-violet-600 bg-violet-600/10 text-violet-700 dark:text-violet-300' : 'hover:bg-muted',
-                    )}
-                  >
-                    {d.label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap gap-2">
+                {QUICK_MONTHS.map((m) => {
+                  const on = !openEnded && Number(months) === m;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => { setOpenEnded(false); setMonths(String(m)); }}
+                      className={cn(
+                        'rounded-lg border px-3 py-2 text-sm transition-colors',
+                        on ? 'border-primary bg-primary/5 text-primary' : 'hover:bg-muted',
+                      )}
+                    >
+                      {m} {m === 1 ? 'month' : 'months'}
+                    </button>
+                  );
+                })}
               </div>
-              <p className="text-xs text-muted-foreground">
-                {choice.openEnded
-                  ? `Paused with no end date. Billing stays off until you end the pause in Customer Management → Pausing Accounts (at the latest ${until}).`
-                  : `Billing turns back on by itself on ${until}. You can end it sooner in Customer Management → Pausing Accounts.`}
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={1}
+                  max={MAX_PAUSE_MONTHS}
+                  step={1}
+                  value={openEnded ? '' : months}
+                  onChange={(e) => { setOpenEnded(false); setMonths(e.target.value); }}
+                  placeholder="Months"
+                  className={cn('h-9 w-24', !openEnded && 'border-primary')}
+                />
+                <span className="text-sm text-muted-foreground">months (any number, 1 to {MAX_PAUSE_MONTHS})</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpenEnded(true)}
+                className={cn(
+                  'block w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors',
+                  openEnded ? 'border-primary bg-primary/5 text-primary' : 'hover:bg-muted',
+                )}
+              >
+                Don&rsquo;t know yet
+              </button>
+              <p className={cn('text-xs', valid ? 'text-muted-foreground' : 'text-destructive')}>
+                {!valid
+                  ? `Enter a whole number of months from 1 to ${MAX_PAUSE_MONTHS}.`
+                  : openEnded
+                    ? `Paused with no end date. Billing stays off until you end the pause in Customer Management → Pausing Accounts (at the latest ${until}).`
+                    : `Billing turns back on by itself on ${until}. You can end it sooner in Customer Management → Pausing Accounts.`}
               </p>
             </div>
             <Textarea placeholder="Note (optional): why, or how they asked" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
             <DialogFooter>
               <Button variant="outline" onClick={() => setPicked(null)} disabled={busy}>Back</Button>
-              <Button className="bg-violet-600 text-white hover:bg-violet-700" onClick={() => void submit()} disabled={busy}>
+              <Button onClick={() => void submit()} disabled={busy || !valid}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Pause account'}
               </Button>
             </DialogFooter>

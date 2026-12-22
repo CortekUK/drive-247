@@ -2,7 +2,8 @@
 // from Rental Companies → Cancel requests → "Pause account" (22 Dec 2026).
 //
 // "A paused company must not be charged, in Stripe or in Drive247." Staff pick
-// a company and how long: 1, 2, 3 or 6 months, or "don't know yet". The
+// a company and how long: any whole number of months up to 24, or "don't
+// know yet". The
 // company's own pause rules (not in a free trial, not with an unpaid bill, not
 // in the last 10 days before a bill) do not apply here: staff decide.
 //
@@ -18,15 +19,18 @@
 //      on the end date (billing back on, the days used after it charged, as
 //      for every pause); "End pause" there ends it early.
 //
-// "Don't know yet" books the longest pause allowed, 6 months (the same as
-// Elite and RBVS in Dec 2026), and is marked open-ended in the audit row; staff
-// end it from Pausing Accounts when the company comes back.
+// "Don't know yet" books the longest pause allowed, 24 months, and is marked
+// open-ended in the audit row; staff end it from Pausing Accounts when the
+// company comes back.
 //
 // Super admins only.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { getSubscriptionStripeClientForAccount } from "../_shared/subscription-stripe.ts";
-import { addMonths, toYmd, PAUSE_MAX_MONTHS_STAFF } from "../_shared/subscription-pause.ts";
+import { addMonths, toYmd } from "../_shared/subscription-pause.ts";
+
+/** Longest pause staff can book here (DB check: months 1..24, 731 days). */
+const MAX_MONTHS = 24;
 
 Deno.serve(async (req) => {
   const cors = handleCors(req);
@@ -52,11 +56,11 @@ Deno.serve(async (req) => {
     };
     const tenantId = typeof body.tenantId === "string" ? body.tenantId : "";
     const openEnded = body.openEnded === true;
-    const months = openEnded ? PAUSE_MAX_MONTHS_STAFF : Number(body.months);
+    const months = openEnded ? MAX_MONTHS : Number(body.months);
     const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
     if (!tenantId) return errorResponse("Pick a company", 400);
-    if (!Number.isInteger(months) || months < 1 || months > PAUSE_MAX_MONTHS_STAFF) {
-      return errorResponse(`Pick 1 to ${PAUSE_MAX_MONTHS_STAFF} months`, 400);
+    if (!Number.isInteger(months) || months < 1 || months > MAX_MONTHS) {
+      return errorResponse(`Pick 1 to ${MAX_MONTHS} months`, 400);
     }
 
     const now = new Date();
