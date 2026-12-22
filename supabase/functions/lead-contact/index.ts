@@ -443,7 +443,7 @@ async function refreshSummary(supabase: any, lead: Record<string, any>, by: stri
         "Reply as JSON: {\"summary\": 2 to 4 sentences on who they are, what has been said (calls especially) and where things stand, " +
         "\"points\": up to 5 short facts worth remembering (their needs, objections, promises made), " +
         "\"next\": one suggested next step}. Use only what is in the log; never invent. Call the lead by their first name, never he, she, him or her. Automatic messages are ones the system sent, not Bryan." },
-      { role: "user", content: `Lead details: ${JSON.stringify(facts)}\n\nLog, oldest first:\n${lines.join("\n") || "(nothing yet)"}` },
+      { role: "user", content: `Lead details: ${JSON.stringify(facts)}\n\nLog, oldest first:\n${lines.join("\n") || "(nothing yet)"}\n\nImportant: we do not know the lead's gender. Write "${lead.full_name ? firstName(String(lead.full_name)) : "the lead"}" or "they" wherever you would write he, she, him, her, his or hers.` },
     ], { model: "gpt-4o-mini", temperature: 0.3, max_tokens: 600, response_format: { type: "json_object" } },
     { functionName: "lead-contact", metadata: { lead_id: lead.id } });
     out = JSON.parse(r.choices[0]?.message?.content ?? "{}");
