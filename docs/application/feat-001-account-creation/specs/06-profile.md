@@ -40,7 +40,7 @@ None.
 
 ## Screens
 
-Portal `components/shared/layout/profile-sheet-v2.tsx`, `password-change-panel-v2.tsx`,
+Portal `components/shared/layout/profile-sheet-v2.tsx`, `change-password-dialog-v2.tsx`, `password-change-panel-v2.tsx`,
 `user-menu-v2.tsx`, `app/(dashboard)/users/page.tsx`.
 
 ## Money and safety

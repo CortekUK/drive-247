@@ -403,8 +403,8 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 - **Where:** ray2
 - **Why by hand:** PRD story 16
-- **Do:** Profile → Change password → new password → code from email → save.
-- **You should see:** "Password updated".
+- **Do:** Profile → "Change password" → type the new password twice → Continue → type the code from the email.
+- **You should see:** The profile closes and "Change password" opens as its own window, one field under the other. Then "Check your email". After the code: "Password updated". Cancel or X takes you back to the profile.
 - **How to be sure:** The old password is refused at once; the new one works.
 - [ ] Checked
 
@@ -432,7 +432,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Where:** ray2
 - **Why by hand:** PRD stories 19 and 22, spec 07.6
 - **Do:** As a Google-only account (no password), tap "Disconnect".
-- **You should see:** "Set a password first.", and the password panel opens.
+- **You should see:** "Set a password first.", and the "Set a password" window opens.
 - **How to be sure:** `status <email>` still lists the Google sign-in.
 - [ ] Checked
 
