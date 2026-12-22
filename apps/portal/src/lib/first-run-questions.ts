@@ -77,6 +77,13 @@ export type FirstRunAnswers = Record<string, FirstRunAnswer>;
  */
 export const FIRST_RUN_QUESTION_SET_VERSION = 1;
 
+/**
+ * Off for everyone (Hamza, 22 Dec 2026): a new owner goes straight to the
+ * dashboard and is never asked "How many vehicles are you starting with?" or
+ * the questions after it. Set to true to bring them back; nothing else changes.
+ */
+export const FIRST_RUN_QUESTIONS_ON: boolean = false;
+
 export const FIRST_RUN_QUESTIONS: readonly FirstRunQuestion[] = [
   {
     id: 'fleet_size',
