@@ -713,7 +713,7 @@ function TourLayer({
   });
 
   // Bring the anchor into view if it is off screen (a long sidebar, a small
-  // laptop). Only on the step change or a resize, never on every measure.
+  // laptop). Only on the step change or when the menu changes size, never on every measure.
   useEffect(() => {
     if (!element) return;
     const behavior = reduceMotion ? 'auto' : 'smooth';
@@ -726,11 +726,19 @@ function TourLayer({
     const cramped = r.top < vh * 0.15 || r.bottom > vh * 0.62;
     const fixed = element.closest('[data-mobile-tab-bar], [data-record-dock], header, [data-sidebar="sidebar"]');
     element.scrollIntoView({ block: phone && small && cramped && !fixed ? 'center' : 'nearest', behavior });
-    // A window made shorter mid-step hides a low menu item behind the sidebar's
-    // footer, and the spotlight then sat on Bryan's card (22 Dec).
-    const keepInView = () => element.scrollIntoView({ block: 'nearest' });
-    window.addEventListener('resize', keepInView);
-    return () => window.removeEventListener('resize', keepInView);
+    // The sidebar's menu can get shorter mid-step (a smaller window, Bryan's card
+    // arriving late), which hid a low item and left the spotlight on the footer
+    // (22 Dec). The menu's own size is watched, not the window's: it is animated
+    // and still has its old height when the window's resize event fires.
+    const menu = element.closest('[data-sidebar="content"]');
+    if (!menu || typeof ResizeObserver === 'undefined') return;
+    let first = true; // the call every observer makes on starting
+    const observer = new ResizeObserver(() => {
+      if (first) first = false;
+      else element.scrollIntoView({ block: 'nearest' });
+    });
+    observer.observe(menu);
+    return () => observer.disconnect();
   }, [element, reduceMotion]);
 
   // Clicking the thing being pointed at. On a look-at-this step whose next
