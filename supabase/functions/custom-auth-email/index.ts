@@ -468,7 +468,7 @@ Deno.serve(async (req) => {
     const branding = tenantId
       ? await getTenantBranding(tenantId, supabaseAdmin)
       : {
-          companyName: "Drive 247",
+          companyName: "Drive247",
           logoUrl: null,
           primaryColor: "#1a1a1a",
           accentColor: "#C5A572",
