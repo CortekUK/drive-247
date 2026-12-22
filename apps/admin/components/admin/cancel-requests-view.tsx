@@ -12,21 +12,26 @@
  *
  * Decline answers a request without touching the subscription
  * (approve-cancellation-request, decision "reject").
+ *
+ * "Pause account" (purple, top right) pauses any company with a running plan
+ * for 1, 2, 3 or 6 months, or with no end date known yet, in Stripe and in
+ * Drive247 together (admin-pause-account).
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ExternalLink, Loader2 } from 'lucide-react';
+import { ExternalLink, Loader2, PauseCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FilterChip, FilterSearch } from '@/components/admin/filter-primitives';
-import { PAGE_DESCRIPTION, PAGE_HEADER, PAGE_HEADER_TEXT, PAGE_TITLE } from '@/components/admin/header-buttons';
+import { HEADER_ACTIONS, PAGE_DESCRIPTION, PAGE_HEADER, PAGE_HEADER_TEXT, PAGE_TITLE } from '@/components/admin/header-buttons';
 import { NoMatchState } from '@/components/admin/empty-state';
 import { confirmDialog } from '@/components/ui/confirm';
 import { toast } from '@/components/ui/sonner';
@@ -114,6 +119,7 @@ export function CancelRequestsView() {
   const [search, setSearch] = useState('');
   const [target, setTarget] = useState<Target | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pausing, setPausing] = useState(false);
 
   const load = useCallback(async () => {
     const [{ data: reqs, error }, { data: liveSubs }, { data: openBills }] = await Promise.all([
@@ -202,6 +208,12 @@ export function CancelRequestsView() {
           <p className={cn('text-sm text-muted-foreground', PAGE_DESCRIPTION)}>
             {requests ? `${count('waiting')} waiting` : 'Loading…'} · cancelling here stops billing in Stripe and in Drive247
           </p>
+        </div>
+        <div className={HEADER_ACTIONS}>
+          <Button className="h-8 rounded-full bg-violet-600 text-white hover:bg-violet-700" onClick={() => setPausing(true)}>
+            <PauseCircle className="mr-1.5 h-4 w-4" />
+            Pause account
+          </Button>
         </div>
       </div>
 
@@ -324,6 +336,8 @@ export function CancelRequestsView() {
         onClose={() => setTarget(null)}
         onDone={() => { setTarget(null); void load(); }}
       />
+
+      <PauseDialog open={pausing} onClose={() => setPausing(false)} onDone={() => { setPausing(false); void load(); }} />
     </div>
   );
 }
@@ -408,6 +422,200 @@ function CancelDialog({ target, sub, owed, onClose, onDone }: {
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Cancel subscription'}
           </Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Durations staff can pick. "Don't know yet" books the longest pause, 6 months. */
+const DURATIONS: { id: string; label: string; months: number; openEnded?: boolean }[] = [
+  { id: '1', label: '1 month', months: 1 },
+  { id: '2', label: '2 months', months: 2 },
+  { id: '3', label: '3 months', months: 3 },
+  { id: '6', label: '6 months', months: 6 },
+  { id: 'open', label: "Don't know yet", months: 6, openEnded: true },
+];
+
+const addMonthsUtc = (d: Date, months: number) => {
+  const r = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months, 1));
+  const last = new Date(Date.UTC(r.getUTCFullYear(), r.getUTCMonth() + 1, 0)).getUTCDate();
+  r.setUTCDate(Math.min(d.getUTCDate(), last));
+  return r;
+};
+
+interface PauseCompany {
+  id: string;
+  company_name: string;
+  status: string;
+  amount: number | null;
+  currency: string | null;
+  interval: string | null;
+  pausedUntil: string | null;
+  cancelAt: string | null;
+}
+
+/**
+ * "Pause account": pick a company whose plan is running, then how long. The
+ * pause is booked in Stripe and in Drive247 together (admin-pause-account) and
+ * shows in Customer Management → Pausing Accounts, where it can be ended early.
+ */
+function PauseDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
+  const [companies, setCompanies] = useState<PauseCompany[] | null>(null);
+  const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<PauseCompany | null>(null);
+  const [duration, setDuration] = useState('1');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setPicked(null); setQuery(''); setDuration('1'); setNote(''); setCompanies(null);
+    void (async () => {
+      const [{ data: tenants }, { data: subs }, { data: pauses }] = await Promise.all([
+        (supabase as any).from('tenants').select('id, company_name').order('company_name'),
+        (supabase as any)
+          .from('tenant_subscriptions')
+          .select('tenant_id, status, amount, currency, interval, stripe_mode, cancel_at')
+          .in('status', ['active', 'trialing', 'past_due']),
+        (supabase as any)
+          .from('tenant_subscription_pauses')
+          .select('tenant_id, ends_at')
+          .in('status', ['scheduled', 'active']),
+      ]);
+      const subBy = new Map<string, any>();
+      for (const s of (subs ?? []) as any[]) if (s.stripe_mode !== 'test') subBy.set(s.tenant_id, s);
+      const pauseBy = new Map<string, string>();
+      for (const p of (pauses ?? []) as any[]) pauseBy.set(p.tenant_id, p.ends_at);
+      setCompanies(((tenants ?? []) as { id: string; company_name: string }[])
+        .filter((t) => subBy.has(t.id))
+        .map((t) => {
+          const s = subBy.get(t.id);
+          return {
+            id: t.id,
+            company_name: t.company_name,
+            status: s.status,
+            amount: s.amount,
+            currency: s.currency,
+            interval: s.interval,
+            pausedUntil: pauseBy.get(t.id) ?? null,
+            cancelAt: s.cancel_at,
+          };
+        }));
+    })();
+  }, [open]);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (companies ?? []).filter((c) => !q || c.company_name.toLowerCase().includes(q));
+  }, [companies, query]);
+
+  const choice = DURATIONS.find((d) => d.id === duration) ?? DURATIONS[0];
+  const until = shortDate(addMonthsUtc(new Date(), choice.months).toISOString());
+
+  const submit = async () => {
+    if (!picked) return;
+    setBusy(true);
+    const { data, error } = await supabase.functions.invoke('admin-pause-account', {
+      body: { tenantId: picked.id, months: choice.months, openEnded: !!choice.openEnded, note },
+    });
+    setBusy(false);
+    if (error || data?.error) {
+      toast.error(error ? await invokeError(error) : data.error);
+      return;
+    }
+    toast.success(
+      choice.openEnded
+        ? `${picked.company_name} paused in Stripe and Drive247. End it in Pausing Accounts when they come back.`
+        : `${picked.company_name} paused in Stripe and Drive247 until ${data?.endsAt ? shortDate(data.endsAt) : until}. Nothing is charged meanwhile.`,
+    );
+    onDone();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        {!picked ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>Pause an account</DialogTitle>
+              <DialogDescription>Pick the company. Only companies with a running plan are listed.</DialogDescription>
+            </DialogHeader>
+            <Input placeholder="Search companies..." value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+            <div className="max-h-80 overflow-y-auto rounded-lg border divide-y">
+              {companies === null ? (
+                <div className="flex items-center justify-center p-6"><Loader2 className="h-4 w-4 animate-spin" /></div>
+              ) : shown.length === 0 ? (
+                <p className="p-4 text-sm text-muted-foreground">No company matches.</p>
+              ) : shown.map((c) => {
+                const blocked = c.pausedUntil
+                  ? `Paused until ${shortDate(c.pausedUntil)}`
+                  : c.cancelAt ? `Ends ${shortDate(c.cancelAt)}` : null;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    disabled={!!blocked}
+                    onClick={() => setPicked(c)}
+                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
+                  >
+                    <span className="text-sm font-medium">{c.company_name}</span>
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      {blocked
+                        ? <Pill className="border-border bg-muted text-muted-foreground">{blocked}</Pill>
+                        : <Pill className={(STATUS[c.status] ?? STATUS.canceled).className}>{(STATUS[c.status] ?? { label: c.status }).label}</Pill>}
+                      {c.amount != null && (
+                        <span className="text-xs text-muted-foreground">{money(c.amount, c.currency ?? 'usd')}/{c.interval === 'year' ? 'yr' : 'mo'}</span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={onClose}>Close</Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>Pause {picked.company_name}?</DialogTitle>
+              <DialogDescription>
+                Billing stops in Stripe and in Drive247 from today, and any unpaid bill is cancelled. Nothing is charged during the pause.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+              <div className="text-sm font-medium">For how long?</div>
+              <div className="grid grid-cols-2 gap-2">
+                {DURATIONS.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setDuration(d.id)}
+                    className={cn(
+                      'rounded-lg border px-3 py-2 text-left text-sm transition-colors',
+                      d.openEnded && 'col-span-2',
+                      duration === d.id ? 'border-violet-600 bg-violet-600/10 text-violet-700 dark:text-violet-300' : 'hover:bg-muted',
+                    )}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {choice.openEnded
+                  ? `Paused with no end date. Billing stays off until you end the pause in Customer Management → Pausing Accounts (at the latest ${until}).`
+                  : `Billing turns back on by itself on ${until}. You can end it sooner in Customer Management → Pausing Accounts.`}
+              </p>
+            </div>
+            <Textarea placeholder="Note (optional): why, or how they asked" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setPicked(null)} disabled={busy}>Back</Button>
+              <Button className="bg-violet-600 text-white hover:bg-violet-700" onClick={() => void submit()} disabled={busy}>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Pause account'}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
