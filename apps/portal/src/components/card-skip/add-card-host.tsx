@@ -151,7 +151,7 @@ export function AddCardHost() {
       <DialogContent
         // The soft blur the other v2 windows have, not the dark cover.
         overlayClassName="bg-black/30 supports-[backdrop-filter]:backdrop-blur-md"
-        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-3xl border-0 p-0 sm:max-w-md sm:rounded-3xl md:max-w-[840px]"
+        className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-3xl border-0 p-0 sm:max-w-md sm:rounded-3xl md:max-w-[840px]"
         data-testid="add-card-dialog"
       >
         <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] overflow-y-auto overscroll-contain md:grid-cols-[320px_minmax(0,1fr)]">
@@ -211,8 +211,9 @@ function CardForm({ source, tenantId, onSaved }: { source: CardSource; tenantId:
   const stripe = useStripe();
   const elements = useElements();
   const [busy, setBusy] = useState(false);
-  /** Stripe has drawn its fields; until then the button would stand alone. */
-  const [ready, setReady] = useState(false);
+  /** Stripe has drawn its fields, or its own loading boxes for them; until then
+   *  the button would stand alone. */
+  const [drawn, setDrawn] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
@@ -256,11 +257,12 @@ function CardForm({ source, tenantId, onSaved }: { source: CardSource; tenantId:
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      {!ready && <Opening />}
+      {!drawn && <Opening />}
       <PaymentElement
-        onReady={() => setReady(true)}
+        onLoaderStart={() => setDrawn(true)}
+        onReady={() => setDrawn(true)}
         onLoadError={() => {
-          setReady(true);
+          setDrawn(true);
           setError("We couldn't open the card form. Please close this and try again.");
         }}
         options={{
@@ -274,7 +276,7 @@ function CardForm({ source, tenantId, onSaved }: { source: CardSource; tenantId:
           {error}
         </p>
       )}
-      <Button type="submit" className={ready ? "min-h-11 w-full" : "hidden"} disabled={!stripe || busy}>
+      <Button type="submit" className={drawn ? "min-h-11 w-full" : "hidden"} disabled={!stripe || busy}>
         {busy ? <Loader2 className="size-4 animate-spin" /> : null}
         {busy ? "Saving your card…" : source === "publish" ? "Add card and go live" : "Add card"}
       </Button>
