@@ -235,7 +235,11 @@ export function useKeyHandover(rentalId: string | undefined) {
 
   // Mark key as handed (updates rental status to Active only if approved)
   const markKeyHanded = useMutation({
-    mutationFn: async (type: HandoverType) => {
+    // `at` is when the keys really changed hands, for a handover recorded
+    // after the fact (RevTek, 22 Dec 2026). Left out, it is now.
+    mutationFn: async (input: HandoverType | { type: HandoverType; at?: string }) => {
+      const type: HandoverType = typeof input === "string" ? input : input.type;
+      const handedAt = (typeof input === "string" ? undefined : input.at) ?? new Date().toISOString();
       // Whether release-deposit-hold actually released something. It answers
       // 200 { skipped: true } when there is no authorisation — every charged-
       // deposit rental — and the closing toast must not claim otherwise.
@@ -277,7 +281,7 @@ export function useKeyHandover(rentalId: string | undefined) {
           .from("rental_key_handovers")
           // QA R13.1: say WHO handed the keys over. handed_by (FK app_users.id) was
           // never written, so the rental's Activity showed every handover nameless.
-          .update({ handed_at: new Date().toISOString(), ...(await currentAppUserId().then((id) => (id ? { handed_by: id } : {}))) })
+          .update({ handed_at: handedAt, ...(await currentAppUserId().then((id) => (id ? { handed_by: id } : {}))) })
           .eq("id", handover.id);
       }
 

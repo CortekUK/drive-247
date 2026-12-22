@@ -125,6 +125,13 @@ import {
  * `stage-agreement.tsx`; duplicated rather than shared for the reason given
  * there.
  */
+/** Now, as a `datetime-local` value in the browser's own time zone. */
+function localNow(): string {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
 function useDriftAcknowledgement(scope: string, fingerprint: string) {
   const key = `d247.v2.drift.${scope}.${fingerprint}`;
 
@@ -205,6 +212,21 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
   const review = useReviewDamageReport(rental.id);
 
   const [confirming, setConfirming] = useState<HandoverType | null>(null);
+  /**
+   * When the keys really changed hands, as a datetime-local value. Empty means
+   * "just now", the old behaviour. Staff often record the handover days later
+   * (RevTek, 22 Dec 2026), and the agreement and the rental record print this
+   * time as the collection or return. It only sets `handed_at`: the booked
+   * dates and the billing are not moved.
+   */
+  const [handedWhen, setHandedWhen] = useState("");
+  const openConfirm = (type: HandoverType) => {
+    setHandedWhen("");
+    setConfirming(type);
+  };
+  const whenProblem =
+    handedWhen && Date.parse(handedWhen) > Date.now() + 60_000 ? "That time is still to come. Pick a time that has passed." : null;
+  const handedAtIso = () => (handedWhen ? new Date(handedWhen).toISOString() : undefined);
   const { toast } = useToast();
   /** How the car leaves, chosen in the collection confirm (QA R10.5). */
   const [collectBy, setCollectBy] = useState<"in_person" | "lockbox">("in_person");
@@ -412,7 +434,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
         .eq("id", rental.id)
         .eq("tenant_id", tenant.id);
     }
-    markKeyHanded.mutate("giving", { onSuccess: () => refetch() });
+    markKeyHanded.mutate({ type: "giving", at: handedAtIso() }, { onSuccess: () => refetch() });
   };
 
   /* ── the panel ──────────────────────────────────────────────────────── */
@@ -468,7 +490,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
         <div data-tour="rental-handover-confirm">
         {!wentOut ? (
           <ActionButton
-            onClick={() => setConfirming("giving")}
+            onClick={() => openConfirm("giving")}
             disabled={markKeyHanded.isPending || missing.length > 0}
             title={missing.length > 0 ? `Not yet: ${missing.map((m) => m.text).join(" ")}` : undefined}
           >
@@ -483,7 +505,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
           <ActionButton
             onClick={() => {
               void refetchOwed();
-              setConfirming("receiving");
+              openConfirm("receiving");
             }}
             disabled={markKeyHanded.isPending}
           >
@@ -923,12 +945,41 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
               ))}
             </div>
           )}
+          {confirming && (
+            <div className="space-y-1.5 text-sm">
+              <label htmlFor="handover-when" className="font-medium">
+                {confirming === "giving" ? "When did the car go out?" : "When did the car come back?"}
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="handover-when"
+                  type="datetime-local"
+                  value={handedWhen || localNow()}
+                  max={localNow()}
+                  onChange={(e) => setHandedWhen(e.target.value)}
+                  className="h-9 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm"
+                />
+                <Button type="button" size="sm" variant={handedWhen ? "outline" : "secondary"} onClick={() => setHandedWhen("")}>
+                  Just now
+                </Button>
+              </div>
+              {whenProblem ? (
+                <p role="alert" className="text-xs text-destructive">{whenProblem}</p>
+              ) : handedWhen ? (
+                <p className="text-xs text-muted-foreground">
+                  Recorded as {new Date(handedWhen).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. The
+                  booked dates and the billing stay as they are.
+                </p>
+              ) : null}
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Not yet</AlertDialogCancel>
             <AlertDialogAction
+              disabled={!!whenProblem}
               onClick={() => {
                 if (confirming === "giving") void confirmCollection();
-                else if (confirming) markKeyHanded.mutate(confirming, { onSuccess: () => refetch() });
+                else if (confirming) markKeyHanded.mutate({ type: confirming, at: handedAtIso() }, { onSuccess: () => refetch() });
                 setConfirming(null);
               }}
             >
