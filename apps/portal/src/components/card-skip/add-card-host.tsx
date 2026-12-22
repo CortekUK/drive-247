@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { Drive247Panel } from "@/components/shared/drive247-panel";
 import { markSubscriptionGreeted } from "@/components/subscription/subscription-activated-dialog";
 import { supabase } from "@/integrations/supabase/client";
+import { setAddCardOpen } from "@/lib/add-card-open";
 import { useTenant } from "@/contexts/TenantContext";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
 import {
@@ -87,6 +88,12 @@ export function AddCardHost() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const resolverRef = useRef<((added: boolean) => void) | null>(null);
   const addedRef = useRef(false);
+
+  // The email code window waits while this one is open (lib/add-card-open).
+  useEffect(() => {
+    setAddCardOpen(open);
+    return () => setAddCardOpen(false);
+  }, [open]);
 
   const begin = useCallback(
     async (from: CardSource) => {
