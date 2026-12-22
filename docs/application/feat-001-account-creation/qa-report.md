@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 7 of 67 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 8 of 74 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 7 of 67 |
+| 1. Full check | `ray2` only, never localhost | 8 of 74 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -623,6 +623,70 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** Open the signup, then "Sign in", then "Forgot password?". Sign up with a new `+N` address to the end.
 - **You should see:** The cross in the top right corner of every one of those screens. On Sign in: "Welcome back", one short line, "Forgot password?" on the password's line, and "New here? Create an account" alone under the button. After the last question: the Drive247 mark with a ring turning round it on the light purple background, which goes straight into "Checking your details".
 - **How to be sure:** Tap a field on the iPhone: the keyboard and Safari's bars behave as before, and the page behind never shows.
+- [ ] Checked
+
+#### 68. A new owner goes straight to the dashboard (Ghulam's video, 21 Dec)
+
+- **Where:** ray2
+- **Why by hand:** Ghulam's video, 21 Dec (3:55, 4:50), a screen
+- **Do:** Sign up with a new `+N` address and open the portal.
+- **You should see:** No "How many vehicles…" questions. On the dashboard, no "free setup call with Bryan" line; the Connect Stripe line and Bryan's card in the sidebar are there.
+- **How to be sure:** Refresh the page: still no questions.
+- [ ] Checked
+
+#### 69. The emailed code window (Ghulam's video, 21 Dec)
+
+- **Where:** ray2
+- **Why by hand:** Ghulam's video, 21 Dec (5:33), a screen
+- **Do:** In the new portal, open "Check your email".
+- **You should see:** A centred window with six white boxes that have a clear outline, the active one purple. No grey boxes.
+- **How to be sure:** A wrong code is refused with a message.
+- [ ] Checked
+
+#### 70. Drive247 emails look like normal emails (Ghulam's video, 21 Dec)
+
+- **Where:** ray2
+- **Why by hand:** Ghulam's video, 21 Dec (6:01, 6:45), emails as received
+- **Do:** Open the welcome, code and reset emails in Gmail.
+- **You should see:** The logo, plain text, one button and a small footer. No boxed cards. The code is in large digits.
+- **How to be sure:** Read one on a phone too.
+- [ ] Checked
+
+#### 71. The first password window (Ghulam's video, 21 Dec)
+
+- **Where:** ray2
+- **Why by hand:** Ghulam's video, 21 Dec (7:03), a screen
+- **Do:** After the email is confirmed, look at "Choose a password".
+- **You should see:** Password, then confirm password, then four rules: 12 characters or more, an uppercase letter, a lowercase letter, a number.
+- **How to be sure:** An 11-character password is refused.
+- [ ] Checked
+
+#### 72. A message after saving the first password (Ghulam's video, 21 Dec)
+
+- **Where:** ray2
+- **Why by hand:** Ghulam's video, 21 Dec (8:15), a screen
+- **Do:** Choose a password and save it.
+- **You should see:** "Password saved".
+- **How to be sure:** Signing in with that password works.
+- [x] Checked · Hamza · 22 Dec 2026 · on ray2
+- **They said:** "Yes, it showed Password saved"
+
+#### 73. The trial strip is at the very top (Ghulam's video, 21 Dec)
+
+- **Where:** ray2
+- **Why by hand:** Ghulam's video, 21 Dec (8:50), a screen
+- **Do:** Open the dashboard of a company on its trial.
+- **You should see:** "Your free trial ends…" across the very top of the page, end to end, above the sidebar and the search bar.
+- **How to be sure:** It stays there on Billing and on a phone.
+- [ ] Checked
+
+#### 74. The new features card (Ghulam's video, 21 Dec)
+
+- **Where:** ray2
+- **Why by hand:** Ghulam's video, 21 Dec (9:07), a screen
+- **Do:** Open the dashboard of No Questions Test or Welcome Mail Test (a test feature is published for these two only).
+- **You should see:** The "Expense Tracker" card on the dashboard; pressing it opens its window.
+- **How to be sure:** No other window opens over it.
 - [ ] Checked
 
 ### H. Phones and emails as received
