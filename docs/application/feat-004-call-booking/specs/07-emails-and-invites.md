@@ -28,8 +28,8 @@ link. When they are queued is in specs 04 to 06; how they are sent is spec 08.
 - 07.3 A company's email gives every time in the booking's saved zone (spec 03.5), with the zone's name.
 - 07.4 Bryan's email gives the time in his zone first and the company's time and zone beside it (`9:00 AM New York time · 7:00 PM Karachi time`).
 - 07.5 When Bryan has no email set, his kinds are recorded as `skipped` with the reason `No host email set`, and the company's emails still go.
-- 07.6 Every email uses the shared Drive247 look, `framed: true`. It is sent from `Drive247 <support@drive-247.com>`.
-- 07.7 `booked_company` carries: a date tile, the full time, a Join button with the call link, an Add to calendar button, and one line `Need another time? Move or cancel your call.` linking to the portal (07.15). It is no longer than one phone screen of text.
+- 07.6 Every email is Drive247's plain letter (Ghulam, 21 Dec 2026): the logo, text down the left, one button, no card and no panel. It is sent from `Drive247 <support@drive-247.com>`.
+- 07.7 `booked_company` carries: the full date and time, how long it is, a Join button with the call link, an Add to calendar button, and one line `Need another time? Move or cancel your call.` linking to the portal (07.15). It is no longer than one phone screen of text.
 - 07.8 With no call link set, the Join button is replaced by `Bryan will send you the call link before the call.`
 - 07.9 `booked_host` carries the company, the person, their email and phone, their note, both times, Join and `Open Call Calendar`.
 - 07.10 `moved_*` shows the old time struck through above the new one.

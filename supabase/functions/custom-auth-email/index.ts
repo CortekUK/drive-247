@@ -43,22 +43,13 @@ import {
   sendResendEmail,
   type TenantBranding,
 } from "../_shared/resend-service.ts";
+import { emailLink, escapeHtml, renderDrive247Email, type EmailBrand } from "../_shared/drive247-email.ts";
 import { otpForCode } from "../_shared/signup-otp.ts";
 import { isEmailPending } from "../_shared/signup-account-rules.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const HOOK_SECRET = (Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "").replace("v1,whsec_", "");
-
-/** Characters that would break out of the HTML they are interpolated into. */
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 /** Only our own domains may receive the auth tokens a verify link redirects with. */
 function isAllowedRedirect(url: string | undefined): url is string {
@@ -233,8 +224,14 @@ function buildBrandedEmail(
   leg?: ChangeLeg,
 ): { subject: string; html: string } {
   const companyName = escapeHtml(branding.companyName);
-  const { logoUrl, primaryColor, accentColor, contactEmail } = branding;
-  const currentYear = new Date().getFullYear();
+
+  // No company (a super admin): Drive247's own logo and colour.
+  const brand: EmailBrand | undefined = branding.slug === "drive247" ? undefined : {
+    name: companyName,
+    logoUrl: branding.logoUrl ? escapeHtml(branding.logoUrl) : null,
+    color: /^#[0-9a-f]{6}$/i.test(branding.accentColor) ? branding.accentColor : "#4f46e5",
+    contactEmail: escapeHtml(branding.contactEmail),
+  };
 
   // Email-specific content per action type
   let heading = "";
@@ -246,29 +243,29 @@ function buildBrandedEmail(
     case "signup":
       heading = `Welcome to ${companyName}!`;
       bodyText = `Thanks for signing up. Please confirm your email address to activate your account and get started.`;
-      buttonLabel = "Confirm Email Address";
+      buttonLabel = "Confirm email address";
       footerNote = `If you didn't create an account with ${companyName}, you can safely ignore this email.`;
       break;
     case "recovery":
-      heading = "Reset Your Password";
+      heading = "Reset your password";
       bodyText = `We received a request to reset your password for your ${companyName} account. Click the button below to set a new password.`;
-      buttonLabel = "Reset Password";
+      buttonLabel = "Reset password";
       footerNote = `If you didn't request a password reset, you can safely ignore this email. Your password will remain unchanged.`;
       break;
     case "magiclink":
-      heading = "Your Login Link";
+      heading = "Your login link";
       bodyText = `Click the button below to log in to your ${companyName} account.`;
-      buttonLabel = "Log In";
+      buttonLabel = "Log in";
       footerNote = `If you didn't request this link, you can safely ignore this email.`;
       break;
     case "email_change":
-      heading = "Confirm Email Change";
+      heading = "Confirm your email change";
       bodyText = `Please confirm your new email address for your ${companyName} account by clicking the button below.`;
-      buttonLabel = "Confirm New Email";
+      buttonLabel = "Confirm new email";
       footerNote = `If you didn't request this change, please contact support immediately.`;
       break;
     default:
-      heading = "Action Required";
+      heading = "Action required";
       bodyText = `Please click the button below to complete the action for your ${companyName} account.`;
       buttonLabel = "Confirm";
       footerNote = "";
@@ -279,7 +276,7 @@ function buildBrandedEmail(
     // feat-024 03.5: a plain notice to the address being moved FROM. No link, no code.
     code = undefined;
     buttonLabel = "";
-    heading = "Your Email Is Being Changed";
+    heading = "Your email is being changed";
     bodyText = `Someone asked to change the email address on your ${companyName} account. Once the code sent to the new address is entered, you will sign in with that address instead of this one.`;
     footerNote = `If this wasn't you, contact ${companyName} right away.`;
   }
@@ -288,17 +285,17 @@ function buildBrandedEmail(
     buttonLabel = "";
     switch (actionType) {
       case "recovery":
-        heading = "Reset Your Password";
+        heading = "Reset your password";
         bodyText = `Use this code to reset the password for your ${companyName} account.`;
         footerNote = `If you didn't ask to reset your password, you can ignore this email. Your password stays the same.`;
         break;
       case "magiclink":
-        heading = "Confirm It's You";
+        heading = "Confirm it's you";
         bodyText = `Use this code to confirm it's you on your ${companyName} account.`;
         footerNote = `If you didn't ask for this code, you can ignore this email. Nothing changes without it.`;
         break;
       case "email_change":
-        heading = leg === "current" ? "Confirm Your Email Change" : "Confirm Your New Email";
+        heading = leg === "current" ? "Confirm your email change" : "Confirm your new email";
         bodyText =
           leg === "current"
             ? `Someone asked to move your ${companyName} account to a new email address. Use this code to confirm it was you.`
@@ -309,115 +306,40 @@ function buildBrandedEmail(
   }
 
   const subject = leg === "notice"
-    ? `The email on your ${companyName} account is being changed`
+    ? `The email on your ${branding.companyName} account is being changed`
     : code
     ? actionType === "recovery"
-      ? `Your ${companyName} password reset code`
+      ? `${code} is your ${branding.companyName} password reset code`
       : actionType === "email_change"
-        ? `Your ${companyName} email change code`
-        : `Your ${companyName} verification code`
+        ? `${code} is your ${branding.companyName} email change code`
+        : `${code} is your ${branding.companyName} verification code`
     : actionType === "signup"
-      ? `Confirm your ${companyName} account`
+      ? `Confirm your ${branding.companyName} account`
       : actionType === "recovery"
-        ? `Reset your ${companyName} password`
+        ? `Reset your ${branding.companyName} password`
         : actionType === "magiclink"
-          ? `Your ${companyName} login link`
+          ? `Your ${branding.companyName} login link`
           : actionType === "email_change"
-            ? `Confirm your new email for ${companyName}`
-            : `Action required — ${companyName}`;
+            ? `Confirm your new email for ${branding.companyName}`
+            : `Action required — ${branding.companyName}`;
 
-  const logoHtml = logoUrl
-    ? `<img src="${logoUrl}" alt="${companyName}" style="max-height: 50px; max-width: 200px;">`
-    : `<h1 style="margin: 0; color: ${accentColor}; font-size: 28px; letter-spacing: 2px;">${companyName.toUpperCase()}</h1>`;
-
-  const html = `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; background-color: #f5f5f5;">
-  <table role="presentation" style="width: 100%; border-collapse: collapse;">
-    <tr>
-      <td align="center" style="padding: 40px 20px;">
-        <table role="presentation" style="width: 600px; max-width: 100%; border-collapse: collapse; background: #ffffff; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); overflow: hidden;">
-
-          <!-- Header with tenant branding -->
-          <tr>
-            <td style="background: linear-gradient(135deg, ${primaryColor} 0%, #2d2d2d 100%); padding: 30px; text-align: center;">
-              ${logoHtml}
-            </td>
-          </tr>
-
-          <!-- Accent bar -->
-          <tr>
-            <td style="height: 4px; background: ${accentColor};"></td>
-          </tr>
-
-          <!-- Body -->
-          <tr>
-            <td style="padding: 36px 30px;">
-              <h2 style="margin: 0 0 16px; color: ${primaryColor}; font-size: 22px;">${heading}</h2>
-              <p style="margin: 0 0 24px; color: #555555; font-size: 15px; line-height: 1.6;">
-                ${bodyText}
-              </p>
-
-              ${
-                code
-                  ? `<!-- Code -->
-              <div style="text-align: center; margin: 32px 0;">
-                <div style="display: inline-block; background: #f5f5f5; border-radius: 10px; padding: 16px 28px; font-family: 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 32px; font-weight: 700; letter-spacing: 10px; color: ${primaryColor};">${escapeHtml(code)}</div>
-                <p style="margin: 14px 0 0; color: #999999; font-size: 13px;">This code expires in ${CODE_LIFETIME_TEXT}.</p>
-              </div>
-              ${footerNote ? `<p style="margin: 24px 0 0; color: #999999; font-size: 13px; line-height: 1.5;">${footerNote}</p>` : ""}`
-                  : leg === "notice"
-                    ? (footerNote ? `<p style="margin: 24px 0 0; color: #999999; font-size: 13px; line-height: 1.5;">${footerNote}</p>` : "")
-                    : `<!-- CTA Button -->
-              <div style="text-align: center; margin: 32px 0;">
-                <a href="${confirmationUrl}"
-                   style="display: inline-block; background: ${accentColor}; color: #ffffff; padding: 14px 40px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px; letter-spacing: 0.5px;">
-                  ${buttonLabel}
-                </a>
-              </div>
-
-              ${
-                footerNote
-                  ? `<p style="margin: 24px 0 0; color: #999999; font-size: 13px; line-height: 1.5;">${footerNote}</p>`
-                  : ""
-              }
-
-              <!-- Fallback link -->
-              <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid #eeeeee;">
-                <p style="margin: 0; color: #999999; font-size: 12px; line-height: 1.5;">
-                  If the button above doesn't work, copy and paste this link into your browser:
-                </p>
-                <p style="margin: 6px 0 0; word-break: break-all;">
-                  <a href="${confirmationUrl}" style="color: ${accentColor}; font-size: 12px; text-decoration: none;">${confirmationUrl}</a>
-                </p>
-              </div>`
-              }
-            </td>
-          </tr>
-
-          <!-- Footer -->
-          <tr>
-            <td style="background: ${primaryColor}; padding: 24px 30px; text-align: center;">
-              <p style="margin: 0 0 8px; color: rgba(255,255,255,0.7); font-size: 13px;">
-                Questions? Email us at
-                <a href="mailto:${contactEmail}" style="color: ${accentColor}; text-decoration: none;">${contactEmail}</a>
-              </p>
-              <p style="margin: 0; color: rgba(255,255,255,0.4); font-size: 11px;">
-                &copy; ${currentYear} ${companyName}. All rights reserved.
-              </p>
-            </td>
-          </tr>
-
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+  // The plain letter every Drive247 email uses, with the company's logo and colour.
+  const html = renderDrive247Email(
+    {
+      preheader: code ? `${escapeHtml(code)} is your code. It expires in ${CODE_LIFETIME_TEXT}.` : bodyText,
+      title: heading,
+      intro: [bodyText],
+      ...(code ? { code: escapeHtml(code), outro: [`This code expires in ${CODE_LIFETIME_TEXT}.`] } : {}),
+      ...(!code && leg !== "notice"
+        ? {
+          cta: { label: buttonLabel, href: escapeHtml(confirmationUrl) },
+          outro: [`If the button doesn't work, ${emailLink(escapeHtml(confirmationUrl), "open this link", !!brand)} instead.`],
+        }
+        : {}),
+      ...(footerNote ? { note: footerNote } : {}),
+    },
+    brand,
+  );
 
   return { subject, html };
 }
