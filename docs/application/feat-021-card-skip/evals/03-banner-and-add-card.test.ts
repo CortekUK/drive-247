@@ -1,6 +1,6 @@
 // feat-021 · spec 03 · The banner and "Add card" in the portal.
 import { describe, expect, it } from "vitest";
-import { addCardWords, cardSourceFromQuery, needsCard, noCardBanner, noCardPhoneLine } from "../../../../apps/portal/src/lib/card-skip";
+import { addCardWords, cardOnFilePhoneLine, cardSourceFromQuery, needsCard, noCardBanner, noCardPhoneLine } from "../../../../apps/portal/src/lib/card-skip";
 import { src } from "./_src";
 
 const END = Date.parse("2026-12-17T12:00:00Z");
@@ -55,6 +55,20 @@ describe("03 the banner and Add card", () => {
 
   it("03.10 the strip carries the phone line", () => {
     expect(BANNER).toContain("phoneLine: noCardPhoneLine(end, now, offer?.percent)");
+  });
+
+  it.each([
+    [1, 14, "$103.20", false, "Trial ends Jan 5, then $103.20"],
+    [2, 0, "$103.20", false, "Trial ends today, then $103.20"],
+    [3, 14, null, false, "Trial ends Jan 5"],
+    [4, 14, "$103.20", true, "Cancelled · access ends Jan 5"],
+  ])("03.11 #%i with a card, %i days left, %s, cancelled %s: %s", (_n, daysLeft, price, cancelling, line) => {
+    expect(cardOnFilePhoneLine({ endsOn: "Jan 5", daysLeft, price, cancelling })).toBe(line);
+  });
+
+  it("03.11 the countdown carries the phone line", () => {
+    const countdown = src("apps/portal/src/components/banners/sources/trial-countdown-banner.tsx");
+    expect(countdown).toContain("phoneLine: cardOnFilePhoneLine({ endsOn, daysLeft: left, price, cancelling })");
   });
 
   it("03.3 the same form as the signup: Payment Element with card, Apple Pay, Google Pay", () => {

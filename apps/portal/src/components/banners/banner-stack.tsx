@@ -639,13 +639,25 @@ const BannerRow = forwardRef<HTMLButtonElement, BannerRowProps>(
         data-banner-id={banner.id}
       >
         {banner.phoneLine && (
-          <div className="flex h-9 items-center justify-center gap-1.5 px-3 text-[13px] sm:hidden">
-            <span className={cn("min-w-0 truncate", tone.title)}>{banner.phoneLine}</span>
-            {banner.action && (
-              <>
-                <span aria-hidden className={cn("shrink-0", tone.body)}>·</span>
-                <ActionButton action={banner.action} tone={tone} skin={skin} link />
-              </>
+          <div className={cn("flex h-9 items-center text-[13px] sm:hidden", banner.dismissal ? "pl-3 pr-1" : "px-3")}>
+            {/* As wide as the cross, so the words stay centred; gives way first on a small phone. */}
+            {banner.dismissal && <span aria-hidden className="w-9 shrink-[999]" />}
+            <div className="flex min-w-0 flex-auto items-center justify-center gap-1.5">
+              <span className={cn("min-w-0 truncate", tone.title)}>{banner.phoneLine}</span>
+              {banner.action && (
+                <>
+                  <span aria-hidden className={cn("shrink-0", tone.body)}>·</span>
+                  <ActionButton
+                    action={banner.phoneActionLabel ? { ...banner.action, label: banner.phoneActionLabel } : banner.action}
+                    tone={tone}
+                    skin={skin}
+                    link
+                  />
+                </>
+              )}
+            </div>
+            {banner.dismissal && (
+              <DismissButton banner={banner} tone={tone} skin={skin} onDismiss={onDismiss} oneLine />
             )}
           </div>
         )}
@@ -707,10 +719,12 @@ interface DismissButtonProps {
   tone: Tone;
   skin: ControlSkin;
   onDismiss: () => void;
+  /** In a phone's one-line notice: as tall as the line, no more. */
+  oneLine?: boolean;
 }
 
 const DismissButton = forwardRef<HTMLButtonElement, DismissButtonProps>(
-  ({ banner, tone, skin, onDismiss }, ref) => {
+  ({ banner, tone, skin, onDismiss, oneLine }, ref) => {
     /**
      * Never a bare "Dismiss": with three stacked banners a screen reader would
      * read three identical buttons and the user could not tell which one they
@@ -735,6 +749,7 @@ const DismissButton = forwardRef<HTMLButtonElement, DismissButtonProps>(
           // pointer is precise.
           `inline-flex h-11 shrink-0 items-center justify-center gap-1.5 ${skin.radius} sm:h-8`,
           hasVisibleLabel ? "w-11 sm:w-auto sm:px-2" : "w-11 sm:w-8",
+          oneLine && "h-9 w-9",
           "text-xs font-medium",
           tone.icon,
           skin.ghostHover,
