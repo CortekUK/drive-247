@@ -333,7 +333,9 @@ export function ProvisioningScreen() {
               type="button"
               onClick={requestClose}
               aria-label="Close"
-              className={cn("absolute top-4 right-5 z-10 flex size-9 items-center justify-center rounded-full max-sm:top-2 max-sm:right-3 max-sm:size-11 transition-colors duration-200 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none sm:right-8", succeeded && result ? "bg-white text-zinc-600 ring-1 ring-zinc-200 hover:text-zinc-900" : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-white/10")}
+              className={cn("absolute top-4 right-5 z-10 flex size-9 items-center justify-center rounded-full max-sm:top-2 max-sm:right-3 max-sm:size-11 transition-colors duration-200 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none sm:right-8", succeeded && result ? "bg-white text-zinc-600 ring-1 ring-zinc-200 hover:text-zinc-900" : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-white/10",
+                // Phones: no cross on "You're live.", it is already on its way in (Ghulam, 22 Dec).
+                finished && after !== "call" && "max-sm:hidden")}
             >
               <X className="h-4 w-4" />
             </button>
@@ -380,6 +382,13 @@ export function ProvisioningScreen() {
             </div>
           ) : (
             <div className="relative flex min-h-full w-full flex-col px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(max-height:760px)]:pt-10">
+              {/* Phones: the step lines sit centred at the top, without "Step 6 of 8"
+                  (Ghulam, 22 Dec). Computers keep them in the footer below. */}
+              {running || finished ? (
+                <div className="absolute inset-x-0 top-6 flex justify-center sm:hidden">
+                  <StepLines total={total} current={Math.min(doneCount, total - 1)} label="Setup progress" />
+                </div>
+              ) : null}
               <div className="flex flex-1 flex-col items-center justify-center pb-6 text-center">
                 {!failed ? (
                   <div className="relative mx-auto h-[220px] w-full max-w-[760px] sm:h-[340px] [@media(max-height:820px)]:h-[280px] [@media(max-height:700px)]:h-[200px]">
@@ -485,9 +494,10 @@ export function ProvisioningScreen() {
                 )}
               </div>
 
-              {/* The questions' footer row: where they are in the build. */}
+              {/* The questions' footer row: where they are in the build. On a phone it
+                  only keeps its space, so the heading stays clear of Bryan's card. */}
               {running || finished ? (
-                <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pt-8 pb-[max(20px,env(safe-area-inset-bottom))] sm:grid sm:grid-cols-[1fr_auto_1fr] sm:pb-7 [@media(max-height:760px)]:pt-6 [@media(max-height:760px)]:pb-5">
+                <footer className="max-sm:invisible sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pt-8 pb-[max(20px,env(safe-area-inset-bottom))] sm:grid sm:grid-cols-[1fr_auto_1fr] sm:pb-7 [@media(max-height:760px)]:pt-6 [@media(max-height:760px)]:pb-5">
                   {/* Centred: where they are in the build, in the middle. */}
                   <div aria-hidden className="max-sm:hidden" />
                   <div className="flex items-center gap-4">

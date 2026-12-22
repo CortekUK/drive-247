@@ -371,10 +371,6 @@ export function SignupWash() {
       <div className="absolute inset-0 bg-[radial-gradient(70rem_50rem_at_105%_-10%,hsl(249_69%_51%/0.20),transparent_55%),radial-gradient(60rem_48rem_at_-8%_-6%,hsl(247_92%_60%/0.16),transparent_52%),radial-gradient(55rem_45rem_at_50%_115%,hsl(249_69%_51%/0.12),transparent_55%),linear-gradient(180deg,hsl(249_69%_51%/0.07)_0%,transparent_45%)] dark:bg-[radial-gradient(70rem_50rem_at_105%_-10%,hsl(249_69%_60%/0.24),transparent_55%),radial-gradient(60rem_48rem_at_-8%_-6%,hsl(247_92%_66%/0.18),transparent_52%),radial-gradient(55rem_45rem_at_50%_115%,hsl(249_69%_60%/0.14),transparent_55%),linear-gradient(180deg,hsl(249_69%_60%/0.08)_0%,transparent_45%)]" />
       <div className="absolute -top-48 -right-48 size-[44rem] rounded-full bg-[hsl(249_69%_51%/0.08)] blur-[130px] motion-reduce:hidden dark:bg-[hsl(249_69%_60%/0.12)]" />
       <div className="absolute -bottom-48 -left-48 size-[44rem] rounded-full bg-[hsl(247_92%_60%/0.07)] blur-[130px] motion-reduce:hidden dark:bg-[hsl(247_92%_66%/0.10)]" />
-      {/* iPhone Safari paints the strip behind the clock from the solid colour at
-          the very top of the screen, which was the white under the wash. This
-          line is the wash's own top colour, so it cannot be seen (Ghulam, 22 Dec). */}
-      <div className="fixed inset-x-0 top-0 h-1 bg-[#c8c0f5] sm:hidden dark:bg-[#30275f]" />
     </div>
   );
 }
