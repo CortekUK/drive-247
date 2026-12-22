@@ -28,6 +28,7 @@ import { CompaniesEmptyArt } from '@/components/admin/illustrations/scenes/admin
 import { Plus, Star, Check, ContactRound, CreditCard, MoreHorizontal, Trash2 } from 'lucide-react';
 import { SubscriptionsView } from '@/components/admin/subscriptions-view';
 import { LeadsPage } from '@/components/admin/leads/leads-page';
+import { CancelRequestsView } from '@/components/admin/cancel-requests-view';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -91,7 +92,7 @@ const shortDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : null;
 
 /** Which extra column set the listing is focused on. Mutually exclusive. */
-type ViewMode = 'default' | 'subscriptions' | 'leads';
+type ViewMode = 'default' | 'subscriptions' | 'cancel-requests' | 'leads';
 
 /**
  * The views, as the sidebar lists them (Ghulam, 10 Dec 2026): opening Rental
@@ -112,10 +113,15 @@ type ViewMode = 'default' | 'subscriptions' | 'leads';
  * to is in one place (components/admin/leads). /admin/leads redirects to
  * ?view=leads; one lead opens at /admin/leads/<id>. There is no Contacted tab
  * (Ghulam, 22 Dec): the Leads list filters by it.
+ *
+ * Cancel requests (22 Dec 2026): every company that asked to cancel, with a
+ * button that cancels in Stripe and Drive247 together
+ * (components/admin/cancel-requests-view.tsx).
  */
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'default', label: 'All companies' },
   { id: 'subscriptions', label: 'Subscriptions' },
+  { id: 'cancel-requests', label: 'Cancel requests' },
   { id: 'leads', label: 'Leads' },
 ];
 const VIEW_PARAM = 'view';
@@ -270,6 +276,7 @@ export default function RentalCompaniesPage() {
     });
 
   if (viewMode === 'subscriptions') return <SubscriptionsView />;
+  if (viewMode === 'cancel-requests') return <CancelRequestsView />;
   if (viewMode === 'leads') return <LeadsPage />;
 
   if (loading) {

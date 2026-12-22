@@ -70,6 +70,7 @@ const COMPOSER =
 const RAIL = [
   { id: 'default', label: 'All companies' },
   { id: 'subscriptions', label: 'Subscriptions' },
+  { id: 'cancel-requests', label: 'Cancel requests' },
   { id: 'leads', label: 'Leads' },
 ];
 
