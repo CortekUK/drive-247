@@ -14,7 +14,7 @@
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { AlertTriangle, BadgePercent, Bell, CalendarCheck, CircleDot, Loader2, Mail, MessageSquare, Phone, Plus, Send, UserPlus, X } from 'lucide-react';
+import { AlertTriangle, BadgePercent, Bell, CalendarCheck, CircleDot, Loader2, Mail, MessageSquare, Pencil, Phone, Plus, Send, UserPlus, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -186,6 +186,7 @@ function eventIcon(e: LeadEvent) {
   if (e.kind.startsWith('offer_')) return <BadgePercent className={cls} />;
   if (e.kind === 'contact_call') return <Phone className={cls} />;
   if (e.kind === 'lead_added') return <UserPlus className={cls} />;
+  if (e.kind === 'lead_edited') return <Pencil className={cls} />;
   if (e.kind === 'call_booked') return <CalendarCheck className={cls} />;
   switch (e.channel) {
     case 'email':

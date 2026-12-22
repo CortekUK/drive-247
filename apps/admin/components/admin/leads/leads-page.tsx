@@ -20,23 +20,23 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowUpRight, Check, Info, Loader2, Mail, MessageSquare, MoreHorizontal, RefreshCw, ScrollText, Settings2, SlidersHorizontal, UserPlus } from 'lucide-react';
+import { Check, Download, Footprints, Info, Loader2, Mail, Megaphone, MessageSquare, Pencil, Phone, ScrollText, Settings, Trash2, UserCheck, UserPlus } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { FilterSearch } from '@/components/admin/filter-primitives';
-import { HEADER_ACTIONS, PAGE_DESCRIPTION, PAGE_HEADER, PAGE_HEADER_TEXT, PAGE_TITLE } from '@/components/admin/header-buttons';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { FilterChip, FilterSearch, FilterSection, FilterShell } from '@/components/admin/filter-primitives';
+import { FilterReveal } from '@/components/admin/overview-flip';
+import { HEADER_ACTIONS, HEADER_PRIMARY, HeaderIconButton, PAGE_DESCRIPTION, PAGE_HEADER, PAGE_HEADER_TEXT, PAGE_TITLE } from '@/components/admin/header-buttons';
 import { NoMatchState } from '@/components/admin/empty-state';
 import { toast } from '@/components/ui/sonner';
 import { LeadInfoDialog, LeadLogDialog, LeadSettingsDialog } from './lead-dialogs';
-import { AddLeadDialog } from './lead-contact';
+import { AddLeadDialog, DeleteLeadDialog, EditLeadDialog } from './lead-contact';
 import { PostHogLogo } from './posthog-logo';
-import { STEP, dayTime, posthogRecordingUrl, sourceOf, type LeadRow } from './lead-model';
+import { STEP, dayDate, dayTime, posthogRecordingUrl, sourceOf, type LeadRow } from './lead-model';
 
 type Status = 'any' | 'new' | 'contacted' | 'call' | 'offer';
 const STATUSES: Array<{ value: Status; label: string }> = [
@@ -71,7 +71,9 @@ export function LeadsPage() {
   const [step, setStep] = useState('any');
   const [source, setSource] = useState('any');
   const [status, setStatus] = useState<Status>('any');
-  const [refreshing, setRefreshing] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [editFor, setEditFor] = useState<LeadRow | null>(null);
+  const [deleteFor, setDeleteFor] = useState<LeadRow | null>(null);
   const [infoFor, setInfoFor] = useState<LeadRow | null>(null);
   const [logFor, setLogFor] = useState<LeadRow | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -106,12 +108,6 @@ export function LeadsPage() {
     if (wanted) router.replace(`/admin/leads/${encodeURIComponent(wanted)}`);
   }, [router]);
 
-  const refresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  };
-
   /** One pill: the drop-off email or text, sent now by hand. */
   const sendOne = async (r: LeadRow, only: 'email' | 'sms') => {
     const what = only === 'email' ? 'drop-off email' : 'drop-off text';
@@ -144,7 +140,6 @@ export function LeadsPage() {
     [rows, q, step, source, status],
   );
   const sources = useMemo(() => Array.from(new Set((rows ?? []).map((r) => r.source ?? 'direct'))).sort(), [rows]);
-  const filtered = step !== 'any' || source !== 'any' || status !== 'any';
   const clear = () => {
     setStep('any');
     setSource('any');
@@ -152,56 +147,93 @@ export function LeadsPage() {
     setSearch('');
   };
 
+  const activeCount = (step !== 'any' ? 1 : 0) + (source !== 'any' ? 1 : 0) + (status !== 'any' ? 1 : 0);
+
+  /** The list as it stands (search and filters applied), for a spreadsheet. */
+  const downloadCsv = () => {
+    const cols: Array<[string, (r: LeadRow) => string]> = [
+      ['Name', (r) => r.full_name ?? ''],
+      ['Email', (r) => r.email ?? ''],
+      ['Phone', (r) => r.phone ?? ''],
+      ['City', (r) => r.city_state ?? ''],
+      ['Fleet size', (r) => r.fleet_size ?? ''],
+      ['Source', (r) => sourceOf(r).label],
+      ['Stopped at', (r) => (STEP[r.last_step ?? 'details'] ?? STEP.details).label],
+      ['Dropped off', (r) => dayDate(r.updated_at)],
+      ['Email sent', (r) => (r.dropoff_email_at ? dayDate(r.dropoff_email_at) : '')],
+      ['SMS sent', (r) => (r.dropoff_sms_at ? dayDate(r.dropoff_sms_at) : '')],
+      ['Contacted', (r) => (r.last_contact_at ? dayDate(r.last_contact_at) : '')],
+      ['Offer', (r) => r.offer_code ?? ''],
+    ];
+    const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const csv = [cols.map(([h]) => h).join(','), ...visible.map((r) => cols.map(([, f]) => cell(f(r))).join(','))].join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `leads-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       <div className={cn('flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between', PAGE_HEADER)}>
         <div className={PAGE_HEADER_TEXT}>
-          <div className="flex items-center gap-2">
-            <h1 className={cn('text-2xl sm:text-3xl font-bold tracking-tight', PAGE_TITLE)}>Leads</h1>
-            <Button variant="ghost" size="sm" className="h-8 w-8 rounded-full p-0 text-muted-foreground" onClick={() => void refresh()} disabled={refreshing} aria-label="Refresh">
-              <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
-            </Button>
-          </div>
+          <h1 className={cn('text-2xl sm:text-3xl font-bold tracking-tight', PAGE_TITLE)}>Leads</h1>
           <p className={cn('text-sm text-muted-foreground', PAGE_DESCRIPTION)}>People who started signing up and have no portal yet.</p>
         </div>
         <div className={HEADER_ACTIONS}>
-          <Button variant="outline" className="h-8 gap-2 rounded-full" onClick={() => setAddOpen(true)}>
-            <UserPlus className="h-4 w-4" />
-            Add a lead
-          </Button>
-          <Button variant="outline" className="h-8 gap-2 rounded-full" onClick={() => setSettingsOpen(true)}>
-            <Settings2 className="h-4 w-4" />
-            Automatic messages
+          <HeaderIconButton label="Download CSV" onClick={downloadCsv}>
+            <Download />
+          </HeaderIconButton>
+          <HeaderIconButton label="Automatic messages" onClick={() => setSettingsOpen(true)}>
+            <Settings />
+          </HeaderIconButton>
+          <Button className={HEADER_PRIMARY} onClick={() => setAddOpen(true)}>
+            <UserPlus className="h-4 w-4" /> Add a lead
           </Button>
         </div>
       </div>
 
-      <FilterSearch scopeLabel="Leads" value={search} onChange={setSearch} placeholder="Search by name, email, phone or city..." />
+      {/* The filter toggle sits inside the search field; the filters are the
+          card that turns over, as on every other list here. */}
+      <FilterSearch
+        scopeLabel="Leads"
+        value={search}
+        onChange={setSearch}
+        placeholder="Search by name, email, phone or city..."
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        activeCount={activeCount}
+      />
 
-      {/* One filter bar of dropdowns: a new filter is one more dropdown here. */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-foreground/10 bg-card px-3 py-2">
-        <span className="flex items-center gap-1.5 px-1 text-xs font-medium text-muted-foreground">
-          <SlidersHorizontal className="h-3.5 w-3.5" /> Filter
-        </span>
-        <FilterSelect
-          value={step}
-          onChange={setStep}
-          label="Stopped at"
-          options={[{ value: 'any', label: 'Any step' }, ...Object.entries(STEP).map(([k, v]) => ({ value: k, label: `Stopped at ${v.label}` }))]}
-        />
-        <FilterSelect
-          value={source}
-          onChange={setSource}
-          label="Source"
-          options={[{ value: 'any', label: 'Any source' }, ...sources.map((k) => ({ value: k, label: sourceOf({ source: k }).label }))]}
-        />
-        <FilterSelect value={status} onChange={(v) => setStatus(v as Status)} label="Status" options={STATUSES} />
-        {filtered && (
-          <button type="button" onClick={clear} className="ml-auto px-2 text-xs text-muted-foreground hover:text-foreground">
-            Clear
-          </button>
-        )}
-      </div>
+      <FilterReveal open={filtersOpen}>
+        <FilterShell activeCount={activeCount} onClear={clear} onClose={() => setFiltersOpen(false)}>
+          <FilterSection icon={<Footprints className="size-3 text-primary" />} tint="bg-primary/10" title="Stopped at">
+            <div className="flex flex-wrap gap-1.5">
+              <FilterChip active={step === 'any'} onClick={() => setStep('any')}>Any step</FilterChip>
+              {Object.entries(STEP).map(([k, v]) => (
+                <FilterChip key={k} active={step === k} onClick={() => setStep(k)}>{v.label}</FilterChip>
+              ))}
+            </div>
+          </FilterSection>
+          <FilterSection icon={<Megaphone className="size-3 text-primary" />} tint="bg-primary/10" title="Source">
+            <div className="flex flex-wrap gap-1.5">
+              <FilterChip active={source === 'any'} onClick={() => setSource('any')}>Any source</FilterChip>
+              {sources.map((k) => (
+                <FilterChip key={k} active={source === k} onClick={() => setSource(k)}>{sourceOf({ source: k }).label}</FilterChip>
+              ))}
+            </div>
+          </FilterSection>
+          <FilterSection icon={<UserCheck className="size-3 text-primary" />} tint="bg-primary/10" title="Status" className="lg:col-span-2">
+            <div className="flex flex-wrap gap-1.5">
+              {STATUSES.map((s) => (
+                <FilterChip key={s.value} active={status === s.value} onClick={() => setStatus(s.value)}>{s.label}</FilterChip>
+              ))}
+            </div>
+          </FilterSection>
+        </FilterShell>
+      </FilterReveal>
 
       <Card className="overflow-hidden">
         {!rows ? (
@@ -222,32 +254,40 @@ export function LeadsPage() {
                 <TableHead>Dropped off</TableHead>
                 <TableHead>Automatic message</TableHead>
                 <TableHead>Contacted</TableHead>
-                <TableHead className="w-px"><span className="sr-only">Actions</span></TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {visible.map((r) => {
                 const rec = posthogRecordingUrl(r);
                 const manual = !!r.added_by;
-                const busyEmail = sending === `${r.lead_id}:email`;
-                const busySms = sending === `${r.lead_id}:sms`;
+                const who = r.full_name || r.email || 'No name';
                 return (
                   <TableRow key={r.lead_id}>
                     <TableCell className="font-medium">
-                      <Link href={`/admin/leads/${r.lead_id}`} className="hover:underline">
-                        {r.full_name || r.email || 'No name'}
-                      </Link>
+                      <div className="flex items-center gap-1.5">
+                        <Link href={`/admin/leads/${r.lead_id}`} className="hover:underline">{who}</Link>
+                        <button
+                          type="button"
+                          onClick={() => setInfoFor(r)}
+                          aria-label={`Info about ${who}`}
+                          title="Info"
+                          className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                        >
+                          <Info className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{sourceOf(r).label}</TableCell>
                     <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{(STEP[r.last_step ?? 'details'] ?? STEP.details).label}</TableCell>
-                    <TableCell className="whitespace-nowrap text-sm">{dayTime(r.updated_at)}</TableCell>
+                    <TableCell className="whitespace-nowrap text-sm" title={dayTime(r.updated_at)}>{dayDate(r.updated_at)}</TableCell>
                     <TableCell>
                       <div className="flex gap-1.5">
                         <MsgPill
                           icon={<Mail className="h-3 w-3" />}
                           label="Email"
                           sentAt={r.dropoff_email_at}
-                          busy={busyEmail}
+                          busy={sending === `${r.lead_id}:email`}
                           disabled={manual || !r.email || sending !== null}
                           why={manual ? 'Added by hand: no automatic messages' : !r.email ? 'No email' : undefined}
                           onSend={() => void sendOne(r, 'email')}
@@ -256,7 +296,7 @@ export function LeadsPage() {
                           icon={<MessageSquare className="h-3 w-3" />}
                           label="SMS"
                           sentAt={r.dropoff_sms_at}
-                          busy={busySms}
+                          busy={sending === `${r.lead_id}:sms`}
                           disabled={manual || !r.phone || !smsOn || sending !== null}
                           why={manual ? 'Added by hand: no automatic messages' : !r.phone ? 'No phone number' : !smsOn ? 'Texts are turned off in Automatic messages' : undefined}
                           onSend={() => void sendOne(r, 'sms')}
@@ -265,46 +305,30 @@ export function LeadsPage() {
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                       {r.next_call_at ? (
-                        <span className="text-foreground">Call {dayTime(r.next_call_at)}</span>
+                        <span className="text-foreground">Call {dayDate(r.next_call_at)}</span>
                       ) : r.last_contact_at ? (
-                        <>
-                          {CONTACT_WORD[r.last_contact_kind ?? ''] ?? 'Contacted'} · {dayTime(r.last_contact_at).split(' · ')[0]}
-                        </>
+                        <>{CONTACT_WORD[r.last_contact_kind ?? ''] ?? 'Contacted'} · {dayDate(r.last_contact_at)}</>
                       ) : (
                         '—'
                       )}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap pl-0 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button size="sm" variant="outline" className="h-8" asChild>
-                          <Link href={`/admin/leads/${r.lead_id}`}>Contact</Link>
-                        </Button>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              type="button"
-                              aria-label={`More for ${r.full_name || r.email}`}
-                              className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30"
-                            >
-                              <MoreHorizontal className="h-4 w-4" />
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-52">
-                            <DropdownMenuItem className="cursor-pointer gap-2.5" onClick={() => setInfoFor(r)}>
-                              <MenuIcon><Info className="h-4 w-4" /></MenuIcon> Info
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="cursor-pointer gap-2.5" disabled={!rec} onClick={() => rec && window.open(rec, '_blank', 'noopener')}>
-                              <MenuIcon><PostHogLogo className="h-[11px] w-5" /></MenuIcon> {rec ? 'Watch recording' : 'No recording'}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="cursor-pointer gap-2.5" onClick={() => setLogFor(r)}>
-                              <MenuIcon><ScrollText className="h-4 w-4" /></MenuIcon> Log
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem className="cursor-pointer gap-2.5" onClick={() => router.push(`/admin/leads/${r.lead_id}`)}>
-                              <MenuIcon><ArrowUpRight className="h-4 w-4" /></MenuIcon> Open their page
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                    <TableCell className="whitespace-nowrap py-2 text-right">
+                      <div className="inline-flex items-center gap-0.5">
+                        <RowAction label="Contact" onClick={() => router.push(`/admin/leads/${r.lead_id}`)}>
+                          <Phone className="h-4 w-4" />
+                        </RowAction>
+                        <RowAction label={rec ? 'Watch recording in PostHog' : 'No PostHog recording'} disabled={!rec} onClick={() => rec && window.open(rec, '_blank', 'noopener')}>
+                          <PostHogLogo className={cn('h-[11px] w-5', !rec && 'grayscale')} />
+                        </RowAction>
+                        <RowAction label="Log" onClick={() => setLogFor(r)}>
+                          <ScrollText className="h-4 w-4" />
+                        </RowAction>
+                        <RowAction label="Edit" onClick={() => setEditFor(r)}>
+                          <Pencil className="h-4 w-4" />
+                        </RowAction>
+                        <RowAction label="Delete" danger onClick={() => setDeleteFor(r)}>
+                          <Trash2 className="h-4 w-4" />
+                        </RowAction>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -317,39 +341,44 @@ export function LeadsPage() {
 
       <LeadInfoDialog lead={infoFor} onOpenChange={(o) => !o && setInfoFor(null)} />
       <LeadLogDialog lead={logFor} onOpenChange={(o) => !o && setLogFor(null)} />
+      <EditLeadDialog lead={editFor} onOpenChange={(o) => !o && setEditFor(null)} onSaved={() => void load()} />
+      <DeleteLeadDialog
+        lead={deleteFor}
+        onOpenChange={(o) => !o && setDeleteFor(null)}
+        onDeleted={() => {
+          const gone = deleteFor?.lead_id;
+          setRows((rs) => rs?.filter((x) => x.lead_id !== gone) ?? rs);
+          void load();
+        }}
+      />
       <LeadSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} onSaved={() => void load()} />
       <AddLeadDialog open={addOpen} onOpenChange={setAddOpen} onAdded={(id) => router.push(`/admin/leads/${id}`)} />
     </div>
   );
 }
 
-/** A fixed slot so menu words line up whatever the icon's width. */
-function MenuIcon({ children }: { children: ReactNode }) {
-  return <span className="flex w-5 shrink-0 items-center justify-center text-muted-foreground">{children}</span>;
-}
-
-/** One filter: a small pill-shaped dropdown. Options are data, so the items are drawn here. */
-function FilterSelect({ value, onChange, label, options }: { value: string; onChange: (v: string) => void; label: string; options: Array<{ value: string; label: string }> }) {
-  const active = value !== 'any';
+/** One round icon in the Actions column, with its name on hover. */
+function RowAction({ label, onClick, disabled, danger, children }: { label: string; onClick: () => void; disabled?: boolean; danger?: boolean; children: ReactNode }) {
   return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger
-        aria-label={label}
-        className={cn(
-          'h-8 w-auto gap-1.5 rounded-full border px-3 text-xs',
-          active ? 'border-primary/40 bg-primary/[0.06] text-foreground' : 'border-foreground/15 bg-transparent text-muted-foreground',
-        )}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((o) => (
-          <SelectItem key={o.value} value={o.value}>
-            {o.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex">
+          <button
+            type="button"
+            aria-label={label}
+            onClick={onClick}
+            disabled={disabled}
+            className={cn(
+              'inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+              danger ? 'enabled:hover:bg-destructive/10 enabled:hover:text-destructive' : 'enabled:hover:bg-primary/10 enabled:hover:text-primary',
+            )}
+          >
+            {children}
+          </button>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={4}>{label}</TooltipContent>
+    </Tooltip>
   );
 }
 

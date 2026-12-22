@@ -205,6 +205,34 @@ Deno.serve(async (req) => {
         return jsonResponse({ success: true });
       }
 
+      case "edit": {
+        // Name, email and phone, typed by staff. Every row of the person changes,
+        // so the list (which groups a person's rows) shows the new details.
+        const fullName = String(body.fullName ?? "").trim().slice(0, 120);
+        const email = String(body.email ?? "").trim().toLowerCase();
+        const phone = String(body.phone ?? "").trim().slice(0, 40) || null;
+        if (!fullName) return jsonResponse({ success: false, error: "Type their name" }, 400);
+        if (!isEmail(email)) return jsonResponse({ success: false, error: "Type a valid email" }, 400);
+        const ids = await personIds(supabase, lead.id, lead.email);
+        const { error } = await supabase.from("signup_leads").update({ full_name: fullName, email, phone }).in("id", ids);
+        if (error) throw new Error(error.message);
+        await log({ kind: "lead_edited", channel: "system", status: "ok", summary: "Details changed",
+          detail: { before: { name: lead.full_name, email: lead.email, phone: lead.phone }, after: { name: fullName, email, phone } } });
+        return jsonResponse({ success: true });
+      }
+
+      case "delete": {
+        // Gone for good: the person's rows and, with them, their log
+        // (lead_events cascades; a booked call keeps its row with no lead).
+        // An unused offer code is switched off so the link stops working.
+        await retireOffer(supabase, lead.offer_code);
+        const ids = await personIds(supabase, lead.id, lead.email);
+        const { error } = await supabase.from("signup_leads").delete().in("id", ids);
+        if (error) throw new Error(error.message);
+        console.log(LOG, "deleted lead", ids.join(","), "by", by);
+        return jsonResponse({ success: true, deleted: ids.length });
+      }
+
       default:
         return jsonResponse({ success: false, error: "Unknown action" }, 400);
     }
