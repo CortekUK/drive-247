@@ -209,10 +209,15 @@ const VEIL_RADIUS = 10;
 
 /** One rounded hole (a closed sub-path). */
 function holePath(r: Rect, viewportW: number, viewportH: number): string {
-  const x = Math.max(0, r.left - VEIL_PAD);
-  const y = Math.max(0, r.top - VEIL_PAD);
-  const w = Math.min(viewportW, r.left + r.width + VEIL_PAD) - x;
-  const h = Math.min(viewportH, r.top + r.height + VEIL_PAD) - y;
+  // The same space on opposite sides. Something against the screen's edge has
+  // no room there, and giving it only on the other side made the hole look
+  // pushed that way (Ghulam, 22 Dec 2026).
+  const padX = Math.max(0, Math.min(VEIL_PAD, r.left, viewportW - r.left - r.width));
+  const padY = Math.max(0, Math.min(VEIL_PAD, r.top, viewportH - r.top - r.height));
+  const x = Math.max(0, r.left - padX);
+  const y = Math.max(0, r.top - padY);
+  const w = Math.min(viewportW, r.left + r.width + padX) - x;
+  const h = Math.min(viewportH, r.top + r.height + padY) - y;
   const rad = Math.max(0, Math.min(VEIL_RADIUS, w / 2, h / 2));
   return (
     `M${x + rad},${y} H${x + w - rad} A${rad},${rad} 0 0 1 ${x + w},${y + rad} ` +
@@ -227,6 +232,26 @@ function veilPath(holes: readonly Rect[], viewportW: number, viewportH: number):
   const cut = holes.map((r) => holePath(r, viewportW, viewportH)).join(' ');
   return `path(evenodd, "M0,0 H${viewportW} V${viewportH} H0 Z ${cut}")`;
 }
+
+/** The phone's bottom bar. Its tabs fill it from edge to edge. */
+const PHONE_BAR = '[data-mobile-tab-bar]';
+/** Space kept between the clear hole and the bar's own edges. */
+const PHONE_BAR_MARGIN = 4;
+
+/**
+ * What to leave clear for one thing. A tab of the phone's bottom bar is as tall
+ * as the bar, so its hole stood out above the bar and "Vehicles" sat low in it
+ * (Ghulam, 22 Dec 2026): there the hole stays inside the bar, with the same
+ * space above and below.
+ */
+function clearBox(el: Element, r: Rect): Rect {
+  if (!el.closest(PHONE_BAR)) return r;
+  const trim = VEIL_PAD + PHONE_BAR_MARGIN;
+  return { top: r.top + trim, left: r.left + VEIL_PAD, width: r.width - VEIL_PAD * 2, height: r.height - trim * 2 };
+}
+
+const sameRect = (a: Rect | null, b: Rect | null): boolean =>
+  a === b || (!!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height);
 
 const union = (a: Rect, b: Rect): Rect => {
   const top = Math.min(a.top, b.top);
@@ -314,7 +339,9 @@ let lastTip: { x: number; y: number } | null = null;
  * tip, so on a wide anchor like the Portal / Website switch the card covered
  * the very thing it was describing.)
  */
-function tipFor(r: Rect, side: TourSide): { x: number; y: number } {
+function tipFor(r: Rect, side: TourSide, onPhoneBar = false): { x: number; y: number } {
+  // A tab of the phone's bottom bar: beside its icon, so its name can be read.
+  if (onPhoneBar) return { x: r.left + r.width * 0.84, y: r.top + r.height * 0.4 };
   // A small control (a menu button, a tab): point at its lower right, so the
   // arrow does not sit on top of the icon it is pointing at.
   if (r.width < 64 && r.height < 64) return { x: r.left + r.width * 0.74, y: r.top + r.height * 0.8 };
@@ -323,6 +350,9 @@ function tipFor(r: Rect, side: TourSide): { x: number; y: number } {
   const inset = Math.min(18, r.width / 3);
   return { x: side === 'left' ? r.left + inset : r.left + r.width - inset, y: r.top + r.height * 0.55 };
 }
+
+/** How often a step checks that its anchor has not moved. */
+const FOLLOW_MS = 250;
 
 /** Space between the anchor's edge and the card: room for the cursor. */
 const CARD_OFFSET = 24;
@@ -650,19 +680,21 @@ function TourLayer({
     // Take in the step's neighbours (`span`): Customers with Vehicles, the
     // money and paperwork rows as one block.
     const own: Rect = { top: box.top, left: box.left, width: box.width, height: box.height };
-    const parts: Rect[] = [own];
+    const parts: Rect[] = [clearBox(element, own)];
     let all = own;
     for (const selector of step.span ?? []) {
       const other = findAnchor([selector], document);
       if (!other || other === element) continue;
       const o = other.getBoundingClientRect();
       const r = { top: o.top, left: o.left, width: o.width, height: o.height };
-      parts.push(r);
+      parts.push(clearBox(other, r));
       all = union(all, r);
     }
-    setRect(all);
-    setAnchorBox(own);
-    setHoles(mergeHoles(parts));
+    // Unchanged: keep the old values, so checking often draws nothing again.
+    const nextHoles = mergeHoles(parts);
+    setRect((was) => (sameRect(was, all) ? was : all));
+    setAnchorBox((was) => (sameRect(was, own) ? was : own));
+    setHoles((was) => (was.length === nextHoles.length && was.every((h, i) => sameRect(h, nextHoles[i])) ? was : nextHoles));
   }, [element, onAnchorLost, step.span]);
 
   // Measure before paint so the cursor never lands in the wrong place for a
@@ -680,7 +712,15 @@ function TourLayer({
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     observer?.observe(element);
     observer?.observe(document.body);
+    // Something above can load late and push the anchor down (the trial strip,
+    // a card) with no scroll and no change of size: follow it.
+    const follow = setInterval(() => {
+      if (!document.contains(element)) return;
+      const b = element.getBoundingClientRect();
+      if (b.width > 0 || b.height > 0) measure();
+    }, FOLLOW_MS);
     return () => {
+      clearInterval(follow);
       window.removeEventListener('scroll', measure, true);
       window.removeEventListener('resize', measure);
       observer?.disconnect();
@@ -836,7 +876,7 @@ function TourLayer({
   const oversized = rect !== null && (rect.width * rect.height) / (viewportW * viewportH) > OVERSIZE;
   const centered = !hasAnchor || oversized || step.side === 'center';
   // The cursor points at the anchor itself, even when neighbours are cleared with it.
-  const tip = !centered && rect ? tipFor(anchorBox ?? rect, step.side) : null;
+  const tip = !centered && rect ? tipFor(anchorBox ?? rect, step.side, !!element?.closest(PHONE_BAR)) : null;
 
   const cardW = Math.min(
     centered ? (isWelcome || step.tabTourHint ? WELCOME_WIDTH : CENTERED_WIDTH) : CARD_WIDTH,
