@@ -23,6 +23,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
 import { ArrowLeft, Loader2, Mail } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -31,7 +32,9 @@ import { useAuth } from "@/stores/auth-store";
 import { toast } from "@/hooks/use-toast";
 import { useFirstRunWizard } from "@/hooks/use-first-run-wizard";
 import { useFirstRentalTourEligible } from "@/hooks/use-first-rental-tour";
-import { readTourProgress } from "@/lib/first-rental-tour";
+import { hasSeenTour, readTourProgress } from "@/lib/first-rental-tour";
+import { isTourSyncReady } from "@/lib/tour-sync";
+import { usePortalExperience } from "@/lib/v2-context";
 import { Button } from "@/components/ui-v2/button";
 import { CodeInput } from "@/components/ui-v2/code-input";
 import { Input } from "@/components/ui-v2/input";
@@ -64,39 +67,38 @@ const TOUR_SELECTOR = "[data-first-rental-tour],[data-tour-prompt],[data-tour-tr
  * "Next" (Haris, 6 Dec 2026: "when I click next it also appears and tour also").
  */
 const TOUR_QUIET_MS = 4_000;
-/** Between two steps the tour can wait this long for the next page's anchor. */
-const TOUR_STEP_GAP_MS = 10_000;
 
 /**
- * Is the tour running, or about to? True while a card, the resume prompt or the
- * page-to-page transit is on screen, AND in the gap between two steps: the tour
- * saves `status: 'active'` before it moves to the next page, so a run that was
- * on screen a moment ago and is still saved as active counts as running. A
- * stale "active" record (the tab closed mid-run) stops counting after
- * TOUR_STEP_GAP_MS without a card, so it can never hold the window back for good.
+ * Is the tour on screen, or still to come? Hamza, 22 Dec: the window opened
+ * first, the tour then started over it, and the window came back afterwards.
+ * Watching the screen alone can't tell that a tour is on its way: its saved
+ * state is read from the database first, which can take longer than
+ * TOUR_QUIET_MS. So the saved state decides: until it has been read, until the
+ * tour has started once, and while a run is unfinished (finishing or closing
+ * it clears the record), the tour goes first.
+ *
+ * `comes` is false where the tour is not going to start by itself, so nobody
+ * waits for a tour that never arrives.
  */
-function useTourBusy(appUserId: string | null): boolean {
-  const [busy, setBusy] = useState(false);
+function useTourBusy(appUserId: string | null, comes: boolean): boolean {
+  const [busy, setBusy] = useState(true);
   useEffect(() => {
     if (typeof document === "undefined") return;
-    let lastOnScreen = 0;
     const check = () => {
-      const now = Date.now();
       const onScreen = !!document.querySelector(TOUR_SELECTOR);
-      if (onScreen) lastOnScreen = now;
-      const midRun = readTourProgress(appUserId)?.status === "active" && now - lastOnScreen < TOUR_STEP_GAP_MS;
-      setBusy(onScreen || midRun);
+      const toCome = comes && (!isTourSyncReady() || !hasSeenTour(appUserId) || !!readTourProgress(appUserId));
+      setBusy(onScreen || toCome);
     };
     check();
     const observer = new MutationObserver(check);
     observer.observe(document.body, { childList: true, subtree: true });
-    // The step-gap clock runs out with nothing changing on screen.
+    // The saved state can change with nothing changing on screen.
     const timer = setInterval(check, 1_000);
     return () => {
       observer.disconnect();
       clearInterval(timer);
     };
-  }, [appUserId]);
+  }, [appUserId, comes]);
   return busy;
 }
 
@@ -124,9 +126,14 @@ const callSignupFn = (name: "signup-verify-email" | "signup-set-password", body:
 export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boolean }) {
   const { user, appUser } = useAuth();
   const { shouldShow: firstRunShowing, isLoading: firstRunLoading } = useFirstRunWizard();
+  const overdue = !!user?.created_at && isSignupVerifyOverdue(user.created_at);
   // A company the tour never runs for waits for nothing.
   const tourEligible = useFirstRentalTourEligible();
-  const tourBusy = useTourBusy(appUser?.id ?? null);
+  const { v2Link } = usePortalExperience();
+  // The tour starts on the dashboard. After the deadline the window waits for
+  // it there only, so staying on another page does not keep the window away.
+  const onDashboard = usePathname() === "/";
+  const tourBusy = useTourBusy(appUser?.id ?? null, tourEligible && !v2Link && (onDashboard || !overdue));
   const tourSettled = useQuietFor(
     suppressed || firstRunShowing || firstRunLoading || (tourEligible && tourBusy),
     tourEligible ? TOUR_QUIET_MS : 0,
@@ -154,7 +161,6 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
   }, [user]);
   const checked = !!user && fresh?.id === user.id;
   const pending = checked && fresh.pending;
-  const overdue = !!user?.created_at && isSignupVerifyOverdue(user.created_at);
   const left = user?.created_at ? timeLeftText(user.created_at) : null;
 
   const [dismissed, setDismissed] = useState(false);
@@ -184,14 +190,12 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
   }, [cooldown]);
 
   // Every visit: a page load or a new sign-in opens it again (spec 04.3).
-  // After the first-run questions and any tour (spec 04.1). Once overdue it no
-  // longer waits for a tour either: the portal waits for it (04.5).
+  // After the first-run questions and the tour (spec 04.1).
   // The email part can never be closed; the password part only once overdue.
   const mustFinish = overdue || stage !== "password";
-  // `tourSettled` already waits for the paywall and the first-run questions;
-  // once overdue only those two still hold it back, never the tour.
+  // `tourSettled` waits for the paywall, the first-run questions and the tour.
   const ahead = suppressed || firstRunShowing || firstRunLoading;
-  const open = pending && !ahead && (tourSettled || overdue) && (!dismissed || mustFinish);
+  const open = pending && !ahead && tourSettled && (!dismissed || mustFinish);
 
   /** The token's copy of app_metadata is stale after a change: fetch a fresh one. */
   const refresh = useCallback(async () => {
