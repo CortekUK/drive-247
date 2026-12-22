@@ -34,6 +34,7 @@ import { useFirstRunWizard } from "@/hooks/use-first-run-wizard";
 import { useFirstRentalTourEligible } from "@/hooks/use-first-rental-tour";
 import { hasSeenTour, readTourProgress } from "@/lib/first-rental-tour";
 import { isTourSyncReady } from "@/lib/tour-sync";
+import { useSystemAnnouncementPriority } from "@/lib/announcements/system-priority";
 import { usePortalExperience } from "@/lib/v2-context";
 import { Button } from "@/components/ui-v2/button";
 import { CodeInput } from "@/components/ui-v2/code-input";
@@ -134,8 +135,10 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
   // it there only, so staying on another page does not keep the window away.
   const onDashboard = usePathname() === "/";
   const tourBusy = useTourBusy(appUser?.id ?? null, tourEligible && !v2Link && (onDashboard || !overdue));
+  // A system notice someone is reading is not covered: this opens after it.
+  const noticeOpen = useSystemAnnouncementPriority() === "open";
   const tourSettled = useQuietFor(
-    suppressed || firstRunShowing || firstRunLoading || (tourEligible && tourBusy),
+    suppressed || firstRunShowing || firstRunLoading || noticeOpen || (tourEligible && tourBusy),
     tourEligible ? TOUR_QUIET_MS : 0,
   );
 
@@ -280,9 +283,17 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
     return left ? `${left} to finish this.` : null;
   }, [left, overdue]);
 
-  if (!pending) return null;
+  // Still to come, or on screen. A new-feature window opens sooner than this one
+  // and was pushed away by it seconds later; it waits for this mark to go
+  // (hooks/use-announcement-blocked.ts). Gone once done, or closed for this visit.
+  const due = (checked ? pending : needsSignupVerify(user)) && (!dismissed || mustFinish);
+  const mark = due ? <span hidden data-account-setup-due="" /> : null;
+
+  if (!pending) return mark;
 
   return (
+    <>
+    {mark}
     <Dialog
       open={open}
       onOpenChange={(next) => {
@@ -419,5 +430,6 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
         )}
       </DialogContent>
     </Dialog>
+    </>
   );
 }
