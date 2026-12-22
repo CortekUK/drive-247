@@ -16,12 +16,12 @@ export function Toaster() {
         const faded = variant === "v2Destructive";
         return (
           <Toast key={id} {...props} variant={variant}>
-            <div className="grid gap-1">
+            <div className={faded ? "grid min-w-0 gap-1" : "grid gap-1"}>
               {title && <ToastTitle>{title}</ToastTitle>}
               {/* The dimmed description is for white on solid red; on the tint
                   it costs the reason 0.7 of its contrast, so it reads at full. */}
               {description && (
-                <ToastDescription className={faded ? "opacity-100" : undefined}>{description}</ToastDescription>
+                <ToastDescription className={faded ? "opacity-100 [overflow-wrap:anywhere]" : undefined}>{description}</ToastDescription>
               )}
             </div>
             {action}
