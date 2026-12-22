@@ -38,6 +38,7 @@ import {
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { requireActiveSubscription } from "../_shared/subscription-gate.ts";
+import { closePausesResumedInStripe } from "../_shared/subscription-pause.ts";
 import { sendAccessStoppedEmail, sendCancellationReminder } from "../_shared/billing-emails.ts";
 
 type Mode = "test" | "live";
@@ -944,6 +945,16 @@ Deno.serve(async (req) => {
               tenant_id: tenantId,
               stripe_subscription_id: snap.stripe_subscription_id,
               error: error.message,
+            });
+          }
+          // Resumed in Stripe by hand: close the pause booked here too.
+          try {
+            await closePausesResumedInStripe(supabase, snap.stripe_subscription_id, snap.pause_collection);
+          } catch (e) {
+            errors.push({
+              tenant_id: tenantId,
+              stripe_subscription_id: snap.stripe_subscription_id,
+              error: `close pause: ${(e as Error)?.message ?? e}`,
             });
           }
           // NOTE: deliberately no writes to `tenants` here — see invariant 2.
