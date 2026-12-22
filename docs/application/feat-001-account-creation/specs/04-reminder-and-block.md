@@ -14,6 +14,10 @@ the portal waits for it.
   card, prompt or transit on screen (`data-first-rental-tour`, `data-tour-prompt`,
   `data-tour-transit`), read from the page so the tours themselves are not changed. *(Found testing
   step 5: without this, the verify window opened underneath the Trax tour card.)*
+  It also waits for a tour that has not started yet or is part way through: until the tour's saved
+  state has been read, the tour has started once, and that run is finished or closed. After the
+  deadline (04.4) this wait applies on the dashboard only, where the tour starts. *(Hamza, 22 Dec
+  2026: the window opened, the tour started over it, and the window came back after the tour.)*
 - 04.2 The email code can't be skipped: while the email is not proved the window has no "Not now",
   no close button, and Esc or a click outside does nothing *(Haris, 2 Dec 2026: "it must have to
   verify its email")*. Once the email is proved, closing the password part lets the person use the
