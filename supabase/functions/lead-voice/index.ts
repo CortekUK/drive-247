@@ -101,7 +101,12 @@ async function voice(supabase: Any, p: Record<string, string>): Promise<Response
   const line = await lineNumber(supabase);
 
   // ── Bryan's browser calling a lead ─────────────────────────────────────────
-  const dest = sipNumber(to);
+  // Telnyx gives the dialled number either as the SIP address the browser used
+  // or as a plain number. Anything other than the line's own number is a call
+  // going out; a call coming in is always to the line number.
+  const plain = /^sips?:/i.test(to.trim()) ? "" : normalizeE164(to);
+  const dest = sipNumber(to) ?? (plain && /^\+\d{10,15}$/.test(plain) && plain !== line ? plain : null);
+  console.log(LOG, "voice", dest ? "outbound" : "inbound", sid);
   if (dest) {
     const since = new Date(Date.now() - 2 * 60_000).toISOString();
     const { data: row } = await supabase.from("lead_calls").select("id")
@@ -215,7 +220,9 @@ async function recording(supabase: Any, callId: string, p: Record<string, string
     return;
   }
   const audio = await res.blob();
-  const transcript = await transcribe(audio, row.lead_id ?? "", "lead-voice", recUrl.toLowerCase().includes(".wav") ? "call.wav" : "call.mp3");
+  // Whisper refuses a clip under a few tenths of a second.
+  const tooShort = (Number.isFinite(dur) && dur < 2) || audio.size < 4000;
+  const transcript = tooShort ? "[Too short to transcribe]" : await transcribe(audio, row.lead_id ?? "", "lead-voice", recUrl.toLowerCase().includes(".wav") ? "call.wav" : "call.mp3");
   await supabase.from("lead_calls").update({
     recording_url: recUrl, transcript, ...(Number.isFinite(dur) && dur > 0 ? { duration_sec: dur } : {}), updated_at: new Date().toISOString(),
   }).eq("id", row.id);
