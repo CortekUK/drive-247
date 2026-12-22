@@ -539,6 +539,9 @@ export function OnboardingScreen() {
     (accountMode === "create" || accountMode === "tenant");
   // The last question is answered and the build screen is about to open.
   const startingTrial = dialogStep === "payment" && !isMockSignup() && !resolving && !exitOffer;
+  // The logo loaders have no cross: they move on by themselves (Hamza, 22 Dec).
+  // If starting the trial fails it comes back, as the only way out.
+  const loaderOnly = (startingTrial && !state.error) || (resolving && !exitOffer);
   const onPasswordScreen =
     dialogStep === "account" && step !== "verify" && !state.signInPrompt && accountMode === "password";
 
@@ -615,17 +618,19 @@ export function OnboardingScreen() {
                 : `${PROGRESS_LABELS[progressIndex]}.${state.busy ? " Working, please wait." : ""}`}
           </p>
 
-          <button
-            type="button"
-            onClick={onCloseButton}
-            disabled={state.busy || resolving || accountReset.busy || offerApplying}
-            aria-label={dialogStep === "account" ? "Close" : "Finish later"}
-            className={cn(
-              "absolute top-4 right-4 z-10 flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 ease-out max-sm:top-2 max-sm:right-2 max-sm:size-11 hover:bg-foreground/[0.05] hover:text-foreground disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none sm:top-6 sm:right-8",
-            )}
-          >
-            <X className="h-[18px] w-[18px]" />
-          </button>
+          {loaderOnly ? null : (
+            <button
+              type="button"
+              onClick={onCloseButton}
+              disabled={state.busy || resolving || accountReset.busy || offerApplying}
+              aria-label={dialogStep === "account" ? "Close" : "Finish later"}
+              className={cn(
+                "absolute top-4 right-4 z-10 flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 ease-out max-sm:top-2 max-sm:right-2 max-sm:size-11 hover:bg-foreground/[0.05] hover:text-foreground disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none sm:top-6 sm:right-8",
+              )}
+            >
+              <X className="h-[18px] w-[18px]" />
+            </button>
+          )}
 
           {/* Card step redesign (Haris brief, 4 Dec): the progress sits top left,
               fixed in place, opposite the close button, never over the form. */}
