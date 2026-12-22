@@ -17,14 +17,15 @@ The banner on every portal page while there is no card, and the card form it ope
 - **03.7** Only an admin of the company (or a super admin) can add the card; a setup intent from another customer is refused.
 - **03.8** `?addCard=1&src=<source>` on any portal page opens the form (the emails' button lands there); the parameters are taken off the address first.
 - **03.9** After the card is saved the window closes with "Card added. You're all set." (from Publish: "Card added. Your booking site is going live."). The "Your free trial is on" confirmation does not open for it as well.
+- **03.10** On a phone (under 640px) the strip is one short line with no icon: "Trial ends [Jan 5] · [20]% off saved", then **Add card** as a small text link that always shows. In the last 3 days it starts "Account closes [Jan 5]". With no saved discount that part is left out (Ghulam, 22 Dec 2026; `noCardPhoneLine`). Computers keep 03.1's sentence and button.
 
 ## Worked examples
 
 | # | Trial ends | Now | Banner |
 |---|---|---|---|
-| 1 | 17 Dec 12:00 | 3 Dec 12:00 | "ends on 17 December (14 days left)", blue |
-| 2 | 17 Dec 12:00 | 14 Dec 12:01 | "closes on 17 December (3 days left)", amber |
-| 3 | 17 Dec 12:00 | 16 Dec 13:00 | "closes on 17 December (1 day left)", amber |
+| 1 | 17 Dec 12:00 | 3 Dec 12:00 | "ends on December 17 (14 days left)", blue |
+| 2 | 17 Dec 12:00 | 14 Dec 12:01 | "closes on December 17 (3 days left)", amber |
+| 3 | 17 Dec 12:00 | 16 Dec 13:00 | "closes on December 17 (1 day left)", amber |
 | 4 | 17 Dec 12:00 | 17 Dec 12:01 | none (trial over) |
 | 5 | card on file | any | none |
 
@@ -50,6 +51,7 @@ Saving a card charges nothing. The trial end date is never sent to Stripe, so it
 |---|---|
 | 03.1, 03.2 and every worked example | `evals/03-banner-and-add-card.test.ts` (Vitest: `needsCard`, `noCardBanner`) |
 | 03.3–03.5, 03.7 | `evals/03-banner-and-add-card.test.ts` (source); `evals/staging.mjs` (a real card on staging: defaults, trial end, coupon) |
+| 03.10 | `evals/03-banner-and-add-card.test.ts` (the words); QA report (how it looks on a phone) |
 | 03.6, 03.8, 03.9 | QA report (a declined test card; the emails' link; the messages after saving) |
 
 ## Not in this spec

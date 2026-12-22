@@ -638,7 +638,23 @@ const BannerRow = forwardRef<HTMLButtonElement, BannerRowProps>(
         data-severity={banner.severity}
         data-banner-id={banner.id}
       >
-        <div className="flex flex-col gap-2 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:gap-3">
+        {banner.phoneLine && (
+          <div className="flex h-9 items-center justify-center gap-1.5 px-3 text-[13px] sm:hidden">
+            <span className={cn("min-w-0 truncate", tone.title)}>{banner.phoneLine}</span>
+            {banner.action && (
+              <>
+                <span aria-hidden className={cn("shrink-0", tone.body)}>·</span>
+                <ActionButton action={banner.action} tone={tone} skin={skin} link />
+              </>
+            )}
+          </div>
+        )}
+        <div
+          className={cn(
+            "flex flex-col gap-2 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:gap-3",
+            banner.phoneLine && "max-sm:hidden",
+          )}
+        >
           <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
             <Icon
               className={cn("mt-0.5 h-4 w-4 shrink-0 sm:mt-0", tone.icon)}
@@ -746,17 +762,26 @@ function ActionButton({
   tone,
   skin,
   ghost,
+  link,
 }: {
   action: BannerAction;
   tone: Tone;
   skin: ControlSkin;
   ghost?: boolean;
+  /** A small text link inside a phone's one-line notice (`phoneLine`). */
+  link?: boolean;
 }): ReactNode {
-  const classes = cn(
-    `inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap ${skin.radius} px-3 text-xs font-medium sm:h-8`,
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current focus-visible:ring-offset-1",
-    ghost ? cn("bg-transparent", skin.ghostHover, tone.body) : tone.btn,
-  );
+  const classes = link
+    ? cn(
+        "inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap font-semibold underline underline-offset-2",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current",
+        tone.icon,
+      )
+    : cn(
+        `inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap ${skin.radius} px-3 text-xs font-medium sm:h-8`,
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current focus-visible:ring-offset-1",
+        ghost ? cn("bg-transparent", skin.ghostHover, tone.body) : tone.btn,
+      );
 
   if (action.href) {
     // Some fixes genuinely live outside the portal — a chargeback can only be

@@ -45,6 +45,16 @@ export function noCardBanner(trialEndMs: number, nowMs: number, timeZone?: strin
   return { text, closing, daysLeft: left };
 }
 
+/**
+ * The same banner on a phone, one short line; "Add card" follows it as a link
+ * (Ghulam, 22 Dec 2026): "Trial ends Jan 5 · 20% off saved".
+ */
+export function noCardPhoneLine(trialEndMs: number, nowMs: number, percentOff?: number | null, timeZone?: string): string {
+  const date = new Date(trialEndMs).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(timeZone ? { timeZone } : {}) });
+  const lead = trialDaysLeft(trialEndMs, nowMs) <= 3 ? `Account closes ${date}` : `Trial ends ${date}`;
+  return percentOff ? `${lead} · ${percentOff}% off saved` : lead;
+}
+
 /** Where the card form was opened from (PostHog `card_added_later.source`). */
 export type CardSource = "banner" | "email_day1" | "email_day7" | "email_day12" | "email_day13" | "publish" | "bryan" | "billing";
 
