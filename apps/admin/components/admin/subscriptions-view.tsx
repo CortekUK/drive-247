@@ -488,7 +488,7 @@ export function SubscriptionsView() {
                 {tab === 'requests' && <TableHead>Asked</TableHead>}
                 {tab === 'requests' && <TableHead>Reason</TableHead>}
                 <TableHead>Balance</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead>Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -600,7 +600,7 @@ export function SubscriptionsView() {
                           ? <span className="text-destructive">{money(r.due_cents)} due</span>
                           : <span className="text-success">Nothing due</span>}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
+                    <TableCell className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <div className="inline-flex items-center gap-1">
                         <ActionButton label={`Open in Stripe${r.stripe_account === 'uk' ? ' (UK account)' : ''}`}>
                           <a
