@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, Mail } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { GoogleMark } from "@/components/ui/google-mark";
 import { Button } from "@/components/ui-v2/button";
 import { Label } from "@/components/ui-v2/label";
 import { toast } from "@/hooks/use-toast";
@@ -128,11 +129,14 @@ export function SignInMethodsV2({
       ) : (
         <div className="divide-y divide-border rounded-xl border border-border">
           <div className="flex items-center justify-between gap-3 p-3">
-            <div className="min-w-0">
-              <p className="text-sm font-medium">Email and password</p>
-              <p className="text-[12px] text-muted-foreground">
-                {methods.password ? "Set" : "No password yet"}
-              </p>
+            <div className="flex min-w-0 items-center gap-3">
+              <Mail className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+              <div className="min-w-0">
+                <p className="text-sm font-medium">Email and password</p>
+                <p className="text-[12px] text-muted-foreground">
+                  {methods.password ? "Set" : "No password yet"}
+                </p>
+              </div>
             </div>
             {!methods.password && (
               <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={onSetPassword}>
@@ -140,12 +144,17 @@ export function SignInMethodsV2({
               </Button>
             )}
           </div>
-          <div className="flex items-center justify-between gap-3 p-3">
-            <div className="min-w-0">
-              <p className="text-sm font-medium">Google</p>
-              <p className="truncate text-[12px] text-muted-foreground">
-                {methods.google !== null ? `Connected (${methods.google || "Google account"})` : "Not connected"}
-              </p>
+          {/* Google's own mark and the sign-in page's button colours (Ghulam, 22 Dec 2026).
+              On a phone the button takes its own line, so nothing is cut short. */}
+          <div className="flex items-center justify-between gap-3 p-3 max-sm:flex-wrap">
+            <div className="flex min-w-0 items-center gap-3">
+              <GoogleMark className="size-5 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-sm font-medium">Google</p>
+                <p className="truncate text-[12px] text-muted-foreground">
+                  {methods.google !== null ? `Connected (${methods.google || "Google account"})` : "Not connected"}
+                </p>
+              </div>
             </div>
             {inApp ? (
               <p className="max-w-[45%] text-right text-[11px] text-muted-foreground">
@@ -155,7 +164,7 @@ export function SignInMethodsV2({
               <Button
                 variant="outline"
                 size="sm"
-                className="max-sm:min-h-11"
+                className="shrink-0 max-sm:min-h-11 max-sm:w-full"
                 onClick={disconnect}
                 disabled={busy !== null}
               >
@@ -165,11 +174,12 @@ export function SignInMethodsV2({
               <Button
                 variant="outline"
                 size="sm"
-                className="max-sm:min-h-11"
+                className="shrink-0 gap-2 border-primary/20 bg-primary/[0.06] hover:border-primary/30 hover:bg-primary/[0.12] dark:bg-primary/10 dark:hover:bg-primary/20 max-sm:min-h-11 max-sm:w-full"
                 onClick={connect}
                 disabled={busy !== null}
               >
-                {busy === "connect" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Connect Google"}
+                {busy === "connect" ? <Loader2 className="animate-spin" aria-hidden /> : <GoogleMark className="size-4" />}
+                {busy === "connect" ? "Connecting…" : "Connect Google"}
               </Button>
             )}
           </div>
