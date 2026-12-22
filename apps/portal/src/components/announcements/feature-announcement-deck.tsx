@@ -93,6 +93,8 @@ function stackTitle(title: string) {
     <>
       {trimmed.slice(0, space)}
       <br />
+      {/* Phones hide the break; without this the two words ran together. */}
+      {' '}
       {trimmed.slice(space + 1)}
     </>
   );
