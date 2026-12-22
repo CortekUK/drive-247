@@ -1,10 +1,10 @@
 # QA report · feat-021 · "Skip for now" on the card step
 
-**Checked by:** Haris (run by Claude in a real browser on ray1, 3 Dec 2026; screenshots on the Desktop, folder "feat-021 QA proof") · **Status:** 8 of 13 checked · **Evals:** 46/46 proved (`evals/RESULTS.md`)
+**Checked by:** Haris (run by Claude in a real browser on ray1, 3 Dec 2026; screenshots on the Desktop, folder "feat-021 QA proof") · **Status:** 10 of 15 checked · **Evals:** 46/46 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | https://ray1.drive-247.com (staging database, Stripe test mode) | 8 of 11 |
+| 1. Full check | https://ray1.drive-247.com (staging database, Stripe test mode) | 10 of 13 |
 | 2. Staging look | https://staging.drive-247.com | 0 of 1 |
 | 3. Production check | https://drive-247.com, switch still OFF | 0 of 1 |
 
@@ -92,9 +92,29 @@ Super admin switch: **Settings → Signup → Card step → "Let new signups Ski
 
 - **Where:** a portal on `ray2` whose trial has no card
 - **Why by hand:** spec 03, a screen
-- **Do:** Press **Add card** on the banner. Look on a computer and on a phone. Add the test card.
-- **You should see:** A wide window: the Drive247 logo and "Add a card" on a soft purple panel, the card form beside it (under it on a phone). Nothing is cut off; on a short screen it scrolls. After adding the card: the window closes, "Card added. You're all set." shows, and the banner goes. No other window opens.
-- **How to be sure:** The trial end date on Billing is the same as before.
+- **Do:** Press **Add card** on the banner. Look on a computer.
+- **You should see:** A wide window: the Drive247 logo and "Add a card" on a soft purple panel, the card form beside it. Nothing is cut off; on a short screen it scrolls.
+- **How to be sure:** The words, the logo and the card fields can all be read without zooming.
+- [x] Checked · Hamza · 22 Dec 2026 · on https://after-main-two.portal.ray2.drive-247.com
+- **They said:** "Yes, looks right"
+
+### 14. After adding a card, only one message (split from item 13, 22 Dec 2026)
+
+- **Where:** a portal on `ray2` whose trial has no card
+- **Why by hand:** spec 03.9, a screen
+- **Do:** Press **Add card** on the banner and add the test card.
+- **You should see:** "Card added. You're all set." No other window opens.
+- **How to be sure:** The banner now says when the card will be charged, and the trial end date is the same as before.
+- [x] Checked · Hamza · 22 Dec 2026 · on https://after-main-two.portal.ray2.drive-247.com
+- **They said:** "Only "Card added""
+
+### 15. The "Add a card" window on a phone (split from item 13, 22 Dec 2026)
+
+- **Where:** a portal on `ray2` whose trial has no card, on a real phone
+- **Why by hand:** spec 03, a screen
+- **Do:** Press **Add card** on the banner.
+- **You should see:** The soft purple panel with the logo on top and the card form under it. Nothing is cut off, and the window scrolls if it is taller than the screen.
+- **How to be sure:** Tap a card field: with the keyboard open you can still reach the **Add card** button.
 - [ ] Checked
 
 ## Part 2 · Staging look

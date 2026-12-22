@@ -1099,7 +1099,7 @@ export function AccountStep({
             )}
           </div>
 
-          <div>
+          <div className="relative">
             <Label htmlFor="signup-signin-password" className={SIGNUP_LABEL}>
               Password
             </Label>
@@ -1133,15 +1133,27 @@ export function AccountStep({
             {inlineSignInError && (
               <FieldError id="signup-signin-password-error">{inlineSignInError}</FieldError>
             )}
+            {/* On the label's line, at the right (Ghulam, 22 Dec). Last in the
+                markup, so Tab still goes from the email to the password. */}
+            <div className="absolute top-0 right-0 flex">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={openReset}
+                className={cn(
+                  SIGNUP_QUIET,
+                  "relative text-[13px] leading-none font-medium whitespace-nowrap max-sm:after:absolute max-sm:after:-inset-x-2 max-sm:after:-top-4 max-sm:after:-bottom-1 max-sm:after:content-['']",
+                )}
+              >
+                Forgot password?
+              </button>
+            </div>
           </div>
         </div>
 
         <ColumnActions>
           <ColumnButton busy={busy}>{busy ? "Signing in…" : "Sign in"}</ColumnButton>
           <ColumnLinks>
-            <button type="button" disabled={busy} onClick={openReset} className={cn(SIGNUP_QUIET, SIGNUP_HIT, "max-sm:whitespace-nowrap")}>
-              Forgot password?
-            </button>
             <button type="button" disabled={busy} onClick={useDifferentEmail} className={cn(SIGNUP_QUIET, SIGNUP_HIT, "max-sm:whitespace-nowrap")}>
               New here?{" "}
               <span className="font-semibold text-indigo-600 dark:text-indigo-400">Create an account</span>
@@ -1708,7 +1720,7 @@ function signInPanelCopy(reason: string): { title: string; body: string } {
   switch (reason) {
     case "EMAIL_IN_SIGNUP":
       return {
-        title: "Sign in",
+        title: "Welcome back",
         body: SIGNUP_ERROR_COPY.EMAIL_IN_SIGNUP,
       };
     case "EMAIL_EXISTS_SIGN_IN":
