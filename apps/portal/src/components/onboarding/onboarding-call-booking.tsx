@@ -33,6 +33,7 @@ import {
   Video,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui-v2/dialog";
+import { Drive247Panel } from "@/components/shared/drive247-panel";
 import { Button } from "@/components/ui-v2/button";
 import { Input } from "@/components/ui-v2/input";
 import { Label } from "@/components/ui-v2/label";
@@ -445,14 +446,8 @@ function ZonePicker({ current, onPick }: { current: string; onPick: (tz: string)
 }
 
 /**
- * The Drive247 side of the dialog: the logo in its own colours, Bryan, the
- * call, and (after the first step) the time picked.
- *
- * A LIGHT panel (review, 23 Nov): on the deep indigo one the "247" of the
- * logo, itself indigo and violet, did not show. Here the black "Drive" and the
- * coloured "247" both read, and the brand colours live in the soft wash and
- * the glows. In dark mode the panel is near-black, which the "247" still
- * stands out on.
+ * The Drive247 side of the dialog: the logo, Bryan, the call, and (after the
+ * first step) the time picked.
  */
 function HostPanel({
   cal,
@@ -466,38 +461,7 @@ function HostPanel({
   moving: boolean;
 }) {
   return (
-    <aside className="relative isolate flex flex-col gap-7 overflow-hidden border-b border-[#4f46e5]/10 bg-[linear-gradient(165deg,#eef2ff_0%,#f5f3ff_55%,#ede9fe_100%)] p-7 text-[#1e1b4b] md:border-b-0 md:border-r md:p-9 dark:border-white/10 dark:bg-[linear-gradient(165deg,#16142c_0%,#110f22_100%)] dark:text-white">
-      {/* The 247 glow: indigo and violet light in the wash. */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-24 -top-24 -z-10 size-72 rounded-full bg-[#6366f1] opacity-20 blur-3xl dark:opacity-25"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-28 -right-20 -z-10 size-72 rounded-full bg-[#8b5cf6] opacity-20 blur-3xl dark:opacity-25"
-      />
-      {/* Lines, very faint (Ghulam, 23 Nov): a fine grid that fades out from
-          the top right. Decoration only. (Diagonal speed lines in the bottom
-          corner were tried and taken out: they did not look good.) */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 [--grid:rgba(79,70,229,0.08)] dark:[--grid:rgba(255,255,255,0.05)]"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, var(--grid) 1px, transparent 1px), linear-gradient(to bottom, var(--grid) 1px, transparent 1px)",
-          backgroundSize: "28px 28px",
-          maskImage: "radial-gradient(130% 75% at 100% 0%, #000 0%, transparent 70%)",
-          WebkitMaskImage: "radial-gradient(130% 75% at 100% 0%, #000 0%, transparent 70%)",
-        }}
-      />
-
-      {/* The logo in its own colours: black "Drive" on the light panel, white
-          on the dark one; the "247" is the same in both. */}
-      {/* eslint-disable-next-line @next/next/no-img-element -- the Drive247 wordmark from /public */}
-      <img src="/drive247-logo-light.png" alt="Drive247" className="h-8 w-auto self-start dark:hidden" />
-      {/* eslint-disable-next-line @next/next/no-img-element -- the Drive247 wordmark from /public */}
-      <img src="/drive247-logo-dark.png" alt="Drive247" className="hidden h-8 w-auto self-start dark:block" />
-
+    <Drive247Panel className="gap-7 p-7 md:p-9">
       <div className="flex items-center gap-4 md:flex-col md:items-start">
         {/* eslint-disable-next-line @next/next/no-img-element -- a 200px avatar from /public */}
         <img
@@ -552,7 +516,7 @@ function HostPanel({
         <span className="size-1.5 rounded-full bg-[#4f46e5] dark:bg-[#a5b4fc]" aria-hidden="true" />
         Included free with your Drive247 trial
       </p>
-    </aside>
+    </Drive247Panel>
   );
 }
 

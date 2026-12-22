@@ -37,7 +37,7 @@ The banner on every portal page while there is no card, and the card form it ope
 
 ## Screens
 
-`components/banners/sources/no-card-trial-banner.tsx`, `components/card-skip/add-card-host.tsx` (mounted in `(dashboard)/layout.tsx`), `lib/card-skip.ts`.
+`components/banners/sources/no-card-trial-banner.tsx`, `components/card-skip/add-card-host.tsx` (mounted in `(dashboard)/layout.tsx`; since 22 Dec 2026 a wider window with `components/shared/drive247-panel.tsx`, the panel of Bryan's call window, beside the form, and above it on a phone), `lib/card-skip.ts`.
 
 ## Money and safety
 

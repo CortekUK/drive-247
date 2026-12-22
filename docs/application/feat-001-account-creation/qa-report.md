@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 6 of 66 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 7 of 66 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 6 of 66 |
+| 1. Full check | `ray2` only, never localhost | 7 of 66 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -462,7 +462,8 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** "Connect Google" → pick a Google account with another email.
 - **You should see:** "You chose <the Google email>. Please choose <your email> instead, the email you use here." Nothing connected.
 - **How to be sure:** Signing in with that Google account does not open this portal account.
-- [ ] Checked
+- [x] Checked · Hamza · 22 Dec 2026 · on https://no-questions-test.portal.ray2.drive-247.com
+- **They said:** "Yes, it showed"
 
 #### 47. Changing email with Google connected
 

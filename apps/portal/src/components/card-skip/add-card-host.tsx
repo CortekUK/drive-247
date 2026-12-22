@@ -14,6 +14,9 @@
  * card is saved, sets it as the default on the customer and the subscription
  * without touching the trial end date. A declined card or a failed 3-D Secure
  * shows Stripe's message on the form; the trial carries on.
+ *
+ * Ghulam, 22 Dec 2026: wider, with the Drive247 panel beside the form (above it
+ * on a phone). The whole window scrolls when the screen is short.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,11 +26,13 @@ import { loadStripe } from "@stripe/stripe-js/pure";
 import type { Stripe as StripeJs } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { useQueryClient } from "@tanstack/react-query";
+import { useTheme } from "next-themes";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Drive247Panel } from "@/components/shared/drive247-panel";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
@@ -74,6 +79,7 @@ export function AddCardHost() {
   const { tenant } = useTenant();
   const { refetch } = useTenantSubscription();
   const queryClient = useQueryClient();
+  const { resolvedTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState<CardSource>("banner");
   const [start, setStart] = useState<StartAnswer | null>(null);
@@ -142,54 +148,71 @@ export function AddCardHost() {
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close(addedRef.current)}>
-      <DialogContent className="sm:max-w-md" data-testid="add-card-dialog">
-        <DialogHeader>
-          <DialogTitle>{words.title}</DialogTitle>
-          <DialogDescription>{words.line}</DialogDescription>
-        </DialogHeader>
+      <DialogContent
+        // The soft blur the other v2 windows have, not the dark cover.
+        overlayClassName="bg-black/30 supports-[backdrop-filter]:backdrop-blur-md"
+        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-3xl border-0 p-0 sm:max-w-md sm:rounded-3xl md:max-w-[840px]"
+        data-testid="add-card-dialog"
+      >
+        <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] overflow-y-auto overscroll-contain md:grid-cols-[320px_minmax(0,1fr)]">
+          <Drive247Panel className="gap-5 p-6 md:justify-between md:p-9">
+            <div className="space-y-2">
+              <DialogTitle className="text-[22px] font-semibold leading-tight tracking-tight md:text-[26px]">{words.title}</DialogTitle>
+              <DialogDescription className="text-[14px] leading-relaxed text-[#1e1b4b]/70 dark:text-white/70">{words.line}</DialogDescription>
+            </div>
+          </Drive247Panel>
 
-        {loadError ? (
-          <p className="text-sm text-destructive" role="alert">{loadError}</p>
-        ) : start?.hasCard ? (
-          <div className="space-y-3">
-            <p className="text-sm">A card is already on file. You're all set.</p>
-            <Button onClick={() => close(true)}>Done</Button>
+          <div className="flex flex-col justify-center p-6 md:min-h-[460px] md:p-9 md:pt-14">
+            {loadError ? (
+              <p className="text-sm text-destructive" role="alert">{loadError}</p>
+            ) : start?.hasCard ? (
+              <div className="space-y-3">
+                <p className="text-sm">A card is already on file. You're all set.</p>
+                <Button onClick={() => close(true)}>Done</Button>
+              </div>
+            ) : !start || !stripePromise || !start.clientSecret ? (
+              <Opening />
+            ) : (
+              <Elements
+                key={start.clientSecret}
+                stripe={stripePromise}
+                options={{ clientSecret: start.clientSecret, appearance: { theme: resolvedTheme === "dark" ? "night" : "stripe" } }}
+              >
+                <CardForm
+                  source={source}
+                  tenantId={tenant?.id ?? null}
+                  onSaved={() => {
+                    addedRef.current = true;
+                    refetch();
+                    // The trial countdown's next-bill figure was read with no card
+                    // (Stripe answers then without the discount): read it again.
+                    void queryClient.invalidateQueries({ queryKey: ["trial-next-invoice"] });
+                    void queryClient.invalidateQueries({ queryKey: ["booking-site-held"] });
+                    toast.success(source === "publish" ? "Card added. Your booking site is going live." : "Card added. You're all set.");
+                    close(true);
+                  }}
+                />
+              </Elements>
+            )}
           </div>
-        ) : !start || !stripePromise || !start.clientSecret ? (
-          <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> Opening the card form…
-          </div>
-        ) : (
-          <Elements
-            key={start.clientSecret}
-            stripe={stripePromise}
-            options={{ clientSecret: start.clientSecret, appearance: { theme: "stripe" } }}
-          >
-            <CardForm
-              source={source}
-              tenantId={tenant?.id ?? null}
-              onSaved={() => {
-                addedRef.current = true;
-                refetch();
-                // The trial countdown's next-bill figure was read with no card
-                // (Stripe answers then without the discount): read it again.
-                void queryClient.invalidateQueries({ queryKey: ["trial-next-invoice"] });
-                void queryClient.invalidateQueries({ queryKey: ["booking-site-held"] });
-                toast.success(source === "publish" ? "Card added. Your booking site is going live." : "Card added. You're all set.");
-                close(true);
-              }}
-            />
-          </Elements>
-        )}
+        </div>
       </DialogContent>
     </Dialog>
   );
 }
 
+const Opening = () => (
+  <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
+    <Loader2 className="size-4 animate-spin" /> Opening the card form…
+  </div>
+);
+
 function CardForm({ source, tenantId, onSaved }: { source: CardSource; tenantId: string | null; onSaved: () => void }) {
   const stripe = useStripe();
   const elements = useElements();
   const [busy, setBusy] = useState(false);
+  /** Stripe has drawn its fields; until then the button would stand alone. */
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
@@ -233,7 +256,13 @@ function CardForm({ source, tenantId, onSaved }: { source: CardSource; tenantId:
 
   return (
     <form onSubmit={submit} className="space-y-4">
+      {!ready && <Opening />}
       <PaymentElement
+        onReady={() => setReady(true)}
+        onLoadError={() => {
+          setReady(true);
+          setError("We couldn't open the card form. Please close this and try again.");
+        }}
         options={{
           layout: "tabs",
           wallets: { link: "never", applePay: "auto", googlePay: "auto" },
@@ -245,7 +274,7 @@ function CardForm({ source, tenantId, onSaved }: { source: CardSource; tenantId:
           {error}
         </p>
       )}
-      <Button type="submit" className="w-full" disabled={!stripe || busy}>
+      <Button type="submit" className={ready ? "min-h-11 w-full" : "hidden"} disabled={!stripe || busy}>
         {busy ? <Loader2 className="size-4 animate-spin" /> : null}
         {busy ? "Saving your card…" : source === "publish" ? "Add card and go live" : "Add card"}
       </Button>

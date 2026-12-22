@@ -1,10 +1,10 @@
 # QA report · feat-021 · "Skip for now" on the card step
 
-**Checked by:** Haris (run by Claude in a real browser on ray1, 3 Dec 2026; screenshots on the Desktop, folder "feat-021 QA proof") · **Status:** 8 of 12 checked · **Evals:** 46/46 proved (`evals/RESULTS.md`)
+**Checked by:** Haris (run by Claude in a real browser on ray1, 3 Dec 2026; screenshots on the Desktop, folder "feat-021 QA proof") · **Status:** 8 of 13 checked · **Evals:** 46/46 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | https://ray1.drive-247.com (staging database, Stripe test mode) | 8 of 10 |
+| 1. Full check | https://ray1.drive-247.com (staging database, Stripe test mode) | 8 of 11 |
 | 2. Staging look | https://staging.drive-247.com | 0 of 1 |
 | 3. Production check | https://drive-247.com, switch still OFF | 0 of 1 |
 
@@ -87,6 +87,15 @@ Super admin switch: **Settings → Signup → Card step → "Let new signups Ski
 - **Do:** Super admin → Retention → Signups. Find `+cs2` before its card and `+cs6`; press "No card, trial ends in the next 3 days". Then in Stripe test, cancel the subscriptions of `+cs1` to `+cs6`.
 - **You should see:** "No card" and "[n] days left in the trial", "Skipped the card, portal live", and "Left at the card page" for someone who left without pressing Skip.
 - [x] Checked (cancelling not done yet) · 3 Dec: "Skipped the card, portal live", "No card", "14 days left in the trial", "Left at the card page"; the 3-day filter showed the one account due (trial end moved for the test, then put back). (45–46) Test subscriptions `+qa21off`, `+qa21skip`, `+qa21pub`, `+qa21mail`, `+qa21last`, `+qa21left`, `+qa21off2` still to cancel.
+
+### 13. The "Add a card" window's new look (Ghulam's video, 22 Dec 2026)
+
+- **Where:** a portal on `ray2` whose trial has no card
+- **Why by hand:** spec 03, a screen
+- **Do:** Press **Add card** on the banner. Look on a computer and on a phone. Add the test card.
+- **You should see:** A wide window: the Drive247 logo and "Add a card" on a soft purple panel, the card form beside it (under it on a phone). Nothing is cut off; on a short screen it scrolls. After adding the card: "Card added. You're all set." and the banner goes.
+- **How to be sure:** The trial end date on Billing is the same as before.
+- [ ] Checked
 
 ## Part 2 · Staging look
 
