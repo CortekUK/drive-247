@@ -43,6 +43,8 @@ import {
   sendResendEmail,
   type TenantBranding,
 } from "../_shared/resend-service.ts";
+import { otpForCode } from "../_shared/signup-otp.ts";
+import { isEmailPending } from "../_shared/signup-account-rules.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -98,6 +100,36 @@ function bookingSiteSlug(url: string | undefined): string | null {
     return m ? readSiteLabel(m[1]).slug : null; // v2-acme.… is acme's own site, on its v2 link
   } catch {
     return null;
+  }
+}
+
+/**
+ * A new owner who signs in with an emailed code has proved their email with it,
+ * so the portal must not ask for a second code (Hamza, 22 Dec). While the email
+ * is still to confirm, the code just sent is kept (hashed) as the signup's own
+ * confirmation code; the portal then hands it to signup-verify-email, which
+ * checks it by the usual rules. If this fails, the portal's window asks for a
+ * code as before, so it never stops the email.
+ */
+async function keepAsConfirmationCode(
+  // deno-lint-ignore no-explicit-any
+  supabaseAdmin: any,
+  userId: string,
+  code: string,
+): Promise<void> {
+  try {
+    const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
+    const meta = data?.user?.app_metadata;
+    if (!isEmailPending(meta)) return;
+    const signup = meta.d247_signup && typeof meta.d247_signup === "object" ? meta.d247_signup : {};
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+      app_metadata: {
+        d247_signup: { ...signup, otp: await otpForCode(code), updatedAt: new Date().toISOString() },
+      },
+    });
+    if (error) console.error("custom-auth-email: sign-in code not kept for confirmation:", error.message);
+  } catch (e) {
+    console.error("custom-auth-email: sign-in code not kept for confirmation:", e);
   }
 }
 
@@ -616,6 +648,15 @@ Deno.serve(async (req) => {
         asCode ? "(code)" : "(link)",
         message.leg ?? ""
       );
+    }
+
+    if (isStaff && actionType === "magiclink" && asCode && email_data.token) {
+      // After the answer: Supabase is still saving this same account while it waits for us.
+      const keep = keepAsConfirmationCode(supabaseAdmin, user.id, email_data.token);
+      // deno-lint-ignore no-explicit-any
+      const runtime = (globalThis as any).EdgeRuntime;
+      if (runtime?.waitUntil) runtime.waitUntil(keep);
+      else await keep;
     }
 
     return new Response(JSON.stringify({}), {

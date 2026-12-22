@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { callAccountFn } from "@/lib/account-functions";
+import { isEmailPending } from "@/lib/signup-verify";
 import { fetchAppUserResult, useAuthStore } from "@/stores/auth-store";
 import { Button } from "@/components/ui-v2/button";
 import { Input } from "@/components/ui-v2/input";
@@ -29,8 +31,9 @@ export const SIGN_IN_CODE_WAIT = 60;
  *      it outright as well).
  *   2. the code → `verifyOtp({ type: "email" })`, which signs the person in.
  *      The login page then does what it does after a password: the
- *      wrong-portal sign-out (05.5) or the way in. A pending signup flag
- *      brings up the verify window on the dashboard (05.3).
+ *      wrong-portal sign-out (05.5) or the way in. For a new owner whose
+ *      email is still to confirm, this code confirms it too, so the window on
+ *      the dashboard goes straight to choosing a password (Hamza, 22 Dec).
  *
  * Step 1 always says the same thing, and every error from it is swallowed:
  * an unknown email is refused by Supabase at once, a known one is not, so
@@ -145,11 +148,20 @@ export function SignInCodeDialog({
           return;
         }
         signedIn = profile.appUser;
+        let user = verified.user;
+        if (isEmailPending(user)) {
+          // If it is refused, the dashboard's window asks for a code as before.
+          const confirmed = await callAccountFn("signup-verify-email", { action: "verify", code: value.trim() });
+          if (confirmed.ok) {
+            const { data: renewed } = await supabase.auth.refreshSession();
+            user = renewed?.user ?? user;
+          }
+        }
         // Hand the session to the login page now. It redirects on user +
         // appUser from the store, which otherwise waited on the deferred
         // auth listener; the first code sign-in tested closed this window
         // and left the person on the login page.
-        useAuthStore.setState({ user: verified.user, appUser: profile.appUser, loading: false, initialized: true });
+        useAuthStore.setState({ user, appUser: profile.appUser, loading: false, initialized: true });
       }
       // Signed in: the login page takes it from here. The row names the person
       // and their company, as the password sign-in's does: Health Score counts
