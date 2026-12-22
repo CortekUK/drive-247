@@ -4,7 +4,7 @@ import { useTenant } from "@/contexts/TenantContext";
 
 /**
  * Returns Record<category, manual-paid amount> for a rental — i.e. how much
- * was paid towards each charge category via manually-recorded (non-Stripe)
+ * was paid towards each charge category via manually-recorded (no card processor)
  * payments. Used to decide whether the Undo button should show on each row
  * of the Payment Breakdown table.
  */
@@ -46,6 +46,8 @@ export const useRentalManualPaidBreakdown = (rentalId: string | undefined) => {
           payments!inner (
             id,
             stripe_payment_intent_id,
+            square_payment_id,
+            square_order_id,
             status,
             refund_status
           )
@@ -62,7 +64,8 @@ export const useRentalManualPaidBreakdown = (rentalId: string | undefined) => {
       (applications || []).forEach((app: any) => {
         const p = app.payments;
         if (!p) return;
-        if (p.stripe_payment_intent_id) return;
+        // Same test as undo-manual-payment: a Square payment is not a manual one.
+        if (p.stripe_payment_intent_id || p.square_payment_id || p.square_order_id) return;
         if (p.status === "Reversed") return;
         if (p.refund_status === "completed" || p.refund_status === "processing") return;
 

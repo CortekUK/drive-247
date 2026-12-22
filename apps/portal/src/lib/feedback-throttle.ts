@@ -1,5 +1,5 @@
 /**
- * Pure decision logic for the two automatic feedback prompts.
+ * Pure decision logic for the automatic feedback prompt after a rental is closed.
  *
  * Kept out of the hooks deliberately: these are the rules that decide whether
  * an operator gets interrupted, and getting them wrong is either a dialog that
@@ -43,42 +43,4 @@ export function shouldPromptAfterRentalCompletion({
 
   const daysSince = (now.getTime() - last) / (1000 * 60 * 60 * 24);
   return daysSince > FEEDBACK_PROMPT_COOLDOWN_DAYS;
-}
-
-export interface ForcePromptInput {
-  formEnabled: boolean;
-  isResolved: boolean;
-  /** `tenant_feedback_settings.force_login_triggered_at`, or null when no campaign. */
-  forceLoginTriggeredAt: string | null | undefined;
-  lastPromptedAt: string | null | undefined;
-  /** True while a hard gate (paywall, suspension) owns the screen. */
-  suppressed?: boolean;
-}
-
-/**
- * Should the super admin's "ask everyone" campaign prompt THIS user?
- *
- * The comparison is stamp-vs-campaign, not a boolean flag: that is what makes
- * the campaign fire exactly once per user and lets a user who was already
- * prompted during it be skipped, without any per-user bookkeeping.
- */
-export function shouldForcePrompt({
-  formEnabled,
-  isResolved,
-  forceLoginTriggeredAt,
-  lastPromptedAt,
-  suppressed = false,
-}: ForcePromptInput): boolean {
-  if (suppressed) return false;
-  if (!isResolved) return false;
-  if (!formEnabled) return false;
-  if (!forceLoginTriggeredAt) return false;
-  if (!lastPromptedAt) return true;
-
-  const last = new Date(lastPromptedAt).getTime();
-  const campaign = new Date(forceLoginTriggeredAt).getTime();
-  if (Number.isNaN(last)) return true;
-  if (Number.isNaN(campaign)) return false;
-
-  return last < campaign;
 }

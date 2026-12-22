@@ -13,13 +13,32 @@
  *   Charge now      brings the next renewal date to now; the job that runs every
  *                   15 minutes bills it
  *   Send reminder   emails the link for a renewal that is not paid yet
+ *
+ * Since 22 Dec 2026 (RevTek) it also turns renewals ON for a rental made
+ * without them, and changes the price each renewal bills. Before that a rental
+ * started without renewals could never renew, and a wrong weekly price could
+ * not be put right once the car was out. Turning them on writes the same seven
+ * columns New Rental writes (`rentals/new/page.tsx`), with the first renewal on
+ * the rental's end date. The price is `monthly_amount`, the per-period rate the
+ * renewal job bills (`auto-extend-rentals`); nothing already billed changes.
  */
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Repeat } from "lucide-react";
 import { Button } from "@/components/ui-v2/button";
+import { Input } from "@/components/ui-v2/input";
 import { Switch } from "@/components/ui-v2/switch";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  PHONE_FORM_DIALOG,
+} from "@/components/ui-v2/dialog";
+import { useRentalSettings } from "@/hooks/use-rental-settings";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -61,7 +80,13 @@ export function RenewalCard({ detail, canWrite }: { detail: RentalDetailV2; canW
   const { toast } = useToast();
   const [asking, setAsking] = useState<"charge" | "remind" | null>(null);
   const [busy, setBusy] = useState(false);
-  const on = !!rental.auto_extend_enabled && rental.auto_extend_status !== "ended" && ["Active", "Pending"].includes(rental.status);
+  const [setup, setSetup] = useState(false);
+  const live = ["Active", "Pending"].includes(rental.status);
+  const on = !!rental.auto_extend_enabled && rental.auto_extend_status !== "ended" && live;
+  // A renewal bills `monthly_amount` for one period of the rental's own type, so
+  // only a weekly or monthly rental can renew: a daily one would renew a day at a time.
+  const periodType = String(rental.rental_period_type ?? "");
+  const canRenew = /^(weekly|monthly)$/i.test(periodType);
   const { data: keepBilling } = useQuery({
     queryKey: ["auto-extend-keep-billing", tenant?.id],
     queryFn: async () => {
@@ -70,7 +95,27 @@ export function RenewalCard({ detail, canWrite }: { detail: RentalDetailV2; canW
     },
     enabled: on && !!tenant?.id,
   });
-  if (!on) return null;
+  if (!on) {
+    if (!live || !canRenew || !canWrite) return null;
+    return (
+      <div className="mb-3 w-full rounded-2xl border bg-card px-4 py-3" data-renewal-card>
+        <div className="flex items-start gap-2.5">
+          <Repeat aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-semibold">Renewals are off</p>
+            <p className="mt-0.5 text-[12px] text-muted-foreground">
+              This rental ends on {rental.end_date ? fmtDate(String(rental.end_date)) : "its end date"} and is not
+              renewed or billed after that.
+            </p>
+          </div>
+        </div>
+        <Button size="sm" variant="outline" className="mt-2.5 w-full" onClick={() => setSetup(true)}>
+          Turn on renewals
+        </Button>
+        <RenewalSetupDialog open={setup} onOpenChange={setSetup} detail={detail} turningOn onSaved={refetch} />
+      </div>
+    );
+  }
 
   const paused = !!rental.auto_extend_paused || rental.auto_extend_status === "paused";
   const owing = !!rental.auto_extend_pending_extension_id;
@@ -169,6 +214,17 @@ export function RenewalCard({ detail, canWrite }: { detail: RentalDetailV2; canW
           <Switch size="sm" checked={!paused} disabled={busy} onCheckedChange={toggle} aria-label={paused ? "Turn renewals on" : "Pause renewals"} />
         ) : null}
       </div>
+      {canWrite && canRenew ? (
+        <button
+          type="button"
+          onClick={() => setSetup(true)}
+          className="mt-1 cursor-pointer text-[12px] font-medium text-primary underline-offset-2 hover:underline dark:text-[hsl(var(--v2-link,var(--primary)))]"
+        >
+          {formatCurrency(Number(rental.monthly_amount ?? 0), tenant?.currency_code || "USD")} a{" "}
+          {/month/i.test(periodType) ? "month" : "week"} before tax · Change
+        </button>
+      ) : null}
+      <RenewalSetupDialog open={setup} onOpenChange={setSetup} detail={detail} turningOn={false} onSaved={refetch} />
       {canWrite ? (
         <div className="mt-2.5 grid grid-cols-2 gap-2">
           <Button size="sm" variant="outline" disabled={busy || cannotCharge} onClick={() => setAsking("charge")}>
@@ -205,5 +261,161 @@ export function RenewalCard({ detail, canWrite }: { detail: RentalDetailV2; canW
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/**
+ * Turns renewals on for a rental made without them, or changes the price and
+ * the way an existing renewal is paid. The first renewal is the rental's end
+ * date, at the company's lead time, exactly as New Rental arms it.
+ */
+function RenewalSetupDialog({
+  open,
+  onOpenChange,
+  detail,
+  turningOn,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  detail: RentalDetailV2;
+  turningOn: boolean;
+  onSaved: () => void;
+}) {
+  const rental = detail.rental as Record<string, any>;
+  const { tenant } = useTenant();
+  const { toast } = useToast();
+  const { settings } = useRentalSettings();
+  const monthly = /month/i.test(String(rental.rental_period_type ?? ""));
+  const unitWord = monthly ? "month" : "week";
+  const [price, setPrice] = useState("");
+  const [mode, setMode] = useState<"pay_link" | "auto_charge">("pay_link");
+  const [saving, setSaving] = useState(false);
+  const [seeded, setSeeded] = useState(false);
+
+  if (open && !seeded) {
+    setPrice(String(Number(rental.monthly_amount ?? 0) || ""));
+    setMode(rental.auto_extend_charge_mode === "auto_charge" ? "auto_charge" : "pay_link");
+    setSeeded(true);
+  }
+  if (!open && seeded) setSeeded(false);
+
+  const amount = Number(price);
+  const priceProblem = !price.trim() || !Number.isFinite(amount) || amount <= 0 ? `Enter the price for one ${unitWord}.` : null;
+  const end = rental.end_date ? String(rental.end_date).slice(0, 10) : null;
+  const leadHours = Number((settings as any)?.auto_extend_default_lead_hours ?? 0) || 0;
+  const firstAt = (() => {
+    if (!end) return null;
+    const d = new Date(`${end}T00:00:00Z`);
+    d.setUTCHours(d.getUTCHours() - leadHours);
+    return d;
+  })();
+  const overdue = !!firstAt && firstAt.getTime() < Date.now();
+  const discount = Number(rental.discount_applied ?? 0) || 0;
+  const money = (n: number) => formatCurrency(n, tenant?.currency_code || "USD");
+
+  const save = async () => {
+    if (priceProblem || saving || !tenant?.id) return;
+    if (turningOn && !firstAt) return;
+    setSaving(true);
+    const patch: Record<string, unknown> = {
+      monthly_amount: Math.round(amount * 100) / 100,
+      auto_extend_charge_mode: mode,
+      updated_at: new Date().toISOString(),
+    };
+    if (turningOn) {
+      Object.assign(patch, {
+        auto_extend_enabled: true,
+        auto_extend_period_unit: monthly ? "Monthly" : "Weekly",
+        auto_extend_interval_count: 1,
+        auto_extend_next_charge_at: firstAt!.toISOString(),
+        auto_extend_lead_hours: leadHours,
+        auto_extend_max_periods: null,
+        auto_extend_status: "active",
+        auto_extend_paused: false,
+        auto_extend_paused_at: null,
+        auto_extend_failed_attempts: 0,
+        auto_extend_reminder_enabled: true,
+      });
+    }
+    const { data, error } = await (supabase as any)
+      .from("rentals")
+      .update(patch)
+      .eq("id", rental.id)
+      .eq("tenant_id", tenant.id)
+      .select("id");
+    setSaving(false);
+    if (error || !data?.length) {
+      toast({ title: "That was not saved", description: "Try again in a moment.", variant: "destructive" });
+      return;
+    }
+    toast({
+      title: turningOn ? "Renewals are on" : "Saved",
+      description: turningOn
+        ? overdue
+          ? "The first renewal is billed within 15 minutes."
+          : `The first renewal is billed on ${fmtDate(end!)}.`
+        : `Each renewal from now on is ${money(amount)} a ${unitWord} before tax.`,
+    });
+    onOpenChange(false);
+    onSaved();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className={PHONE_FORM_DIALOG}>
+        <DialogHeader>
+          <DialogTitle>{turningOn ? "Turn on renewals" : "Renewal price and payment"}</DialogTitle>
+          <DialogDescription>
+            {turningOn
+              ? `The rental carries on a ${unitWord} at a time after ${end ? fmtDate(end) : "its end date"}, until you pause it or close the rental.`
+              : "This changes the renewals still to come. Anything already billed stays as it is."}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 text-sm">
+          <div className="space-y-1.5">
+            <label htmlFor="renewal-price" className="font-medium">
+              Price for one {unitWord}, before tax
+            </label>
+            <Input
+              id="renewal-price"
+              inputMode="decimal"
+              value={price}
+              onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ""))}
+              aria-invalid={!!priceProblem}
+            />
+            {discount > 0 ? (
+              <p className="text-xs text-muted-foreground">The {money(discount)} discount on this rental still comes off each renewal.</p>
+            ) : null}
+          </div>
+          <div className="space-y-1.5" role="radiogroup" aria-label="How each renewal is paid">
+            <p className="font-medium">How each renewal is paid</p>
+            {(["pay_link", "auto_charge"] as const).map((m) => (
+              <label key={m} className="flex cursor-pointer items-start gap-2">
+                <input type="radio" name="renewal-mode" checked={mode === m} onChange={() => setMode(m)} className="mt-1" />
+                <span>
+                  {m === "pay_link"
+                    ? "Email a payment link on the renewal day, with reminders until it is paid"
+                    : "Charge the customer's saved card on the renewal day (a link is emailed if no card is saved)"}
+                </span>
+              </label>
+            ))}
+          </div>
+          {turningOn && overdue ? (
+            <p role="note" className="rounded-2xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
+              The end date has passed, so the first renewal is billed within 15 minutes of turning this on.
+            </p>
+          ) : null}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+            Not now
+          </Button>
+          <Button onClick={() => void save()} disabled={!!priceProblem || saving}>
+            {turningOn ? "Turn on renewals" : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

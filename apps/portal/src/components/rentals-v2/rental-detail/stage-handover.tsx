@@ -129,6 +129,14 @@ import {
  * `stage-agreement.tsx`; duplicated rather than shared for the reason given
  * there.
  */
+/** A time as a `datetime-local` value in the browser's own time zone. */
+function toLocalInput(at: Date): string {
+  const d = new Date(at);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+const localNow = () => toLocalInput(new Date());
+
 function useDriftAcknowledgement(scope: string, fingerprint: string) {
   const key = `d247.v2.drift.${scope}.${fingerprint}`;
 
@@ -225,6 +233,24 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [working]);
+  /**
+   * When the keys really changed hands, as a datetime-local value. Empty means
+   * "just now", the old behaviour. Staff often record the handover days later
+   * (RevTek, 22 Dec 2026), and the agreement and the rental record print this
+   * time as the collection or return. It only sets `handed_at`: the booked
+   * dates and the billing are not moved.
+   *
+   * `savedAt`: finishing a return that stopped half way starts from the time
+   * already saved for it, so closing does not replace that time with now.
+   */
+  const [handedWhen, setHandedWhen] = useState("");
+  const openConfirm = (type: HandoverType, savedAt?: string | null) => {
+    setHandedWhen(savedAt ? toLocalInput(new Date(savedAt)) : "");
+    setConfirming(type);
+  };
+  const whenProblem =
+    handedWhen && Date.parse(handedWhen) > Date.now() + 60_000 ? "That time is still to come. Pick a time that has passed." : null;
+  const handedAtIso = () => (handedWhen ? new Date(handedWhen).toISOString() : undefined);
   const { toast } = useToast();
   /** How the car leaves, chosen in the collection confirm (QA R10.5). */
   const [collectBy, setCollectBy] = useState<"in_person" | "lockbox">("in_person");
@@ -454,18 +480,18 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
         .eq("id", rental.id)
         .eq("tenant_id", tenant.id);
     }
-    await markKeyHanded.mutateAsync("giving");
+    await markKeyHanded.mutateAsync({ type: "giving", at: handedAtIso() });
     void refetch();
   };
 
   const runConfirm = async () => {
-    if (saving || !confirming) return;
+    if (saving || !confirming || whenProblem) return;
     setSaving(true);
     const target = confirming === "giving" ? "active" : "closed";
     let finished = false;
     const work = (confirming === "giving"
       ? confirmCollection()
-      : markKeyHanded.mutateAsync(confirming).then(() => {
+      : markKeyHanded.mutateAsync({ type: confirming, at: handedAtIso() }).then(() => {
           setClosedHere(true);
           void refetch();
         })
@@ -502,11 +528,15 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
      Money still owed is now named, with the way to take it; and a return
      before the booked date says what that does and does not change. */
   // The company's own day: the person pressing the button may be in another timezone.
-  const todayIso = tenantClock(resolveAgreementTimeZone(rental as never, tenant as never)).slice(0, 10);
+  // With an earlier time picked, it is that day: "early" is about when the car really moved.
+  const handedDayIso = tenantClock(
+    resolveAgreementTimeZone(rental as never, tenant as never),
+    handedWhen ? new Date(handedWhen) : undefined,
+  ).slice(0, 10);
   const bookedEnd = rental.end_date ? String(rental.end_date).slice(0, 10) : null;
   const daysEarly =
-    bookedEnd && bookedEnd > todayIso
-      ? Math.round((Date.parse(bookedEnd + "T00:00:00Z") - Date.parse(todayIso + "T00:00:00Z")) / 86_400_000)
+    bookedEnd && bookedEnd > handedDayIso
+      ? Math.round((Date.parse(bookedEnd + "T00:00:00Z") - Date.parse(handedDayIso + "T00:00:00Z")) / 86_400_000)
       : 0;
   const owedOnReturn = owedCents ?? 0;
 
@@ -514,8 +544,8 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
      the operator is told, never stopped (Ghulam, 19 Dec 2026). */
   const bookedStart = rental.start_date ? String(rental.start_date).slice(0, 10) : null;
   const daysBeforePickup =
-    bookedStart && bookedStart > todayIso
-      ? Math.round((Date.parse(bookedStart + "T00:00:00Z") - Date.parse(todayIso + "T00:00:00Z")) / 86_400_000)
+    bookedStart && bookedStart > handedDayIso
+      ? Math.round((Date.parse(bookedStart + "T00:00:00Z") - Date.parse(handedDayIso + "T00:00:00Z")) / 86_400_000)
       : 0;
   const idVerified = ["verified", "manually_verified"].includes(String(detail.customer?.identity_verification_status ?? ""));
 
@@ -547,7 +577,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
         <div data-tour="rental-handover-confirm">
         {!wentOut ? (
           <ActionButton
-            onClick={() => setConfirming("giving")}
+            onClick={() => openConfirm("giving")}
             disabled={markKeyHanded.isPending || missing.length > 0}
             title={missing.length > 0 ? `Not yet: ${missing.map((m) => m.text).join(" ")}` : undefined}
           >
@@ -563,7 +593,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
             onClick={() => {
               void refetchOwed();
               void refetchToCome();
-              setConfirming("receiving");
+              openConfirm("receiving", halfClosed ? receivingHandover?.handed_at : null);
             }}
             disabled={markKeyHanded.isPending}
           >
@@ -1040,11 +1070,40 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
               ))}
             </div>
           )}
+          {confirming && (
+            <div className="space-y-1.5 text-sm">
+              <label htmlFor="handover-when" className="font-medium">
+                {confirming === "giving" ? "When did the car go out?" : "When did the car come back?"}
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="handover-when"
+                  type="datetime-local"
+                  value={handedWhen || localNow()}
+                  max={localNow()}
+                  disabled={saving}
+                  onChange={(e) => setHandedWhen(e.target.value)}
+                  className="h-9 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm"
+                />
+                <Button type="button" size="sm" variant={handedWhen ? "outline" : "secondary"} disabled={saving} onClick={() => setHandedWhen("")}>
+                  Just now
+                </Button>
+              </div>
+              {whenProblem ? (
+                <p role="alert" className="text-xs text-destructive">{whenProblem}</p>
+              ) : handedWhen ? (
+                <p className="text-xs text-muted-foreground">
+                  Recorded as {new Date(handedWhen).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. The
+                  booked dates and the billing stay as they are.
+                </p>
+              ) : null}
+            </div>
+          )}
           <AlertDialogFooter>
             {saving && <p role="status" className="mr-auto self-center text-xs text-muted-foreground">Saving. Keep this page open.</p>}
             <AlertDialogCancel disabled={saving}>Not yet</AlertDialogCancel>
             <AlertDialogAction
-              disabled={saving}
+              disabled={saving || !!whenProblem}
               onClick={(event) => {
                 // Keep the dialog up until it is saved.
                 event.preventDefault();

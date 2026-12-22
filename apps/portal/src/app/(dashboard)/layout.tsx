@@ -58,9 +58,10 @@ import { GlobalVoiceCallProvider } from "@/components/voice/global-voice-call-pr
 import { DevBillingStatePill } from "@/components/dev/dev-billing-escape";
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog";
 import { FeedbackDialogV2 } from "@/components/feedback/feedback-dialog-v2";
-import { FeedbackForcePrompt } from "@/components/feedback/feedback-force-prompt";
 import { WelcomePackPrompt } from "@/components/welcome/welcome-pack-prompt";
 import { FirstRunWizard } from "@/components/onboarding/first-run-wizard";
+import { useFirstRunWizard } from "@/hooks/use-first-run-wizard";
+import { useFirstRunQuestions } from "@/hooks/use-first-run-questions";
 import { VerifyAccountDialogV2 } from "@/components/onboarding/verify-account-dialog-v2";
 import { AddCardHost } from "@/components/card-skip/add-card-host";
 import { GoogleLinkReturn } from "@/components/shared/layout/sign-in-methods-v2";
@@ -523,9 +524,27 @@ export default function DashboardLayout({
     (!!tenant || tenantLoading) &&
     !gateStateKnown;
 
+  // A new owner's first-run questions come up BEFORE the dashboard, never after
+  // it (reported 21 Dec 2026 with a video: the dashboard showed for a second or
+  // more after sign-up, then the questions covered it). Until we know whether
+  // they will be asked, and have the questions to ask, the placeholder stays.
+  // Only for the first paint, so a later refetch never unmounts the page.
+  const firstRun = useFirstRunWizard();
+  const firstRunQuestions = useFirstRunQuestions();
+  const firstRunUnknown =
+    firstRun.isCanary &&
+    !promptsSuppressed &&
+    !fakeTourQuiet &&
+    (firstRun.isLoading || (firstRun.shouldShow && firstRunQuestions.isLoading));
+  const [firstRunSettled, setFirstRunSettled] = useState(false);
+  useEffect(() => {
+    if (!firstRunSettled && authReady && gateStateKnown && !!tenant && !firstRunUnknown) setFirstRunSettled(true);
+  }, [firstRunSettled, authReady, gateStateKnown, tenant, firstRunUnknown]);
+  const holdForFirstRun = !firstRunSettled && firstRunUnknown;
+
   // v2: remember each route's shape once it has loaded, so the next cold load
   // can draw it while sign-in and billing are checked (shape-snapshot.tsx).
-  useShapeRecorder(v2Chrome && authReady && !holdForGateState && tenant?.status !== "suspended");
+  useShapeRecorder(v2Chrome && authReady && !holdForGateState && !holdForFirstRun && tenant?.status !== "suspended");
   // The first-load skeleton: v2 draws the route as it last looked (the generic
   // one on a first visit); v1 keeps its generic skeleton exactly as it was.
   const frameWash = v2Theme ? "bg-background bg-app-gradient" : "bg-background";
@@ -634,6 +653,11 @@ export default function DashboardLayout({
 
   // Billing state not yet known — do not paint an unprotected dashboard.
   if (holdForGateState) {
+    return loadingView;
+  }
+
+  // The first-run questions are still being looked up (see holdForFirstRun).
+  if (holdForFirstRun) {
     return loadingView;
   }
 
@@ -998,11 +1022,8 @@ export default function DashboardLayout({
         {!fakeTourQuiet && <MigrationBlockerDialog />}
 
         {/* Staff feedback channel. One dialog, mounted once here and driven
-            from three places (sidebar button, rental-completion follow-up,
-            forced prompt) via `useFeedbackStore`. The force prompt is
-            suppressed while the paywall owns the screen — a dismissible
-            feedback modal stacked on a non-dismissible one leaves the operator
-            unable to act on either.
+            from two places (sidebar button, rental-completion follow-up) via
+            `useFeedbackStore`. It no longer opens by itself at sign-in.
 
             TWO COMPONENTS SINCE Sep 20 2026, and this branch is the whole of
             it. v2 asks for a rating and a few words; v1 keeps its four
@@ -1017,13 +1038,12 @@ export default function DashboardLayout({
             workspaces (Messages, Trax, Support), whose own composers own the
             bottom edge. */}
         {v2Chrome && !isBoundedHeight && <MobileTabBar />}
-        <FeedbackForcePrompt suppressed={promptsSuppressed || fakeTourQuiet} />
 
         {/* First-login nudge toward the welcome pack. Dismissible, and
             suppressed while the paywall owns the screen — this is the fifth
             dialog mounted here, and a new operator can already meet the
             subscription gate, the policy gate and the setup reminder before
-            seeing a single screen. Same rule as FeedbackForcePrompt above. */}
+            seeing a single screen. Same rule for every prompt here. */}
         <WelcomePackPrompt suppressed={promptsSuppressed || fakeTourQuiet} />
 
         {/* First-run onboarding wizard — step 5 of the signup flow, between
