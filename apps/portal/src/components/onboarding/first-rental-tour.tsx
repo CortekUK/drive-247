@@ -713,7 +713,7 @@ function TourLayer({
   });
 
   // Bring the anchor into view if it is off screen (a long sidebar, a small
-  // laptop). Only on the step change, never on every measure.
+  // laptop). Only on the step change or a resize, never on every measure.
   useEffect(() => {
     if (!element) return;
     const behavior = reduceMotion ? 'auto' : 'smooth';
@@ -726,6 +726,11 @@ function TourLayer({
     const cramped = r.top < vh * 0.15 || r.bottom > vh * 0.62;
     const fixed = element.closest('[data-mobile-tab-bar], [data-record-dock], header, [data-sidebar="sidebar"]');
     element.scrollIntoView({ block: phone && small && cramped && !fixed ? 'center' : 'nearest', behavior });
+    // A window made shorter mid-step hides a low menu item behind the sidebar's
+    // footer, and the spotlight then sat on Bryan's card (22 Dec).
+    const keepInView = () => element.scrollIntoView({ block: 'nearest' });
+    window.addEventListener('resize', keepInView);
+    return () => window.removeEventListener('resize', keepInView);
   }, [element, reduceMotion]);
 
   // Clicking the thing being pointed at. On a look-at-this step whose next
