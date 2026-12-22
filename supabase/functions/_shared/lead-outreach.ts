@@ -186,11 +186,11 @@ export interface SmsResult {
 }
 
 /** One SMS from the lead line. Never throws. */
-export async function sendLeadLineSms(from: string, to: string, text: string): Promise<SmsResult> {
+export async function sendLeadLineSms(from: string, to: string, text: string, apiKey = ""): Promise<SmsResult> {
   if (isPlaceholderNumber(from)) {
     return { status: "skipped", httpStatus: null, reason: "The lead line is a placeholder number; set the real number in Leads → Automatic messages." };
   }
-  const key = Deno.env.get("LEAD_LINE_TELNYX_API_KEY") ?? "";
+  const key = apiKey || (Deno.env.get("LEAD_LINE_TELNYX_API_KEY") ?? "");
   if (!key) return { status: "skipped", httpStatus: null, reason: "No Telnyx key for the lead line yet (LEAD_LINE_TELNYX_API_KEY)." };
   const toNum = toE164(to);
   if (!toNum) return { status: "skipped", httpStatus: null, reason: `"${to}" is not a phone number we can text.` };

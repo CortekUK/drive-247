@@ -26,6 +26,9 @@ import {
   FileAudio,
   Loader2,
   Mail,
+  Mic,
+  MicOff,
+  PhoneOff,
   MessageCircle,
   MessageSquare,
   Paperclip,
@@ -45,6 +48,7 @@ import { toast } from '@/components/ui/sonner';
 import { Segmented } from '@/components/admin/form-grid';
 import { LeadFacts, LeadTimeline, leadAction, useLeadEvents } from './lead-dialogs';
 import { CALL_OUTCOMES } from './lead-contact';
+import { clock, useLeadLine, type LineMode } from './lead-phone';
 import { OFFERS, dayTime, type LeadEvent, type LeadRow } from './lead-model';
 
 function first(name: string | null) {
@@ -240,6 +244,34 @@ function Conversation({
   const [recording, setRecording] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // The lead line: call from this computer, or ring Bryan's mobile first.
+  const line = useLeadLine(name);
+  const live = line.call.phase === 'starting' || line.call.phase === 'ringing' || line.call.phase === 'connected';
+  const [talkOn, setTalkOn] = useState<LineMode>('computer');
+  const [mobile, setMobile] = useState('');
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('lead_line_talk_on');
+      if (saved === 'mobile' || saved === 'computer') setTalkOn(saved);
+      setMobile(localStorage.getItem('lead_line_mobile') ?? '');
+    } catch {
+      /* private mode */
+    }
+  }, []);
+  useEffect(() => {
+    if (line.call.phase === 'ended') setOutcome(line.call.answered ? 'talked' : 'no_answer');
+  }, [line.call.phase, line.call.answered]);
+
+  const startCall = async () => {
+    try {
+      localStorage.setItem('lead_line_talk_on', talkOn);
+      if (talkOn === 'mobile') localStorage.setItem('lead_line_mobile', mobile);
+    } catch {
+      /* private mode */
+    }
+    const err = await line.start(lead.lead_id, talkOn, mobile);
+    if (err) toast.error(err);
+  };
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const thread = useMemo(() => (events ?? []).filter((e) => THREAD_KINDS.has(e.kind)), [events]);
@@ -252,7 +284,7 @@ function Conversation({
 
   const canSend =
     !busy &&
-    (channel === 'call' ? true : text.trim().length > 0) &&
+    (channel === 'call' ? !live && (line.call.phase === 'ended' || text.trim().length > 0 || !!recording) : text.trim().length > 0) &&
     (channel !== 'email' || (!!lead.email && subject.trim().length > 0)) &&
     (channel !== 'sms' || !!lead.phone);
 
@@ -292,12 +324,24 @@ function Conversation({
       form.append('leadId', lead.lead_id);
       form.append('outcome', outcome);
       form.append('notes', text);
+      if (line.call.callId) form.append('callId', line.call.callId);
       if (recording) form.append('recording', recording, recording.name);
       r = await leadAction(form);
     }
     setBusy(false);
     if (!r.ok) return toast.error(r.data.error ?? 'That did not work');
-    toast.success(channel === 'email' ? 'Email sent' : channel === 'sms' ? 'Text sent' : recording ? 'Call saved with its transcript' : 'Call saved');
+    toast.success(
+      channel === 'email'
+        ? 'Email sent'
+        : channel === 'sms'
+          ? 'Text sent'
+          : recording
+            ? 'Call saved with its transcript'
+            : line.call.callId && line.call.answered
+              ? 'Call saved. The transcript appears in a minute.'
+              : 'Call saved',
+    );
+    line.reset();
     setText('');
     setFiles([]);
     setRecording(null);
@@ -361,13 +405,90 @@ function Conversation({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-[14px] font-medium">Call {name}</p>
-                  {lead.phone && (
-                    <a href={`tel:${lead.phone}`} className="mt-0.5 inline-block text-[12.5px] text-primary hover:underline">
-                      {lead.phone}
-                    </a>
-                  )}
+                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+                    {lead.phone ?? 'No phone number'} · from the Drive247 line, recorded
+                  </p>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                {line.call.phase === 'idle' && (
+                  <div className="flex items-center gap-0.5 rounded-full bg-muted/70 p-0.5 text-[12px] font-medium">
+                    {(['computer', 'mobile'] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        aria-pressed={talkOn === m}
+                        onClick={() => setTalkOn(m)}
+                        className={cn(
+                          'h-7 rounded-full px-3 transition-colors',
+                          talkOn === m ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {m === 'computer' ? 'On this computer' : 'On my mobile'}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {line.call.phase === 'idle' && talkOn === 'mobile' && (
+                <div className="mt-3 flex items-center gap-3">
+                  <span className="w-24 shrink-0 text-[13px] text-muted-foreground">Your mobile</span>
+                  <input
+                    aria-label="Your mobile"
+                    type="tel"
+                    value={mobile}
+                    onChange={(e) => setMobile(e.target.value)}
+                    placeholder="+1 555 123 4567"
+                    className="h-9 w-full max-w-[220px] rounded-full border border-foreground/10 bg-transparent px-3 text-[13px] outline-none focus:border-primary/40"
+                  />
+                  <span className="text-[12px] text-muted-foreground">We ring you first, then {name}.</span>
+                </div>
+              )}
+
+              {live && (
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-primary/[0.06] px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <span className="relative flex size-2.5">
+                      <span className={cn('absolute inline-flex size-full rounded-full bg-emerald-500 opacity-70', line.call.phase !== 'connected' && 'animate-ping')} />
+                      <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
+                    </span>
+                    <span className="text-[13.5px] font-medium">{line.call.label}</span>
+                    {line.call.phase === 'connected' && <span className="font-mono text-[13px] text-muted-foreground">{clock(line.call.seconds)}</span>}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {line.call.mode === 'computer' && line.call.phase === 'connected' && (
+                      <button
+                        type="button"
+                        aria-label={line.call.muted ? 'Unmute' : 'Mute'}
+                        title={line.call.muted ? 'Unmute' : 'Mute'}
+                        onClick={line.toggleMute}
+                        className={cn(
+                          'inline-flex size-9 items-center justify-center rounded-full transition-colors',
+                          line.call.muted ? 'bg-foreground text-background' : 'bg-card text-foreground hover:bg-muted',
+                        )}
+                      >
+                        {line.call.muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                      </button>
+                    )}
+                    {line.call.mode === 'computer' ? (
+                      <button
+                        type="button"
+                        aria-label="Hang up"
+                        title="Hang up"
+                        onClick={line.hangUp}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-red-600 px-4 text-[13px] font-medium text-white hover:bg-red-700"
+                      >
+                        <PhoneOff className="h-4 w-4" /> Hang up
+                      </button>
+                    ) : (
+                      <span className="text-[12px] text-muted-foreground">Hang up on your mobile</span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {!live && (line.call.phase === 'ended' || recording || text) ? (
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  {line.call.phase === 'ended' && <span className="mr-1 text-[12.5px] text-muted-foreground">{line.call.label}{line.call.seconds ? ` · ${clock(line.call.seconds)}` : ''} · How did it go?</span>}
                   {CALL_OUTCOMES.map((o) => (
                     <button
                       key={o.value}
@@ -382,13 +503,19 @@ function Conversation({
                     </button>
                   ))}
                 </div>
-              </div>
+              ) : null}
               <textarea
                 aria-label="Call notes"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder={recording ? 'How did it go? The transcript is written for you…' : 'How did it go? Add the recording with the paperclip for a transcript…'}
-                className="mt-2 block min-h-[64px] w-full resize-none bg-transparent py-1 text-[14px] leading-5 outline-none placeholder:text-muted-foreground/70"
+                placeholder={
+                  live
+                    ? 'Notes while you talk…'
+                    : line.call.phase === 'ended'
+                      ? 'Notes for later. The transcript is written for you…'
+                      : 'Press Call. Or, for a call made elsewhere, write notes and add its recording with the paperclip…'
+                }
+                className="mt-2 block min-h-[56px] w-full resize-none bg-transparent py-1 text-[14px] leading-5 outline-none placeholder:text-muted-foreground/70"
               />
             </div>
           ) : (
@@ -423,8 +550,8 @@ function Conversation({
 
           <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1.5">
             <div className="flex min-w-0 items-center gap-0.5">
-              <ChannelPill icon={<MessageSquare />} label="SMS" active={channel === 'sms'} disabled={!lead.phone} why="No phone number" onClick={() => setChannel('sms')} />
-              <ChannelPill icon={<Mail />} label="Email" active={channel === 'email'} disabled={!lead.email} why="No email" onClick={() => setChannel('email')} />
+              <ChannelPill icon={<MessageSquare />} label="SMS" active={channel === 'sms'} disabled={live || !lead.phone} why={live ? 'On a call' : 'No phone number'} onClick={() => setChannel('sms')} />
+              <ChannelPill icon={<Mail />} label="Email" active={channel === 'email'} disabled={live || !lead.email} why={live ? 'On a call' : 'No email'} onClick={() => setChannel('email')} />
               <ChannelPill icon={<Phone />} label="Call" active={channel === 'call'} onClick={() => setChannel('call')} />
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -461,6 +588,16 @@ function Conversation({
                     <Paperclip className="h-4 w-4" />
                   </button>
                 </>
+              )}
+              {channel === 'call' && line.call.phase === 'idle' && (
+                <button
+                  type="button"
+                  disabled={!lead.phone || (talkOn === 'mobile' && mobile.replace(/\D/g, '').length < 10)}
+                  onClick={() => void startCall()}
+                  className="inline-flex h-9 items-center gap-2 rounded-full bg-emerald-600 px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                >
+                  <Phone className="h-4 w-4" /> Call
+                </button>
               )}
               <button
                 type="button"

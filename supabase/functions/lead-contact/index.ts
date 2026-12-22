@@ -16,18 +16,32 @@
 //   { action: "move", leadId, contacted }       move between Leads and Contacted
 //   { action: "add", fullName, email, phone?, note? }  a lead added by hand
 //
-// Calls through the lead line (recorded, transcribed) need the real US number;
-// until then a call is logged by hand.
+// The lead line (Telnyx, 22 Dec): calls from the lead page, recorded and
+// transcribed by lead-voice.
+//   { action: "line_setup" }                    points the line number at the
+//                                               "Drive247 lead line" TeXML app
+//   { action: "line_token" }                    a browser-phone login for this
+//                                               super admin
+//   { action: "line_call", leadId, mode, mobile? }  records the call first (no
+//                                               record, no call); "mobile" rings
+//                                               the mobile, then the lead
+//   { action: "line_status", callId }           where a call is, and its transcript
+//   { action: "call", leadId, outcome, notes, callId? }  callId links the line
+//                                               call, its recording and transcript
 //
 // Auth: verify_jwt = false; a super-admin JWT.
 // =============================================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import {
+  createTelephonyCredential, ensureCredentialConnection, ensureOutboundVoiceProfile, ensureTexmlApp, findOwnedNumber,
+  normalizeE164, placeTexmlCall, setNumberVoiceConnection, telephonyCredentialToken,
+} from "../_shared/telnyx-client.ts";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { sendResendEmail } from "../_shared/resend-service.ts";
 import { DRIVE247_SENDER, renderDrive247PlainEmail } from "../_shared/drive247-email.ts";
 import { firstName, sendLeadLineSms, siteUrl, textToHtml } from "../_shared/lead-outreach.ts";
-import { chatCompletion, logExternalUsage } from "../_shared/openai.ts";
+import { leadLineKey, lineUrl, personIds, refreshSummary, transcribe } from "../_shared/lead-line.ts";
 
 // Supabase keeps the worker alive for work handed to waitUntil after the reply.
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -88,6 +102,14 @@ Deno.serve(async (req) => {
 
   try {
     if (action === "add") return await addLead(supabase, body, by);
+    if (action === "line_setup") return await lineSetup(supabase);
+    if (action === "line_token") return await lineLogin(supabase, admin.id);
+    if (action === "line_status") {
+      const { data: row } = await supabase.from("lead_calls")
+        .select("id, status, duration_sec, transcript, recording_url").eq("id", String(body.callId ?? "")).maybeSingle();
+      if (!row) return jsonResponse({ success: false, error: "Call not found" }, 404);
+      return jsonResponse({ success: true, call: { ...row, recording_url: undefined, recorded: !!row.recording_url } });
+    }
 
     const leadId = String(body.leadId ?? "");
     const { data: lead } = await supabase
@@ -142,7 +164,7 @@ Deno.serve(async (req) => {
         if (!lead.phone) return jsonResponse({ success: false, error: "This lead has no phone number" }, 400);
         if (!text) return jsonResponse({ success: false, error: "Write the text" }, 400);
         const { data: st } = await supabase.from("lead_outreach_settings").select("lead_line_number").eq("id", true).maybeSingle();
-        const r = await sendLeadLineSms(st?.lead_line_number ?? "", lead.phone, text);
+        const r = await sendLeadLineSms(st?.lead_line_number ?? "", lead.phone, text, await leadLineKey(supabase));
         await log({
           kind: "contact_sms", channel: "sms", recipient: lead.phone,
           status: r.status, http_status: r.httpStatus,
@@ -167,14 +189,56 @@ Deno.serve(async (req) => {
           transcript = await transcribe(recording, lead.id);
           if (transcript === null) return jsonResponse({ success: false, error: "Could not read the recording. Try an mp3, m4a or wav file." }, 502);
         }
-        await log({
-          kind: "contact_call", channel: "call", recipient: lead.phone, status: "ok",
+        // A call through the lead line: its transcript, if the recording is in
+        // already; otherwise lead-voice adds it to this entry when it arrives.
+        const lineCallId = String(body.callId ?? "");
+        let lineCall: Record<string, any> | null = null;
+        if (lineCallId) {
+          const { data } = await supabase.from("lead_calls").select("id, lead_id, transcript, duration_sec, recording_url").eq("id", lineCallId).maybeSingle();
+          lineCall = data && (await personIds(supabase, lead.id, lead.email)).includes(data.lead_id) ? data : null;
+          if (!transcript && lineCall?.transcript) transcript = lineCall.transcript;
+        }
+        const { data: ev } = await supabase.from("lead_events").insert({
+          lead_id: lead.id, kind: "contact_call", channel: "call", recipient: lead.phone, status: "ok",
           summary: `Call: ${CALL_OUTCOMES[outcome]}`,
-          detail: { outcome, notes, transcript, recording_name: recording?.name ?? null },
-        });
+          detail: { by, outcome, notes, transcript, recording_name: recording?.name ?? null,
+            ...(lineCall ? { call_id: lineCall.id, duration_sec: lineCall.duration_sec ?? null, recorded: !!lineCall.recording_url, line: true } : {}) },
+        }).select("id").single();
+        if (lineCall && ev?.id) await supabase.from("lead_calls").update({ event_id: ev.id }).eq("id", lineCall.id);
         await markContacted();
         later(refreshSummary(supabase, lead, by, true));
         return jsonResponse({ success: true, result: "logged" });
+      }
+
+      case "line_call": {
+        if (!lead.phone) return jsonResponse({ success: false, error: "This lead has no phone number" }, 400);
+        const to = normalizeE164(lead.phone);
+        if (!/^\+\d{10,15}$/.test(to)) return jsonResponse({ success: false, error: `"${lead.phone}" is not a number we can call` }, 400);
+        const mode = body.mode === "mobile" ? "mobile" : "browser";
+        const mobile = mode === "mobile" ? normalizeE164(String(body.mobile ?? "")) : null;
+        if (mode === "mobile" && !/^\+\d{10,15}$/.test(mobile ?? "")) return jsonResponse({ success: false, error: "Type your mobile number" }, 400);
+        const st = await lineSettings(supabase);
+        if (!st.lead_line_texml_app_id || !st.lead_line_sip_subdomain) return jsonResponse({ success: false, error: "The lead line is not set up yet" }, 409);
+        const line = normalizeE164(st.lead_line_number ?? "");
+        const { data: row, error } = await supabase.from("lead_calls").insert({
+          lead_id: lead.id, mode, by_email: by, to_number: to, from_number: line, mobile,
+        }).select("id").single();
+        if (error) throw new Error(error.message);
+        if (mode === "mobile") {
+          const key = await leadLineKey(supabase);
+          try {
+            const r = await placeTexmlCall(key, st.lead_line_texml_app_id, {
+              to: mobile!, from: line, url: await lineUrl("bridge", { call: row.id }),
+              statusCallback: await lineUrl("app_status", { call: row.id }), timeout: 30,
+            });
+            await supabase.from("lead_calls").update({ status: "dialing", call_sid: r.callSid }).eq("id", row.id);
+          } catch (e) {
+            await supabase.from("lead_calls").update({ status: "failed" }).eq("id", row.id);
+            return jsonResponse({ success: false, error: `Could not ring your mobile: ${e instanceof Error ? e.message : e}` }, 502);
+          }
+        }
+        await markContacted();
+        return jsonResponse({ success: true, callId: row.id, dial: `sip:${to}@${st.lead_line_sip_subdomain}.sip.telnyx.com`, callerNumber: line });
       }
 
       case "offer": {
@@ -303,31 +367,23 @@ async function addLead(supabase: any, body: Record<string, unknown>, by: string)
 }
 
 // deno-lint-ignore no-explicit-any
-async function personIds(supabase: any, id: string, email: string | null): Promise<string[]> {
-  if (!email) return [id];
-  const { data } = await supabase.from("signup_leads_contact").select("id").ilike("email", email);
-  const ids = (data ?? []).map((r: { id: string }) => r.id);
-  return ids.length ? ids : [id];
-}
-
-// deno-lint-ignore no-explicit-any
 async function callHost(supabase: any): Promise<{ name: string; email: string | null }> {
   const { data } = await supabase.from("onboarding_call_settings").select("host_name, host_email").eq("id", true).maybeSingle();
   return { name: String(data?.host_name ?? "Bryan"), email: data?.host_email ?? null };
 }
 
 // deno-lint-ignore no-explicit-any
-async function superAdmin(req: Request, supabase: any): Promise<{ email: string | null } | null> {
+async function superAdmin(req: Request, supabase: any): Promise<{ id: string; email: string | null } | null> {
   const bearer = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
   if (!bearer) return null;
   const { data: { user } } = await supabase.auth.getUser(bearer);
   if (!user) return null;
   const { data: appUser } = await supabase
     .from("app_users")
-    .select("is_super_admin, is_active, email")
+    .select("id, is_super_admin, is_active, email")
     .eq("auth_user_id", user.id)
     .maybeSingle();
-  if (appUser?.is_super_admin === true && appUser?.is_active !== false) return { email: appUser.email ?? user.email ?? null };
+  if (appUser?.is_super_admin === true && appUser?.is_active !== false) return { id: appUser.id, email: appUser.email ?? user.email ?? null };
   return null;
 }
 
@@ -368,96 +424,68 @@ function attachmentsOf(raw: unknown): Array<{ filename: string; content: string;
   return out;
 }
 
-async function transcribe(file: File, leadId: string): Promise<string | null> {
-  const key = Deno.env.get("OPENAI_API_KEY");
-  if (!key) return null;
-  const startedAt = Date.now();
-  const form = new FormData();
-  form.append("file", file, file.name || "call.mp3");
-  form.append("model", "whisper-1");
-  form.append("response_format", "text");
-  const res = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: form });
-  const text = await res.text();
-  await logExternalUsage({
-    context: { functionName: "lead-contact", metadata: { lead_id: leadId } },
-    endpoint: "audio/transcriptions", model: "whisper-1",
-    promptTokens: 0, completionTokens: 0, totalTokens: 0,
-    status: res.ok ? "success" : "error", durationMs: Date.now() - startedAt,
-    ...(res.ok ? {} : { errorMessage: `${res.status}: ${text.slice(0, 300)}` }),
-  });
-  if (!res.ok) {
-    console.error(LOG, "whisper", res.status, text.slice(0, 300));
-    return null;
-  }
-  return text.trim() || "[No speech heard]";
+// ── The lead line on Telnyx ──────────────────────────────────────────────────
+
+// deno-lint-ignore no-explicit-any
+async function lineSettings(supabase: any): Promise<Record<string, any>> {
+  const { data } = await supabase.from("lead_outreach_settings")
+    .select("lead_line_number, lead_line_ovp_id, lead_line_texml_app_id, lead_line_cred_conn_id, lead_line_sip_subdomain")
+    .eq("id", true).maybeSingle();
+  return data ?? {};
 }
 
-type Summary = { summary: string; points: string[]; next: string; generated_at: string } | null;
-
-const SKIP_KINDS = new Set(["ai_summary", "team_alert", "team_push"]);
-const FACT_KEYS = ["full_name", "email", "phone", "city_state", "fleet_size", "last_step", "heard_about", "plan", "added_by", "created_at"];
-
 /**
- * The summary on the lead's page: what has been said and where things stand,
- * written from the log (emails, texts, call notes and transcripts). Kept as one
- * hidden ai_summary event; written again only when the log has moved on.
+ * Builds (or repairs) the line on the Telnyx account: an outbound voice profile,
+ * the TeXML application lead-voice answers for, the credential connection the
+ * browsers log in on, and the number routed to the application. Safe to run again.
  */
 // deno-lint-ignore no-explicit-any
-async function refreshSummary(supabase: any, lead: Record<string, any>, by: string, force: boolean): Promise<Summary> {
-  const ids = await personIds(supabase, lead.id, lead.email);
-  const { data: rows } = await supabase
-    .from("lead_events").select("kind, channel, status, summary, detail, created_at")
-    .in("lead_id", ids).order("created_at", { ascending: true }).limit(300);
-  const all = (rows ?? []) as Array<{ kind: string; channel: string | null; status: string; summary: string; detail: Record<string, unknown> | null; created_at: string }>;
-  const prev = [...all].reverse().find((e) => e.kind === "ai_summary");
-  const events = all.filter((e) => !SKIP_KINDS.has(e.kind));
-  const upto = events.at(-1)?.created_at ?? "";
-  const prevDetail = (prev?.detail ?? {}) as Record<string, unknown>;
-  if (prev && prevDetail.upto === upto && !force) {
-    return { summary: String(prevDetail.summary ?? ""), points: (prevDetail.points as string[]) ?? [], next: String(prevDetail.next ?? ""), generated_at: prev.created_at };
-  }
-  if (prev && prevDetail.upto === upto && force && Date.now() - new Date(prev.created_at).getTime() < 60_000) {
-    // Pressed twice in a minute with nothing new: keep the one we have.
-    return { summary: String(prevDetail.summary ?? ""), points: (prevDetail.points as string[]) ?? [], next: String(prevDetail.next ?? ""), generated_at: prev.created_at };
-  }
-
-  const cut = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-  const lines = events.map((e) => {
-    const d = e.detail ?? {};
-    const bits = [`${e.created_at.slice(0, 16).replace("T", " ")} UTC · ${e.kind} · ${e.status} · ${e.summary}`];
-    if (d.subject) bits.push(`subject: ${cut(d.subject, 200)}`);
-    if (d.text) bits.push(`message: ${cut(d.text, 800)}`);
-    if (d.notes) bits.push(`call notes: ${cut(d.notes, 1500)}`);
-    if (d.transcript) bits.push(`call transcript: ${cut(d.transcript, 8000)}`);
-    if (d.note) bits.push(`note: ${cut(d.note, 600)}`);
-    return bits.join(" | ");
+async function lineSetup(supabase: any) {
+  const key = await leadLineKey(supabase);
+  if (!key) return jsonResponse({ success: false, error: "No Telnyx key for the lead line" }, 409);
+  const st = await lineSettings(supabase);
+  const number = normalizeE164(st.lead_line_number ?? "");
+  const owned = number ? await findOwnedNumber(key, number) : null;
+  if (!owned) return jsonResponse({ success: false, error: `${number || "The lead line number"} is not on this Telnyx account` }, 409);
+  const ovp = await ensureOutboundVoiceProfile(key, st.lead_line_ovp_id ?? null, "Drive247 lead line");
+  const sub = st.lead_line_sip_subdomain || `d247leads${crypto.randomUUID().replace(/-/g, "").slice(0, 8)}`;
+  const app = await ensureTexmlApp(key, st.lead_line_texml_app_id ?? null, {
+    name: "Drive247 lead line", voiceUrl: await lineUrl("voice"), statusCallback: await lineUrl("app_status"),
+    outboundVoiceProfileId: ovp, sipSubdomain: sub,
   });
-  const facts = Object.fromEntries(FACT_KEYS.filter((k) => lead[k] != null && lead[k] !== "").map((k) => [k, lead[k]]));
+  const conn = await ensureCredentialConnection(key, st.lead_line_cred_conn_id ?? null, "Drive247 lead line browsers", ovp);
+  await setNumberVoiceConnection(key, owned.id, app);
+  await supabase.from("lead_outreach_settings").update({
+    lead_line_ovp_id: ovp, lead_line_texml_app_id: app, lead_line_cred_conn_id: conn, lead_line_sip_subdomain: sub,
+  }).eq("id", true);
+  console.log(LOG, "line set up", number, app);
+  return jsonResponse({ success: true, number, app, sipDomain: `${sub}.sip.telnyx.com` });
+}
 
-  let out: { summary?: string; points?: string[]; next?: string } = {};
-  try {
-    const r = await chatCompletion([
-      { role: "system", content:
-        "You help Bryan, who sells Drive247 (software for car rental companies) to people who started signing up and stopped. " +
-        "From the lead's details and the log of everything sent and said, write for Bryan in plain, short English. " +
-        "Reply as JSON: {\"summary\": 2 to 4 sentences on who they are, what has been said (calls especially) and where things stand, " +
-        "\"points\": up to 5 short facts worth remembering (their needs, objections, promises made), " +
-        "\"next\": one suggested next step}. Use only what is in the log; never invent. Call the lead by their first name, never he, she, him or her. Automatic messages are ones the system sent, not Bryan." },
-      { role: "user", content: `Lead details: ${JSON.stringify(facts)}\n\nLog, oldest first:\n${lines.join("\n") || "(nothing yet)"}\n\nImportant: we do not know the lead's gender. Write "${lead.full_name ? firstName(String(lead.full_name)) : "the lead"}" or "they" wherever you would write he, she, him, her, his or hers.` },
-    ], { model: "gpt-4o-mini", temperature: 0.3, max_tokens: 600, response_format: { type: "json_object" } },
-    { functionName: "lead-contact", metadata: { lead_id: lead.id } });
-    out = JSON.parse(r.choices[0]?.message?.content ?? "{}");
-  } catch (e) {
-    console.error(LOG, "summary", e);
-    return prev ? { summary: String(prevDetail.summary ?? ""), points: (prevDetail.points as string[]) ?? [], next: String(prevDetail.next ?? ""), generated_at: prev.created_at } : null;
+/** A browser-phone login for this super admin (one Telnyx credential each, made on first use). */
+// deno-lint-ignore no-explicit-any
+async function lineLogin(supabase: any, appUserId: string) {
+  const st = await lineSettings(supabase);
+  if (!st.lead_line_cred_conn_id) return jsonResponse({ success: false, error: "The lead line is not set up yet" }, 409);
+  const key = await leadLineKey(supabase);
+  const { data: agent } = await supabase.from("lead_line_agents").select("credential_id").eq("app_user_id", appUserId).maybeSingle();
+  let credentialId = agent?.credential_id as string | undefined;
+  if (!credentialId) {
+    const c = await createTelephonyCredential(key, st.lead_line_cred_conn_id, `lead-line-${appUserId.slice(0, 8)}`);
+    credentialId = c.id;
+    await supabase.from("lead_line_agents").upsert({ app_user_id: appUserId, credential_id: c.id, sip_username: c.sipUsername });
   }
-  const summary = cut(out.summary, 1200);
-  const points = (Array.isArray(out.points) ? out.points : []).map((p) => cut(p, 240)).filter(Boolean).slice(0, 5);
-  const next = cut(out.next, 300);
-  await supabase.from("lead_events").delete().in("lead_id", ids).eq("kind", "ai_summary");
-  const { data: row } = await supabase.from("lead_events").insert({
-    lead_id: lead.id, kind: "ai_summary", channel: "system", status: "ok", summary: "AI summary",
-    detail: { summary, points, next, upto, by },
-  }).select("created_at").single();
-  return { summary, points, next, generated_at: row?.created_at ?? new Date().toISOString() };
+  let token: string;
+  try {
+    token = await telephonyCredentialToken(key, credentialId);
+  } catch (e) {
+    // The credential was deleted on Telnyx: make a fresh one.
+    const c = await createTelephonyCredential(key, st.lead_line_cred_conn_id, `lead-line-${appUserId.slice(0, 8)}`);
+    await supabase.from("lead_line_agents").upsert({ app_user_id: appUserId, credential_id: c.id, sip_username: c.sipUsername });
+    token = await telephonyCredentialToken(key, c.id);
+    console.warn(LOG, "credential replaced", e instanceof Error ? e.message : e);
+  }
+  return jsonResponse({
+    success: true, token, sipDomain: `${st.lead_line_sip_subdomain}.sip.telnyx.com`, callerNumber: normalizeE164(st.lead_line_number ?? ""),
+  });
 }

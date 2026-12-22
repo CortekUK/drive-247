@@ -30,6 +30,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { sendResendEmail } from "../_shared/resend-service.ts";
 import { DRIVE247_SENDER } from "../_shared/drive247-email.ts";
+import { leadLineKey } from "../_shared/lead-line.ts";
 import {
   type LeadLike,
   type LeadOutreachSettings,
@@ -90,7 +91,7 @@ Deno.serve(async (req) => {
       out.email = { to: sample.email, status: r.success ? "sent" : "failed", httpStatus: r.success ? 200 : null, error: r.error ?? null };
     }
     if (sample.phone) {
-      const r = await sendLeadLineSms(st.lead_line_number, sample.phone, renderDropoffSms(st as LeadOutreachSettings, sample, hostName));
+      const r = await sendLeadLineSms(st.lead_line_number, sample.phone, renderDropoffSms(st as LeadOutreachSettings, sample, hostName), await leadLineKey(supabase));
       out.sms = { to: sample.phone, ...r };
     }
     return jsonResponse({ success: true, test: out });
@@ -182,7 +183,7 @@ async function handle(supabase: any, st: LeadOutreachSettings, hostName: string,
     smsOutcome = "Not sent this time";
   } else if (lead.phone && (st.sms_enabled || only === "sms")) {
     const text = renderDropoffSms(st, lead, hostName);
-    const r = await sendLeadLineSms(st.lead_line_number, lead.phone, text);
+    const r = await sendLeadLineSms(st.lead_line_number, lead.phone, text, await leadLineKey(supabase));
     smsOutcome = r.status === "sent" ? "Sent" : `${r.status === "skipped" ? "Not sent" : "Failed"}: ${r.reason}`;
     log({
       kind: "dropoff_sms", channel: "sms", recipient: lead.phone,
