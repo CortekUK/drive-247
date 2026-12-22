@@ -302,7 +302,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 - **Where:** ray2
 - **Why by hand:** PRD story 7
-- **Do:** Type the code (runner window or Gmail). Then a password of 8+ characters with a letter and a number, twice.
+- **Do:** Type the code (runner window or Gmail). Then a password of 12+ characters with an uppercase letter, a lowercase letter and a number, twice.
 - **You should see:** "Choose a password", then the window closes and you stay signed in.
 - **How to be sure:** Sign out and sign in with the new password on another browser.
 - [ ] Checked

@@ -53,10 +53,3 @@ export function timeLeftText(createdAt: Date | string, now: Date = new Date()): 
   if (hours >= 1) return `${hours} ${hours === 1 ? "hour" : "hours"} left`;
   return "Less than an hour left";
 }
-
-/** The signup password rule (8+ characters, a letter and a number), unchanged from signup. */
-export const SIGNUP_PASSWORD_RULES: ReadonlyArray<{ label: string; test: (password: string) => boolean }> = [
-  { label: "8 characters or more", test: (p) => p.length >= 8 && p.length <= 72 },
-  { label: "A letter", test: (p) => /[A-Za-z]/.test(p) },
-  { label: "A number", test: (p) => /\d/.test(p) },
-];
