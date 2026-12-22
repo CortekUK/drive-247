@@ -26,7 +26,7 @@ import { UserMenu } from "@/components/shared/layout/user-menu";
 import { AppSidebar } from "@/components/shared/layout/app-sidebar";
 import { useV2 } from "@/lib/v2-context";
 import { customerIdFromPath } from "@/components/customers-v2/customer-detail/sections";
-import { GenericFrameSkeleton, ShapeSkeleton, useShapeRecorder } from "@/components/skeleton-v2/shape-snapshot";
+import { ShapeSkeleton, useShapeRecorder } from "@/components/skeleton-v2/shape-snapshot";
 import { AppSidebarV2 } from "@/components/shared/layout/app-sidebar-v2";
 import { TopBarV2 } from "@/components/shared/layout/top-bar-v2";
 import { HelplineLink } from "@/components/shared/layout/helpline-link";
@@ -40,6 +40,7 @@ import { NotificationBell } from "@/components/shared/layout/notification-bell";
 import { CreditBalance } from "@/components/shared/layout/credit-balance";
 import { BonzahBalance } from "@/components/shared/layout/bonzah-balance";
 import { DynamicThemeProvider } from "@/components/shared/layout/dynamic-theme-provider";
+import { LogoLoader } from "@/components/shared/logo-loader";
 import {
   SidebarProvider,
   SidebarTrigger,
@@ -546,14 +547,14 @@ export default function DashboardLayout({
   // v2: remember each route's shape once it has loaded, so the next cold load
   // can draw it while sign-in and billing are checked (shape-snapshot.tsx).
   useShapeRecorder(v2Chrome && authReady && !holdForGateState && !holdForFirstRun && tenant?.status !== "suspended");
-  // The first-load skeleton: v2 draws the route as it last looked (the generic
-  // one on a first visit); v1 keeps its generic skeleton exactly as it was.
+  // The first-load skeleton: v2 draws the route as it last looked (the logo
+  // loader on a first visit, so arriving from signup is one screen); v1 keeps its generic skeleton exactly as it was.
   const frameWash = v2Theme ? "bg-background bg-app-gradient" : "bg-background";
   const loadingView = v2Chrome ? (
     <>
       {/* The Glass look covers the first-load skeleton too, so it does not flash white or grey first. */}
       <GlassRoot />
-      <ShapeSkeleton className={frameWash} fallback={<GenericFrameSkeleton className={frameWash} />} />
+      <ShapeSkeleton className={frameWash} fallback={<LogoLoader />} />
     </>
   ) : (
     <LoadingSkeleton />

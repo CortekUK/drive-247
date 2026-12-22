@@ -23,13 +23,13 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { CalendarCheck, ExternalLink, Loader2, Video, X } from "lucide-react";
+import { CalendarCheck, ExternalLink, Video, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 
 import { isMockSignup } from "./mock-signup";
-import { ScreenHead, SIGNUP_PRIMARY, SIGNUP_QUIET } from "./signup-ui";
+import { ScreenHead, SIGNUP_PRIMARY, SIGNUP_QUIET, SignupLogoMark } from "./signup-ui";
 
 /**
  * Bryan's live booking calendar (LeadConnector). The same URL as the portal's
@@ -293,7 +293,7 @@ export function CallScreen({
             <>
               {!loaded ? (
                 <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
-                  <Loader2 className="size-5 animate-spin text-indigo-600 dark:text-indigo-400" aria-hidden />
+                  <SignupLogoMark />
                   <p>{slow ? "Bryan's calendar is taking longer than it should." : "Opening Bryan's calendar…"}</p>
                   {slow ? (
                     <a

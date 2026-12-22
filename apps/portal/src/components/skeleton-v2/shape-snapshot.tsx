@@ -13,7 +13,7 @@
  * and the next visit records the new shape.
  *
  * Per browser (localStorage), per route pattern (ids folded to `:id`), per
- * theme; a window of a different width falls back to the generic skeleton.
+ * theme; a window of a different width falls back to the logo loader.
  */
 
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
@@ -187,7 +187,7 @@ function save(pattern: string, shape: Shape) {
     for (const stale of index.splice(MAX_ROUTES)) localStorage.removeItem(PREFIX + stale);
     localStorage.setItem(INDEX_KEY, JSON.stringify(index));
   } catch {
-    // Storage full or blocked: the generic skeleton still works.
+    // Storage full or blocked: the logo loader shows instead.
   }
 }
 
@@ -350,55 +350,6 @@ export function ShapeSkeleton({ fallback, className }: { fallback: ReactNode; cl
       {shape.bones.map((b, i) => (
         <BoneView key={`b${i}`} bone={b} />
       ))}
-    </div>
-  );
-}
-
-/** A bone in normal flow, for the generic frame below. */
-function Bar({ w, h = 10, r = "999px", className }: { w: number | string; h?: number; r?: string; className?: string }) {
-  return <span className={`auto-skeleton-bone auto-skeleton-bone-soft block ${className ?? ""}`} style={{ position: "relative", width: w, height: h, borderRadius: r }} />;
-}
-
-/** An empty card, the same container the recorded layout draws. */
-function Container({ className }: { className?: string }) {
-  return (
-    <div className={`relative overflow-hidden rounded-2xl border border-border/60 bg-card/70 ${className ?? ""}`}>
-      <span className="auto-skeleton-sheen" />
-    </div>
-  );
-}
-
-/**
- * The v2 frame's layout, drawn generically, for the one load that has no
- * remembered shape yet (first visit to a route, other theme, other window
- * width): sidebar groups, the top bar, a title, an overview and cards. Only
- * big blocks and empty containers, like the recorded layout.
- */
-export function GenericFrameSkeleton({ className }: { className?: string }) {
-  return (
-    <div role="status" aria-label="Loading" className={`fixed inset-0 flex overflow-hidden ${className ?? ""}`}>
-      <div className="hidden w-64 shrink-0 flex-col gap-6 px-4 py-5 md:flex">
-        <Bar w="70%" h={32} />
-        <Bar w="100%" h={40} />
-        <Bar w="80%" h={110} r="14px" />
-        <Bar w="75%" h={200} r="14px" />
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-6 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <Bar w={340} h={40} />
-          <Bar w={120} h={40} />
-        </div>
-        <Bar w={320} h={52} r="14px" className="mt-4" />
-        <div className="flex gap-6">
-          <Container className="h-56 flex-1" />
-          <Container className="hidden h-56 w-80 lg:block" />
-        </div>
-        <div className="grid flex-1 gap-6 lg:grid-cols-3">
-          <Container className="min-h-72" />
-          <Container className="hidden min-h-72 lg:block" />
-          <Container className="hidden min-h-72 lg:block" />
-        </div>
-      </div>
     </div>
   );
 }

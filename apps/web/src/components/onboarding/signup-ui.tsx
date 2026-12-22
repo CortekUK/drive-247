@@ -227,13 +227,20 @@ export function PhoneHeadingRow({ children }: { children: ReactNode }) {
 export function SignupLogoLoader({ label }: { label: string }) {
   return (
     <div role="status" className="flex min-h-[40vh] flex-col items-center justify-center gap-5 text-center">
-      <div aria-hidden className="signup-logo-loader">
-        <span className="signup-logo-loader-ring" />
-        <span className="signup-logo-loader-mark">
-          <Image src="/apple-touch-icon.png" alt="" width={180} height={180} priority />
-        </span>
-      </div>
+      <SignupLogoMark />
       <p className="text-[15px] text-muted-foreground">{label}</p>
+    </div>
+  );
+}
+
+/** The mark and its ring alone, for a wait inside a smaller box. */
+export function SignupLogoMark() {
+  return (
+    <div aria-hidden className="signup-logo-loader">
+      <span className="signup-logo-loader-ring" />
+      <span className="signup-logo-loader-mark">
+        <Image src="/apple-touch-icon.png" alt="" width={180} height={180} priority />
+      </span>
     </div>
   );
 }
