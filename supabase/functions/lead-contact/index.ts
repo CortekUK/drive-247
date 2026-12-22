@@ -27,6 +27,14 @@ import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { sendResendEmail } from "../_shared/resend-service.ts";
 import { DRIVE247_SENDER, renderDrive247PlainEmail } from "../_shared/drive247-email.ts";
 import { firstName, sendLeadLineSms, siteUrl, textToHtml } from "../_shared/lead-outreach.ts";
+import { chatCompletion, logExternalUsage } from "../_shared/openai.ts";
+
+// Supabase keeps the worker alive for work handed to waitUntil after the reply.
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+const later = (p: Promise<unknown>) => {
+  const safe = p.catch((e) => console.error(LOG, "background", e));
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(safe);
+};
 
 const LOG = "[lead-contact]";
 
@@ -58,9 +66,20 @@ Deno.serve(async (req) => {
   const admin = await superAdmin(req, supabase);
   if (!admin) return jsonResponse({ success: false, error: "Super admin only" }, 401);
 
+  // JSON, or a form when a call comes with its recording.
   let body: Record<string, unknown>;
+  let recording: File | null = null;
   try {
-    body = await req.json();
+    if ((req.headers.get("content-type") ?? "").includes("multipart/form-data")) {
+      const form = await req.formData();
+      body = {};
+      for (const [k, v] of form.entries()) {
+        if (typeof v === "string") body[k] = v;
+        else if (k === "recording") recording = v;
+      }
+    } else {
+      body = await req.json();
+    }
   } catch {
     return jsonResponse({ success: false, error: "Bad request" }, 400);
   }
@@ -73,7 +92,7 @@ Deno.serve(async (req) => {
     const leadId = String(body.leadId ?? "");
     const { data: lead } = await supabase
       .from("signup_leads_contact")
-      .select("id, email, full_name, phone, contacted_at, offer_code, offer_label")
+      .select("*")
       .eq("id", leadId)
       .maybeSingle();
     if (!lead) return jsonResponse({ success: false, error: "Lead not found" }, 404);
@@ -92,8 +111,11 @@ Deno.serve(async (req) => {
         const text = String(body.body ?? "").trim();
         if (!lead.email) return jsonResponse({ success: false, error: "This lead has no email" }, 400);
         if (!subject || !text) return jsonResponse({ success: false, error: "Write a subject and a message" }, 400);
+        const files = attachmentsOf(body.attachments);
+        if (typeof files === "string") return jsonResponse({ success: false, error: files }, 400);
         const host = await callHost(supabase);
         const r = await sendResendEmail({
+          ...(files.length ? { attachments: files } : {}),
           to: lead.email,
           subject,
           html: renderDrive247PlainEmail({ preheader: text.replace(/\s+/g, " ").slice(0, 120), intro: textToHtml(text) }),
@@ -106,10 +128,12 @@ Deno.serve(async (req) => {
           kind: "contact_email", channel: "email", recipient: lead.email,
           status: r.success ? "sent" : "failed", http_status: r.success ? 200 : null,
           summary: r.success ? `Email sent: ${subject}` : "Email failed",
-          detail: { subject, text, reply_to: host.email, message_id: r.messageId ?? null, error: r.error ?? null },
+          detail: { subject, text, reply_to: host.email, message_id: r.messageId ?? null, error: r.error ?? null,
+            attachments: files.map((f) => f.filename) },
         });
         if (!r.success) return jsonResponse({ success: false, error: r.error ?? "The email did not send" }, 502);
         await markContacted();
+        later(refreshSummary(supabase, lead, by, true));
         return jsonResponse({ success: true, result: "sent" });
       }
 
@@ -127,6 +151,7 @@ Deno.serve(async (req) => {
         });
         if (r.status !== "sent") return jsonResponse({ success: false, error: r.reason, status: r.status }, r.status === "skipped" ? 409 : 502);
         await markContacted();
+        later(refreshSummary(supabase, lead, by, true));
         return jsonResponse({ success: true, result: "sent" });
       }
 
@@ -134,12 +159,21 @@ Deno.serve(async (req) => {
         const outcome = String(body.outcome ?? "");
         if (!(outcome in CALL_OUTCOMES)) return jsonResponse({ success: false, error: "Pick how the call went" }, 400);
         const notes = String(body.notes ?? "").trim().slice(0, 4000);
+        // A recording becomes the call's transcript (Whisper). Calls through our
+        // own line will hand theirs over the same way once the line is live.
+        let transcript: string | null = null;
+        if (recording) {
+          if (recording.size > 24 * 1024 * 1024) return jsonResponse({ success: false, error: "The recording is over 24 MB" }, 400);
+          transcript = await transcribe(recording, lead.id);
+          if (transcript === null) return jsonResponse({ success: false, error: "Could not read the recording. Try an mp3, m4a or wav file." }, 502);
+        }
         await log({
           kind: "contact_call", channel: "call", recipient: lead.phone, status: "ok",
           summary: `Call: ${CALL_OUTCOMES[outcome]}`,
-          detail: { outcome, notes },
+          detail: { outcome, notes, transcript, recording_name: recording?.name ?? null },
         });
         await markContacted();
+        later(refreshSummary(supabase, lead, by, true));
         return jsonResponse({ success: true, result: "logged" });
       }
 
@@ -203,6 +237,39 @@ Deno.serve(async (req) => {
         await log({ kind: contacted ? "moved_contacted" : "moved_back", channel: "system", status: "ok",
           summary: contacted ? "Moved to Contacted" : "Moved back to Leads" });
         return jsonResponse({ success: true });
+      }
+
+      case "summary": {
+        const sum = await refreshSummary(supabase, lead, by, body.force === true);
+        return jsonResponse({ success: true, summary: sum });
+      }
+
+      case "edit": {
+        // Name, email and phone, typed by staff. Every row of the person changes,
+        // so the list (which groups a person's rows) shows the new details.
+        const fullName = String(body.fullName ?? "").trim().slice(0, 120);
+        const email = String(body.email ?? "").trim().toLowerCase();
+        const phone = String(body.phone ?? "").trim().slice(0, 40) || null;
+        if (!fullName) return jsonResponse({ success: false, error: "Type their name" }, 400);
+        if (!isEmail(email)) return jsonResponse({ success: false, error: "Type a valid email" }, 400);
+        const ids = await personIds(supabase, lead.id, lead.email);
+        const { error } = await supabase.from("signup_leads").update({ full_name: fullName, email, phone }).in("id", ids);
+        if (error) throw new Error(error.message);
+        await log({ kind: "lead_edited", channel: "system", status: "ok", summary: "Details changed",
+          detail: { before: { name: lead.full_name, email: lead.email, phone: lead.phone }, after: { name: fullName, email, phone } } });
+        return jsonResponse({ success: true });
+      }
+
+      case "delete": {
+        // Gone for good: the person's rows and, with them, their log
+        // (lead_events cascades; a booked call keeps its row with no lead).
+        // An unused offer code is switched off so the link stops working.
+        await retireOffer(supabase, lead.offer_code);
+        const ids = await personIds(supabase, lead.id, lead.email);
+        const { error } = await supabase.from("signup_leads").delete().in("id", ids);
+        if (error) throw new Error(error.message);
+        console.log(LOG, "deleted lead", ids.join(","), "by", by);
+        return jsonResponse({ success: true, deleted: ids.length });
       }
 
       default:
@@ -278,4 +345,119 @@ async function retireOffer(supabase: any, code: string | null | undefined): Prom
   const { error } = await supabase.from("platform_promo_codes").update({ status: "inactive" }).eq("id", row.id);
   if (error) throw new Error(error.message);
   return "removed";
+}
+
+// ── Attachments, transcripts and the AI summary ─────────────────────────────
+
+const MAX_ATTACH_B64 = 10_000_000; // about 7.5 MB of files
+
+function attachmentsOf(raw: unknown): Array<{ filename: string; content: string; contentType?: string }> | string {
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) return "Bad attachments";
+  if (raw.length > 5) return "Attach up to 5 files";
+  let total = 0;
+  const out: Array<{ filename: string; content: string; contentType?: string }> = [];
+  for (const a of raw) {
+    const filename = String(a?.filename ?? "").trim().slice(0, 120);
+    const content = String(a?.content ?? "");
+    if (!filename || !content || !/^[A-Za-z0-9+/=]+$/.test(content)) return "Bad attachment";
+    total += content.length;
+    out.push({ filename, content, ...(a?.contentType ? { contentType: String(a.contentType).slice(0, 100) } : {}) });
+  }
+  if (total > MAX_ATTACH_B64) return "Attachments are over 7 MB together";
+  return out;
+}
+
+async function transcribe(file: File, leadId: string): Promise<string | null> {
+  const key = Deno.env.get("OPENAI_API_KEY");
+  if (!key) return null;
+  const startedAt = Date.now();
+  const form = new FormData();
+  form.append("file", file, file.name || "call.mp3");
+  form.append("model", "whisper-1");
+  form.append("response_format", "text");
+  const res = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: form });
+  const text = await res.text();
+  await logExternalUsage({
+    context: { functionName: "lead-contact", metadata: { lead_id: leadId } },
+    endpoint: "audio/transcriptions", model: "whisper-1",
+    promptTokens: 0, completionTokens: 0, totalTokens: 0,
+    status: res.ok ? "success" : "error", durationMs: Date.now() - startedAt,
+    ...(res.ok ? {} : { errorMessage: `${res.status}: ${text.slice(0, 300)}` }),
+  });
+  if (!res.ok) {
+    console.error(LOG, "whisper", res.status, text.slice(0, 300));
+    return null;
+  }
+  return text.trim() || "[No speech heard]";
+}
+
+type Summary = { summary: string; points: string[]; next: string; generated_at: string } | null;
+
+const SKIP_KINDS = new Set(["ai_summary", "team_alert", "team_push"]);
+const FACT_KEYS = ["full_name", "email", "phone", "city_state", "fleet_size", "last_step", "heard_about", "plan", "added_by", "created_at"];
+
+/**
+ * The summary on the lead's page: what has been said and where things stand,
+ * written from the log (emails, texts, call notes and transcripts). Kept as one
+ * hidden ai_summary event; written again only when the log has moved on.
+ */
+// deno-lint-ignore no-explicit-any
+async function refreshSummary(supabase: any, lead: Record<string, any>, by: string, force: boolean): Promise<Summary> {
+  const ids = await personIds(supabase, lead.id, lead.email);
+  const { data: rows } = await supabase
+    .from("lead_events").select("kind, channel, status, summary, detail, created_at")
+    .in("lead_id", ids).order("created_at", { ascending: true }).limit(300);
+  const all = (rows ?? []) as Array<{ kind: string; channel: string | null; status: string; summary: string; detail: Record<string, unknown> | null; created_at: string }>;
+  const prev = [...all].reverse().find((e) => e.kind === "ai_summary");
+  const events = all.filter((e) => !SKIP_KINDS.has(e.kind));
+  const upto = events.at(-1)?.created_at ?? "";
+  const prevDetail = (prev?.detail ?? {}) as Record<string, unknown>;
+  if (prev && prevDetail.upto === upto && !force) {
+    return { summary: String(prevDetail.summary ?? ""), points: (prevDetail.points as string[]) ?? [], next: String(prevDetail.next ?? ""), generated_at: prev.created_at };
+  }
+  if (prev && prevDetail.upto === upto && force && Date.now() - new Date(prev.created_at).getTime() < 60_000) {
+    // Pressed twice in a minute with nothing new: keep the one we have.
+    return { summary: String(prevDetail.summary ?? ""), points: (prevDetail.points as string[]) ?? [], next: String(prevDetail.next ?? ""), generated_at: prev.created_at };
+  }
+
+  const cut = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+  const lines = events.map((e) => {
+    const d = e.detail ?? {};
+    const bits = [`${e.created_at.slice(0, 16).replace("T", " ")} UTC · ${e.kind} · ${e.status} · ${e.summary}`];
+    if (d.subject) bits.push(`subject: ${cut(d.subject, 200)}`);
+    if (d.text) bits.push(`message: ${cut(d.text, 800)}`);
+    if (d.notes) bits.push(`call notes: ${cut(d.notes, 1500)}`);
+    if (d.transcript) bits.push(`call transcript: ${cut(d.transcript, 8000)}`);
+    if (d.note) bits.push(`note: ${cut(d.note, 600)}`);
+    return bits.join(" | ");
+  });
+  const facts = Object.fromEntries(FACT_KEYS.filter((k) => lead[k] != null && lead[k] !== "").map((k) => [k, lead[k]]));
+
+  let out: { summary?: string; points?: string[]; next?: string } = {};
+  try {
+    const r = await chatCompletion([
+      { role: "system", content:
+        "You help Bryan, who sells Drive247 (software for car rental companies) to people who started signing up and stopped. " +
+        "From the lead's details and the log of everything sent and said, write for Bryan in plain, short English. " +
+        "Reply as JSON: {\"summary\": 2 to 4 sentences on who they are, what has been said (calls especially) and where things stand, " +
+        "\"points\": up to 5 short facts worth remembering (their needs, objections, promises made), " +
+        "\"next\": one suggested next step}. Use only what is in the log; never invent. Call the lead by their first name, never he, she, him or her. Automatic messages are ones the system sent, not Bryan." },
+      { role: "user", content: `Lead details: ${JSON.stringify(facts)}\n\nLog, oldest first:\n${lines.join("\n") || "(nothing yet)"}` },
+    ], { model: "gpt-4o-mini", temperature: 0.3, max_tokens: 600, response_format: { type: "json_object" } },
+    { functionName: "lead-contact", metadata: { lead_id: lead.id } });
+    out = JSON.parse(r.choices[0]?.message?.content ?? "{}");
+  } catch (e) {
+    console.error(LOG, "summary", e);
+    return prev ? { summary: String(prevDetail.summary ?? ""), points: (prevDetail.points as string[]) ?? [], next: String(prevDetail.next ?? ""), generated_at: prev.created_at } : null;
+  }
+  const summary = cut(out.summary, 1200);
+  const points = (Array.isArray(out.points) ? out.points : []).map((p) => cut(p, 240)).filter(Boolean).slice(0, 5);
+  const next = cut(out.next, 300);
+  await supabase.from("lead_events").delete().in("lead_id", ids).eq("kind", "ai_summary");
+  const { data: row } = await supabase.from("lead_events").insert({
+    lead_id: lead.id, kind: "ai_summary", channel: "system", status: "ok", summary: "AI summary",
+    detail: { summary, points, next, upto, by },
+  }).select("created_at").single();
+  return { summary, points, next, generated_at: row?.created_at ?? new Date().toISOString() };
 }
