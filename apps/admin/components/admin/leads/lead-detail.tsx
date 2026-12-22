@@ -305,7 +305,7 @@ function Conversation({
   };
 
   return (
-    <section className="flex h-[calc(100vh-190px)] min-h-[560px] flex-col">
+    <section className="-mb-4 flex h-[calc(100vh-160px)] min-h-[520px] flex-col">
 
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pb-4 pt-2 sm:px-6">
         {events === null ? (
@@ -330,7 +330,7 @@ function Conversation({
 
       {/* ONE raised surface: what you write on top, how it is sent along its
           bottom edge (the portal's Messages composer). */}
-      <div className="shrink-0 px-0 pb-1 pt-2 sm:px-2">
+      <div className="shrink-0 px-0 pb-2 pt-2 sm:px-2">
         <div className={COMPOSER}>
           {channel === 'email' ? (
             <div className="space-y-1 px-5 pt-4">
@@ -387,7 +387,7 @@ function Conversation({
                 aria-label="Call notes"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder={`How did it go? Notes for later…`}
+                placeholder={recording ? 'How did it go? The transcript is written for you…' : 'How did it go? Add the recording with the paperclip for a transcript…'}
                 className="mt-2 block min-h-[64px] w-full resize-none bg-transparent py-1 text-[14px] leading-5 outline-none placeholder:text-muted-foreground/70"
               />
             </div>
@@ -475,15 +475,6 @@ function Conversation({
             </div>
           </div>
         </div>
-        <p className="mt-2 px-3 text-[11.5px] text-muted-foreground">
-          {channel === 'email'
-            ? 'Replies go to Bryan.'
-            : channel === 'sms'
-              ? 'Enter sends · Shift + Enter for a new line.'
-              : busy && recording
-                ? 'Writing the transcript…'
-                : 'Add the recording with the paperclip and the transcript is written for you.'}
-        </p>
       </div>
     </section>
   );
