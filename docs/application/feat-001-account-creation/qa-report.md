@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 5 of 66 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 6 of 66 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 5 of 66 |
+| 1. Full check | `ray2` only, never localhost | 6 of 66 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -406,7 +406,8 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** Profile → "Change password" → type the new password twice → Continue → type the code from the email.
 - **You should see:** The profile closes and "Change password" opens as its own window, one field under the other. Then "Check your email". After the code: "Password updated". Cancel or X takes you back to the profile.
 - **How to be sure:** The old password is refused at once; the new one works.
-- [ ] Checked
+- [x] Checked · Hamza · 22 Dec 2026 · on https://no-questions-test.portal.ray2.drive-247.com
+- **They said:** "Yes, it worked"
 
 #### 41. Forgot password on the portal login
 
