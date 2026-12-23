@@ -161,7 +161,7 @@ export function OnboardingCallBooking({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[94vh] flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-[1080px] md:min-h-[640px]">
-        <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[340px_minmax(0,1fr)] md:overflow-hidden">
+        <div className="grid min-h-0 flex-1 overflow-y-auto max-md:auto-rows-max md:grid-cols-[340px_minmax(0,1fr)] md:overflow-hidden">
           <HostPanel cal={cal} tz={tz} slot={step === "pick" ? null : slot} moving={moving} />
 
           <div className="min-h-0 p-6 md:overflow-y-auto md:p-10">
