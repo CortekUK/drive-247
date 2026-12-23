@@ -18,6 +18,10 @@ const PORTAL_LOOK =
   "[--radius:0.625rem] [--background:hsl(0_0%_100%)] [--foreground:hsl(0_0%_3.9%)] [--muted:hsl(0_0%_96%)] [--muted-foreground:hsl(0_0%_45%)] [--secondary:hsl(240_4%_96%)] [--border:hsl(0_0%_90%)] [--input:hsl(0_0%_90%)] [--ring:hsl(0_0%_63%)] [--destructive:hsl(357_100%_45%)] [--call-hover:hsl(248_68%_95%)] [--call-window:hsl(0_0%_100%)] " +
   "dark:[--background:hsl(0_0%_10%)] dark:[--foreground:hsl(0_0%_84%)] dark:[--muted:hsl(0_0%_18%)] dark:[--muted-foreground:hsl(0_0%_60%)] dark:[--secondary:hsl(0_0%_18%)] dark:[--border:hsl(0_0%_23%)] dark:[--input:hsl(0_0%_19%)] dark:[--ring:hsl(0_0%_38%)] dark:[--destructive:hsl(0_62%_64%)] dark:[--call-hover:hsl(248_27%_19%)] dark:[--call-window:hsl(0_0%_16%)]";
 
+/** The portal hides its scroll bars; the lists still scroll. */
+const NO_BARS =
+  "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_*]:[scrollbar-width:none]! [&_*::-webkit-scrollbar]:hidden";
+
 const FOCUS = "outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30";
 
 export const Dialog = DialogPrimitive.Root;
@@ -30,6 +34,7 @@ export function DialogContent({ className, children, ...props }: React.Component
       <DialogPrimitive.Content
         className={cn(
           PORTAL_LOOK,
+          NO_BARS,
           "fixed top-1/2 left-1/2 z-[310] grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-4xl bg-[var(--call-window)] p-6 text-sm leading-5 text-foreground shadow-xl ring-1 ring-foreground/5 outline-none max-md:max-h-[calc(100dvh-2rem)] max-md:overflow-y-auto max-md:overscroll-contain sm:max-w-md dark:ring-foreground/10 [&_a[href]]:cursor-pointer [&_button:not(:disabled)]:cursor-pointer",
           MOTION_CONTENT,
           className,
@@ -51,7 +56,8 @@ export function DialogContent({ className, children, ...props }: React.Component
 }
 
 export function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn("leading-[1.5]", className)} {...props} />;
+  // Last, or the size class would drop it.
+  return <DialogPrimitive.Title className={cn(className, "leading-[1.5]")} {...props} />;
 }
 
 export function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) {
