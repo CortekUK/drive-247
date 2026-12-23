@@ -44,6 +44,7 @@ from an email, on the v2 portal. The functions behind them are spec 04.
 **On a phone**
 
 - 09.21 At 360 and 430 pixels wide, in light and dark, every step fits with no sideways scroll, and the keyboard never hides the Book button.
+- 09.22 After a first booking the booked screen says `You are booked with Bryan` and keeps saying it; `Your call has moved` shows only when a booked call was moved. (Until 23 Dec 2026 it changed to `Your call has moved` a second after a first booking.)
 
 ## Worked examples
 
@@ -71,8 +72,8 @@ None.
 | Statement | Proved by |
 |---|---|
 | 09.7 | `evals/04-company-actions.mjs` (the times come from the server) and the QA report |
-| 09.1 to 09.6, 09.8 to 09.21 | QA report (what a person sees on a phone and a laptop) |
+| 09.1 to 09.6, 09.8 to 09.22 | QA report (what a person sees on a phone and a laptop) |
 
 ## Not in this spec
 
-Bryan's page (spec 10). The signup call step on drive-247.com, which is not part of this feature.
+Bryan's page (spec 10). The signup call step on drive-247.com, which shows a copy of this calendar (feat-001 spec 02.10 to 02.13): change both together.

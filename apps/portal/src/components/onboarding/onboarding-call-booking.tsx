@@ -104,7 +104,9 @@ export function OnboardingCallBooking({
 
   const slots = useMemo(() => (cal?.slots ?? []).map((s) => new Date(s)), [cal]);
   const byDay = useMemo(() => slotsByDay(slots, tz), [slots, tz]);
-  const moving = !!cal?.mine;
+  // Once booked, the answer says which it was: reading the calendar again right
+  // after a first booking finds that booking, which is not a move.
+  const moving = booked ? booked.moved : !!cal?.mine;
   // The first free day, and the month and day actually shown. Worked out
   // here rather than only in the effect below: the effect runs AFTER the
   // first render with data, and a null month there was an "Invalid time

@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 10 of 89 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 10 of 91 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 10 of 89 |
+| 1. Full check | `ray2` only, never localhost | 10 of 91 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -824,6 +824,24 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** Open the menu, tap your name, then Profile. Look at both tabs, then tap Change beside Email.
 - **You should see:** The same two tabs. Nothing is cut off; a long email goes onto a second line.
 - **How to be sure:** With the keyboard open, "Send code" can still be reached.
+- [ ] Checked
+
+#### 90. Bryan's calendar is the same in signup and in the portal (Ghulam's video, 23 Dec)
+
+- **Where:** ray2, on a computer and on a phone
+- **Why by hand:** spec 02.10, 02.13, a screen
+- **Do:** Sign up and press "Book a call". When the portal is ready, look at the calendar, then press the cross. In the portal, open "Free onboarding call" from the sidebar.
+- **You should see:** The same window both times: Bryan and the purple panel, the month, the times, the same free days. The cross takes you into the portal.
+- **How to be sure:** Pick the same day in both: the list of times is the same.
+- [ ] Checked
+
+#### 91. A call booked in signup shows in the portal (Ghulam's video, 23 Dec)
+
+- **Where:** ray2
+- **Why by hand:** spec 02.11 and feat-004 spec 09.22, crosses two sites
+- **Do:** Sign up, press "Book a call", pick a time, press "Book the call", wait five seconds, then "Done".
+- **You should see:** "You are booked with Bryan" with your day and time, and it stays that way. In the portal the card says "Onboarding call booked" with the same time.
+- **How to be sure:** Cancel the call from the portal afterwards, so the time is free again.
 - [ ] Checked
 
 ### H. Phones and emails as received
