@@ -278,7 +278,7 @@ export function OnboardingCallBooking({
             )}
 
             {step === "details" && slot && (
-              <div className="flex flex-col gap-5 max-md:gap-3">
+              <div className="flex flex-col gap-5 max-md:gap-2.5">
                 <button
                   type="button"
                   onClick={() => setStep("pick")}
@@ -292,7 +292,7 @@ export function OnboardingCallBooking({
                   <DialogDescription className="mt-1 text-[13px] max-md:sr-only">So Bryan knows who he is talking to.</DialogDescription>
                 </div>
 
-                <div className="grid gap-4 max-md:gap-2.5 sm:grid-cols-2">
+                <div className="grid gap-4 max-md:gap-2 sm:grid-cols-2">
                   <Field label="Your name" id="call-name">
                     <Input id="call-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
                   </Field>
@@ -313,7 +313,7 @@ export function OnboardingCallBooking({
                       <Textarea
                         id="call-notes"
                         rows={3}
-                        className="max-md:h-16 max-md:min-h-0 max-md:py-2"
+                        className="max-md:h-[58px] max-md:min-h-0 max-md:py-2 max-md:placeholder:text-[13px]"
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         placeholder="How many cars you have, where you rent them today, what you want help with."
@@ -509,7 +509,7 @@ function HostPanel({
             {cal?.host_title ?? "Onboarding specialist"} at Drive247
           </p>
           <p className="mt-0.5 truncate text-[13px] text-[#1e1b4b]/70 md:hidden dark:text-white/75">
-            {slot ? formatCallShort(slot, tz) : `Free onboarding call · ${cal?.duration_minutes ?? 30} minutes`}
+            {slot ? formatCallShort(slot, tz) : `Free onboarding call · ${cal?.duration_minutes ?? 30} min`}
           </p>
         </div>
       </div>
@@ -668,7 +668,7 @@ function MonthGrid({
           No free times in {format(first, "MMMM")}. {month < maxMonth ? "Try the next month." : "Try the month before."}
         </p>
       )}
-      <Button onClick={onNext} disabled={!day} className={cn("mt-4 h-11 w-full rounded-xl text-[14px] md:hidden", BRAND_BUTTON)}>
+      <Button onClick={onNext} disabled={!day?.startsWith(month)} className={cn("mt-4 h-11 w-full rounded-xl text-[14px] md:hidden", BRAND_BUTTON)}>
         Next
       </Button>
     </div>
@@ -698,13 +698,13 @@ function SlotList({
         {slots[0] ? formatDayHeading(slots[0], tz) : format(parseISO(day), "EEE d MMM")}
         <span className="font-normal text-muted-foreground max-md:hidden"> · {zoneLabel(tz)}</span>
       </p>
-      <ul className="flex max-h-[400px] flex-col gap-2.5 overflow-y-auto pr-1 max-md:grid max-md:max-h-[46dvh] max-md:grid-cols-3 max-md:gap-2 max-md:pr-0 md:max-h-[clamp(174px,calc(92dvh-242px),400px)] [scrollbar-width:thin]">
+      <ul className="flex max-h-[400px] flex-col gap-2.5 overflow-y-auto pr-1 max-md:grid max-md:max-h-[46dvh] max-md:grid-cols-3 max-md:gap-1.5 max-md:pr-0 md:max-h-[clamp(174px,calc(92dvh-242px),400px)] [scrollbar-width:thin]">
         {slots.map((s) => (
           <li key={s.toISOString()}>
             <button
               type="button"
               onClick={() => onPick(s)}
-              className="h-12 w-full rounded-xl border border-[#4f46e5]/30 text-[15px] max-md:h-11 max-md:text-[14px] font-semibold text-[#4338ca] transition-all hover:border-[#4f46e5] hover:bg-[#4f46e5] hover:text-white hover:shadow-[0_8px_18px_-8px_rgba(79,70,229,0.7)] dark:text-[#c7d2fe]"
+              className="h-12 w-full rounded-xl border border-[#4f46e5]/30 text-[15px] max-md:h-[clamp(36px,5.7dvh,42px)] max-md:text-[14px] font-semibold text-[#4338ca] transition-all hover:border-[#4f46e5] hover:bg-[#4f46e5] hover:text-white hover:shadow-[0_8px_18px_-8px_rgba(79,70,229,0.7)] dark:text-[#c7d2fe]"
             >
               {formatSlotTime(s, tz)}
             </button>
@@ -727,7 +727,7 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5 max-md:gap-1">
       <Label htmlFor={id} className="text-[13px]">
         {label}
         {optional && <span className="ml-1 font-normal text-muted-foreground">(optional)</span>}
