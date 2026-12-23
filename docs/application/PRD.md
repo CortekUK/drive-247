@@ -1223,13 +1223,13 @@ Every booking, payment and agreement hangs off a customer. On 10 December 2026 t
 - **Our team**, who need every company's renters kept apart and private.
 
 ### What happens
-1. **Staff add a renter.** An admin opens Customers, presses Add, and types a name, email and phone. A blank name, a name of only spaces, a bad email, an email already used, or a phone too short to be real is refused with a plain message. The renter appears in the list.
+1. **Staff add a renter.** An admin opens Customers, presses Add, and goes through four short steps: contact, licence, address and emergency contact. A name and email are needed. The renter is emailed that the company added them, with a temporary password and a Sign in button. A blank name, a name of only spaces, a bad email, an email already used, or a phone too short to be real is refused with a plain message. The renter appears in the list.
 2. **Staff look a renter up.** They search by name, part of an email or part of a phone, filter by status, and export the list. A name that looks like a spreadsheet formula is made harmless in the export.
 3. **Staff edit a renter.** They change details on the renter's page. What they type is saved as they typed it, however fast. A birth date in the future, or before 1900, is refused. A licence number that belongs to another renter is refused.
 4. **Staff file a document.** They add a licence, insurance or other document and pick its type. Every type in the list saves. A file that is not really the type it claims (a program renamed to .pdf) is refused.
 5. **Staff check a renter's identity.** They press Verify and send the renter a link. The dialog says the link was sent. The link opens the company's own site, on whichever site it was made (live, staging or a test site).
-6. **Staff invite a renter to register.** They make an invite link. Like the Verify link, it opens the site it was made on.
-7. **Staff turn a renter down or block them.** Rejected needs a reason. Block adds the renter's licence or ID to the blocklist and says what was added.
+6. **Staff invite a renter to register.** They make an invite link. Like the Verify link, it opens the site it was made on. The renter fills in their details and is emailed a temporary password and a Sign in button. The first time they sign in they type a code from their email, and they are asked every time until they do.
+7. **Staff turn a renter down or block them.** Rejected needs a reason. Block is a button at the end of the renter's row in the list. It asks for a reason, adds the renter's licence and ID to the blocked IDs, and says what was added. The renter is emailed that the company restricted their account and who to write to. The reason is never in it.
 8. **Staff see a renter's money.** The amount owed is the same on every screen and in the export, and it matches the unpaid charges. A refund is called a refund.
 9. **Staff try to delete a renter who has rentals.** It is refused, on the screen and underneath, so their rentals and payments can never be lost this way.
 10. **A viewer looks.** A viewer, or a manager with view-only access, sees everything and can change nothing, on the screen or by any other way in.
@@ -1239,13 +1239,24 @@ Every booking, payment and agreement hangs off a customer. On 10 December 2026 t
 14. **A renter sees their rentals and pays.** They see each rental, what is owed and what is paid. "Paid" is only shown when a payment exists. They pay a balance by card and it is recorded once.
 15. **A renter signs their agreement.** Staff send it; the renter signs from the email (or from their account). Both the company's portal and the renter's account then show it as Signed, and the signed copy opens for the renter.
 16. **A stranger tries to look in.** Someone who is not logged in, or a renter of a different company, cannot see a renter's details, rentals, payments, ID check or agreement.
+17. **Staff look at who is blocked.** A blocked renter leaves the list. Staff open the filters and pick Blocked: the list shows only blocked renters, with the reason under each name, and the button on the row says Unblock. There is no separate page for this.
+18. **Staff block a number.** From the Blocked list they open Blocked IDs, the licences and IDs the company refuses even under a new name. They can add a number for someone who was never a customer, or remove one.
+19. **A renter still has the temporary password.** Every page of their account has one line at the top: "You can update your password from here". It opens the form to change it, and goes away once they have.
+20. **A blocked renter tries to sign in.** The sign-in page says the company restricted their account, that they were emailed, and who to write to. Once unblocked they sign in as before.
+21. **A renter books on the website without an account.** After paying they type a code from their email, and that is their account. A line in it offers to set a password.
+22. **Staff send sign-in details again.** On the renter's page they press Send sign-in details. This is also how someone added before this change, or by an import, gets their login. None of them is emailed by itself.
 
 ### The rules
 - A renter belongs to one company. Nobody outside that company's staff, and the renter themself, can read their details, rentals, payments, ID checks or agreements.
 - A customer with any rental cannot be deleted.
 - Only head admins, admins, ops and managers with edit access can change a customer. Viewers cannot, by any route.
 - A name must contain letters. A phone must have at least 7 digits. A birth date must be between 1900 and today.
-- A Rejected status always carries a reason.
+- A Rejected status always carries a reason. So does a block made from the list.
+- Only staff of the renter's own company, with edit access, can block or unblock them.
+- Every new renter has a login. There is no Guest any more.
+- A renter who already signs in with that email, here or at another company, keeps their own password. The email says so.
+- An email typed by staff counts as checked. One typed by the renter is checked with a code.
+- The temporary password is only in the email. Staff never see it.
 - One booking is charged once. A second hold on the same booking is released, never captured.
 - The amount a renter owes is one number, worked out in one place, and every screen uses it.
 - Codes by email (reset, password change, email change) last as long as the page says they do.

@@ -13,9 +13,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Globe, ShieldOff, Trash2 } from "lucide-react";
+import { Globe, Loader2, Send, ShieldOff, Trash2 } from "lucide-react";
 import { useTenant } from "@/contexts/TenantContext";
 import { useCustomerBlockingActions } from "@/hooks/use-customer-blocking";
+import { useCustomerLogin } from "@/hooks/use-customer-login";
 import { useDeleteCustomer } from "@/hooks/use-delete-customer";
 import { Button } from "@/components/ui-v2/button";
 import {
@@ -61,6 +62,13 @@ export function SectionAccount({ c, set, onJump, canEdit }: SectionProps) {
   const router = useRouter();
   const { deleteCustomer, isDeleting } = useDeleteCustomer();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const { sendSignInDetails } = useCustomerLogin();
+  const [sendingLogin, setSendingLogin] = useState(false);
+  const sendLogin = async () => {
+    setSendingLogin(true);
+    await sendSignInDetails(c.id, c.identity.name || "This customer");
+    setSendingLogin(false);
+  };
 
   /**
    * The same delete the v1 customers list runs (`hooks/use-delete-customer`),
@@ -201,6 +209,23 @@ export function SectionAccount({ c, set, onJump, canEdit }: SectionProps) {
         )}
       </Section>
 
+      {canEdit && (
+        <Section
+          title="Sign-in details"
+          description="Emails them the link to sign in to your booking site, with a new temporary password. Someone already using their own password keeps it."
+        >
+          <Button variant="outline" disabled={sendingLogin || !c.identity.email || !!c.account.blockedHere} onClick={() => void sendLogin()}>
+            {sendingLogin ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+            Send sign-in details
+          </Button>
+          {(!c.identity.email || c.account.blockedHere) && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {c.account.blockedHere ? "They are blocked, so they can't sign in." : "They have no email yet. Add one on Identity first."}
+            </p>
+          )}
+        </Section>
+      )}
+
       {/* ── local block ──────────────────────────────────────────────────
           Deliberately an ordinary Section. It is reversible, it affects only
           this operator, and treating it as a red-alert decision makes the
@@ -228,7 +253,7 @@ export function SectionAccount({ c, set, onJump, canEdit }: SectionProps) {
                 : unblockCustomer.mutate(c.id, { onSuccess: refreshBlocks })
             }
             label="Block this customer with us"
-            hint="They stay visible in your records and can still be contacted."
+            hint="They can't sign in or book, and we email them to say so. They stay in your records."
           />
         </div>
 

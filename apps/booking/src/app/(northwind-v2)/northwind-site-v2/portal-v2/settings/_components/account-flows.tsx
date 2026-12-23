@@ -285,7 +285,7 @@ export function PasswordChangeForm({
     try {
       const { error: codeError } = await supabase.auth.verifyOtp({ type: 'email', email: address, token: token.trim() });
       if (codeError) throw new Error("That code didn't work. Check it, or send a new one.");
-      const { error: updateError } = await supabase.auth.updateUser({ password });
+      const { error: updateError } = await supabase.auth.updateUser({ password, data: { temporary_password: false } });
       if (updateError) throw updateError;
       await onDone();
     } catch (cause) {

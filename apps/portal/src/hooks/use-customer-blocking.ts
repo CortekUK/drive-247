@@ -4,6 +4,7 @@ import { useToast } from "./use-toast";
 import { useAuth } from "@/stores/auth-store";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuditLog } from "./use-audit-log";
+import { useCustomerLogin } from "./use-customer-login";
 
 export interface BlockedIdentity {
   id: string;
@@ -99,6 +100,7 @@ export function useCustomerBlockingActions() {
   const { appUser } = useAuth();
   const { tenant } = useTenant();
   const { logAction } = useAuditLog();
+  const { tellBlocked } = useCustomerLogin();
 
   // Block a customer
   const blockCustomer = useMutation({
@@ -128,6 +130,7 @@ export function useCustomerBlockingActions() {
       return { customerId, reason, added }; // Return for audit logging
     },
     onSuccess: ({ customerId, reason, added }) => {
+      void tellBlocked([customerId]);
       // Invalidate all related queries to force UI refresh
       queryClient.invalidateQueries({ queryKey: ['customers'] });
       queryClient.invalidateQueries({ queryKey: ['customers-list'] });
@@ -252,7 +255,8 @@ export function useCustomerBlockingActions() {
           customerQuery = customerQuery.eq('tenant_id', tenant.id);
         }
 
-        await customerQuery;
+        const { data: hit } = await customerQuery.select('id');
+        if (hit?.length) void tellBlocked(hit.map((c) => c.id));
       }
 
       // If blocking by email, check and update global blacklist
@@ -276,7 +280,8 @@ export function useCustomerBlockingActions() {
           customerQuery = customerQuery.eq('tenant_id', tenant.id);
         }
 
-        await customerQuery;
+        const { data: hit } = await customerQuery.select('id');
+        if (hit?.length) void tellBlocked(hit.map((c) => c.id));
       }
 
       return data;
