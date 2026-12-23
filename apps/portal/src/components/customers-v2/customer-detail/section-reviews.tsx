@@ -71,7 +71,7 @@ export function SectionReviews({ c, onJump, canEdit, drift }: SectionProps & { d
       )}
 
       {c.reviews.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-3" data-tour="customer-reviews">
           <Stat label="Average" value={`${avg.toFixed(1)} / 10`} hint={`${c.reviews.length} review${c.reviews.length === 1 ? "" : "s"}`} />
           <Stat
             label="Lowest"

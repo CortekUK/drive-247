@@ -33,6 +33,8 @@ const ROW = '[data-tour="customer-row"]';
 const panel = (title: string) => `[data-tour="cpanel-${title}"]`;
 /** A heading inside a record section, by its marker. */
 const sec = (title: string) => `[data-tour="csec-${title}"]`;
+/** The box a section draws when it holds nothing yet: "No rentals yet". */
+const empty = (title: string) => `[data-tour="cpanel-${title}"] + div [data-tour="customer-empty"]`;
 const at = (section: string): Pick<TourStep, 'route' | 'routeFor' | 'requires'> => ({
   route: '/customers',
   routeFor: (ctx) => recordRoute(ctx.sampleIds?.customerId, '/customers', `section=${section}`),
@@ -421,6 +423,9 @@ const details: TabTourTopic = {
   ],
 };
 
+/** The driver check's own box on the record. */
+const CHECK_BOX = '[data-tour="customer-verification-v2"]';
+
 const verification: TabTourTopic = {
   id: 'customers.verification',
   title: 'License and face check',
@@ -430,56 +435,47 @@ const verification: TabTourTopic = {
   steps: [
     {
       id: 'customers.verification.verdict',
-      label: 'The verdict',
+      label: 'The check',
       title: 'Are they who they say?',
-      body: 'They photograph their license and take a selfie, and the provider decides. This says Not started, In review, Verified or Declined.',
+      body: 'They photograph their license and take a selfie on their own phone. When they finish, each check shows in this box as passed or failed, with their photos.',
       ...at('verification'),
-      anchors: ['[data-tour="customer-verification"]', panel('verification')],
+      anchors: [CHECK_BOX, panel('verification')],
       side: 'bottom',
-      notes: [{ text: 'Nobody can type this verdict in, which is what makes it evidence.' }],
+      notes: [{ text: 'Nobody can type a result in, which is what makes it evidence.' }],
     },
     {
-      id: 'customers.verification.stages',
-      label: 'Stages',
-      title: 'Each stage ticks off',
-      body: 'Under the verdict: documents captured, sent to the provider, verdict issued, and the license checked with the state that issued it.',
+      id: 'customers.verification.status',
+      label: 'What it says',
+      title: 'What each word means',
+      body: 'Not verified means no check yet. Link sent and In progress are waiting on them, Verified passed and Failed did not. Needs a look is for you to decide, and Expired means the link ran out after 24 hours.',
       ...at('verification'),
-      anchors: ['[data-tour="customer-verification-stages"]', '[data-tour="customer-verification"]', panel('verification')],
-      side: 'right',
-    },
-    {
-      id: 'customers.verification.captured',
-      label: 'Evidence',
-      title: 'What the provider captured',
-      body: 'The photos the provider took when it decided: their face, the selfie and both sides of the document. Nobody can replace these from Documents.',
-      ...at('verification'),
-      anchors: [sec('what-the-provider-captured'), panel('verification')],
-      side: 'top',
-    },
-    {
-      id: 'customers.verification.stale',
-      label: 'Out of date',
-      title: 'When the details change',
-      body: 'Edit their name, license, date of birth or address after a pass, and I mark it Verified, out of date and show what changed. Run it again, or say it still stands.',
-      ...at('verification'),
-      anchors: ['[data-tour="customer-verification"]', panel('verification')],
+      anchors: [`${CHECK_BOX} [data-tour="verification-status"]`, panel('verification')],
       side: 'bottom',
     },
     {
       id: 'customers.verification.send',
-      label: 'Send a link',
+      label: 'Start a check',
       title: 'Start a check',
-      body: 'Send a verification link, or Re-verify, starts a check. Pick the document they will use, and they scan the QR code or open the link on their phone.',
+      body: 'Verify starts one: pick what to check, then email or text the link, show a code to scan, or copy it. While you wait on them the button says Remind, and it goes once they pass.',
       ...at('verification'),
-      anchors: [sec('actions'), panel('verification')],
-      side: 'top',
+      anchors: [`${CHECK_BOX} [data-tour="verification-action"]`, panel('verification')],
+      side: 'left',
       requires: { record: 'customerId', tab: 'customers', edit: true },
+    },
+    {
+      id: 'customers.verification.against',
+      label: 'Their details',
+      title: 'The details behind it',
+      body: 'The check is about the person typed under Identity and License & driving. Press either one to open it.',
+      ...at('verification'),
+      anchors: ['[data-tour="customer-verification-against"]', panel('verification')],
+      side: 'bottom',
     },
     {
       id: 'customers.verification.list',
       label: 'On the list',
-      title: 'The same answer on the list',
-      body: 'Verified means passed or checked by hand, Pending is waiting on the provider, Rejected failed, and Unverified has not been checked yet.',
+      title: 'The same words on the list',
+      body: 'This column says it for every customer, with the same Verify or Remind button beside it.',
       route: '/customers',
       anchors: ['[data-tour="customers-verified-column"]', ROW],
       mobileAnchors: [ROW],
@@ -502,7 +498,11 @@ const rentals: TabTourTopic = {
       title: 'What they have booked',
       body: 'How many bookings they have held, what they were worth and how long they usually keep a vehicle. Cancelled ones are left out of the value.',
       ...at('rentals'),
-      anchors: ['[data-tour="customer-rentals"]', panel('rentals')],
+      anchors: ['[data-tour="customer-rentals"]', empty('rentals'), panel('rentals')],
+      whenEmpty: {
+        title: 'Their rentals show here',
+        body: 'Once they book, you see how many rentals they have had, what they were worth, and each one with its dates, total and what is owed.',
+      },
       side: 'bottom',
     },
     {
@@ -511,7 +511,7 @@ const rentals: TabTourTopic = {
       title: 'Each booking, or each vehicle',
       body: 'By booking lists every rental. By car groups them by the vehicle they drove, which helps before you hand the same vehicle over again.',
       ...at('rentals'),
-      anchors: ['[data-tour="customer-rentals-view"]', panel('rentals')],
+      anchors: ['[data-tour="customer-rentals-view"]', empty('rentals'), panel('rentals')],
       side: 'bottom',
     },
     {
@@ -520,7 +520,7 @@ const rentals: TabTourTopic = {
       title: 'One booking',
       body: 'The vehicle, the dates, the total, what is still owed and its status. Open takes you straight to the rental.',
       ...at('rentals'),
-      anchors: ['[data-tour="customer-rental-row"]', panel('rentals')],
+      anchors: ['[data-tour="customer-rental-row"]', empty('rentals'), panel('rentals')],
       side: 'top',
     },
     {
@@ -529,7 +529,7 @@ const rentals: TabTourTopic = {
       title: 'Fines and tolls',
       body: 'Citations and tolls that came in against a vehicle while they had it, with what is unpaid and what is settled.',
       ...at('fines'),
-      anchors: [panel('fines')],
+      anchors: ['[data-tour="customer-fines"]', empty('fines'), panel('fines')],
       side: 'bottom',
     },
   ],
@@ -548,7 +548,11 @@ const money: TabTourTopic = {
       title: 'Four numbers',
       body: 'Charged, Received, Outstanding and Credit on account. I work them out from the ledger below, nobody types them in.',
       ...at('money'),
-      anchors: ['[data-tour="customer-money-totals"]', panel('money')],
+      anchors: ['[data-tour="customer-money-totals"]', empty('money'), panel('money')],
+      whenEmpty: {
+        title: 'Their money shows here',
+        body: 'After the first charge you see what was charged, received and still owed, with a button to collect a payment and a statement to send.',
+      },
       side: 'bottom',
     },
     {
@@ -557,7 +561,7 @@ const money: TabTourTopic = {
       title: 'Collect a payment',
       body: 'When they owe you, this records cash, card, bank transfer and more, charges a card, or emails them a link to pay. The money lands as credit on their account.',
       ...at('money'),
-      anchors: ['[data-tour="customer-money-collect"]', '[data-tour="customer-money-totals"]', panel('money')],
+      anchors: ['[data-tour="customer-money-collect"]', '[data-tour="customer-money-net"]', empty('money'), panel('money')],
       side: 'right',
       requires: { record: 'customerId', tab: 'customers', edit: true },
     },
@@ -567,7 +571,7 @@ const money: TabTourTopic = {
       title: 'How they pay',
       body: 'How they have paid before, and whether there is a saved card on file that can be charged without asking.',
       ...at('money'),
-      anchors: ['[data-tour="customer-money-billing"]', panel('money')],
+      anchors: ['[data-tour="customer-money-billing"]', empty('money'), panel('money')],
       side: 'left',
     },
     {
@@ -576,7 +580,7 @@ const money: TabTourTopic = {
       title: 'Every charge and payment',
       body: 'Oldest first, with the balance after every row, so you can see where each number came from.',
       ...at('money'),
-      anchors: [sec('ledger'), panel('money')],
+      anchors: [sec('ledger'), empty('money'), panel('money')],
       side: 'top',
     },
     {
@@ -585,7 +589,7 @@ const money: TabTourTopic = {
       title: 'A statement to send',
       body: 'Statement of account makes a printable statement of their whole history with you, under your company name and logo.',
       ...at('money'),
-      anchors: ['[data-tour="customer-money-statement"]', sec('ledger'), panel('money')],
+      anchors: ['[data-tour="customer-money-statement"]', sec('ledger'), empty('money'), panel('money')],
       side: 'top',
     },
     {
@@ -594,7 +598,7 @@ const money: TabTourTopic = {
       title: 'Links you sent them',
       body: 'Payment links sent to this customer, each marked when it is paid. Open one to see what they see.',
       ...at('money'),
-      anchors: [sec('payment-requests'), panel('money')],
+      anchors: [sec('payment-requests'), empty('money'), panel('money')],
       side: 'top',
     },
   ],
@@ -670,7 +674,7 @@ const more: TabTourTopic = {
       title: 'Files you keep on them',
       body: 'Files you upload about them, each with its type and the dates it is valid for. Each one is scanned, and I count what is expiring and what the scanner flagged.',
       ...at('documents'),
-      anchors: [panel('documents')],
+      anchors: [sec('files'), panel('documents')],
       side: 'bottom',
     },
     {
@@ -679,7 +683,7 @@ const more: TabTourTopic = {
       title: 'May I text them?',
       body: 'Whether they agreed to text messages, and the date they did. WhatsApp is a separate permission.',
       ...at('consent'),
-      anchors: [panel('consent')],
+      anchors: [sec('text-messages'), panel('consent')],
       side: 'bottom',
     },
     {
@@ -688,7 +692,7 @@ const more: TabTourTopic = {
       title: 'What your staff thought',
       body: 'Your staff rate the customer out of 10 after a rental. They never see it, and it is never on your booking site.',
       ...at('reviews'),
-      anchors: [panel('reviews')],
+      anchors: ['[data-tour="customer-reviews"]', empty('reviews'), panel('reviews')],
       side: 'bottom',
     },
     {

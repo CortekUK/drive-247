@@ -389,6 +389,34 @@ export interface TourStep {
    * things that live only in the sidebar there. Applied by `buildTour`.
    */
   menuOnMobile?: boolean;
+  /**
+   * The words when the page has nothing to show yet and the card points at its
+   * empty box ("No rentals yet") instead.
+   */
+  whenEmpty?: { title: string; body: string };
+}
+
+/** A page's or section's own heading: where a step goes only when nothing else is there. */
+const isHeadingAnchor = (selector: string) =>
+  /^\[data-tour="(cpanel-[^"]*|vehicle-panel)"\]$| h1$|^main h1$| h2\.font-heading$/.test(selector);
+
+/** The box a customer's section draws when it holds nothing. */
+export const EMPTY_BOX = '[data-tour="customer-empty"]';
+
+/**
+ * The step without its heading fallbacks, so a page that is still loading is
+ * waited for. Its title is drawn first, and settling for it put every card of
+ * a topic on the same heading. A step that is about the heading keeps it.
+ */
+export function withoutHeading(step: TourStep): TourStep {
+  if (step.anchors.length === 0 || isHeadingAnchor(step.anchors[0])) return step;
+  return { ...step, anchors: step.anchors.filter((a) => !isHeadingAnchor(a)) };
+}
+
+/** The step without its empty box too: only the things it is really about. */
+export function ownThings(step: TourStep): TourStep {
+  const own = withoutHeading(step);
+  return { ...own, anchors: own.anchors.filter((a) => !a.endsWith(EMPTY_BOX)) };
 }
 
 /**
