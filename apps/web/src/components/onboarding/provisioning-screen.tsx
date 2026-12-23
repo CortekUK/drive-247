@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import {
-  ChevronRight,
   Loader2,
   MessageSquare,
   Pause,
@@ -26,12 +25,12 @@ import { cn } from "@/lib/utils";
 import { forgetOpenSignup, useOnboarding } from "./onboarding-provider";
 import { TenantIdentityFields } from "./tenant-identity-fields";
 import { BuildArt } from "./signup-art";
-import { BryanNudge, CallScreen, type BryanAnswer } from "./onboarding-call";
+import { OnboardingCallBooking } from "./call-calendar/onboarding-call-booking";
+import { BryanNudge, type BryanAnswer } from "./onboarding-call";
 import { isCardSkipRequested } from "@/lib/card-skip";
 import {
   SignupWash,
   StepLines,
-  SIGNUP_ARROW,
   SIGNUP_ENTER,
   SIGNUP_LEAD,
   SIGNUP_PRIMARY,
@@ -253,7 +252,6 @@ export function ProvisioningScreen() {
    * finished scene before either.
    */
   const [after, setAfter] = useState<"live" | "call" | "entering">("live");
-  const [callBooked, setCallBooked] = useState(false);
   const enterPortal = useCallback(() => {
     if (!portalHref) return;
     setAfter("entering");
@@ -335,7 +333,7 @@ export function ProvisioningScreen() {
               aria-label="Close"
               className={cn("absolute top-4 right-5 z-10 flex size-9 items-center justify-center rounded-full max-sm:top-2 max-sm:right-3 max-sm:size-11 transition-colors duration-200 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none sm:right-8", succeeded && result ? "bg-white text-zinc-600 ring-1 ring-zinc-200 hover:text-zinc-900" : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-white/10",
                 // Phones: no cross on "You're live.", it is already on its way in (Ghulam, 22 Dec).
-                finished && after !== "call" && "max-sm:hidden")}
+                finished && "max-sm:hidden")}
             >
               <X className="h-4 w-4" />
             </button>
@@ -349,170 +347,149 @@ export function ProvisioningScreen() {
             seconds in. Once it is finished: Bryan's calendar, or straight into
             the portal (onboarding-call.tsx).
           */}
-          {finished && after === "call" ? (
-            <div className="relative flex min-h-full w-full flex-col px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(max-height:760px)]:pt-10">
-              <DialogPrimitive.Title className="sr-only">Book your onboarding call</DialogPrimitive.Title>
-              <div className="flex flex-1 flex-col justify-center pb-6">
-                <CallScreen
-                  fullName={account?.fullName ?? ""}
-                  email={email}
-                  onBookedChange={setCallBooked}
-                />
+          <div className="relative flex min-h-full w-full flex-col px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(max-height:760px)]:pt-10">
+            {/* Phones: the step lines sit centred at the top, without "Step 6 of 8"
+                (Ghulam, 22 Dec). Computers keep them in the footer below. */}
+            {running || finished ? (
+              <div className="absolute inset-x-0 top-6 flex justify-center sm:hidden">
+                <StepLines total={total} current={Math.min(doneCount, total - 1)} label="Setup progress" />
               </div>
-              <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-x-6 gap-y-3 pt-8 pb-[max(20px,env(safe-area-inset-bottom))] sm:pb-7 [@media(max-height:760px)]:pt-6 [@media(max-height:760px)]:pb-5">
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-y-0 -inset-x-6 -z-10 bg-linear-to-t from-white/90 from-50% to-transparent sm:-inset-x-10 lg:-inset-x-12 dark:from-[#0e0e14]/90"
-                />
-                {!callBooked ? (
-                  <button type="button" onClick={enterPortal} className={SIGNUP_QUIET}>
-                    Skip for now
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={enterPortal}
-                  aria-label="Go to my portal"
-                  title="Go to my portal"
-                  className={SIGNUP_ARROW}
-                >
-                  <ChevronRight className="size-5" />
-                </button>
-              </footer>
-            </div>
-          ) : (
-            <div className="relative flex min-h-full w-full flex-col px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(max-height:760px)]:pt-10">
-              {/* Phones: the step lines sit centred at the top, without "Step 6 of 8"
-                  (Ghulam, 22 Dec). Computers keep them in the footer below. */}
-              {running || finished ? (
-                <div className="absolute inset-x-0 top-6 flex justify-center sm:hidden">
-                  <StepLines total={total} current={Math.min(doneCount, total - 1)} label="Setup progress" />
+            ) : null}
+            <div className="flex flex-1 flex-col items-center justify-center pb-6 text-center">
+              {!failed ? (
+                <div className="relative mx-auto h-[220px] w-full max-w-[760px] sm:h-[340px] [@media(max-height:820px)]:h-[280px] [@media(max-height:700px)]:h-[200px]">
+                  <BuildArt
+                    progress={doneCount / total}
+                    done={doneCount}
+                    company={companyName === "your portal" ? "" : companyName}
+                    slug={business.slug}
+                    owner={account?.fullName ?? ""}
+                  />
                 </div>
               ) : null}
-              <div className="flex flex-1 flex-col items-center justify-center pb-6 text-center">
-                {!failed ? (
-                  <div className="relative mx-auto h-[220px] w-full max-w-[760px] sm:h-[340px] [@media(max-height:820px)]:h-[280px] [@media(max-height:700px)]:h-[200px]">
-                    <BuildArt
-                      progress={doneCount / total}
-                      done={doneCount}
-                      company={companyName === "your portal" ? "" : companyName}
-                      slug={business.slug}
-                      owner={account?.fullName ?? ""}
-                    />
-                  </div>
-                ) : null}
 
-                {running || finished ? (
-                  <>
-                    {/* Keyed on the step, so each new one rises in. */}
-                    <DialogPrimitive.Title asChild>
-                      <h1
-                        key={finished ? "live" : (activeMilestone ?? "finishing")}
-                        aria-live="polite"
-                        className={cn(SIGNUP_TITLE, "signup-rise mx-auto mt-8 max-w-[22ch]")}
-                      >
-                        {finished
-                          ? "You're live."
-                          : activeMilestone
-                            ? STEP_LINES[activeMilestone].title
-                            : "Putting the kettle on"}
-                      </h1>
-                    </DialogPrimitive.Title>
-                    <p
-                      key={`${finished ? "live" : (activeMilestone ?? "finishing")}-${showSlowHint ? "slow" : "line"}`}
-                      className={cn(SIGNUP_LEAD, "signup-rise signup-rise-2 mx-auto mt-4")}
+              {running || finished ? (
+                <>
+                  {/* Keyed on the step, so each new one rises in. */}
+                  <DialogPrimitive.Title asChild>
+                    <h1
+                      key={finished ? "live" : (activeMilestone ?? "finishing")}
+                      aria-live="polite"
+                      className={cn(SIGNUP_TITLE, "signup-rise mx-auto mt-8 max-w-[22ch]")}
                     >
                       {finished
-                        ? after === "entering"
-                          ? "Taking you into your portal."
-                          : "Taking you in."
-                        : showSlowHint
-                          ? "Still going. Good things take a moment, and so does this one."
-                          : activeMilestone
-                            ? STEP_LINES[activeMilestone].line
-                            : "Nearly there. Keep this tab open and I'll take you straight in."}
-                    </p>
-                  </>
-                ) : (
-                  <DialogPrimitive.Title asChild>
-                    <h1 className={cn(SIGNUP_TITLE, "signup-rise mx-auto max-w-[22ch]")}>
-                      {failed && activeMilestone ? `Stuck on: ${MILESTONE_COPY[activeMilestone].running.toLowerCase()}` : `Building ${companyName}`}
+                        ? "You're live."
+                        : activeMilestone
+                          ? STEP_LINES[activeMilestone].title
+                          : "Putting the kettle on"}
                     </h1>
                   </DialogPrimitive.Title>
-                )}
+                  <p
+                    key={`${finished ? "live" : (activeMilestone ?? "finishing")}-${showSlowHint ? "slow" : "line"}`}
+                    className={cn(SIGNUP_LEAD, "signup-rise signup-rise-2 mx-auto mt-4")}
+                  >
+                    {finished
+                      ? after === "entering"
+                        ? "Taking you into your portal."
+                        : after === "call"
+                          ? "Your portal is ready."
+                          : "Taking you in."
+                      : showSlowHint
+                        ? "Still going. Good things take a moment, and so does this one."
+                        : activeMilestone
+                          ? STEP_LINES[activeMilestone].line
+                          : "Nearly there. Keep this tab open and I'll take you straight in."}
+                  </p>
+                </>
+              ) : (
+                <DialogPrimitive.Title asChild>
+                  <h1 className={cn(SIGNUP_TITLE, "signup-rise mx-auto max-w-[22ch]")}>
+                    {failed && activeMilestone ? `Stuck on: ${MILESTONE_COPY[activeMilestone].running.toLowerCase()}` : `Building ${companyName}`}
+                  </h1>
+                </DialogPrimitive.Title>
+              )}
 
-                {failed && failure && (
-                  <div className="mx-auto mt-8 w-full max-w-[34rem] text-left animate-in fade-in-0 slide-in-from-bottom-3 duration-200 ease-out motion-reduce:animate-none">
-                    <Alert variant="destructive" className="rounded-2xl">
-                      <TriangleAlert />
-                      <AlertTitle>We couldn&apos;t finish setting up your portal</AlertTitle>
-                      <AlertDescription className="text-red-600 dark:text-red-400">
-                        {failureCopy}
-                      </AlertDescription>
-                    </Alert>
+              {failed && failure && (
+                <div className="mx-auto mt-8 w-full max-w-[34rem] text-left animate-in fade-in-0 slide-in-from-bottom-3 duration-200 ease-out motion-reduce:animate-none">
+                  <Alert variant="destructive" className="rounded-2xl">
+                    <TriangleAlert />
+                    <AlertTitle>We couldn&apos;t finish setting up your portal</AlertTitle>
+                    <AlertDescription className="text-red-600 dark:text-red-400">
+                      {failureCopy}
+                    </AlertDescription>
+                  </Alert>
 
-                    <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
-                      <Button onClick={() => void retryProvision()} className={SIGNUP_PRIMARY}>
-                        <RotateCcw className="h-4 w-4" />
-                        Try again
-                      </Button>
-                      {recoverable && !fixing && (
-                        <button type="button" onClick={() => setFixing(true)} className={cn(SIGNUP_QUIET, "flex items-center gap-1.5")}>
-                          <Pencil className="h-3.5 w-3.5" />
-                          Edit details
-                        </button>
-                      )}
-                      <a href="mailto:support@drive-247.com" className={cn(SIGNUP_QUIET, "flex items-center gap-1.5")}>
-                        <MessageSquare className="h-3.5 w-3.5" />
-                        Email support
-                      </a>
-                    </div>
-
-                    {recoverable && fixing && (
-                      <div className="mt-10 grid grid-cols-1 gap-x-10 gap-y-6 animate-in fade-in-0 slide-in-from-bottom-3 duration-200 ease-out sm:grid-cols-2 motion-reduce:animate-none">
-                        <TenantIdentityFields
-                          value={business}
-                          // Always editable here: this panel only renders inside
-                          // the `failed` branch, so nothing is in flight.
-                          busy={false}
-                          // The provision's own failure is already rendered in
-                          // the alert above; painting it under a field as well
-                          // would say the same thing twice.
-                          errors={{}}
-                          onChange={updateBusiness}
-                          onClearError={() => {}}
-                          onCheckSlug={checkSlug}
-                          autoFocusCompanyName
-                        />
-                        <p className="text-xs text-muted-foreground sm:col-span-2">
-                          Nothing is charged again — your subscription is already
-                          active.
-                        </p>
-                      </div>
+                  <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+                    <Button onClick={() => void retryProvision()} className={SIGNUP_PRIMARY}>
+                      <RotateCcw className="h-4 w-4" />
+                      Try again
+                    </Button>
+                    {recoverable && !fixing && (
+                      <button type="button" onClick={() => setFixing(true)} className={cn(SIGNUP_QUIET, "flex items-center gap-1.5")}>
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit details
+                      </button>
                     )}
+                    <a href="mailto:support@drive-247.com" className={cn(SIGNUP_QUIET, "flex items-center gap-1.5")}>
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      Email support
+                    </a>
                   </div>
-                )}
-              </div>
 
-              {/* The questions' footer row: where they are in the build. On a phone it
-                  only keeps its space, so the heading stays clear of Bryan's card. */}
-              {running || finished ? (
-                <footer className="max-sm:invisible sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pt-8 pb-[max(20px,env(safe-area-inset-bottom))] sm:grid sm:grid-cols-[1fr_auto_1fr] sm:pb-7 [@media(max-height:760px)]:pt-6 [@media(max-height:760px)]:pb-5">
-                  {/* Centred: where they are in the build, in the middle. */}
-                  <div aria-hidden className="max-sm:hidden" />
-                  <div className="flex items-center gap-4">
-                    <StepLines total={total} current={Math.min(doneCount, total - 1)} label="Setup progress" />
-                    <p className="text-xs text-muted-foreground tabular-nums">
-                      Step {Math.min(doneCount + 1, total)} of {total}
-                    </p>
-                  </div>
-                  {after === "entering" ? (
-                    <Loader2 className="size-5 animate-spin text-indigo-600 sm:justify-self-end dark:text-indigo-400" aria-hidden />
-                  ) : null}
-                </footer>
-              ) : null}
+                  {recoverable && fixing && (
+                    <div className="mt-10 grid grid-cols-1 gap-x-10 gap-y-6 animate-in fade-in-0 slide-in-from-bottom-3 duration-200 ease-out sm:grid-cols-2 motion-reduce:animate-none">
+                      <TenantIdentityFields
+                        value={business}
+                        // Always editable here: this panel only renders inside
+                        // the `failed` branch, so nothing is in flight.
+                        busy={false}
+                        // The provision's own failure is already rendered in
+                        // the alert above; painting it under a field as well
+                        // would say the same thing twice.
+                        errors={{}}
+                        onChange={updateBusiness}
+                        onClearError={() => {}}
+                        onCheckSlug={checkSlug}
+                        autoFocusCompanyName
+                      />
+                      <p className="text-xs text-muted-foreground sm:col-span-2">
+                        Nothing is charged again — your subscription is already
+                        active.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-          )}
+
+            {/* The questions' footer row: where they are in the build. On a phone it
+                only keeps its space, so the heading stays clear of Bryan's card. */}
+            {running || finished ? (
+              <footer className="max-sm:invisible sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pt-8 pb-[max(20px,env(safe-area-inset-bottom))] sm:grid sm:grid-cols-[1fr_auto_1fr] sm:pb-7 [@media(max-height:760px)]:pt-6 [@media(max-height:760px)]:pb-5">
+                {/* Centred: where they are in the build, in the middle. */}
+                <div aria-hidden className="max-sm:hidden" />
+                <div className="flex items-center gap-4">
+                  <StepLines total={total} current={Math.min(doneCount, total - 1)} label="Setup progress" />
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    Step {Math.min(doneCount + 1, total)} of {total}
+                  </p>
+                </div>
+                {after === "entering" ? (
+                  <Loader2 className="size-5 animate-spin text-indigo-600 sm:justify-self-end dark:text-indigo-400" aria-hidden />
+                ) : null}
+              </footer>
+            ) : null}
+          </div>
+
+          {/* His calendar, the portal's own, over "You're live." Closing it, or
+              "Done" once a call is booked, goes on to the portal. */}
+          <OnboardingCallBooking
+            open={finished && after === "call"}
+            onOpenChange={(next) => {
+              if (!next) enterPortal();
+            }}
+            person={{ name: account?.fullName ?? "", email }}
+          />
 
           {/* Bryan, while the build runs (and on "You're live." if it is still up). */}
           {bryanShown && !failed && !(finished && after !== "live") ? (

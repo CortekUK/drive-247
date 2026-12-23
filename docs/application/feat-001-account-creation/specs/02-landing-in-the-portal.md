@@ -34,6 +34,17 @@ password.
   opens on `{slug}.portal.ray2.drive-247.com`. A saved one-time link that points at the old address is
   dropped. From an address not on the list, the saved address stands. Such a Google account is not
   asked to name a company again; it goes straight to the one it has (found on ray2, 28 Nov).
+- 02.10 Someone who said "Book a call" gets Bryan's calendar once the portal is built, over "You're
+  live.". It is the portal's calendar (feat-004 spec 09), the same in look, words, steps and free
+  times (Ghulam, 23 Dec 2026). The outside LeadConnector calendar is no longer used in the signup.
+- 02.11 The signup books through the portal's own `book_onboarding_call`, so a time taken in the
+  signup is taken in the portal, and the portal's card shows the booked call.
+- 02.12 The apps do not share code, so the signup has a copy of the calendar
+  (`apps/web/src/components/onboarding/call-calendar`). The two change together: the time and
+  calendar-link files are identical, and the calendar differs only in where the person's name and
+  email come from.
+- 02.13 The cross, or "Done" after booking, goes on to the portal. A tap beside the window does not
+  close it, so nobody leaves the signup by accident.
 
 ## Worked examples
 
@@ -65,6 +76,8 @@ returned to the session that owns the company.
 | 02.1, 02.3 | `evals/02-landing-in-the-portal.mjs` |
 | 02.7, 02.8, 02.9 | `evals/02-sites.test.ts` (Vitest, the fixed list itself) and the QA report (a signup on ray2 lands on portal.ray2; a returning Google signup on ray2 opens portal.ray2) |
 | 02.2, 02.4, 02.5, 02.6 | QA report (crosses two sites in a browser) |
+| 02.12 | `evals/02-call-calendar.test.ts` (Vitest, compares the two copies) |
+| 02.10, 02.11, 02.13 | QA report (a person books in the signup and sees it in the portal). The booking rules themselves: feat-004 evals 02 and 04 |
 
 ## Not in this spec
 
