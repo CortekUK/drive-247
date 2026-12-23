@@ -715,7 +715,10 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
       // before Trax): close it first, or it eats the next Escape and covers
       // what opens next.
       const previous = openedDialogRef.current;
-      if (previous && previous !== dialog && document.querySelector(previous)) {
+      // Unless the button that opens the next one is inside it: an invoice's
+      // pencil is on the invoice, so closing the invoice lost the button.
+      const insidePrevious = !!previous && !!findVisible([triggers[0]])?.closest(previous);
+      if (previous && previous !== dialog && !insidePrevious && document.querySelector(previous)) {
         closeDialog(previous);
         openTimer = setTimeout(openIt, 350);
       } else {

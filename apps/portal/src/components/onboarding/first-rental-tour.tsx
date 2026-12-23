@@ -91,6 +91,11 @@ function FirstRentalTourLayer({ suppressed }: { suppressed: boolean }) {
   useEffect(() => {
     // A new page (a tab tour moving on) or the end of the run: no hole.
     if (tour.phase === 'navigating' || tour.phase === 'idle') setSpot(null);
+    // The next stop is taking a moment (a dialog opening or closing): the last
+    // stop's hole goes too, or it stays clear over whatever is there now.
+    if (tour.phase !== 'transit' && tour.phase !== 'waiting') return;
+    const timer = setTimeout(() => setSpot(null), WAIT_SHOWS_MS);
+    return () => clearTimeout(timer);
   }, [tour.phase]);
 
   // A /fake-quick-tour run keeps the dashboard's dialogs shut. Once the tour
@@ -242,8 +247,6 @@ const PHONE_BAR = '[data-mobile-tab-bar]';
 /** Space kept between the clear hole and the bar's own edges. */
 const PHONE_BAR_MARGIN = 4;
 
-const toRect = (b: DOMRect): Rect => ({ top: b.top, left: b.left, width: b.width, height: b.height });
-
 const TABLE_PART = 'table, thead, tbody, tfoot, tr, th, td';
 
 /** Does it draw an edge of its own: a button, a card, a field, a menu row? */
@@ -259,6 +262,7 @@ function hasOwnEdge(style: CSSStyleDeclaration): boolean {
  * that thing, and a bare text box is the field drawn around it.
  */
 function visibleTarget(el: Element): Element {
+  if (el.closest(PHONE_BAR)) return el;
   let target = el;
   while (!hasOwnEdge(getComputedStyle(target)) && !target.matches(TABLE_PART) && target.childElementCount === 1) {
     const child = target.firstElementChild!;
@@ -302,11 +306,9 @@ function roomAround(el: Element, r: Rect): { x: number; y: number } {
   return { x: Math.max(0, x), y: Math.max(0, y) };
 }
 
-/** The part of a hole that can be seen: a row half scrolled out of its list is half a hole. */
-function clipToScrollers(el: Element, hole: Hole): Hole | null {
-  let { top, left } = hole;
-  let right = left + hole.width;
-  let bottom = top + hole.height;
+/** The part of something that can be seen: a row half scrolled out of its list is half a row. */
+function visiblePart(el: Element): Rect | null {
+  let { top, left, right, bottom } = el.getBoundingClientRect();
   for (let at: Element | null = el; at && at !== document.body; at = at.parentElement) {
     const style = getComputedStyle(at);
     if (at !== el && (style.overflowX !== 'visible' || style.overflowY !== 'visible')) {
@@ -318,7 +320,7 @@ function clipToScrollers(el: Element, hole: Hole): Hole | null {
     }
     if (style.position === 'fixed') break;
   }
-  return right > left && bottom > top ? { top, left, width: right - left, height: bottom - top, radius: hole.radius } : null;
+  return right > left && bottom > top ? { top, left, width: right - left, height: bottom - top } : null;
 }
 
 /**
@@ -331,28 +333,22 @@ function clipToScrollers(el: Element, hole: Hole): Hole | null {
  *  - a tab of the phone's bottom bar is as tall as the bar, so its hole stays
  *    inside the bar, with the same space above and below (Ghulam, 22 Dec 2026).
  */
-function clearBox(anchor: Element): Hole | null {
-  const bar = toRect(anchor.getBoundingClientRect());
-  if (anchor.closest(PHONE_BAR)) {
-    return { ...bar, top: bar.top + PHONE_BAR_MARGIN, height: bar.height - PHONE_BAR_MARGIN * 2, radius: VEIL_RADIUS };
+function clearBox(el: Element): Hole | null {
+  if (el.closest(PHONE_BAR)) {
+    const b = el.getBoundingClientRect();
+    return { top: b.top + PHONE_BAR_MARGIN, left: b.left, width: b.width, height: b.height - PHONE_BAR_MARGIN * 2, radius: VEIL_RADIUS };
   }
-  const el = visibleTarget(anchor);
-  const r = toRect(el.getBoundingClientRect());
-  if (el.matches(TABLE_PART)) return clipToScrollers(el, { ...r, radius: SQUARE_RADIUS });
+  const r = visiblePart(el);
+  if (!r) return null;
+  if (el.matches(TABLE_PART)) return { ...r, radius: SQUARE_RADIUS };
   const style = getComputedStyle(el);
   if (hasOwnEdge(style)) {
     const corner = parseFloat(style.borderTopLeftRadius) || 0;
     const radius = style.borderTopLeftRadius.includes('%') ? (Math.min(r.width, r.height) * corner) / 100 : corner;
-    return clipToScrollers(el, { ...r, radius: radius || SQUARE_RADIUS });
+    return { ...r, radius: radius || SQUARE_RADIUS };
   }
   const { x, y } = roomAround(el, r);
-  return clipToScrollers(el, {
-    top: r.top - y,
-    left: r.left - x,
-    width: r.width + x * 2,
-    height: r.height + y * 2,
-    radius: VEIL_RADIUS,
-  });
+  return { top: r.top - y, left: r.left - x, width: r.width + x * 2, height: r.height + y * 2, radius: VEIL_RADIUS };
 }
 
 const sameRect = (a: Rect | null, b: Rect | null): boolean =>
@@ -480,6 +476,9 @@ function tipFor(r: Rect, side: TourSide, onPhoneBar = false): { x: number; y: nu
   const inset = Math.min(18, r.width / 3);
   return { x: side === 'left' ? r.left + inset : r.left + r.width - inset, y: r.top + r.height * 0.55 };
 }
+
+/** A wait between two stops shorter than this shows nothing. */
+const WAIT_SHOWS_MS = 350;
 
 /** How often a step checks that its anchor has not moved. */
 const FOLLOW_MS = 250;
@@ -809,15 +808,17 @@ function TourLayer({
     }
     // Take in the step's neighbours (`span`): Customers with Vehicles, the
     // money and paperwork rows as one block.
-    const own: Rect = { top: box.top, left: box.left, width: box.width, height: box.height };
-    const parts = [clearBox(element)];
+    const target = visibleTarget(element);
+    const t = target.getBoundingClientRect();
+    const own: Rect = { top: t.top, left: t.left, width: t.width, height: t.height };
+    const parts = [clearBox(target)];
     let all = own;
     for (const selector of step.span ?? []) {
       const other = findAnchor([selector], document);
       if (!other || other === element) continue;
       const o = other.getBoundingClientRect();
       const r = { top: o.top, left: o.left, width: o.width, height: o.height };
-      parts.push(clearBox(other));
+      parts.push(clearBox(visibleTarget(other)));
       all = union(all, r);
     }
     // Unchanged: keep the old values, so checking often draws nothing again.
@@ -1266,7 +1267,7 @@ function TransitPill({
 }) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setVisible(true), 350);
+    const t = setTimeout(() => setVisible(true), WAIT_SHOWS_MS);
     return () => clearTimeout(t);
   }, []);
   if (!visible) return null;
