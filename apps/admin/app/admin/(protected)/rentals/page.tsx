@@ -27,6 +27,7 @@ import { EmptyState, NoMatchState } from '@/components/admin/empty-state';
 import { CompaniesEmptyArt } from '@/components/admin/illustrations/scenes/admin-scenes';
 import { Plus, Star, Check, ContactRound, CreditCard, MoreHorizontal, Trash2 } from 'lucide-react';
 import { SubscriptionsView } from '@/components/admin/subscriptions-view';
+import { BookingsView } from '@/components/admin/bookings-view';
 import { LeadsPage } from '@/components/admin/leads/leads-page';
 import {
   DropdownMenu,
@@ -91,7 +92,7 @@ const shortDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : null;
 
 /** Which extra column set the listing is focused on. Mutually exclusive. */
-type ViewMode = 'default' | 'subscriptions' | 'leads';
+type ViewMode = 'default' | 'subscriptions' | 'leads' | 'bookings';
 
 /**
  * The views, as the sidebar lists them (Ghulam, 10 Dec 2026): opening Rental
@@ -117,11 +118,16 @@ type ViewMode = 'default' | 'subscriptions' | 'leads';
  * button that cancels in Stripe and Drive247 together
  * (components/admin/cancel-requests-view.tsx). On 23 Dec (Ghulam) it became
  * the "Cancel requests" filter inside Subscriptions, and its tab was removed.
+ *
+ * Bookings (23 Dec 2026, Ghulam): every meeting anyone booked with us, in a
+ * Google Calendar-like month / week / schedule view, so Bryan sees them all
+ * (components/admin/bookings-view.tsx).
  */
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'default', label: 'All companies' },
   { id: 'subscriptions', label: 'Subscriptions' },
   { id: 'leads', label: 'Leads' },
+  { id: 'bookings', label: 'Bookings' },
 ];
 const VIEW_PARAM = 'view';
 const isViewMode = (v: string | null): v is ViewMode => VIEWS.some((x) => x.id === v);
@@ -278,6 +284,7 @@ export default function RentalCompaniesPage() {
 
   if (viewMode === 'subscriptions') return <SubscriptionsView />;
   if (viewMode === 'leads') return <LeadsPage />;
+  if (viewMode === 'bookings') return <BookingsView />;
 
   if (loading) {
     return (
