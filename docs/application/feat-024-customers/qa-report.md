@@ -1,13 +1,13 @@
 # QA report · feat-024 · Customers
 
-**Checked by:** Hamza · **Status:** 0 of 49 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
+**Checked by:** Hamza · **Status:** 2 of 49 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
 
 Every item below was run between 7 and 12 Dec 2026, by Hamza with Claude driving the browser.
 "Seen" says what happened. **A box is ticked only when Hamza confirms it in his own words.**
 
 | Part | Where | Ticked |
 |---|---|---|
-| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 0 of 47 |
+| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 2 of 47 |
 | 2. Staging look | `northwind.portal.staging.drive-247.com`, `northwind.staging.drive-247.com` | 0 of 2 |
 | 3. Production check | northwind, live | not started (after the relay) |
 
@@ -69,7 +69,8 @@ Not fixed in this pull request, and why: `left-for-later.md`.
 - **Do:** the same customer on Money, the export and the list.
 - **You should see:** the same figure in all three.
 - **Seen:** same figure, on ray2.
-- [ ] Checked
+- [x] Checked · Hamza · 23 Dec 2026 · on https://northwind.ray2.drive-247.com/portal
+- **They said:** "Looks right"
 
 #### C9. "Driver's License" saves as a document type
 - **Do:** Documents → upload, type Driver's License.
@@ -182,7 +183,8 @@ On ray2, `northwind.portal.ray2.drive-247.com/customers`. Do each on a phone fir
 #### B2. See who is blocked
 - **Do:** press **Blocked** above the table.
 - **You should see:** the button says how many are blocked, for example "Blocked (1)". The list shows only blocked customers, each with the reason under the name and an **Unblock** button.
-- [ ] Checked
+- [x] Checked · Hamza · 23 Dec 2026 · on https://northwind.portal.ray2.drive-247.com/customers
+- **They said:** "Looks right"
 
 #### B3. Unblock them
 - **Do:** press **Unblock** on the customer from B1, confirm, then pick **All**.
