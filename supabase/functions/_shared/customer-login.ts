@@ -17,15 +17,8 @@
 
 import { bookingSiteOrigin } from './booking-site-origin.ts';
 import { temporaryPassword } from './temporary-password.ts';
-import {
-  emailBodyToPlainText,
-  escapeEmailHtml,
-  renderNotificationEmailHtml,
-} from './notification-email-layout-v2.ts';
+import { accountEmail, type AccountSource, blockedEmail, type CustomerEmail, type EmailCompany } from './customer-email.ts';
 import { sendResendEmail } from './resend-service.ts';
-
-/** Who typed the email. Staff: it counts as checked. The customer: they confirm it with a code. */
-export type AccountSource = 'staff' | 'invite';
 
 export interface AccountResult {
   sent: boolean;
@@ -66,90 +59,34 @@ async function mayResetPassword(db: Db, login: Db): Promise<boolean> {
 async function loadCompany(db: Db, tenantId: string) {
   const { data, error } = await db
     .from('tenants')
-    .select('slug, company_name, logo_url, primary_color, accent_color, contact_email, admin_email, contact_phone, phone')
+    .select('slug, company_name, logo_url, primary_color, accent_color, admin_name, contact_email, admin_email, contact_phone, phone')
     .eq('id', tenantId)
     .single();
   if (error || !data?.slug) throw new Error(`company not found: ${error?.message ?? tenantId}`);
-  return {
-    slug: data.slug as string,
+  const company: EmailCompany = {
     name: text(data.company_name) ?? 'Drive 247',
+    logoUrl: text(data.logo_url),
+    color: text(data.accent_color) ?? text(data.primary_color),
+    ownerName: text(data.admin_name),
     contactEmail: text(data.contact_email) ?? text(data.admin_email),
-    brand: {
-      companyName: text(data.company_name) ?? 'Drive 247',
-      logoUrl: text(data.logo_url),
-      primaryColor: text(data.primary_color),
-      accentColor: text(data.accent_color),
-      contactEmail: text(data.contact_email) ?? text(data.admin_email),
-      contactPhone: text(data.contact_phone) ?? text(data.phone),
-    },
+    contactPhone: text(data.contact_phone) ?? text(data.phone),
   };
-}
-
-const firstName = (name: unknown) => escapeEmailHtml((text(name) ?? '').split(/\s+/)[0] || 'there');
-
-/** The email with their sign-in details. `password` is null for a login they already use. */
-export function accountEmail(input: {
-  source: AccountSource;
-  company: string;
-  name: unknown;
-  email: string;
-  password: string | null;
-  signInUrl: string;
-}): { subject: string; preheader: string; bodyHtml: string } {
-  const company = escapeEmailHtml(input.company);
-  const why = {
-    staff: `You have been added as a customer by <strong>${company}</strong>.`,
-    invite: `Thanks for registering with <strong>${company}</strong>. Your account is ready.`,
-  }[input.source];
-  const details = input.password
-    ? `<p><strong>Email:</strong> ${escapeEmailHtml(input.email)}<br><strong>Temporary password:</strong> ${escapeEmailHtml(input.password)}</p>`
-    : `<p><strong>Email:</strong> ${escapeEmailHtml(input.email)}</p>
-<p>You already have a login with this email, so use the password you already have. If you forgot it, or never made one, press "Forgot password?" on the sign-in page.</p>`;
-  const after = !input.password
-    ? ''
-    : input.source === 'staff'
-      ? '<p>You can change this password once you are signed in.</p>'
-      : '<p>The first time you sign in, we may email you a code to confirm this address. You can change the password after that.</p>';
-  return {
-    subject: `Your ${input.company} account`,
-    preheader: 'How to sign in to your account.',
-    bodyHtml: `
-<p>Hi ${firstName(input.name)},</p>
-<p>${why} Sign in to see your rentals, documents and messages.</p>
-${details}
-<p><a data-email-button="" href="${escapeEmailHtml(input.signInUrl)}">Sign in</a></p>
-${after}
-<p>If you weren't expecting this, you can ignore this email.</p>`,
-  };
-}
-
-/** The email a customer gets when the company blocks them. The staff's reason is never in it. */
-export function blockedEmail(input: { company: string; name: unknown; contactEmail: string | null }) {
-  const company = escapeEmailHtml(input.company);
-  const contact = input.contactEmail ? escapeEmailHtml(input.contactEmail) : null;
-  return {
-    subject: `Your ${input.company} account has been restricted`,
-    preheader: `${input.company} has restricted your account.`,
-    bodyHtml: `
-<p>Hi ${firstName(input.name)},</p>
-<p><strong>${company}</strong> has restricted your account. You can't sign in or make a booking with them for now.</p>
-<p>If you have a question, or think this is a mistake, please contact ${company} directly${contact ? ` at <a href="mailto:${contact}">${contact}</a>` : ''}.</p>`,
-  };
+  return { slug: data.slug as string, company };
 }
 
 async function send(
   db: Db,
   tenantId: string,
-  company: Awaited<ReturnType<typeof loadCompany>>,
+  company: EmailCompany,
   to: string,
-  mail: { subject: string; preheader: string; bodyHtml: string },
+  mail: CustomerEmail,
   key: string,
 ): Promise<boolean> {
   const result = await sendResendEmail({
     to,
     subject: mail.subject,
-    html: renderNotificationEmailHtml({ bodyHtml: mail.bodyHtml, brand: company.brand, preheader: mail.preheader }),
-    text: emailBodyToPlainText(mail.bodyHtml),
+    html: mail.html,
+    text: mail.text,
     replyTo: company.contactEmail ?? undefined,
     tenantId,
     source: 'customer-login',
@@ -247,14 +184,15 @@ export async function giveCustomerAccount(db: Db, input: {
     }
   }
 
-  const company = await loadCompany(db, input.tenantId);
+  const { slug, company } = await loadCompany(db, input.tenantId);
   const sent = await send(db, input.tenantId, company, email, accountEmail({
-    source: input.source,
-    company: company.name,
+    // Sent again by staff to somebody who registered themselves: the code is still to come, so say so.
+    source: login.app_metadata?.email_check === true ? 'invite' : input.source,
+    company,
     name: customer.name,
     email,
     password,
-    signInUrl: `${bookingSiteOrigin(input.origin, company.slug)}/login`,
+    signInUrl: `${bookingSiteOrigin(input.origin, slug)}/login`,
   }), 'customer_account_ready');
   return sent ? { sent: true, to: email } : { sent: false, reason: 'email_failed', to: email };
 }
@@ -269,8 +207,8 @@ export async function sendBlockedNotice(db: Db, input: { customerId: string; ten
   if (!customer.is_blocked || since > 10 * 60_000) return { sent: false, reason: 'not_found' };
   const email = (customer.email ?? '').trim().toLowerCase();
   if (!email) return { sent: false, reason: 'no_email' };
-  const company = await loadCompany(db, input.tenantId);
+  const { company } = await loadCompany(db, input.tenantId);
   const sent = await send(db, input.tenantId, company, email,
-    blockedEmail({ company: company.name, name: customer.name, contactEmail: company.contactEmail }), 'customer_blocked');
+    blockedEmail({ company, name: customer.name }), 'customer_blocked');
   return sent ? { sent: true, to: email } : { sent: false, reason: 'email_failed', to: email };
 }
