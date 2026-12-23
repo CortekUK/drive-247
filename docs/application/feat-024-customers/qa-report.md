@@ -1,13 +1,13 @@
 # QA report · feat-024 · Customers
 
-**Checked by:** Hamza · **Status:** 0 of 48 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
+**Checked by:** Hamza · **Status:** 0 of 49 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
 
 Every item below was run between 7 and 12 Dec 2026, by Hamza with Claude driving the browser.
 "Seen" says what happened. **A box is ticked only when Hamza confirms it in his own words.**
 
 | Part | Where | Ticked |
 |---|---|---|
-| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 0 of 46 |
+| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 0 of 47 |
 | 2. Staging look | `northwind.portal.staging.drive-247.com`, `northwind.staging.drive-247.com` | 0 of 2 |
 | 3. Production check | northwind, live | not started (after the relay) |
 
@@ -180,8 +180,8 @@ On ray2, `northwind.portal.ray2.drive-247.com/customers`. Do each on a phone fir
 - [ ] Checked
 
 #### B2. See who is blocked
-- **Do:** open the filters and pick **Blocked**.
-- **You should see:** only blocked customers, each with the reason under the name and an **Unblock** button.
+- **Do:** press **Blocked** above the table.
+- **You should see:** the button says how many are blocked, for example "Blocked (1)". The list shows only blocked customers, each with the reason under the name and an **Unblock** button.
 - [ ] Checked
 
 #### B3. Unblock them
@@ -261,7 +261,7 @@ On ray2: `northwind.portal.ray2.drive-247.com/customers` and `northwind.ray2.dri
 
 #### C4. No Guest
 - **Do:** look through the Customers list, its filters and its export.
-- **You should see:** no Guest or Authenticated anywhere. The filters offer All and Blocked.
+- **You should see:** no Guest or Authenticated anywhere. The buttons above the table are All and Blocked, and the filters offer only Status.
 - [ ] Checked
 
 #### C5. Block them and try to sign in
@@ -277,6 +277,11 @@ On ray2: `northwind.portal.ray2.drive-247.com/customers` and `northwind.ray2.dri
 #### C7. Book on the website without an account
 - **Do:** book and pay as someone new, with the test card. Type the code from the email.
 - **You should see:** you are signed in, with your booking there. A line at the top offers to set a password.
+- [ ] Checked
+
+#### C8. The logo while it loads
+- **Do:** open the customer portal in a private window, sign in, then refresh. Open an invite link too.
+- **You should see:** the Drive247 logo with a purple ring turning round it on each loading screen, never a plain grey line or a small spinner.
 - [ ] Checked
 
 ## Part 2 · Staging look

@@ -1,28 +1,23 @@
 "use client";
 
-import { Activity, UserCheck } from "lucide-react";
+import { Activity } from "lucide-react";
 import { FilterChip, FilterSection, FilterShell } from "@/components/shared/filter-primitives";
 
 /**
  * The back face of the Customers overview card (v2 chrome only).
  *
- * It replaces the Status and User Type dropdowns that sat under the stat cards,
- * and it writes to the SAME page state those dropdowns wrote (`statusFilter`,
- * `userTypeFilter`). The page still serialises that state to `?status=` and
- * `?userType=` and still does all the filtering. This file only draws controls.
+ * It replaces the Status dropdown that sat under the stat cards, and it writes to
+ * the SAME page state (`statusFilter`), which the page serialises to `?status=`
+ * and filters by. This file only draws controls. Blocked customers are not here:
+ * All and Blocked are buttons above the table (Hamza, 23 Dec 2026).
  *
- * The option values are the exact strings the old dropdowns used, and they are
- * compared against `customers.status` as they are.
+ * The option values are the exact strings in `customers.status`.
  * Change a value here and the filter quietly matches nothing.
  */
 
 interface Props {
   status: string;
-  userType: string;
-  /** Offer "Blocked". Without it there is nothing to choose, so the section is not drawn. */
-  canSeeBlocked: boolean;
   onStatusChange: (next: string) => void;
-  onUserTypeChange: (next: string) => void;
   onClear: () => void;
   onClose: () => void;
 }
@@ -36,17 +31,10 @@ const STATUS_OPTIONS = [
 ];
 
 /**
- * Blocked people are left out of the list, whatever else is picked. This user
- * type is the one way to see them, and it shows only them (Ghulam, 23 Dec 2026).
- * It is offered only to someone who may see who is blocked.
+ * `?userType=` when the list shows blocked people, and only them (Ghulam, 23 Dec
+ * 2026). Without it they are left out, whatever else is picked.
  */
 export const BLOCKED_USER_TYPE = "Blocked";
-
-/** Guest and Authenticated are gone: every customer has a login (feat-024 spec 08). */
-const USER_TYPE_OPTIONS = [
-  { value: "all", label: "All" },
-  { value: BLOCKED_USER_TYPE, label: "Blocked" },
-];
 
 /**
  * How many filters are narrowing the list. The top bar puts this number on its
@@ -55,33 +43,23 @@ const USER_TYPE_OPTIONS = [
  *
  * Search is left out on purpose: the term is already visible in the search box.
  */
-export function countActiveCustomerFilters({
-  status,
-  userType,
-}: {
-  status: string;
-  userType: string;
-}): number {
-  return [status && status !== "all", userType && userType !== "all"].filter(Boolean).length;
+export function countActiveCustomerFilters({ status }: { status: string }): number {
+  return status && status !== "all" ? 1 : 0;
 }
 
 export function CustomersFilterPanel({
   status,
-  userType,
-  canSeeBlocked,
   onStatusChange,
-  onUserTypeChange,
   onClear,
   onClose,
 }: Props) {
   const statusValue = status || "all";
-  const userTypeValue = userType || "all";
 
   return (
     <FilterShell
       onClear={onClear}
       onClose={onClose}
-      activeCount={countActiveCustomerFilters({ status, userType })}
+      activeCount={countActiveCustomerFilters({ status })}
     >
       <FilterSection
         icon={<Activity className="size-3.5 text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]" />}
@@ -102,25 +80,6 @@ export function CustomersFilterPanel({
           ))}
         </div>
       </FilterSection>
-
-      {canSeeBlocked && <FilterSection
-        icon={<UserCheck className="size-3.5 text-blue-600 dark:text-blue-400" />}
-        tint="bg-blue-500/10"
-        title="Customers"
-        className="lg:col-span-2"
-      >
-        <div className="flex flex-wrap gap-2">
-          {USER_TYPE_OPTIONS.map((o) => (
-            <FilterChip
-              key={o.value}
-              active={userTypeValue === o.value}
-              onClick={() => onUserTypeChange(o.value)}
-            >
-              {o.label}
-            </FilterChip>
-          ))}
-        </div>
-      </FilterSection>}
     </FilterShell>
   );
 }

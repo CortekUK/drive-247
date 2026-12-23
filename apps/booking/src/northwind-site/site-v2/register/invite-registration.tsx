@@ -63,6 +63,7 @@ import {
 import { Button } from '@nw/components/ui/button';
 import { Checkbox } from '@nw/components/ui/checkbox';
 import { CHECKBOX_CLASS } from '@nw/components/booking/field-primitives';
+import { LogoLoader } from '@nw/components/logo-loader';
 import { StatusChip } from '@nw/portal-v2/status-chip';
 import {
   CARD,
@@ -140,7 +141,7 @@ export function InviteRegistration({
         <div ref={cardRef} id="register" className={cn(CARD, 'min-w-0 scroll-mt-24 overflow-hidden')}>
           {phase === 'loading' ? (
             <CardState>
-              <Loader2 aria-hidden className="size-6 animate-spin text-pv-primary" />
+              <LogoLoader />
               <p className="mt-3 text-sm text-pv-muted-fg">Opening your invite…</p>
             </CardState>
           ) : invalid ? (
@@ -164,7 +165,7 @@ export function InviteRegistration({
                   </div>
                 ) : phase === 'submitting' ? (
                   <div className="flex min-h-[400px] flex-col items-center justify-center text-center" aria-live="polite">
-                    <Loader2 aria-hidden className="size-7 animate-spin text-pv-primary" />
+                    <LogoLoader />
                     <p className="mt-4 text-[15px] font-semibold text-pv-fg">Setting up your account…</p>
                     <p className="mt-1 text-sm text-pv-muted-fg">This only takes a moment.</p>
                   </div>

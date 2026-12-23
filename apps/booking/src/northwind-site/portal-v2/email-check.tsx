@@ -125,7 +125,7 @@ function EmailCheck({ email }: { email: string }) {
           title="Check your email"
           description={
             <>
-              <Mail aria-hidden className="mr-1 inline size-3.5 align-[-2px]" />
+              <Mail aria-hidden className="mr-1 inline size-3.5 align-middle" />
               We sent a {CODE_LENGTH}-digit code to{' '}
               <span className="font-medium text-pv-fg [overflow-wrap:anywhere]">{email}</span>. Enter it to keep using your
               account.

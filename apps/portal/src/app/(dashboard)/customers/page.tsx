@@ -63,7 +63,7 @@ import { usePageSearch } from "@/components/shared/layout/page-search-slot";
 import { OverviewFlip } from "@/components/shared/layout/overview-flip";
 import { BLOCKED_USER_TYPE, CustomersFilterPanel, countActiveCustomerFilters } from "@/components/customers-v2/customers-filter-panel";
 import { BlockCustomerDialogV2 } from "@/components/customers-v2/block-customer-dialog-v2";
-import { BlockedIdsBar } from "@/components/customers-v2/blocked-ids-dialog";
+import { BlockedSwitch } from "@/components/customers-v2/blocked-ids-dialog";
 import { CustomersOverview } from "@/components/customers-v2/customers-overview";
 import { AutoSkeleton } from "@/components/skeleton-v2/auto-skeleton";
 import { useSkeletonLoading } from "@/hooks/use-skeleton-loading";
@@ -192,8 +192,9 @@ const CustomersList = () => {
   const v2Chrome = useV2("chrome");
   const verificationV2 = useV2("verification");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  // v2: Block / Unblock sits at the end of each row, and "Blocked" is a user
-  // type in the filters. Together they replace the Blocked Customers page.
+  // v2: Block / Unblock sits at the end of each row, and the All and Blocked
+  // buttons above the table pick the list. Together they replace the Blocked
+  // Customers page.
   const canSeeBlocked = v2Chrome && canView('blocked_customers');
   const canBlock = v2Chrome && canEdit('blocked_customers');
   const showingBlocked = canSeeBlocked && userTypeFilter === BLOCKED_USER_TYPE;
@@ -637,7 +638,8 @@ const CustomersList = () => {
   const clearFilters = () => {
     setSearchTerm('');
     setStatusFilter('all');
-    setUserTypeFilter('all');
+    // On v2 the All and Blocked buttons are not a filter: stay on that list.
+    if (!v2Chrome) setUserTypeFilter('all');
     setSortField(null);
     setSortOrder('asc');
     setCurrentPage(1);
@@ -683,7 +685,7 @@ const CustomersList = () => {
           filters: {
             open: filtersOpen,
             onOpenChange: setFiltersOpen,
-            activeCount: countActiveCustomerFilters({ status: statusFilter, userType: userTypeFilter }),
+            activeCount: countActiveCustomerFilters({ status: statusFilter }),
           },
         }
       : null,
@@ -915,10 +917,7 @@ const CustomersList = () => {
           back={
             <CustomersFilterPanel
               status={statusFilter}
-              userType={userTypeFilter}
-              canSeeBlocked={canSeeBlocked}
               onStatusChange={setStatusFilter}
-              onUserTypeChange={setUserTypeFilter}
               onClear={clearFilters}
               onClose={() => setFiltersOpen(false)}
             />
@@ -979,7 +978,13 @@ const CustomersList = () => {
       </div>
       )}
 
-      {showingBlocked && !teachEmptyCustomers && <BlockedIdsBar />}
+      {canSeeBlocked && !teachEmptyCustomers && (
+        <BlockedSwitch
+          blocked={showingBlocked}
+          count={loadedCustomers?.filter((c) => c.is_blocked === true).length ?? 0}
+          onChange={(on) => setUserTypeFilter(on ? BLOCKED_USER_TYPE : 'all')}
+        />
+      )}
 
       {/* Table */}
       {paginatedCustomers.length > 0 && !teachEmptyCustomers ? (
@@ -1412,7 +1417,7 @@ const CustomersList = () => {
               : 'Add your first customer to get started'
             }
           </p>
-          {hasActiveFilters ? (
+          {nobodyBlocked ? null : hasActiveFilters ? (
             <Button variant="outline" onClick={clearFilters}>
               <X className="h-4 w-4 mr-2" />
               Clear Filters
