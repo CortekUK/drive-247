@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 12 of 97 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 12 of 99 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 12 of 97 |
+| 1. Full check | `ray2` only, never localhost | 12 of 99 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -899,6 +899,22 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** With a tour card open, press the menu, a customer's row, Add Customer and the clear box itself.
 - **You should see:** Nothing opens and the tour stays where it is. Next, Back, Done and the X still work.
 - **How to be sure:** After closing the tour, the same places work again.
+- [ ] Checked
+
+### 98. The License and face check tour points at a different thing each time
+
+- **Why by hand:** a screen (found while testing: every card sat on the "Verification" heading)
+- **Do:** on your ray site open **Customers**, press **Tour**, then **License and face check**. Press Next to the end.
+- **You should see:** five cards, on: the Driver verification box, the word beside it (Not verified), the Verify button, the "Checked against" line, and the Verification column on the list.
+- **How to be sure:** no two cards are in the same place. For a verified customer there is no Verify button, so that card is left out.
+- [ ] Checked
+
+### 99. A customer with nothing yet gets one card, not six on a heading
+
+- **Why by hand:** a screen
+- **Do:** in a company whose newest customer has no rentals, run the tours **Their rentals and fines** and **What they owe and have paid**.
+- **You should see:** one card on the "No rentals yet" box and one on the "No charges or payments" box, each saying what will show there. The fines card follows the rentals one.
+- **How to be sure:** the counter on the card matches the number of cards you really get.
 - [ ] Checked
 
 ### H. Phones and emails as received

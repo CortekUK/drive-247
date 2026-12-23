@@ -42,7 +42,7 @@ export function SectionFines({ c, onJump, canEdit, currency }: SectionProps) {
         <EmptyHint>Nothing has come in against this customer.</EmptyHint>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-3" data-tour="customer-fines">
             <Stat label="On record" value={String(c.fines.length)} />
             <Stat
               label="Unpaid"

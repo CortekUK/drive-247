@@ -97,6 +97,7 @@ export function SectionMoney({ c, onJump, canEdit, currency }: SectionProps) {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div
+              data-tour="customer-money-net"
               className={cn(
                 "rounded-4xl p-6 shadow-md ring-1",
                 totals.net > 0 ? "bg-primary-light/50 ring-primary/30" : "bg-card ring-foreground/5"

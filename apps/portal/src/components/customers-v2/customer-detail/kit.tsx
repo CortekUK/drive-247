@@ -516,7 +516,7 @@ export function Timeline({ steps }: { steps: { label: string; at?: string; done:
 
 export function EmptyHint({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-4xl bg-muted/40 px-6 py-8 text-center ring-1 ring-foreground/5">
+    <div data-tour="customer-empty" className="rounded-4xl bg-muted/40 px-6 py-8 text-center ring-1 ring-foreground/5">
       <p className="text-sm text-muted-foreground">{children}</p>
     </div>
   );

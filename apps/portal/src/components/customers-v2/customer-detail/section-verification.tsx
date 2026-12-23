@@ -140,7 +140,7 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
       title="Verification"
       description="Whether this person is who they say they are. Produced from the record — never typed in here."
     >
-      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+      <p data-tour="customer-verification-against" className="flex w-fit flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
         <ShieldCheck className="size-3.5" />
         Checked against
         <button
