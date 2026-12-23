@@ -1,13 +1,13 @@
 # QA report · feat-024 · Customers
 
-**Checked by:** Hamza · **Status:** 0 of 35 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
+**Checked by:** Hamza · **Status:** 0 of 41 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
 
 Every item below was run between 7 and 12 Dec 2026, by Hamza with Claude driving the browser.
 "Seen" says what happened. **A box is ticked only when Hamza confirms it in his own words.**
 
 | Part | Where | Ticked |
 |---|---|---|
-| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 0 of 33 |
+| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 0 of 39 |
 | 2. Staging look | `northwind.portal.staging.drive-247.com`, `northwind.staging.drive-247.com` | 0 of 2 |
 | 3. Production check | northwind, live | not started (after the relay) |
 
@@ -168,6 +168,40 @@ Not fixed in this pull request, and why: `left-for-later.md`.
   - Needs: a working OpenAI key on staging, then this item again.
   - **Found while testing:** the Didit path (`_shared/verification/store.ts`) copies the licence number and birth date when a check ends **needs review**, not only when it passes. Only a failed check is kept out. For a renter, that means details from an unproven check still reach the record. Ask Ghulam whether needs-review should be treated like failed here.
   - **Found while testing:** when the reader fails, the check is rejected but the customer stays "pending".
+- [ ] Checked
+
+### Blocking from the list (Ghulam's video, 23 Dec)
+
+On ray2, `northwind.portal.ray2.drive-247.com/customers`. Do each on a phone first, then once on a computer.
+
+#### B1. Block a customer from the list
+- **Do:** press **Block** at the end of a test customer's row (on a phone it is in the corner of their card). Type a reason and press Block.
+- **You should see:** Block stays grey until a reason is typed. After it, a message says they are blocked, and they leave the list.
+- [ ] Checked
+
+#### B2. See who is blocked
+- **Do:** open the filters and pick **Blocked** under User type.
+- **You should see:** only blocked customers, each with the reason under the name and an **Unblock** button.
+- [ ] Checked
+
+#### B3. Unblock them
+- **Do:** press **Unblock** on the customer from B1, confirm, then pick **All**.
+- **You should see:** they leave the Blocked list and are back in All.
+- [ ] Checked
+
+#### B4. Blocked IDs
+- **Do:** with Blocked picked, press **Blocked IDs**, then **Block an ID**. Add a made-up number with a reason, then remove it.
+- **You should see:** the number appears in the list, and is gone after Remove.
+- [ ] Checked
+
+#### B5. The Blocked Customers page is gone
+- **Do:** look at the icons at the top of Customers, then open `/blocked-customers` by typing it.
+- **You should see:** no Blocked icon, and the address opens Customers with Blocked picked.
+- [ ] Checked
+
+#### B6. The card beside the graph
+- **Do:** press the card.
+- **You should see:** the card says **Invite link**, and it opens the window that makes the link.
 - [ ] Checked
 
 ### Security (on staging, after the migrations)

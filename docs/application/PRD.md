@@ -1229,7 +1229,7 @@ Every booking, payment and agreement hangs off a customer. On 10 December 2026 t
 4. **Staff file a document.** They add a licence, insurance or other document and pick its type. Every type in the list saves. A file that is not really the type it claims (a program renamed to .pdf) is refused.
 5. **Staff check a renter's identity.** They press Verify and send the renter a link. The dialog says the link was sent. The link opens the company's own site, on whichever site it was made (live, staging or a test site).
 6. **Staff invite a renter to register.** They make an invite link. Like the Verify link, it opens the site it was made on.
-7. **Staff turn a renter down or block them.** Rejected needs a reason. Block adds the renter's licence or ID to the blocklist and says what was added.
+7. **Staff turn a renter down or block them.** Rejected needs a reason. Block is a button at the end of the renter's row in the list. It asks for a reason, adds the renter's licence and ID to the blocked IDs, and says what was added.
 8. **Staff see a renter's money.** The amount owed is the same on every screen and in the export, and it matches the unpaid charges. A refund is called a refund.
 9. **Staff try to delete a renter who has rentals.** It is refused, on the screen and underneath, so their rentals and payments can never be lost this way.
 10. **A viewer looks.** A viewer, or a manager with view-only access, sees everything and can change nothing, on the screen or by any other way in.
@@ -1239,13 +1239,16 @@ Every booking, payment and agreement hangs off a customer. On 10 December 2026 t
 14. **A renter sees their rentals and pays.** They see each rental, what is owed and what is paid. "Paid" is only shown when a payment exists. They pay a balance by card and it is recorded once.
 15. **A renter signs their agreement.** Staff send it; the renter signs from the email (or from their account). Both the company's portal and the renter's account then show it as Signed, and the signed copy opens for the renter.
 16. **A stranger tries to look in.** Someone who is not logged in, or a renter of a different company, cannot see a renter's details, rentals, payments, ID check or agreement.
+17. **Staff look at who is blocked.** A blocked renter leaves the list. Staff open the filters and pick Blocked under User type: the list shows only blocked renters, with the reason under each name, and the button on the row says Unblock. There is no separate page for this.
+18. **Staff block a number.** From the Blocked list they open Blocked IDs, the licences and IDs the company refuses even under a new name. They can add a number for someone who was never a customer, or remove one.
 
 ### The rules
 - A renter belongs to one company. Nobody outside that company's staff, and the renter themself, can read their details, rentals, payments, ID checks or agreements.
 - A customer with any rental cannot be deleted.
 - Only head admins, admins, ops and managers with edit access can change a customer. Viewers cannot, by any route.
 - A name must contain letters. A phone must have at least 7 digits. A birth date must be between 1900 and today.
-- A Rejected status always carries a reason.
+- A Rejected status always carries a reason. So does a block made from the list.
+- Only staff of the renter's own company, with edit access, can block or unblock them.
 - One booking is charged once. A second hold on the same booking is released, never captured.
 - The amount a renter owes is one number, worked out in one place, and every screen uses it.
 - Codes by email (reset, password change, email change) last as long as the page says they do.
