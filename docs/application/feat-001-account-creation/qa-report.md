@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 10 of 94 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 12 of 94 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 10 of 94 |
+| 1. Full check | `ray2` only, never localhost | 12 of 94 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -861,7 +861,8 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** Open the calendar, pick a day, press "Next", then "Change the day", pick another day, press "Next" and pick a time.
 - **You should see:** Bryan in one small row at the top. The window sits in the middle with clear space above and below. Nothing scrolls on the day or the time screen.
 - **How to be sure:** The times change with the day, and "Your details" shows the time you picked beside Bryan's photo.
-- [ ] Checked
+- [x] Checked · Hamza · 23 Dec 2026 · on ray2, on an iPhone
+- **They said:** "Looks right"
 
 #### 94. The top of the dashboard on a phone (Ghulam's video, 23 Dec)
 
@@ -870,7 +871,8 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** Open the dashboard and look at the strip and the "Connect Stripe" box.
 - **You should see:** About the same purple above and below "Trial ends …". The Stripe box is close under the icons.
 - **How to be sure:** "Add card" in the strip still opens the card window.
-- [ ] Checked
+- [x] Checked · Hamza · 23 Dec 2026 · on ray2, on an iPhone
+- **They said:** "Looks right"
 
 ### H. Phones and emails as received
 
