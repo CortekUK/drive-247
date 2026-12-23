@@ -393,6 +393,19 @@ function mergeHoles(parts: readonly Hole[]): Hole[] {
   return out;
 }
 
+const NOT_TYPED_IN = /^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/;
+
+/** Something that brings up a phone's keyboard when it has focus. */
+function isTypedIn(el: Element | null): el is HTMLElement {
+  if (el instanceof HTMLInputElement) return !NOT_TYPED_IN.test(el.type);
+  return el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable);
+}
+
+/** Lets go of a field that has focus, and with it the phone's keyboard. */
+function letGoOfField(): void {
+  if (isTypedIn(document.activeElement)) document.activeElement.blur();
+}
+
 /**
  * Takes every press meant for the page behind. Its presses stop here: a tour
  * step can stand beside an open dialog, and Radix closes a dialog on a press
@@ -407,7 +420,19 @@ function TourBlocker() {
     const keepFocus = (e: Event) => e.preventDefault();
     el.addEventListener('pointerdown', stop);
     el.addEventListener('mousedown', keepFocus);
+    // Nothing is typed during a tour, so no field may take focus: on a phone it
+    // brought up the keyboard on every step (Hamza, 24 Dec 2026). A window the
+    // tour opens does not pick its first field, and any that still does lets go.
+    const noFirstField = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    letGoOfField();
+    window.addEventListener('focusScope.autoFocusOnMount', noFirstField, true);
+    window.addEventListener('focusin', letGoOfField, true);
     return () => {
+      window.removeEventListener('focusScope.autoFocusOnMount', noFirstField, true);
+      window.removeEventListener('focusin', letGoOfField, true);
       el.removeEventListener('pointerdown', stop);
       el.removeEventListener('mousedown', keepFocus);
     };
@@ -1004,6 +1029,8 @@ function TourLayer({
   // Move focus to the card so the buttons are immediately reachable, and put it
   // back where it was when the layer goes away.
   useEffect(() => {
+    // Never back into a field: that opens a phone's keyboard.
+    letGoOfField();
     const previous = document.activeElement as HTMLElement | null;
     cardRef.current?.focus({ preventScroll: true });
     return () => previous?.focus?.({ preventScroll: true });
