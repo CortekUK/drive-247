@@ -71,6 +71,7 @@ const RAIL = [
   { id: 'default', label: 'All companies' },
   { id: 'subscriptions', label: 'Subscriptions' },
   { id: 'leads', label: 'Leads' },
+  { id: 'bookings', label: 'Bookings' },
 ];
 
 const MAX_ATTACH = 7 * 1024 * 1024;

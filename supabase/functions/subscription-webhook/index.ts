@@ -12,6 +12,7 @@ import {
 import { uploadPaidConversion } from "../_shared/google-ads-conversions.ts";
 import { STRIPE_AD_OPT_OUT_KEY } from "../_shared/ad-opt-out.ts";
 import { captureServer } from "../_shared/posthog-server.ts";
+import { closePausesResumedInStripe } from "../_shared/subscription-pause.ts";
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
@@ -903,6 +904,14 @@ async function handleSubscriptionUpdated(
   });
 
   const card = await resolveSubscriptionCard(stripe, fullSub);
+
+  // Resumed in Stripe by hand: close the pause booked here too.
+  try {
+    const closed = await closePausesResumedInStripe(supabase, fullSub.id, fullSub.pause_collection);
+    if (closed) console.log(`Closed ${closed} pause(s) for ${fullSub.id}: resumed in Stripe`);
+  } catch (e) {
+    console.error(`Could not close the pause for ${fullSub.id}:`, e);
+  }
 
   // READ FROM fullSub, NOT FROM THE EVENT.
   //

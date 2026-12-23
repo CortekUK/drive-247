@@ -285,6 +285,7 @@ export function useCustomerBlockingActions() {
       queryClient.invalidateQueries({ queryKey: ['blocked-identities'] });
       queryClient.invalidateQueries({ queryKey: ['global-blacklist'] });
       queryClient.invalidateQueries({ queryKey: ['customers'] });
+      queryClient.invalidateQueries({ queryKey: ['customers-list'] });
       queryClient.invalidateQueries({ queryKey: ['blocked-customers'] });
 
       // Audit log
@@ -385,6 +386,7 @@ export function useCustomerBlockingActions() {
     },
     onSuccess: ({ identityId, identity }) => {
       queryClient.invalidateQueries({ queryKey: ['blocked-identities'] });
+      queryClient.invalidateQueries({ queryKey: ['customers-list'] });
       queryClient.invalidateQueries({ queryKey: ['global-blacklist'] });
 
       // Audit log

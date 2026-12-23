@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -1009,4 +1009,21 @@ const BlockedCustomers = () => {
   );
 };
 
-export default BlockedCustomers;
+/**
+ * v2 has no Blocked Customers page (Ghulam, 23 Dec 2026): blocked people are
+ * the Customers list under the "Blocked" filter, and blocked IDs open from
+ * there. An old link or bookmark lands on that list. v1 keeps this page, and so
+ * does a manager who was given Blocked Customers without Customers, who would
+ * otherwise be sent to a page they may not open.
+ */
+export default function BlockedCustomersRoute() {
+  const v2Chrome = useV2("chrome");
+  const { canView, isLoading } = useManagerPermissions();
+  const router = useRouter();
+  const toList = v2Chrome && !isLoading && canView("customers");
+  useEffect(() => {
+    if (toList) router.replace("/customers?userType=Blocked");
+  }, [toList, router]);
+  if (v2Chrome && (isLoading || toList)) return null;
+  return <BlockedCustomers />;
+}

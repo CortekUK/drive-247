@@ -252,7 +252,7 @@ export function LeadsPage() {
                 <TableHead>Stopped at</TableHead>
                 <TableHead>Dropped off</TableHead>
                 <TableHead>Automatic message</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -301,7 +301,7 @@ export function LeadsPage() {
                         />
                       </div>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap py-2 text-right">
+                    <TableCell className="whitespace-nowrap py-2">
                       <div className="inline-flex items-center gap-0.5">
                         <RowAction label="Contact" onClick={() => router.push(`/admin/leads/${r.lead_id}`)}>
                           <Phone className="h-4 w-4" />
