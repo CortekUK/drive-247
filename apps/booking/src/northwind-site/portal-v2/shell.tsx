@@ -45,6 +45,7 @@ import {
   X,
 } from 'lucide-react-nw';
 
+import { LogoLoaderScreen } from '@nw/components/logo-loader';
 import { PortalBoot } from '@nw/components/portal/portal-boot';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@nw/components/ui/dialog';
 import { MOTION_ANCHORED, MOTION_TOOLTIP } from '@nw/components/ui/motion';
@@ -103,8 +104,8 @@ export function PortalV2Gate({ fontClass, children }: { fontClass: string; child
     router.replace(`/login?next=${encodeURIComponent(target)}`);
   }, [allowed, authLoading, pathname, router]);
 
-  if (authLoading) return <PortalBoot />;
-  if (!allowed) return <PortalBoot label="Taking you to sign in…" />;
+  if (authLoading) return <LogoLoaderScreen />;
+  if (!allowed) return <LogoLoaderScreen label="Taking you to sign in…" />;
   if (!tenantLoading && !tenant) {
     return <PortalBoot label="We could not identify this site. Please reload, or contact support if it continues." />;
   }

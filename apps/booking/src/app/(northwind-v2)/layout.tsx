@@ -100,7 +100,8 @@ export default async function NorthwindV2RootLayout({ children }: { children: Re
   const tenant = await resolveTenant();
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    // data-v2-link: a company still on v1, whose loader must not show our mark (logo-loader.css).
+    <html lang="en" data-v2-link={requestHeaders.get("x-v2-link") === "1" ? "" : undefined} suppressHydrationWarning>
       <head>
         <link rel="stylesheet" href={NORTHWIND_SITE_CSS} />
         {/* Rendered straight into <head> on purpose, NOT through metadata: Next

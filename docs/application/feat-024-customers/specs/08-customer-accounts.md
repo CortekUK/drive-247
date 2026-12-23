@@ -24,6 +24,7 @@ The login every new customer gets, the emails about it, the email check, the tem
 - **08.16** Someone who books on the website gets their login after paying, by the emailed code. They have no temporary password; a line they can close offers to set one.
 - **08.17** Existing customers and imported ones are not emailed. Send sign-in details on their page does it one at a time.
 - **08.18** The title of that code email is "123456 is your one-time account verification code". Other code emails keep their titles.
+- **08.19** While the customer portal checks who is signed in, and while an invite link opens or its account is made, the customer sees the Drive247 logo loader. A company still on v1, on its v2 link, sees the ring without the logo.
 
 ## Worked examples
 None.
@@ -40,8 +41,8 @@ No table changes. Two marks live on the login: `user_metadata.temporary_password
 - Booking site `POST /api/booking/account` with `email-checked`: clears the email check, only for a session that proved the inbox.
 
 ## Screens
-- Portal: `customers-v2/customer-form-dialog-v2.tsx`, `customers-filter-panel.tsx`, `customer-detail/section-account.tsx`.
-- Booking: `portal-v2/email-check.tsx`, `portal-v2/password-banner.tsx`, `auth-v2/login-v2.tsx`, `site-v2/register/invite-registration.tsx`.
+- Portal: `customers-v2/customer-form-dialog-v2.tsx`, `blocked-ids-dialog.tsx` (All and Blocked), `customer-detail/section-account.tsx`.
+- Booking: `components/logo-loader.tsx`, `portal-v2/email-check.tsx`, `portal-v2/password-banner.tsx`, `auth-v2/login-v2.tsx`, `site-v2/register/invite-registration.tsx`.
 
 ## Money and safety
 No money. The password is made on the server and only ever emailed. A login somebody uses is never taken over (08.4, 08.5).
@@ -50,7 +51,7 @@ No money. The password is made on the server and only ever emailed. A login some
 | Statement | Proved by |
 |---|---|
 | 08.1 – 08.10 | `evals/08-customer-accounts.mjs` |
-| 08.11 – 08.18 | QA report C1 – C7 (screens and received emails) |
+| 08.11 – 08.19 | QA report C1 – C8 (screens and received emails) |
 
 ## Not in this spec
 Signing up on the website by hand, Google sign-in, and the old portal and booking sites.

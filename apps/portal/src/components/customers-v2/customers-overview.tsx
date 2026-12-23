@@ -35,7 +35,7 @@ import { FeaturedDeck } from "@/components/shared/featured-deck-v2";
  *     customers who joined on a day, how many are verified today. There is no
  *     verified-at date to place the verification itself on.
  *   - Blocked customers are not counted, because the list leaves them out (they
- *     show only under the "Blocked" filter, and then only they are counted). So blocking someone later removes them from the past
+ *     show only while Blocked is picked, and then only they are counted). So blocking someone later removes them from the past
  *     points too, and a deleted customer is gone from history.
  *   - Customers brought in by CSV import or promoted from Turo are stamped with
  *     the moment of the import, so an import shows as one day's jump. That is
@@ -100,7 +100,7 @@ export function CustomersOverview({ customers, filtered, onInvite, onImport, tod
         label: "New customers",
         kind: "flow",
         description:
-          "Customers added to this list, each counted on the day their record was created. Blocked customers are counted only while you filter for them.",
+          "Customers added to this list, each counted on the day their record was created. Blocked customers are counted only on the Blocked list.",
         format: (v) => v.toLocaleString(),
         events: dated.map((c) => ({ at: createdAt(c.created_at), amount: 1 })),
         secondary: {

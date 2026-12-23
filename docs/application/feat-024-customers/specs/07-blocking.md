@@ -3,7 +3,7 @@
 **Feature:** feat-024 · Customers · **PRD stories:** 7, 17, 18 · **Status:** Built
 
 ## What this covers
-Blocking and unblocking on the Customers list, the "Blocked" filter that replaces the Blocked Customers page, the blocked IDs window, and the invite link card beside the graph (Ghulam, 23 Dec 2026). The Blocked Customers page stays for companies still on the old portal.
+Blocking and unblocking on the Customers list, the All and Blocked buttons that replace the Blocked Customers page, the blocked IDs window, and the invite link card beside the graph (Ghulam, 23 Dec 2026). The Blocked Customers page stays for companies still on the old portal.
 
 ## Behaviour
 - **07.1** Blocking a customer marks them blocked, with the reason and the time.
@@ -13,10 +13,10 @@ Blocking and unblocking on the Customers list, the "Blocked" filter that replace
 - **07.5** Staff of another company cannot block or unblock this company's customer.
 - **07.6** Every row of the Customers list ends with a Block button, or Unblock when the customer is blocked. Pressing it does not open the customer.
 - **07.7** Block asks for a reason and does nothing until one is typed. Unblock asks to confirm first.
-- **07.8** The filters offer All and Blocked (Guest and Authenticated went with spec 08). All leaves blocked customers out; Blocked shows only them, each with the reason under the name.
+- **07.8** Two buttons above the table offer All and Blocked, and Blocked says how many there are. All leaves blocked customers out; Blocked shows only them, each with the reason under the name.
 - **07.9** Blocked is offered only to staff who may see Blocked Customers. The buttons show only to staff who may edit it.
-- **07.10** There is no Blocked Customers page or icon. Its old address opens the Customers list with the Blocked filter on.
-- **07.11** While the Blocked filter is on, a Blocked IDs button opens the list of refused numbers, where one can be removed or added by hand.
+- **07.10** There is no Blocked Customers page or icon. Its old address opens the Customers list with Blocked picked.
+- **07.11** While Blocked is picked, a Blocked IDs button opens the list of refused numbers, where one can be removed or added by hand.
 - **07.12** Adding a licence or ID card number blocks every customer of the company who has it, and removing it unblocks the ones it blocked.
 - **07.13** The card beside the graph is Invite link, and pressing it opens the invite link window.
 - **07.14** On a phone, the button sits in the top corner of each customer's card and covers no text.

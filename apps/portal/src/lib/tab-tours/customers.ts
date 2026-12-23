@@ -610,7 +610,7 @@ const standing: TabTourTopic = {
       id: 'customers.standing.blocked',
       label: 'Block',
       title: 'Block someone from the list',
-      body: 'Press Block, say why, and they drop out of this list. To see them again or unblock them, open the filters and pick Blocked.',
+      body: 'Press Block, say why, and they drop out of this list. To see them again or unblock them, press Blocked above the list.',
       route: '/customers',
       anchors: ['[data-tour="customer-row-block"]', ROW],
       side: 'bottom',

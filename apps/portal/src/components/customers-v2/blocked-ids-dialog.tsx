@@ -6,8 +6,8 @@
  *
  * This is what is left of the Blocked Customers page on v2 (Ghulam, 23 Dec
  * 2026: that page goes). Blocked PEOPLE are the Customers list under the
- * "Blocked" filter; blocked IDs have no row in that list, so they open from a
- * button above it. The window lists them, removes one, and adds one by hand.
+ * Blocked button; blocked IDs have no row in that list, so they open from a
+ * button beside it. The window lists them, removes one, and adds one by hand.
  *
  * Every write goes through the shared hook, so the audit log and the refreshes
  * are the ones the v1 page has.
@@ -18,6 +18,7 @@ import { CreditCard, Fingerprint, Loader2, Mail, Plus, Search, ShieldOff } from 
 
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useBlockedIdentities, useCustomerBlockingActions } from "@/hooks/use-customer-blocking";
+import { FilterChip } from "@/components/shared/filter-primitives";
 import { Button } from "@/components/ui-v2/button";
 import { Input } from "@/components/ui-v2/input";
 import { Label } from "@/components/ui-v2/label";
@@ -49,20 +50,35 @@ type AddKind = (typeof ADD_KINDS)[number];
 
 const EMPTY = { type: "license" as AddKind, number: "", name: "", reason: "" };
 
-/** The line above the Customers list while it shows blocked people. */
-export function BlockedIdsBar() {
+/** All or Blocked, right above the Customers list, with how many are blocked. */
+export function BlockedSwitch({ blocked, count, onChange }: { blocked: boolean; count: number; onChange: (blocked: boolean) => void }) {
+  return (
+    <div className="flex min-h-8 items-center justify-between gap-3 px-1">
+      <div role="group" aria-label="Which customers" className="flex items-center gap-2">
+        <FilterChip active={!blocked} onClick={() => onChange(false)}>
+          All
+        </FilterChip>
+        <FilterChip active={blocked} onClick={() => onChange(true)}>
+          Blocked{count > 0 && <span className="tabular-nums"> ({count})</span>}
+        </FilterChip>
+      </div>
+      {blocked && <BlockedIdsButton />}
+    </div>
+  );
+}
+
+function BlockedIdsButton() {
   const [open, setOpen] = useState(false);
   const { data } = useBlockedIdentities();
   return (
-    <div className="flex items-center justify-between gap-3 px-1">
-      <p className="text-sm text-muted-foreground">People you won&rsquo;t rent to</p>
+    <>
       <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
         <Fingerprint />
         Blocked IDs
         {!!data && <span className="tabular-nums text-muted-foreground">{data.length}</span>}
       </Button>
       <BlockedIdsDialog open={open} onOpenChange={setOpen} />
-    </div>
+    </>
   );
 }
 
