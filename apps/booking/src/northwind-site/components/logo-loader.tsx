@@ -26,12 +26,12 @@ export function LogoLoader() {
  * outline of the portal: showing its menu to someone about to be sent to sign in
  * would tell a stranger an account exists (portal-boot.tsx).
  */
-export function LogoLoaderScreen({ label = 'Loading your account…' }: { label?: string }) {
+export function LogoLoaderScreen({ label = 'Loading your account…', fontClass = '' }: { label?: string; fontClass?: string }) {
   return (
-    <div className="grid min-h-dvh place-items-center bg-brand-cream px-6">
+    <div className={`logo-loader-screen grid min-h-dvh place-items-center px-6 ${fontClass}`}>
       <div className="flex w-full max-w-sm flex-col items-center gap-4">
         <LogoLoader />
-        <p className="text-sm text-brand-text-subtle" role="status" aria-live="polite">
+        <p role="status" aria-live="polite">
           {label}
         </p>
       </div>
