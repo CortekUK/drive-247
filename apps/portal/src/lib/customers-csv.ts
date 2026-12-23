@@ -56,6 +56,11 @@ export interface RejectedCustomer {
 export interface CustomerCsvResult {
   rows: ParsedCustomer[];
   rejected: RejectedCustomer[];
+  /**
+   * Why the file as a whole cannot be read (no name column, too many rows…).
+   * No row was looked at, so `rows` and `rejected` are both empty.
+   */
+  fileProblem: string | null;
   /** Header columns we did not recognise, echoed back so the operator can see what was dropped. */
   ignoredColumns: string[];
   /** True when the file had a header but no data rows at all. */
@@ -283,8 +288,17 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
 
   // Excel prefixes a UTF-8 BOM, which otherwise corrupts the first header name.
   const clean0 = text.replace(/^﻿/, "");
+  const unreadable = (fileProblem: string, empty = false, totalDataRows = 0): CustomerCsvResult => ({
+    rows,
+    rejected,
+    fileProblem,
+    ignoredColumns,
+    empty,
+    totalDataRows,
+  });
+  const NO_CUSTOMERS = "There are no customers in this file.";
   if (clean0.trim() === "") {
-    return { rows, rejected, ignoredColumns, empty: true, totalDataRows: 0 };
+    return unreadable(NO_CUSTOMERS, true);
   }
 
   const firstLine = clean0.split(/\r\n|\n|\r/, 1)[0] ?? "";
@@ -295,23 +309,14 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
     // Everything after the stray quote was read as one cell. Refusing the file
     // is the only honest option: silently importing the fragment looks like
     // success while most of the file is gone.
-    return {
-      rows,
-      rejected: [{
-        line: 1,
-        label: "",
-        reason:
-          'A quotation mark is never closed, so the rest of the file was read as one cell. ' +
-          'Look for a stray " (often an inch mark, like 6" bay) and re-save the file.',
-      }],
-      ignoredColumns,
-      empty: false,
-      totalDataRows: 0,
-    };
+    return unreadable(
+      'A quotation mark is never closed, so the rest of the file was read as one cell. ' +
+        'Look for a stray " (often an inch mark, like 6" bay) and re-save the file.',
+    );
   }
 
   if (records.length === 0) {
-    return { rows, rejected, ignoredColumns, empty: true, totalDataRows: 0 };
+    return unreadable(NO_CUSTOMERS, true);
   }
 
   const header = records[0];
@@ -334,39 +339,24 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
   const hasName = columnFor.name !== undefined;
   const hasParts = columnFor.firstName !== undefined || columnFor.lastName !== undefined;
   if (!hasName && !hasParts) {
-    return {
-      rows,
-      rejected: [
-        {
-          line: header.line,
-          label: "",
-          reason: "No name column found — expected a 'Name' column, or 'First Name' and 'Last Name'",
-        },
-      ],
-      ignoredColumns,
-      empty: false,
-      totalDataRows: 0,
-    };
+    return unreadable(
+      'There is no "Name" column. In your file, rename the column with the customers\' names to "Name" ' +
+        '(or use "First Name" and "Last Name"), save it, and choose it again.',
+      false,
+      records.length - 1,
+    );
   }
 
   const dataRecords = records.slice(1);
   if (dataRecords.length === 0) {
-    return { rows, rejected, ignoredColumns, empty: true, totalDataRows: 0 };
+    return unreadable(NO_CUSTOMERS, true);
   }
   if (dataRecords.length > MAX_ROWS) {
-    return {
-      rows,
-      rejected: [
-        {
-          line: header.line,
-          label: "",
-          reason: `File has ${dataRecords.length} rows — the limit is ${MAX_ROWS}. Split it and import in parts.`,
-        },
-      ],
-      ignoredColumns,
-      empty: false,
-      totalDataRows: dataRecords.length,
-    };
+    return unreadable(
+      `This file has ${dataRecords.length.toLocaleString()} rows and the limit is ${MAX_ROWS.toLocaleString()}. Split it and import it in parts.`,
+      false,
+      dataRecords.length,
+    );
   }
 
   const at = (cells: string[], key: FieldKey): string | null => {
@@ -486,7 +476,7 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
     });
   }
 
-  return { rows, rejected, ignoredColumns, empty: false, totalDataRows: dataRecords.length };
+  return { rows, rejected, fileProblem: null, ignoredColumns, empty: false, totalDataRows: dataRecords.length };
 }
 
 /** Non-fatal observations shown to the operator before they commit the import. */
