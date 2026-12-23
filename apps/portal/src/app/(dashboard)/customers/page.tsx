@@ -55,6 +55,7 @@ import {
   useProgressiveRows,
 } from "@/components/shared/list-table-v2";
 import { TabTourButton } from "@/components/onboarding/tab-tour-button";
+import { RUN_TAB_TOUR_EVENT, type RunTabTourDetail } from "@/lib/tab-tours";
 import { HEADER_ACTIONS_V2, HEADER_PRIMARY_V2, HeaderIconButton } from "@/components/shared/header-icon-button-v2";
 import { csvDate, csvFilename, downloadCsv } from "@/lib/csv-export";
 import { owedFromLedgerCents } from "@/lib/customer-rules";
@@ -203,6 +204,20 @@ const CustomersList = () => {
   useEffect(() => {
     if (v2Chrome && userTypeFilter !== 'all' && userTypeFilter !== BLOCKED_USER_TYPE) setUserTypeFilter('all');
   }, [v2Chrome, userTypeFilter]);
+
+  // The Customers tour is about the whole list, so starting it from Blocked, or
+  // from a search, goes back to All first.
+  useEffect(() => {
+    if (!v2Chrome) return;
+    const onRun = (e: Event) => {
+      if ((e as CustomEvent<RunTabTourDetail>).detail?.tourId !== 'customers') return;
+      setUserTypeFilter('all');
+      setStatusFilter('all');
+      setSearchTerm('');
+    };
+    window.addEventListener(RUN_TAB_TOUR_EVENT, onRun);
+    return () => window.removeEventListener(RUN_TAB_TOUR_EVENT, onRun);
+  }, [v2Chrome]);
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -659,6 +674,10 @@ const CustomersList = () => {
   const devForceEmpty = useForcedEmptyState("customers");
   const leanTenant = useIsLean();
   const teachEmptyCustomers = leanTenant && (!customers?.length || devForceEmpty);
+  const tourCustomerId =
+    v2Chrome && !teachEmptyCustomers && (showingBlocked || filteredAndSortedCustomers.length === 0)
+      ? loadedCustomers?.find((c) => c.is_blocked !== true)?.id
+      : undefined;
 
   /**
    * v2 only: hand the top bar this page's search and filter button. `null` on
@@ -977,6 +996,11 @@ const CustomersList = () => {
         )}
       </div>
       )}
+
+      {/* The tour opens the first customer on the page. On Blocked, or a search
+          that finds nobody, there may be none, and it locked every topic about a
+          customer: name the one it goes back to. */}
+      {tourCustomerId && <span hidden data-record-kind="customers" data-record-id={tourCustomerId} />}
 
       {canSeeBlocked && !teachEmptyCustomers && (
         <BlockedSwitch
