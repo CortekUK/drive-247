@@ -46,6 +46,11 @@ spec 04.
 - 03.18 ~~The password part uses the signup rule (8+ characters, a letter and a number), not the
   portal's own 12-character rule for changing a password from the profile.~~ Replaced by 03.10 on
   22 Dec 2026: one rule everywhere in the portal.
+- 03.19 When the code part first opens, "Send a new code" counts down from 60 seconds before it can be
+  pressed, as long as the code already sent is under 30 minutes old. With an expired code, or none
+  sent, it can be pressed at once. (Ghulam, 23 Dec 2026; `codeWaitOnOpen`.)
+- 03.20 "Send a new code" sits under the left end of the Verify button and "Wrong email?" under the
+  right end.
 
 ## Worked examples
 
@@ -90,6 +95,8 @@ so it cannot be used to take over a confirmed account.
 |---|---|
 | 03.1, 03.2, 03.4 – 03.11 | `evals/03-verify-and-password-window.mjs` (staging, once deployed) and, before that, `supabase/functions/_tests/signup-verify-window_test.ts` (the real functions in Deno, no network) |
 | 03.13 | `evals/03-verify-and-password-window.mjs` (reads the source) |
+| 03.19 | `evals/03-verify-and-password-window.test.ts` |
+| 03.20 | QA report (how it looks) |
 | 03.3, 03.12, 03.14 | QA report (keyboard, autofill and password managers are on the phone) |
 
 ## Not in this spec

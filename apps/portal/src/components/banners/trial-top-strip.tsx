@@ -63,7 +63,13 @@ export function TrialTopStrip() {
     <>
       <div aria-hidden="true" style={{ height }} />
       {/* The strip's own tint is see-through, so it needs a ground of its own. */}
-      <div ref={ref} data-trial-top-strip="" className="fixed inset-x-0 top-0 z-[45] bg-background">
+      {/* On a phone it touches the header, so it is the stronger purple of the two:
+          it is there to be noticed (Ghulam, 23 Dec). */}
+      <div
+        ref={ref}
+        data-trial-top-strip=""
+        className="fixed inset-x-0 top-0 z-[45] bg-background max-sm:[&_[data-severity=info]]:bg-primary/[0.34]"
+      >
         <BannerStack banners={banners} scope="app" />
       </div>
     </>
