@@ -459,7 +459,7 @@ const verification: TabTourTopic = {
       body: 'Verify starts one: pick what to check, then email or text the link, show a code to scan, or copy it. While you wait on them the button says Remind, and it goes once they pass.',
       ...at('verification'),
       anchors: [`${CHECK_BOX} [data-tour="verification-action"]`, panel('verification')],
-      side: 'left',
+      side: 'bottom',
       requires: { record: 'customerId', tab: 'customers', edit: true },
     },
     {
