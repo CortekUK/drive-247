@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 9 of 84 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 9 of 87 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 9 of 84 |
+| 1. Full check | `ray2` only, never localhost | 9 of 87 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -734,13 +734,13 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **How to be sure:** Add card opens the Add a card window.
 - [ ] Checked
 
-#### 80. The Connect Stripe box is one line on phones (Ghulam's video, 22 Dec)
+#### 80. The Connect Stripe box on phones (Ghulam's videos, 22 and 23 Dec)
 
 - **Where:** ray2, on a real iPhone
-- **Why by hand:** Ghulam's video, 22 Dec (4:12), a screen
+- **Why by hand:** Ghulam's videos, 22 Dec (4:12) and 23 Dec (2:51), a screen. Changed on 23 Dec: one line was too small
 - **Do:** Open the dashboard of a company that has not connected Stripe, on a phone.
-- **You should see:** One line: "Connect Stripe to get paid directly".
-- **How to be sure:** Tapping it opens Stripe in Integrations.
+- **You should see:** The full sentence, with "Connect Stripe" under it, on a light purple box with no cross.
+- **How to be sure:** Tapping Connect Stripe opens Stripe in Integrations.
 - [ ] Checked
 
 #### 81. One logo loader from signup to the dashboard (Ghulam's video, 22 Dec)
@@ -778,6 +778,33 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** On an account whose email is not confirmed yet, press Add card and leave the window open for 15 seconds. Then close it.
 - **You should see:** No code window while the card window is open. It opens a few seconds after you close the card window.
 - **How to be sure:** You can type in the card form the whole time.
+- [ ] Checked
+
+#### 85. Bryan's call offer has no cross (Ghulam's video, 23 Dec)
+
+- **Where:** ray2, on a phone
+- **Why by hand:** spec 02.5, a screen
+- **Do:** Sign up and wait for Bryan's offer on the purple build screen.
+- **You should see:** "Book a call" and "Not now", and no cross on the card.
+- **How to be sure:** After pressing "Not now", his reply shows with a cross to put it away.
+- [ ] Checked
+
+#### 86. The trial strip stands out on phones (Ghulam's video, 23 Dec)
+
+- **Where:** ray2, on a real iPhone
+- **Why by hand:** Ghulam's video, 23 Dec (2:38), a screen
+- **Do:** Open the dashboard of a company on its trial on a phone.
+- **You should see:** The strip at the top is a stronger purple than the header under it.
+- **How to be sure:** The words and the link in it are easy to read.
+- [ ] Checked
+
+#### 87. The email code window: countdown and two ends (Ghulam's video, 23 Dec)
+
+- **Where:** ray2, on a phone
+- **Why by hand:** spec 03.20, a screen
+- **Do:** Sign up, finish the tour and look at "Check your email".
+- **You should see:** "Send a new code in 60s" counting down on the left and "Wrong email?" on the right.
+- **How to be sure:** At 0 it changes to "Send a new code" and can be pressed.
 - [ ] Checked
 
 ### H. Phones and emails as received

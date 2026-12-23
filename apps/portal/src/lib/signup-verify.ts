@@ -29,6 +29,21 @@ export function needsSignupVerify(user: MaybeUser): boolean {
   return isEmailPending(user) || isPasswordPending(user);
 }
 
+/** Seconds between two codes; the server holds to the same (03.7). */
+export const CODE_WAIT_SECONDS = 60;
+/** How long a code works (03.6). */
+const CODE_LIFE_MS = 30 * 60 * 1000;
+
+/**
+ * Seconds "Send a new code" waits when the code window opens (03.19). A code
+ * that still works is probably in the inbox, so the wait runs first; one that
+ * has expired, or was never sent, can be replaced at once.
+ */
+export function codeWaitOnOpen(sentAt: string | null | undefined, now: Date = new Date()): number {
+  const age = now.getTime() - new Date(sentAt ?? "").getTime();
+  return Number.isNaN(age) || age >= CODE_LIFE_MS ? 0 : CODE_WAIT_SECONDS;
+}
+
 /** True from exactly 72 hours after `createdAt` (04.4). */
 export function isSignupVerifyOverdue(createdAt: Date | string, now: Date = new Date()): boolean {
   const start = typeof createdAt === "string" ? new Date(createdAt) : createdAt;

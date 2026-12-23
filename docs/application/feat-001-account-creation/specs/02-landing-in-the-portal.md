@@ -18,7 +18,7 @@ password.
 - 02.4 The link only signs in to the portal of the company just created; on another company's
   portal it is refused (the existing wrong-portal sign-out).
 - 02.5 The build animation and Bryan's call offer still show before the portal; "Not now" goes
-  straight on to the portal.
+  straight on to the portal. While the offer shows its two buttons it has no cross (Ghulam, 23 Dec 2026).
 - 02.6 If making the link fails, the person is sent to `{portalUrl}/login?email=…` and can use the
   sign-in code (spec 05).
 - 02.7 The new company's portal is on the site the signup came from, picked from the fixed list in

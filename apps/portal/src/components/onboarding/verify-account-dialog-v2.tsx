@@ -22,7 +22,7 @@
  * only draws the answers. The rules for when it shows are lib/signup-verify.ts.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, Loader2, Mail } from "lucide-react";
 
@@ -48,6 +48,7 @@ import {
   isSignupVerifyOverdue,
   needsSignupVerify,
   timeLeftText,
+  codeWaitOnOpen,
 } from "@/lib/signup-verify";
 
 /**
@@ -148,13 +149,13 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
   // reset on the landing site confirms the email after this browser signed in),
   // which flashed the window open and shut. Ask the server first, and only open
   // the window on what it says; refresh the session when the two differ.
-  const [fresh, setFresh] = useState<{ id: string; pending: boolean; emailPending: boolean } | null>(null);
+  const [fresh, setFresh] = useState<{ id: string; pending: boolean; emailPending: boolean; codeSentAt?: string } | null>(null);
   useEffect(() => {
     if (!user) return;
     let alive = true;
     void supabase.auth.getUser().then(({ data }) => {
       if (!alive || !data.user || data.user.id !== user.id) return;
-      const next = { id: data.user.id, pending: needsSignupVerify(data.user), emailPending: isEmailPending(data.user) };
+      const next = { id: data.user.id, pending: needsSignupVerify(data.user), emailPending: isEmailPending(data.user), codeSentAt: data.user.app_metadata?.d247_signup?.otp?.sentAt };
       setFresh(next);
       if (next.pending !== needsSignupVerify(user) || next.emailPending !== isEmailPending(user)) {
         void supabase.auth.refreshSession().catch(() => undefined);
@@ -201,6 +202,15 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
   // `tourSettled` waits for the paywall, the first-run questions and the tour.
   const ahead = suppressed || firstRunShowing || firstRunLoading || cardOpen;
   const open = pending && !ahead && tourSettled && (!dismissed || mustFinish);
+
+  // The first time the code shows, the wait runs before a new one can be asked
+  // for, so nobody keeps pressing it while the email is on its way (Ghulam, 23 Dec).
+  const waitedOnce = useRef(false);
+  useEffect(() => {
+    if (!open || stage !== "code" || waitedOnce.current) return;
+    waitedOnce.current = true;
+    setCooldown((v) => v || codeWaitOnOpen(fresh?.codeSentAt));
+  }, [open, stage, fresh]);
 
   /** The token's copy of app_metadata is stale after a change: fetch a fresh one. */
   const refresh = useCallback(async () => {
@@ -402,12 +412,13 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
                 {busy && <Loader2 className="animate-spin" aria-hidden />}
                 {busy ? "Checking…" : "Verify"}
               </Button>
-              <div className="-my-2 flex flex-wrap items-center justify-center gap-x-6 text-[13px]">
+              {/* Under the button's two ends: ask again on the left, fix the address on the right. */}
+              <div className="-my-2 flex flex-wrap items-center justify-between gap-x-4 text-[13px]">
                 <button
                   type="button"
                   onClick={() => void resend()}
                   disabled={busy || cooldown > 0}
-                  className="min-h-11 font-medium text-foreground underline-offset-2 hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline"
+                  className="min-h-11 font-medium tabular-nums text-foreground underline-offset-2 hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline"
                 >
                   {cooldown > 0 ? `Send a new code in ${cooldown}s` : "Send a new code"}
                 </button>

@@ -84,8 +84,9 @@ export function BryanAvatar({ size = "size-11" }: { size?: string }) {
 /**
  * Bryan's card: slides in from the right edge (up from the bottom on a phone)
  * while the build runs. "Yes" means the calendar opens once the portal is
- * ready; "Not now" skips it; closing it leaves the calendar on (it can be
- * skipped there).
+ * ready; "Not now" skips it. While the question shows there is no cross:
+ * "Not now" is the way out (Ghulam, 23 Dec). Once answered, the cross puts the
+ * reply away.
  */
 export function BryanNudge({
   fullName,
@@ -104,14 +105,16 @@ export function BryanNudge({
       aria-label="A message from Bryan"
       className="signup-slide-in fixed inset-x-3 bottom-3 z-30 rounded-[24px] bg-white p-3.5 sm:rounded-[28px] sm:p-5 shadow-[0_24px_60px_-24px_rgba(30,27,75,0.35)] ring-1 ring-foreground/10 sm:inset-x-auto sm:right-8 sm:bottom-8 sm:w-[23rem] dark:bg-[#17171f] dark:ring-white/10"
     >
-      <button
-        type="button"
-        aria-label="Close"
-        onClick={onClose}
-        className="absolute top-3 right-3 flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground"
-      >
-        <X className="size-4" />
-      </button>
+      {answer === null ? null : (
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={onClose}
+          className="absolute top-3 right-3 flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground"
+        >
+          <X className="size-4" />
+        </button>
+      )}
 
       {/* On a phone Bryan's face sits beside the message (Ghulam, 22 Dec); the name
           row is dropped so the popup stays short and the build screen's
@@ -137,7 +140,7 @@ export function BryanNudge({
         </p>
       ) : (
         <>
-          <p className="mt-4 text-[14px] leading-relaxed text-foreground max-sm:mt-0 max-sm:min-h-10 max-sm:pl-[3.25rem] max-sm:pr-8 max-sm:text-[13px] max-sm:leading-snug">
+          <p className="mt-4 text-[14px] leading-relaxed text-foreground max-sm:mt-0 max-sm:min-h-10 max-sm:pl-[3.25rem] max-sm:text-[13px] max-sm:leading-snug">
             Hi{first ? ` ${first}` : ""}, I&apos;m Bryan. Want a free {CALL_MINUTES}-minute setup call? You can also book it later from your portal.
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 max-sm:mt-3 max-sm:pl-[3.25rem]">
