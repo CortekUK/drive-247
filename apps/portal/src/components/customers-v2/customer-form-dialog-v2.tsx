@@ -10,7 +10,7 @@
  *   picture  →  what Trax is asking, in one line  →  two to five fields
  *
  *   1. Who's renting?        full name, date of birth
- *   2. How do I reach them?  email, phone (one of them is required)
+ *   2. How do I reach them?  email (required for a new customer), phone
  *   3. Their licence         driver's license, ID number
  *
  * No Person / Company choice (Ghulam, Oct 6: "I don't want to give the user
@@ -18,8 +18,10 @@
  * existing Company customer keeps its type and company fields untouched,
  * because the form still carries them through to the same payload.
  *   4. A couple more things  status, gig driver
- *   5. Emergency contact     their name and relationship — optional
- *   6. Reaching them         their phone, email and address — optional
+ *   5. Emergency contact     their name, relationship and address — optional
+ *
+ * Their phone and email used to be asked too, on a screen of their own. Hamza,
+ * Dec 23 2026: gone. A customer who already has them keeps them on an edit.
  *
  * ONE LAYOUT RULE for every screen: the same picture size, a line reserved for
  * two lines of text, and EXACTLY TWO ROWS of fields in a two-column grid — a
@@ -50,10 +52,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuditLog } from "@/hooks/use-audit-log";
+import { useCustomerLogin } from "@/hooks/use-customer-login";
 import { useAuditLogOnOpen } from "@/hooks/use-audit-log-on-open";
 import { cn } from "@/lib/utils";
 import { type CustomerFormModalFormValues } from "@/client-schemas/customers/customer-form-modal";
-import { customerFormSchemaV2 } from "@/client-schemas/customers/customer-form-v2";
+import { customerFormSchemaV2, newCustomerSchemaV2 } from "@/client-schemas/customers/customer-form-v2";
 import { Button } from "@/components/ui-v2/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, PHONE_SCREEN_DIALOG } from "@/components/ui-v2/dialog";
 import { Cell, CONTROL, FORM_DIALOG_WASH, Segmented, StepFooter, ToggleTile, TWINKLE_CSS } from "@/components/shared/form-grid-v2";
@@ -61,7 +64,6 @@ import {
   AddCustomerAddedArt,
   AddCustomerContactArt,
   AddCustomerEmergencyArt,
-  AddCustomerEmergencyReachArt,
   AddCustomerExtrasArt,
   AddCustomerWhoArt,
 } from "@/components/illustrations-v2/scenes/add-customer";
@@ -119,7 +121,7 @@ const STEPS: Step[] = [
     narrow: true,
     art: AddCustomerContactArt,
     title: "How do I reach them?",
-    line: "Email or phone, so I can send their bookings and their ID check. Both are optional.",
+    line: "I'll email them how to sign in to your booking site. A phone number is optional.",
     fields: ["email", "phone"],
   },
   {
@@ -132,18 +134,10 @@ const STEPS: Step[] = [
   },
   {
     name: "Emergency contact",
-    narrow: true,
     art: AddCustomerEmergencyArt,
     title: "Who do I call if something happens?",
     line: "All optional, but it's the first person I'll want if there's trouble on the road.",
-    fields: ["nok_full_name", "nok_relationship"],
-  },
-  {
-    name: "Reaching them",
-    art: AddCustomerEmergencyReachArt,
-    title: "And how do I reach them?",
-    line: "A phone number is the one that matters most. Also optional.",
-    fields: ["nok_phone", "nok_email", "nok_address"],
+    fields: ["nok_full_name", "nok_relationship", "nok_address"],
   },
 ];
 
@@ -200,6 +194,7 @@ export function CustomerFormDialogV2({
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { logAction } = useAuditLog();
+  const { sendSignInDetails } = useCustomerLogin();
 
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -238,7 +233,7 @@ export function CustomerFormDialogV2({
     enabled: !!customer?.id && open,
   });
 
-  const form = useForm<Values>({ resolver: zodResolver(customerFormSchemaV2), defaultValues: EMPTY });
+  const form = useForm<Values>({ resolver: zodResolver(isEditing ? customerFormSchemaV2 : newCustomerSchemaV2), defaultValues: EMPTY });
 
   /* The business's minimum driver age (blank means 21, as on the booking site). */
   const { data: minAge = 21 } = useQuery({
@@ -466,7 +461,9 @@ export function CustomerFormDialogV2({
         if (data.is_gig_driver) setGigCustomerId(row.id);
         // feat-003 (D1): adding a customer has nothing to do with verifying. They are saved as
         // Not verified, and the Verify button on their row starts a check when staff are ready.
-        toast({ title: `${data.name} is in.`, description: "Not verified yet. Press Verify on their row when you're ready." });
+        // Their sign-in email goes out behind this, and says so in its own message (feat-024 spec 08).
+        toast({ title: `${data.name} is in.`, description: "Emailing them how to sign in. To check their ID, press Verify on their row." });
+        void sendSignInDetails(row.id, data.name);
         form.reset(EMPTY);
         onOpenChange(false);
       } catch {
@@ -677,7 +674,7 @@ export function CustomerFormDialogV2({
 
                   {step === 1 && (
                     <>
-                      <Cell label="Email" className="col-span-2" error={err("email")}>
+                      <Cell label="Email" required={!isEditing} className="col-span-2" error={err("email")}>
                         {text("email", "name@example.com", { type: "email", inputMode: "email" })}
                       </Cell>
                       <Cell label="Phone" className="col-span-2" error={err("phone")}>
@@ -706,22 +703,11 @@ export function CustomerFormDialogV2({
 
                   {step === 3 && (
                     <>
-                      <Cell label="Full name" className="col-span-2" error={err("nok_full_name")}>
+                      <Cell label="Full name" className="max-sm:col-span-2" error={err("nok_full_name")}>
                         {text("nok_full_name", "Who to call", { filter: (s) => s.replace(/\d/g, "") })}
                       </Cell>
-                      <Cell label="Relationship" className="col-span-2" error={err("nok_relationship")}>
+                      <Cell label="Relationship" className="max-sm:col-span-2" error={err("nok_relationship")}>
                         {text("nok_relationship", "e.g. Spouse, Parent", { filter: (s) => s.replace(/[^a-zA-Z\s]/g, "") })}
-                      </Cell>
-                    </>
-                  )}
-
-                  {step === 4 && (
-                    <>
-                      <Cell label="Phone" className="max-sm:col-span-2" error={err("nok_phone")}>
-                        {text("nok_phone", "+1 555 123 4567", { type: "tel", inputMode: "tel", filter: phoneFilter })}
-                      </Cell>
-                      <Cell label="Email" className="max-sm:col-span-2" error={err("nok_email")}>
-                        {text("nok_email", "name@example.com", { type: "email", inputMode: "email" })}
                       </Cell>
                       <Cell label="Address" className="col-span-2" error={err("nok_address")}>
                         {text("nok_address", "Street, city, state, ZIP")}

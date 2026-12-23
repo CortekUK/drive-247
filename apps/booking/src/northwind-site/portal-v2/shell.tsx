@@ -70,6 +70,8 @@ import { CustomerTraxProvider } from './trax/trax-context';
 import { CustomerTraxPanel } from './trax/trax-panel';
 import { PayProvider } from './pay/pay-provider';
 import { resetDismissedAlerts } from './alert-bar';
+import { EmailCheckGate } from './email-check';
+import { PasswordBanner } from './password-banner';
 import {
   PORTAL_V2_BASE,
   PORTAL_V2_EXTRA_PAGES,
@@ -107,7 +109,11 @@ export function PortalV2Gate({ fontClass, children }: { fontClass: string; child
     return <PortalBoot label="We could not identify this site. Please reload, or contact support if it continues." />;
   }
 
-  return <PortalV2Shell fontClass={fontClass}>{children}</PortalV2Shell>;
+  return (
+    <EmailCheckGate fontClass={fontClass}>
+      <PortalV2Shell fontClass={fontClass}>{children}</PortalV2Shell>
+    </EmailCheckGate>
+  );
 }
 
 /* ─────────────────────────────── shared bits ───────────────────────────── */
@@ -362,6 +368,7 @@ function PortalV2Shell({ fontClass, children }: { fontClass: string; children: R
                     home indicator so the last row clears it. Content sits 16px
                     from the screen edge on a phone, the operator's gutter. */}
                 <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-6 pb-10 pt-2 outline-none max-md:px-4 max-md:pb-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] md:pl-4">
+                  <PasswordBanner />
                   {/* Keyed on the path so every screen arrives with the Trax lift. */}
                   <div key={pathname} className="pv2-enter mx-auto w-full max-w-[1200px]">
                     {children}

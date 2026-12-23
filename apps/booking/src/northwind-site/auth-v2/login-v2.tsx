@@ -23,7 +23,7 @@ import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react-nw';
 
 import { useCustomerAuth } from '@nw/contexts/CustomerAuthContext';
 import { useTenant } from '@nw/contexts/TenantContext';
-import type { AuthFailure } from '@nw/lib/stores/customer-auth-store';
+import { useCustomerAuthStore, type AuthFailure } from '@nw/lib/stores/customer-auth-store';
 import { useNextPath, withNext } from '@/app/(northwind)/northwind-site/(auth)/_components/next-path';
 import { isClean, validateEmail, validateExistingPassword } from '@/app/(northwind)/northwind-site/(auth)/_components/validation';
 
@@ -53,7 +53,11 @@ export function LoginV2() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [failure, setFailure] = useState<AuthFailure | null>(null);
+  const [failed, setFailure] = useState<AuthFailure | null>(null);
+  // Blocked while signed in: they were just signed out and sent here, so say why.
+  const blockedNotice = useCustomerAuthStore((state) => state.blockedNotice);
+  const failure: AuthFailure | null =
+    failed ?? (blockedNotice ? { kind: 'account-blocked', message: blockedNotice } : null);
   const [pending, setPending] = useState(false);
 
   const appName = tenant?.company_name || tenant?.app_name || 'your rental company';

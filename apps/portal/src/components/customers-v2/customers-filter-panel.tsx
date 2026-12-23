@@ -12,14 +12,14 @@ import { FilterChip, FilterSection, FilterShell } from "@/components/shared/filt
  * `?userType=` and still does all the filtering. This file only draws controls.
  *
  * The option values are the exact strings the old dropdowns used, and they are
- * compared against `customers.status` and the derived `user_type` as they are.
+ * compared against `customers.status` as they are.
  * Change a value here and the filter quietly matches nothing.
  */
 
 interface Props {
   status: string;
   userType: string;
-  /** Offer "Blocked" under User type. */
+  /** Offer "Blocked". Without it there is nothing to choose, so the section is not drawn. */
   canSeeBlocked: boolean;
   onStatusChange: (next: string) => void;
   onUserTypeChange: (next: string) => void;
@@ -35,18 +35,18 @@ const STATUS_OPTIONS = [
   { value: "Rejected", label: "Rejected", color: "#dc2626" },
 ];
 
-const USER_TYPE_OPTIONS = [
-  { value: "all", label: "All" },
-  { value: "Authenticated", label: "Authenticated" },
-  { value: "Guest", label: "Guest" },
-];
-
 /**
  * Blocked people are left out of the list, whatever else is picked. This user
  * type is the one way to see them, and it shows only them (Ghulam, 23 Dec 2026).
  * It is offered only to someone who may see who is blocked.
  */
 export const BLOCKED_USER_TYPE = "Blocked";
+
+/** Guest and Authenticated are gone: every customer has a login (feat-024 spec 08). */
+const USER_TYPE_OPTIONS = [
+  { value: "all", label: "All" },
+  { value: BLOCKED_USER_TYPE, label: "Blocked" },
+];
 
 /**
  * How many filters are narrowing the list. The top bar puts this number on its
@@ -76,9 +76,6 @@ export function CustomersFilterPanel({
 }: Props) {
   const statusValue = status || "all";
   const userTypeValue = userType || "all";
-  const userTypes = canSeeBlocked
-    ? [...USER_TYPE_OPTIONS, { value: BLOCKED_USER_TYPE, label: "Blocked" }]
-    : USER_TYPE_OPTIONS;
 
   return (
     <FilterShell
@@ -106,14 +103,14 @@ export function CustomersFilterPanel({
         </div>
       </FilterSection>
 
-      <FilterSection
+      {canSeeBlocked && <FilterSection
         icon={<UserCheck className="size-3.5 text-blue-600 dark:text-blue-400" />}
         tint="bg-blue-500/10"
-        title="User type"
+        title="Customers"
         className="lg:col-span-2"
       >
         <div className="flex flex-wrap gap-2">
-          {userTypes.map((o) => (
+          {USER_TYPE_OPTIONS.map((o) => (
             <FilterChip
               key={o.value}
               active={userTypeValue === o.value}
@@ -123,7 +120,7 @@ export function CustomersFilterPanel({
             </FilterChip>
           ))}
         </div>
-      </FilterSection>
+      </FilterSection>}
     </FilterShell>
   );
 }

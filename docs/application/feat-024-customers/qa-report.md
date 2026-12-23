@@ -1,13 +1,13 @@
 # QA report · feat-024 · Customers
 
-**Checked by:** Hamza · **Status:** 0 of 41 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
+**Checked by:** Hamza · **Status:** 0 of 48 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
 
 Every item below was run between 7 and 12 Dec 2026, by Hamza with Claude driving the browser.
 "Seen" says what happened. **A box is ticked only when Hamza confirms it in his own words.**
 
 | Part | Where | Ticked |
 |---|---|---|
-| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 0 of 39 |
+| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 0 of 46 |
 | 2. Staging look | `northwind.portal.staging.drive-247.com`, `northwind.staging.drive-247.com` | 0 of 2 |
 | 3. Production check | northwind, live | not started (after the relay) |
 
@@ -180,7 +180,7 @@ On ray2, `northwind.portal.ray2.drive-247.com/customers`. Do each on a phone fir
 - [ ] Checked
 
 #### B2. See who is blocked
-- **Do:** open the filters and pick **Blocked** under User type.
+- **Do:** open the filters and pick **Blocked**.
 - **You should see:** only blocked customers, each with the reason under the name and an **Unblock** button.
 - [ ] Checked
 
@@ -238,6 +238,45 @@ On ray2, `northwind.portal.ray2.drive-247.com/customers`. Do each on a phone fir
 #### M2. A walk through the whole feature
 - **Do:** add a customer, verify them, book for them, take a payment, refund part, block and unblock. Then as the renter: sign up, sign, pay, add a second driver.
 - **Seen:** done in pieces above; not yet as one walk.
+- [ ] Checked
+
+### Customer accounts (the plan with Ghulam, 23 Dec)
+
+On ray2: `northwind.portal.ray2.drive-247.com/customers` and `northwind.ray2.drive-247.com`. Use your own address with a number, such as `hamza.shafique12123+c1@gmail.com`. Sign in as the customer in a private window.
+
+#### C1. Add a customer and sign in as them
+- **Do:** press **Add Customer** and fill the four steps. Open the email it sends, press **Sign in** and use the temporary password.
+- **You should see:** Address is on step 4 and there is no step 5. Contact will not continue without an email. The email says northwind added them. Signing in goes straight into the account, with no code.
+- [ ] Checked
+
+#### C2. Change the temporary password
+- **Do:** in that account, press **Change password** in the line at the top and save a new one. Sign out and in again with it.
+- **You should see:** the line is on every page until the password is saved, then it is gone. The new password works and the temporary one does not.
+- [ ] Checked
+
+#### C3. Register from the invite link
+- **Do:** open the invite link in a private window and register. Press **Sign in** on the last screen and use the temporary password from the email. Close the window without typing the code, then sign in again.
+- **You should see:** a "Confirm your email" screen both times. After the right code the account opens, and it is not asked again.
+- [ ] Checked
+
+#### C4. No Guest
+- **Do:** look through the Customers list, its filters and its export.
+- **You should see:** no Guest or Authenticated anywhere. The filters offer All and Blocked.
+- [ ] Checked
+
+#### C5. Block them and try to sign in
+- **Do:** block the customer from C1, read the email, then try to sign in as them. Unblock and try again.
+- **You should see:** the email and the sign-in page both say northwind restricted the account and who to write to. Your reason is in neither. After unblocking they can sign in.
+- [ ] Checked
+
+#### C6. Send sign-in details to someone already in the list
+- **Do:** open a test customer added before today and press **Send sign-in details**.
+- **You should see:** a message with the address it went to, and the same email as C1.
+- [ ] Checked
+
+#### C7. Book on the website without an account
+- **Do:** book and pay as someone new, with the test card. Type the code from the email.
+- **You should see:** you are signed in, with your booking there. A line at the top offers to set a password.
 - [ ] Checked
 
 ## Part 2 · Staging look

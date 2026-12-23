@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useCustomerLogin } from "@/hooks/use-customer-login";
 import { useAuth } from "@/stores/auth-store";
 import { useTenant } from "@/contexts/TenantContext";
 import { toast } from "@/hooks/use-toast";
@@ -227,6 +228,7 @@ export function useMarkEnquiryRead() {
  * lead-style customer record and back-links it on the enquiry.
  */
 export function useResolveEnquiryCustomer() {
+  const { giveLoginQuietly } = useCustomerLogin();
   const queryClient = useQueryClient();
   const { tenant } = useTenant();
 
@@ -270,6 +272,7 @@ export function useResolveEnquiryCustomer() {
           .single();
         if (createError || !created) throw createError ?? new Error("Failed to create customer");
         customerId = created.id;
+        giveLoginQuietly(created.id);
       }
 
       await supabase

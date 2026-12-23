@@ -13,7 +13,7 @@ Blocking and unblocking on the Customers list, the "Blocked" filter that replace
 - **07.5** Staff of another company cannot block or unblock this company's customer.
 - **07.6** Every row of the Customers list ends with a Block button, or Unblock when the customer is blocked. Pressing it does not open the customer.
 - **07.7** Block asks for a reason and does nothing until one is typed. Unblock asks to confirm first.
-- **07.8** User type in the filters offers All, Authenticated, Guest and Blocked. The first three leave blocked customers out; Blocked shows only them, each with the reason under the name.
+- **07.8** The filters offer All and Blocked (Guest and Authenticated went with spec 08). All leaves blocked customers out; Blocked shows only them, each with the reason under the name.
 - **07.9** Blocked is offered only to staff who may see Blocked Customers. The buttons show only to staff who may edit it.
 - **07.10** There is no Blocked Customers page or icon. Its old address opens the Customers list with the Blocked filter on.
 - **07.11** While the Blocked filter is on, a Blocked IDs button opens the list of refused numbers, where one can be removed or added by hand.

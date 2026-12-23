@@ -48,7 +48,6 @@ import {
   ListCell,
   ListFooter,
   ListHead,
-  ListMetaChip,
   ListRow,
   ListStatusText,
   ListTable,
@@ -199,6 +198,10 @@ const CustomersList = () => {
   const canBlock = v2Chrome && canEdit('blocked_customers');
   const showingBlocked = canSeeBlocked && userTypeFilter === BLOCKED_USER_TYPE;
   const [blockTarget, setBlockTarget] = useState<Customer | null>(null);
+  // An old v2 link to ?userType=Guest: that filter is gone, so show everyone.
+  useEffect(() => {
+    if (v2Chrome && userTypeFilter !== 'all' && userTypeFilter !== BLOCKED_USER_TYPE) setUserTypeFilter('all');
+  }, [v2Chrome, userTypeFilter]);
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -413,8 +416,8 @@ const CustomersList = () => {
         if (customer.status !== statusFilter) return false;
       }
 
-      // User type filter (Guest/Authenticated)
-      if (userTypeFilter !== "all" && !showingBlocked) {
+      // User type filter (Guest/Authenticated), v1 only
+      if (userTypeFilter !== "all" && !v2Chrome) {
         if (customer.user_type !== userTypeFilter) return false;
       }
 
@@ -761,7 +764,7 @@ const CustomersList = () => {
             : 'Unverified';
     downloadCsv(
       csvFilename('customers'),
-      ['Name', 'Email', 'Phone', 'Type', 'User type', 'Status', 'Verified', 'Gig driver', 'Balance', 'Balance status', 'Added'],
+      ['Name', 'Email', 'Phone', 'Type', 'Status', 'Verified', 'Gig driver', 'Balance', 'Balance status', 'Added'],
       filteredAndSortedCustomers.map((customer) => {
         const balance = customerBalances[customer.id];
         return [
@@ -769,7 +772,6 @@ const CustomersList = () => {
           customer.email,
           customer.phone,
           customer.type,
-          customer.user_type || 'Guest',
           customer.status,
           verifiedLabel((customer as any).identity_verification_status),
           (customer as any).is_gig_driver ? 'Yes' : 'No',
@@ -986,19 +988,19 @@ const CustomersList = () => {
           <>
             {/* v2: the rentals list's table (components/shared/list-table-v2).
                 No pager, rows arrive as the table scrolls, and the body fills
-                the window below the overview. Five columns, in the team lead's
-                order (Sep 2026): Name, Email, Type, Verification, Gig driver.
+                the window below the overview. Four columns, in the team lead's
+                order (Sep 2026): Name, Email, Verification, Gig driver. There
+                is no Type: everyone has a login, so nobody is a "Guest".
                 Then one button, Block or Unblock (Ghulam, 23 Dec 2026). The row
                 opens the customer, and the rest of the old menu (edit, verify,
                 approve, delete) is on the record. Phone and Balance are on the record too, and still
                 in the CSV export. Headings do not sort: newest added first. */}
             <ListTable rows={customerRows} fillViewport>
               <ListTableHeader>
-                <ListHead className={canBlock ? "w-[23%]" : "w-[26%]"}>Name</ListHead>
-                <ListHead className={canBlock ? "w-[28%]" : "w-[32%]"}>Email</ListHead>
-                <ListHead className={canBlock ? "w-[13%]" : "w-[14%]"}>Type</ListHead>
+                <ListHead className={canBlock ? "w-[27%]" : "w-[30%]"}>Name</ListHead>
+                <ListHead className={canBlock ? "w-[34%]" : "w-[40%]"}>Email</ListHead>
                 <ListHead className="w-[16%]" data-tour="customers-verified-column">Verification</ListHead>
-                <ListHead className={canBlock ? "w-[9%]" : "w-[12%]"}>Gig driver</ListHead>
+                <ListHead className={canBlock ? "w-[12%]" : "w-[14%]"}>Gig driver</ListHead>
                 {canBlock && (
                   <ListHead className="w-[11%]">
                     <span className="sr-only">Block or unblock</span>
@@ -1063,9 +1065,6 @@ const CustomersList = () => {
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
-                      </ListCell>
-                      <ListCell>
-                        <ListMetaChip>{customer.user_type || 'Guest'}</ListMetaChip>
                       </ListCell>
                       <ListCell>
                         {verificationV2 ? (

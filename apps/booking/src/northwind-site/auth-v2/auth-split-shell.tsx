@@ -47,7 +47,14 @@ export function useAuthHref(): (path: string) => string {
   return useContext(AuthFrameContext)?.href ?? ((path) => path);
 }
 
-export function AuthSplitShell({ children }: { children: ReactNode }) {
+export function AuthSplitShell({
+  children,
+  redirectSignedIn = true,
+}: {
+  children: ReactNode;
+  /** Off for a screen shown to somebody signed in (the customer portal's email check). */
+  redirectSignedIn?: boolean;
+}) {
   const frame = useContext(AuthFrameContext);
   if (frame) {
     return (
@@ -57,10 +64,10 @@ export function AuthSplitShell({ children }: { children: ReactNode }) {
       </>
     );
   }
-  return <SplitShell>{children}</SplitShell>;
+  return <SplitShell redirectSignedIn={redirectSignedIn}>{children}</SplitShell>;
 }
 
-function SplitShell({ children }: { children: ReactNode }) {
+function SplitShell({ children, redirectSignedIn }: { children: ReactNode; redirectSignedIn: boolean }) {
   const { tenant, isLoading: tenantLoading } = useTenant();
 
   const appName = tenant?.company_name || tenant?.app_name || 'your rental company';
@@ -89,7 +96,7 @@ function SplitShell({ children }: { children: ReactNode }) {
       className="pv2-tokens relative min-h-svh overflow-hidden bg-white font-[family-name:var(--font-manrope)] lg:grid lg:grid-cols-2"
       style={(brandVars ?? undefined) as React.CSSProperties | undefined}
     >
-      <RedirectWhenSignedIn />
+      {redirectSignedIn ? <RedirectWhenSignedIn /> : null}
 
       {/* Brand wash, spanning the page and dissolved by the mask. */}
       <div

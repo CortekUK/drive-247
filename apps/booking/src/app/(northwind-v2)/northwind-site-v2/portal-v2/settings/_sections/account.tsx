@@ -186,6 +186,11 @@ export function AccountSettings() {
     }
   }, [searchParams]);
 
+  // From the banner about the temporary password: straight to the form.
+  useEffect(() => {
+    if (searchParams?.get('change') === 'password') setOpen('password');
+  }, [searchParams]);
+
   const email = user?.email ?? '';
   const verified = user?.email_confirmed_at != null;
   const emailIdentity = identities?.find((identity) => identity.provider === 'email') ?? null;

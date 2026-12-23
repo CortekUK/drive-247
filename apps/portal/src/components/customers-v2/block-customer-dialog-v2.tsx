@@ -81,7 +81,7 @@ export function BlockCustomerDialogV2({ target, onClose }: { target: BlockTarget
           <DialogHeader>
             <DialogTitle className="pr-8 [overflow-wrap:anywhere]">Block {shown?.name}?</DialogTitle>
             <DialogDescription>
-              They can&rsquo;t book with you until you unblock them. Rentals already out carry on.
+              They can&rsquo;t sign in or book with you until you unblock them, and we&rsquo;ll email them to say so. Rentals already out carry on.
               {hasIds && " Their license or ID number is blocked too, so a new account won’t get around it."}
             </DialogDescription>
           </DialogHeader>
@@ -95,7 +95,7 @@ export function BlockCustomerDialogV2({ target, onClose }: { target: BlockTarget
               rows={3}
               maxLength={500}
             />
-            <p className="text-xs text-muted-foreground">Only your team sees this.</p>
+            <p className="text-xs text-muted-foreground">Only your team sees this. It is not in the email.</p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={onClose} disabled={blockCustomer.isPending}>
