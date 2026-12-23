@@ -1,8 +1,7 @@
 // feat-024 spec 08: the emails about a customer's own account (sign-in details, blocked).
 //
-// The same simple look as Drive247's account creation email (drive247-email.ts): the logo above one
-// white card, a title, a line or two, one button. It is the rental company's email, so it carries
-// their logo and colour, and the owner's name and contact at the bottom.
+// A plain letter (Hamza, 23 Dec 2026): just the text on white and one button in the company's colour.
+// No logo, card or boxes. The company is the sender, and the owner's name and contact close it.
 
 import {
   contrastRatio,
@@ -17,7 +16,6 @@ export type AccountSource = 'staff' | 'invite';
 
 export interface EmailCompany {
   name: string;
-  logoUrl: string | null;
   color: string | null;
   ownerName: string | null;
   contactEmail: string | null;
@@ -32,7 +30,7 @@ export interface CustomerEmail {
 
 interface Content {
   preheader: string;
-  title: string;
+  greeting: string;
   /** Plain text, one paragraph each. */
   intro: string[];
   details?: Array<[label: string, value: string]>;
@@ -46,27 +44,21 @@ function render(company: EmailCompany, c: Content): { html: string; text: string
   const font = `font-family:${EMAIL_FONT_STACK};`;
   const brand = normaliseHexColor(company.color);
   const color = brand && contrastRatio(brand, '#ffffff') >= 3 ? brand : '#4f46e5';
-  const logo = company.logoUrl && /^https?:\/\/[^\s"'<>]+$/i.test(company.logoUrl)
-    ? `<img src="${company.logoUrl}" alt="${esc(company.name)}" height="36" border="0" style="display:block;height:36px;width:auto;max-width:200px;border:0;${font}font-size:20px;font-weight:700;color:#0b0b1a;">`
-    : `<span style="${font}font-size:20px;line-height:28px;font-weight:700;color:#0b0b1a;">${esc(company.name)}</span>`;
-  const intro = c.intro
-    .map((p) => `<p style="margin:0 0 14px;${font}font-size:15px;line-height:1.6;color:#4a4a5c;">${esc(p)}</p>`).join('');
+  const p = (inner: string) => `<p style="margin:0 0 16px;${font}font-size:15px;line-height:1.6;color:#1f1f2b;">${inner}</p>`;
+  const intro = c.intro.map((line) => p(esc(line))).join('');
   const details = c.details
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 22px;background:#f7f7fb;border:1px solid #ececf3;border-radius:12px;"><tr><td style="padding:14px 18px;">${
-      c.details.map(([label, value]) =>
-        `<p style="margin:4px 0 0;${font}font-size:13px;line-height:1.5;color:#7a7a8c;">${esc(label)}</p><p style="margin:0 0 6px;${font}font-size:15px;line-height:1.5;font-weight:600;color:#0b0b1a;word-break:break-word;">${esc(value)}</p>`).join('')
-    }</td></tr></table>`
+    ? p(c.details.map(([label, value]) => `${esc(label)}: <strong>${esc(value)}</strong>`).join('<br>'))
     : '';
   const button = c.button
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${color}" style="background-color:${color};border-radius:10px;"><a href="${esc(c.button.href)}" target="_blank" style="display:inline-block;padding:13px 28px;${font}font-size:15px;font-weight:600;line-height:1;color:${readableTextColor(color)};text-decoration:none;border-radius:10px;">${esc(c.button.label)}</a></td></tr></table>`
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 20px;"><tr><td bgcolor="${color}" style="background-color:${color};border-radius:10px;"><a href="${esc(c.button.href)}" target="_blank" style="display:inline-block;padding:13px 28px;${font}font-size:15px;font-weight:600;line-height:1;color:${readableTextColor(color)};text-decoration:none;border-radius:10px;">${esc(c.button.label)}</a></td></tr></table>`
     : '';
 
   const who = company.ownerName ? `${company.ownerName} at ${company.name}` : company.name;
-  const foot = 'color:#7a7a8c;text-decoration:underline;';
+  const link = 'color:#1f1f2b;text-decoration:underline;';
   const contactHtml = [
-    company.contactEmail ? `<a href="mailto:${esc(company.contactEmail)}" style="${foot}">${esc(company.contactEmail)}</a>` : '',
-    company.contactPhone ? `<a href="tel:${esc(company.contactPhone.replace(/[^+\d]/g, ''))}" style="${foot}">${esc(company.contactPhone)}</a>` : '',
-  ].filter(Boolean).join(' &middot; ');
+    company.contactEmail ? `<a href="mailto:${esc(company.contactEmail)}" style="${link}">${esc(company.contactEmail)}</a>` : '',
+    company.contactPhone ? `<a href="tel:${esc(company.contactPhone.replace(/[^+\d]/g, ''))}" style="${link}">${esc(company.contactPhone)}</a>` : '',
+  ].filter(Boolean).join('<br>');
 
   const html = `<!doctype html>
 <html lang="en">
@@ -75,28 +67,19 @@ function render(company: EmailCompany, c: Content): { html: string; text: string
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta name="supported-color-schemes" content="light">
-<title>${esc(c.title)}</title>
+<title>${esc(company.name)}</title>
 </head>
-<body style="margin:0;padding:0;background:#f4f4f8;">
+<body style="margin:0;padding:0;background:#ffffff;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${esc(c.preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f4f8;">
-<tr><td align="center" style="padding:40px 16px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
-<tr><td align="center" style="padding:0 0 24px;">${logo}</td></tr>
-<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e8e8f0;border-radius:16px;padding:36px 32px;">
-<h1 style="margin:0 0 14px;${font}font-size:22px;line-height:1.3;font-weight:600;color:#0b0b1a;">${esc(c.title)}</h1>
-${intro}${details}${button}
-<p style="margin:22px 0 0;${font}font-size:13px;line-height:1.6;color:#7a7a8c;">${esc(c.note)}</p>
-</td></tr>
-<tr><td align="center" style="padding:20px 0 0;${font}font-size:13px;line-height:1.7;color:#7a7a8c;">Questions? Contact ${esc(who)}${contactHtml ? `<br>${contactHtml}` : ''}</td></tr>
-</table>
-</td></tr>
-</table>
+<div style="max-width:600px;padding:24px 20px;">
+${p(esc(c.greeting))}${intro}${details}${button}${p(esc(c.note))}
+${p(`Questions? Contact ${esc(who)}${contactHtml ? `<br>${contactHtml}` : ''}`)}
+</div>
 </body>
 </html>`;
 
   const text = [
-    c.title,
+    c.greeting,
     ...c.intro,
     ...(c.details ? [c.details.map(([label, value]) => `${label}: ${value}`).join('\n')] : []),
     ...(c.button ? [`${c.button.label}: ${c.button.href}`] : []),
@@ -123,7 +106,7 @@ export function accountEmail(input: {
     subject: `Your ${company.name} account`,
     ...render(company, {
       preheader: 'How to sign in to your account.',
-      title: `Hi ${firstName(input.name)}, your account is ready`,
+      greeting: `Hi ${firstName(input.name)},`,
       intro: [
         `${why} Sign in to see your rentals, documents and messages.`,
         ...(password ? [] : ['You already have a login with this email, so use the password you already have. If you forgot it, or never made one, press "Forgot password?" on the sign-in page.']),
@@ -146,9 +129,9 @@ export function blockedEmail(input: { company: EmailCompany; name: unknown }): C
     subject: `Your ${company.name} account has been restricted`,
     ...render(company, {
       preheader: `${company.name} has restricted your account.`,
-      title: 'Your account has been restricted',
+      greeting: `Hi ${firstName(input.name)},`,
       intro: [
-        `Hi ${firstName(input.name)}, ${company.name} has restricted your account. You can't sign in or make a booking with them for now.`,
+        `${company.name} has restricted your account. You can't sign in or make a booking with them for now.`,
       ],
       note: `If you have a question, or think this is a mistake, please contact ${company.name} using the details below.`,
     }),

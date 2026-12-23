@@ -59,13 +59,12 @@ async function mayResetPassword(db: Db, login: Db): Promise<boolean> {
 async function loadCompany(db: Db, tenantId: string) {
   const { data, error } = await db
     .from('tenants')
-    .select('slug, company_name, logo_url, primary_color, accent_color, admin_name, contact_email, admin_email, contact_phone, phone')
+    .select('slug, company_name, primary_color, accent_color, admin_name, contact_email, admin_email, contact_phone, phone')
     .eq('id', tenantId)
     .single();
   if (error || !data?.slug) throw new Error(`company not found: ${error?.message ?? tenantId}`);
   const company: EmailCompany = {
     name: text(data.company_name) ?? 'Drive 247',
-    logoUrl: text(data.logo_url),
     color: text(data.accent_color) ?? text(data.primary_color),
     ownerName: text(data.admin_name),
     contactEmail: text(data.contact_email) ?? text(data.admin_email),
