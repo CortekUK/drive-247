@@ -404,7 +404,8 @@ const details: TabTourTopic = {
       title: 'Their driver’s license',
       body: 'The license number, issuing state and one more ID. The issue and expiry dates are read off the document by the ID check, not typed in.',
       ...at('licence'),
-      anchors: [sec('driving-licence'), panel('licence-driving')],
+      // "Driver’s license", with "· Verified" or "· Typed, not verified" after it.
+      anchors: ['[data-tour^="csec-driver-s-license"]', panel('license-driving')],
       side: 'bottom',
       notes: [{ text: 'An expired license shows in red on every section, because a vehicle cannot go out against it.' }],
     },
@@ -414,7 +415,7 @@ const details: TabTourTopic = {
       title: 'Gig drivers and their proof',
       body: 'Switch this on for Uber, Lyft or DoorDash drivers and keep their proof here. Proof they send from their own portal shows up too.',
       ...at('licence'),
-      anchors: [sec('gig-driver'), panel('licence-driving')],
+      anchors: [sec('gig-driver'), panel('license-driving')],
       side: 'top',
     },
   ],
