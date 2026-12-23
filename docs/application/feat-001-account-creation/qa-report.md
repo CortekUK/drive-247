@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 12 of 94 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 12 of 97 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 12 of 94 |
+| 1. Full check | `ray2` only, never localhost | 12 of 97 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -873,6 +873,33 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **How to be sure:** "Add card" in the strip still opens the card window.
 - [x] Checked · Hamza · 23 Dec 2026 · on ray2, on an iPhone
 - **They said:** "Looks right"
+
+#### 95. The tour's clear box stays on its own item (found while testing, 23 Dec)
+
+- **Where:** ray2, on a computer
+- **Why by hand:** found while testing, a screen
+- **Do:** Customers → Tour → "Your customers at a glance". Look at the filter button, a customer's row, the column titles and the download button.
+- **You should see:** Only that one thing is clear. Nothing next to it, above it or below it is half clear.
+- **How to be sure:** On a row, the names above and below are fully dimmed.
+- [ ] Checked
+
+#### 96. The last card's buttons fit (found while testing, 23 Dec)
+
+- **Where:** ray2, on a computer and on a phone
+- **Why by hand:** found while testing, a screen
+- **Do:** Go to the last card of a topic, "Take the list with you" for example.
+- **You should see:** "7 of 7" on one line with Back and Done, and the "Next: Adding a customer" button whole on its own row under them.
+- **How to be sure:** Nothing is cut off at the card's right edge.
+- [ ] Checked
+
+#### 97. The page behind the tour takes no clicks (found while testing, 23 Dec)
+
+- **Where:** ray2
+- **Why by hand:** found while testing, a screen
+- **Do:** With a tour card open, press the menu, a customer's row, Add Customer and the clear box itself.
+- **You should see:** Nothing opens and the tour stays where it is. Next, Back, Done and the X still work.
+- **How to be sure:** After closing the tour, the same places work again.
+- [ ] Checked
 
 ### H. Phones and emails as received
 
