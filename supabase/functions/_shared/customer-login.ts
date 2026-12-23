@@ -117,7 +117,7 @@ export function accountEmail(input: {
 <p>Hi ${firstName(input.name)},</p>
 <p>${why} Sign in to see your rentals, documents and messages.</p>
 ${details}
-<p><a href="${escapeEmailHtml(input.signInUrl)}">Sign in</a></p>
+<p><a data-email-button="" href="${escapeEmailHtml(input.signInUrl)}">Sign in</a></p>
 ${after}
 <p>If you weren't expecting this, you can ignore this email.</p>`,
   };

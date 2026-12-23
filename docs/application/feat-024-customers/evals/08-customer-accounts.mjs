@@ -2,7 +2,7 @@
 // Emails go to Resend's own test inbox (delivered+...@resend.dev), never to a person.
 // The staff logins used here are made for the run and removed with everything else.
 import { randomBytes, randomUUID } from "node:crypto";
-import { statement, run, sql, fn, signIn, equal, ok, cleanup } from "../../eval-kit.mjs";
+import { statement as state, run, sql, fn, signIn, equal, ok, cleanup } from "../../eval-kit.mjs";
 import { temporaryPassword } from "../../../../supabase/functions/_shared/temporary-password.ts";
 
 const RUN = randomBytes(4).toString("hex");
@@ -20,6 +20,13 @@ cleanup(async () => {
   await sql(`delete from public.customers where email ${mine} or name = 'Eval Eight ${RUN}'`);
   await sql(`delete from auth.users where email ${mine}`);
 });
+
+/** Each check has its own customers, so they all start at once: one after another takes minutes. */
+function statement(id, text, check) {
+  const running = check();
+  running.catch(() => {}); // reported when the statement is read
+  state(id, text, () => running);
+}
 
 /** A login with a password of its own. */
 async function makeLogin(name, { used = false } = {}) {
