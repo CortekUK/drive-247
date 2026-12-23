@@ -402,7 +402,7 @@ export function ProfileSheetV2({
             </TabsList>
 
             {/* The same height on both tabs, so the window does not jump. */}
-            <TabsContent value="details" className="min-h-[17.5rem]">
+            <TabsContent value="details" className="min-h-[15.75rem]">
               <form
                 className="grid gap-5"
                 onSubmit={(e) => {
@@ -465,7 +465,7 @@ export function ProfileSheetV2({
               </form>
             </TabsContent>
 
-            <TabsContent value="signin" className="min-h-[17.5rem]">
+            <TabsContent value="signin" className="min-h-[15.75rem]">
               {changingEmail ? (
                 <form
                   className="grid gap-4"
