@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 9 of 88 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 10 of 89 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 9 of 88 |
+| 1. Full check | `ray2` only, never localhost | 10 of 89 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -807,13 +807,23 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **How to be sure:** At 0 it changes to "Send a new code" and can be pressed.
 - [ ] Checked
 
-#### 88. The profile in two tabs (Ghulam's video, 23 Dec)
+#### 88. The profile in two tabs, on a computer (Ghulam's video, 23 Dec)
 
-- **Where:** ray2, on a phone and on a computer
+- **Where:** ray2, on a computer
 - **Why by hand:** spec 06.11, a screen
 - **Do:** Open the profile. Look at both tabs, then press Change beside Email and go Back.
 - **You should see:** "Your details" has only the photo and the name. "Sign-in" has Email, Password and Google, one line each. The box for a new email shows only after Change.
 - **How to be sure:** A name you typed is still there after looking at the other tab.
+- [x] Checked · Hamza · 23 Dec 2026 · on https://after-main-two.portal.ray2.drive-247.com
+- **They said:** "Looks right"
+
+#### 89. The profile in two tabs, on a phone (Ghulam's video, 23 Dec)
+
+- **Where:** ray2, on a real iPhone
+- **Why by hand:** spec 06.11, a screen
+- **Do:** Open the menu, tap your name, then Profile. Look at both tabs, then tap Change beside Email.
+- **You should see:** The same two tabs. Nothing is cut off; a long email goes onto a second line.
+- **How to be sure:** With the keyboard open, "Send code" can still be reached.
 - [ ] Checked
 
 ### H. Phones and emails as received
