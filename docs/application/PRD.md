@@ -1223,7 +1223,7 @@ Every booking, payment and agreement hangs off a customer. On 10 December 2026 t
 - **Our team**, who need every company's renters kept apart and private.
 
 ### What happens
-1. **Staff add a renter.** An admin opens Customers, presses Add, and goes through four short steps: contact, licence, address and emergency contact. A name and email are needed. The renter is emailed that the company added them, with a temporary password and a Sign in button. A blank name, a name of only spaces, a bad email, an email already used, or a phone too short to be real is refused with a plain message. The renter appears in the list.
+1. **Staff add a renter.** An admin opens Customers, presses Add, and goes through four short steps: name, email and phone, status, and who to call in an emergency with an address. A name and email are needed. The renter is emailed that the company added them, with a temporary password and a Sign in button. A blank name, a name of only spaces, a bad email, an email already used, or a phone too short to be real is refused with a plain message. The renter appears in the list.
 2. **Staff look a renter up.** They search by name, part of an email or part of a phone, filter by status, and export the list. A name that looks like a spreadsheet formula is made harmless in the export.
 3. **Staff edit a renter.** They change details on the renter's page. What they type is saved as they typed it, however fast. A birth date in the future, or before 1900, is refused. A licence number that belongs to another renter is refused.
 4. **Staff file a document.** They add a licence, insurance or other document and pick its type. Every type in the list saves. A file that is not really the type it claims (a program renamed to .pdf) is refused.
