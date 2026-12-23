@@ -32,7 +32,7 @@ No table changes. Two marks live on the login: `user_metadata.temporary_password
 
 ## Functions
 - `_shared/customer-login.ts`: the one place that makes the login and sends both emails.
-- `_shared/customer-email.ts`: how both emails look: the company's logo above one white card, one button, and the owner's name, email and phone at the bottom.
+- `_shared/customer-email.ts`: how both emails look: plain text on white, one button in the company's colour, and the owner's name, email and phone at the end.
 - `customer-login` (JWT): `{ action: "send", customerId, onlyIfMissing? }` for staff who may edit customers; `{ action: "blocked", customerId }` for staff who may block. Returns `{ sent, to?, reason? }`; 403 for a customer that is not theirs or does not exist.
 - `submit-customer-registration`: does the same at the end of an invite, and returns `signInEmailed`.
 - Booking site `POST /api/booking/account` with `email-checked`: clears the email check, only for a session that proved the inbox.
