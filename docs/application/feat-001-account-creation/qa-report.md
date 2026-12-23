@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 12 of 99 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 12 of 100 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 12 of 99 |
+| 1. Full check | `ray2` only, never localhost | 12 of 100 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -915,6 +915,15 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** in a company whose newest customer has no rentals, run the tours **Their rentals and fines** and **What they owe and have paid**.
 - **You should see:** one card on the "No rentals yet" box and one on the "No charges or payments" box, each saying what will show there. The fines card follows the rentals one.
 - **How to be sure:** the counter on the card matches the number of cards you really get.
+- [ ] Checked
+
+#### 100. The tour never opens the phone's keyboard (found while testing, 24 Dec)
+
+- **Where:** ray2, on a real phone
+- **Why by hand:** only a real phone has the keyboard
+- **Do:** on **Customers** press **Tour**, then **Adding a customer**, and press Next to the end. Do the same with **Vehicles**, **Adding a vehicle**.
+- **You should see:** the keyboard stays closed on every step.
+- **How to be sure:** after the tour, open **Add Customer** yourself and tap a field: the keyboard opens as usual.
 - [ ] Checked
 
 ### H. Phones and emails as received
