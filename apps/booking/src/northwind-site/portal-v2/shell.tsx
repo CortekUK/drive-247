@@ -104,8 +104,8 @@ export function PortalV2Gate({ fontClass, children }: { fontClass: string; child
     router.replace(`/login?next=${encodeURIComponent(target)}`);
   }, [allowed, authLoading, pathname, router]);
 
-  if (authLoading) return <LogoLoaderScreen />;
-  if (!allowed) return <LogoLoaderScreen label="Taking you to sign in…" />;
+  if (authLoading) return <LogoLoaderScreen fontClass={fontClass} />;
+  if (!allowed) return <LogoLoaderScreen fontClass={fontClass} label="Taking you to sign in…" />;
   if (!tenantLoading && !tenant) {
     return <PortalBoot label="We could not identify this site. Please reload, or contact support if it continues." />;
   }

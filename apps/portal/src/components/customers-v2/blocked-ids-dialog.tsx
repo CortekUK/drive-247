@@ -50,10 +50,11 @@ type AddKind = (typeof ADD_KINDS)[number];
 
 const EMPTY = { type: "license" as AddKind, number: "", name: "", reason: "" };
 
-/** All or Blocked, right above the Customers list, with how many are blocked. */
+/** All or Blocked, right above the Customers list, with how many are blocked. It
+ *  sits closer to the list than the page's own gap, so a short window still fits. */
 export function BlockedSwitch({ blocked, count, onChange }: { blocked: boolean; count: number; onChange: (blocked: boolean) => void }) {
   return (
-    <div className="flex min-h-8 items-center justify-between gap-3 px-1">
+    <div className="!mt-3 !-mb-4 flex min-h-8 items-center justify-between gap-3 px-1">
       <div role="group" aria-label="Which customers" className="flex items-center gap-2">
         <FilterChip active={!blocked} onClick={() => onChange(false)}>
           All

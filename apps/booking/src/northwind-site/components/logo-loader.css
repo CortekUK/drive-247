@@ -46,6 +46,20 @@
   transform: scale(1.55);
 }
 
+/* The whole-screen wait, on signup's light purple. */
+.logo-loader-screen {
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  background:
+    radial-gradient(70rem 50rem at 105% -10%, rgb(91 61 245 / 0.16), transparent 55%),
+    radial-gradient(60rem 48rem at -8% 106%, rgb(91 61 245 / 0.12), transparent 52%),
+    #fff;
+}
+
+.logo-loader-screen p {
+  font-size: 15px;
+  color: #6b7280;
+}
+
 /* A company still on v1, on its v2 link, never wears our mark: the ring only. */
 html[data-v2-link] .logo-loader-mark {
   display: none;
