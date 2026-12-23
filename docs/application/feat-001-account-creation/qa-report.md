@@ -901,7 +901,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **How to be sure:** After closing the tour, the same places work again.
 - [ ] Checked
 
-### 98. The License and face check tour points at a different thing each time
+#### 98. The License and face check tour points at a different thing each time
 
 - **Why by hand:** a screen (found while testing: every card sat on the "Verification" heading)
 - **Do:** on your ray site open **Customers**, press **Tour**, then **License and face check**. Press Next to the end.
@@ -909,7 +909,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **How to be sure:** no two cards are in the same place. For a verified customer there is no Verify button, so that card is left out.
 - [ ] Checked
 
-### 99. A customer with nothing yet gets one card, not six on a heading
+#### 99. A customer with nothing yet gets one card, not six on a heading
 
 - **Why by hand:** a screen
 - **Do:** in a company whose newest customer has no rentals, run the tours **Their rentals and fines** and **What they owe and have paid**.

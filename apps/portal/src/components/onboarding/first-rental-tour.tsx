@@ -451,6 +451,9 @@ const GAP = 16;
  */
 const OVERSIZE = 0.66;
 
+/** Closer than this to the top or bottom of the screen counts as off it. */
+const SCREEN_EDGE = 64;
+
 /**
  * Where the cursor's tip was last, across steps. The card layer remounts on
  * every step (the hook passes through `waiting` in between), so the cursor
@@ -896,7 +899,11 @@ function TourLayer({
     const small = r.height < vh * 0.35;
     const cramped = r.top < vh * 0.15 || r.bottom > vh * 0.62;
     const fixed = element.closest('[data-mobile-tab-bar], [data-record-dock], header, [data-sidebar="sidebar"]');
-    element.scrollIntoView({ block: phone && small && cramped && !fixed ? 'center' : 'nearest', behavior });
+    // On a computer, one below the fold: the nearest scroll left it flush with the
+    // bottom edge, half cut off, with nothing of what it is about on screen.
+    const offEdge = r.top < SCREEN_EDGE || r.bottom > vh - SCREEN_EDGE;
+    const toMiddle = small && !fixed && (phone ? cramped : offEdge);
+    element.scrollIntoView({ block: toMiddle ? 'center' : 'nearest', behavior });
     // The sidebar's menu can get shorter mid-step (a smaller window, Bryan's card
     // arriving late), which hid a low item and left the spotlight on the footer
     // (22 Dec). The menu's own size is watched, not the window's: it is animated
