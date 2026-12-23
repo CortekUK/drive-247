@@ -172,7 +172,7 @@ export function CodeStep({
           {checking ? 'Checking…' : submitLabel}
         </button>
 
-        <div className="flex flex-wrap items-center justify-between gap-x-4 text-[13px]">
+        <div className="account-window-links flex flex-wrap items-center justify-between gap-x-4 text-[13px]">
           <button
             type="button"
             className={cn(WINDOW_LINK, 'tabular-nums text-pv-fg')}
