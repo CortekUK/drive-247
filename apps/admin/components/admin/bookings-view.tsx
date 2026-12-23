@@ -13,17 +13,23 @@
  * (supabase/migrations/20261223120000_admin_meeting_bookings.sql), which
  * merges the four tables meetings are kept in. Times are shown in this
  * computer's time zone.
+ *
+ * Meeting link (Ghulam, 23 Dec): every meeting shows its link. Company and
+ * lead calls use Bryan's one link (onboarding_call_settings.meeting_url, the
+ * same one the booking emails and calendar invites send); it can be set or
+ * changed from the top of this page. A website strategy call has its own.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CalendarDays, ChevronLeft, ChevronRight, Mail, Phone, Video } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Copy, Loader2, Mail, Pencil, Phone, Video } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { PAGE_DESCRIPTION, PAGE_HEADER, PAGE_HEADER_TEXT, PAGE_TITLE } from '@/components/admin/header-buttons';
 import { toast } from '@/components/ui/sonner';
 
@@ -114,12 +120,19 @@ export function BookingsView() {
   const [cursor, setCursor] = useState(() => startOfDay(new Date()));
   const [open, setOpen] = useState<Meeting | null>(null);
   const [now, setNow] = useState(() => new Date());
+  /** Bryan's meeting link; undefined while loading. */
+  const [link, setLink] = useState<string | null | undefined>(undefined);
+  const [editingLink, setEditingLink] = useState(false);
 
   const load = useCallback(async () => {
-    const { data, error } = await (supabase as any).rpc('admin_meeting_bookings', {
-      p_from: new Date(Date.now() - 365 * DAY_MS).toISOString(),
-      p_to: new Date(Date.now() + 365 * DAY_MS).toISOString(),
-    });
+    const [{ data, error }, settings] = await Promise.all([
+      (supabase as any).rpc('admin_meeting_bookings', {
+        p_from: new Date(Date.now() - 365 * DAY_MS).toISOString(),
+        p_to: new Date(Date.now() + 365 * DAY_MS).toISOString(),
+      }),
+      (supabase as any).from('onboarding_call_settings').select('meeting_url').eq('id', true).maybeSingle(),
+    ]);
+    if (!settings.error) setLink(settings.data?.meeting_url ?? null);
     if (error) {
       console.error('Bookings failed to load:', error);
       toast.error('Could not load bookings');
@@ -177,6 +190,7 @@ export function BookingsView() {
                   </>}
           </p>
         </div>
+        <MeetingLinkControl link={link} onEdit={() => setEditingLink(true)} />
       </div>
 
       {/* Toolbar, as Google Calendar's: Today, arrows, the period, then the view. */}
@@ -239,8 +253,108 @@ export function BookingsView() {
       </Card>
       <p className="text-xs text-muted-foreground">Times are in your time zone ({zone.replace(/_/g, ' ')}).</p>
 
-      <MeetingDialog meeting={open} onClose={() => setOpen(null)} />
+      <MeetingDialog meeting={open} onClose={() => setOpen(null)} onAddLink={() => { setOpen(null); setEditingLink(true); }} />
+      <MeetingLinkDialog
+        open={editingLink}
+        current={link ?? null}
+        onClose={() => setEditingLink(false)}
+        onSaved={() => { setEditingLink(false); void load(); }}
+      />
     </div>
+  );
+}
+
+const copy = async (text: string) => {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success('Meeting link copied');
+  } catch {
+    toast.error('Could not copy the link');
+  }
+};
+
+/** Top right: Bryan's meeting link, to open, copy or change. */
+function MeetingLinkControl({ link, onEdit }: { link: string | null | undefined; onEdit: () => void }) {
+  if (link === undefined) return null;
+  if (!link) {
+    return (
+      <Button className="h-8 rounded-full" onClick={onEdit}>
+        <Video className="mr-1.5 h-4 w-4" />Add meeting link
+      </Button>
+    );
+  }
+  return (
+    <div className="flex items-center gap-1 rounded-full border bg-background py-1 pl-3 pr-1 text-sm">
+      <Video className="h-4 w-4 shrink-0 text-primary" />
+      <a href={link} target="_blank" rel="noopener noreferrer" className="max-w-[220px] truncate text-primary hover:underline" title={link}>
+        {link.replace(/^https?:\/\//, '')}
+      </a>
+      <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full" aria-label="Copy meeting link" title="Copy" onClick={() => void copy(link)}>
+        <Copy className="h-3.5 w-3.5" />
+      </Button>
+      <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full" aria-label="Change meeting link" title="Change" onClick={onEdit}>
+        <Pencil className="h-3.5 w-3.5" />
+      </Button>
+    </div>
+  );
+}
+
+/** Set or change Bryan's meeting link (admin_save_onboarding_call_settings, this one field only). */
+function MeetingLinkDialog({ open, current, onClose, onSaved }: {
+  open: boolean;
+  current: string | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) setValue(current ?? ''); }, [open, current]);
+
+  const v = value.trim();
+  const valid = !v || /^https:\/\/\S+$/i.test(v);
+
+  const save = async () => {
+    if (!valid) return;
+    setBusy(true);
+    const { data, error } = await (supabase as any).rpc('admin_save_onboarding_call_settings', {
+      p_settings: { meeting_url: v || null },
+      p_blocks: null,
+      p_decisions: {},
+    });
+    setBusy(false);
+    if (error || data?.saved === false) {
+      toast.error(error?.message ?? 'Could not save the meeting link');
+      return;
+    }
+    toast.success(v ? 'Meeting link saved. Every booking now shows it.' : 'Meeting link removed');
+    onSaved();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Meeting link</DialogTitle>
+          <DialogDescription>
+            Bryan&rsquo;s Zoom or Google Meet link. It shows on every company and lead call here, and goes out in the booking emails and calendar invites.
+          </DialogDescription>
+        </DialogHeader>
+        <Input
+          autoFocus
+          placeholder="https://meet.google.com/abc-defg-hij"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') void save(); }}
+        />
+        {!valid && <p className="text-xs text-destructive">Paste the full link, starting with https://</p>}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button onClick={() => void save()} disabled={busy || !valid}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -522,7 +636,7 @@ function Schedule({ from, meetings, now, onOpen }: {
 
 /* ── One meeting ─────────────────────────────────────────────────────────── */
 
-function MeetingDialog({ meeting: m, onClose }: { meeting: Meeting | null; onClose: () => void }) {
+function MeetingDialog({ meeting: m, onClose, onAddLink }: { meeting: Meeting | null; onClose: () => void; onAddLink: () => void }) {
   if (!m) return <Dialog open={false} />;
   const s = new Date(m.starts_at);
   const o = outcome(m);
@@ -546,6 +660,23 @@ function MeetingDialog({ meeting: m, onClose }: { meeting: Meeting | null; onClo
         </DialogHeader>
 
         <div className="space-y-2.5 text-sm">
+          <Row label="Meeting">
+            {m.meeting_url ? (
+              <span className="flex items-center gap-1.5">
+                <a href={m.meeting_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1.5 text-primary hover:underline">
+                  <Video className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{m.meeting_url.replace(/^https?:\/\//, '')}</span>
+                </a>
+                <button type="button" title="Copy" aria-label="Copy meeting link" onClick={() => void copy(m.meeting_url!)} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+                  <Copy className="h-3.5 w-3.5" />
+                </button>
+              </span>
+            ) : m.source === 'website' ? (
+              <span className="text-muted-foreground">No link came with this booking</span>
+            ) : (
+              <button type="button" onClick={onAddLink} className="text-primary hover:underline">No meeting link set yet. Add it</button>
+            )}
+          </Row>
           {m.company && (
             <Row label="Company">
               {m.tenant_id
