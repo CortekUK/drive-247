@@ -30,7 +30,11 @@ export const Dialog = DialogPrimitive.Root;
 export function DialogContent({ className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className={cn("fixed inset-0 isolate z-[310] bg-black/30 backdrop-blur-md", MOTION_OVERLAY)} />
+      {/* globals.css hides every other layer while the signup builds, for iPhone Safari's bars.
+          Phones keep that; from tablets up the page dims behind the window, as in the portal. */}
+      <DialogPrimitive.Overlay
+        className={cn("fixed inset-0 isolate z-[310] bg-black/30 backdrop-blur-md sm:visible!", MOTION_OVERLAY)}
+      />
       <DialogPrimitive.Content
         className={cn(
           PORTAL_LOOK,
