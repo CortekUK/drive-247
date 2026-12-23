@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 9 of 87 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 9 of 88 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 9 of 87 |
+| 1. Full check | `ray2` only, never localhost | 9 of 88 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -367,7 +367,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 - **Where:** ray2
 - **Why by hand:** PRD story 13, spec 06.1
-- **Do:** Profile → tap the photo → pick a picture → crop → save. Replace it, then remove it.
+- **Do:** Profile → tap the photo or "Change photo" → pick a picture → crop → save. Replace it, then remove it.
 - **You should see:** The new photo in the menu and the sidebar at once.
 - **How to be sure:** It is still there after a reload.
 - [ ] Checked
@@ -385,7 +385,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 - **Where:** ray2
 - **Why by hand:** PRD story 14
-- **Do:** Profile → change the display name → Save.
+- **Do:** Profile → "Your details" → change your name → Save.
 - **You should see:** The new name in the sidebar, the menu and the dashboard greeting.
 - **How to be sure:** After a reload too.
 - [ ] Checked
@@ -394,7 +394,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 - **Where:** ray2
 - **Why by hand:** PRD story 15, spec 06.5
-- **Do:** Profile → Email → a new `+N` address → "Confirm change" → wrong code once → right code. Then try an address another account uses.
+- **Do:** Profile → "Sign-in" → Change beside Email → a new `+N` address → "Send code" → wrong code once → right code. Then try an address another account uses.
 - **You should see:** "Email updated. You now sign in with <new>." The taken address is refused.
 - **How to be sure:** Sign out; sign in with the new email works, the old one does not.
 - [ ] Checked
@@ -403,7 +403,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 - **Where:** ray2
 - **Why by hand:** PRD story 16
-- **Do:** Profile → "Change password" → type the new password twice → Continue → type the code from the email.
+- **Do:** Profile → "Sign-in" → Change beside Password → type the new password twice → Continue → type the code from the email.
 - **You should see:** The profile closes and "Change password" opens as its own window, one field under the other. Then "Check your email". After the code: "Password updated". Cancel or X takes you back to the profile.
 - **How to be sure:** The old password is refused at once; the new one works.
 - [x] Checked · Hamza · 22 Dec 2026 · on https://no-questions-test.portal.ray2.drive-247.com
@@ -424,8 +424,8 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 - **Where:** ray2
 - **Why by hand:** spec 07.1
-- **Do:** Profile → "Sign-in methods".
-- **You should see:** "Email and password: Set" (or "No password yet") and "Google: Not connected" (or "Connected (<email>)").
+- **Do:** Profile → "Sign-in".
+- **You should see:** One line each: Email with your address, Password "Set" (or "No password yet"), Google "Not connected" (or "Connected (<email>)").
 - [ ] Checked
 
 #### 43. Disconnect Google needs a password first
@@ -441,8 +441,8 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 - **Where:** ray2
 - **Why by hand:** PRD story 18, spec 07.2
-- **Do:** Sign-in methods → "Set a password" → new password → code.
-- **You should see:** "Email and password: Set".
+- **Do:** Profile → "Sign-in" → Set beside Password → new password → code.
+- **You should see:** Password: "Set".
 - **How to be sure:** Sign in with that password; Google still works too.
 - [ ] Checked
 
@@ -526,7 +526,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 - **Where:** ray2
 - **Why by hand:** review 1 answer 2.3 (after the staging Google client and the two Vercel flags)
-- **Do:** 1. Signup: "Continue with Google". 2. Portal login: "Sign in with Google". 3. Portal profile → Sign-in methods: "Connect Google" with the same Gmail.
+- **Do:** 1. Signup: "Continue with Google". 2. Portal login: "Sign in with Google". 3. Portal profile → "Sign-in" → Connect beside Google with the same Gmail.
 - **You should see:** All three work. A Google account with a different email is refused with the PRD's message.
 - **Claude ran it (not a tick):** 28 Nov with `hamza.shafique12123@gmail.com`: signup button → Google → back to ray2; portal login with Google → dashboard; Profile → Disconnect ("Google disconnected", row "Not connected") → Connect Google → "Connected". A different-email Google account was not tried.
 - [ ] Checked
@@ -805,6 +805,15 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** Sign up, finish the tour and look at "Check your email".
 - **You should see:** "Send a new code in 60s" counting down on the left and "Wrong email?" on the right.
 - **How to be sure:** At 0 it changes to "Send a new code" and can be pressed.
+- [ ] Checked
+
+#### 88. The profile in two tabs (Ghulam's video, 23 Dec)
+
+- **Where:** ray2, on a phone and on a computer
+- **Why by hand:** spec 06.11, a screen
+- **Do:** Open the profile. Look at both tabs, then press Change beside Email and go Back.
+- **You should see:** "Your details" has only the photo and the name. "Sign-in" has Email, Password and Google, one line each. The box for a new email shows only after Change.
+- **How to be sure:** A name you typed is still there after looking at the other tab.
 - [ ] Checked
 
 ### H. Phones and emails as received

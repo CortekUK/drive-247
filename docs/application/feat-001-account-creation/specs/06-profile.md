@@ -24,6 +24,11 @@ staff member gets their password. Mostly a record of built behaviour to test; ch
 - 06.9 An invited staff member is created with a temporary password and `must_change_password`;
   at first sign-in they are asked to change it through 06.8. This is unchanged. (Changed from the
   PRD draft: they do not see the signup window.)
+- 06.11 The panel has two tabs: "Your details" (photo, name) and "Sign-in" (email, password and
+  Google, one line each). The box for a new email and the note about its code show only after
+  pressing Change on the Email line. (Ghulam, 23 Dec 2026)
+- 06.12 A person who must change a temporary password opens the panel on "Sign-in", with "Required"
+  beside Password.
 - 06.10 *(Change)* The temporary password is made with `crypto.getRandomValues`, not `Math.random`.
 
 ## Worked examples
@@ -53,7 +58,7 @@ Portal `components/shared/layout/profile-sheet-v2.tsx`, `change-password-dialog-
 |---|---|
 | 06.5, 06.6, 06.7, 06.8, 06.9 | `evals/06-profile.mjs` |
 | 06.3, 06.10 | `evals/06-profile.mjs` (reads the source) |
-| 06.1, 06.2, 06.4 | QA report (camera, crop by touch, how it looks) |
+| 06.1, 06.2, 06.4, 06.11, 06.12 | QA report (camera, crop by touch, how it looks) |
 
 ## Not in this spec
 

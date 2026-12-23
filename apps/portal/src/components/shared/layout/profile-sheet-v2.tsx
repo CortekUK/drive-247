@@ -1,16 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, Key, Loader2, ShieldCheck } from "lucide-react";
+import { Camera, ChevronLeft, Loader2, ShieldCheck } from "lucide-react";
 
 import { useAuth, useAuthStore } from "@/stores/auth-store";
 import { supabase } from "@/integrations/supabase/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui-v2/avatar";
-import { Badge } from "@/components/ui-v2/badge";
 import { Button } from "@/components/ui-v2/button";
 import { Input } from "@/components/ui-v2/input";
 import { CodeInput } from "@/components/ui-v2/code-input";
 import { Label } from "@/components/ui-v2/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui-v2/tabs";
 import {
   Dialog,
   DialogContent,
@@ -24,9 +24,16 @@ import { ChangePasswordDialogV2 } from "./change-password-dialog-v2";
 import { SignInMethodsV2, useSignInMethods } from "./sign-in-methods-v2";
 import { callAccountFn } from "@/lib/account-functions";
 
+type ProfileTab = "details" | "signin";
+
 /**
  * The v2 profile — photo, display name, email and password, in a centred
  * dialog.
+ *
+ * ── TWO TABS (Ghulam, 23 Dec 2026) ────────────────────────────────────────
+ * One long page was too crowded. "Your details" holds the photo and the name;
+ * "Sign-in" holds email, password and Google, one line each. The email box and
+ * the note about the code show only after pressing Change.
  *
  * ── A DIALOG, NOT A SHEET ─────────────────────────────────────────────────
  * It was briefly a full-width sheet from the top (Sep 20 2026). That stretched
@@ -91,6 +98,10 @@ export function ProfileSheetV2({
   const [name, setName] = useState("");
   const [savingName, setSavingName] = useState(false);
 
+  const [tab, setTab] = useState<ProfileTab>("details");
+
+  /** The box for a new address, in place of the sign-in list. */
+  const [changingEmail, setChangingEmail] = useState(false);
   const [email, setEmail] = useState("");
   const [savingEmail, setSavingEmail] = useState(false);
   /** The address a change was requested to; set once its code is out. */
@@ -112,8 +123,9 @@ export function ProfileSheetV2({
   useEffect(() => {
     if (!open) return;
     setName(appUser?.name ?? "");
-    setEmail(appUser?.email ?? "");
-    resetEmailChange();
+    // Someone who still has to change a temporary password lands on it.
+    setTab(appUser?.must_change_password && !appUser?.is_super_admin ? "signin" : "details");
+    closeEmailChange();
     setShowPassword(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -141,7 +153,6 @@ export function ProfileSheetV2({
         useAuthStore.setState({
           appUser: { ...appUser, email: authEmail },
         });
-        setEmail(authEmail);
       } catch {
         /* offline, or auth unavailable — the panel still works. */
       }
@@ -269,7 +280,9 @@ export function ProfileSheetV2({
   /** `?otp=1` asks custom-auth-email for a code instead of a link. */
   const codeRedirect = () => `${window.location.origin}/?otp=1`;
 
-  function resetEmailChange() {
+  function closeEmailChange() {
+    setChangingEmail(false);
+    setEmail("");
     setEmailSentTo(null);
     setNewEmailCode("");
   }
@@ -338,8 +351,7 @@ export function ProfileSheetV2({
       const confirmed = data?.user?.email ?? emailSentTo;
       await (supabase as any).rpc("sync_my_app_user_email");
       useAuthStore.setState({ appUser: { ...appUser, email: confirmed } });
-      setEmail(confirmed);
-      resetEmailChange();
+      closeEmailChange();
       // 07.9: Google goes with the old address.
       const moved = await callAccountFn("account-identity-check", { action: "email_changed", newEmail: confirmed });
       void refreshMethods();
@@ -362,7 +374,8 @@ export function ProfileSheetV2({
 
   if (!appUser) return null;
 
-  const emailChanged = email.trim().toLowerCase() !== (appUser.email ?? "").toLowerCase();
+  const emailChanged =
+    !!email.trim() && email.trim().toLowerCase() !== (appUser.email ?? "").toLowerCase();
 
   return (
     <>
@@ -377,172 +390,159 @@ export function ProfileSheetV2({
         >
           <DialogHeader>
             <DialogTitle>Your profile</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="sr-only">
               Your photo, your name, and how you sign in.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid w-full grid-cols-[minmax(0,1fr)] gap-6">
-            {/* Photo — the avatar itself is the control: hover shows a camera,
-                click picks a file. No separate "Change photo" button. */}
-            <div className="flex items-center">
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                disabled={uploading}
-                aria-label="Change photo"
-                className="group relative h-16 w-16 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-wait"
-              >
-                <Avatar className="h-16 w-16 overflow-hidden rounded-full ring-2 ring-border/50">
-                  <AvatarImage
-                    src={appUser.avatar_url || undefined}
-                    alt={appUser.name || "User"}
-                    className="object-cover"
-                  />
-                  <AvatarFallback className="bg-primary/10 text-base font-semibold text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">
-                    {initials}
-                  </AvatarFallback>
-                </Avatar>
-                <span
-                  className={
-                    "absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white " +
-                    "[transition:opacity_200ms_ease-in] group-hover:[transition:opacity_200ms_ease-out] motion-reduce:transition-none " +
-                    (uploading ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100")
-                  }
-                >
-                  {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
-                </span>
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) pickFile(file);
-                  e.target.value = "";
-                }}
-              />
-            </div>
+          <Tabs value={tab} onValueChange={(next) => setTab(next as ProfileTab)} className="min-w-0 gap-5">
+            <TabsList className="w-full group-data-[orientation=horizontal]/tabs:h-11">
+              <TabsTrigger value="details">Your details</TabsTrigger>
+              <TabsTrigger value="signin">Sign-in</TabsTrigger>
+            </TabsList>
 
-            <div className="space-y-2">
-              <Label htmlFor="profile-name">
-                Display name
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  id="profile-name"
-                  className="min-w-0"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Enter your name"
+            {/* The same height on both tabs, so the window does not jump. */}
+            <TabsContent value="details" className="min-h-[17.5rem]">
+              <form
+                className="grid gap-5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void saveName();
+                }}
+              >
+                {/* Photo — the picture and the words under it are one button. */}
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={uploading}
+                  className="group mx-auto flex flex-col items-center gap-2 rounded-2xl px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-wait"
+                >
+                  <span className="relative">
+                    <Avatar className="size-20 overflow-hidden rounded-full ring-2 ring-border/50">
+                      <AvatarImage src={appUser.avatar_url || undefined} alt="" className="object-cover" />
+                      <AvatarFallback className="bg-primary/10 text-2xl font-semibold text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">
+                        {initials}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="absolute -bottom-0.5 -right-0.5 flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background">
+                      {uploading ? <Loader2 className="size-3.5 animate-spin" /> : <Camera className="size-3.5" />}
+                    </span>
+                  </span>
+                  <span className="text-sm font-medium text-primary group-hover:underline dark:text-[hsl(var(--v2-link,var(--primary)))]">
+                    {uploading ? "Uploading…" : "Change photo"}
+                  </span>
+                </button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) pickFile(file);
+                    e.target.value = "";
+                  }}
                 />
+
+                <div className="space-y-2">
+                  <Label htmlFor="profile-name">Your name</Label>
+                  <Input
+                    id="profile-name"
+                    type="text"
+                    autoComplete="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Enter your name"
+                  />
+                </div>
                 <Button
-                  onClick={saveName}
+                  type="submit"
+                  className="h-11 w-full"
                   disabled={!name.trim() || name.trim() === (appUser.name ?? "") || savingName}
                 >
                   {savingName ? "Saving…" : "Save"}
                 </Button>
-              </div>
-            </div>
+              </form>
+            </TabsContent>
 
-            {/* Email */}
-            <div className="space-y-2">
-              <Label htmlFor="profile-email">
-                Email
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  id="profile-email"
-                  className="min-w-0"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                />
-                <Button
-                  variant="outline"
-                  onClick={saveEmail}
-                  disabled={!emailChanged || savingEmail || !!emailSentTo}
+            <TabsContent value="signin" className="min-h-[17.5rem]">
+              {changingEmail ? (
+                <form
+                  className="grid gap-4"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!emailSentTo) void saveEmail();
+                    else if (newEmailCode.length === 6 && !verifyingEmail) void verifyEmailChange();
+                  }}
                 >
-                  {savingEmail ? "Sending…" : "Confirm change"}
-                </Button>
-              </div>
-              {emailSentTo ? (
-                <div className="space-y-3 rounded-xl border border-border p-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="code-new-email">Code sent to {emailSentTo}</Label>
-                    <CodeInput
-                      id="code-new-email"
-                      value={newEmailCode}
-                      onChange={setNewEmailCode}
-                      disabled={verifyingEmail}
-                      autoFocus
-                    />
-                    <p className="text-[12px] text-muted-foreground">
-                      <ShieldCheck className="mr-1 inline h-3.5 w-3.5" />
-                      Until you enter it, you sign in with {appUser.email}.
-                    </p>
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        resetEmailChange();
-                        setEmail(appUser.email ?? "");
-                      }}
-                      disabled={verifyingEmail}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={verifyEmailChange}
-                      disabled={verifyingEmail || newEmailCode.length < 6}
-                    >
-                      {verifyingEmail ? "Checking…" : "Confirm email"}
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-[12px] text-muted-foreground">
-                  Changing this sends a six-digit code to the new address. Your email
-                  only changes once you enter it.
-                </p>
-              )}
-            </div>
-
-            {/* Sign-in methods (feat-001 spec 07) */}
-            {!appUser.is_super_admin && (
-              <SignInMethodsV2
-                methods={methods}
-                failed={methodsFailed}
-                onChanged={() => void refreshMethods()}
-                onSetPassword={() => setShowPassword(true)}
-              />
-            )}
-
-            {/* Password */}
-            {!appUser.is_super_admin && (
-              <div className="space-y-2">
-                <Label>
-                  Password
-                </Label>
-                <Button variant="outline" className="w-full justify-start" onClick={() => setShowPassword(true)}>
-                  <Key className="mr-2 h-4 w-4" />
-                  Change password
-                  {appUser.must_change_password && (
-                    <Badge variant="destructive" className="ml-auto px-1.5 py-0 text-[10px]">
-                      Required
-                    </Badge>
+                  <button
+                    type="button"
+                    onClick={closeEmailChange}
+                    disabled={savingEmail || verifyingEmail}
+                    className="-ml-1 flex min-h-8 items-center gap-1 justify-self-start rounded-md pr-2 text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 dark:text-[hsl(var(--v2-link,var(--primary)))] max-sm:min-h-11"
+                  >
+                    <ChevronLeft className="size-4" aria-hidden /> Back
+                  </button>
+                  {emailSentTo ? (
+                    <>
+                      <div className="space-y-2">
+                        <Label htmlFor="code-new-email" className="block leading-normal [overflow-wrap:anywhere]">
+                          Code sent to {emailSentTo}
+                        </Label>
+                        <CodeInput
+                          id="code-new-email"
+                          value={newEmailCode}
+                          onChange={setNewEmailCode}
+                          disabled={verifyingEmail}
+                          autoFocus
+                        />
+                        <p className="text-[12px] text-muted-foreground [overflow-wrap:anywhere]">
+                          <ShieldCheck className="mr-1 inline h-3.5 w-3.5" />
+                          Until you enter it, you sign in with {appUser.email}.
+                        </p>
+                      </div>
+                      <Button type="submit" className="h-11 w-full" disabled={verifyingEmail || newEmailCode.length < 6}>
+                        {verifyingEmail ? "Checking…" : "Confirm email"}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="space-y-2">
+                        <Label htmlFor="profile-email">New email</Label>
+                        <Input
+                          id="profile-email"
+                          type="email"
+                          autoComplete="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="you@example.com"
+                          autoFocus
+                        />
+                        <p className="text-[12px] text-muted-foreground">
+                          We&apos;ll send a six-digit code to the new address. Your email only
+                          changes once you enter it.
+                        </p>
+                      </div>
+                      <Button type="submit" className="h-11 w-full" disabled={!emailChanged || savingEmail}>
+                        {savingEmail ? "Sending…" : "Send code"}
+                      </Button>
+                    </>
                   )}
-                </Button>
-              </div>
-            )}
-          </div>
+                </form>
+              ) : (
+                <SignInMethodsV2
+                  email={appUser.email}
+                  emailOnly={!!appUser.is_super_admin}
+                  passwordRequired={!!appUser.must_change_password}
+                  methods={methods}
+                  failed={methodsFailed}
+                  onChangeEmail={() => setChangingEmail(true)}
+                  onChanged={() => void refreshMethods()}
+                  onSetPassword={() => setShowPassword(true)}
+                />
+              )}
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
 
