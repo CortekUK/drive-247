@@ -1,37 +1,39 @@
 'use client';
 
 /**
- * The email check in front of the customer portal (feat-024 spec 08).
+ * The email check in the customer portal (feat-024 spec 08): the window a new
+ * company sees after signing up (the portal's verify-account-dialog-v2.tsx), on
+ * the customer's own dashboard.
  *
- * Somebody who registered from an invite link typed their own email, so the
- * first time in they enter a code we send to it. The mark is `app_metadata.
- * email_check` on their login, which only the server can change, so they are
- * asked every time until it is done. Customers staff added never see this.
+ * Somebody who registered from an invite link typed their own email, so once
+ * they are in, this window asks for a code we send to it. It cannot be closed.
+ * The mark is `app_metadata.email_check` on their login, which only the server
+ * can change, so they are asked every time until it is done. Customers staff
+ * added never see it.
  *
  * A session that already proved the inbox (a code, Google, a password reset)
  * passes without being asked again.
  */
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Loader2, Mail } from 'lucide-react-nw';
 
+import { PV_BUTTON_SM } from '@/app/(northwind-v2)/northwind-site-v2/portal-v2/settings/_components/pv-kit';
+import { CodeInput } from '@/app/(northwind-v2)/northwind-site-v2/portal-v2/settings/_components/account-flows';
 import { confirmEmailChecked } from '@/lib/booking-server';
-import { PortalBoot } from '@nw/components/portal/portal-boot';
+import { Dialog } from '@nw/components/ui/dialog';
 import { useCustomerAuth } from '@nw/contexts/CustomerAuthContext';
-import { useTenant } from '@nw/contexts/TenantContext';
 import { supabase } from '@nw/integrations/supabase/client';
-import { AuthCodeFieldV2, AuthHeading, AuthNoticeV2, AuthSubmitV2 } from '@nw/auth-v2/auth-fields-v2';
-import { AuthSplitShell, authLinkInk } from '@nw/auth-v2/auth-split-shell';
-import {
-  VERIFICATION_CODE_LENGTH,
-  validateVerificationCode,
-} from '@/app/(northwind)/northwind-site/(auth)/_components/validation';
+import { cn } from '@nw/lib/utils';
 
+import { PvDialogContent, PvDialogHeader } from './dialog';
+
+const CODE_LENGTH = 6;
 /** Supabase sends at most one code a minute to an address. */
 const RESEND_COOLDOWN_SECONDS = 60;
 
-const LINK_CLASS =
-  'inline-flex min-h-11 cursor-pointer items-center font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-pv-primary/25 disabled:opacity-50';
+const LINK =
+  'min-h-11 cursor-pointer font-medium underline-offset-2 outline-none hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-pv-primary/30 disabled:cursor-default disabled:text-pv-muted-fg disabled:no-underline';
 
 /** Ask the server to clear the mark for this session, then pick up the new login details. */
 async function passCheck(): Promise<boolean> {
@@ -41,45 +43,48 @@ async function passCheck(): Promise<boolean> {
   return !error;
 }
 
-export function EmailCheckGate({ fontClass, children }: { fontClass: string; children: React.ReactNode }) {
+export function EmailCheckDialog() {
   const { user } = useCustomerAuth();
-  if (user?.app_metadata?.email_check !== true || !user.email) return <>{children}</>;
-  return (
-    <div className={fontClass}>
-      <EmailCheck key={user.id} email={user.email} />
-    </div>
-  );
+  if (user?.app_metadata?.email_check !== true || !user.email) return null;
+  return <EmailCheck key={user.id} email={user.email} />;
 }
 
 function EmailCheck({ email }: { email: string }) {
-  const id = useId();
-  const { tenant } = useTenant();
   const { sendSignUpCode, signOut } = useCustomerAuth();
-  const [asking, setAsking] = useState(false);
+  const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
-  const [codeError, setCodeError] = useState<string | undefined>();
-  const [failure, setFailure] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [sending, setSending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const started = useRef(false);
 
-  const send = useCallback(async () => {
-    setFailure(null);
-    setCode('');
-    setPending(true);
-    const result = await sendSignUpCode(email);
-    setPending(false);
-    if (result.ok) setCooldown(RESEND_COOLDOWN_SECONDS);
-    else setFailure(result.failure.message);
-  }, [email, sendSignUpCode]);
+  const send = useCallback(
+    async (again: boolean) => {
+      setMessage(null);
+      setSending(true);
+      const result = await sendSignUpCode(email);
+      setSending(false);
+      if (!result.ok) {
+        setMessage({ tone: 'error', text: result.failure.message });
+        return;
+      }
+      setCooldown(RESEND_COOLDOWN_SECONDS);
+      if (again) {
+        setCode('');
+        setMessage({ tone: 'info', text: `A new code is on its way to ${email}.` });
+      }
+    },
+    [email, sendSignUpCode],
+  );
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     void (async () => {
       if (await passCheck()) return;
-      setAsking(true);
-      await send();
+      setOpen(true);
+      await send(false);
     })();
   }, [send]);
 
@@ -89,82 +94,90 @@ function EmailCheck({ email }: { email: string }) {
     return () => window.clearTimeout(timer);
   }, [cooldown]);
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (pending) return;
-    const problem = validateVerificationCode(code);
-    setCodeError(problem);
-    if (problem) return;
-
-    setFailure(null);
-    setPending(true);
-    const { error } = await supabase.auth.verifyOtp({ type: 'email', email, token: code.trim() });
-    // On success the mark is cleared and the gate opens by itself.
+  const verify = async (value: string) => {
+    if (checking || value.length !== CODE_LENGTH) return;
+    setMessage(null);
+    setChecking(true);
+    const { error } = await supabase.auth.verifyOtp({ type: 'email', email, token: value });
+    // On success the mark is cleared, and the window goes by itself.
     if (!error && (await passCheck())) return;
-    setPending(false);
+    setChecking(false);
     setCode('');
-    setFailure(
-      error
-        ? 'That code is not right, or it has expired. Check it, or send another.'
+    setMessage({
+      tone: 'error',
+      text: error
+        ? 'That code is not right, or it has expired. Check it, or resend the code.'
         : 'We could not confirm your email just now. Please reload the page.',
-    );
+    });
   };
 
-  if (!asking) return <PortalBoot />;
+  const stay = (event: Event) => event.preventDefault();
 
-  const ink = authLinkInk(tenant);
   return (
-    <AuthSplitShell redirectSignedIn={false}>
-      <AuthHeading
-        title="Confirm your email"
-        description={
-          <>
-            Enter the {VERIFICATION_CODE_LENGTH}-digit code we sent to{' '}
-            <span className="font-medium text-pv-fg [overflow-wrap:anywhere]">{email}</span>. You only do this once.
-          </>
-        }
-      />
-
-      <form noValidate onSubmit={submit} className="space-y-4">
-        {failure ? <AuthNoticeV2 tone="danger">{failure}</AuthNoticeV2> : null}
-
-        <AuthCodeFieldV2
-          id={id}
-          label="Verification code"
-          length={VERIFICATION_CODE_LENGTH}
-          hint="The code expires 1 hour after it is sent."
-          value={code}
-          disabled={pending}
-          error={codeError}
-          onChange={(value) => {
-            setCode(value);
-            setCodeError(undefined);
-          }}
+    <Dialog open={open}>
+      <PvDialogContent
+        onEscapeKeyDown={stay}
+        onPointerDownOutside={stay}
+        onInteractOutside={stay}
+        data-testid="customer-email-check"
+      >
+        <PvDialogHeader
+          title="Check your email"
+          description={
+            <>
+              <Mail aria-hidden className="mr-1 inline size-3.5 align-[-2px]" />
+              We sent a {CODE_LENGTH}-digit code to{' '}
+              <span className="font-medium text-pv-fg [overflow-wrap:anywhere]">{email}</span>. Enter it to keep using your
+              account.
+            </>
+          }
         />
 
-        <div className="pt-2">
-          <AuthSubmitV2 pending={pending} pendingLabel="One moment…">
-            Confirm and continue
-          </AuthSubmitV2>
-        </div>
+        <div className="space-y-4">
+          <CodeInput
+            id="email-check-code"
+            className="mx-auto"
+            value={code}
+            onChange={setCode}
+            onComplete={(value) => void verify(value)}
+            disabled={checking}
+            autoFocus
+          />
 
-        <div className="flex min-h-11 items-center justify-center text-center text-sm text-pv-muted-fg">
-          {cooldown > 0 ? (
-            <span>You can ask for another code in {cooldown}s.</span>
-          ) : (
-            <button type="button" disabled={pending} onClick={() => void send()} className={LINK_CLASS} style={{ color: ink }}>
-              Send another code
+          {message ? (
+            <p
+              role={message.tone === 'error' ? 'alert' : 'status'}
+              className={cn('text-[13px]', message.tone === 'error' ? 'text-pv-danger' : 'text-pv-muted-fg')}
+            >
+              {message.text}
+            </p>
+          ) : null}
+
+          <button
+            type="button"
+            className={cn(PV_BUTTON_SM, 'h-11 w-full')}
+            onClick={() => void verify(code)}
+            disabled={checking || code.length !== CODE_LENGTH}
+          >
+            {checking ? <Loader2 aria-hidden className="animate-spin" /> : null}
+            {checking ? 'Checking…' : 'Verify'}
+          </button>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+            <button
+              type="button"
+              className={cn(LINK, 'text-pv-fg')}
+              onClick={() => void send(true)}
+              disabled={checking || sending || cooldown > 0}
+            >
+              {sending ? 'Sending…' : cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
             </button>
-          )}
+            <button type="button" className={cn(LINK, 'text-pv-muted-fg hover:text-pv-fg')} onClick={() => void signOut()}>
+              Sign out
+            </button>
+          </div>
         </div>
-      </form>
-
-      <p className="mt-4 text-center text-sm text-pv-muted-fg">
-        Not you?{' '}
-        <button type="button" onClick={() => void signOut()} className={`${LINK_CLASS} -my-3 align-baseline`} style={{ color: ink }}>
-          Sign out
-        </button>
-      </p>
-    </AuthSplitShell>
+      </PvDialogContent>
+    </Dialog>
   );
 }

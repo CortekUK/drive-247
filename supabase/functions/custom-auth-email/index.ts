@@ -198,6 +198,8 @@ function buildBrandedEmail(
   branding: TenantBranding,
   code?: string,
   leg?: ChangeLeg,
+  /** A customer proving the email they registered with (feat-024 spec 08): the code is in the title. */
+  accountCheck = false,
 ): { subject: string; html: string } {
   const companyName = escapeHtml(branding.companyName);
   const { logoUrl, primaryColor, accentColor, contactEmail } = branding;
@@ -277,6 +279,8 @@ function buildBrandedEmail(
 
   const subject = leg === "notice"
     ? `The email on your ${companyName} account is being changed`
+    : code && accountCheck
+    ? `${code} is your one-time account verification code`
     : code
     ? actionType === "recovery"
       ? `Your ${companyName} password reset code`
@@ -592,6 +596,7 @@ Deno.serve(async (req) => {
         branding,
         asCode && message.token ? message.token : undefined,
         message.leg,
+        actionType === "magiclink" && (user.app_metadata as { email_check?: unknown } | undefined)?.email_check === true,
       );
 
       // Send via Resend with tenant-specific sender

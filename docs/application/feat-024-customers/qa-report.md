@@ -255,8 +255,8 @@ On ray2: `northwind.portal.ray2.drive-247.com/customers` and `northwind.ray2.dri
 - [ ] Checked
 
 #### C3. Register from the invite link
-- **Do:** open the invite link in a private window and register. Press **Sign in** on the last screen and use the temporary password from the email. Close the window without typing the code, then sign in again.
-- **You should see:** a "Confirm your email" screen both times. After the right code the account opens, and it is not asked again.
+- **Do:** open the invite link in a private window and register. Press **Sign in** on the last screen and use the temporary password from the email. Close the browser window without typing the code, then sign in again. Wait a minute and press **Resend code**, then type the newest code.
+- **You should see:** your dashboard with a "Check your email" window over it, both times. It has six boxes and can't be closed. The email's title starts with the code: "123456 is your one-time account verification code". After the right code the account opens, and it is not asked again.
 - [ ] Checked
 
 #### C4. No Guest
