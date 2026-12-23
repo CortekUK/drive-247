@@ -9,8 +9,8 @@ them add or remove Google and a password.
 
 ## Behaviour
 
-- 07.1 The profile shows the sign-in methods the account has: "Email and password" and/or
-  "Google (<google email>)".
+- 07.1 The "Sign-in" tab of the profile shows how the account signs in: Password ("Set" or "No
+  password yet") and Google ("Connected (<google email>)" or "Not connected").
 - 07.2 A person who signed up with Google can set a password from the profile (the 06.8 flow).
   Afterwards both ways sign in.
 - 07.3 "Connect Google" links a Google account whose email is the same as the account's email
@@ -50,7 +50,7 @@ None. Links are `auth.identities` rows.
 
 ## Screens
 
-Portal `components/shared/layout/profile-sheet-v2.tsx`, a new "Sign-in methods" section.
+Portal `components/shared/layout/profile-sheet-v2.tsx`, the "Sign-in" tab, drawn by `sign-in-methods-v2.tsx`.
 
 ## Money and safety
 
