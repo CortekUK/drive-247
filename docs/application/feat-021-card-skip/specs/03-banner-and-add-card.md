@@ -19,6 +19,7 @@ The banner on every portal page while there is no card, and the card form it ope
 - **03.9** After the card is saved the window closes with "Card added. You're all set." (from Publish: "Card added. Your booking site is going live."). The "Your free trial is on" confirmation does not open for it as well.
 - **03.10** On a phone (under 640px) the strip is one short line with no icon: "Trial ends [Jan 5] · [20]% off saved", then **Add card** as a small text link that always shows. In the last 3 days it starts "Account closes [Jan 5]". With no saved discount that part is left out (Ghulam, 22 Dec 2026; `noCardPhoneLine`). Computers keep 03.1's sentence and button.
 - **03.11** Once a card is saved the strip is the trial countdown. On a phone (under 640px) it is one line too: "Trial ends [Jan 5], then [$103.20]", then **Manage** as a small text link, and the cross at the right end of the same line. On the last day it says "today"; until Stripe has answered, the amount is left out; a cancelled plan says "Cancelled · access ends [Jan 5]" (Hamza, 22 Dec 2026; `cardOnFilePhoneLine`). Computers keep the full sentence, the button and the cross.
+- **03.12** iPhone Safari paints its status bar in the strip's colour, so on an iPhone only, the line's words sit higher in the strip, with about the same purple above and below them (Ghulam, 23 Dec 2026).
 
 ## Worked examples
 
@@ -52,7 +53,7 @@ Saving a card charges nothing. The trial end date is never sent to Stripe, so it
 |---|---|
 | 03.1, 03.2 and every worked example | `evals/03-banner-and-add-card.test.ts` (Vitest: `needsCard`, `noCardBanner`) |
 | 03.3–03.5, 03.7 | `evals/03-banner-and-add-card.test.ts` (source); `evals/staging.mjs` (a real card on staging: defaults, trial end, coupon) |
-| 03.10, 03.11 | `evals/03-banner-and-add-card.test.ts` (the words); QA report (how it looks on a phone) |
+| 03.10, 03.11, 03.12 | `evals/03-banner-and-add-card.test.ts` (the words); QA report (how it looks on a phone) |
 | 03.6, 03.8, 03.9 | QA report (a declined test card; the emails' link; the messages after saving) |
 
 ## Not in this spec

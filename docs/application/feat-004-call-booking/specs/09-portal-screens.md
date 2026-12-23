@@ -46,6 +46,7 @@ from an email, on the v2 portal. The functions behind them are spec 04.
 - 09.21 At 360 and 430 pixels wide, in light and dark, every step fits with no sideways scroll, and the keyboard never hides the Book button.
 - 09.22 After a first booking the booked screen says `You are booked with Bryan` and keeps saying it; `Your call has moved` shows only when a booked call was moved. (Until 23 Dec 2026 it changed to `Your call has moved` a second after a first booking.)
 - 09.23 On a computer the window is never taller than 92% of the screen, so there is always space above and below it. Under 700 pixels of height Bryan's panel is tighter and the list of times shorter; under 590 the text about the setup is hidden. (Until 23 Dec 2026 the window was at least 640 pixels tall and ran off a short screen.)
+- 09.24 On a phone (under 768 pixels wide) Bryan is one slim row, and picking is two screens: the day with **Next**, then that day's times in three columns with "Change the day". Neither scrolls, and the window is about 70% of the screen, in the middle (Ghulam, 23 Dec 2026). A changed time zone goes back to the day. Computers keep both side by side.
 
 ## Worked examples
 
@@ -73,7 +74,7 @@ None.
 | Statement | Proved by |
 |---|---|
 | 09.7 | `evals/04-company-actions.mjs` (the times come from the server) and the QA report |
-| 09.1 to 09.6, 09.8 to 09.23 | QA report (what a person sees on a phone and a laptop) |
+| 09.1 to 09.6, 09.8 to 09.24 | QA report (what a person sees on a phone and a laptop) |
 
 ## Not in this spec
 

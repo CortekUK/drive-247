@@ -242,7 +242,7 @@ function Steps({
             disabled={busy || cooldown > 0}
             className="min-h-11 font-medium text-foreground underline-offset-2 hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline"
           >
-            {cooldown > 0 ? `Send a new code in ${cooldown}s` : "Send a new code"}
+            {cooldown > 0 ? `Resend in ${cooldown}s` : "Send a new code"}
           </button>
           <button
             type="button"

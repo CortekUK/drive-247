@@ -17,7 +17,7 @@
  *
  * On a phone the link sits under the sentence, on a purple tint, the way
  * Stripe's own notices do (Ghulam, 23 Dec 2026: one thin line was too small to
- * notice). It still has no cross.
+ * notice), and close under the top bar. It still has no cross.
  */
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/stores/auth-store";
@@ -41,7 +41,7 @@ export function StripeConnectBanner() {
       // first band up with the sidebar switch): without it the banner's top
       // 14px sat above main's scroll edge and was cut off. md:mb-[39px] keeps
       // a 24px gap, since the first band pulls itself up 15px too.
-      className="mb-6 flex shrink-0 items-center gap-3 rounded-xl md:mb-[39px] md:mt-3.5 bg-foreground/[0.04] px-5 py-3.5 text-[14px] text-[var(--pv-ink-2)] dark:bg-foreground/[0.07] max-sm:mb-4 max-sm:items-start max-sm:bg-primary/10 max-sm:px-4 max-sm:pb-1.5 dark:max-sm:bg-primary/20"
+      className="mb-6 flex shrink-0 items-center gap-3 rounded-xl md:mb-[39px] md:mt-3.5 bg-foreground/[0.04] px-5 py-3.5 text-[14px] text-[var(--pv-ink-2)] dark:bg-foreground/[0.07] max-sm:-mt-3 max-sm:mb-4 max-sm:items-start max-sm:bg-primary/10 max-sm:px-4 max-sm:pb-1.5 dark:max-sm:bg-primary/20"
     >
       <StripeMark />
       {/* One column on a phone; from sm up the wrapper is not there and the
