@@ -222,7 +222,23 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
           </div>
         )}
 
-        {stage === "review" && result && (
+        {stage === "review" && result?.fileProblem && (
+          <div className="rounded-md border border-rose-200 bg-rose-50 p-3 dark:bg-rose-950/20">
+            <div className="mb-1 flex items-center gap-2 text-sm font-medium text-rose-700">
+              <XCircle className="h-4 w-4 shrink-0" />
+              This file can&apos;t be imported yet
+            </div>
+            <div className="space-y-1 text-xs text-rose-700/90">
+              <p>{result.fileProblem}</p>
+              {result.ignoredColumns.length > 0 && (
+                <p>Columns we don&apos;t recognise: {result.ignoredColumns.join(", ")}</p>
+              )}
+              <p>Nothing was saved.</p>
+            </div>
+          </div>
+        )}
+
+        {stage === "review" && result && !result.fileProblem && (
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-3">
               <div className="rounded-lg border p-3">
@@ -337,22 +353,25 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
           </div>
         )}
 
-        <DialogFooter>
+        {/* The shared footer has no gap between its stacked buttons on a phone. */}
+        <DialogFooter className="gap-2 sm:gap-0">
           {stage === "review" && (
             <>
               <Button variant="outline" onClick={reset} disabled={importer.isPending}>
                 Choose another file
               </Button>
-              <Button
-                onClick={runImport}
-                disabled={
-                  rows.length === 0 ||
-                  importer.isPending ||
-                  result?.totalDataRows !== rows.length + rejected.length
-                }
-              >
-                {importer.isPending ? "Importing..." : `Import ${rows.length} customer${rows.length === 1 ? "" : "s"}`}
-              </Button>
+              {!result?.fileProblem && (
+                <Button
+                  onClick={runImport}
+                  disabled={
+                    rows.length === 0 ||
+                    importer.isPending ||
+                    result?.totalDataRows !== rows.length + rejected.length
+                  }
+                >
+                  {importer.isPending ? "Importing..." : `Import ${rows.length} customer${rows.length === 1 ? "" : "s"}`}
+                </Button>
+              )}
             </>
           )}
           {stage === "done" && <Button onClick={() => close(false)}>Done</Button>}

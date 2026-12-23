@@ -1,6 +1,6 @@
 # QA report · feat-024 · Customers
 
-**Checked by:** Hamza · **Status:** 2 of 49 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
+**Checked by:** Hamza · **Status:** 2 of 51 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
 
 Every item below was run between 7 and 12 Dec 2026, by Hamza with Claude driving the browser.
 "Seen" says what happened. **A box is ticked only when Hamza confirms it in his own words.**
@@ -204,6 +204,16 @@ On ray2, `northwind.portal.ray2.drive-247.com/customers`. Do each on a phone fir
 #### B6. The card beside the graph
 - **Do:** press the card.
 - **You should see:** the card says **Invite link**, and it opens the window that makes the link.
+- [ ] Checked
+
+#### B7. The tour from the Blocked list (found while testing, 24 Dec)
+- **Do:** press **Blocked** while nobody is blocked, press **Tour**, and start any topic about a customer.
+- **You should see:** the same topics are open as on All. The tour goes back to All when it starts.
+- [ ] Checked
+
+#### B8. Import customers from a file (found while testing, 24 Dec)
+- **Do:** on a phone, press the import button on Customers and choose `customers-to-import.csv`. Then try `customers-different-columns.csv`, which has no Name column.
+- **You should see:** the first says 5 ready to import, and imports all 5. The second says there is no "Name" column and what to rename, with no "0 rows" message. The two buttons at the bottom have a gap between them.
 - [ ] Checked
 
 ### Security (on staging, after the migrations)
