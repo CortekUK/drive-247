@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 10 of 92 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 10 of 94 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 10 of 92 |
+| 1. Full check | `ray2` only, never localhost | 10 of 94 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -803,7 +803,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Where:** ray2, on a phone
 - **Why by hand:** spec 03.20, a screen
 - **Do:** Sign up, finish the tour and look at "Check your email".
-- **You should see:** "Send a new code in 60s" counting down on the left and "Wrong email?" on the right.
+- **You should see:** "Resend in 60s" counting down on the left and "Wrong email?" on the right.
 - **How to be sure:** At 0 it changes to "Send a new code" and can be pressed.
 - [ ] Checked
 
@@ -853,6 +853,24 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **How to be sure:** Pick a time: "Book the call" shows without scrolling.
 - [ ] **Failed** · Hamza · 23 Dec 2026
 - **They said:** "on samller desktop screen, the signup bryan popup have not any space from top and bottom."
+
+#### 93. Bryan's calendar on a phone: the day, Next, then the time (Ghulam's video, 23 Dec)
+
+- **Where:** ray2, on a phone, in the signup and in the portal
+- **Why by hand:** feat-004 spec 09.24, a screen
+- **Do:** Open the calendar, pick a day, press "Next", then "Change the day", pick another day, press "Next" and pick a time.
+- **You should see:** Bryan in one small row at the top. The window sits in the middle with clear space above and below. Nothing scrolls on the day or the time screen.
+- **How to be sure:** The times change with the day, and "Your details" shows the time you picked beside Bryan's photo.
+- [ ] Checked
+
+#### 94. The top of the dashboard on a phone (Ghulam's video, 23 Dec)
+
+- **Where:** ray2, on an iPhone, in a company on trial with no Stripe
+- **Why by hand:** feat-021 spec 03.12, only a real iPhone shows it
+- **Do:** Open the dashboard and look at the strip and the "Connect Stripe" box.
+- **You should see:** About the same purple above and below "Trial ends …". The Stripe box is close under the icons.
+- **How to be sure:** "Add card" in the strip still opens the card window.
+- [ ] Checked
 
 ### H. Phones and emails as received
 

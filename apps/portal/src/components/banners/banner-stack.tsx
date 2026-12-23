@@ -639,7 +639,14 @@ const BannerRow = forwardRef<HTMLButtonElement, BannerRowProps>(
         data-banner-id={banner.id}
       >
         {banner.phoneLine && (
-          <div className={cn("flex h-9 items-center text-[13px] sm:hidden", banner.dismissal ? "pl-3 pr-1" : "px-3")}>
+          // iPhone Safari paints its status bar in this strip's colour, so the words
+          // looked low (Ghulam, 23 Dec). There, and only there, they sit higher.
+          <div
+            className={cn(
+              "flex h-9 items-center text-[13px] supports-[-webkit-touch-callout:none]:h-7 supports-[-webkit-touch-callout:none]:pb-2.5 sm:hidden",
+              banner.dismissal ? "pl-3 pr-1" : "px-3",
+            )}
+          >
             {/* As wide as the cross, so the words stay centred; gives way first on a small phone. */}
             {banner.dismissal && <span aria-hidden className="w-9 shrink-[999]" />}
             <div className="flex min-w-0 flex-auto items-center justify-center gap-1.5">
