@@ -17,12 +17,13 @@ The login every new customer gets, the emails about it, the email check, the tem
 - **08.9** The blocked email goes only to a customer blocked in the last ten minutes.
 - **08.10** A temporary password has at least 12 characters, letters and numbers, and no two are the same.
 - **08.11** Add Customer has four steps. Address is on the fourth, and email is required.
-- **08.12** A login marked as needing an email check sees only the code screen in the customer portal, every time, until a code, Google or a password reset proves the address.
+- **08.12** A login marked as needing an email check gets a window over the customer portal that asks for the emailed code. It cannot be closed, and it comes back every time until a code, Google or a password reset proves the address. The code boxes, the check on the last digit and the 60 second wait before Resend code are the same as a new company's window after signup.
 - **08.13** While the password is temporary, every page of the customer portal has a line that opens the change-password form. It goes when a password is saved.
 - **08.14** Guest and Authenticated are nowhere in the new portal's Customers.
 - **08.15** A blocked customer who signs in is told the company restricted their account, that they were emailed, and the company's contact email. The staff's reason is in neither the page nor the email.
 - **08.16** Someone who books on the website gets their login after paying, by the emailed code. They have no temporary password; a line they can close offers to set one.
 - **08.17** Existing customers and imported ones are not emailed. Send sign-in details on their page does it one at a time.
+- **08.18** The title of that code email is "123456 is your one-time account verification code". Other code emails keep their titles.
 
 ## Worked examples
 None.
@@ -35,6 +36,7 @@ No table changes. Two marks live on the login: `user_metadata.temporary_password
 - `_shared/customer-email.ts`: how both emails look: plain text on white, one button in the company's colour, and the owner's name, email and phone at the end.
 - `customer-login` (JWT): `{ action: "send", customerId, onlyIfMissing? }` for staff who may edit customers; `{ action: "blocked", customerId }` for staff who may block. Returns `{ sent, to?, reason? }`; 403 for a customer that is not theirs or does not exist.
 - `submit-customer-registration`: does the same at the end of an invite, and returns `signInEmailed`.
+- `custom-auth-email`: puts the code in the title when the login still needs its email check.
 - Booking site `POST /api/booking/account` with `email-checked`: clears the email check, only for a session that proved the inbox.
 
 ## Screens
@@ -48,7 +50,7 @@ No money. The password is made on the server and only ever emailed. A login some
 | Statement | Proved by |
 |---|---|
 | 08.1 – 08.10 | `evals/08-customer-accounts.mjs` |
-| 08.11 – 08.17 | QA report C1 – C7 (screens and received emails) |
+| 08.11 – 08.18 | QA report C1 – C7 (screens and received emails) |
 
 ## Not in this spec
 Signing up on the website by hand, Google sign-in, and the old portal and booking sites.

@@ -85,6 +85,7 @@ export function CodeInput({
   onComplete,
   disabled,
   autoFocus,
+  className,
 }: {
   id: string;
   value: string;
@@ -92,6 +93,7 @@ export function CodeInput({
   onComplete?: (value: string) => void;
   disabled?: boolean;
   autoFocus?: boolean;
+  className?: string;
 }) {
   return (
     <OTPInput
@@ -103,9 +105,12 @@ export function CodeInput({
       disabled={disabled}
       autoFocus={autoFocus}
       pattern={REGEXP_ONLY_DIGITS}
+      // "634 822" pasted whole: keep the digits, as the operator's does.
+      pasteTransformer={(pasted) => pasted.replace(/\D/g, '').slice(0, 6)}
       inputMode="numeric"
       autoComplete="one-time-code"
-      containerClassName="flex items-center gap-2 has-[:disabled]:opacity-50"
+      // 6 × 44px + gaps, and the boxes shrink to fit a dialog on a small phone.
+      containerClassName={cn('flex w-full max-w-[304px] items-center gap-2 max-[400px]:gap-1.5 has-[:disabled]:opacity-50', className)}
       render={({ slots }) => (
         <>
           {slots.map((slot, index) => (
@@ -121,7 +126,7 @@ function CodeSlot({ char, isActive, hasFakeCaret }: SlotProps) {
   return (
     <div
       className={cn(
-        'relative flex h-12 w-11 items-center justify-center rounded-2xl border border-transparent bg-pv-muted text-lg font-medium tabular-nums text-pv-fg',
+        'relative flex h-12 min-w-0 max-w-11 flex-1 items-center justify-center rounded-2xl border border-transparent bg-pv-muted text-lg font-medium tabular-nums text-pv-fg',
         '[transition:border-color_200ms_ease-out,box-shadow_200ms_ease-out] motion-reduce:transition-none',
         isActive && 'border-pv-primary/40 ring-3 ring-pv-primary/20',
       )}

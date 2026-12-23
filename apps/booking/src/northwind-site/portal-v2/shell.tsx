@@ -70,7 +70,7 @@ import { CustomerTraxProvider } from './trax/trax-context';
 import { CustomerTraxPanel } from './trax/trax-panel';
 import { PayProvider } from './pay/pay-provider';
 import { resetDismissedAlerts } from './alert-bar';
-import { EmailCheckGate } from './email-check';
+import { EmailCheckDialog } from './email-check';
 import { PasswordBanner } from './password-banner';
 import {
   PORTAL_V2_BASE,
@@ -109,11 +109,7 @@ export function PortalV2Gate({ fontClass, children }: { fontClass: string; child
     return <PortalBoot label="We could not identify this site. Please reload, or contact support if it continues." />;
   }
 
-  return (
-    <EmailCheckGate fontClass={fontClass}>
-      <PortalV2Shell fontClass={fontClass}>{children}</PortalV2Shell>
-    </EmailCheckGate>
-  );
+  return <PortalV2Shell fontClass={fontClass}>{children}</PortalV2Shell>;
 }
 
 /* ─────────────────────────────── shared bits ───────────────────────────── */
@@ -408,6 +404,7 @@ function PortalV2Shell({ fontClass, children }: { fontClass: string; children: R
           <NotificationsSheet open={notificationsOpen} onOpenChange={setNotificationsOpen} />
           <MessagesSheet open={messagesOpen} onOpenChange={setMessagesOpen} unread={counts.messages} />
           <CustomerTraxPanel />
+          <EmailCheckDialog />
         </div>
       </PayProvider>
       </CustomerTraxProvider>
