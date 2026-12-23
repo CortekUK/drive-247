@@ -166,7 +166,7 @@ export function OnboardingCallBooking({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[94vh] flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-[1080px] md:min-h-[640px]">
+      <DialogContent className="flex max-h-[94vh] flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-[1080px] md:min-h-[min(640px,92dvh)]">
         <div className="grid min-h-0 flex-1 overflow-y-auto max-md:auto-rows-max md:grid-cols-[340px_minmax(0,1fr)] md:overflow-hidden">
           <HostPanel cal={cal} tz={tz} slot={step === "pick" ? null : slot} moving={moving} />
 
@@ -463,13 +463,14 @@ function HostPanel({
   moving: boolean;
 }) {
   return (
-    <Drive247Panel className="gap-7 p-7 md:p-9">
+    // On a short laptop screen the panel tightens, so the window fits with space around it (Hamza, 23 Dec).
+    <Drive247Panel className="gap-7 p-7 md:p-9 md:[@media(max-height:699px)]:gap-3.5 md:[@media(max-height:699px)]:p-7">
       <div className="flex items-center gap-4 md:flex-col md:items-start">
         {/* eslint-disable-next-line @next/next/no-img-element -- a 200px avatar from /public */}
         <img
           src={cal?.host_photo_url || "/team/bryan.jpg"}
           alt=""
-          className="size-16 shrink-0 rounded-full object-cover shadow-[0_8px_20px_-10px_rgba(30,27,75,0.5)] ring-4 ring-white md:size-20 dark:ring-white/10"
+          className="size-16 shrink-0 rounded-full object-cover shadow-[0_8px_20px_-10px_rgba(30,27,75,0.5)] ring-4 ring-white md:size-20 md:[@media(max-height:699px)]:size-16 dark:ring-white/10"
         />
         <div className="min-w-0">
           <p className="text-[18px] font-semibold leading-tight">{cal?.host_name ?? "Bryan Diaz"}</p>
@@ -508,7 +509,7 @@ function HostPanel({
         </ul>
       </div>
 
-      <p className="hidden text-[14px] leading-relaxed text-[#1e1b4b]/65 md:block dark:text-white/70">
+      <p className="hidden text-[14px] leading-relaxed text-[#1e1b4b]/65 md:block md:[@media(max-height:589px)]:hidden dark:text-white/70">
         {moving
           ? "Moving the call frees your old time for someone else."
           : "Bryan sets up your account with you: your cars, your prices, your booking site and Stripe, so you are ready to take bookings."}
@@ -653,7 +654,7 @@ function SlotList({
         {slots[0] ? formatDayHeading(slots[0], tz) : format(parseISO(day), "EEE d MMM")}
         <span className="font-normal text-muted-foreground"> · {zoneLabel(tz)}</span>
       </p>
-      <ul className="flex max-h-[400px] flex-col gap-2.5 overflow-y-auto pr-1 [scrollbar-width:thin]">
+      <ul className="flex max-h-[400px] flex-col gap-2.5 overflow-y-auto pr-1 md:max-h-[clamp(174px,calc(92dvh-242px),400px)] [scrollbar-width:thin]">
         {slots.map((s) => (
           <li key={s.toISOString()}>
             <button

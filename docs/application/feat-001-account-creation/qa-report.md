@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 10 of 91 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 10 of 92 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 10 of 91 |
+| 1. Full check | `ray2` only, never localhost | 10 of 92 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -843,6 +843,16 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **You should see:** "You are booked with Bryan" with your day and time, and it stays that way. In the portal the card says "Onboarding call booked" with the same time.
 - **How to be sure:** Cancel the call from the portal afterwards, so the time is free again.
 - [ ] Checked
+
+#### 92. Bryan's calendar fits a short laptop screen (found while testing, 23 Dec)
+
+- **Where:** ray2, on a computer, in the signup and in the portal
+- **Why by hand:** feat-004 spec 09.23, a screen
+- **Do:** Open Bryan's calendar in both, on the laptop where the window touched the top and bottom.
+- **You should see:** Space above and below the window. The logo, the cross and "Included free with your Drive247 trial" are whole. The list of times scrolls.
+- **How to be sure:** Pick a time: "Book the call" shows without scrolling.
+- [ ] **Failed** · Hamza · 23 Dec 2026
+- **They said:** "on samller desktop screen, the signup bryan popup have not any space from top and bottom."
 
 ### H. Phones and emails as received
 
