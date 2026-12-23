@@ -1,10 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { parseLocalDate } from "@/lib/date-utils";
 import { HeroChart, HeroRow, type HeroMetric } from "@/components/shared/hero-chart-v2";
 import { FeaturedDeck } from "@/components/shared/featured-deck-v2";
-import { BlockedCustomersDialog } from "@/components/customers-v2/blocked-customers-dialog";
 
 /**
  * The Customers hero row: one simple graph, and the featured deck beside it.
@@ -35,8 +34,8 @@ import { BlockedCustomersDialog } from "@/components/customers-v2/blocked-custom
  *     hand, which New Rental accepts as verified). It is a cohort line: of the
  *     customers who joined on a day, how many are verified today. There is no
  *     verified-at date to place the verification itself on.
- *   - Blocked customers are not counted: the list leaves them out (they live on
- *     /blocked-customers). So blocking someone later removes them from the past
+ *   - Blocked customers are not counted, because the list leaves them out (they
+ *     show only under the "Blocked" filter, and then only they are counted). So blocking someone later removes them from the past
  *     points too, and a deleted customer is gone from history.
  *   - Customers brought in by CSV import or promoted from Turo are stamped with
  *     the moment of the import, so an import shows as one day's jump. That is
@@ -47,7 +46,7 @@ import { BlockedCustomersDialog } from "@/components/customers-v2/blocked-custom
  * at, and says "Filtered" when search, status or user type narrows it.
  *
  * THE CARD is the featured deck (components/shared/featured-deck-v2.tsx): the
- * invite link, CSV import and the blocklist, plus Ask Trax and announcements,
+ * invite link (Ghulam, 23 Dec 2026), or CSV import, Ask Trax and announcements,
  * each gated in the registry (lib/featured-cards.ts) under the same permission
  * as the header control it mirrors. The page passes `onInvite` and `onImport`
  * only when the viewer may use them; a card whose handler is missing is not
@@ -90,12 +89,9 @@ function createdAt(value: string): Date {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? parseLocalDate(value) : new Date(value);
 }
 
-const DECK_ROUTES = ["/customers", "/blocked-customers"] as const;
+const DECK_ROUTES = ["/customers"] as const;
 
 export function CustomersOverview({ customers, filtered, onInvite, onImport, today }: Props) {
-  // The featured card opens the blocked-customers dialog, owned here so the
-  // shared Customers page file is untouched (Ghulam, Oct 2 2026).
-  const [blockedOpen, setBlockedOpen] = useState(false);
   const metrics = useMemo<HeroMetric[]>(() => {
     const dated = customers.filter((c): c is OverviewCustomer & { created_at: string } => !!c.created_at);
     return [
@@ -104,7 +100,7 @@ export function CustomersOverview({ customers, filtered, onInvite, onImport, tod
         label: "New customers",
         kind: "flow",
         description:
-          "Customers added to this list, each counted on the day their record was created. Blocked customers are not counted.",
+          "Customers added to this list, each counted on the day their record was created. Blocked customers are counted only while you filter for them.",
         format: (v) => v.toLocaleString(),
         events: dated.map((c) => ({ at: createdAt(c.created_at), amount: 1 })),
         secondary: {
@@ -121,7 +117,6 @@ export function CustomersOverview({ customers, filtered, onInvite, onImport, tod
     const out: Record<string, () => void> = {};
     if (onInvite) out.openInvite = onInvite;
     if (onImport) out.openImport = onImport;
-    out.openBlocked = () => setBlockedOpen(true);
     return out;
   }, [onInvite, onImport]);
 
@@ -146,7 +141,6 @@ export function CustomersOverview({ customers, filtered, onInvite, onImport, tod
           />
         }
       />
-      <BlockedCustomersDialog open={blockedOpen} onOpenChange={setBlockedOpen} />
     </div>
   );
 }

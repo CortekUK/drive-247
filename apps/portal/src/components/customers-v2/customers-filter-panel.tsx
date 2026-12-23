@@ -19,6 +19,8 @@ import { FilterChip, FilterSection, FilterShell } from "@/components/shared/filt
 interface Props {
   status: string;
   userType: string;
+  /** Offer "Blocked" under User type. */
+  canSeeBlocked: boolean;
   onStatusChange: (next: string) => void;
   onUserTypeChange: (next: string) => void;
   onClear: () => void;
@@ -40,6 +42,13 @@ const USER_TYPE_OPTIONS = [
 ];
 
 /**
+ * Blocked people are left out of the list, whatever else is picked. This user
+ * type is the one way to see them, and it shows only them (Ghulam, 23 Dec 2026).
+ * It is offered only to someone who may see who is blocked.
+ */
+export const BLOCKED_USER_TYPE = "Blocked";
+
+/**
  * How many filters are narrowing the list. The top bar puts this number on its
  * Filters button, because once the panel is closed nothing else on screen says
  * the list is filtered.
@@ -59,6 +68,7 @@ export function countActiveCustomerFilters({
 export function CustomersFilterPanel({
   status,
   userType,
+  canSeeBlocked,
   onStatusChange,
   onUserTypeChange,
   onClear,
@@ -66,6 +76,9 @@ export function CustomersFilterPanel({
 }: Props) {
   const statusValue = status || "all";
   const userTypeValue = userType || "all";
+  const userTypes = canSeeBlocked
+    ? [...USER_TYPE_OPTIONS, { value: BLOCKED_USER_TYPE, label: "Blocked" }]
+    : USER_TYPE_OPTIONS;
 
   return (
     <FilterShell
@@ -100,7 +113,7 @@ export function CustomersFilterPanel({
         className="lg:col-span-2"
       >
         <div className="flex flex-wrap gap-2">
-          {USER_TYPE_OPTIONS.map((o) => (
+          {userTypes.map((o) => (
             <FilterChip
               key={o.value}
               active={userTypeValue === o.value}

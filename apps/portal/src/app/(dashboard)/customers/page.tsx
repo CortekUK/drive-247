@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Button as ButtonV2 } from "@/components/ui-v2/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -61,7 +62,9 @@ import { owedFromLedgerCents } from "@/lib/customer-rules";
 import { useV2 } from "@/lib/v2-context";
 import { usePageSearch } from "@/components/shared/layout/page-search-slot";
 import { OverviewFlip } from "@/components/shared/layout/overview-flip";
-import { CustomersFilterPanel, countActiveCustomerFilters } from "@/components/customers-v2/customers-filter-panel";
+import { BLOCKED_USER_TYPE, CustomersFilterPanel, countActiveCustomerFilters } from "@/components/customers-v2/customers-filter-panel";
+import { BlockCustomerDialogV2 } from "@/components/customers-v2/block-customer-dialog-v2";
+import { BlockedIdsBar } from "@/components/customers-v2/blocked-ids-dialog";
 import { CustomersOverview } from "@/components/customers-v2/customers-overview";
 import { AutoSkeleton } from "@/components/skeleton-v2/auto-skeleton";
 import { useSkeletonLoading } from "@/hooks/use-skeleton-loading";
@@ -78,6 +81,7 @@ interface Customer {
   license_number?: string;
   id_number?: string;
   is_blocked?: boolean;
+  blocked_reason?: string | null;
   nok_full_name?: string;
   nok_relationship?: string;
   nok_phone?: string;
@@ -189,6 +193,12 @@ const CustomersList = () => {
   const v2Chrome = useV2("chrome");
   const verificationV2 = useV2("verification");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // v2: Block / Unblock sits at the end of each row, and "Blocked" is a user
+  // type in the filters. Together they replace the Blocked Customers page.
+  const canSeeBlocked = v2Chrome && canView('blocked_customers');
+  const canBlock = v2Chrome && canEdit('blocked_customers');
+  const showingBlocked = canSeeBlocked && userTypeFilter === BLOCKED_USER_TYPE;
+  const [blockTarget, setBlockTarget] = useState<Customer | null>(null);
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -382,8 +392,10 @@ const CustomersList = () => {
     if (!customers) return [];
 
     let filtered = customers.filter(customer => {
-      // Exclude blocked customers (they appear in Blocked Customers page)
-      if (customer.is_blocked === true) return false;
+      // Blocked customers are left out of the list. v1 has a page for them; v2
+      // shows them, and only them, under the "Blocked" user type. The loading
+      // placeholders are neither, so they always show.
+      if (!isLoading && (customer.is_blocked === true) !== showingBlocked) return false;
 
       // Search filter
       if (debouncedSearchTerm) {
@@ -402,7 +414,7 @@ const CustomersList = () => {
       }
 
       // User type filter (Guest/Authenticated)
-      if (userTypeFilter !== "all") {
+      if (userTypeFilter !== "all" && !showingBlocked) {
         if (customer.user_type !== userTypeFilter) return false;
       }
 
@@ -443,7 +455,7 @@ const CustomersList = () => {
     }
 
     return filtered;
-  }, [customers, debouncedSearchTerm, statusFilter, userTypeFilter, sortField, sortOrder, customerBalances, v2Chrome]);
+  }, [customers, debouncedSearchTerm, statusFilter, userTypeFilter, showingBlocked, isLoading, sortField, sortOrder, customerBalances, v2Chrome]);
 
   // Pagination
   const totalCustomers = filteredAndSortedCustomers.length;
@@ -630,6 +642,7 @@ const CustomersList = () => {
   };
 
   const hasActiveFilters = debouncedSearchTerm || statusFilter !== 'all' || userTypeFilter !== 'all';
+  const nobodyBlocked = showingBlocked && !debouncedSearchTerm && statusFilter === 'all';
 
   // Genuinely no customers at all, rather than "the filters matched none" —
   // hence the raw query result, not `filteredAndSortedCustomers`, which also
@@ -639,8 +652,6 @@ const CustomersList = () => {
   // `devForceEmpty` is the /dev preview switch (lib/dev-overrides.ts): inert
   // outside development, and INSIDE the slug gate so it reaches nobody else.
   const devForceEmpty = useForcedEmptyState("customers");
-  // Hoisted: the three Blocked-customers entry points below are JSX
-  // branches, which a hook cannot be called from.
   const leanTenant = useIsLean();
   const teachEmptyCustomers = leanTenant && (!customers?.length || devForceEmpty);
 
@@ -786,21 +797,11 @@ const CustomersList = () => {
             "flex items-center gap-2" byte for byte. */}
         <div className={`flex items-center gap-2${v2Chrome ? ` ${HEADER_ACTIONS_V2} max-sm:flex-wrap` : ""}`}>
           {/*
-            Blocked customers used to be its own sidebar entry, under a second
-            "Customers" group. It belongs here instead: it is a view OF this
-            list — the rows this page deliberately excludes — not a separate
-            place in the product.
-
-            CANARY ONLY. This button is the northwind sidebar's replacement for
-            an entry the other 36 tenants still have in their own rail, so
-            showing it to them would be a second door to a page they can already
-            reach — a visible change on a shared screen for tenants who are not
-            part of this work.
-
-            Gated on canView, not canEdit: seeing who is blocked is a read.
-            `blocked_customers` is a real tab key in permissions.ts, so a
-            manager without it loses the button here exactly as they lost the
-            sidebar link before.
+            Blocked customers are a view OF this list, not a separate place. On
+            v2 there is no way in up here: each row has Block, and "Blocked" is a
+            user type in the filters (Ghulam, 23 Dec 2026). A lean tenant without
+            the v2 chrome still gets the link to the v1 page below, gated on
+            canView, because seeing who is blocked is a read.
           */}
           {/* Canary-only: self-gates on the resolved tenant slug, so this
               shared v1 header is unchanged for the other 56 tenants. */}
@@ -825,11 +826,6 @@ const CustomersList = () => {
             </Link>
           )}
             </>
-          )}
-          {v2Chrome && leanTenant && canView('blocked_customers') && (
-            <HeaderIconButton href="/blocked-customers" label="Blocked customers" size="icon-lg" data-tour="customers-blocked">
-              <Ban className="h-4 w-4" />
-            </HeaderIconButton>
           )}
           {/* v2 has no Analytics tab: the overview graph replaces this link. The
               /customers/analytics route itself still answers. */}
@@ -900,8 +896,8 @@ const CustomersList = () => {
       {/* v2: the overview turns over to show the filter panel. Its front face is
           the hero row (one graph and a featured card) over the same rows the
           table shows, and it carries the customers-stats tour anchor on its root.
-          The card is the featured deck: the invite link, CSV import and the
-          blocklist among others, each under its header control's own check. */}
+          The card is the featured deck: the invite link first, each card under
+          its header control's own check. */}
       {v2Chrome && customers && !teachEmptyCustomers && (
         <OverviewFlip
           flipped={filtersOpen}
@@ -918,6 +914,7 @@ const CustomersList = () => {
             <CustomersFilterPanel
               status={statusFilter}
               userType={userTypeFilter}
+              canSeeBlocked={canSeeBlocked}
               onStatusChange={setStatusFilter}
               onUserTypeChange={setUserTypeFilter}
               onClear={clearFilters}
@@ -980,6 +977,8 @@ const CustomersList = () => {
       </div>
       )}
 
+      {showingBlocked && !teachEmptyCustomers && <BlockedIdsBar />}
+
       {/* Table */}
       {paginatedCustomers.length > 0 && !teachEmptyCustomers ? (
         <>
@@ -989,17 +988,22 @@ const CustomersList = () => {
                 No pager, rows arrive as the table scrolls, and the body fills
                 the window below the overview. Five columns, in the team lead's
                 order (Sep 2026): Name, Email, Type, Verification, Gig driver.
-                No actions column: the row opens the customer, and everything
-                the old menu did (edit, verify, block, approve, delete) is on
-                the record. Phone and Balance are on the record too, and still
+                Then one button, Block or Unblock (Ghulam, 23 Dec 2026). The row
+                opens the customer, and the rest of the old menu (edit, verify,
+                approve, delete) is on the record. Phone and Balance are on the record too, and still
                 in the CSV export. Headings do not sort: newest added first. */}
             <ListTable rows={customerRows} fillViewport>
               <ListTableHeader>
-                <ListHead className="w-[26%]">Name</ListHead>
-                <ListHead className="w-[32%]">Email</ListHead>
-                <ListHead className="w-[14%]">Type</ListHead>
+                <ListHead className={canBlock ? "w-[23%]" : "w-[26%]"}>Name</ListHead>
+                <ListHead className={canBlock ? "w-[28%]" : "w-[32%]"}>Email</ListHead>
+                <ListHead className={canBlock ? "w-[13%]" : "w-[14%]"}>Type</ListHead>
                 <ListHead className="w-[16%]" data-tour="customers-verified-column">Verification</ListHead>
-                <ListHead className="w-[12%]">Gig driver</ListHead>
+                <ListHead className={canBlock ? "w-[9%]" : "w-[12%]"}>Gig driver</ListHead>
+                {canBlock && (
+                  <ListHead className="w-[11%]">
+                    <span className="sr-only">Block or unblock</span>
+                  </ListHead>
+                )}
               </ListTableHeader>
               <ListBody>
                 {customerRows.visible.map((customer) => {
@@ -1015,7 +1019,7 @@ const CustomersList = () => {
                       onOpen={() => router.push(`/customers/${customer.id}`)}
                     >
                       <ListCell>
-                        <div className="flex min-w-0 items-center gap-1.5">
+                        <div className={cn("flex min-w-0 items-center gap-1.5", canBlock && "max-lg:pr-14")}>
                           {/* A real button, so the record stays reachable by keyboard. */}
                           <button
                             type="button"
@@ -1042,6 +1046,14 @@ const CustomersList = () => {
                             </span>
                           )}
                         </div>
+                        {customer.is_blocked && (
+                          <p
+                            className={cn("mt-0.5 truncate text-xs text-muted-foreground", canBlock && "max-lg:pr-14")}
+                            title={customer.blocked_reason || undefined}
+                          >
+                            {customer.blocked_reason || "No reason given"}
+                          </p>
+                        )}
                       </ListCell>
                       <ListCell className="max-lg:col-span-2">
                         {customer.email ? (
@@ -1087,6 +1099,24 @@ const CustomersList = () => {
                           <ListStatusText tone="muted">No</ListStatusText>
                         )}
                       </ListCell>
+                      {canBlock && (
+                        <ListCell className="text-right">
+                          <ButtonV2
+                            size="xs"
+                            variant="outline"
+                            className={customer.is_blocked ? undefined : "text-destructive hover:text-destructive"}
+                            data-tour="customer-row-block"
+                            aria-label={`${customer.is_blocked ? "Unblock" : "Block"} ${customer.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setBlockTarget(customer);
+                            }}
+                          >
+                            {customer.is_blocked ? <ShieldCheck /> : <Ban />}
+                            {customer.is_blocked ? "Unblock" : "Block"}
+                          </ButtonV2>
+                        </ListCell>
+                      )}
                     </ListRow>
                   );
                 })}
@@ -1373,10 +1403,12 @@ const CustomersList = () => {
         <div className="text-center py-12">
           <Users className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
           <h3 className="text-lg font-medium mb-2">
-            {hasActiveFilters ? 'No customers match your filters' : 'No customers yet'}
+            {nobodyBlocked ? 'Nobody is blocked' : hasActiveFilters ? 'No customers match your filters' : 'No customers yet'}
           </h3>
           <p className="text-muted-foreground mb-4">
-            {hasActiveFilters
+            {nobodyBlocked
+              ? 'Press Block on a customer and they show here.'
+              : hasActiveFilters
               ? 'Try adjusting your search or filter criteria'
               : 'Add your first customer to get started'
             }
@@ -1467,6 +1499,9 @@ const CustomersList = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* v2: the row's Block / Unblock button */}
+      {canBlock && <BlockCustomerDialogV2 target={blockTarget} onClose={() => setBlockTarget(null)} />}
 
       {/* Delete Customer Dialog */}
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
