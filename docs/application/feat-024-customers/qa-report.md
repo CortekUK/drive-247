@@ -252,12 +252,12 @@ On ray2: `northwind.portal.ray2.drive-247.com/customers` and `northwind.ray2.dri
 - [ ] Checked
 
 #### C2. Change the temporary password
-- **Do:** in that account, press **Change password** in the line at the top and save a new one. Sign out and in again with it.
-- **You should see:** the line is on every page until the password is saved, then it is gone. The new password works and the temporary one does not.
+- **Do:** in that account, press **Change password** in the line at the top, choose a new one and type the emailed code. Sign out and in again with it.
+- **You should see:** a window opens over the page you are on, without going to Settings, and the code step looks like "Check your email" after signup. Each password box has one eye. The line is on every page until the password is saved, then it is gone. The new password works and the temporary one does not.
 - [ ] Checked
 
 #### C3. Register from the invite link
-- **Do:** open the invite link in a private window and register. Press **Sign in** on the last screen and use the temporary password from the email. Close the browser window without typing the code, then sign in again. Wait a minute and press **Resend code**, then type the newest code.
+- **Do:** open the invite link in a private window and register. Press **Sign in** on the last screen and use the temporary password from the email. Close the browser window without typing the code, then sign in again. Wait a minute and press **Send a new code**, then type the newest code.
 - **You should see:** your dashboard with a "Check your email" window over it, both times. It has six boxes and can't be closed. The email's title starts with the code: "123456 is your one-time account verification code". After the right code the account opens, and it is not asked again.
 - [ ] Checked
 

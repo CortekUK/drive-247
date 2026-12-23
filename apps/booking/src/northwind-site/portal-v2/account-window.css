@@ -1,0 +1,76 @@
+/* The operator's two window rules the site stylesheet does not have. */
+.account-window {
+  max-height: 90vh;
+}
+
+@media (max-width: 639px) {
+  .account-window-buttons {
+    flex-direction: column-reverse;
+  }
+}
+
+/* The code boxes of the account windows, the operator portal's ui-v2 CodeInput
+   on the customer palette: white, outlined boxes that share the width they get.
+   Plain CSS, so it does not need the site stylesheet built again. */
+.code-boxes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 352px;
+}
+
+.code-boxes:has(:disabled) {
+  opacity: 0.5;
+}
+
+.code-box {
+  position: relative;
+  display: flex;
+  flex: 1 1 0%;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  max-width: 52px;
+  height: 56px;
+  border: 1px solid color-mix(in srgb, var(--pv-fg) 20%, transparent);
+  border-radius: 12px;
+  background: hsl(var(--v2-background));
+  color: var(--pv-fg);
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 200ms ease-out, box-shadow 200ms ease-out;
+}
+
+.code-box[data-filled] {
+  border-color: color-mix(in srgb, var(--pv-primary) 60%, transparent);
+}
+
+.code-box[data-active] {
+  border-color: var(--pv-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pv-primary) 20%, transparent);
+}
+
+.code-box-caret {
+  position: absolute;
+  width: 1px;
+  height: 24px;
+  background: var(--pv-fg);
+}
+
+@media (max-width: 400px) {
+  .code-boxes {
+    gap: 6px;
+  }
+  .code-box {
+    height: 48px;
+    font-size: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-box {
+    transition: none;
+  }
+}

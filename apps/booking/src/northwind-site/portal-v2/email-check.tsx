@@ -16,24 +16,14 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Loader2, Mail } from 'lucide-react-nw';
 
-import { PV_BUTTON_SM } from '@/app/(northwind-v2)/northwind-site-v2/portal-v2/settings/_components/pv-kit';
-import { CodeInput } from '@/app/(northwind-v2)/northwind-site-v2/portal-v2/settings/_components/account-flows';
 import { confirmEmailChecked } from '@/lib/booking-server';
 import { Dialog } from '@nw/components/ui/dialog';
 import { useCustomerAuth } from '@nw/contexts/CustomerAuthContext';
 import { supabase } from '@nw/integrations/supabase/client';
 import { cn } from '@nw/lib/utils';
 
-import { PvDialogContent, PvDialogHeader } from './dialog';
-
-const CODE_LENGTH = 6;
-/** Supabase sends at most one code a minute to an address. */
-const RESEND_COOLDOWN_SECONDS = 60;
-
-const LINK =
-  'min-h-11 cursor-pointer font-medium underline-offset-2 outline-none hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-pv-primary/30 disabled:cursor-default disabled:text-pv-muted-fg disabled:no-underline';
+import { AccountWindow, CODE_LENGTH, CodeStep, RESEND_COOLDOWN_SECONDS, WINDOW_LINK, type WindowMessage } from './account-window';
 
 /** Ask the server to clear the mark for this session, then pick up the new login details. */
 async function passCheck(): Promise<boolean> {
@@ -53,7 +43,7 @@ function EmailCheck({ email }: { email: string }) {
   const { sendSignUpCode, signOut } = useCustomerAuth();
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
-  const [message, setMessage] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
+  const [message, setMessage] = useState<WindowMessage | null>(null);
   const [checking, setChecking] = useState(false);
   const [sending, setSending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -106,78 +96,33 @@ function EmailCheck({ email }: { email: string }) {
     setMessage({
       tone: 'error',
       text: error
-        ? 'That code is not right, or it has expired. Check it, or resend the code.'
+        ? 'That code is not right, or it has expired. Check it, or send a new one.'
         : 'We could not confirm your email just now. Please reload the page.',
     });
   };
 
-  const stay = (event: Event) => event.preventDefault();
-
   return (
     <Dialog open={open}>
-      <PvDialogContent
-        onEscapeKeyDown={stay}
-        onPointerDownOutside={stay}
-        onInteractOutside={stay}
-        data-testid="customer-email-check"
-      >
-        <PvDialogHeader
-          title="Check your email"
-          description={
-            <>
-              <Mail aria-hidden className="mr-1 inline size-3.5 align-middle" />
-              We sent a {CODE_LENGTH}-digit code to{' '}
-              <span className="font-medium text-pv-fg [overflow-wrap:anywhere]">{email}</span>. Enter it to keep using your
-              account.
-            </>
-          }
-        />
-
-        <div className="space-y-4">
-          <CodeInput
-            id="email-check-code"
-            className="mx-auto"
-            value={code}
-            onChange={setCode}
-            onComplete={(value) => void verify(value)}
-            disabled={checking}
-            autoFocus
-          />
-
-          {message ? (
-            <p
-              role={message.tone === 'error' ? 'alert' : 'status'}
-              className={cn('text-[13px]', message.tone === 'error' ? 'text-pv-danger' : 'text-pv-muted-fg')}
-            >
-              {message.text}
-            </p>
-          ) : null}
-
-          <button
-            type="button"
-            className={cn(PV_BUTTON_SM, 'h-11 w-full')}
-            onClick={() => void verify(code)}
-            disabled={checking || code.length !== CODE_LENGTH}
-          >
-            {checking ? <Loader2 aria-hidden className="animate-spin" /> : null}
-            {checking ? 'Checking…' : 'Verify'}
-          </button>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-            <button
-              type="button"
-              className={cn(LINK, 'text-pv-fg')}
-              onClick={() => void send(true)}
-              disabled={checking || sending || cooldown > 0}
-            >
-              {sending ? 'Sending…' : cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
-            </button>
-            <button type="button" className={cn(LINK, 'text-pv-muted-fg hover:text-pv-fg')} onClick={() => void signOut()}>
+      <AccountWindow closable={false} data-testid="customer-email-check">
+        <CodeStep
+          id="email-check-code"
+          email={email}
+          code={code}
+          onCode={setCode}
+          onSubmit={(value) => void verify(value)}
+          submitLabel="Verify"
+          checking={checking}
+          sending={sending}
+          cooldown={cooldown}
+          onResend={() => void send(true)}
+          message={message}
+          aside={
+            <button type="button" className={cn(WINDOW_LINK, 'text-pv-muted-fg hover:text-pv-fg')} onClick={() => void signOut()}>
               Sign out
             </button>
-          </div>
-        </div>
-      </PvDialogContent>
+          }
+        />
+      </AccountWindow>
     </Dialog>
   );
 }

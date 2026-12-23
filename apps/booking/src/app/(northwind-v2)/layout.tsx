@@ -11,6 +11,7 @@ import { CMS_EDIT_HEADER, TENANT_HEADER } from "@nw/lib/constants";
 import { resolveTenant } from "@nw/lib/cms/server";
 import { NORTHWIND_SITE_CSS } from "@nw/site-css";
 import { SuspendedNotice } from "@nw/site-v2/suspended-notice";
+import "@nw/password-reveal.css";
 
 /**
  * Root layout of Northwind's booking site v2 — the redesign being built beside

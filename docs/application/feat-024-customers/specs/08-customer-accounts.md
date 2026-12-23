@@ -17,8 +17,8 @@ The login every new customer gets, the emails about it, the email check, the tem
 - **08.9** The blocked email goes only to a customer blocked in the last ten minutes.
 - **08.10** A temporary password has at least 12 characters, letters and numbers, and no two are the same.
 - **08.11** Add Customer has four steps. Address is on the fourth, and email is required.
-- **08.12** A login marked as needing an email check gets a window over the customer portal that asks for the emailed code. It cannot be closed, and it comes back every time until a code, Google or a password reset proves the address. The code boxes, the check on the last digit and the 60 second wait before Resend code are the same as a new company's window after signup.
-- **08.13** While the password is temporary, every page of the customer portal has a line that opens the change-password form. It goes when a password is saved.
+- **08.12** A login marked as needing an email check gets a window over the customer portal that asks for the emailed code. It cannot be closed, and it comes back every time until a code, Google or a password reset proves the address. The code boxes, the check on the last digit and the 60 second wait before a new code are the same as a new company's window after signup.
+- **08.13** While the password is temporary, every page of the customer portal has a line that opens the change-password window over that page. The window asks for the new password, then the emailed code, and looks like the operator portal's. Settings opens the same window. The line goes when a password is saved.
 - **08.14** Guest and Authenticated are nowhere in the new portal's Customers.
 - **08.15** A blocked customer who signs in is told the company restricted their account, that they were emailed, and the company's contact email. The staff's reason is in neither the page nor the email.
 - **08.16** Someone who books on the website gets their login after paying, by the emailed code. They have no temporary password; a line they can close offers to set one.

@@ -10,7 +10,7 @@
  *   - Display name. Saved to the customer's row, scoped by id AND tenant.
  *   - Email address, with its verified state. Change it with a code to the
  *     new address; an unverified address is verified with a code to it.
- *   - Password. Changed with the operator's flow (account-flows.tsx). For an
+ *   - Password. Changed in the window the top line opens too (change-password-dialog.tsx). For an
  *     account made with Google there is no email sign-in yet: setting a
  *     password here also adds one (the `customer-email-login` function), so
  *     the customer can sign in with their email and password from then on.
@@ -32,11 +32,11 @@ import { useTenant } from '@nw/contexts/TenantContext';
 import { useCustomer } from '@nw/hooks/use-customer';
 import { supabase } from '@nw/integrations/supabase/client';
 import { cn } from '@nw/lib/utils';
+import { CodeInput } from '@nw/portal-v2/account-window';
+import { ChangePasswordDialog } from '@nw/portal-v2/change-password-dialog';
 
 import {
-  CodeInput,
   EmailChangeForm,
-  PasswordChangeForm,
   useAccountUser,
   useIdentities,
 } from '../_components/account-flows';
@@ -184,11 +184,6 @@ export function AccountSettings() {
     if (searchParams?.get('linked') === 'google') {
       setNotice({ tone: 'success', message: 'Your Google account is connected. You can sign in with it from now on.' });
     }
-  }, [searchParams]);
-
-  // From the banner about the temporary password: straight to the form.
-  useEffect(() => {
-    if (searchParams?.get('change') === 'password') setOpen('password');
   }, [searchParams]);
 
   const email = user?.email ?? '';
@@ -429,41 +424,28 @@ export function AccountSettings() {
               : 'Changing it signs you in with the new password from next time.'
           }
         >
-          {open === 'password' ? (
-            <div className="max-w-2xl">
-              <PasswordChangeForm
-                submitLabel={loaded && !emailIdentity ? 'Set password' : 'Update password'}
-                onCancel={() => setOpen(null)}
-                onDone={async () => {
-                  if (!emailIdentity) await addEmailSignIn();
-                  setOpen(null);
-                  setNotice({
-                    tone: 'success',
-                    message: emailIdentity
-                      ? 'Password updated. Your new password is live.'
-                      : `Password set. You can now sign in with ${email} and your password.`,
-                  });
-                }}
-              />
-            </div>
-          ) : (
-            <ReadOnlyValue
-              value={
-                loaded && !emailIdentity ? (
-                  <span className="text-pv-muted-fg">Not set</span>
-                ) : (
-                  <span aria-label="Password hidden" className="tracking-[0.3em] text-pv-muted-fg">
-                    ••••••••
-                  </span>
-                )
-              }
-              action={
-                <button type="button" className={PV_BUTTON_OUTLINE_SM} onClick={() => setOpen('password')} disabled={!email}>
-                  {loaded && !emailIdentity ? 'Set a password' : 'Change'}
-                </button>
-              }
-            />
-          )}
+          <ReadOnlyValue
+            value={
+              loaded && !emailIdentity ? (
+                <span className="text-pv-muted-fg">Not set</span>
+              ) : (
+                <span aria-label="Password hidden" className="tracking-[0.3em] text-pv-muted-fg">
+                  ••••••••
+                </span>
+              )
+            }
+            action={
+              <button type="button" className={PV_BUTTON_OUTLINE_SM} onClick={() => setOpen('password')} disabled={!email}>
+                {loaded && !emailIdentity ? 'Set a password' : 'Change'}
+              </button>
+            }
+          />
+          <ChangePasswordDialog
+            open={open === 'password'}
+            hasPassword={!loaded || !!emailIdentity}
+            onClose={() => setOpen(null)}
+            onSaved={emailIdentity ? undefined : addEmailSignIn}
+          />
         </SettingsRow>
 
         <SettingsRow
