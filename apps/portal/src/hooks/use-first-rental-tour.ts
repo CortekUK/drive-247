@@ -203,6 +203,8 @@ export interface FirstRentalTourState {
   /** Buttons on the card that do something (Connect Stripe, Book a call, Next topic). */
   actions: readonly TourAction[];
   runAction: (id: TourAction['id']) => void;
+  /** Opens Bryan's calendar over the tour, which stays where it is. Null unless this stop offers it. */
+  bookCall: (() => void) | null;
   /** The tab tour topic on screen, for the card's heading. Null on the quick tour. */
   tabTopic: { tourLabel: string; topicTitle: string } | null;
   /**
@@ -1017,6 +1019,13 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
       ? current.step.actionsFor(ctxRef.current)
       : [];
 
+  const callOnOffer = current?.step.id === 'onboarding-call' && ctxRef.current.firstSteps?.call === 'offer';
+  const openCall = useCallback(() => {
+    // Touched now, so the calendar opening does not take the tour away.
+    setAutoRun(null);
+    openOnboardingCall();
+  }, [setAutoRun]);
+
   /** A button on the card: the tour ends, then the thing happens. */
   const runAction = useCallback(
     (id: TourAction['id']) => {
@@ -1049,6 +1058,7 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
     body,
     actions,
     runAction,
+    bookCall: callOnOffer ? openCall : null,
     next,
     back,
     end,

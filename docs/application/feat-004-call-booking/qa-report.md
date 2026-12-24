@@ -48,7 +48,7 @@ New York is UTC minus 5 in December.
 ### 3. The calendar opens from the quick tour
 
 - **Why by hand:** PRD story 2.
-- **Do:** start the quick tour and press its "Book onboarding call" button.
+- **Do:** start the quick tour, go to its last stop and press "Pick a time with Bryan".
 - **You should see:** the same calendar as item 2.
 - [ ] Checked
 

@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 13 of 96 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 13 of 97 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 13 of 96 |
+| 1. Full check | `ray2` only, never localhost | 13 of 97 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -943,8 +943,17 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Where:** ray2
 - **Why by hand:** spec 02.16, timing on a real connection
 - **Do:** Time it from pressing "Create my workspace" until you see your dashboard. Do it twice.
-- **You should see:** About 10 to 12 seconds to the dashboard itself. Before 24 Dec it was about 30 to the portal page alone. (Timed on ray2 on a computer, 24 Dec: 12.0.)
+- **You should see:** About 9 to 12 seconds to the dashboard itself. Before 24 Dec it was about 30 to the portal page alone. (Timed on ray2 on a computer, 24 Dec: 10.9.)
 - **How to be sure:** In the portal, your booking site has its starter pages, and the welcome email arrives within a minute.
+- [ ] Checked
+
+#### 103. Bryan's calendar inside the tour (Neema's and Ghulam's video, 24 Dec)
+
+- **Where:** ray2, on a computer and on a phone
+- **Why by hand:** feat-004 spec 09.25 to 09.27, a screen
+- **Do:** In a new company, go through the tour to its last stop, "Book a free onboarding call". Press "Pick a time with Bryan". Close the calendar with its cross, then press Bryan's card itself. Close it again and press Next. Do not book a real time.
+- **You should see:** Bryan's calendar opens in front of you both times, and the tour is not on top of it. When you close it, the tour is back on the same stop. Next goes to the last card.
+- **How to be sure:** The tour never ends or starts again because of the calendar, and you can finish it without booking.
 - [ ] Checked
 
 #### 50. Every screen on a real iPhone and Android phone

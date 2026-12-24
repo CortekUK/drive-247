@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, Check, ExternalLink, LayoutDashboard, Loader2, MousePointer2, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ExternalLink, LayoutDashboard, Loader2, MousePointer2, X } from 'lucide-react';
 
 import { Button } from '@/components/ui-v2/button';
 import { cn } from '@/lib/utils';
@@ -17,6 +17,7 @@ import {
 } from '@/components/illustrations-v2/scenes/rental-needs';
 import { MOTION_IN, MOTION_OFFSET, MOTION_OUT } from '@/lib/motion';
 import { endFakeQuickTour } from '@/lib/fake-quick-tour';
+import { useOnboardingCallOpen } from '@/lib/onboarding-call-open';
 import { useFirstRentalTourEligible } from '@/hooks/use-first-rental-tour';
 import { TourSync } from '@/components/onboarding/tour-sync';
 import { TourIcon } from '@/components/onboarding/tour-icon';
@@ -81,6 +82,10 @@ function FirstRentalTourLayer({ suppressed }: { suppressed: boolean }) {
   const systemPriority = useSystemAnnouncementPriority();
   const stepAside = tour.yieldsToSystem && systemPriority !== 'idle';
 
+  // Bryan's calendar, opened from the tour: the tour is off screen while it is up
+  // (it would block the presses and the typing) and comes back to the same stop.
+  const callOpen = useOnboardingCallOpen();
+
   // Portals need a document. Next renders this on the server first.
   useEffect(() => setMounted(true), []);
 
@@ -112,7 +117,7 @@ function FirstRentalTourLayer({ suppressed }: { suppressed: boolean }) {
     }
   }, [tour.phase]);
 
-  if (!mounted || stepAside) return null;
+  if (!mounted || stepAside || callOpen) return null;
 
   if (tour.phase === 'prompt') {
     return createPortal(
@@ -165,6 +170,7 @@ function FirstRentalTourLayer({ suppressed }: { suppressed: boolean }) {
           body={tour.body}
           actions={tour.actions}
           onAction={tour.runAction}
+          onBookCall={tour.bookCall}
           onNext={tour.next}
           onBack={tour.back}
           onEnd={tour.end}
@@ -776,6 +782,7 @@ function TourLayer({
   body,
   actions = [],
   onAction,
+  onBookCall = null,
   onNext,
   onBack,
   onEnd,
@@ -802,6 +809,8 @@ function TourLayer({
   /** Buttons that end the tour and do something (the last card's Connect Stripe, Book a call). */
   actions?: readonly TourAction[];
   onAction?: (id: TourAction['id']) => void;
+  /** The onboarding-call stop: opens Bryan's calendar and keeps the tour here. */
+  onBookCall?: (() => void) | null;
   onNext: () => void;
   onBack: () => void;
   onEnd: () => void;
@@ -966,7 +975,10 @@ function TourLayer({
   // Keyboard. Escape always ends it — a tour you cannot dismiss with Escape is
   // a tour people resent.
   useEffect(() => {
+    const since = performance.now();
     const onKey = (e: KeyboardEvent) => {
+      // The Escape that closed Bryan's calendar also brought this card back: not meant for it.
+      if (e.timeStamp < since) return;
       if (e.key === 'Escape') {
         // A step that closes a dialog sends its own Escape; that one is not the operator's.
         if ((e as KeyboardEvent & { __tour?: boolean }).__tour) return;
@@ -1090,6 +1102,19 @@ function TourLayer({
       aria-live="polite"
     >
       <style>{'html[data-tour-dock-off] [data-record-dock] { visibility: hidden; }'}</style>
+      {onBookCall && anchorBox && (
+        // Bryan's card itself, pressable through the tour. The button on the
+        // tour card does the same, so this one is for the pointer only.
+        <button
+          type="button"
+          aria-hidden="true"
+          tabIndex={-1}
+          data-tour-press-call=""
+          onClick={onBookCall}
+          className="absolute cursor-pointer rounded-xl"
+          style={{ ...anchorBox, pointerEvents: 'auto' }}
+        />
+      )}
       {tip && <TourCursor x={tip.x} y={tip.y} reduceMotion={reduceMotion} />}
 
       <AnimatePresence mode="wait">
@@ -1153,6 +1178,13 @@ function TourLayer({
             </div>
 
             <p className="text-[14px] leading-relaxed text-muted-foreground">{body || step.body}</p>
+
+            {onBookCall && (
+              <Button type="button" className="mt-1.5 w-full max-sm:h-10" onClick={onBookCall}>
+                <CalendarDays className="size-4" aria-hidden="true" />
+                Pick a time with Bryan
+              </Button>
+            )}
 
             {isWelcome && <RentalNeeds />}
 
@@ -1242,7 +1274,8 @@ function TourLayer({
                   </>
                 )
               ) : (
-                <Button type="button" size="sm" onClick={onNext}>
+                // Beside the calendar button, Next is the quieter choice.
+                <Button type="button" size="sm" variant={onBookCall ? 'outline' : 'default'} onClick={onNext}>
                   {isFirst && !topic ? "Let's go" : 'Next'}
                 </Button>
               )}
