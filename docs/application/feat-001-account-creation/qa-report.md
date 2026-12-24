@@ -942,8 +942,8 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 - **Where:** ray2
 - **Why by hand:** spec 02.16, timing on a real connection
-- **Do:** Time it from pressing "Create my workspace" until the portal starts to open. Do it twice.
-- **You should see:** About 7 to 10 seconds. It was about 30 before. (Timed on ray2, 24 Dec: ready at 7.0, the portal page opened at 9.6.)
+- **Do:** Time it from pressing "Create my workspace" until you see your dashboard. Do it twice.
+- **You should see:** About 10 to 12 seconds to the dashboard itself. Before 24 Dec it was about 30 to the portal page alone. (Timed on ray2 on a computer, 24 Dec: 12.0.)
 - **How to be sure:** In the portal, your booking site has its starter pages, and the welcome email arrives within a minute.
 - [ ] Checked
 

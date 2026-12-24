@@ -14,6 +14,7 @@ export function portalRootOf(host: string): string | null {
 }
 
 const LOGO = "/icons/apple-touch-icon.png";
+const GOOGLE_FONT = "https://fonts.googleapis.com/css2";
 let list: Promise<string[]> | null = null;
 let warmed = "";
 
@@ -23,7 +24,7 @@ export function readPortalFiles(): Promise<string[]> {
   list ??= fetch("/api/portal-files")
     .then((r) => (r.ok ? r.json() : { files: [] }))
     .then((d: { files?: unknown }) =>
-      Array.isArray(d.files) ? d.files.filter((f): f is string => typeof f === "string" && f.startsWith("/_next/static/")) : [],
+      Array.isArray(d.files) ? d.files.filter((f): f is string => typeof f === "string" && (f.startsWith("/_next/static/") || f.startsWith(GOOGLE_FONT))) : [],
     )
     .catch(() => []);
   return list;
@@ -44,9 +45,9 @@ export async function warmPortal(slug: string | null | undefined): Promise<void>
       const link = document.createElement("link");
       link.rel = rel;
       const path = file.split("?")[0];
-      link.as = path.endsWith(".css") ? "style" : path.endsWith(".woff2") ? "font" : path.endsWith(".js") ? "script" : "image";
+      link.as = path.endsWith(".css") || path === GOOGLE_FONT ? "style" : path.endsWith(".woff2") ? "font" : path.endsWith(".js") ? "script" : "image";
       if (link.as === "font") link.crossOrigin = "anonymous";
-      link.href = origin + file;
+      link.href = path === GOOGLE_FONT ? file : origin + file;
       document.head.appendChild(link);
     }
   } catch {
