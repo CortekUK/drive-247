@@ -234,6 +234,13 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
   const [message, setMessage] = useState<{ tone: "error" | "info"; text: string } | null>(null);
   const [cooldown, setCooldown] = useState(0);
 
+  // The boxes are off while a code is checked, which drops the cursor (and a
+  // phone's keyboard). After a wrong one, put it back.
+  const [wrongTries, setWrongTries] = useState(0);
+  useEffect(() => {
+    if (wrongTries > 0) document.getElementById("verify-code")?.focus();
+  }, [wrongTries]);
+
   // Where the window starts: the code, unless the email is already proved.
   useEffect(() => {
     if (user?.email) setEmail(user.email);
@@ -307,8 +314,7 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
       }
       setCode("");
       setMessage({ tone: "error", text: r.error ?? "That code is not right." });
-      // The boxes were off while it was checked, which drops the cursor (and a phone's keyboard).
-      setTimeout(() => document.getElementById("verify-code")?.focus(), 0);
+      setWrongTries((v) => v + 1);
     },
     [busy, refresh],
   );
