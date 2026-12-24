@@ -45,7 +45,7 @@ from an email, on the v2 portal. The functions behind them are spec 04.
 
 - 09.25 The tour's last stop is Bryan's card. While the state is `offer` the tour card has `Pick a time with Bryan`, and both that button and Bryan's card open the calendar (Ghulam, 24 Dec 2026).
 - 09.26 The tour is off screen while the calendar is open. Closed or booked, the tour comes back to the same stop. It does not end, and Escape closes only the calendar.
-- 09.27 Booking is optional: `Next` goes on without it. Once booked, the stop says when the call is and has no button.
+- 09.27 Booking is optional: `Next` goes on without it. Once booked, the stop is titled `Your onboarding call is booked`, says when it is and has no button.
 
 **On a phone**
 

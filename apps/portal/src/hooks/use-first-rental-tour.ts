@@ -202,6 +202,8 @@ export interface FirstRentalTourState {
   body?: string;
   /** Buttons on the card that do something (Connect Stripe, Book a call, Next topic). */
   actions: readonly TourAction[];
+  /** The card's title for this company (`titleFor`), else the step's own. */
+  title: string;
   runAction: (id: TourAction['id']) => void;
   /** Opens Bryan's calendar over the tour, which stays where it is. Null unless this stop offers it. */
   bookCall: (() => void) | null;
@@ -1004,6 +1006,7 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
   const detail = current?.step.detail ? current.step.detail(ctxRef.current) : null;
   // Worked out at draw time, like `detail`, so state that lands mid-tour is used.
   const body = current ? (current.step.bodyFor ? current.step.bodyFor(ctxRef.current) : current.step.body) : '';
+  const title = current ? (current.step.titleFor ? current.step.titleFor(ctxRef.current) : current.step.title) : '';
   const tabNow = activeTabTourRef.current;
   const isLastTabStep = !!tabNow && index === steps.length - 1;
   const upNext =
@@ -1056,6 +1059,7 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
     detail,
     body,
     actions,
+    title,
     runAction,
     bookCall: callOnOffer ? openCall : null,
     next,
