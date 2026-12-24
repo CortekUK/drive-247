@@ -259,8 +259,8 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
     await supabase.auth.refreshSession().catch(() => undefined);
   }, []);
 
-  // The code goes out when the window opens (spec 03.21). One that still works
-  // is in the inbox already, so that is used, and the wait runs before another
+  // The code goes out when the window opens (spec 03.21). One sent in the last 10
+  // minutes is at the top of the inbox already, so that is used, and the wait runs before another
   // can be asked for (Ghulam, 23 Dec).
   const [sending, setSending] = useState(false);
   const sendFirst = useCallback(async () => {
@@ -307,6 +307,8 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
       }
       setCode("");
       setMessage({ tone: "error", text: r.error ?? "That code is not right." });
+      // The boxes were off while it was checked, which drops the cursor (and a phone's keyboard).
+      setTimeout(() => document.getElementById("verify-code")?.focus(), 0);
     },
     [busy, refresh],
   );
@@ -453,7 +455,7 @@ export function VerifyAccountDialogV2({ suppressed = false }: { suppressed?: boo
                 {sending ? "Sending a 6-digit code to" : "Enter the 6-digit code we sent to"}
                 <span className="block font-medium text-foreground [overflow-wrap:anywhere]">{email}</span>
               </p>
-              <CodeInput id="verify-code" className="max-w-none" value={code} onChange={setCode} onComplete={(v) => void verify(v)} disabled={busy} autoFocus />
+              <CodeInput id="verify-code" className="max-w-none [&>div]:max-w-none" value={code} onChange={setCode} onComplete={(v) => void verify(v)} disabled={busy} autoFocus />
               {messageLine}
               <Button className="min-h-11 w-full" onClick={() => void verify(code)} disabled={busy || code.trim().length !== 6}>
                 {busy && <Loader2 className="animate-spin" aria-hidden />}

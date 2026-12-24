@@ -48,11 +48,10 @@ spec 04.
 - 03.18 ~~The password part uses the signup rule (8+ characters, a letter and a number), not the
   portal's own 12-character rule for changing a password from the profile.~~ Replaced by 03.10 on
   22 Dec 2026: one rule everywhere in the portal.
-- 03.19 When the code part first opens, "Send a new code" counts down from 60 seconds before it can be
-  pressed, as long as the code already sent is under 30 minutes old. With an expired code, or none
-  sent, it can be pressed at once. (Ghulam, 23 Dec 2026; `codeWaitOnOpen`.)
-- 03.21 The window sends the code itself when it opens, if no code that still works has been sent. If
-  one has, it asks for that one and sends nothing. If a code was sent less than 60 seconds ago from
+- 03.19 When the code part opens, "Send a new code" counts down from 60 seconds before it can be pressed.
+  (Ghulam, 23 Dec 2026; `codeWaitOnOpen`.)
+- 03.21 The window sends the code itself when it opens, unless one was sent in the last 10 minutes.
+  Then it asks for that one and sends nothing. If a code was sent less than 60 seconds ago from
   another tab, it counts down instead of showing an error.
 - 03.20 "Send a new code" sits under the left end of the Verify button and "Wrong email?" under the
   right end.
