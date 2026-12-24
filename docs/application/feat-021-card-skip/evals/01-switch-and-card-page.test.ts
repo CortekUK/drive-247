@@ -47,7 +47,7 @@ describe("01 the switch and the card page", () => {
     expect(SCREEN).toMatch(/!state\.payment\.promo && !cardSkipping;/);
     expect(PROVIDER).toMatch(/markCardSkipRequested\(\);[\s\S]{0,200}writeExitOfferSeen\(\);/);
     expect(SCREEN).toContain('<SignupWaitScreen label="Starting your free trial…" />');
-    expect(BUILD).toContain("<SignupWaitScreen label={succeeded || lastLine ? LAST_LINE : BUILDING_LINE} />");
+    expect(BUILD).toContain("<SignupWaitScreen label={line} />");
   });
 
   it("01.7 the website asks at most once a minute and reads any failure as off", () => {
