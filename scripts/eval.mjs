@@ -36,7 +36,7 @@ if (!folder) {
 }
 const dir = join(APP, folder, "evals");
 const files = existsSync(dir) ? readdirSync(dir).filter((f) => (!only || f.startsWith(`${only}-`))).sort() : [];
-const scripts = files.filter((f) => f.endsWith(".mjs"));
+const scripts = files.filter((f) => f.endsWith(".mjs") && !f.startsWith("_"));
 const tests = files.filter((f) => f.endsWith(".test.ts"));
 if (!scripts.length && !tests.length) {
   console.error(`No evals in ${relative(ROOT, dir)}${only ? ` for spec ${only}` : ""}.`);

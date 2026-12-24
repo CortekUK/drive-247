@@ -49,10 +49,20 @@ export function GoogleAdsMark({ className }: { className?: string }) {
   );
 }
 
-export function SourceMark({ source, className }: { source: "meta" | "google" | "manual"; className?: string }) {
-  if (source === "meta") return <MetaMark className={className} />;
-  if (source === "google") return <GoogleAdsMark className={className} />;
-  return null;
+/** The "by hand" mark: a simple person outline, since it is not a brand. */
+export function ByHandMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6" />
+    </svg>
+  );
 }
 
-export const SOURCE_LABEL = { meta: "Meta", google: "Google", manual: "Added by hand" } as const;
+export function SourceMark({ source, className }: { source: "meta" | "google" | "by_hand"; className?: string }) {
+  if (source === "meta") return <MetaMark className={className} />;
+  if (source === "google") return <GoogleAdsMark className={className} />;
+  return <ByHandMark className={className} />;
+}
+
+export const SOURCE_LABEL = { meta: "Meta", google: "Google", by_hand: "By hand" } as const;

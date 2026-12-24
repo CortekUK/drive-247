@@ -116,6 +116,7 @@ import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { LOCKED_PUBLISHED_SLUG, useCMSPages } from "@/hooks/use-cms-pages";
 import { useCmsOutline } from "@/stores/cms-outline-store";
 import { getTabKeysForRoute } from "@/lib/permissions";
+import { isGrowthEnabled } from "@/lib/v2";
 import { UserMenuV2, SettingsLinkV2 } from "@/components/shared/layout/user-menu-v2";
 import { OrgSwitcher } from "@/components/shared/layout/org-switcher";
 import { OnboardingCallSidebarCard } from "@/components/onboarding/onboarding-call-sidebar";
@@ -447,12 +448,14 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
   // manager grant that hides "Website Content" from the v1 sidebar. Without
   // this a restricted manager would reach every CMS page from the section tabs.
   const canSeeCms = !isManager || canView("cms");
-  // Growth (Dec 2026): the third side. `/growth` has no grant of its own yet,
-  // so this is the same lookup `filterItem` makes below, written out because
-  // that helper is declared further down: a route with no tab key is open to
-  // everyone, and the day one is added a manager needs it to see the side.
+  // Growth (feat-035): the third side. Northwind only for now — the same strict
+  // gate the server route uses (serverGrowthEnabled), so a non-northwind v2
+  // tenant never sees the tab. On top of that, a manager needs the 'growth'
+  // grant (viewer or editor) like any other side.
+  const growthEnabled = isGrowthEnabled(tenantSlug);
   const growthKeys = getTabKeysForRoute("/growth");
-  const canSeeGrowth = !isManager || growthKeys.length === 0 || growthKeys.some((k) => canView(k));
+  const canSeeGrowth =
+    growthEnabled && (!isManager || growthKeys.length === 0 || growthKeys.some((k) => canView(k)));
   const view: RailView =
     activeView === "cms" ? (canSeeCms ? "cms" : "admin") : activeView === "growth" ? (canSeeGrowth ? "growth" : "admin") : "admin";
   const showSideTabs = canSeeCms || canSeeGrowth;
