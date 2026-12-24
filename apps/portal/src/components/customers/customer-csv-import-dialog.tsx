@@ -19,12 +19,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { confirmAccountFirst } from "@/lib/verify-account-gate";
 import { useAuthStore } from "@/stores/auth-store";
 import { useTenant } from "@/contexts/TenantContext";
+import { CustomerCsvMatchStep } from "@/components/customers/customer-csv-match-step";
 import {
   MAX_BYTES,
   MAX_ROWS,
   collectWarnings,
   parseCustomersCsv,
+  readColumns,
+  type ColumnMap,
   type CustomerCsvResult,
+  type FileColumns,
   type ImportWarning,
 } from "@/lib/customers-csv";
 
@@ -33,7 +37,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
 }
 
-type Stage = "choose" | "review" | "done";
+type Stage = "choose" | "match" | "review" | "done";
 
 export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
   const { tenant } = useTenant();
@@ -48,6 +52,10 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
   const [warnings, setWarnings] = useState<ImportWarning[]>([]);
   const [outcome, setOutcome] = useState<{ inserted: number; failed: ImportFailure[] } | null>(null);
   const [precheckFailed, setPrecheckFailed] = useState(false);
+  const [text, setText] = useState("");
+  const [columns, setColumns] = useState<FileColumns | null>(null);
+  const [columnMap, setColumnMap] = useState<ColumnMap>({});
+  const [nameMissing, setNameMissing] = useState(false);
 
   const reset = () => {
     setStage("choose");
@@ -56,6 +64,10 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
     setWarnings([]);
     setOutcome(null);
     setPrecheckFailed(false);
+    setText("");
+    setColumns(null);
+    setColumnMap({});
+    setNameMissing(false);
     if (fileRef.current) fileRef.current.value = "";
   };
 
@@ -79,67 +91,17 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
     setParsing(true);
     setFileName(file.name);
     try {
-      const text = await file.text();
-
-      // First pass discovers which emails and licences the file actually uses, so
-      // we ask the database only about those instead of pulling the whole book —
-      // which PostgREST silently caps, quietly missing duplicates.
-      const firstPass = parseCustomersCsv(text);
-      const emails = firstPass.rows.map((r) => r.email).filter(Boolean) as string[];
-      const licences = firstPass.rows.map((r) => r.licenseNumber).filter(Boolean) as string[];
-
-      // A single .in() list becomes a GET URL and the gateway rejects it well
-      // before MAX_ROWS — measured around 1,200 real licence numbers. Chunk it.
-      const CHUNK = 300;
-      const lookup = async (column: string, values: string[]): Promise<string[] | null> => {
-        const found: string[] = [];
-        for (let i = 0; i < values.length; i += CHUNK) {
-          const { data, error } = await supabase
-            .from("customers")
-            .select(column)
-            .in(column, values.slice(i, i + CHUNK));
-          // A failed pre-check must NOT look like "no conflicts found".
-          if (error) return null;
-          for (const r of data ?? []) {
-            const v = (r as Record<string, unknown>)[column];
-            if (v) found.push(String(v));
-          }
-        }
-        return found;
-      };
-
-      const existingEmails = new Set<string>();
-      let precheckOk = true;
-
-      if (emails.length > 0 && tenant?.id) {
-        // Email uniqueness is per tenant, so scope it.
-        const found: string[] = [];
-        for (let i = 0; i < emails.length; i += CHUNK) {
-          const { data, error } = await supabase
-            .from("customers")
-            .select("email")
-            .eq("tenant_id", tenant.id)
-            .in("email", emails.slice(i, i + CHUNK));
-          if (error) { precheckOk = false; break; }
-          for (const r of data ?? []) if (r.email) found.push(String(r.email));
-        }
-        for (const e of found) existingEmails.add(e.toLowerCase());
+      const content = await file.text();
+      const found = readColumns(content);
+      if (found?.needsMatching) {
+        // Their column names are not ours: they check the match before anything is read further.
+        setText(content);
+        setColumns(found);
+        setColumnMap(found.map);
+        setStage("match");
+        return;
       }
-
-      // Licence uniqueness is GLOBAL — this index carries no tenant predicate.
-      const existingLicenses = new Set<string>();
-      if (precheckOk && licences.length > 0) {
-        const found = await lookup("license_number", licences);
-        if (found === null) precheckOk = false;
-        else for (const l of found) existingLicenses.add(l);
-      }
-
-      setPrecheckFailed(!precheckOk);
-      const parsed = parseCustomersCsv(text, { existingEmails, existingLicenses });
-
-      setResult(parsed);
-      setWarnings(collectWarnings(parsed.rows));
-      setStage("review");
+      await check(content);
     } catch (err: any) {
       toast({
         title: "Could not read that file",
@@ -147,6 +109,88 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
         variant: "destructive",
       });
       reset();
+    } finally {
+      setParsing(false);
+    }
+  };
+
+  /** Compare the file with the customers already here, then show what will be imported. */
+  const check = async (content: string, map?: ColumnMap) => {
+    // First pass discovers which emails and licences the file actually uses, so
+    // we ask the database only about those instead of pulling the whole book —
+    // which PostgREST silently caps, quietly missing duplicates.
+    const firstPass = parseCustomersCsv(content, { columnMap: map });
+    const emails = firstPass.rows.map((r) => r.email).filter(Boolean) as string[];
+    const licences = firstPass.rows.map((r) => r.licenseNumber).filter(Boolean) as string[];
+
+    // A single .in() list becomes a GET URL and the gateway rejects it well
+    // before MAX_ROWS — measured around 1,200 real licence numbers. Chunk it.
+    const CHUNK = 300;
+    const lookup = async (column: string, values: string[]): Promise<string[] | null> => {
+      const found: string[] = [];
+      for (let i = 0; i < values.length; i += CHUNK) {
+        const { data, error } = await supabase
+          .from("customers")
+          .select(column)
+          .in(column, values.slice(i, i + CHUNK));
+        // A failed pre-check must NOT look like "no conflicts found".
+        if (error) return null;
+        for (const r of data ?? []) {
+          const v = (r as Record<string, unknown>)[column];
+          if (v) found.push(String(v));
+        }
+      }
+      return found;
+    };
+
+    const existingEmails = new Set<string>();
+    let precheckOk = true;
+
+    if (emails.length > 0 && tenant?.id) {
+      // Email uniqueness is per tenant, so scope it.
+      const found: string[] = [];
+      for (let i = 0; i < emails.length; i += CHUNK) {
+        const { data, error } = await supabase
+          .from("customers")
+          .select("email")
+          .eq("tenant_id", tenant.id)
+          .in("email", emails.slice(i, i + CHUNK));
+        if (error) { precheckOk = false; break; }
+        for (const r of data ?? []) if (r.email) found.push(String(r.email));
+      }
+      for (const e of found) existingEmails.add(e.toLowerCase());
+    }
+
+    // Licence uniqueness is GLOBAL — this index carries no tenant predicate.
+    const existingLicenses = new Set<string>();
+    if (precheckOk && licences.length > 0) {
+      const found = await lookup("license_number", licences);
+      if (found === null) precheckOk = false;
+      else for (const l of found) existingLicenses.add(l);
+    }
+
+    setPrecheckFailed(!precheckOk);
+    const parsed = parseCustomersCsv(content, { existingEmails, existingLicenses, columnMap: map });
+
+    setResult(parsed);
+    setWarnings(collectWarnings(parsed.rows));
+    setStage("review");
+  };
+
+  const continueFromMatch = async () => {
+    if (columnMap.name === undefined && columnMap.firstName === undefined && columnMap.lastName === undefined) {
+      setNameMissing(true);
+      return;
+    }
+    setParsing(true);
+    try {
+      await check(text, columnMap);
+    } catch (err: any) {
+      toast({
+        title: "Could not check that file",
+        description: err?.message ?? "Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setParsing(false);
     }
@@ -176,6 +220,7 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
 
   const rows = result?.rows ?? [];
   const rejected = result?.rejected ?? [];
+  const accounted = rows.length + rejected.length + (result?.repeats ?? 0);
 
   return (
     <Dialog open={open} onOpenChange={close}>
@@ -218,12 +263,25 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
                 Name. Everything else is optional.
               </p>
               <p>
-                We also recognise Email, Phone, Address, City, State, ZIP, Driver&apos;s License, Date of
-                Birth, Status and Date Created. Blank cells stay blank.
+                We also take Email, Phone, Address, City, State, ZIP, Driver&apos;s License, Date of Birth,
+                Status and Date Created. If your columns have other names, you match them in the next step.
               </p>
               <p>Up to {MAX_ROWS.toLocaleString()} rows per file.</p>
             </div>
           </div>
+        )}
+
+        {stage === "match" && columns && (
+          <CustomerCsvMatchStep
+            file={columns}
+            fileName={fileName}
+            map={columnMap}
+            onChange={(next) => {
+              setColumnMap(next);
+              setNameMissing(false);
+            }}
+            nameMissing={nameMissing}
+          />
         )}
 
         {stage === "review" && result?.fileProblem && (
@@ -234,9 +292,6 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
             </div>
             <div className="space-y-1 text-xs text-rose-700/90">
               <p>{result.fileProblem}</p>
-              {result.ignoredColumns.length > 0 && (
-                <p>Columns we don&apos;t recognise: {result.ignoredColumns.join(", ")}</p>
-              )}
               <p>Nothing was saved.</p>
             </div>
           </div>
@@ -267,10 +322,10 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
               </div>
             )}
 
-            {result.totalDataRows !== rows.length + rejected.length && (
+            {result.totalDataRows !== accounted && (
               <div className="rounded-md border border-rose-300 bg-rose-50 dark:bg-rose-950/20 p-3 text-xs text-rose-800">
                 The file contains {result.totalDataRows} rows but only{" "}
-                {rows.length + rejected.length} were accounted for. Do not import — please send us the
+                {accounted} were accounted for. Do not import — please send us the
                 file so we can look at it.
               </div>
             )}
@@ -279,9 +334,16 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
               {result.totalDataRows} row{result.totalDataRows === 1 ? "" : "s"} read from{" "}
               <span className="font-medium">{fileName}</span>
               {result.ignoredColumns.length > 0 && (
-                <> · ignored columns: {result.ignoredColumns.join(", ")}</>
+                <> · Not imported: {result.ignoredColumns.join(", ")}</>
               )}
             </p>
+
+            {result.repeats > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {result.repeats} row{result.repeats === 1 ? " repeats" : "s repeat"} a customer already in this file, so{" "}
+                {result.repeats === 1 ? "it is" : "they are"} left out. Each person is added once.
+              </p>
+            )}
 
             {rejected.length > 0 && (
               <div className="rounded-md border bg-muted/40 p-3">
@@ -360,18 +422,34 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
 
         {/* The shared footer has no gap between its stacked buttons on a phone. */}
         <DialogFooter className="gap-2 sm:gap-0">
-          {stage === "review" && (
+          {stage === "match" && (
             <>
-              <Button variant="outline" onClick={reset} disabled={importer.isPending}>
+              <Button variant="outline" onClick={reset} disabled={parsing}>
                 Choose another file
               </Button>
+              <Button onClick={continueFromMatch} disabled={parsing}>
+                {parsing ? "Checking..." : "Continue"}
+              </Button>
+            </>
+          )}
+          {stage === "review" && (
+            <>
+              {columns ? (
+                <Button variant="outline" onClick={() => setStage("match")} disabled={importer.isPending}>
+                  Back to columns
+                </Button>
+              ) : (
+                <Button variant="outline" onClick={reset} disabled={importer.isPending}>
+                  Choose another file
+                </Button>
+              )}
               {!result?.fileProblem && (
                 <Button
                   onClick={runImport}
                   disabled={
                     rows.length === 0 ||
                     importer.isPending ||
-                    result?.totalDataRows !== rows.length + rejected.length
+                    result?.totalDataRows !== accounted
                   }
                 >
                   {importer.isPending ? "Importing..." : `Import ${rows.length} customer${rows.length === 1 ? "" : "s"}`}

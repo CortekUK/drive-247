@@ -1246,6 +1246,7 @@ Every booking, payment and agreement hangs off a customer. On 10 December 2026 t
 20. **A blocked renter tries to sign in.** The sign-in page says the company restricted their account, that they were emailed, and who to write to. Once unblocked they sign in as before.
 21. **A renter books on the website without an account.** After paying they type a code from their email, and that is their account. A line in it offers to set a password.
 22. **Staff send sign-in details again.** On the renter's page they press Send sign-in details. This is also how someone added before this change, or by an import, gets their login. None of them is emailed by itself.
+23. **Staff bring a list from another system.** They press Import CSV and choose a file. Its columns can have any names, and there can be fewer or more of them than ours. The columns we recognise are filled in; for the rest, staff pick which of their columns it is, or leave it. Columns we have no place for are listed as not imported. Then they see who is ready, who cannot be imported and why, and nothing is saved until they press Import. A file from Turo has one line for each trip, so a guest with several trips is added once.
 
 ### The rules
 - A renter belongs to one company. Nobody outside that company's staff, and the renter themself, can read their details, rentals, payments, ID checks or agreements.
@@ -1254,6 +1255,7 @@ Every booking, payment and agreement hangs off a customer. On 10 December 2026 t
 - A name must contain letters. A phone must have at least 7 digits. A birth date must be between 1900 and today.
 - A Rejected status always carries a reason. So does a block made from the list.
 - Only staff of the renter's own company, with edit access, can block or unblock them.
+- Only a name is needed to import a customer. A detail that is not in the file stays empty, and one line that cannot be read never stops the others.
 - Every new renter has a login. There is no Guest any more.
 - A renter who already signs in with that email, here or at another company, keeps their own password. The email says so.
 - An email typed by staff counts as checked. One typed by the renter is checked with a code.
