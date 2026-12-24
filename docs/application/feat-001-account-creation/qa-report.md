@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 12 of 100 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 13 of 100 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 12 of 100 |
+| 1. Full check | `ray2` only, never localhost | 13 of 100 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -924,7 +924,8 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** on **Customers** press **Tour**, then **Adding a customer**, and press Next to the end. Do the same with **Vehicles**, **Adding a vehicle**.
 - **You should see:** the keyboard stays closed on every step.
 - **How to be sure:** after the tour, open **Add Customer** yourself and tap a field: the keyboard opens as usual.
-- [ ] Checked
+- [x] Checked · Hamza · 24 Dec 2026 · on https://northwind.portal.ray2.drive-247.com, on a phone
+- **They said:** "Yes, stays closed" (about Adding a customer; Adding a vehicle was only run at phone size in Chrome, where no field was selected)
 
 ### H. Phones and emails as received
 

@@ -32,6 +32,7 @@ import {
   SIGNUP_ENTER,
   PhoneHeadingRoomContext,
   SignupLogoLoader,
+  SignupWaitScreen,
   SignupWash,
 } from "./signup-ui";
 
@@ -744,7 +745,7 @@ export function OnboardingScreen() {
                       ) : null}
 
                       {dialogStep === "payment" && !isMockSignup() ? (
-                        <SignupLogoLoader label="Starting your free trial…" />
+                        <SignupWaitScreen label="Starting your free trial…" />
                       ) : dialogStep === "payment" ? (
                         <PaymentStep
                           plan={plan}

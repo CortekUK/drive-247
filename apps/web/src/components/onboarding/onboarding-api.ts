@@ -514,6 +514,7 @@ export function signupBegin(b: SignupBeginRequest): Promise<SignupBeginResponse>
     auth: "anon",
     timeoutMs: 25_000,
     dedupeKey: `signup-begin:${b.email.trim().toLowerCase()}`,
+    nearDatabase: true,
   });
 }
 
@@ -594,6 +595,7 @@ export function signupBeginOauth(
     auth: "session",
     timeoutMs: 25_000,
     dedupeKey: `signup-begin-oauth:${b.planId}`,
+    nearDatabase: true,
   });
 }
 
@@ -904,6 +906,8 @@ export function signupProvision(b: ProvisionRequest): Promise<ProvisionResponse>
     auth: "session",
     timeoutMs: 180_000,
     dedupeKey: "signup-provision",
+    // Dozens of small queries: near the visitor it took 21 s at the median (24 Dec).
+    nearDatabase: true,
   });
 }
 
