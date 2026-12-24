@@ -104,7 +104,7 @@ export function CustomerCsvMatchStep({ file, fileName, map, onChange, nameMissin
           aria-label={`Column for ${LABELS[field]}`}
           className="w-[55%] shrink-0 text-left"
         >
-          <SelectValue placeholder="Choose your column" />
+          <SelectValue placeholder="Choose column" />
         </SelectTrigger>
         <SelectContent className="max-w-[calc(100vw-3rem)]">
           {options.map((c) => (
