@@ -1017,21 +1017,20 @@ const CustomersList = () => {
           <>
             {/* v2: the rentals list's table (components/shared/list-table-v2).
                 No pager, rows arrive as the table scrolls, and the body fills
-                the window below the overview. Four columns, in the team lead's
-                order (Sep 2026): Name, Email, Verification, Gig driver. There
-                is no Type: everyone has a login, so nobody is a "Guest".
+                the window below the overview. Three columns: Name, Email,
+                Verification (Gig driver left the list, Ghulam, 24 Dec 2026; it is
+                on the record). There is no Type: everyone has a login, so nobody is a "Guest".
                 Then one button, Block or Unblock (Ghulam, 23 Dec 2026). The row
                 opens the customer, and the rest of the old menu (edit, verify,
                 approve, delete) is on the record. Phone and Balance are on the record too, and still
                 in the CSV export. Headings do not sort: newest added first. */}
             <ListTable rows={customerRows} fillViewport>
               <ListTableHeader>
-                <ListHead className={canBlock ? "w-[27%]" : "w-[30%]"}>Name</ListHead>
-                <ListHead className={canBlock ? "w-[34%]" : "w-[40%]"}>Email</ListHead>
-                <ListHead className="w-[16%]" data-tour="customers-verified-column">Verification</ListHead>
-                <ListHead className={canBlock ? "w-[12%]" : "w-[14%]"}>Gig driver</ListHead>
+                <ListHead className={canBlock ? "w-[31%]" : "w-[35%]"}>Name</ListHead>
+                <ListHead className={canBlock ? "w-[38%]" : "w-[45%]"}>Email</ListHead>
+                <ListHead className={canBlock ? "w-[18%]" : "w-[20%]"} data-tour="customers-verified-column">Verification</ListHead>
                 {canBlock && (
-                  <ListHead className="w-[11%]">
+                  <ListHead className="w-[13%]">
                     <span className="sr-only">Block or unblock</span>
                   </ListHead>
                 )}
@@ -1050,7 +1049,7 @@ const CustomersList = () => {
                       onOpen={() => router.push(`/customers/${customer.id}`)}
                     >
                       <ListCell>
-                        <div className={cn("flex min-w-0 items-center gap-1.5", canBlock && "max-lg:pr-14")}>
+                        <div className="flex min-w-0 items-center gap-1.5">
                           {/* A real button, so the record stays reachable by keyboard. */}
                           <button
                             type="button"
@@ -1079,14 +1078,14 @@ const CustomersList = () => {
                         </div>
                         {customer.is_blocked && (
                           <p
-                            className={cn("mt-0.5 truncate text-xs text-muted-foreground", canBlock && "max-lg:pr-14")}
+                            className="mt-0.5 truncate text-xs text-muted-foreground"
                             title={customer.blocked_reason || undefined}
                           >
                             {customer.blocked_reason || "No reason given"}
                           </p>
                         )}
                       </ListCell>
-                      <ListCell className="max-lg:col-span-2">
+                      <ListCell>
                         {customer.email ? (
                           <span className={`block truncate ${LIST_CLASSES.text}`} title={customer.email}>
                             {customer.email}
@@ -1097,8 +1096,10 @@ const CustomersList = () => {
                       </ListCell>
                       <ListCell>
                         {verificationV2 ? (
-                          // feat-003: the one status with Verify / Remind (spec 03.4 to 03.6).
+                          // The status is the button: one thing that says where it stands
+                          // and opens the Verify window (Ghulam, 24 Dec 2026).
                           <VerificationCell
+                            statusOpens
                             customerId={customer.id}
                             customerName={customer.name}
                             status={(customer as any).verification_status}
@@ -1118,13 +1119,6 @@ const CustomersList = () => {
                           <ListStatusText tone="danger">Rejected</ListStatusText>
                         ) : (
                           <ListStatusText tone="muted">Unverified</ListStatusText>
-                        )}
-                      </ListCell>
-                      <ListCell>
-                        {(customer as any).is_gig_driver ? (
-                          <ListStatusText tone="info">Yes</ListStatusText>
-                        ) : (
-                          <ListStatusText tone="muted">No</ListStatusText>
                         )}
                       </ListCell>
                       {canBlock && (
