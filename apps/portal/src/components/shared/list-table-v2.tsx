@@ -35,6 +35,7 @@ export {
   ListRow,
   ListStatusText,
   ListTableHeader,
+  scrollsItself,
   useProgressiveRows,
   useViewportFillCap,
   type ListSurface,

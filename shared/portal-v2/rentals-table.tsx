@@ -128,11 +128,12 @@ export function RentalsTable({ rows, partyLabel, showAmount = false, onOpen, scr
     <RentalsTableFrame scrollRootRef={scrollRootRef} maxHeight={maxHeight} partyLabel={partyLabel} showAmount={showAmount} phoneCards={phoneCards} phoneScroll={phoneScroll} footer={
       // The sentinel, inside the scroll container after the last row. The bars
       // read as "more coming" on a slow frame; `aria-hidden` because the count
-      // line under the card says the same thing in words.
+      // line under the card says the same thing in words. With `phoneScroll` it is
+      // as wide as the table, so a table swiped sideways still loads more.
       hasMore && (
-        <div ref={sentinelRef} aria-hidden="true" className="space-y-3 px-4 py-4">
+        <div ref={sentinelRef} aria-hidden="true" className={cn("space-y-3 px-4 py-4", phoneScroll && "min-w-[720px]")}>
           {[0, 1].map((row) => (
-            <div key={row} className="flex items-center gap-4">
+            <div key={row} className={cn("flex items-center gap-4", phoneScroll && "sticky left-4 w-fit")}>
               <div className="h-3 w-20 animate-pulse rounded-full bg-v2-muted" />
               <div className="h-3 w-28 animate-pulse rounded-full bg-v2-muted" />
               <div className="h-3 w-16 animate-pulse rounded-full bg-v2-muted" />

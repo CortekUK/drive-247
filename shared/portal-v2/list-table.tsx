@@ -174,7 +174,8 @@ export function useProgressiveRows<T>(rows: readonly T[], resetKey: string): Pro
   };
 }
 
-function scrollsItself(el: HTMLElement | null): boolean {
+/** Whether a list's box scrolls down by itself, or its rows scroll with the page (a phone). */
+export function scrollsItself(el: HTMLElement | null): boolean {
   if (!el || typeof getComputedStyle !== "function") return false;
   // The height cap, not `overflowY`: a box that only scrolls sideways reports
   // `auto` for both.
@@ -406,11 +407,13 @@ export function ListTable({
 
       {/* The sentinel, inside the scroll container after the last row. The
           bars read as "more coming" on a slow frame; `aria-hidden` because
-          the footer line says the same thing in words. */}
+          the footer line says the same thing in words. With `phoneScroll` it
+          is as wide as the table: at the box's own width it left the view once
+          the table was swiped sideways, and no more rows arrived. */}
       {rows.hasMore && (
-        <div ref={rows.sentinelRef} aria-hidden="true" className="space-y-3 px-4 py-4">
+        <div ref={rows.sentinelRef} aria-hidden="true" className={cn("space-y-3 px-4 py-4", phoneScroll && minWidth)}>
           {[0, 1].map((row) => (
-            <div key={row} className="flex items-center gap-4">
+            <div key={row} className={cn("flex items-center gap-4", phoneScroll && "sticky left-4 w-fit")}>
               <div className="h-3 w-20 animate-pulse rounded-full bg-v2-muted" />
               <div className="h-3 w-28 animate-pulse rounded-full bg-v2-muted" />
               <div className="h-3 w-16 animate-pulse rounded-full bg-v2-muted" />
