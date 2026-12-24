@@ -81,9 +81,14 @@ export function useGrowthSources() {
 
   const connectMeta = useMutation({
     mutationFn: async () => {
-      const redirectUri = `${window.location.origin}/growth/oauth/meta`;
-      const { url } = await call<{ url: string }>("meta_oauth_url", { redirect_uri: redirectUri });
-      const code = await openOAuthPopup(url, "meta");
+      // One fixed callback per environment (not per tenant), so Meta only ever
+      // needs a single whitelisted redirect URI. The tenant's own origin and a
+      // CSRF nonce ride along in `state`; the callback forwards the code home.
+      const redirectUri = brokerCallback();
+      const nonce = crypto.randomUUID();
+      const state = encodeOAuthState({ o: window.location.origin, n: nonce });
+      const { url } = await call<{ url: string }>("meta_oauth_url", { redirect_uri: redirectUri, state });
+      const code = await openOAuthPopup(url, "meta", nonce);
       if (!code) throw new Error("Facebook sign-in was cancelled");
       return call<{ pages: { id: string; name: string }[] }>("meta_connect", { code, redirect_uri: redirectUri });
     },
@@ -145,8 +150,41 @@ export function useGrowthSources() {
   };
 }
 
+/** The tenant whose portal host is the shared OAuth broker for the environment. */
+const OAUTH_BROKER_SLUG = "northwind";
+
+/**
+ * The single redirect URI Meta sees, the same for every tenant in an
+ * environment. From `acme.portal.ray1.drive-247.com` this yields
+ * `https://northwind.portal.ray1.drive-247.com/growth/oauth/meta`; only that one
+ * URI needs whitelisting in the Meta app, no matter how many customers connect.
+ */
+function brokerCallback(): string {
+  const { origin, host } = window.location;
+  const marker = ".portal.";
+  const i = host.indexOf(marker);
+  if (i > 0) {
+    const envRoot = host.slice(i + marker.length); // e.g. ray1.drive-247.com
+    return `https://${OAUTH_BROKER_SLUG}.portal.${envRoot}/growth/oauth/meta`;
+  }
+  return `${origin}/growth/oauth/meta`; // localhost / non-standard host
+}
+
+/** URL-safe base64 of the OAuth state (tenant origin + CSRF nonce). */
+function encodeOAuthState(obj: { o: string; n: string }): string {
+  return btoa(JSON.stringify(obj)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function decodeOAuthState(s: string): { o?: string; n?: string } {
+  try {
+    const b = s.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(b));
+  } catch {
+    return {};
+  }
+}
+
 /** Open the Facebook OAuth dialog in a popup and resolve with the returned code. */
-function openOAuthPopup(url: string, provider: string): Promise<string | null> {
+function openOAuthPopup(url: string, provider: string, nonce: string): Promise<string | null> {
   return new Promise((resolve) => {
     const w = 600, h = 720;
     const left = window.screenX + (window.outerWidth - w) / 2;
@@ -156,6 +194,9 @@ function openOAuthPopup(url: string, provider: string): Promise<string | null> {
     const onMessage = (ev: MessageEvent) => {
       if (ev.origin !== window.location.origin) return;
       if (ev.data?.type === "growth-oauth" && ev.data?.provider === provider) {
+        // The code only counts if it carries back our own nonce (CSRF guard).
+        const st = decodeOAuthState(ev.data?.state ?? "");
+        if (st.n !== nonce || st.o !== window.location.origin) return;
         window.removeEventListener("message", onMessage);
         clearInterval(timer);
         resolve(ev.data.code ?? null);
