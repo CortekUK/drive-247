@@ -24,6 +24,9 @@ export async function GET(request: Request) {
         // on fonts). Without it the browser takes them for other files.
         const build = /\?dpl=[\w-]+/.exec(html)?.[0] ?? "";
         files = [...new Set(html.match(FILE) ?? [])].slice(0, 150).map((f) => (f.endsWith(".woff2") ? f : f + build));
+        // The page draws nothing until this one has arrived.
+        const font = /https:\/\/fonts\.googleapis\.com\/css2[^"]*/.exec(html)?.[0].replace(/&amp;/g, "&");
+        if (font) files.push(font);
       }
     } catch {
       /* no list: the portal simply loads its files when it opens */
