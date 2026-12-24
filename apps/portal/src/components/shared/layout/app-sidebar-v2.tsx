@@ -95,6 +95,7 @@ import {
   NavInsights,
   NavInsurances,
   NavIntegrations,
+  NavLeads,
   NavRentals,
   NavVehicles,
 } from "@/components/icons/nav-icons";
@@ -169,6 +170,13 @@ import {
 } from "@/components/customers-v2/customer-detail/sections";
 import { useCustomerRailHeader } from "@/components/customers-v2/customer-detail/use-customer-detail-v2";
 import { useCardForPublish } from "@/hooks/use-card-for-publish";
+
+/** The rail's three sides: the portal, the booking site's pages, and Growth. */
+type RailView = "admin" | "cms" | "growth";
+/** Growth has no dashboard yet, so its side opens on Leads. */
+const GROWTH_HOME = "/growth/leads";
+const railViewFor = (path: string | null | undefined): RailView =>
+  path?.startsWith("/cms") ? "cms" : path?.startsWith("/growth") ? "growth" : "admin";
 
 /** Website nav order — matches the order the pages appear on the live site. */
 const CMS_PAGE_ORDER = [
@@ -426,21 +434,36 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
   const outlineDirtyIds = useCmsOutline((s) => s.dirtyIds);
   const outlinePick = useCmsOutline((s) => s.pick);
 
-  const [activeView, setActiveView] = useState<"admin" | "cms">(
-    pathname?.startsWith("/cms") ? "cms" : "admin"
-  );
+  const [activeView, setActiveView] = useState<RailView>(railViewFor(pathname));
   const [drillGroup, setDrillGroup] = useState<NavGroup | null>(null);
 
-  // Arriving on /cms some other way (a link, the quick tour) turns the rail too.
+  // Arriving on /cms or /growth some other way (a link, the quick tour) turns
+  // the rail too.
   useEffect(() => {
-    setActiveView(pathname?.startsWith("/cms") ? "cms" : "admin");
+    setActiveView(railViewFor(pathname));
   }, [pathname]);
 
   // /cms maps to the `cms` tab key, so the Website view is behind the same
   // manager grant that hides "Website Content" from the v1 sidebar. Without
   // this a restricted manager would reach every CMS page from the section tabs.
   const canSeeCms = !isManager || canView("cms");
-  const view = canSeeCms ? activeView : "admin";
+  // Growth (Dec 2026): the third side. `/growth` has no grant of its own yet,
+  // so this is the same lookup `filterItem` makes below, written out because
+  // that helper is declared further down: a route with no tab key is open to
+  // everyone, and the day one is added a manager needs it to see the side.
+  const growthKeys = getTabKeysForRoute("/growth");
+  const canSeeGrowth = !isManager || growthKeys.length === 0 || growthKeys.some((k) => canView(k));
+  const view: RailView =
+    activeView === "cms" ? (canSeeCms ? "cms" : "admin") : activeView === "growth" ? (canSeeGrowth ? "growth" : "admin") : "admin";
+  const showSideTabs = canSeeCms || canSeeGrowth;
+  const sideTabs = (
+    [
+      { key: "admin", label: "Portal", kbd: "⌥1", show: true },
+      { key: "cms", label: "Website", kbd: "⌥2", show: canSeeCms },
+      { key: "growth", label: "Growth", kbd: "⌥3", show: canSeeGrowth },
+    ] as const
+  ).filter((t) => t.show);
+  const sideTabIndex = Math.max(0, sideTabs.findIndex((t) => t.key === view));
 
   /**
    * Switching side always lands on that side's dashboard. Flipping the rail
@@ -448,37 +471,41 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
    * page still showed the other.
    */
   const switchView = useCallback(
-    (next: "admin" | "cms") => {
+    (next: RailView) => {
       if (next === "cms" && !canSeeCms) return;
+      if (next === "growth" && !canSeeGrowth) return;
       closeMobileOnNav();
       // Through the leave guard: a v2 settings page with unsaved edits asks
       // first, and the rail flips only when the page really changes.
-      const target = next === "cms" ? "/cms" : "/";
+      const target = next === "cms" ? "/cms" : next === "growth" ? GROWTH_HOME : "/";
       runThroughLeaveGuard(target, () => {
         setActiveView(next);
         router.push(target);
       });
     },
-    [router, closeMobileOnNav, canSeeCms]
+    [router, closeMobileOnNav, canSeeCms, canSeeGrowth]
   );
 
-  // Keyboard shortcuts to switch sidebar tabs (Alt+1 / Alt+2 — avoids the
-  // browser's Cmd/Ctrl+number tab switching).
+  // Keyboard shortcuts to switch sidebar tabs (Alt+1 / Alt+2 / Alt+3 — avoids
+  // the browser's Cmd/Ctrl+number tab switching).
   useEffect(() => {
-    if (!canSeeCms) return;
+    if (!showSideTabs) return;
     const onKey = (e: KeyboardEvent) => {
       if (!e.altKey || e.metaKey || e.ctrlKey) return;
       if (e.code === "Digit1") {
         e.preventDefault();
         switchView("admin");
-      } else if (e.code === "Digit2") {
+      } else if (e.code === "Digit2" && canSeeCms) {
         e.preventDefault();
         switchView("cms");
+      } else if (e.code === "Digit3" && canSeeGrowth) {
+        e.preventDefault();
+        switchView("growth");
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canSeeCms, switchView]);
+  }, [showSideTabs, canSeeCms, canSeeGrowth, switchView]);
 
   // Opened from the ORG ROW at the top of the rail (org-switcher.tsx; it was
   // the user menu at the foot until Sep 23 2026). The dialog needs the computed
@@ -1386,7 +1413,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
       {/* With the switch in here, the header's bottom padding and the
           content's top padding shrink to 4px + 0, the 4px the switch had under
           it, so the first nav row does not move either. */}
-      <SidebarHeader className={`p-1.5 pt-4${canSeeCms ? " pb-1" : ""}`}>
+      <SidebarHeader className={`p-1.5 pt-4${showSideTabs ? " pb-1" : ""}`}>
         <OrgSwitcher collapsed={collapsed} onNavigate={closeMobileOnNav} />
 
         {/* Section tabs: Portal / Website. Hidden entirely from a manager
@@ -1398,30 +1425,36 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
             switch up under the org row. The header does not scroll. Spacing
             keeps the switch at the same height it had (12px under the org
             row), so the pages lined up against it do not move. */}
-        {canSeeCms && !collapsed && (
+        {showSideTabs && !collapsed && (
           <div className="pt-1">
             {/* `website-switch` is a tour anchor (lib/tab-tours/vehicles.ts), and
                 `website-tab` (the Website button alone) is the quick tour's
                 booking site stop (lib/first-rental-tour.ts). */}
-            <div data-tour="website-switch" className="relative grid grid-cols-2 rounded-full p-1">
-              {/* Sliding active pill */}
+            <div
+              data-tour="website-switch"
+              className="relative grid rounded-full p-1"
+              style={{ gridTemplateColumns: `repeat(${sideTabs.length}, minmax(0, 1fr))` }}
+            >
+              {/* Sliding active pill: one column wide, moved a whole column per
+                  step (translateX in % of its own width). */}
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-background shadow-sm ring-1 ring-primary/20 transition-transform duration-300 ease-out"
-                style={{ transform: view === "cms" ? "translateX(100%)" : "translateX(0)" }}
+                className="pointer-events-none absolute inset-y-1 left-1 rounded-full bg-background shadow-sm ring-1 ring-primary/20 transition-transform duration-300 ease-out"
+                style={{
+                  width: `calc((100% - 8px) / ${sideTabs.length})`,
+                  transform: `translateX(${sideTabIndex * 100}%)`,
+                }}
               />
-              {([
-                { key: "admin", label: "Portal", kbd: "⌥1" },
-                { key: "cms", label: "Website", kbd: "⌥2" },
-              ] as const).map((tab) => (
+              {sideTabs.map((tab) => (
                 <button
                   key={tab.key}
-                  data-tour={tab.key === "cms" ? "website-tab" : undefined}
+                  data-tour={tab.key === "cms" ? "website-tab" : tab.key === "growth" ? "growth-tab" : undefined}
                   onClick={() => switchView(tab.key)}
+                  title={sideTabs.length > 2 ? `${tab.label} (${tab.kbd})` : undefined}
                   /* Same mobile/desktop split as the nav rows below: a 44px
                      tap target and readable type in the sheet, the rail's own
                      compact strip from `md` up. */
-                  className={`relative z-10 flex h-10 items-center justify-center gap-1.5 cursor-pointer rounded-full px-3 text-[14px] font-medium transition-colors md:h-auto md:justify-between md:px-2.5 md:py-1 md:text-[12px] ${
+                  className={`relative z-10 flex h-10 min-w-0 items-center justify-center gap-1.5 cursor-pointer rounded-full px-3 text-[14px] font-medium transition-colors md:h-auto md:px-2.5 md:py-1 md:text-[12px] ${sideTabs.length > 2 ? "" : "md:justify-between"} ${
                     view === tab.key
                       ? "text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]"
                       : "text-muted-foreground hover:text-foreground"
@@ -1431,6 +1464,9 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
                   {/* The ⌥1 / ⌥2 hints are for a keyboard the phone does not
                       have, and on a 288px sheet they were the widest thing in
                       a row whose label is the point. */}
+                  {/* Three sides leave no room for three hints in a 256px rail:
+                      the shortcut moves to the tooltip (title) instead. */}
+                  {sideTabs.length <= 2 && (
                   <kbd
                     className={`hidden rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold transition-colors md:inline-block ${
                       view === tab.key
@@ -1440,6 +1476,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
                   >
                     {tab.kbd}
                   </kbd>
+                  )}
                 </button>
               ))}
             </div>
@@ -1449,10 +1486,11 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
         {/* Collapsed rail equivalent of the tab strip. Without it the whole
             Website section — v1's "Website Content" entry — is unreachable from
             the rail, since the strip above needs the full width. */}
-        {canSeeCms && collapsed && (
+        {showSideTabs && collapsed && (
           <SidebarGroup className="p-0 pt-1">
             <SidebarGroupContent>
               <SidebarMenu>
+                {canSeeCms && (
                 <SidebarMenuItem>
                   <SidebarMenuButton
                     onClick={() => switchView(view === "cms" ? "admin" : "cms")}
@@ -1463,6 +1501,19 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
                     <Globe className="h-4 w-4 shrink-0" />
                   </SidebarMenuButton>
                 </SidebarMenuItem>
+                )}
+                {canSeeGrowth && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      onClick={() => switchView(view === "growth" ? "admin" : "growth")}
+                      isActive={view === "growth"}
+                      tooltip={view === "growth" ? "Back to Portal" : "Growth"}
+                      className={NAV_ROW}
+                    >
+                      <TrendingUp className="h-4 w-4 shrink-0" />
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
@@ -1470,8 +1521,32 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
       </SidebarHeader>
 
       {/* Navigation — fingertip items + drill-in groups */}
-      <SidebarContent className={`gap-0 ${canSeeCms ? "pt-0" : "pt-1"} transition-all duration-300 ease-in-out`}>
-        {view === "cms" ? (
+      <SidebarContent className={`gap-0 ${showSideTabs ? "pt-0" : "pt-1"} transition-all duration-300 ease-in-out`}>
+        {view === "growth" ? (
+          /* Growth — sales and marketing. Leads for now; its dashboard and the
+             rest of the funnel arrive here next. */
+          <SidebarGroup className="p-1.5 pb-0">
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={pathname?.startsWith("/growth/leads") ?? false}
+                    tooltip={collapsed ? "Leads" : undefined}
+                    className={NAV_ROW}
+                  >
+                    <Link href="/growth/leads" onClick={closeMobileOnNav}>
+                      <NavLeads className="!size-[17px] shrink-0" />
+                      <span className={`text-[15px] md:text-[13px] ${collapsed ? "sr-only opacity-0 w-0" : "truncate opacity-100"}`}>
+                        Leads
+                      </span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ) : view === "cms" ? (
           /* Website — the site's pages, each with its live/off switch. Anything
              that is not a page (blog posts, promos, branding, SEO) is managed
              from the Website dashboard instead. */
