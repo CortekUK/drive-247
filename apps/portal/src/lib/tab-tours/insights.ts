@@ -262,7 +262,7 @@ const pnl: TabTourTopic = {
       label: 'Sort',
       title: 'Sort by any column',
       body: 'Click a column heading to sort by it, so the best or worst vehicle comes to the top.',
-      mobileBody: 'Tap a heading in this strip to sort the vehicles by it, so the best or worst vehicle comes to the top.',
+      mobileBody: 'Tap a heading to sort the vehicles by it, so the best or worst vehicle comes to the top.',
       anchors: [`${VIEW('pnl')} thead tr`, VIEW('pnl')],
       mobileAnchors: [`${VIEW('pnl')} thead tr`, VIEW('pnl')],
       side: 'bottom',
