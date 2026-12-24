@@ -31,17 +31,17 @@ export function needsSignupVerify(user: MaybeUser): boolean {
 
 /** Seconds between two codes; the server holds to the same (03.7). */
 export const CODE_WAIT_SECONDS = 60;
-/** How long a code works (03.6). */
-const CODE_LIFE_MS = 30 * 60 * 1000;
+/** A code works for 30 minutes (03.6). One this old is replaced, so nobody types one about to run out. */
+const CODE_REUSE_MS = 10 * 60 * 1000;
 
 /**
- * Seconds "Send a new code" waits when the window opens (03.19). A code that
- * still works is probably in the inbox, so the wait runs first. 0 means there
- * is none that works, and the window sends one itself (03.21).
+ * Seconds "Send a new code" waits when the window opens (03.19). A code sent
+ * in the last 10 minutes is in the inbox, so the wait runs first. 0 means there
+ * is none that recent, and the window sends one itself (03.21).
  */
 export function codeWaitOnOpen(sentAt: string | null | undefined, now: Date = new Date()): number {
   const age = now.getTime() - new Date(sentAt ?? "").getTime();
-  return Number.isNaN(age) || age >= CODE_LIFE_MS ? 0 : CODE_WAIT_SECONDS;
+  return Number.isNaN(age) || age >= CODE_REUSE_MS ? 0 : CODE_WAIT_SECONDS;
 }
 
 /** True from exactly 72 hours after `createdAt` (04.4). */
