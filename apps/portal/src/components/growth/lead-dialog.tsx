@@ -168,7 +168,20 @@ export function LeadDialog({
                   </a>
                 </Button>
               )}
-              <Button size="sm" disabled={!canEdit} onClick={() => router.push("/rentals/new")}>
+              <Button
+                size="sm"
+                disabled={!canEdit}
+                onClick={() => {
+                  // Carry the lead so the new rental links back and moves this
+                  // card to Booked by itself (feat-035 Part 4). The name/phone/
+                  // email ride along for the New Rental screen to prefill.
+                  const p = new URLSearchParams({ growth_lead: lead.id });
+                  if (lead.name) p.set("prefill_name", lead.name);
+                  if (lead.phone) p.set("prefill_phone", lead.phone);
+                  if (lead.email) p.set("prefill_email", lead.email);
+                  router.push(`/rentals/new?${p.toString()}`);
+                }}
+              >
                 <CalendarPlus /> Create booking
               </Button>
               {stage?.role !== "lost" && (

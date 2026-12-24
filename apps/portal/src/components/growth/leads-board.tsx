@@ -21,7 +21,8 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { formatDistanceToNowStrict } from "date-fns";
-import { ArrowLeft, ArrowRight, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Mail, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { StageAutomationsDialog } from "./stage-automations-dialog";
 
 import {
   DropdownMenu,
@@ -312,7 +313,11 @@ function StageColumn({
     disabled: !canEdit || isJob, // job stages never move
   });
   const [renaming, setRenaming] = useState(false);
+  const [autoOpen, setAutoOpen] = useState(false);
   const renameAfterMenu = useRef(false);
+
+  // Follow-ups never run once a card is Booked or Lost; the mail icon is hidden there.
+  const canAutomate = stage.role !== "booked" && stage.role !== "lost";
 
   // A custom stage may move only within [after New .. before Booked].
   const canMoveLeft = canEdit && !isJob && index > 1;
@@ -351,6 +356,21 @@ function StageColumn({
           >
             <StageHeaderLabel name={stage.name} count={leads.length} />
           </div>
+        )}
+
+        {canAutomate && (
+          <button
+            type="button"
+            aria-label={`${stage.name} follow-ups`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setAutoOpen(true)}
+            className={cn(
+              "flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-foreground/5",
+              stage.automationsOn ? "text-primary" : "text-muted-foreground opacity-0 transition-opacity group-hover/col:opacity-100",
+            )}
+          >
+            <Mail className="size-4" />
+          </button>
         )}
 
         {canEdit && (
@@ -404,6 +424,17 @@ function StageColumn({
           <DraggableLead key={lead.id} lead={lead} stageRole={stage.role} canEdit={canEdit} onOpen={() => onOpenLead(lead.id)} />
         ))}
       </div>
+
+      {canAutomate && (
+        <StageAutomationsDialog
+          stageId={stage.id}
+          stageName={stage.name}
+          automationsOn={stage.automationsOn}
+          canEdit={canEdit}
+          open={autoOpen}
+          onOpenChange={setAutoOpen}
+        />
+      )}
     </section>
   );
 }

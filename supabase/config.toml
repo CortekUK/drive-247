@@ -650,3 +650,21 @@ verify_jwt = false
 
 [functions.site-visit]
 verify_jwt = false
+
+[functions.growth-webhook-meta]
+verify_jwt = false
+
+[functions.growth-webhook-google]
+verify_jwt = false
+
+[functions.growth-messages-run]
+verify_jwt = false
+
+[functions.growth-unsubscribe]
+verify_jwt = false
+
+[functions.growth-inbound-sms]
+verify_jwt = false
+
+[functions.growth-inbound-email]
+verify_jwt = false
