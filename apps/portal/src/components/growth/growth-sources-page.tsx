@@ -4,10 +4,20 @@ import { useState } from "react";
 import { Check, Copy, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui-v2/button";
 import { Switch } from "@/components/ui-v2/switch";
+import { Checkbox } from "@/components/ui-v2/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui-v2/dialog";
 import { useAuth } from "@/stores/auth-store";
 import { GoogleAdsMark, MetaMark } from "./brand-marks";
 import {
   useGrowthSources,
+  type GrowthMetaPage,
   type GrowthProvider,
   type GrowthSourceRow,
 } from "./use-growth-sources";
@@ -115,7 +125,66 @@ export function GrowthSourcesPage() {
           </div>
         )}
       </div>
+
+      <MetaPagePicker
+        pages={s.pendingMetaPages}
+        pending={s.attachMeta.isPending}
+        onCancel={s.cancelMetaPicker}
+        onAttach={(ids) => s.attachMeta.mutate(ids)}
+      />
     </div>
+  );
+}
+
+/**
+ * After the Facebook popup returns, the operator picks which Page(s) belong to
+ * THIS tenant. Only the ticked Pages are subscribed to leads — an account can
+ * manage many Pages, and each tenant must only receive its own.
+ */
+function MetaPagePicker({
+  pages, pending, onCancel, onAttach,
+}: {
+  pages: GrowthMetaPage[] | null;
+  pending: boolean;
+  onCancel: () => void;
+  onAttach: (ids: string[]) => void;
+}) {
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const ids = Object.keys(selected).filter((id) => selected[id]);
+
+  return (
+    <Dialog open={!!pages} onOpenChange={(open) => { if (!open) { onCancel(); setSelected({}); } }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Which Page is this?</DialogTitle>
+          <DialogDescription>
+            Choose the Facebook or Instagram Page whose leads should arrive on this board. Only the Pages you tick are connected.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="max-h-72 space-y-1 overflow-y-auto">
+          {(pages ?? []).map((p) => (
+            <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted/50">
+              <Checkbox
+                checked={!!selected[p.id]}
+                onCheckedChange={(v) => setSelected((s) => ({ ...s, [p.id]: !!v }))}
+              />
+              <span className="text-sm">{p.name}</span>
+            </label>
+          ))}
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => { onCancel(); setSelected({}); }}>Cancel</Button>
+          <Button
+            className="gap-2"
+            disabled={!ids.length || pending}
+            onClick={() => onAttach(ids)}
+          >
+            {pending && <Loader2 className="size-4 animate-spin" />}
+            Connect {ids.length ? `${ids.length} Page${ids.length === 1 ? "" : "s"}` : "Page"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

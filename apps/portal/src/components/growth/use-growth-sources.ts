@@ -7,7 +7,7 @@
  */
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase, supabaseUntyped } from "@/integrations/supabase/client";
@@ -33,9 +33,17 @@ export interface GrowthAlertSettings {
   sms_enabled: boolean;
 }
 
+export interface GrowthMetaPage {
+  id: string;
+  name: string;
+}
+
 export function useGrowthSources() {
   const { tenant } = useTenant();
   const qc = useQueryClient();
+  // After the Facebook popup returns, these are the Pages the account manages.
+  // The operator ticks which belong to THIS tenant before anything is subscribed.
+  const [pendingMetaPages, setPendingMetaPages] = useState<GrowthMetaPage[] | null>(null);
 
   useEffect(() => {
     if (!tenant?.id) return;
@@ -90,9 +98,21 @@ export function useGrowthSources() {
       const { url } = await call<{ url: string }>("meta_oauth_url", { redirect_uri: redirectUri, state });
       const code = await openOAuthPopup(url, "meta", nonce);
       if (!code) throw new Error("Facebook sign-in was cancelled");
-      return call<{ pages: { id: string; name: string }[] }>("meta_connect", { code, redirect_uri: redirectUri });
+      return call<{ pages: GrowthMetaPage[] }>("meta_connect", { code, redirect_uri: redirectUri });
     },
-    onSuccess: (r) => { invalidate(); toast.success(`Connected ${r.pages.length} Page${r.pages.length === 1 ? "" : "s"}`); },
+    // Don't connect anything yet — show the Pages so the operator picks the one
+    // that belongs to this tenant (an account can manage many Pages).
+    onSuccess: (r) => { setPendingMetaPages(r.pages); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const attachMeta = useMutation({
+    mutationFn: (pageIds: string[]) => call<{ pages: GrowthMetaPage[] }>("meta_attach", { page_ids: pageIds }),
+    onSuccess: (r) => {
+      setPendingMetaPages(null);
+      invalidate();
+      toast.success(`Connected ${r.pages.length} Page${r.pages.length === 1 ? "" : "s"}`);
+    },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -147,6 +167,9 @@ export function useGrowthSources() {
     google: byProvider("google"),
     alerts: alerts.data ?? { email_enabled: true, sms_enabled: false },
     connectMeta, connectGoogle, rotateGoogle, disconnect, setDemo, setAlert, sendTestLead,
+    attachMeta,
+    pendingMetaPages,
+    cancelMetaPicker: () => setPendingMetaPages(null),
   };
 }
 
