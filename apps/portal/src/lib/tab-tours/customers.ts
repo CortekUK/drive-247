@@ -120,8 +120,6 @@ const list: TabTourTopic = {
       body: 'Verification says whether their ID has been checked. Press it to check someone.',
       route: '/customers',
       anchors: ['thead:has([data-tour="customers-verified-column"])', ROW],
-      // Phone rows are cards with no column headings, so point at a card.
-      mobileAnchors: [ROW],
       side: 'bottom',
       requires: { record: 'customerId' },
       notes: [{ text: 'Verification has its own topic, with what each word means.' }],
@@ -477,11 +475,10 @@ const verification: TabTourTopic = {
     {
       id: 'customers.verification.list',
       label: 'On the list',
-      title: 'The same answer on the list',
-      body: 'Verified means passed or checked by hand, Pending is waiting on the provider, Rejected failed, and Unverified has not been checked yet.',
+      title: 'The same words on the list',
+      body: 'This column says it for every customer. Press the status to check someone or send a reminder.',
       route: '/customers',
       anchors: ['[data-tour="customers-verified-column"]', ROW],
-      mobileAnchors: [ROW],
       side: 'bottom',
       requires: { record: 'customerId' },
     },
