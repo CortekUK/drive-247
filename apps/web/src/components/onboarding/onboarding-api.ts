@@ -509,6 +509,18 @@ export function signupVerifyOtp(b: SignupVerifyOtpRequest): Promise<SignupVerify
   });
 }
 
+/**
+ * Wake the two functions the last step needs while the person is still typing
+ * their business name: the first call to a sleeping function takes seconds
+ * longer. Asks nothing and changes nothing; a failure does not matter.
+ */
+function wakeSignupFunctions(): void {
+  if (isMockSignup()) return;
+  for (const name of ["signup-payment-intent-v2", "signup-provision"]) {
+    void fetch(`${supabaseEnv().url}/functions/v1/${name}?forceFunctionRegion=${DATABASE_REGION}`, { method: "OPTIONS" }).catch(() => undefined);
+  }
+}
+
 export function signupBegin(b: SignupBeginRequest): Promise<SignupBeginResponse> {
   return callFunction<SignupBeginResponse>("signup-begin", b, {
     auth: "anon",
@@ -527,6 +539,7 @@ export async function signupEmailRefusal(
   email: string,
 ): Promise<"taken" | "EMAIL_INVALID" | "EMAIL_DISPOSABLE" | null> {
   const address = email.trim().toLowerCase();
+  wakeSignupFunctions();
   try {
     await callFunction<{ success: true }>("signup-begin", { checkOnly: true, email: address }, {
       auth: "anon",
@@ -591,6 +604,7 @@ export function signupSlugCheck(b: SlugCheckRequest): Promise<SlugCheckResponse>
 export function signupBeginOauth(
   b: SignupBeginOauthRequest,
 ): Promise<SignupBeginOauthResponse> {
+  wakeSignupFunctions();
   return callFunction<SignupBeginOauthResponse>("signup-begin-oauth", b, {
     auth: "session",
     timeoutMs: 25_000,

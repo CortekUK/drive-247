@@ -53,6 +53,13 @@ import {
 
 const LOG = "[signup-begin]";
 
+// Supabase keeps the worker alive for work handed to waitUntil after the reply.
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+const later = (p: Promise<unknown>) => {
+  const safe = p.catch((e) => console.error(`${LOG} background work failed:`, e));
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(safe);
+};
+
 /** A human cannot type a name, an email and a 10-char password this fast. */
 const MIN_DWELL_MS = 1500;
 
@@ -291,12 +298,12 @@ Deno.serve(async (req) => {
     // 1. Portal staff. `ilike` narrows in Postgres; JS re-checks exactly so a
     //    legal underscore in the address cannot wildcard-match someone else.
     // The Developer page's rehearsal address, or null for every real signup.
-    const rehearsal = await readRehearsalFor(supabase, email);
-
-    const { data: staffMatches, error: staffError } = await supabase
-      .from("app_users")
-      .select("id, email, auth_user_id")
-      .ilike("email", email);
+    // Asked together with the sign-in lookup (2/3/4 below); judged in order.
+    const [rehearsal, { data: staffMatches, error: staffError }, existingAuthUser] = await Promise.all([
+      readRehearsalFor(supabase, email),
+      supabase.from("app_users").select("id, email, auth_user_id").ilike("email", email),
+      findAuthUserByEmail(supabaseUrl, serviceKey, email),
+    ]);
     if (staffError) throw staffError;
     if (
       (staffMatches || []).some(
@@ -311,7 +318,6 @@ Deno.serve(async (req) => {
     }
 
     // 2/3/4. Any existing auth user for this address.
-    const existingAuthUser = await findAuthUserByEmail(supabaseUrl, serviceKey, email);
     if (existingAuthUser) {
       const { data: renter, error: renterError } = await supabase
         .from("customer_users")
@@ -373,6 +379,20 @@ Deno.serve(async (req) => {
       milestones: [],
     };
 
+    /*
+     * The code is made first and saved WITH the account, in one write. A second
+     * write of this record after the reply could overwrite what the trial step
+     * has saved in it by then.
+     */
+    let otpCode: string | null = null;
+    try {
+      const minted = await mintOtp();
+      otpCode = minted.code;
+      meta.otp = minted.otp;
+    } catch (e) {
+      console.error(`${LOG} could not make a code for ${email} (the portal can send one):`, e);
+    }
+
     const { data: created, error: createError } = await supabase.auth.admin.createUser({
       email,
       password,
@@ -421,57 +441,58 @@ Deno.serve(async (req) => {
 
     console.log(`${LOG} created auth user ${created.user.id} for ${email} on plan ${plan.id}`);
 
-    await recordAttempt(supabase, {
+    const userId = created.user.id;
+    const recordDone = () => recordAttempt(supabase, {
       scope: "begin",
       ip_address: ip,
       email,
-      auth_user_id: created.user.id,
+      auth_user_id: userId,
       plan_id: plan.id,
       outcome: "ok",
     });
 
-    await saveSignupAttribution(supabase, { authUserId: created.user.id, email, attribution });
-    // Google Ads and SEO list, items 4/5/7: the ad click ids, UTMs, page tag and channel.
-    await saveSignupAdSource(supabase, { authUserId: created.user.id, email, source: adSource });
+    const saveSource = async () => {
+      await saveSignupAttribution(supabase, { authUserId: userId, email, attribution });
+      // Google Ads and SEO list, items 4/5/7: the ad click ids, UTMs, page tag and channel.
+      await saveSignupAdSource(supabase, { authUserId: userId, email, source: adSource });
+    };
 
     /*
      * THE CODE. Sent from here rather than by GoTrue, so `custom-auth-email`
-     * (which skips signup mail) is not in the path at all.
+     * (which skips signup mail) is not in the path at all. Always, for the
+     * portal's "check your email" window (spec 01.5).
      *
-     * A send failure is NOT fatal and must never be: the account exists, and
-     * failing the whole call would leave the user staring at an error for a
-     * signup that actually succeeded. They land on the verification screen and
-     * use Resend, which is the same path as "it went to spam".
+     * A send failure is NOT fatal and must never be: the account exists. They
+     * use Resend in that window, which is the same path as "it went to spam".
      */
-    // Always, for the portal's "check your email" window (spec 01.5).
-    {
-      try {
-        const { code: otpCode, otp } = await mintOtp();
-        await supabase.auth.admin.updateUserById(created.user.id, {
-          app_metadata: { d247_signup: { ...meta, otp } },
-        });
-        const sent = await sendResendEmail(
-          { to: email, subject: otpSubject(otpCode), html: otpEmailHtml(otpCode), text: otpEmailText(otpCode), ...DRIVE247_SENDER, source: "signup-begin" },
-          supabase,
-        );
-        if (!sent?.success) console.error(`${LOG} OTP email not delivered for ${created.user.id}`);
-      } catch (e) {
-        console.error(`${LOG} OTP send threw for ${created.user.id}`, e);
-      }
-    }
+    const sendCode = async () => {
+      if (!otpCode) return;
+      const sent = await sendResendEmail(
+        { to: email, subject: otpSubject(otpCode), html: otpEmailHtml(otpCode), text: otpEmailText(otpCode), ...DRIVE247_SENDER, source: "signup-begin" },
+        supabase,
+      );
+      if (!sent?.success) console.error(`${LOG} OTP email not delivered for ${userId}`);
+    };
 
     // The account is real now (the code is checked later, in the portal):
     // tell Meta while the browser's ad-click cookies are still in this request.
-    if (shouldTrackSignup(meta)) {
+    const reportRegistration = async () => {
+      if (!shouldTrackSignup(meta)) return;
       await sendCompleteRegistration({
-        userId: created.user.id,
+        userId,
         email,
         fullName,
         phone: phoneForMeta(attribution.phone),
         signals: body.tracking ?? null,
         req,
       });
-    }
+    };
+
+    // Neema and Ghulam, 24 Dec: the person waits for the account, not for these.
+    later(recordDone());
+    later(saveSource());
+    later(sendCode());
+    later(reportRegistration());
 
     // The password is NOT echoed and NOT stored anywhere: the browser already
     // has it and signs in with it immediately.

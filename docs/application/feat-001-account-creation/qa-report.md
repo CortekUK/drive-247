@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 13 of 100 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 13 of 96 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 13 of 100 |
+| 1. Full check | `ray2` only, never localhost | 13 of 96 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -247,7 +247,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Where:** ray2
 - **Why by hand:** spec 01 (a third party's own page), PRD story 1
 - **Do:** Card `4242 4242 4242 4242` → "Start my 14-day free trial".
-- **You should see:** The site being built, then the offer of a call with Bryan ("Not now" works), then the portal.
+- **You should see:** The logo screen (item 101), then the portal.
 - **How to be sure:** In Stripe's test dashboard the customer has a subscription with the BF30 coupon. Known: the sign-in link into the portal needs Ghulam's redirect allow-list; until then you may land on the login page (use item 29).
 - [ ] Checked
 
@@ -696,7 +696,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** Sign up on a phone and wait for the build screen.
 - **You should see:** Bryan's photo beside the call offer.
 - **How to be sure:** The photo is whole, not cut or squashed.
-- [ ] Checked
+- **Replaced 24 Dec 2026:** the step screens and Bryan's offer are gone from signup (Neema and Ghulam). See item 101.
 
 #### 76. No white strip at the bottom on an iPhone (Ghulam's video, 22 Dec)
 
@@ -705,7 +705,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** Sign up on an iPhone and watch the bottom of the purple build screen.
 - **You should see:** Purple down to the bottom edge, and no landing page showing under it.
 - **How to be sure:** The strip at the top, behind the clock, stays: it is Safari's own area.
-- [ ] Checked
+- **Replaced 24 Dec 2026:** the step screens and Bryan's offer are gone from signup (Neema and Ghulam). See item 101.
 
 #### 77. The build screen's steps on phones (Ghulam's video, 22 Dec)
 
@@ -714,7 +714,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** Look at the step lines while the workspace is built.
 - **You should see:** The lines are centred, and there is no "Step 8 of 8".
 - **How to be sure:** A computer looks the same as before.
-- [ ] Checked
+- **Replaced 24 Dec 2026:** the step screens and Bryan's offer are gone from signup (Neema and Ghulam). See item 101.
 
 #### 78. No cross on "You're live" on phones (Ghulam's video, 22 Dec)
 
@@ -787,7 +787,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** Sign up and wait for Bryan's offer on the purple build screen.
 - **You should see:** "Book a call" and "Not now", and no cross on the card.
 - **How to be sure:** After pressing "Not now", his reply shows with a cross to put it away.
-- [ ] Checked
+- **Replaced 24 Dec 2026:** the step screens and Bryan's offer are gone from signup (Neema and Ghulam). See item 101.
 
 #### 86. The trial strip stands out on phones (Ghulam's video, 23 Dec)
 
@@ -833,7 +833,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** Sign up and press "Book a call". When the portal is ready, look at the calendar, then press the cross. In the portal, open "Free onboarding call" from the sidebar.
 - **You should see:** The same window both times: Bryan and the purple panel, the month, the times, the same free days. The cross takes you into the portal.
 - **How to be sure:** Pick the same day in both: the list of times is the same.
-- [ ] Checked
+- **Replaced 24 Dec 2026:** the step screens and Bryan's offer are gone from signup (Neema and Ghulam). See item 101.
 
 #### 91. A call booked in signup shows in the portal (Ghulam's video, 23 Dec)
 
@@ -842,7 +842,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Do:** Sign up, press "Book a call", pick a time, press "Book the call", wait five seconds, then "Done".
 - **You should see:** "You are booked with Bryan" with your day and time, and it stays that way. In the portal the card says "Onboarding call booked" with the same time.
 - **How to be sure:** Cancel the call from the portal afterwards, so the time is free again.
-- [ ] Checked
+- **Replaced 24 Dec 2026:** the step screens and Bryan's offer are gone from signup (Neema and Ghulam). See item 101.
 
 #### 92. Bryan's calendar fits a short laptop screen (found while testing, 23 Dec)
 
@@ -928,6 +928,24 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **They said:** "Yes, stays closed" (about Adding a customer; Adding a vehicle was only run at phone size in Chrome, where no field was selected)
 
 ### H. Phones and emails as received
+
+#### 101. One loading screen after signup (Neema's and Ghulam's video, 24 Dec)
+
+- **Where:** ray2, on a computer and on a phone
+- **Why by hand:** spec 02.14, 02.15, a screen
+- **Do:** Sign up with a new `+N` address and press "Create my workspace".
+- **You should see:** Only the logo with one line under it: "Starting your free trial…", "Building your portal…", "Almost ready…". Then your portal opens by itself.
+- **How to be sure:** No step screens, no Bryan, no calendar, no cross. The logo does not jump when the line changes.
+- [ ] Checked
+
+#### 102. How long the loading screen takes (Neema's and Ghulam's video, 24 Dec)
+
+- **Where:** ray2
+- **Why by hand:** spec 02.16, timing on a real connection
+- **Do:** Time it from pressing "Create my workspace" until the portal starts to open. Do it twice.
+- **You should see:** About 7 to 8 seconds. It was about 30 before.
+- **How to be sure:** In the portal, your booking site has its starter pages, and the welcome email arrives within a minute.
+- [ ] Checked
 
 #### 50. Every screen on a real iPhone and Android phone
 

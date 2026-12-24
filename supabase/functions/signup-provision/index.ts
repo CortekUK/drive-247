@@ -48,14 +48,15 @@ import {
 import {
   checkThrottle,
   clientIp,
-  markMilestone,
   PROVISION_LOCK_MS,
   PROVISION_MILESTONES,
   readSignupMeta,
   recordAttempt,
   signupError,
   writeSignupMeta,
+  type ProvisionMilestone,
   type SignupBusinessSnapshot,
+  type SignupMetadata,
 } from "../_shared/signup-state.ts";
 import {
   clean,
@@ -102,6 +103,16 @@ import {
 import { discoverRedemption } from "../_shared/platform-promo.ts";
 
 const LOG = "[signup-provision]";
+
+// Supabase keeps the worker alive for work handed to waitUntil after the reply.
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+const later = (p: Promise<unknown>) => {
+  const safe = p.catch((e) => console.error(`${LOG} background work failed:`, e));
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(safe);
+};
+
+/** A trial younger than this at the end of signup is left as it is. */
+const TRIAL_JUST_STARTED_SEC = 120;
 
 /**
  * The v2 portal's default brand colour — #442DD7, hsl(248 68% 51%).
@@ -625,6 +636,21 @@ Deno.serve(async (req) => {
     }
 
     /**
+     * NEEMA AND GHULAM, 24 DEC: one short wait, not eight steps. Nobody reads
+     * the steps any more, so they are not saved one by one (three round trips
+     * each). What a retry needs is gathered here and saved with the first write
+     * that has to happen anyway: the tenant's (step 4), or `fail`'s.
+     */
+    const startedAt = Date.now();
+    const timing: Record<string, number> = {};
+    const reached: ProvisionMilestone[] = [];
+    const reach = (m: ProvisionMilestone) => {
+      reached.push(m);
+      timing[m] = Date.now() - startedAt;
+    };
+    const unsaved: Partial<SignupMetadata> = {};
+
+    /**
      * Terminal failure. Releases the lock, records the reason so a resume can
      * show it, and returns the machine-readable code the UI branches on.
      * Deliberately does NOT touch anything in Stripe.
@@ -637,6 +663,8 @@ Deno.serve(async (req) => {
     ): Promise<Response> => {
       try {
         await writeSignupMeta(supabase, authUserId, {
+          ...unsaved,
+          milestones: reached,
           status: "failed",
           provisionLockAt: null,
           lastError: { code, message, at: new Date().toISOString() },
@@ -768,33 +796,59 @@ Deno.serve(async (req) => {
     // sales path which 409s on it. On a public form that is a permanent dead
     // end — a second "Elite Motors" could never sign up at all. The slug is the
     // real unique key; the duplicate is logged for support instead.
-    let duplicateName = false;
-    try {
-      const { data: nameMatches } = await supabase
-        .from("tenants")
-        .select("id, company_name")
-        .ilike("company_name", companyName);
-      duplicateName = (nameMatches || []).some(
-        (t: { company_name: string | null }) =>
-          (t.company_name || "").trim().toLowerCase() === companyName.toLowerCase(),
-      );
-      if (duplicateName) {
-        console.warn(`${LOG} company name "${companyName}" is already used by another tenant — allowed, slug "${slug}" disambiguates`);
+    const readDuplicateName = async (): Promise<boolean> => {
+      try {
+        const { data: nameMatches } = await supabase
+          .from("tenants")
+          .select("id, company_name")
+          .ilike("company_name", companyName);
+        const taken = (nameMatches || []).some(
+          (t: { company_name: string | null }) =>
+            (t.company_name || "").trim().toLowerCase() === companyName.toLowerCase(),
+        );
+        if (taken) {
+          console.warn(`${LOG} company name "${companyName}" is already used by another tenant — allowed, slug "${slug}" disambiguates`);
+        }
+        return taken;
+      } catch (e) {
+        console.warn(`${LOG} duplicate-name probe failed (non-fatal):`, e);
+        return false;
       }
+    };
+
+    // Stripe is read at the same time as the checks below; its answer is only
+    // looked at in step 2, after them.
+    const mode = meta.mode ?? getSignupStripeMode();
+    let stripe: ReturnType<typeof getSignupStripeClient> | null = null;
+    let stripeConfigError: SignupConfigError | null = null;
+    try {
+      stripe = getSignupStripeClient(mode);
     } catch (e) {
-      console.warn(`${LOG} duplicate-name probe failed (non-fatal):`, e);
+      if (!(e instanceof SignupConfigError)) throw e;
+      stripeConfigError = e;
     }
+    const subscriptionRead = stripe && meta.stripeSubscriptionId
+      ? stripe.subscriptions.retrieve(meta.stripeSubscriptionId, {
+        expand: ["latest_invoice.payment_intent", "default_payment_method", "pending_setup_intent"],
+      }).then(
+        (value: any) => ({ value, error: null as unknown }),
+        (error: unknown) => ({ value: null as any, error: error ?? new Error("unknown") }),
+      )
+      : null;
 
     // Pre-check the slug. This is advisory — the 23505 catch on the INSERT is
     // what actually closes the race — but it turns the common case into a fast
     // 409 with suggestions instead of a rollback.
-    const { data: slugTaken } = adoptCanary
-      ? { data: null }
-      : await supabase
-        .from("tenants")
-        .select("id")
-        .eq("slug", slug)
-        .maybeSingle();
+    // The plan is DB-backed: the fleet cap and the plan NAME in the error copy
+    // must be the ones the operator was actually shown, or a raised cap rejects
+    // a customer whose card has already been charged.
+    const [duplicateName, { data: slugTaken }, plan] = await Promise.all([
+      readDuplicateName(),
+      adoptCanary
+        ? Promise.resolve({ data: null })
+        : supabase.from("tenants").select("id").eq("slug", slug).maybeSingle(),
+      fetchSignupPlan(supabase, meta.planId),
+    ]);
     if (slugTaken) {
       return await fail("SLUG_TAKEN", "That web address is already taken", 409, {
         field: "slug",
@@ -816,18 +870,15 @@ Deno.serve(async (req) => {
       ...(logoUrl ? { logoUrl } : {}),
       ...(body.operatingSchedule ? { operatingSchedule: body.operatingSchedule } : {}),
     };
-    // Persisted BEFORE any writes so a failure at any later step still restores
-    // the user's form on resume.
-    meta = await writeSignupMeta(supabase, authUserId, { business: businessSnapshot });
-    await markMilestone(supabase, authUserId, "validated");
+    // Saved by `fail` or with the tenant, so a failure at any later step still
+    // restores the user's form on resume.
+    meta = { ...meta, business: businessSnapshot };
+    unsaved.business = businessSnapshot;
+    reach("validated");
 
     // =====================================================================
     // 2. Verify the payment against STRIPE. Never against app_metadata.
     // =====================================================================
-    // DB-backed: the fleet cap and the plan NAME in the error copy must be the
-    // ones the operator was actually shown, or a raised cap rejects a customer
-    // whose card has already been charged.
-    const plan = await fetchSignupPlan(supabase, meta.planId);
     if (!plan) return await fail("PLAN_UNKNOWN", "Unknown plan", 400);
 
     // Fleet size against the plan's allowance.
@@ -855,33 +906,23 @@ Deno.serve(async (req) => {
       }
     }
 
-    const mode = meta.mode ?? getSignupStripeMode();
-    let stripe;
-    try {
-      stripe = getSignupStripeClient(mode);
-    } catch (e) {
-      if (e instanceof SignupConfigError) {
-        console.error(`${LOG} CONFIG_MISSING: ${e.env} is not set`);
-        return await fail("CONFIG_MISSING", "Signup is temporarily unavailable.", 500, {
-          env: e.env,
-        });
-      }
-      throw e;
+    if (stripeConfigError || !stripe) {
+      console.error(`${LOG} CONFIG_MISSING: ${stripeConfigError?.env} is not set`);
+      return await fail("CONFIG_MISSING", "Signup is temporarily unavailable.", 500, {
+        env: stripeConfigError?.env,
+      });
     }
 
-    if (!meta.stripeSubscriptionId) {
+    if (!meta.stripeSubscriptionId || !subscriptionRead) {
       return await fail("PAYMENT_REQUIRED", "No payment has been made for this signup", 402);
     }
 
-    let subscription: any;
-    try {
-      subscription = await stripe.subscriptions.retrieve(meta.stripeSubscriptionId, {
-        expand: ["latest_invoice.payment_intent", "default_payment_method", "pending_setup_intent"],
-      });
-    } catch (e) {
-      console.error(`${LOG} could not retrieve subscription ${meta.stripeSubscriptionId}:`, e);
+    const read = await subscriptionRead;
+    if (read.error) {
+      console.error(`${LOG} could not retrieve subscription ${meta.stripeSubscriptionId}:`, read.error);
       return await fail("STRIPE_UNAVAILABLE", "We couldn't reach our payment provider", 502);
     }
+    let subscription: any = read.value;
 
     // Ownership. `stripeSubscriptionId` came from the caller's OWN
     // service-role-written metadata and can't be supplied by the client, but
@@ -947,7 +988,12 @@ Deno.serve(async (req) => {
       typeof subscription.trial_start === "number" && typeof subscription.trial_end === "number"
         ? Math.round((subscription.trial_end - subscription.trial_start) / 86_400)
         : null;
-    if (!meta.trialRestartedAt) {
+    // Nobody waits on a card step now, so it normally started seconds ago: only a
+    // trial that has been waiting is moved (someone who came back later).
+    const trialWaitedSec = typeof subscription.trial_start === "number"
+      ? Date.now() / 1000 - subscription.trial_start
+      : 0;
+    if (!meta.trialRestartedAt && trialWaitedSec > TRIAL_JUST_STARTED_SEC) {
       const newEnd = restartedTrialEnd(subscription);
       if (newEnd) {
         try {
@@ -968,23 +1014,16 @@ Deno.serve(async (req) => {
       }
     }
 
-    await markMilestone(supabase, authUserId, "payment_verified");
+    reach("payment_verified");
     // Neema, 6 Dec: what kind of card it is. Prepaid cards often fail on the
     // monthly charge, so the build screen warns (it never blocks) and the
-    // subscription is tagged below. Written now so the build screen's poll
-    // shows the note while the portal is still being built.
+    // subscription is tagged below.
     const card = cardSkipped ? null : await resolveCard(stripe, subscription);
     const cardFunding = cardSkipped ? null : cardFundingOf(card);
-    if (cardFunding && meta.cardFunding !== cardFunding) {
-      try {
-        await writeSignupMeta(supabase, authUserId, { cardFunding });
-      } catch (e) {
-        console.error(`${LOG} could not record the card type (non-fatal):`, e);
-      }
-    }
-    // feat-021: remembered at once, so a retry after a crash is still a skip.
+    if (cardFunding) unsaved.cardFunding = cardFunding;
+    // feat-021: remembered, so a retry after a failure is still a skip.
     if (cardSkipped) {
-      await writeSignupMeta(supabase, authUserId, {
+      Object.assign(unsaved, {
         cardSkipped: true,
         cardSkippedAt: meta.cardSkippedAt ?? new Date().toISOString(),
         // Kept with the opt-out made explicit, for the card added later (platform-card).
@@ -1034,7 +1073,7 @@ Deno.serve(async (req) => {
       primary_color: brandColor ?? V2_DEFAULT_BRAND_COLOR,
       light_primary_color: brandColor ?? V2_DEFAULT_BRAND_COLOR,
     };
-    await markMilestone(supabase, authUserId, "brand_ready");
+    reach("brand_ready");
 
     // =====================================================================
     // Rollback bookkeeping for steps 4–6.
@@ -1309,7 +1348,7 @@ Deno.serve(async (req) => {
     // send a second one a minute later. Closing its slot here, straight after
     // the insert, beats the 30-second cron to it. Its unique index on
     // (tenant_id, automation, step_key, cycle_key) is what the run checks.
-    {
+    const closeDay0 = async () => {
       const { error: day0Err } = await supabase.from("customer_management_sends").insert({
         tenant_id: tenantId,
         automation: "signup",
@@ -1323,7 +1362,8 @@ Deno.serve(async (req) => {
       if (day0Err && day0Err.code !== "23505") {
         console.error(`${LOG} could not close the day-0 welcome for ${tenantId}:`, day0Err.message);
       }
-    }
+    };
+    const day0Closed = closeDay0().catch((e) => console.error(`${LOG} day-0 welcome threw (non-fatal):`, e));
 
     /*
      * Record the row's existence IMMEDIATELY — before the credits RPC, before
@@ -1347,12 +1387,12 @@ Deno.serve(async (req) => {
      */
     // Not for an adopted canary: it existed before this run, so a killed
     // isolate cannot orphan it, and the pointer must never lead step 0 to it.
-    if (!adoptCanary) try {
+    reach("workspace_created");
+    try {
       meta = await writeSignupMeta(supabase, authUserId, {
-        pendingTenantId: tenantId,
-        slug,
-        portalUrl,
-        bookingUrl,
+        ...unsaved,
+        milestones: reached,
+        ...(adoptCanary ? {} : { pendingTenantId: tenantId, slug, portalUrl, bookingUrl }),
       });
     } catch (e) {
       console.error(`${LOG} could not record tenant ${tenantId} in app_metadata:`, e);
@@ -1377,7 +1417,52 @@ Deno.serve(async (req) => {
       console.error(`${LOG} add_credits threw (non-fatal):`, e);
     }
 
-    await markMilestone(supabase, authUserId, "workspace_created");
+    await day0Closed;
+
+    // =====================================================================
+    // 6. Subscription plan row, made beside the owner's account (step 5).
+    //
+    // The Price is resolved by lookup_key, so every self-serve tenant on this
+    // plan shares ONE Stripe Price — we never spawn a Product/Price per signup
+    // the way create-sales-onboarding does. It is created on 'uae', matching
+    // tenants.subscription_account.
+    // =====================================================================
+    const signupStripe = stripe;
+    const makePlanRow = async () => {
+      const { priceId, productId } = await getOrCreateSignupPrice(signupStripe, plan, mode);
+
+      const { data: planRow, error: planError } = await supabase
+        .from("subscription_plans")
+        .insert({
+          tenant_id: tenantId,
+          name: plan.name,
+          description: plan.tagline,
+          features: plan.features,
+          amount: plan.amountCents,
+          currency: plan.currency,
+          interval: plan.interval,
+          stripe_price_id: priceId,
+          stripe_product_id: productId,
+          stripe_account: SIGNUP_STRIPE_ACCOUNT,
+          // The trial this subscription was actually created with (the admin
+          // may have changed the plan's since), 0 when it paid up front.
+          trial_days:
+            typeof subscription.trial_start === "number" && typeof subscription.trial_end === "number"
+              ? (trialLengthDays ?? Math.round((subscription.trial_end - subscription.trial_start) / 86_400))
+              : 0,
+          billing_model: "trial",
+          is_active: true,
+          sort_order: 0,
+        })
+        .select("id")
+        .single();
+
+      if (planError || !planRow) throw planError ?? new Error("no plan row returned");
+      planRowId = planRow.id as string;
+    };
+    // Beside the owner's account, not after it. Awaited before either is judged,
+    // so a rollback always knows whether this row exists.
+    const planRowMade = makePlanRow().then(() => null, (e: unknown) => e ?? new Error("unknown"));
 
     // =====================================================================
     // 5. Owner account.
@@ -1436,59 +1521,20 @@ Deno.serve(async (req) => {
       .single());
     }
 
+    if (appUser) appUserId = appUser.id as string;
+    const planRowError = await planRowMade;
     if (appUserError || !appUser) {
       console.error(`${LOG} app_users insert failed:`, appUserError);
       await rollback();
       return await fail("INTERNAL", `We couldn't set up your owner account${rollbackNote()}`, 500);
     }
-    appUserId = appUser.id as string;
-    await markMilestone(supabase, authUserId, "account_linked");
-
-    // =====================================================================
-    // 6. Subscription plan row.
-    //
-    // The Price is resolved by lookup_key, so every self-serve tenant on this
-    // plan shares ONE Stripe Price — we never spawn a Product/Price per signup
-    // the way create-sales-onboarding does. It is created on 'uae', matching
-    // tenants.subscription_account.
-    // =====================================================================
-    try {
-      const { priceId, productId } = await getOrCreateSignupPrice(stripe, plan, mode);
-
-      const { data: planRow, error: planError } = await supabase
-        .from("subscription_plans")
-        .insert({
-          tenant_id: tenantId,
-          name: plan.name,
-          description: plan.tagline,
-          features: plan.features,
-          amount: plan.amountCents,
-          currency: plan.currency,
-          interval: plan.interval,
-          stripe_price_id: priceId,
-          stripe_product_id: productId,
-          stripe_account: SIGNUP_STRIPE_ACCOUNT,
-          // The trial this subscription was actually created with (the admin
-          // may have changed the plan's since), 0 when it paid up front.
-          trial_days:
-            typeof subscription.trial_start === "number" && typeof subscription.trial_end === "number"
-              ? (trialLengthDays ?? Math.round((subscription.trial_end - subscription.trial_start) / 86_400))
-              : 0,
-          billing_model: "trial",
-          is_active: true,
-          sort_order: 0,
-        })
-        .select("id")
-        .single();
-
-      if (planError || !planRow) throw planError ?? new Error("no plan row returned");
-      planRowId = planRow.id as string;
-    } catch (e) {
-      console.error(`${LOG} subscription plan creation failed:`, e);
+    reach("account_linked");
+    if (planRowError) {
+      console.error(`${LOG} subscription plan creation failed:`, planRowError);
       await rollback();
       return await fail("INTERNAL", `We couldn't set up your billing${rollbackNote()}`, 500);
     }
-    await markMilestone(supabase, authUserId, "billing_ready");
+    reach("billing_ready");
 
     // =====================================================================
     // 7. Link the paid Stripe subscription to the new tenant.
@@ -1579,55 +1625,12 @@ Deno.serve(async (req) => {
     // points at would be far worse than any of them failing.
     // ======================================================================
 
-    /*
-     * Promote `pendingTenantId` to `tenantId` HERE, not at step 9.
-     *
-     * This is the exact moment the tenant becomes safe to hand over: owner
-     * account, plan row and subscription row all exist, and every step that
-     * follows is documented non-fatal. Everything after this point is also the
-     * slowest, most network-heavy stretch of the function, so it is where a
-     * killed isolate is most likely to land.
-     *
-     * If this write itself throws, the outer catch 500s and the retry's step-0
-     * recovery finds `pendingTenantId` WITH a linked subscription row and
-     * promotes it there instead — so the failure mode is self-healing rather
-     * than terminal.
-     */
-    meta = await writeSignupMeta(supabase, authUserId, {
-      tenantId,
-      pendingTenantId: null,
-      slug,
-      portalUrl,
-      bookingUrl,
-    });
-
-    await linkSignupAttributionTenant(supabase, authUserId, tenantId);
-
-    // ---- 7a'. The code they joined with, recorded now. Non-fatal. ---------
-    // The portal's Billing page reads the signup discount from this record.
-    // Left to the referral engine (every 15 minutes, off on staging), a new
-    // company saw the full $129 on Billing while Stripe would take $90.30.
-    // Same function the engine uses; it marks the subscription scanned, so the
-    // engine skips it. If this fails, the engine still records it later.
-    try {
-      await discoverRedemption(
-        supabase,
-        { id: tenantId, subscription_stripe_mode: mode },
-        {
-          tenant_id: tenantId,
-          stripe_subscription_id: subscription.id,
-          stripe_account: SIGNUP_STRIPE_ACCOUNT,
-          created_at: new Date().toISOString(),
-        },
-      );
-    } catch (e) {
-      console.warn(`${LOG} could not record the signup code for ${tenantId} now; the referral engine will (non-fatal):`, e);
-    }
+    reach("subscription_linked");
 
     // ---- 7b. Customer id on the tenant. Non-fatal. -----------------------
     // This is resolver step 1 for invoice.paid / invoice.payment_failed, and it
     // is what lets reconcile-subscriptions find this tenant later.
-    {
+    const saveCustomerId = async () => {
       const { error } = await supabase
         .from("tenants")
         .update({
@@ -1641,158 +1644,7 @@ Deno.serve(async (req) => {
           error,
         );
       }
-    }
-
-    // ---- 7b'. "How many cars do you rent out?" on the tenant. Non-fatal. ---
-    // A write of its own, not a field on the update above: until the
-    // migration that adds `tenants.fleet_size` is applied this one fails, and
-    // it must not take the Stripe customer id down with it.
-    if (isFleetSize(meta.fleetSize)) {
-      const { error } = await supabase
-        .from("tenants")
-        .update({ fleet_size: meta.fleetSize })
-        .eq("id", tenantId);
-      if (error) console.warn(`${LOG} could not set fleet_size on tenant ${tenantId} (non-fatal):`, error);
-    }
-
-    // ---- 7c. Attach tenant_id to the Stripe objects. Non-fatal. ----------
-    // Without this, customer.subscription.updated will not sync status changes
-    // for this tenant. Retried once, then left to reconcile-subscriptions
-    // (which finds the tenant via 7a + 7b).
-    const attachTenantId = async () => {
-      await stripe.subscriptions.update(subscription.id, {
-        metadata: {
-          ...(subscription.metadata ?? {}),
-          d247_signup: "provisioned",
-          tenant_id: tenantId!,
-          plan_id: planRowId!,
-          plan_name: plan.name,
-          // feat-021: so card-first trials and skippers can be compared later.
-          ...(cardSkipped ? { d247_card_skipped: "true" } : {}),
-          // Neema, 6 Dec: Bryan's daily PDF flags d247_card_funding = prepaid.
-          ...(cardFunding ? { d247_card_funding: cardFunding } : {}),
-          // Privacy policy section 8: the first payment is not uploaded to Google
-          // for a person who opted out (subscription-webhook, _shared/ad-opt-out.ts).
-          ...(adOptedOut(body.tracking, req) ? { [STRIPE_AD_OPT_OUT_KEY]: "true" } : {}),
-        },
-      });
-      await stripe.customers.update(subscription.customer as string, {
-        metadata: {
-          d247_signup_auth_user: authUserId,
-          tenant_id: tenantId!,
-          ...stripeAttributionMetadata(meta as SignupAttribution),
-        },
-      });
     };
-    try {
-      await attachTenantId();
-    } catch (e) {
-      console.warn(`${LOG} attaching tenant_id to Stripe failed, retrying once:`, e);
-      try {
-        await attachTenantId();
-      } catch (e2) {
-        console.error(
-          `${LOG} could not attach tenant_id to Stripe objects for tenant ${tenantId} — subscription webhooks will no-op until reconcile-subscriptions runs:`,
-          e2,
-        );
-      }
-    }
-
-    // ---- 7d. Backfill the first invoice. Non-fatal. ----------------------
-    // The `invoice.paid` for this subscription was deliberately dropped by the
-    // webhook (no tenant_id existed yet), so without this the operator's very
-    // first invoice would be missing from Portal → Settings → Subscription
-    // until reconcile-subscriptions re-lists it.
-    try {
-      const invoice: any = subscription.latest_invoice;
-      if (invoice?.id) {
-        const { error } = await supabase.from("tenant_subscription_invoices").upsert(
-          {
-            tenant_id: tenantId,
-            subscription_id: subscriptionRowId,
-            stripe_invoice_id: invoice.id,
-            stripe_invoice_pdf: invoice.invoice_pdf || null,
-            stripe_hosted_invoice_url: invoice.hosted_invoice_url || null,
-            // Stripe's own status, mapped into the CHECK constraint's set.
-            status: invoice.status === "paid" ? "paid" : invoice.status === "open" ? "open" : "draft",
-            amount_due: invoice.amount_due || 0,
-            amount_paid: invoice.amount_paid || 0,
-            currency: invoice.currency || plan.currency,
-            period_start: invoice.period_start
-              ? new Date(invoice.period_start * 1000).toISOString()
-              : null,
-            period_end: invoice.period_end
-              ? new Date(invoice.period_end * 1000).toISOString()
-              : null,
-            paid_at: invoice.status === "paid" ? new Date().toISOString() : null,
-            invoice_number: invoice.number || null,
-            billing_reason: invoice.billing_reason || null,
-          },
-          { onConflict: "stripe_invoice_id" },
-        );
-        if (error) throw error;
-      }
-    } catch (e) {
-      console.error(
-        `${LOG} first-invoice backfill failed for tenant ${tenantId} (non-fatal) — run reconcile-subscriptions to recover it:`,
-        e,
-      );
-    }
-
-    // A free trial a super admin gave to this email is now spent, and the
-    // admin list shows which company it went to. Non-fatal.
-    if (subscription.status === "trialing") {
-      await markTrialGrantUsed(supabase, meta.email, tenantId, subscription.id ?? null);
-    }
-
-    await markMilestone(supabase, authUserId, "subscription_linked");
-
-    // =====================================================================
-    // 8. Booking-site content.
-    //
-    // Non-fatal, but LOUD. The seed_cms_pages_for_tenant trigger creates ten
-    // EMPTY draft shells, and the booking site only reads PUBLISHED pages — so
-    // an unseeded tenant's site falls through to the app's hard-coded defaults,
-    // which are Drive247's own phone number, email and copy under the
-    // operator's name. Recoverable from Portal → Website; rolling back a fully
-    // paid tenant over it is not.
-    // =====================================================================
-    let contentSeeded = false;
-    if (adoptCanary) {
-      // The canary's booking site is real work in progress; a rehearsal must
-      // never overwrite it with starter copy.
-      contentSeeded = true;
-      console.log(`${LOG} rehearsal: kept "${REHEARSAL_TENANT_SLUG}"'s existing booking-site content`);
-    } else try {
-      const { pages, sections, missing } = await seedTenantCmsContent(
-        supabase,
-        tenantId,
-        buildCmsContent({
-          name: companyName,
-          location,
-          phoneHref: phoneE164 || "",
-          phoneLabel: phoneDisplay || "",
-          email: meta.email,
-          hours: businessHours || "",
-          logoUrl: logoUrl || "",
-          year: new Date().getFullYear(),
-          today: new Date().toISOString().split("T")[0],
-        }),
-      );
-      // Only claim success when the pages carrying customer-facing copy landed,
-      // home page included — writing five site-settings sections while every
-      // real page was skipped is not a seeded site.
-      contentSeeded = sections > 0 && !missing.includes("home") && missing.length === 0;
-      console.log(`${LOG} CMS: published ${sections} sections across ${pages} pages for ${slug}`);
-      if (missing.length) {
-        console.error(
-          `${LOG} CMS: no page shell for [${missing.join(", ")}] on ${slug} — those pages still render platform defaults`,
-        );
-      }
-    } catch (e) {
-      console.error(`${LOG} CMS content seeding failed (non-fatal) for ${slug}:`, e);
-    }
-    await markMilestone(supabase, authUserId, "site_published");
 
     // =====================================================================
     // 9. Optional magic link, final state, unlock.
@@ -1806,7 +1658,7 @@ Deno.serve(async (req) => {
      * The old SIGNUP_PORTAL_MAGICLINK switch is gone.
      */
     let portalSignInUrl: string | null = null;
-    {
+    const makeSignInLink = async () => {
       try {
         const { data: link, error: linkError } = await supabase.auth.admin.generateLink({
           type: "magiclink",
@@ -1823,51 +1675,8 @@ Deno.serve(async (req) => {
         console.warn(`${LOG} magic link generation failed — falling back to /login?email=:`, e);
         portalSignInUrl = null;
       }
-    }
+    };
 
-    await writeSignupMeta(supabase, authUserId, {
-      status: "provisioned",
-      tenantId,
-      slug,
-      portalUrl,
-      bookingUrl,
-      portalSignInUrl,
-      contentSeeded,
-      provisionLockAt: null,
-      lastError: null,
-    });
-
-    await recordAttempt(supabase, {
-      scope: "provision",
-      email: meta.email,
-      auth_user_id: authUserId,
-      plan_id: plan.id,
-      outcome: "ok",
-      stripe_customer_id: (subscription.customer as string) ?? null,
-      stripe_subscription_id: subscription.id,
-      tenant_id: tenantId,
-      metadata: {
-        slug, mode, contentSeeded, duplicateName, fleetSize, vehicleType,
-        ...(adoptCanary ? { rehearsal: REHEARSAL_TENANT_SLUG } : {}),
-      },
-    });
-
-    console.log(
-      `${LOG} provisioned tenant ${tenantId} (${slug}) for ${meta.email} on ${plan.id}/${mode}`,
-    );
-
-    /**
-     * Tell Meta a trial started (the ad campaign optimises for this event).
-     *
-     * Only here, on the run that created the account: the idempotent hit at the
-     * top returns before this, so a retry or a second tab never sends it again.
-     * Real signups only — a rehearsal or a test-mode signup is not a customer —
-     * unless a test code is set, which routes the event to Meta's "Test events"
-     * tab and is how the wiring is checked before go-live.
-     *
-     * The id goes back to the browser so its pixel sends the same event under
-     * the same id and Meta counts the pair once. Never fails the signup.
-     */
     const trackMeta = (mode === "live" && !adoptCanary) || !!metaTestCode();
     // Neema, 6 Dec (replaces the 2 Dec rule): EVERY new trial is a StartTrial,
     // "Skip for now" included, because both campaigns optimise for it and it had
@@ -1881,29 +1690,6 @@ Deno.serve(async (req) => {
       plan: plan.id,
       promo: typeof subscription.metadata?.d247_promo_code === "string" ? subscription.metadata.d247_promo_code : null,
     };
-    if (trackStartTrial) {
-      const metaInput = {
-        userId: authUserId,
-        email: meta.email,
-        fullName: meta.fullName,
-        phone: body.businessPhone ?? phoneForMeta(meta.phone),
-        signals: body.tracking ?? null,
-        req,
-      };
-      await sendStartTrial(metaInput, metaTrial);
-      if (!cardSkipped) {
-        await sendAddPaymentInfo(metaInput, { subscriptionId: subscription.id, plan: metaTrial.plan, promo: metaTrial.promo });
-      }
-      // So a card added later sends AddPaymentInfo, not a second StartTrial.
-      if (cardSkipped) {
-        try {
-          await writeSignupMeta(supabase, authUserId, { startTrialSentAt: new Date().toISOString() });
-        } catch (e) {
-          console.error(`${LOG} could not record the StartTrial (non-fatal):`, e);
-        }
-      }
-    }
-
     /**
      * Google Ads "Trial started" (Neema's dev brief, 10 Dec v2): the browser sends it, with the
      * signup's details for enhanced conversions, from what is worked out here. Same moment as Meta's
@@ -1911,6 +1697,7 @@ Deno.serve(async (req) => {
      * Never fails the signup.
      */
     let googleTrial: GoogleTrialConversion | null = null;
+    const prepareGoogleTrial = async () => {
     try {
       const allowed = googleTrialAllowed({
         counted: trackStartTrial,
@@ -1935,164 +1722,433 @@ Deno.serve(async (req) => {
     } catch (e) {
       console.error(`${LOG} Google "Trial started" not prepared (non-fatal):`, e);
     }
+    };
 
-    /**
-     * Welcome email carrying the addresses we just minted.
-     *
-     * This became REQUIRED, not a nicety, the moment the business form stopped
-     * asking the operator to choose their own subdomain: they now learn their
-     * web address for the first time on the success screen, and a closed tab or
-     * a dead laptop battery would otherwise leave a paying customer with no way
-     * to find the portal they just bought.
-     *
-     * Fire-and-forget and wrapped: the tenant is fully provisioned by this
-     * point, and a Resend outage must not turn a completed signup into an error
-     * the client will retry. A failure is logged for support to pick up.
+    // What the portal needs to open, together. None of the three is fatal.
+    await Promise.all([saveCustomerId(), makeSignInLink(), prepareGoogleTrial()]);
+
+    /*
+     * The tenant is handed over in ONE write. If it throws, or the worker is
+     * killed before it, the retry's step 0 finds `pendingTenantId` WITH a linked
+     * subscription row and promotes it there.
      */
-    // feat-021: the preview link carries the token the tenant row holds (a
-    // retry that adopted an earlier half-built tenant keeps that one's token).
-    let sitePreviewToken: string | null = null;
-    if (cardSkipped) {
-      const { data: held } = await supabase.from("tenants").select("booking_preview_token").eq("id", tenantId).maybeSingle();
-      sitePreviewToken = (held as { booking_preview_token?: string | null } | null)?.booking_preview_token ?? previewToken;
-    }
-    try {
-      const company = escapeHtml(companyName);
-      const name = escapeHtml(firstName);
-      const trialEndUnix = typeof subscription?.trial_end === "number" ? subscription.trial_end : null;
-      const trialDays =
-        trialEndUnix && typeof subscription?.trial_start === "number"
-          ? (trialLengthDays ?? Math.round((trialEndUnix - subscription.trial_start) / 86_400))
-          : 0;
-      let trialEndText = "";
-      if (trialEndUnix) {
+    reach("site_published");
+    timing.ready = Date.now() - startedAt;
+    await writeSignupMeta(supabase, authUserId, {
+      status: "provisioned",
+      milestones: reached,
+      tenantId,
+      pendingTenantId: null,
+      slug,
+      portalUrl,
+      bookingUrl,
+      portalSignInUrl,
+      // Being written now (below); set to false if that fails.
+      contentSeeded: true,
+      provisionLockAt: null,
+      lastError: null,
+      // So a card added later sends AddPaymentInfo, not a second StartTrial.
+      ...(trackStartTrial && cardSkipped ? { startTrialSentAt: new Date().toISOString() } : {}),
+    });
+
+    const recordDone = () => recordAttempt(supabase, {
+      scope: "provision",
+      email: meta!.email,
+      auth_user_id: authUserId,
+      plan_id: plan.id,
+      outcome: "ok",
+      stripe_customer_id: (subscription.customer as string) ?? null,
+      stripe_subscription_id: subscription.id,
+      tenant_id: tenantId,
+      metadata: {
+        slug, mode, duplicateName, fleetSize, vehicleType,
+        // Milliseconds from the start of the build to each point.
+        timing,
+        ...(adoptCanary ? { rehearsal: REHEARSAL_TENANT_SLUG } : {}),
+      },
+    });
+
+    console.log(
+      `${LOG} provisioned tenant ${tenantId} (${slug}) for ${meta.email} on ${plan.id}/${mode}`,
+    );
+
+    // =====================================================================
+    // AFTER THE REPLY (Neema and Ghulam, 24 Dec). The person is already on the way
+    // into their portal; nothing below is needed to open it, and every part
+    // was non-fatal before too.
+    // =====================================================================
+    const newTenantId = tenantId;
+    const seedBookingSite = async () => {
+      // =====================================================================
+      // 8. Booking-site content.
+      //
+      // Non-fatal, but LOUD. The seed_cms_pages_for_tenant trigger creates ten
+      // EMPTY draft shells, and the booking site only reads PUBLISHED pages — so
+      // an unseeded tenant's site falls through to the app's hard-coded defaults,
+      // which are Drive247's own phone number, email and copy under the
+      // operator's name. Recoverable from Portal → Website; rolling back a fully
+      // paid tenant over it is not.
+      // =====================================================================
+      let contentSeeded = false;
+      if (adoptCanary) {
+        // The canary's booking site is real work in progress; a rehearsal must
+        // never overwrite it with starter copy.
+        contentSeeded = true;
+        console.log(`${LOG} rehearsal: kept "${REHEARSAL_TENANT_SLUG}"'s existing booking-site content`);
+      } else try {
+        const { pages, sections, missing } = await seedTenantCmsContent(
+          supabase,
+          tenantId,
+          buildCmsContent({
+            name: companyName,
+            location,
+            phoneHref: phoneE164 || "",
+            phoneLabel: phoneDisplay || "",
+            email: meta.email,
+            hours: businessHours || "",
+            logoUrl: logoUrl || "",
+            year: new Date().getFullYear(),
+            today: new Date().toISOString().split("T")[0],
+          }),
+        );
+        // Only claim success when the pages carrying customer-facing copy landed,
+        // home page included — writing five site-settings sections while every
+        // real page was skipped is not a seeded site.
+        contentSeeded = sections > 0 && !missing.includes("home") && missing.length === 0;
+        console.log(`${LOG} CMS: published ${sections} sections across ${pages} pages for ${slug}`);
+        if (missing.length) {
+          console.error(
+            `${LOG} CMS: no page shell for [${missing.join(", ")}] on ${slug} — those pages still render platform defaults`,
+          );
+        }
+      } catch (e) {
+        console.error(`${LOG} CMS content seeding failed (non-fatal) for ${slug}:`, e);
+      }
+      // Only a failure is written: success is what the final state already says.
+      if (!contentSeeded) await writeSignupMeta(supabase, authUserId, { contentSeeded: false });
+    };
+
+    const finishBilling = async () => {
+      await linkSignupAttributionTenant(supabase, authUserId, newTenantId);
+
+      // ---- 7a'. The code they joined with, recorded straight after the reply. Non-fatal. ---------
+      // The portal's Billing page reads the signup discount from this record.
+      // Left to the referral engine (every 15 minutes, off on staging), a new
+      // company saw the full $129 on Billing while Stripe would take $90.30.
+      // Same function the engine uses; it marks the subscription scanned, so the
+      // engine skips it. If this fails, the engine still records it later.
+      try {
+        await discoverRedemption(
+          supabase,
+          { id: tenantId, subscription_stripe_mode: mode },
+          {
+            tenant_id: tenantId,
+            stripe_subscription_id: subscription.id,
+            stripe_account: SIGNUP_STRIPE_ACCOUNT,
+            created_at: new Date().toISOString(),
+          },
+        );
+      } catch (e) {
+        console.warn(`${LOG} could not record the signup code for ${tenantId} now; the referral engine will (non-fatal):`, e);
+      }
+
+      // ---- 7b'. "How many cars do you rent out?" on the tenant. Non-fatal. ---
+      // A write of its own, not a field on the update above: until the
+      // migration that adds `tenants.fleet_size` is applied this one fails, and
+      // it must not take the Stripe customer id down with it.
+      if (isFleetSize(meta.fleetSize)) {
+        const { error } = await supabase
+          .from("tenants")
+          .update({ fleet_size: meta.fleetSize })
+          .eq("id", tenantId);
+        if (error) console.warn(`${LOG} could not set fleet_size on tenant ${tenantId} (non-fatal):`, error);
+      }
+
+      // ---- 7c. Attach tenant_id to the Stripe objects. Non-fatal. ----------
+      // Without this, customer.subscription.updated will not sync status changes
+      // for this tenant. Retried once, then left to reconcile-subscriptions
+      // (which finds the tenant via 7a + 7b).
+      const attachTenantId = async () => {
+        await stripe.subscriptions.update(subscription.id, {
+          metadata: {
+            ...(subscription.metadata ?? {}),
+            d247_signup: "provisioned",
+            tenant_id: tenantId!,
+            plan_id: planRowId!,
+            plan_name: plan.name,
+            // feat-021: so card-first trials and skippers can be compared later.
+            ...(cardSkipped ? { d247_card_skipped: "true" } : {}),
+            // Neema, 6 Dec: Bryan's daily PDF flags d247_card_funding = prepaid.
+            ...(cardFunding ? { d247_card_funding: cardFunding } : {}),
+            // Privacy policy section 8: the first payment is not uploaded to Google
+            // for a person who opted out (subscription-webhook, _shared/ad-opt-out.ts).
+            ...(adOptedOut(body.tracking, req) ? { [STRIPE_AD_OPT_OUT_KEY]: "true" } : {}),
+          },
+        });
+        await stripe.customers.update(subscription.customer as string, {
+          metadata: {
+            d247_signup_auth_user: authUserId,
+            tenant_id: tenantId!,
+            ...stripeAttributionMetadata(meta as SignupAttribution),
+          },
+        });
+      };
+      try {
+        await attachTenantId();
+      } catch (e) {
+        console.warn(`${LOG} attaching tenant_id to Stripe failed, retrying once:`, e);
         try {
-          trialEndText = new Date(trialEndUnix * 1000).toLocaleDateString("en-US", {
-            month: "long",
-            day: "numeric",
-            timeZone: derivedTimezone || "UTC",
-          });
-        } catch {
-          trialEndText = new Date(trialEndUnix * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+          await attachTenantId();
+        } catch (e2) {
+          console.error(
+            `${LOG} could not attach tenant_id to Stripe objects for tenant ${tenantId} — subscription webhooks will no-op until reconcile-subscriptions runs:`,
+            e2,
+          );
         }
       }
-      const oauthProvider = user?.app_metadata?.provider;
-      // No password was set at signup (the flag is still on): do not mention one.
-      const noPassword = user?.app_metadata?.["d247_signup_password_pending"] === true;
-      const viaOauth = oauthProvider === "google" ? " using Google" : oauthProvider === "apple" ? " using Apple" : noPassword ? "" : null;
-      const emailHtml = renderDrive247Email({
-        preheader: trialEndText
-          ? `Your free trial is on. Nothing is charged until ${trialEndText}.`
-          : `${company} is set up on Drive247.`,
-        eyebrow: "Welcome to Drive247",
-        title: `Hi ${name}, your portal is ready`,
-        intro: [
-          trialEndText && cardSkipped
-            // feat-021: no card yet. The site is on hold until one is added.
-            ? `${company} is all set up. Your ${trialDays > 0 ? `${trialDays}-day ` : ""}free trial runs until <strong>${trialEndText}</strong>. Add a card in your portal any time before then to keep your account and put your booking site live. No charge until ${trialEndText}.`
-            : trialEndText
-            ? `${company} is all set up. Your ${trialDays > 0 ? `${trialDays}-day ` : ""}free trial is on, and nothing is charged until <strong>${trialEndText}</strong>. We&rsquo;ll email you 3 days before your trial ends.`
-            : `${company} is all set up on the ${escapeHtml(plan.name)} plan.`,
-        ],
-        cta: { label: "Open your portal", href: portalUrl },
-        secondaryCta: cardSkipped && sitePreviewToken
-          ? { label: "Preview your booking site", href: `${bookingUrl}/?preview=${sitePreviewToken}` }
-          : { label: "See your booking site", href: bookingUrl },
-        steps: {
-          heading: "Get set up in four steps",
-          items: [
-            `${emailLink(`${portalUrl}/vehicles`, "Add your first car")}, with photos and a daily price.`,
-            cardSkipped && sitePreviewToken
-              ? `${emailLink(`${bookingUrl}/?preview=${sitePreviewToken}`, "Preview your booking site")}. It goes live for your customers once you add a card.`
-              : `${emailLink(bookingUrl, "See your booking site live")}. This is where your customers book.`,
-            `${emailLink(`${portalUrl}/settings?tab=payments`, "Connect Stripe")} to take payments when customers book.`,
-            `${emailLink(`${portalUrl}/settings?tab=insurance`, "Turn on insurance with Bonzah")} so customers can add cover.`,
+
+      // ---- 7d. Backfill the first invoice. Non-fatal. ----------------------
+      // The `invoice.paid` for this subscription was deliberately dropped by the
+      // webhook (no tenant_id existed yet), so without this the operator's very
+      // first invoice would be missing from Portal → Settings → Subscription
+      // until reconcile-subscriptions re-lists it.
+      try {
+        const invoice: any = subscription.latest_invoice;
+        if (invoice?.id) {
+          const { error } = await supabase.from("tenant_subscription_invoices").upsert(
+            {
+              tenant_id: tenantId,
+              subscription_id: subscriptionRowId,
+              stripe_invoice_id: invoice.id,
+              stripe_invoice_pdf: invoice.invoice_pdf || null,
+              stripe_hosted_invoice_url: invoice.hosted_invoice_url || null,
+              // Stripe's own status, mapped into the CHECK constraint's set.
+              status: invoice.status === "paid" ? "paid" : invoice.status === "open" ? "open" : "draft",
+              amount_due: invoice.amount_due || 0,
+              amount_paid: invoice.amount_paid || 0,
+              currency: invoice.currency || plan.currency,
+              period_start: invoice.period_start
+                ? new Date(invoice.period_start * 1000).toISOString()
+                : null,
+              period_end: invoice.period_end
+                ? new Date(invoice.period_end * 1000).toISOString()
+                : null,
+              paid_at: invoice.status === "paid" ? new Date().toISOString() : null,
+              invoice_number: invoice.number || null,
+              billing_reason: invoice.billing_reason || null,
+            },
+            { onConflict: "stripe_invoice_id" },
+          );
+          if (error) throw error;
+        }
+      } catch (e) {
+        console.error(
+          `${LOG} first-invoice backfill failed for tenant ${tenantId} (non-fatal) — run reconcile-subscriptions to recover it:`,
+          e,
+        );
+      }
+
+      // A free trial a super admin gave to this email is now spent, and the
+      // admin list shows which company it went to. Non-fatal.
+      if (subscription.status === "trialing") {
+        await markTrialGrantUsed(supabase, meta.email, tenantId, subscription.id ?? null);
+      }
+    };
+
+    /**
+     * Tell Meta a trial started (the ad campaign optimises for this event).
+     *
+     * Only here, on the run that created the account: the idempotent hit at the
+     * top returns before this, so a retry or a second tab never sends it again.
+     * Real signups only — a rehearsal or a test-mode signup is not a customer —
+     * unless a test code is set, which routes the event to Meta's "Test events"
+     * tab and is how the wiring is checked before go-live.
+     *
+     * The id goes back to the browser so its pixel sends the same event under
+     * the same id and Meta counts the pair once. Never fails the signup.
+     */
+    const reportTrial = async () => {
+      if (trackStartTrial) {
+        const metaInput = {
+          userId: authUserId,
+          email: meta.email,
+          fullName: meta.fullName,
+          phone: body.businessPhone ?? phoneForMeta(meta.phone),
+          signals: body.tracking ?? null,
+          req,
+        };
+        await sendStartTrial(metaInput, metaTrial);
+        if (!cardSkipped) {
+          await sendAddPaymentInfo(metaInput, { subscriptionId: subscription.id, plan: metaTrial.plan, promo: metaTrial.promo });
+        }
+      }
+    };
+
+    const sendEmails = async () => {
+      /**
+       * Welcome email carrying the addresses we just minted.
+       *
+       * This became REQUIRED, not a nicety, the moment the business form stopped
+       * asking the operator to choose their own subdomain: they now learn their
+       * web address for the first time on the success screen, and a closed tab or
+       * a dead laptop battery would otherwise leave a paying customer with no way
+       * to find the portal they just bought.
+       *
+       * Fire-and-forget and wrapped: the tenant is fully provisioned by this
+       * point, and a Resend outage must not turn a completed signup into an error
+       * the client will retry. A failure is logged for support to pick up.
+       */
+      // feat-021: the preview link carries the token the tenant row holds (a
+      // retry that adopted an earlier half-built tenant keeps that one's token).
+      let sitePreviewToken: string | null = null;
+      if (cardSkipped) {
+        const { data: held } = await supabase.from("tenants").select("booking_preview_token").eq("id", tenantId).maybeSingle();
+        sitePreviewToken = (held as { booking_preview_token?: string | null } | null)?.booking_preview_token ?? previewToken;
+      }
+      try {
+        const company = escapeHtml(companyName);
+        const name = escapeHtml(firstName);
+        const trialEndUnix = typeof subscription?.trial_end === "number" ? subscription.trial_end : null;
+        const trialDays =
+          trialEndUnix && typeof subscription?.trial_start === "number"
+            ? (trialLengthDays ?? Math.round((trialEndUnix - subscription.trial_start) / 86_400))
+            : 0;
+        let trialEndText = "";
+        if (trialEndUnix) {
+          try {
+            trialEndText = new Date(trialEndUnix * 1000).toLocaleDateString("en-US", {
+              month: "long",
+              day: "numeric",
+              timeZone: derivedTimezone || "UTC",
+            });
+          } catch {
+            trialEndText = new Date(trialEndUnix * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+          }
+        }
+        const oauthProvider = user?.app_metadata?.provider;
+        // No password was set at signup (the flag is still on): do not mention one.
+        const noPassword = user?.app_metadata?.["d247_signup_password_pending"] === true;
+        const viaOauth = oauthProvider === "google" ? " using Google" : oauthProvider === "apple" ? " using Apple" : noPassword ? "" : null;
+        const emailHtml = renderDrive247Email({
+          preheader: trialEndText
+            ? `Your free trial is on. Nothing is charged until ${trialEndText}.`
+            : `${company} is set up on Drive247.`,
+          eyebrow: "Welcome to Drive247",
+          title: `Hi ${name}, your portal is ready`,
+          intro: [
+            trialEndText && cardSkipped
+              // feat-021: no card yet. The site is on hold until one is added.
+              ? `${company} is all set up. Your ${trialDays > 0 ? `${trialDays}-day ` : ""}free trial runs until <strong>${trialEndText}</strong>. Add a card in your portal any time before then to keep your account and put your booking site live. No charge until ${trialEndText}.`
+              : trialEndText
+              ? `${company} is all set up. Your ${trialDays > 0 ? `${trialDays}-day ` : ""}free trial is on, and nothing is charged until <strong>${trialEndText}</strong>. We&rsquo;ll email you 3 days before your trial ends.`
+              : `${company} is all set up on the ${escapeHtml(plan.name)} plan.`,
           ],
-        },
-        callout: {
-          title: "Free 30-minute onboarding call with Bryan",
-          text: "Bryan will set up the essentials with you, from your cars to payments, so you can take bookings sooner. It&rsquo;s free and optional.",
-          link: { label: "Book your free call", href: escapeHtml(`${portalUrl.replace(/\/+$/, "")}/?book-call=1`) },
-        },
-        note: `You sign in with <strong>${escapeHtml(meta.email)}</strong>${viaOauth ?? " and the password you chose"}. Keep this email so you always have your links.`,
-      });
-      const sent = await sendResendEmail({
-        to: meta.email,
-        subject: `Welcome to Drive247, ${firstName}: your portal is ready`,
-        html: emailHtml,
-        ...DRIVE247_SENDER,
-        tenantId,
-        source: "signup-provision",
-      });
-      if (sent?.success && tenantId) {
-        // This was the onboarding call's welcome too: the call journey starts
-        // with its 24-hour reminder instead of sending a third welcome.
-        const { error: welcomeErr } = await supabase
-          .from("tenant_onboarding_calls")
-          .upsert({ tenant_id: tenantId, welcome_sent_at: new Date().toISOString() }, { onConflict: "tenant_id" });
-        if (welcomeErr) console.error(`${LOG} welcome sent but not recorded for the call journey:`, welcomeErr.message);
-      }
-      if (!sent?.success) {
-        console.error(`${LOG} welcome email failed for ${meta.email}:`, sent?.error);
-      }
-    } catch (e) {
-      console.error(`${LOG} welcome email threw for ${meta.email} (non-fatal):`, e);
-    }
-
-    // Neema, 7 Dec: a prepaid card gets its own short email after the welcome
-    // (the portal shows the same as a bar). Once: this path runs only on the
-    // signup's first provision. Never fatal.
-    if (cardFunding === "prepaid" && tenantId) {
-      const endUnix = typeof subscription?.trial_end === "number" ? subscription.trial_end : null;
-      await sendPrepaidCardEmail({
-        supabase,
-        kind: "saved",
-        to: meta.email,
-        firstName,
-        company: companyName,
-        portalUrl,
-        trialEndText: endUnix ? usDay(endUnix * 1000, derivedTimezone) : null,
-        trialEndMs: endUnix ? endUnix * 1000 : null,
-        tenantId,
-        ownerId: authUserId,
-        last4: card?.last4 ?? null,
-        source: "signup-provision",
-      });
-    }
-
-    // feat-009 (Bryan's document, item 1): an instant notice to the team for every new signup, sent to
-    // the same list as Bryan's onboarding-call notices (ONBOARDING_CALL_NOTIFY_EMAILS). Never fatal.
-    try {
-      const notifyTo = (Deno.env.get("ONBOARDING_CALL_NOTIFY_EMAILS") ?? "").split(",").map((e) => e.trim()).filter(Boolean);
-      if (notifyTo.length && tenantId) {
-        const { data: attr } = await supabase.from("signup_attribution")
-          .select("phone, city_state, fleet_size, heard_about, heard_about_other")
-          .eq("auth_user_id", authUserId).maybeSingle();
-        const heard = attr?.heard_about === "other" ? (attr?.heard_about_other ?? "Other") : (attr?.heard_about ?? "Not given");
-        const rows: Array<[string, string]> = [
-          ["Name", meta.fullName], ["Email", meta.email], ["Phone", attr?.phone ?? "Not given"],
-          ["Business", companyName], ["City and state", attr?.city_state ?? "Not given"],
-          ["Fleet size", attr?.fleet_size ?? "Not given"], ["Heard about us", heard],
-          ["Plan", plan.name ?? meta.planId ?? ""], ["Portal", portalUrl],
-        ];
-        const html = `<p>A new company just signed up and started a trial.</p><table cellpadding="4">${
-          rows.map(([k, v]) => `<tr><td style="color:#737373">${escapeHtml(k)}</td><td><strong>${escapeHtml(v)}</strong></td></tr>`).join("")
-        }</table>`;
-        const notice = await sendResendEmail({
-          to: notifyTo,
-          subject: `New signup: ${companyName} (${meta.fullName})`,
-          html,
+          cta: { label: "Open your portal", href: portalUrl },
+          secondaryCta: cardSkipped && sitePreviewToken
+            ? { label: "Preview your booking site", href: `${bookingUrl}/?preview=${sitePreviewToken}` }
+            : { label: "See your booking site", href: bookingUrl },
+          steps: {
+            heading: "Get set up in four steps",
+            items: [
+              `${emailLink(`${portalUrl}/vehicles`, "Add your first car")}, with photos and a daily price.`,
+              cardSkipped && sitePreviewToken
+                ? `${emailLink(`${bookingUrl}/?preview=${sitePreviewToken}`, "Preview your booking site")}. It goes live for your customers once you add a card.`
+                : `${emailLink(bookingUrl, "See your booking site live")}. This is where your customers book.`,
+              `${emailLink(`${portalUrl}/settings?tab=payments`, "Connect Stripe")} to take payments when customers book.`,
+              `${emailLink(`${portalUrl}/settings?tab=insurance`, "Turn on insurance with Bonzah")} so customers can add cover.`,
+            ],
+          },
+          callout: {
+            title: "Free 30-minute onboarding call with Bryan",
+            text: "Bryan will set up the essentials with you, from your cars to payments, so you can take bookings sooner. It&rsquo;s free and optional.",
+            link: { label: "Book your free call", href: escapeHtml(`${portalUrl.replace(/\/+$/, "")}/?book-call=1`) },
+          },
+          note: `You sign in with <strong>${escapeHtml(meta.email)}</strong>${viaOauth ?? " and the password you chose"}. Keep this email so you always have your links.`,
+        });
+        const sent = await sendResendEmail({
+          to: meta.email,
+          subject: `Welcome to Drive247, ${firstName}: your portal is ready`,
+          html: emailHtml,
           ...DRIVE247_SENDER,
           tenantId,
-          source: "signup-provision:new-signup-notice",
+          source: "signup-provision",
         });
-        if (!notice?.success) console.error(`${LOG} new-signup notice failed:`, notice?.error);
-      } else if (!notifyTo.length) {
-        console.warn(`${LOG} ONBOARDING_CALL_NOTIFY_EMAILS is not set, no new-signup notice sent`);
+        if (sent?.success && tenantId) {
+          // This was the onboarding call's welcome too: the call journey starts
+          // with its 24-hour reminder instead of sending a third welcome.
+          const { error: welcomeErr } = await supabase
+            .from("tenant_onboarding_calls")
+            .upsert({ tenant_id: tenantId, welcome_sent_at: new Date().toISOString() }, { onConflict: "tenant_id" });
+          if (welcomeErr) console.error(`${LOG} welcome sent but not recorded for the call journey:`, welcomeErr.message);
+        }
+        if (!sent?.success) {
+          console.error(`${LOG} welcome email failed for ${meta.email}:`, sent?.error);
+        }
+      } catch (e) {
+        console.error(`${LOG} welcome email threw for ${meta.email} (non-fatal):`, e);
       }
-    } catch (e) {
-      console.error(`${LOG} new-signup notice threw (non-fatal):`, e);
-    }
+
+      // Neema, 7 Dec: a prepaid card gets its own short email after the welcome
+      // (the portal shows the same as a bar). Once: this path runs only on the
+      // signup's first provision. Never fatal.
+      if (cardFunding === "prepaid" && tenantId) {
+        const endUnix = typeof subscription?.trial_end === "number" ? subscription.trial_end : null;
+        await sendPrepaidCardEmail({
+          supabase,
+          kind: "saved",
+          to: meta.email,
+          firstName,
+          company: companyName,
+          portalUrl,
+          trialEndText: endUnix ? usDay(endUnix * 1000, derivedTimezone) : null,
+          trialEndMs: endUnix ? endUnix * 1000 : null,
+          tenantId,
+          ownerId: authUserId,
+          last4: card?.last4 ?? null,
+          source: "signup-provision",
+        });
+      }
+
+      // feat-009 (Bryan's document, item 1): an instant notice to the team for every new signup, sent to
+      // the same list as Bryan's onboarding-call notices (ONBOARDING_CALL_NOTIFY_EMAILS). Never fatal.
+      try {
+        const notifyTo = (Deno.env.get("ONBOARDING_CALL_NOTIFY_EMAILS") ?? "").split(",").map((e) => e.trim()).filter(Boolean);
+        if (notifyTo.length && tenantId) {
+          const { data: attr } = await supabase.from("signup_attribution")
+            .select("phone, city_state, fleet_size, heard_about, heard_about_other")
+            .eq("auth_user_id", authUserId).maybeSingle();
+          const heard = attr?.heard_about === "other" ? (attr?.heard_about_other ?? "Other") : (attr?.heard_about ?? "Not given");
+          const rows: Array<[string, string]> = [
+            ["Name", meta.fullName], ["Email", meta.email], ["Phone", attr?.phone ?? "Not given"],
+            ["Business", companyName], ["City and state", attr?.city_state ?? "Not given"],
+            ["Fleet size", attr?.fleet_size ?? "Not given"], ["Heard about us", heard],
+            ["Plan", plan.name ?? meta.planId ?? ""], ["Portal", portalUrl],
+          ];
+          const html = `<p>A new company just signed up and started a trial.</p><table cellpadding="4">${
+            rows.map(([k, v]) => `<tr><td style="color:#737373">${escapeHtml(k)}</td><td><strong>${escapeHtml(v)}</strong></td></tr>`).join("")
+          }</table>`;
+          const notice = await sendResendEmail({
+            to: notifyTo,
+            subject: `New signup: ${companyName} (${meta.fullName})`,
+            html,
+            ...DRIVE247_SENDER,
+            tenantId,
+            source: "signup-provision:new-signup-notice",
+          });
+          if (!notice?.success) console.error(`${LOG} new-signup notice failed:`, notice?.error);
+        } else if (!notifyTo.length) {
+          console.warn(`${LOG} ONBOARDING_CALL_NOTIFY_EMAILS is not set, no new-signup notice sent`);
+        }
+      } catch (e) {
+        console.error(`${LOG} new-signup notice threw (non-fatal):`, e);
+      }
+    };
+
+    later(recordDone());
+    later(seedBookingSite());
+    later(finishBilling());
+    later(reportTrial());
+    later(sendEmails());
 
     return jsonResponse({
       success: true,
@@ -2102,7 +2158,7 @@ Deno.serve(async (req) => {
       portalUrl,
       bookingUrl,
       portalSignInUrl,
-      contentSeeded,
+      contentSeeded: true,
       milestones: PROVISION_MILESTONES,
       startTrialEventId: trackStartTrial ? startTrialEventId(authUserId) : null,
       // The pixel's StartTrial carries the same custom_data (10 Dec brief).
