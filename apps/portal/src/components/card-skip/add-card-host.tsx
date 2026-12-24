@@ -8,8 +8,10 @@
  *   - "Publish" is pressed on a booking site that is on hold (useCardForPublish),
  *   - the address carries `?addCard=1&src=…` (the reminder emails' button).
  *
- * The same form as the signup's card step: Stripe's Payment Element with
- * card, Apple Pay and Google Pay (shown only where the device supports them).
+ * Two screens (Ghulam, 24 Dec 2026). The first gives the choice: Google Pay,
+ * Apple Pay or a card. A wallet runs its own flow from its button; "Pay with
+ * card" opens the card fields. A wallet the device can't run is left out, and
+ * with none at all the card fields open at once.
  * `platform-card` makes or reuses the setup intent and, once Stripe says the
  * card is saved, sets it as the default on the customer and the subscription
  * without touching the trial end date. A declined card or a failed 3-D Secure
@@ -24,10 +26,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 // An early load that failed left every later card form waiting for it.
 import { loadStripe } from "@stripe/stripe-js/pure";
 import type { Stripe as StripeJs } from "@stripe/stripe-js";
-import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
+import { Elements, ExpressCheckoutElement, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
-import { Loader2 } from "lucide-react";
+import { ArrowLeft, CreditCard, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -41,6 +43,8 @@ import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
 import {
   addCardWords,
   cardSourceFromQuery,
+  choosePayWords,
+  hasWallet,
   OPEN_ADD_CARD_EVENT,
   type CardSource,
   type OpenAddCardDetail,
@@ -86,6 +90,10 @@ export function AddCardHost() {
   const [source, setSource] = useState<CardSource>("banner");
   const [start, setStart] = useState<StartAnswer | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  /** "choose": Google Pay, Apple Pay or a card. "card": the card fields. */
+  const [view, setView] = useState<"choose" | "card">("choose");
+  /** No wallet runs on this device: there is no choice to go back to. */
+  const [cardOnly, setCardOnly] = useState(false);
   const resolverRef = useRef<((added: boolean) => void) | null>(null);
   const addedRef = useRef(false);
 
@@ -100,6 +108,8 @@ export function AddCardHost() {
       setSource(from);
       setStart(null);
       setLoadError(null);
+      setView("choose");
+      setCardOnly(false);
       addedRef.current = false;
       setOpen(true);
       const { data, error } = await supabase.functions.invoke("platform-card", {
@@ -147,12 +157,31 @@ export function AddCardHost() {
   }, []);
 
   const trialEndMs = start?.trialEnd ? Date.parse(start.trialEnd) : null;
-  const words = addCardWords(source, Number.isFinite(trialEndMs as number) ? (trialEndMs as number) : null);
+  const endsMs = Number.isFinite(trialEndMs as number) ? (trialEndMs as number) : null;
+  const words = view === "choose" && !start?.hasCard ? choosePayWords(source, endsMs) : addCardWords(source, endsMs);
 
   const stripePromise = useMemo(
     () => (start?.publishableKey ? stripeFor(start.publishableKey) : null),
     [start?.publishableKey],
   );
+
+  const saveProps = {
+    source,
+    tenantId: tenant?.id ?? null,
+    subscriptionId: subscription?.stripe_subscription_id ?? null,
+    clientSecret: start?.clientSecret ?? null,
+    onSaved: () => {
+      addedRef.current = true;
+      refetch();
+      // The trial countdown's next-bill figure was read with no card
+      // (Stripe answers then without the discount): read it again.
+      void queryClient.invalidateQueries({ queryKey: ["trial-next-invoice"] });
+      void queryClient.invalidateQueries({ queryKey: ["booking-site-held"] });
+      toast.success(source === "publish" ? "Card added. Your booking site is going live." : "Card added. You're all set.");
+      close(true);
+    },
+  };
+  const dark = resolvedTheme === "dark";
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close(addedRef.current)}>
@@ -180,27 +209,37 @@ export function AddCardHost() {
               </div>
             ) : !start || !stripePromise || !start.clientSecret ? (
               <Opening />
+            ) : view === "choose" ? (
+              // Its own Stripe form, with the currency stated: a setup intent
+              // carries none, and the wallet's sheet would then show the UAE
+              // account's dirhams (the signup's card step does the same).
+              <Elements
+                key={`choose-${start.clientSecret}`}
+                stripe={stripePromise}
+                options={{
+                  mode: "setup",
+                  currency: "usd",
+                  paymentMethodTypes: ["card"],
+                  appearance: { theme: dark ? "night" : "stripe", variables: { borderRadius: "12px" } },
+                }}
+              >
+                <ChooseHowToPay
+                  {...saveProps}
+                  dark={dark}
+                  onCard={() => setView("card")}
+                  onNoWallet={() => {
+                    setCardOnly(true);
+                    setView("card");
+                  }}
+                />
+              </Elements>
             ) : (
               <Elements
                 key={start.clientSecret}
                 stripe={stripePromise}
-                options={{ clientSecret: start.clientSecret, appearance: { theme: resolvedTheme === "dark" ? "night" : "stripe" } }}
+                options={{ clientSecret: start.clientSecret, appearance: { theme: dark ? "night" : "stripe" } }}
               >
-                <CardForm
-                  source={source}
-                  tenantId={tenant?.id ?? null}
-                  subscriptionId={subscription?.stripe_subscription_id ?? null}
-                  onSaved={() => {
-                    addedRef.current = true;
-                    refetch();
-                    // The trial countdown's next-bill figure was read with no card
-                    // (Stripe answers then without the discount): read it again.
-                    void queryClient.invalidateQueries({ queryKey: ["trial-next-invoice"] });
-                    void queryClient.invalidateQueries({ queryKey: ["booking-site-held"] });
-                    toast.success(source === "publish" ? "Card added. Your booking site is going live." : "Card added. You're all set.");
-                    close(true);
-                  }}
-                />
+                <CardForm {...saveProps} onBack={cardOnly ? undefined : () => setView("choose")} />
               </Elements>
             )}
           </div>
@@ -210,33 +249,28 @@ export function AddCardHost() {
   );
 }
 
-const Opening = () => (
+const Opening = ({ children = "Opening the card form…" }: { children?: string }) => (
   <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-    <Loader2 className="size-4 animate-spin" /> Opening the card form…
+    <Loader2 className="size-4 animate-spin" /> {children}
   </div>
 );
 
-function CardForm({
-  source,
-  tenantId,
-  subscriptionId,
-  onSaved,
-}: {
+interface SaveProps {
   source: CardSource;
   tenantId: string | null;
   subscriptionId: string | null;
+  clientSecret: string | null;
   onSaved: () => void;
-}) {
+}
+
+/** Saves the card with Stripe, then with us. The same for a wallet and for typed card details. */
+function useSaveCard({ source, tenantId, subscriptionId, clientSecret, onSaved }: SaveProps) {
   const stripe = useStripe();
   const elements = useElements();
   const [busy, setBusy] = useState(false);
-  /** Stripe has drawn its fields, or its own loading boxes for them; until then
-   *  the button would stand alone. */
-  const [drawn, setDrawn] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = async () => {
     if (!stripe || !elements || busy) return;
     setBusy(true);
     setError(null);
@@ -248,6 +282,7 @@ function CardForm({
       }
       const { error: confirmError, setupIntent } = await stripe.confirmSetup({
         elements,
+        ...(clientSecret ? { clientSecret } : {}),
         redirect: "if_required",
         confirmParams: { return_url: window.location.href },
       });
@@ -278,8 +313,96 @@ function CardForm({
     }
   };
 
+  return { ready: !!stripe, busy, error, setError, save };
+}
+
+/** The first screen: a button each for Google Pay, Apple Pay and a card. */
+function ChooseHowToPay({
+  dark,
+  onCard,
+  onNoWallet,
+  ...saveProps
+}: SaveProps & { dark: boolean; onCard: () => void; onNoWallet: () => void }) {
+  const { busy, error, save } = useSaveCard(saveProps);
+  const [ready, setReady] = useState(false);
+  /** Stripe is slow to answer: offer the card, and let the wallets join it. */
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), 5000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // One options object for the life of the screen: Stripe's buttons are not rebuilt.
+  const options = useMemo(
+    () => ({
+      buttonHeight: 48,
+      buttonType: { applePay: "plain" as const, googlePay: "plain" as const },
+      buttonTheme: { applePay: dark ? ("white" as const) : ("black" as const), googlePay: dark ? ("white" as const) : ("black" as const) },
+      // "always": also for someone who has no card in the wallet yet, and Apple
+      // Pay outside Safari. Stripe still leaves out a wallet the device can't run.
+      paymentMethods: { googlePay: "always" as const, applePay: "always" as const, link: "never" as const, paypal: "never" as const, amazonPay: "never" as const, klarna: "never" as const },
+      paymentMethodOrder: ["google_pay", "apple_pay"],
+      // Under each other, with no "show more". Never maxRows beside "never": Stripe refuses it.
+      layout: { maxColumns: 1, overflow: "never" as const },
+    }),
+    [dark],
+  );
+
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <div className="space-y-3" data-testid="choose-how-to-pay">
+      {!ready && !waited && <Opening>One moment…</Opening>}
+      <div className={busy ? "pointer-events-none opacity-50" : undefined}>
+        <ExpressCheckoutElement
+          options={options}
+          onReady={({ availablePaymentMethods }) => {
+            if (hasWallet(availablePaymentMethods)) setReady(true);
+            else onNoWallet();
+          }}
+          onLoadError={onNoWallet}
+          onClick={(event) => event.resolve()}
+          onConfirm={() => void save()}
+        />
+      </div>
+      {(ready || waited) && (
+        <Button type="button" variant="outline" className="h-12 w-full gap-2 rounded-xl text-[15px]" disabled={busy} onClick={onCard}>
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}
+          {busy ? "Saving your card…" : "Pay with card"}
+        </Button>
+      )}
+      {error && (
+        <p className="text-sm text-destructive" role="alert" data-testid="add-card-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The second screen: the card fields. */
+function CardForm({ onBack, ...saveProps }: SaveProps & { onBack?: () => void }) {
+  const { ready, busy, error, setError, save } = useSaveCard(saveProps);
+  /** Stripe has drawn its fields, or its own loading boxes for them; until then
+   *  the button would stand alone. */
+  const [drawn, setDrawn] = useState(false);
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+      className="space-y-4"
+    >
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={busy}
+          className="-ml-1 inline-flex min-h-9 items-center gap-1.5 rounded-md px-1 text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
+        >
+          <ArrowLeft className="size-4" /> Other ways to pay
+        </button>
+      )}
       {!drawn && <Opening />}
       <PaymentElement
         onLoaderStart={() => setDrawn(true)}
@@ -290,8 +413,9 @@ function CardForm({
         }}
         options={{
           layout: "tabs",
-          wallets: { link: "never", applePay: "auto", googlePay: "auto" },
-          paymentMethodOrder: ["card", "apple_pay", "google_pay"],
+          // The wallets are on the first screen; these are the card fields alone.
+          wallets: { link: "never", applePay: "never", googlePay: "never" },
+          paymentMethodOrder: ["card"],
         }}
       />
       {error && (
@@ -299,9 +423,9 @@ function CardForm({
           {error}
         </p>
       )}
-      <Button type="submit" className={drawn ? "min-h-11 w-full" : "hidden"} disabled={!stripe || busy}>
+      <Button type="submit" className={drawn ? "min-h-11 w-full" : "hidden"} disabled={!ready || busy}>
         {busy ? <Loader2 className="size-4 animate-spin" /> : null}
-        {busy ? "Saving your card…" : source === "publish" ? "Add card and go live" : "Add card"}
+        {busy ? "Saving your card…" : saveProps.source === "publish" ? "Add card and go live" : "Add card"}
       </Button>
     </form>
   );

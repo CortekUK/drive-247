@@ -93,6 +93,22 @@ export function addCardWords(source: CardSource, trialEndMs: number | null, time
   };
 }
 
+/** The heading and line of the first screen: Google Pay, Apple Pay or a card (Ghulam, 24 Dec 2026). */
+export function choosePayWords(source: CardSource, trialEndMs: number | null, timeZone?: string): { title: string; line: string } {
+  const noCharge = `No charge until ${trialEndMs ? bannerDate(trialEndMs, timeZone) : "your trial ends"}.`;
+  return {
+    title: "Choose how to pay",
+    line: source === "publish"
+      ? `Save a way to pay and your booking site goes live. ${noCharge}`
+      : `Save a way to pay to keep your account and booking site. ${noCharge}`,
+  };
+}
+
+/** Whether Stripe found a wallet for this device; with none, the card form opens at once. */
+export function hasWallet(available: { applePay?: boolean; googlePay?: boolean } | null | undefined): boolean {
+  return !!available && (available.applePay === true || available.googlePay === true);
+}
+
 /** The event the banner, the emails' link and Publish use to open the card form. */
 export const OPEN_ADD_CARD_EVENT = "d247:open-add-card";
 

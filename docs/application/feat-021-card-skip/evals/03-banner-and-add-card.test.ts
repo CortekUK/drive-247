@@ -1,6 +1,6 @@
 // feat-021 · spec 03 · The banner and "Add card" in the portal.
 import { describe, expect, it } from "vitest";
-import { addCardWords, cardOnFilePhoneLine, cardSourceFromQuery, needsCard, noCardBanner, noCardPhoneLine } from "../../../../apps/portal/src/lib/card-skip";
+import { addCardWords, cardOnFilePhoneLine, cardSourceFromQuery, choosePayWords, hasWallet, needsCard, noCardBanner, noCardPhoneLine } from "../../../../apps/portal/src/lib/card-skip";
 import { src } from "./_src";
 
 const END = Date.parse("2026-12-17T12:00:00Z");
@@ -73,7 +73,8 @@ describe("03 the banner and Add card", () => {
 
   it("03.3 the same form as the signup: Payment Element with card, Apple Pay, Google Pay", () => {
     expect(HOST).toContain("<PaymentElement");
-    expect(HOST).toMatch(/applePay: "auto", googlePay: "auto"/);
+    // The card screen is the card fields alone; the wallets are on the first screen (03.13).
+    expect(HOST).toMatch(/applePay: "never", googlePay: "never"/);
     expect(LAYOUT).toContain("<AddCardHost />");
     expect(FN).toContain("let clientSecret = setupClientSecretOf(sub);");
     expect(FN).toContain("paymentMethodDomains.create({ domain_name: host })");
@@ -90,6 +91,29 @@ describe("03 the banner and Add card", () => {
   it("03.5 the discount is left as it is (no coupon or promotion is sent)", () => {
     const finish = FN.slice(FN.indexOf('if (body.action === "finish")'));
     expect(finish).not.toMatch(/coupon|discounts|promotion_code/);
+  });
+
+  it("03.13 the first screen: Google Pay, Apple Pay or a card, with its own heading", () => {
+    expect(HOST).toContain('useState<"choose" | "card">("choose")');
+    expect(HOST).toMatch(/googlePay: "always" as const, applePay: "always" as const/);
+    expect(HOST).toContain('"Pay with card"');
+    // Dollars on the wallet's sheet, not the Stripe account's own currency.
+    expect(HOST).toMatch(/mode: "setup",\s+currency: "usd"/);
+    expect(choosePayWords("banner", END, TZ)).toEqual({
+      title: "Choose how to pay",
+      line: "Save a way to pay to keep your account and booking site. No charge until December 17.",
+    });
+    expect(choosePayWords("publish", END, TZ).line).toBe("Save a way to pay and your booking site goes live. No charge until December 17.");
+    expect(choosePayWords("banner", null).line).toContain("No charge until your trial ends.");
+  });
+
+  it("03.14 a device with no wallet gets the card fields at once", () => {
+    expect(hasWallet({ applePay: false, googlePay: true })).toBe(true);
+    expect(hasWallet({ applePay: true })).toBe(true);
+    expect(hasWallet({ applePay: false, googlePay: false })).toBe(false);
+    expect(hasWallet(undefined)).toBe(false);
+    expect(HOST).toContain("else onNoWallet();");
+    expect(HOST).toContain("onLoadError={onNoWallet}");
   });
 
   it("03.6 a declined card or failed 3-D Secure: Stripe's message on the form, nothing cancelled", () => {
