@@ -120,6 +120,8 @@ const list: TabTourTopic = {
       body: 'Verification says whether their ID has been checked. Press it to check someone.',
       route: '/customers',
       anchors: ['thead:has([data-tour="customers-verified-column"])', ROW],
+      // On a phone the column is off to the right, so the step swipes to its heading.
+      mobileAnchors: ['[data-tour="customers-verified-column"]', ROW],
       side: 'bottom',
       requires: { record: 'customerId' },
       notes: [{ text: 'Verification has its own topic, with what each word means.' }],
@@ -282,7 +284,7 @@ const arrive: TabTourTopic = {
       id: 'customers.arrive.import',
       label: 'Import CSV',
       title: 'Bring a list you already have',
-      body: 'Import CSV adds many customers at once from a spreadsheet, so you do not type them in one by one.',
+      body: 'Import CSV adds many customers at once from a spreadsheet, so you do not type them in one by one. Your columns can have any names: you match the ones I do not recognise.',
       route: '/customers',
       anchors: ['button[aria-label="Import CSV"]'],
       side: 'bottom',

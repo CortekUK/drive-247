@@ -1,13 +1,13 @@
 # QA report · feat-024 · Customers
 
-**Checked by:** Hamza · **Status:** 2 of 53 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
+**Checked by:** Hamza · **Status:** 2 of 55 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
 
 Every item below was run between 7 and 12 Dec 2026, by Hamza with Claude driving the browser.
 "Seen" says what happened. **A box is ticked only when Hamza confirms it in his own words.**
 
 | Part | Where | Ticked |
 |---|---|---|
-| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 2 of 49 |
+| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 2 of 51 |
 | 2. Staging look | `northwind.portal.staging.drive-247.com`, `northwind.staging.drive-247.com` | 0 of 2 |
 | 3. Production check | northwind, live | not started (after the relay) |
 
@@ -212,8 +212,19 @@ On ray2, `northwind.portal.ray2.drive-247.com/customers`. Do each on a phone fir
 - [ ] Checked
 
 #### B8. Import customers from a file (found while testing, 24 Dec)
-- **Do:** on a phone, press the import button on Customers and choose `customers-to-import.csv`. Then try `customers-different-columns.csv`, which has no Name column.
-- **You should see:** the first says 5 ready to import, and imports all 5. The second says there is no "Name" column and what to rename, with no "0 rows" message. The two buttons at the bottom have a gap between them.
+- **Do:** on a phone, press the import button on Customers and choose `customers-to-import.csv`.
+- **You should see:** no question about columns. It says 5 ready to import, and imports all 5. The two buttons at the bottom have a gap between them.
+- [ ] Checked
+
+#### B9. Import a file with other column names (Ghulam, 24 Dec; spec 09)
+- **Do:** press import and choose `import-1-other-names.csv`. Pick a column for License number, press **Change** on one that matched, then **Continue**. Do it on a phone too.
+- **You should see:** Name, Email, Phone and City already matched, each with a tick and an example. License number and Date of birth have a menu. What you pick moves down to Matched. "Fav car" is listed as not imported, and the customers are still ready to import.
+- [ ] Checked
+
+#### B10. Import a file with few columns, and one like Turo's (Ghulam, 24 Dec; spec 09)
+- **Do:** choose `import-2-few-columns.csv`, then `import-3-like-turo.csv`. In one of them press **Change** on Name, choose nothing, and press **Continue**.
+- **You should see:** the first imports with the missing details empty. The second adds a guest with several trips once and says how many rows were repeats. Without a column for the names it says to choose one and goes no further.
+- **How to be sure:** a real Turo file has not been tried yet. Ask Ghulam for one.
 - [ ] Checked
 
 ### Security (on staging, after the migrations)

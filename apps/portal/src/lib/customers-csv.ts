@@ -21,7 +21,7 @@
 /** Hard ceiling on rows per file. Well past any real fleet, stops a runaway paste. */
 export const MAX_ROWS = 5000;
 
-import { cleanName, validBirthDate, validName } from "@/lib/customer-rules";
+import { cleanName, validBirthDate, validName } from "./customer-rules";
 /** Bytes. A 5000-row customer export is ~600KB; 5MB is generous. */
 export const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -61,12 +61,17 @@ export interface CustomerCsvResult {
    * No row was looked at, so `rows` and `rejected` are both empty.
    */
   fileProblem: string | null;
-  /** Header columns we did not recognise, echoed back so the operator can see what was dropped. */
+  /** Columns that are not imported, echoed back so the operator can see what was left out. */
   ignoredColumns: string[];
   /** True when the file had a header but no data rows at all. */
   empty: boolean;
   /**
-   * Data rows found in the file. rows.length + rejected.length must equal this;
+   * Rows that say exactly what an earlier row said. A Turo file has one line per
+   * trip, so the same guest comes back many times; each person is added once.
+   */
+  repeats: number;
+  /**
+   * Data rows found in the file. rows.length + rejected.length + repeats must equal this;
    * the dialog shows it so silent loss is impossible to miss.
    */
   totalDataRows: number;
@@ -92,7 +97,50 @@ const COLUMN_ALIASES = {
   createdAt: ["datecreated", "created", "createdat", "createddate", "signupdate", "joined", "datejoined"],
 } as const;
 
-type FieldKey = keyof typeof COLUMN_ALIASES;
+/** One of our customer details that a column in the file can go into. */
+export type ImportField = keyof typeof COLUMN_ALIASES;
+
+/** Which column of the file (by position) each of our details comes from. */
+export type ColumnMap = Partial<Record<ImportField, number>>;
+
+/**
+ * Names other systems use. Less certain than COLUMN_ALIASES, so they are tried
+ * only after every column has had its chance at an exact name, and the operator
+ * is always shown the result before anything is imported.
+ */
+const OTHER_NAMES: Partial<Record<ImportField, readonly string[]>> = {
+  name: ["renter", "rentername", "renterfullname", "guest", "guestname", "driver", "drivername", "primarydriver", "primarydrivername", "customerfullname", "contactname"],
+  firstName: ["fname", "given", "firstnames", "customerfirstname", "guestfirstname", "renterfirstname", "driverfirstname"],
+  lastName: ["lname", "family", "lastnames", "customerlastname", "guestlastname", "renterlastname", "driverlastname"],
+  email: ["emailid", "mailid", "email1", "emailaddr", "primaryemail", "customeremail", "guestemail", "renteremail", "driveremail"],
+  phone: ["cell", "cellno", "cellnumber", "cellphone", "mobileno", "mobilephone", "phoneno", "phone1", "contactno", "primaryphone", "customerphone", "guestphone", "renterphone", "driverphone"],
+  addressStreet: ["homeaddress", "fulladdress", "mailingaddress", "customeraddress", "streetaddress1"],
+  addressZip: ["zippostalcode", "zippostcode", "postalzipcode"],
+  licenseNumber: ["licenseno", "licenceno", "licensenum", "dlno", "driverlicense", "driverlicence", "driverlicensenumber", "driverlicencenumber", "driverslicensenumber", "driverslicencenumber", "driverslicenseno"],
+  dateOfBirth: ["birth", "born", "customerdob", "driverdob"],
+  createdAt: ["createdon", "dateadded", "registeredon", "registrationdate", "customersince", "membersince"],
+};
+
+/** A column that belongs to someone else on the same line: never guessed from what is inside it. */
+const SOMEONE_ELSE = /emergency|kin|agent|host|owner|staff|employee|refer|spouse|second|additional|company|business|insur/;
+
+/** A column in the operator's file. */
+export interface FileColumn {
+  index: number;
+  /** The heading as they wrote it. */
+  label: string;
+  /** The first value in it, so they can tell what it holds. Null when the column is empty. */
+  example: string | null;
+}
+
+export interface FileColumns {
+  columns: FileColumn[];
+  /** Our best match. The operator can change it. */
+  map: ColumnMap;
+  /** False when every column was recognised by its exact name, so there is nothing to ask. */
+  needsMatching: boolean;
+  totalDataRows: number;
+}
 
 function normaliseHeader(h: string): string {
   return h.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -241,7 +289,8 @@ export function suspectTld(email: string): string | null {
  * every export we have seen uses — and reject only genuinely impossible dates.
  */
 export function parseDate(raw: string): { value?: string; error?: string } {
-  const s = raw.trim();
+  // Other systems export "1990-04-12 00:00:00" or "1990-04-12T00:00:00Z". Only the day matters.
+  const s = raw.trim().replace(/[T ]\d{1,2}:\d{2}.*$/, "");
   if (s === "") return {};
 
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
@@ -274,36 +323,40 @@ function buildDate(y: number, m: number, d: number, raw: string): { value?: stri
   return { value: `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` };
 }
 
+/**
+ * Falling back to Active is safe, but doing it silently is not: an operator
+ * migrating a blocklist would import barred customers as bookable.
+ */
+function readStatus(raw: string | null): { status: string; statusCoerced: string | null } {
+  if (raw !== null && /^(active|inactive|blocked|pending)$/i.test(raw)) {
+    return { status: raw[0].toUpperCase() + raw.slice(1).toLowerCase(), statusCoerced: null };
+  }
+  return { status: "Active", statusCoerced: raw };
+}
+
 export interface ParseOptions {
   /** Emails already held by this tenant, lower-cased. Used to reject in-file collisions early. */
   existingEmails?: Set<string>;
   /** Licence numbers already held ANYWHERE — that index is global, not per-tenant. */
   existingLicenses?: Set<string>;
+  /** The operator's own choice of columns. Without it, our best match is used. */
+  columnMap?: ColumnMap;
 }
 
-export function parseCustomersCsv(text: string, opts: ParseOptions = {}): CustomerCsvResult {
-  const rows: ParsedCustomer[] = [];
-  const rejected: RejectedCustomer[] = [];
-  const ignoredColumns: string[] = [];
+type Records = { cells: string[]; line: number }[];
+
+const NO_CUSTOMERS = "There are no customers in this file.";
+
+/** Read the file into cells, or say why it cannot be read at all. */
+function readRecords(text: string): { records: Records } | { problem: string; empty: boolean; totalDataRows: number } {
+  const unreadable = (problem: string, empty = false, totalDataRows = 0) => ({ problem, empty, totalDataRows });
 
   // Excel prefixes a UTF-8 BOM, which otherwise corrupts the first header name.
-  const clean0 = text.replace(/^﻿/, "");
-  const unreadable = (fileProblem: string, empty = false, totalDataRows = 0): CustomerCsvResult => ({
-    rows,
-    rejected,
-    fileProblem,
-    ignoredColumns,
-    empty,
-    totalDataRows,
-  });
-  const NO_CUSTOMERS = "There are no customers in this file.";
-  if (clean0.trim() === "") {
-    return unreadable(NO_CUSTOMERS, true);
-  }
+  const body = text.replace(/^\uFEFF/, "");
+  if (body.trim() === "") return unreadable(NO_CUSTOMERS, true);
 
-  const firstLine = clean0.split(/\r\n|\n|\r/, 1)[0] ?? "";
-  const delimiter = detectDelimiter(firstLine);
-  const { records, unterminated } = parseDelimited(clean0, delimiter);
+  const firstLine = body.split(/\r\n|\n|\r/, 1)[0] ?? "";
+  const { records, unterminated } = parseDelimited(body, detectDelimiter(firstLine));
 
   if (unterminated) {
     // Everything after the stray quote was read as one cell. Refusing the file
@@ -314,52 +367,140 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
         'Look for a stray " (often an inch mark, like 6" bay) and re-save the file.',
     );
   }
-
-  if (records.length === 0) {
-    return unreadable(NO_CUSTOMERS, true);
+  if (records.length === 0) return unreadable(NO_CUSTOMERS, true);
+  if (records[0].cells.some((c) => isPlausibleEmail(c.trim()))) {
+    // Reading a customer as the headings would lose them without a word.
+    return unreadable(
+      "The first line of this file is a customer, not the column names. Add a line at the top with a name for each column (Name, Email, Phone…), save it, and choose it again.",
+      false,
+      records.length,
+    );
   }
 
-  const header = records[0];
-  const columnFor: Partial<Record<FieldKey, number>> = {};
-
-  header.cells.forEach((raw, i) => {
-    const h = normaliseHeader(raw);
-    if (h === "") return;
-    const field = (Object.keys(COLUMN_ALIASES) as FieldKey[]).find((key) =>
-      (COLUMN_ALIASES[key] as readonly string[]).includes(h),
+  const count = records.length - 1;
+  if (count === 0) return unreadable(NO_CUSTOMERS, true);
+  if (count > MAX_ROWS) {
+    return unreadable(
+      `This file has ${count.toLocaleString()} rows and the limit is ${MAX_ROWS.toLocaleString()}. Split it and import it in parts.`,
+      false,
+      count,
     );
-    // First match wins — a duplicated column must not silently override the first.
-    if (field && columnFor[field] === undefined) {
-      columnFor[field] = i;
-    } else if (!field) {
-      ignoredColumns.push(raw.trim());
+  }
+  return { records };
+}
+
+/** Rows looked at when deciding what a column holds. */
+const SAMPLE = 200;
+
+function looksLikePhone(v: string): boolean {
+  // Digits alone could be any reference number, so a phone must be written like one.
+  const digits = v.replace(/\D/g, "").length;
+  return /^\+?[\d\s().-]+$/.test(v) && /[+() -]/.test(v) && digits >= 10 && digits <= 13 && !/^\d{4}-\d{1,2}-\d{1,2}/.test(v);
+}
+
+/** Name every column and work out which of our details each one is. */
+function matchColumns(records: Records): FileColumns {
+  const header = records[0].cells;
+  const data = records.slice(1);
+  const heads = header.map((raw) => raw.trim());
+
+  const columns: FileColumn[] = heads.map((head, index) => {
+    let example: string | null = null;
+    for (const { cells } of data) {
+      example = clean(cells[index]);
+      if (example) break;
     }
+    const twice = head !== "" && heads.indexOf(head) !== heads.lastIndexOf(head);
+    return { index, label: head === "" ? `Column ${index + 1}` : twice ? `${head} (column ${index + 1})` : head, example };
   });
 
-  const hasName = columnFor.name !== undefined;
-  const hasParts = columnFor.firstName !== undefined || columnFor.lastName !== undefined;
-  if (!hasName && !hasParts) {
-    return unreadable(
-      'There is no "Name" column. In your file, rename the column with the customers\' names to "Name" ' +
-        '(or use "First Name" and "Last Name"), save it, and choose it again.',
-      false,
-      records.length - 1,
-    );
+  const map: ColumnMap = {};
+  const used = new Set<number>();
+  const take = (field: ImportField, index: number) => {
+    map[field] = index;
+    used.add(index);
+  };
+
+  // 1. The exact names we know. First match wins: a repeated column must not
+  //    silently override the first.
+  const byName = (names: Partial<Record<ImportField, readonly string[]>>) => {
+    let found = 0;
+    for (const { index } of columns) {
+      const h = normaliseHeader(heads[index]);
+      if (h === "" || used.has(index)) continue;
+      const field = (Object.keys(names) as ImportField[]).find((key) => names[key]!.includes(h));
+      if (field && map[field] === undefined) {
+        // "Guest" beside a First Name column is something else.
+        if (field === "name" && names === OTHER_NAMES && (map.firstName !== undefined || map.lastName !== undefined)) continue;
+        take(field, index);
+        found++;
+      }
+    }
+    return found;
+  };
+  byName(COLUMN_ALIASES);
+
+  // 2. Names other systems use, then 3. what is inside the column.
+  let guessed = byName(OTHER_NAMES);
+  const byContent = (field: "email" | "phone", test: (v: string) => boolean) => {
+    if (map[field] !== undefined) return;
+    const hit = columns.find(({ index, example }) => {
+      if (example === null || used.has(index) || SOMEONE_ELSE.test(normaliseHeader(heads[index]))) return false;
+      const values = data.slice(0, SAMPLE).map((r) => clean(r.cells[index])).filter((v): v is string => v !== null);
+      return values.length > 0 && values.filter(test).length >= values.length * 0.8;
+    });
+    if (hit) {
+      take(field, hit.index);
+      guessed++;
+    }
+  };
+  byContent("email", isPlausibleEmail);
+  byContent("phone", looksLikePhone);
+
+  // An empty column that matched nothing holds nothing to lose, so it is not mentioned.
+  const shown = columns.filter((c) => c.example !== null || used.has(c.index));
+  const nameFound = map.name !== undefined || map.firstName !== undefined || map.lastName !== undefined;
+  return {
+    columns: shown,
+    map,
+    needsMatching: guessed > 0 || !nameFound || shown.some((c) => !used.has(c.index)),
+    totalDataRows: data.length,
+  };
+}
+
+/** The file's columns and our best match for them, or null when the file cannot be read (parse it to learn why). */
+export function readColumns(text: string): FileColumns | null {
+  const read = readRecords(text);
+  return "problem" in read ? null : matchColumns(read.records);
+}
+
+export function parseCustomersCsv(text: string, opts: ParseOptions = {}): CustomerCsvResult {
+  const rows: ParsedCustomer[] = [];
+  const rejected: RejectedCustomer[] = [];
+  const unreadable = (fileProblem: string, empty = false, totalDataRows = 0): CustomerCsvResult => ({
+    rows,
+    rejected,
+    fileProblem,
+    ignoredColumns: [],
+    empty,
+    repeats: 0,
+    totalDataRows,
+  });
+
+  const read = readRecords(text);
+  if ("problem" in read) return unreadable(read.problem, read.empty, read.totalDataRows);
+
+  const dataRecords = read.records.slice(1);
+  const matched = matchColumns(read.records);
+  const columnFor = opts.columnMap ?? matched.map;
+  const usedColumns = new Set(Object.values(columnFor));
+  const ignoredColumns = matched.columns.filter((c) => !usedColumns.has(c.index)).map((c) => c.label);
+
+  if (columnFor.name === undefined && columnFor.firstName === undefined && columnFor.lastName === undefined) {
+    return unreadable("Choose the column that has your customers' names.", false, dataRecords.length);
   }
 
-  const dataRecords = records.slice(1);
-  if (dataRecords.length === 0) {
-    return unreadable(NO_CUSTOMERS, true);
-  }
-  if (dataRecords.length > MAX_ROWS) {
-    return unreadable(
-      `This file has ${dataRecords.length.toLocaleString()} rows and the limit is ${MAX_ROWS.toLocaleString()}. Split it and import it in parts.`,
-      false,
-      dataRecords.length,
-    );
-  }
-
-  const at = (cells: string[], key: FieldKey): string | null => {
+  const at = (cells: string[], key: ImportField): string | null => {
     const idx = columnFor[key];
     if (idx === undefined) return null;
     return clean(cells[idx]);
@@ -370,6 +511,8 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
   // person. That is exactly what the Fleet Finesse export contained.
   const seenEmails = new Set(opts.existingEmails ?? []);
   const seenLicenses = new Set(opts.existingLicenses ?? []);
+  const seenRows = new Set<string>();
+  let repeats = 0;
 
   for (const rec of dataRecords) {
     const { cells, line } = rec;
@@ -390,6 +533,25 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
       continue;
     }
     name = cleanName(name);
+
+    // Every imported detail the same as an earlier line: the same person again.
+    // The created date is left out, because it differs on each trip of one guest.
+    const same = JSON.stringify([
+      name.toLowerCase(),
+      email,
+      (at(cells, "phone") ?? "").replace(/\D/g, ""),
+      ...(["addressStreet", "addressCity", "addressState", "addressZip", "licenseNumber", "dateOfBirth"] as const).map(
+        (key) => (at(cells, key) ?? "").toLowerCase(),
+      ),
+      // As it will be saved: a trip marked Completed and one marked Cancelled are still one guest.
+      readStatus(at(cells, "status")).status,
+    ]);
+    if (seenRows.has(same)) {
+      repeats++;
+      continue;
+    }
+    seenRows.add(same);
+
     if (name.length > MAX_CELL) {
       rejected.push({ line, label: name.slice(0, 40), reason: `Name is longer than ${MAX_CELL} characters` });
       continue;
@@ -450,14 +612,7 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
     // keep the person, and let the row default to now().
     const createdAt = created.error ? null : created.value ?? null;
 
-    const statusRaw = at(cells, "status");
-    const known = statusRaw !== null && /^(active|inactive|blocked|pending)$/i.test(statusRaw);
-    const status = known
-      ? statusRaw![0].toUpperCase() + statusRaw!.slice(1).toLowerCase()
-      : "Active";
-    // Falling back to Active is safe, but doing it silently is not: an operator
-    // migrating a blocklist would import barred customers as bookable.
-    const statusCoerced = statusRaw !== null && !known ? statusRaw : null;
+    const { status, statusCoerced } = readStatus(at(cells, "status"));
 
     rows.push({
       line,
@@ -476,7 +631,7 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
     });
   }
 
-  return { rows, rejected, fileProblem: null, ignoredColumns, empty: false, totalDataRows: dataRecords.length };
+  return { rows, rejected, fileProblem: null, ignoredColumns, empty: false, repeats, totalDataRows: dataRecords.length };
 }
 
 /** Non-fatal observations shown to the operator before they commit the import. */
