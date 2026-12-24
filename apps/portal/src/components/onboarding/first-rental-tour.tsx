@@ -167,6 +167,7 @@ function FirstRentalTourLayer({ suppressed }: { suppressed: boolean }) {
           steps={tour.steps}
           index={tour.index}
           detail={tour.detail}
+          title={tour.title}
           body={tour.body}
           actions={tour.actions}
           onAction={tour.runAction}
@@ -779,6 +780,7 @@ function TourLayer({
   steps,
   index,
   detail,
+  title,
   body,
   actions = [],
   onAction,
@@ -804,6 +806,8 @@ function TourLayer({
   steps: readonly TourStep[];
   index: number;
   detail: string | null;
+  /** The step's title as worked out for this company (`titleFor`), else `step.title`. */
+  title?: string;
   /** The step's words as worked out for this company (`bodyFor`), else `step.body`. */
   body?: string;
   /** Buttons that end the tour and do something (the last card's Connect Stripe, Book a call). */
@@ -1123,7 +1127,7 @@ function TourLayer({
           ref={cardRef}
           role="dialog"
           aria-modal="false"
-          aria-label={`${step.title} — step ${index + 1} of ${steps.length}`}
+          aria-label={`${title || step.title} — step ${index + 1} of ${steps.length}`}
           tabIndex={-1}
           data-first-rental-tour=""
           data-yields-to-system={yieldsToSystem ? '' : undefined}
@@ -1157,7 +1161,7 @@ function TourLayer({
                     isWelcome || step.tabTourHint ? 'text-[21px] leading-tight tracking-[-0.01em]' : 'text-[17px] leading-snug',
                   )}
                 >
-                  {step.title}
+                  {title || step.title}
                 </h2>
               </div>
               {!required && (

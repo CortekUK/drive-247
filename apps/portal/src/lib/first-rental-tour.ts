@@ -362,6 +362,8 @@ export interface TourStep {
    * keep `body` as the version a reader of this file sees.
    */
   bodyFor?: (ctx: TourBuildContext) => string;
+  /** The same for the title. */
+  titleFor?: (ctx: TourBuildContext) => string;
   /** Buttons on the card. Each one ends the tour and then does its thing. */
   actionsFor?: (ctx: TourBuildContext) => readonly TourAction[];
   /**
@@ -603,13 +605,14 @@ export const FIRST_RENTAL_TOUR: readonly TourStep[] = [
     id: 'onboarding-call',
     label: 'Onboarding call',
     title: 'Book a free onboarding call',
+    titleFor: (ctx) => (ctx.firstSteps?.call === 'booked' ? 'Your onboarding call is booked' : 'Book a free onboarding call'),
     body: 'Bryan will set everything up with you on a free 30-minute call. Pick a time now, or book it later from this card.',
     bodyFor: (ctx) => {
       const fs = ctx.firstSteps;
       if (fs?.call === 'booked') {
         return fs.callTime
-          ? `Your onboarding call with Bryan is on ${fs.callTime}. This card has the details.`
-          : 'Your onboarding call with Bryan is booked. This card has the details.';
+          ? `Bryan will see you on ${fs.callTime}. This card has the details.`
+          : 'Bryan will email you the call link. This card has the details.';
       }
       return 'Bryan will set everything up with you on a free 30-minute call. Pick a time now, or book it later from this card.';
     },
