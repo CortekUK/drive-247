@@ -15,7 +15,7 @@ skip.
 - **01.3** On, on a free-trial card step: under the main button ("Start my 14-day free trial", unchanged) a smaller link "Skip for now, I'll add it later" (`data-testid="skip-card"`).
 - **01.4** On: above the card form, "No charge today. Your trial is free until [trial end date]." (`skip-trial-free-until`). The New Year price shows exactly as now.
 - **01.5** Apple Pay and Google Pay are in the card form (Payment Element wallets `auto`, shown only where the device supports them). Inside the Facebook / Instagram app they can't show; the "email me a link to finish in Safari" panel stays above the form.
-- **01.6** Pressing Skip: the leave popup never shows to that person (marked seen, and the step's "covered" state); the build screen opens and its first line says "Starting your free trial · No card needed today."
+- **01.6** Pressing Skip: the leave popup never shows to that person (marked seen, and the step's "covered" state); the build screen opens and its first line says "Starting your free trial · No card needed today." Since 24 Dec 2026 there are no step lines: the loading screen says "Starting your free trial…", then feat-001 spec 02.14.
 - **01.7** The website reads the switch at most once a minute and treats any failure as off.
 
 ## Worked examples

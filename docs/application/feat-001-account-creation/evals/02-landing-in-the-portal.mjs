@@ -21,4 +21,35 @@ statement("02.3", "The sign-in link works once", async () => {
   ok((await useMagicLink(hash)) >= 400, "the link signed in a second time");
 });
 
+statement("02.16", "The portal opens before the site pages, emails, notices, labels and ad reports are done", async () => {
+  const src = source("supabase/functions/signup-provision/index.ts").replace(/\r\n/g, "\n");
+  const handedOver = src.indexOf('reach("site_published");');
+  const reply = src.lastIndexOf("return jsonResponse({");
+  ok(handedOver > 0 && reply > handedOver, "the hand-over comes before the reply");
+  for (const job of ["recordDone", "seedBookingSite", "finishBilling", "reportTrial", "sendEmails"]) {
+    ok(src.includes(`later(${job}());`), `${job} is finished after the reply`);
+    ok(!src.includes(`await ${job}()`), `${job} is not waited for`);
+  }
+  ok(src.indexOf("await seedTenantCmsContent") === -1 || src.indexOf("const seedBookingSite") > handedOver, "site pages after the hand-over");
+  const begin = source("supabase/functions/signup-begin/index.ts");
+  for (const job of ["recordDone", "saveSource", "sendCode", "reportRegistration"]) {
+    ok(begin.includes(`later(${job}());`), `signup-begin: ${job} is finished after the reply`);
+  }
+});
+
+statement("02.17", "A trial under two minutes old keeps its end date; an older one starts again", async () => {
+  const src = source("supabase/functions/signup-provision/index.ts");
+  ok(/const TRIAL_JUST_STARTED_SEC = 120;/.test(src), "two minutes");
+  ok(/if \(!meta\.trialRestartedAt && trialWaitedSec > TRIAL_JUST_STARTED_SEC\) \{\s*const newEnd = restartedTrialEnd\(subscription\);/.test(src), "only an older trial is moved");
+});
+
+statement("02.18", "The four signup calls run in the database's region", async () => {
+  const api = source("apps/web/src/components/onboarding/onboarding-api.ts").replace(/\r\n/g, "\n");
+  for (const name of ["signup-begin", "signup-begin-oauth", "signup-payment-intent-v2", "signup-provision"]) {
+    const at = api.search(new RegExp(`callFunction<[^(]*\\(\\s*"${name}"`));
+    ok(at > 0, `${name} is called`);
+    ok(/nearDatabase: true/.test(api.slice(at, at + 500)), `${name} is not marked nearDatabase`);
+  }
+});
+
 await run(import.meta.url);

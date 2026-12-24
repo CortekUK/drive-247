@@ -161,6 +161,8 @@ import {
 
 /** How often the boot screen asks GoTrue what the server has actually finished. */
 const POLL_INTERVAL_MS = 1500;
+/** How long a finished build waits for this tab's own answer before the poller goes in. */
+const READY_GRACE_MS = 2_000;
 
 /**
  * No new milestone for this long, with the provision still unsettled, means
@@ -1087,6 +1089,10 @@ export function OnboardingProvider({
     [stopPoller],
   );
 
+  // True while this tab's own provision request is unanswered.
+  const provisionRequestRef = useRef(false);
+  const readySeenAtRef = useRef<number | null>(null);
+
   const pollOnce = useCallback(async () => {
     // Never stack reads: on a slow connection a 1.5 s interval would otherwise
     // queue requests faster than they resolve.
@@ -1113,7 +1119,11 @@ export function OnboardingProvider({
         // run that is going fine. Failures come from the fetch, or the watchdog.
         if (meta.status === "provisioned") {
           const result = resultFromMeta(meta);
-          if (result) {
+          // Our own request is about to answer with the same thing, plus what the
+          // ads need to count this trial: give it a moment before going in.
+          const waited = readySeenAtRef.current === null ? 0 : Date.now() - readySeenAtRef.current;
+          readySeenAtRef.current ??= Date.now();
+          if (result && (!provisionRequestRef.current || waited > READY_GRACE_MS)) {
             settleSuccess(result);
             return;
           }
@@ -1419,6 +1429,7 @@ export function OnboardingProvider({
     async (body: ProvisionRequest | null) => {
       provisionSettledRef.current = false;
       watchdogFiredAtRef.current = null;
+      readySeenAtRef.current = null;
       // A watch-only run is joining a provision already in progress, so the
       // milestones we already know about stay on screen; a real (re)submit
       // restarts the list from the top, which is what edge case 17 describes.
@@ -1433,6 +1444,7 @@ export function OnboardingProvider({
 
       if (!body) return;
 
+      provisionRequestRef.current = true;
       try {
         const res = await signupProvision(body);
         if (isCardFunding(res.cardFunding)) {
@@ -1450,6 +1462,8 @@ export function OnboardingProvider({
         });
       } catch (e) {
         handleProvisionFailure(toOnboardingError(e));
+      } finally {
+        provisionRequestRef.current = false;
       }
     },
     [handleProvisionFailure, settleSuccess, startPoller],
@@ -2611,10 +2625,10 @@ export function OnboardingProvider({
         // Persist the tenant details NOW, in the one window where a session
         // exists and nothing has been charged yet. `signup-begin` does not take
         // them and no other endpoint stores them before `signup-provision`, so
-        // between here and the end of the card form they live only in these two
-        // stores. Awaited rather than fired and forgotten: the `user_metadata`
-        // copy is what survives a device switch, and this is the last moment we
-        // are certain to be able to write it.
+        // until then they live only in these two stores. Awaited rather than
+        // fired and forgotten: the `user_metadata` copy is what survives a
+        // device switch. The trial is asked for meanwhile, not after it.
+        if (begun?.threeStep && !values.password) prefetchIntent(planId);
         await saveTenantDraft(tenant);
 
         // From here there is something to come back to, in this page session or
@@ -2721,7 +2735,7 @@ export function OnboardingProvider({
         if (!handedOff) dispatch({ type: "busy", busy: false });
       }
     },
-    [plans, rememberCodeSent, startPaymentInternal],
+    [plans, prefetchIntent, rememberCodeSent, startPaymentInternal],
   );
 
   /**

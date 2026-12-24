@@ -42,12 +42,12 @@ describe("01 the switch and the card page", () => {
     expect(SCREEN).toContain("topSlot={state.payment.paid ? null : <OpenInBrowserPanel />}");
   });
 
-  it("01.6 after Skip: no leave popup, and the build screen says no card is needed", () => {
+  it("01.6 after Skip: no leave popup, and the one loading screen carries on", () => {
     expect(SCREEN).toContain("covered: exitOffer !== null || !isOpen || planPickerOpen || cardSkipping");
     expect(SCREEN).toMatch(/!state\.payment\.promo && !cardSkipping;/);
     expect(PROVIDER).toMatch(/markCardSkipRequested\(\);[\s\S]{0,200}writeExitOfferSeen\(\);/);
-    expect(BUILD).toContain('"Starting your free trial"');
-    expect(BUILD).toContain("No card needed today.");
+    expect(SCREEN).toContain('<SignupWaitScreen label="Starting your free trial…" />');
+    expect(BUILD).toContain("<SignupWaitScreen label={succeeded || lastLine ? LAST_LINE : BUILDING_LINE} />");
   });
 
   it("01.7 the website asks at most once a minute and reads any failure as off", () => {

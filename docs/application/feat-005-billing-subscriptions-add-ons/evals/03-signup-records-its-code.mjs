@@ -19,7 +19,7 @@ async function signup() {
 }
 const seconds = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 1000;
 
-statement("03.1", "signup-provision records the code the subscription was created with before it answers", async () => {
+statement("03.1", "signup-provision records the code the subscription was created with within seconds of the signup", async () => {
   const t = await signup();
   const [r] = await sql(`select discount_snapshot->>'code' code, redeemed_at from promo_code_redemptions where tenant_id = '${t.id}'`);
   equal(r?.code, "BF30", "code recorded");
