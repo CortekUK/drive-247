@@ -399,7 +399,7 @@ A new company that talks to a person in its first days gets set up faster and is
 **The company's side**
 
 1. **A new company owner sees the offer.** At the bottom of the portal's sidebar is a small card with Bryan's photo: "Free onboarding call, with Bryan, 30 minutes". It is shown in the company's first 30 days or while it is on a free trial. A team member who is not an owner never sees it.
-2. **The owner opens the calendar.** From the card, from the quick tour's "Book onboarding call" button, or from a link in one of our emails. They see a month with the free days marked. Every time is shown in their own time, with the name of the zone written beside it, for example "7:00 PM, Karachi time".
+2. **The owner opens the calendar.** From the card, from the last stop of the quick tour (booking there is optional), or from a link in one of our emails. They see a month with the free days marked. Every time is shown in their own time, with the name of the zone written beside it, for example "7:00 PM, Karachi time".
 3. **The owner is travelling.** They tap "change" beside the time zone and pick another one. Every time on the page changes to match.
 4. **The owner picks a time.** They choose a day, then a time, then fill in their name, email, phone and a note for Bryan. They press Book.
 5. **The call is booked.** They see the time in their zone, the link to join the call, and "Add to calendar", which works for Google, Apple and Outlook calendars on an iPhone, an Android phone and a laptop. If Bryan has not set a call link yet, the screen says the link will follow by email.

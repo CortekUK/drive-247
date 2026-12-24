@@ -19,7 +19,7 @@ from an email, on the v2 portal. The functions behind them are spec 04.
 
 **The calendar** (`components/onboarding/onboarding-call-booking.tsx`)
 
-- 09.6 It opens from the card, from the quick tour's `Book onboarding call`, from `?book-call=1`, and from the booked-call dialog's `Move the call`.
+- 09.6 It opens from the card, from the quick tour's call stop (09.25), from `?book-call=1`, and from the booked-call dialog's `Move the call`.
 - 09.7 It shows the free times that spec 04.7 returns. It does not work them out itself.
 - 09.8 Above the month: `Times are in <zone label>` and a `change` link. `change` opens a searchable list of zones; picking one redraws the month and the times, and is remembered on the device (spec 03.4).
 - 09.9 The day's list is headed with the day and the zone (spec 03.7).
@@ -40,6 +40,12 @@ from an email, on the v2 portal. The functions behind them are spec 04.
 
 - 09.19 `/?call=open` opens the booked-call dialog when a call is booked or waiting, and the calendar when not. The flag is removed from the address so a refresh does not reopen it.
 - 09.20 Signed out, the sign-in keeps the whole address (path and query), so after signing in the owner lands on 09.19.
+
+**In the quick tour**
+
+- 09.25 The tour's last stop is Bryan's card. While the state is `offer` the tour card has `Pick a time with Bryan`, and both that button and Bryan's card open the calendar (Ghulam, 24 Dec 2026).
+- 09.26 The tour is off screen while the calendar is open. Closed or booked, the tour comes back to the same stop. It does not end, and Escape closes only the calendar.
+- 09.27 Booking is optional: `Next` goes on without it. Once booked, the stop says when the call is and has no button.
 
 **On a phone**
 
@@ -74,7 +80,7 @@ None.
 | Statement | Proved by |
 |---|---|
 | 09.7 | `evals/04-company-actions.mjs` (the times come from the server) and the QA report |
-| 09.1 to 09.6, 09.8 to 09.24 | QA report (what a person sees on a phone and a laptop) |
+| 09.1 to 09.6, 09.8 to 09.27 | QA report (what a person sees on a phone and a laptop) |
 
 ## Not in this spec
 

@@ -603,7 +603,7 @@ export const FIRST_RENTAL_TOUR: readonly TourStep[] = [
     id: 'onboarding-call',
     label: 'Onboarding call',
     title: 'Book a free onboarding call',
-    body: 'Bryan will set everything up with you on a free 30-minute call. Book it from this card whenever suits you.',
+    body: 'Bryan will set everything up with you on a free 30-minute call. Pick a time now, or book it later from this card.',
     bodyFor: (ctx) => {
       const fs = ctx.firstSteps;
       if (fs?.call === 'booked') {
@@ -611,11 +611,12 @@ export const FIRST_RENTAL_TOUR: readonly TourStep[] = [
           ? `Your onboarding call with Bryan is on ${fs.callTime}. This card has the details.`
           : 'Your onboarding call with Bryan is booked. This card has the details.';
       }
-      return 'Bryan will set everything up with you on a free 30-minute call. Book it from this card whenever suits you.';
+      return 'Bryan will set everything up with you on a free 30-minute call. Pick a time now, or book it later from this card.';
     },
     anchors: [CALL_CARD],
-    // Pointing at the card, not opening it (Ghulam). No card on offer means
-    // no stop: the step is skipped rather than drawn about nothing.
+    // The calendar opens from here and the tour waits behind it; booking is
+    // optional (Ghulam, 24 Dec 2026). No card on offer means no stop: the step
+    // is skipped rather than drawn about nothing.
     centerIfMissing: false,
     menuOnMobile: true,
   },
