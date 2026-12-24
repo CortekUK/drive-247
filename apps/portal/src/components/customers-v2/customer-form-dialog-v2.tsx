@@ -49,6 +49,8 @@ import { Loader2, Mail, QrCode } from "lucide-react";
 import type { ComponentType } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { confirmAccountFirst } from "@/lib/verify-account-gate";
+import { useAuthStore } from "@/stores/auth-store";
 import { useToast } from "@/hooks/use-toast";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuditLog } from "@/hooks/use-audit-log";
@@ -453,6 +455,8 @@ export function CustomerFormDialogV2({
           return;
         }
 
+        // A new owner confirms their email and picks a password before the first save.
+        if (!(await confirmAccountFirst(useAuthStore.getState().user, "customer"))) return;
         payload.tenant_id = tenant.id;
         const { data: row, error } = await supabase.from("customers").insert(payload as never).select("id").single();
         if (error) throw error;

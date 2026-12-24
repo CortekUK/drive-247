@@ -14,7 +14,7 @@ The way back in for someone who has no password yet, on the portal login page, a
   portal. The page says the same thing whether or not it does, so it does not reveal who has an
   account.
 - 05.3 The right code signs the person in. If a pending flag is set, the window from spec 03
-  follows.
+  comes when spec 04 says so.
 - 05.4 Wrong, expired and resent codes follow the same rules as spec 03 (5 tries, 30 minutes for
   signup codes; Supabase's own limits for login codes, stated in the eval).
 - 05.5 A code does not sign in to a different company's portal (the wrong-portal sign-out).

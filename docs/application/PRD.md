@@ -47,7 +47,7 @@ feature's folder.
 
 ### In one line
 
-A new rental operator signs up for Drive247 in three short steps on their phone, lands in their own portal straight away, and then confirms their email and picks a password from inside the portal.
+A new rental operator signs up for Drive247 in three short steps on their phone, lands in their own portal straight away, and confirms their email and picks a password when they add their first vehicle or customer.
 
 ### Why we have it
 
@@ -74,12 +74,12 @@ The same work also makes sure everything a person does with their account afterw
 
 **Confirming the email and choosing a password in the portal**
 
-7. **The new operator arrives in their portal for the first time.** The quick tour shows first. Straight after it, one window asks them to enter the 6-digit code we emailed them, then choose a password. When they finish, they can sign in from any device.
+7. **The new operator adds their first vehicle or customer.** Nothing about codes or passwords is asked when they arrive: they see the quick tour and can look around. When they press the last button on their first vehicle or customer, one window opens: "Verify and secure your account". We email them a 6-digit code at that moment. They enter it, choose a password in the same window, and their vehicle or customer is saved. After that they can sign in from any device.
 8. **They type the wrong code.** They are told it is wrong and how many tries are left. After 5 wrong tries the code stops working and they ask for a new one.
 9. **The code has expired or never arrived.** They tap "Send a new code". The new code replaces the old one.
 10. **They typed their email wrong at signup.** The code went nowhere. In the same window they tap "Wrong email?", correct the address, and a new code goes to the right one. The account now uses the corrected email.
-11. **They try to close the window without finishing.** The email code can't be skipped: until they enter it, the window has no "Not now" and no close button (Haris, 2 December 2026). Once the email is proved they can put off choosing a password and use the portal; every time they come back, a reminder asks them to finish. Three days after signing up, the portal asks for the password before letting them do anything else.
-12. **They closed the browser before choosing a password.** They come back on another day, or on another device, and have no password. On the sign-in page they tap "Email me a sign-in code", enter the code from their email, and are in. The window from story 7 then asks them to choose a password.
+11. **They close the window without finishing.** Nothing is saved, and what they typed is still in the form. Pressing the button again brings the window back. Three days after signing up, if they still have not done it, the window opens by itself and the portal waits until it is done.
+12. **They closed the browser before choosing a password.** They come back on another day, or on another device, and have no password. On the sign-in page they tap "Email me a sign-in code", enter the code from their email, and are in. They choose a password in the window from story 7.
 
 **Their profile**
 
@@ -107,7 +107,7 @@ The same work also makes sure everything a person does with their account afterw
 - Signup has three steps: about you, business, card. The about you, business and card screens look the same as before.
 - A password has at least 12 characters, with an uppercase letter, a lowercase letter and a number.
 - An email code has 6 digits, lasts 30 minutes, and allows 5 tries. A new one can be sent; it replaces the old one.
-- Confirming the email and choosing a password are required for everyone who signs up with an email. The reminder shows on every visit. Three days after signup, the portal is blocked until it is done.
+- Confirming the email and choosing a password are required for everyone who signs up with an email. It is asked for when they save their first vehicle or customer. Three days after signup, the portal is blocked until it is done.
 - Someone who signed up with Google never needs a code or a password, unless they choose to add one.
 - An account always keeps at least one way to sign in.
 - A Google account can only be connected if its email is the same as the account's email.

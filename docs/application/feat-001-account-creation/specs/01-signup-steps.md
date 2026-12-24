@@ -24,8 +24,8 @@ landing in the portal is spec 02.
   tokens: the browser already holds the stand-in, so no credential crosses the wire twice.)*
 - 01.4 The new user is marked `d247_signup_password_pending: true` and
   `d247_signup_email_pending: true` in `app_metadata` (server-set, not editable by the person).
-- 01.5 The six-digit email code is sent by `signup-begin` when the account is created, so it is
-  waiting in the inbox when the portal asks for it (spec 03).
+- 01.5 No email code is sent at signup. The portal's window asks for one when it opens (03.21).
+  *(Ghulam, 24 Dec 2026. Before that `signup-begin` sent it with the account.)*
 - 01.6 A Google signup (`signup-begin-oauth`) sets neither pending flag; its email is already
   confirmed by Google.
 - 01.7 Each step keeps what was typed when the person goes back and forward.
@@ -56,7 +56,7 @@ None. The pending flags live in `auth.users.raw_app_meta_data`.
 ## Functions
 
 - `signup-begin` (JWT not required, as today): now always creates `email_confirm: true` with the
-  pending flags, returns `{ requiresVerification: false, threeStep: true }`, and sends the code.
+  pending flags, returns `{ requiresVerification: false, threeStep: true }`. It sends no code.
   The `SIGNUP_OTP_ENABLED` / `admin_settings.signup_otp_enabled` switch no longer decides whether a
   code step is shown; it is removed.
 - `signup-verify-otp`: unchanged; only a signup started before this change still reaches it. The

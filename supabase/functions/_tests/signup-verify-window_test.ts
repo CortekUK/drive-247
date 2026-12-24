@@ -131,12 +131,12 @@ function eq(actual: unknown, expected: unknown, what: string) {
 Deno.test("03.1 both functions refuse someone who is not signed in", async () => {
   eq((await call("signup-verify-email", { action: "verify", code: "123456" })).status, 401, "verify-email, no token");
   eq((await call("signup-verify-email", { action: "verify", code: "123456" }, "tok_forged")).status, 401, "verify-email, a made-up token");
-  eq((await call("signup-set-password", { password: "Chosen12345" })).status, 401, "set-password, no token");
+  eq((await call("signup-set-password", { password: "Chosen123456" })).status, 401, "set-password, no token");
 });
 
 Deno.test("03.2 a password is only set after the code", async () => {
   const { token } = newOperator();
-  eq((await call("signup-set-password", { password: "Chosen12345" }, token)).json.code, "EMAIL_NOT_CONFIRMED", "code");
+  eq((await call("signup-set-password", { password: "Chosen123456" }, token)).json.code, "EMAIL_NOT_CONFIRMED", "code");
 });
 
 Deno.test("03.4 the right code clears the email flag, records when, and the code is spent", async () => {
@@ -223,11 +223,11 @@ Deno.test("03.10 a password that breaks the rule is refused", async () => {
 
 Deno.test("03.11 saving the password replaces the stand-in and clears the flag", async () => {
   const { u, token } = newOperator({ d247_signup_password_pending: true });
-  const r = await call("signup-set-password", { password: "Chosen12345" }, token);
+  const r = await call("signup-set-password", { password: "Chosen123456" }, token);
   eq([r.status, r.json.ok], [200, true], "answer");
-  eq(u.password, "Chosen12345", "the new password is set");
+  eq(u.password, "Chosen123456", "the new password is set");
   eq(u.app_metadata.d247_signup_password_pending, false, "flag cleared");
-  eq((await call("signup-set-password", { password: "Another12345" }, token)).json.code, "NOT_PENDING", "a second time goes to the profile instead");
+  eq((await call("signup-set-password", { password: "Another123456" }, token)).json.code, "NOT_PENDING", "a second time goes to the profile instead");
 });
 
 // ── edge cases ──────────────────────────────────────────────────────────────
@@ -292,8 +292,8 @@ Deno.test("edge: the full journey: wrong email, corrected, new code, password, d
   eq(emails.at(-1)!.to, "right@example.com", "code sent to the corrected address");
   eq((await call("signup-verify-email", { action: "verify", code: "000000" }, token)).json.code, "OTP_INVALID", "the old code is dead");
   eq((await call("signup-verify-email", { action: "verify", code }, token)).json.verified, true, "the new code proves it");
-  eq((await call("signup-set-password", { password: "Chosen12345" }, token)).json.ok, true, "password saved");
-  eq([u.email, u.password, u.app_metadata.d247_signup_email_pending, u.app_metadata.d247_signup_password_pending], ["right@example.com", "Chosen12345", false, false], "end state");
+  eq((await call("signup-set-password", { password: "Chosen123456" }, token)).json.ok, true, "password saved");
+  eq([u.email, u.password, u.app_metadata.d247_signup_email_pending, u.app_metadata.d247_signup_password_pending], ["right@example.com", "Chosen123456", false, false], "end state");
 });
 
 Deno.test("edge: if the email can't be sent, the person is told, and no code is left waiting silently", async () => {
@@ -315,7 +315,7 @@ Deno.test("edge: if the email can't be sent, the person is told, and no code is 
 });
 
 Deno.test("edge: password length limits are exact", async () => {
-  for (const [pw, ok] of [["abcdefg1", true], ["abcdef1", false], ["a".repeat(71) + "1", true], ["a".repeat(72) + "1", false]] as const) {
+  for (const [pw, ok] of [["Abcdefghijk1", true], ["Abcdefghij1", false], ["A" + "a".repeat(70) + "1", true], ["A" + "a".repeat(71) + "1", false]] as const) {
     const { token } = newOperator({ d247_signup_password_pending: true });
     const r = await call("signup-set-password", { password: pw }, token);
     eq(r.json.ok === true, ok, `${pw.length} characters`);
@@ -328,7 +328,7 @@ Deno.test("edge: an account from the old signup or from Google (no flags) can do
   const { token } = newOperator({});
   eq((await call("signup-verify-email", { action: "verify", code: "123456" }, token)).json.alreadyVerified, true, "verify: nothing to do");
   eq((await call("signup-verify-email", { action: "change_email", newEmail: "x@example.com" }, token)).json.code, "ALREADY_CONFIRMED", "no email change");
-  eq((await call("signup-set-password", { password: "Chosen12345" }, token)).json.code, "NOT_PENDING", "no password change through this door");
+  eq((await call("signup-set-password", { password: "Chosen123456" }, token)).json.code, "NOT_PENDING", "no password change through this door");
 });
 
 Deno.test("edge: the flags are read fresh, not from an old token", async () => {
@@ -336,5 +336,5 @@ Deno.test("edge: the flags are read fresh, not from an old token", async () => {
   await plant(u, "482913");
   await call("signup-verify-email", { action: "verify", code: "482913" }, token);
   // Same token, issued before the code: set-password must see the email as proved.
-  eq((await call("signup-set-password", { password: "Chosen12345" }, token)).json.ok, true, "password allowed straight after the code");
+  eq((await call("signup-set-password", { password: "Chosen123456" }, token)).json.ok, true, "password allowed straight after the code");
 });

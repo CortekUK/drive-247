@@ -130,28 +130,13 @@ Deno.test("01.4 both 'still to do' flags are set on the account, server-side", a
   eq(meta.d247_signup.planId, "growth", "plan");
 });
 
-Deno.test("01.5 the code is emailed when the account is made, and it is the stored one", async () => {
+Deno.test("01.5 no code is made or emailed at signup: the portal's window asks for it", async () => {
   const before = emails.length;
   await begin({ email: "new4@example.com" });
-  eq(emails.length, before + 1, "one email");
-  const mail = emails.at(-1)!;
-  eq(mail.to, "new4@example.com", "to the new address");
-  const code = mail.subject.match(/\d{6}/)?.[0];
-  if (!code) throw new Error(`no code in the subject: ${mail.subject}`);
-  const otp = byEmail("new4@example.com")!.app_metadata.d247_signup.otp;
-  eq(otp.hash, await hashCode(code), "the stored code matches the emailed one");
-  eq(otp.attempts, 0, "no tries used");
-});
-
-Deno.test("01.5 if the email can't be sent, the signup still goes on (they can ask again in the portal)", async () => {
-  resendDown = true;
-  try {
-    const r = await begin({ email: "new5@example.com" });
-    eq([r.status, r.json.threeStep], [200, true], "signup continues");
-    eq(byEmail("new5@example.com")!.app_metadata.d247_signup_email_pending, true, "email still to confirm");
-  } finally {
-    resendDown = false;
-  }
+  eq(emails.length, before, "emails sent");
+  const meta = byEmail("new4@example.com")!.app_metadata;
+  eq(meta.d247_signup.otp, undefined, "no stored code");
+  eq(meta.d247_signup_email_pending, true, "email still to confirm");
 });
 
 Deno.test("01.10 an email that already has an account is refused, and no second account is made", async () => {

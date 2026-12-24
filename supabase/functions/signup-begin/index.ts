@@ -27,9 +27,6 @@ import {
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { fetchSignupPlan } from "../_shared/signup-plans.ts";
 import { isParkedRow, readRehearsalFor, signupModeFor } from "../_shared/signup-rehearsal.ts";
-import { mintOtp, otpEmailHtml, otpEmailText, otpSubject } from "../_shared/signup-otp.ts";
-import { DRIVE247_SENDER } from "../_shared/drive247-email.ts";
-import { sendResendEmail } from "../_shared/resend-service.ts";
 import {
   checkThrottle,
   clientIp,
@@ -379,20 +376,6 @@ Deno.serve(async (req) => {
       milestones: [],
     };
 
-    /*
-     * The code is made first and saved WITH the account, in one write. A second
-     * write of this record after the reply could overwrite what the trial step
-     * has saved in it by then.
-     */
-    let otpCode: string | null = null;
-    try {
-      const minted = await mintOtp();
-      otpCode = minted.code;
-      meta.otp = minted.otp;
-    } catch (e) {
-      console.error(`${LOG} could not make a code for ${email} (the portal can send one):`, e);
-    }
-
     const { data: created, error: createError } = await supabase.auth.admin.createUser({
       email,
       password,
@@ -406,8 +389,8 @@ Deno.serve(async (req) => {
        * `email_confirm` here only lets GoTrue issue the session the browser
        * needs for the business and card steps.
        *
-       * The OTP switch no longer decides anything here (it read
-       * admin_settings.signup_otp_enabled); a code is always sent below.
+       * No code is sent from here (Ghulam, 24 Dec 2026). The portal's window asks
+       * for one when it opens, at the first vehicle or customer (spec 03.21).
        */
       email_confirm: true,
       user_metadata: { name: fullName, role: "head_admin" },
@@ -457,23 +440,6 @@ Deno.serve(async (req) => {
       await saveSignupAdSource(supabase, { authUserId: userId, email, source: adSource });
     };
 
-    /*
-     * THE CODE. Sent from here rather than by GoTrue, so `custom-auth-email`
-     * (which skips signup mail) is not in the path at all. Always, for the
-     * portal's "check your email" window (spec 01.5).
-     *
-     * A send failure is NOT fatal and must never be: the account exists. They
-     * use Resend in that window, which is the same path as "it went to spam".
-     */
-    const sendCode = async () => {
-      if (!otpCode) return;
-      const sent = await sendResendEmail(
-        { to: email, subject: otpSubject(otpCode), html: otpEmailHtml(otpCode), text: otpEmailText(otpCode), ...DRIVE247_SENDER, source: "signup-begin" },
-        supabase,
-      );
-      if (!sent?.success) console.error(`${LOG} OTP email not delivered for ${userId}`);
-    };
-
     // The account is real now (the code is checked later, in the portal):
     // tell Meta while the browser's ad-click cookies are still in this request.
     const reportRegistration = async () => {
@@ -491,7 +457,6 @@ Deno.serve(async (req) => {
     // Neema and Ghulam, 24 Dec: the person waits for the account, not for these.
     later(recordDone());
     later(saveSource());
-    later(sendCode());
     later(reportRegistration());
 
     // The password is NOT echoed and NOT stored anywhere: the browser already

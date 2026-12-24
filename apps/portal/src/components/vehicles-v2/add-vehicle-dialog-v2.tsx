@@ -44,6 +44,8 @@ import { ArrowRight, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { supabase } from "@/integrations/supabase/client";
+import { confirmAccountFirst } from "@/lib/verify-account-gate";
+import { useAuthStore } from "@/stores/auth-store";
 import { useToast } from "@/hooks/use-toast";
 import { useTenant } from "@/contexts/TenantContext";
 import { usePickupLocations } from "@/hooks/use-pickup-locations";
@@ -461,6 +463,8 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
       }
       setLoading(true);
       try {
+        // A new owner confirms their email and picks a password before the first save.
+        if (!(await confirmAccountFirst(useAuthStore.getState().user, "vehicle"))) return;
         const reg = data.reg.toUpperCase().trim();
         const vehicleData: Record<string, unknown> = {
           reg,

@@ -56,7 +56,7 @@ password.
 - 02.15 The portal opens by itself as soon as it is ready. If the build fails, the screen shows what
   went wrong with "Try again", "Email support" and a cross.
 - 02.16 Before the portal opens, only what it needs is done: the account, the trial, the company, its
-  owner, its plan and the sign-in link. The booking site's starter pages, the code and welcome emails,
+  owner, its plan and the sign-in link. The booking site's starter pages, the welcome email,
   the notice to our team, the Stripe labels and the ad reports are finished on the server after that,
   whether or not the tab is still open.
 - 02.17 A trial younger than two minutes at the end of signup keeps its end date. An older one (someone
