@@ -163,6 +163,8 @@ import {
 const POLL_INTERVAL_MS = 1500;
 /** How long a finished build waits for this tab's own answer before the poller goes in. */
 const READY_GRACE_MS = 2_000;
+/** Long enough for the build request to leave the browser before the screen changes. */
+const REQUEST_HEAD_START_MS = 80;
 
 /**
  * No new milestone for this long, with the provision still unsettled, means
@@ -1426,7 +1428,7 @@ export function OnboardingProvider({
    * retry button can be pressed as often as the user likes.
    */
   const runProvision = useCallback(
-    async (body: ProvisionRequest | null) => {
+    async (body: ProvisionRequest | null, sent?: ReturnType<typeof signupProvision>) => {
       provisionSettledRef.current = false;
       watchdogFiredAtRef.current = null;
       readySeenAtRef.current = null;
@@ -1446,7 +1448,7 @@ export function OnboardingProvider({
 
       provisionRequestRef.current = true;
       try {
-        const res = await signupProvision(body);
+        const res = await (sent ?? signupProvision(body));
         if (isCardFunding(res.cardFunding)) {
           dispatch({ type: "payment", patch: { cardFunding: res.cardFunding } });
         }
@@ -1504,8 +1506,15 @@ export function OnboardingProvider({
     }
 
     if (!inState) dispatch({ type: "business", patch: draftToBusiness(values) });
+    // Asked for BEFORE the screen changes: hiding the landing page behind the
+    // build screen can hold the browser for a second, and the build would only
+    // start after it.
+    const body = buildProvisionRequest(values);
+    const sent = signupProvision(body);
+    sent.catch(() => undefined); // read, and handled, by runProvision
+    await new Promise((r) => window.setTimeout(r, REQUEST_HEAD_START_MS));
     dispatch({ type: "resumeTo", step: "provisioning" });
-    await runProvision(buildProvisionRequest(values));
+    await runProvision(body, sent);
   }, [runProvision]);
 
   /**

@@ -144,6 +144,13 @@ export function ProvisioningScreen() {
   const finished = succeeded && result !== null;
   useEffect(() => {
     if (!finished || !portalHref) return;
+    // The portal is a new address for this browser: connect while we wait.
+    if (result) {
+      const link = document.createElement("link");
+      link.rel = "preconnect";
+      link.href = result.portalUrl;
+      document.head.appendChild(link);
+    }
     const t = window.setTimeout(() => {
       forgetOpenSignup();
       window.location.assign(portalHref);
@@ -158,7 +165,7 @@ export function ProvisioningScreen() {
       window.clearTimeout(t);
       window.removeEventListener("pageshow", onShow);
     };
-  }, [finished, portalHref]);
+  }, [finished, portalHref, result]);
 
   return (
     /*
