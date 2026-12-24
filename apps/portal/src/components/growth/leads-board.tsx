@@ -94,6 +94,29 @@ export function LeadsBoard({
   const [active, setActive] = useState<{ kind: "lead"; lead: Lead } | { kind: "stage"; stage: Stage } | null>(null);
   const [deleting, setDeleting] = useState<Stage | null>(null);
 
+  // More stages than fit: the row scrolls sideways with no bar drawn, so a
+  // soft fade on the cut edge says there is more that way.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const check = () => {
+      const left = row.scrollLeft > 2;
+      const right = row.scrollLeft + row.clientWidth < row.scrollWidth - 2;
+      setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+    };
+    check();
+    row.addEventListener("scroll", check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(row);
+    for (const child of Array.from(row.children)) ro.observe(child);
+    return () => {
+      row.removeEventListener("scroll", check);
+      ro.disconnect();
+    };
+  }, [stages.length]);
+
   const sensors = useSensors(
     // 5px before a press becomes a drag, so a click still opens the card.
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -182,7 +205,17 @@ export function LeadsBoard({
         onDragEnd={onDragEnd}
         onDragCancel={() => setActive(null)}
       >
-        <div className={cn("-mx-1 flex items-start gap-3 overflow-x-auto px-1", fill ? "h-full pb-2" : "pb-6")}>
+        {/* Columns share the page's width; past what fits, the row scrolls
+            sideways (trackpad, Shift + wheel, or dragging a card to the edge)
+            with no scroll bar drawn. */}
+        <div className={cn("relative", fill && "h-full")}>
+        <div
+          ref={rowRef}
+          className={cn(
+            "-mx-1 flex items-start gap-3 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+            fill ? "h-full" : "pb-6"
+          )}
+        >
           <SortableContext items={stages.map((s) => colId(s.id))} strategy={horizontalListSortingStrategy}>
             {stages.map((stage, i) => (
               <StageColumn
@@ -200,6 +233,21 @@ export function LeadsBoard({
             ))}
           </SortableContext>
           <AddStage onAdd={board.addStage} />
+        </div>
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-y-0 -left-1 w-10 bg-gradient-to-r from-background to-transparent transition-opacity",
+            more.left ? "opacity-100" : "opacity-0"
+          )}
+        />
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-y-0 -right-1 w-10 bg-gradient-to-l from-background to-transparent transition-opacity",
+            more.right ? "opacity-100" : "opacity-0"
+          )}
+        />
         </div>
 
         <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.2, 0, 0, 1)" }}>
@@ -288,7 +336,12 @@ function StageColumn({
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       aria-label={`${stage.name}, ${leads.length} ${leads.length === 1 ? "lead" : "leads"}`}
-      className={cn("group/col flex w-[272px] shrink-0 flex-col rounded-2xl p-2", fill && "max-h-full", c.wash, isDragging && "opacity-40")}
+      className={cn(
+        "group/col flex min-w-[220px] max-w-[440px] flex-1 basis-0 flex-col rounded-2xl p-2",
+        fill && "max-h-full",
+        c.wash,
+        isDragging && "opacity-40"
+      )}
     >
       {/* Header: drag it to reorder stages. */}
       <div className="flex h-8 items-center justify-between gap-1 px-1">
@@ -432,7 +485,9 @@ function AddStage({ onAdd }: { onAdd: (name: string) => void }) {
   const [value, setValue] = useState("");
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (adding) ref.current?.focus();
+    if (!adding) return;
+    ref.current?.focus();
+    ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [adding]);
 
   const commit = () => {
@@ -442,7 +497,7 @@ function AddStage({ onAdd }: { onAdd: (name: string) => void }) {
   };
 
   return adding ? (
-    <div className="w-[272px] shrink-0 rounded-2xl p-2 ring-1 ring-foreground/10">
+    <div className="w-[220px] shrink-0 rounded-2xl p-2 ring-1 ring-foreground/10">
       <input
         ref={ref}
         value={value}
@@ -465,9 +520,11 @@ function AddStage({ onAdd }: { onAdd: (name: string) => void }) {
     <button
       type="button"
       onClick={() => setAdding(true)}
-      className="flex h-12 w-[200px] shrink-0 items-center gap-1.5 rounded-2xl px-3 text-[13px] text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground"
+      aria-label="Add stage"
+      title="Add stage"
+      className="mt-2 flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground"
     >
-      <Plus className="size-4" /> Add stage
+      <Plus className="size-4" />
     </button>
   );
 }
