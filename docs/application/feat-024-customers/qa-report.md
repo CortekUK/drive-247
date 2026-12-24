@@ -221,9 +221,9 @@ On ray2, `northwind.portal.ray2.drive-247.com/customers`. Do each on a phone fir
 - **You should see:** Name, Email, Phone and City already matched, each with a tick and an example. License number and Date of birth have a menu. What you pick moves down to Matched. "Fav car" is listed as not imported, and the customers are still ready to import.
 - [ ] Checked
 
-#### B10. Import a file with few columns, and one like Turo's (Ghulam, 24 Dec; spec 09)
-- **Do:** choose `import-2-few-columns.csv`, then `import-3-like-turo.csv`. In one of them press **Change** on Name, choose nothing, and press **Continue**.
-- **You should see:** the first imports with the missing details empty. The second adds a guest with several trips once and says how many rows were repeats. Without a column for the names it says to choose one and goes no further.
+#### B10. Import a file with few columns, one like Turo's, and one with no clear name (Ghulam, 24 Dec; spec 09)
+- **Do:** choose `import-2-few-columns.csv`, then `import-3-like-turo.csv`, then `import-4-no-clear-name.csv`. In the last one press **Continue** without choosing anything.
+- **You should see:** the first imports with the missing details empty. The second adds a guest with several trips once and says how many rows were repeats. The third says to choose the column that has your customers' names, and goes no further until you do.
 - **How to be sure:** a real Turo file has not been tried yet. Ask Ghulam for one.
 - [ ] Checked
 
