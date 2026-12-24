@@ -51,7 +51,8 @@ password.
   Removed 24 Dec 2026 (Neema and Ghulam): see 02.14.
 - 02.14 From "Create my workspace" to the portal there is one screen: the logo, and one line under it.
   "Starting your free trial…" while the account and the trial are made, "Building your portal…" while the
-  company is made, then "Almost ready…" until the portal opens. No steps, no call offer, no cross.
+  company is made, then "Opening your portal…". No steps, no call offer, no cross. It is one screen that stays: only the
+  line changes. The portal's own first screen is the same logo with the same last line.
 - 02.15 The portal opens by itself as soon as it is ready. If the build fails, the screen shows what
   went wrong with "Try again", "Email support" and a cross.
 - 02.16 Before the portal opens, only what it needs is done: the account, the trial, the company, its
@@ -62,6 +63,11 @@ password.
   who came back later) starts again from now, as before.
 - 02.18 `signup-begin`, `signup-begin-oauth`, `signup-payment-intent-v2` and `signup-provision` run in
   the database's region (eu-west-2), wherever the visitor is.
+- 02.19 While the logo is on screen the browser already loads the files the dashboard is made of
+  (`/api/portal-files`, `lib/portal-warm.ts`), from the address the new portal will have. The list is
+  only ever read from our own sites. If it fails, the portal loads its files when it opens.
+- 02.20 The sign-in link opens the dashboard directly, not the sign-in page first. The database's list of
+  allowed addresses must include `https://*.portal.<site>/` (staging does; check production before the relay).
 
 ## Worked examples
 
@@ -91,7 +97,7 @@ returned to the session that owns the company.
 |---|---|
 | 02.1, 02.3 | `evals/02-landing-in-the-portal.mjs` |
 | 02.7, 02.8, 02.9 | `evals/02-sites.test.ts` (Vitest, the fixed list itself) and the QA report (a signup on ray2 lands on portal.ray2; a returning Google signup on ray2 opens portal.ray2) |
-| 02.14, 02.15 | QA report (a screen) |
+| 02.14, 02.15, 02.19, 02.20 | QA report (a screen, and timing on a real connection) |
 | 02.16, 02.17, 02.18 | `evals/02-landing-in-the-portal.mjs` |
 | 02.2, 02.4, 02.6 | QA report (crosses two sites in a browser) |
 | 02.12 | `evals/02-call-calendar.test.ts` (Vitest, compares the two copies) |

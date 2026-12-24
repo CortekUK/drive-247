@@ -272,10 +272,12 @@ const CHART_SVG =
  * JavaScript has loaded: without it a hard refresh showed only the page wash
  * until hydration. It mirrors `load()` and <ShapeSkeleton> below, draws into
  * its own element on <body> (outside React), and <ShapeSkeleton> removes that
- * element as soon as it takes over. Every value is checked before it is
+ * element as soon as it takes over. With nothing remembered it marks <html>, and
+ * the fallback in the same HTML shows at once (logo-loader.css), so someone
+ * arriving from signup never sees an empty page first. Every value is checked before it is
  * written, since it comes back out of localStorage.
  */
-const BOOT_SCRIPT = `(function(){try{
+const BOOT_SCRIPT = `(function(){function draw(){
 var p=location.pathname.split('/').map(function(s){return /^[0-9a-f-]{16,}$/i.test(s)||/^\\d+$/.test(s)?':id':s}).join('/')||'/';
 var raw=localStorage.getItem('${PREFIX}'+p);if(!raw)return;
 var s=JSON.parse(raw);if(s.v!==${VERSION})return;
@@ -287,8 +289,8 @@ var h='';
 (s.bones||[]).forEach(function(b){var st='left:'+n(b.x)+'px;top:'+n(b.y)+'px;width:'+n(b.w)+'px;height:'+n(b.h)+'px;border-radius:'+c(b.r);
 h+=b.k==='c'?'<span class="auto-skeleton-chart" style="'+st+'">'+${JSON.stringify(CHART_SVG)}+'</span>':'<span class="auto-skeleton-bone'+(b.k==='l'?' auto-skeleton-bone-soft':'')+'" style="'+st+'"></span>'});
 var d=document.createElement('div');d.id='d247-shape-boot';d.setAttribute('aria-hidden','true');
-d.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:40';d.innerHTML=h;document.body.appendChild(d);
-}catch(e){}})();`;
+d.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:40';d.innerHTML=h;document.body.appendChild(d);return 1;
+}var drawn;try{drawn=draw()}catch(e){}if(!drawn){var r=document.documentElement;r.style.setProperty('--loader-at',-(Date.now()%19800)+'ms');r.classList.add('d247-no-shape')}})();`;
 
 function removeBoot() {
   document.getElementById("d247-shape-boot")?.remove();
@@ -322,6 +324,7 @@ export function ShapeSkeleton({ fallback, className }: { fallback: ReactNode; cl
     return (
       <div aria-hidden className={`fixed inset-0 ${className ?? ""}`}>
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
+        <div className="logo-loader-first">{fallback}</div>
       </div>
     );
   }

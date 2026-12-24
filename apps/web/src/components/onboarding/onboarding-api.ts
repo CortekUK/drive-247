@@ -1,5 +1,6 @@
 "use client";
 
+import { readPortalFiles } from "@/lib/portal-warm";
 import { takeEarlyRedeem } from "@/lib/early-redeem";
 import { DATABASE_REGION } from "@/lib/functions-region";
 import type { SignupPlanId } from "@/lib/plans";
@@ -516,6 +517,7 @@ export function signupVerifyOtp(b: SignupVerifyOtpRequest): Promise<SignupVerify
  */
 function wakeSignupFunctions(): void {
   if (isMockSignup()) return;
+  void readPortalFiles();
   for (const name of ["signup-payment-intent-v2", "signup-provision"]) {
     void fetch(`${supabaseEnv().url}/functions/v1/${name}?forceFunctionRegion=${DATABASE_REGION}`, { method: "OPTIONS" }).catch(() => undefined);
   }

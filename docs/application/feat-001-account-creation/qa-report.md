@@ -934,8 +934,8 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Where:** ray2, on a computer and on a phone
 - **Why by hand:** spec 02.14, 02.15, a screen
 - **Do:** Sign up with a new `+N` address and press "Create my workspace".
-- **You should see:** Only the logo with one line under it: "Starting your free trial…", "Building your portal…", "Almost ready…". Then your portal opens by itself.
-- **How to be sure:** No step screens, no Bryan, no calendar, no cross. The logo does not jump when the line changes.
+- **You should see:** Only the logo with one line under it: "Starting your free trial…", "Building your portal…", "Opening your portal…". Then your dashboard opens by itself.
+- **How to be sure:** No step screens, no Bryan, no calendar, no cross. The logo never disappears or starts again, from the first line until the dashboard.
 - [ ] Checked
 
 #### 102. How long the loading screen takes (Neema's and Ghulam's video, 24 Dec)
