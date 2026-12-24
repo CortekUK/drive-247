@@ -79,12 +79,16 @@ export function LeadsBoard({
   visibleLeadIds,
   onOpenLead,
   onAddLead,
+  fill = false,
 }: {
   board: GrowthBoard;
   /** Set when the page search is narrowing the board; null shows every lead. */
   visibleLeadIds: Set<string> | null;
   onOpenLead: (id: string) => void;
   onAddLead: (stageId: string) => void;
+  /** Full screen: the board takes the whole height and a long column scrolls
+   *  inside itself instead of the page. */
+  fill?: boolean;
 }) {
   const { stages, leads } = board.state;
   const [active, setActive] = useState<{ kind: "lead"; lead: Lead } | { kind: "stage"; stage: Stage } | null>(null);
@@ -178,7 +182,7 @@ export function LeadsBoard({
         onDragEnd={onDragEnd}
         onDragCancel={() => setActive(null)}
       >
-        <div className="-mx-1 flex items-start gap-3 overflow-x-auto px-1 pb-6">
+        <div className={cn("-mx-1 flex items-start gap-3 overflow-x-auto px-1", fill ? "h-full pb-2" : "pb-6")}>
           <SortableContext items={stages.map((s) => colId(s.id))} strategy={horizontalListSortingStrategy}>
             {stages.map((stage, i) => (
               <StageColumn
@@ -191,6 +195,7 @@ export function LeadsBoard({
                 onOpenLead={onOpenLead}
                 onAddLead={() => onAddLead(stage.id)}
                 onDelete={() => confirmDelete(stage)}
+                fill={fill}
               />
             ))}
           </SortableContext>
@@ -258,6 +263,7 @@ function StageColumn({
   onOpenLead,
   onAddLead,
   onDelete,
+  fill,
 }: {
   stage: Stage;
   index: number;
@@ -267,6 +273,7 @@ function StageColumn({
   onOpenLead: (id: string) => void;
   onAddLead: () => void;
   onDelete: () => void;
+  fill: boolean;
 }) {
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id: colId(stage.id) });
   const [renaming, setRenaming] = useState(false);
@@ -281,7 +288,7 @@ function StageColumn({
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       aria-label={`${stage.name}, ${leads.length} ${leads.length === 1 ? "lead" : "leads"}`}
-      className={cn("group/col flex w-[272px] shrink-0 flex-col rounded-2xl p-2", c.wash, isDragging && "opacity-40")}
+      className={cn("group/col flex w-[272px] shrink-0 flex-col rounded-2xl p-2", fill && "max-h-full", c.wash, isDragging && "opacity-40")}
     >
       {/* Header: drag it to reorder stages. */}
       <div className="flex h-8 items-center justify-between gap-1 px-1">
@@ -376,7 +383,7 @@ function StageColumn({
       </div>
 
       <SortableContext items={leads.map((l) => l.id)} strategy={verticalListSortingStrategy}>
-        <div className="mt-1 flex min-h-[48px] flex-col gap-1.5">
+        <div className={cn("mt-1 flex min-h-[48px] flex-col gap-1.5", fill && "-mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-px")}>
           {leads.map((lead) => (
             <SortableLead key={lead.id} lead={lead} onOpen={() => onOpenLead(lead.id)} />
           ))}

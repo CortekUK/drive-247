@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { Maximize2, Minimize2 } from "lucide-react";
 import { useTenant } from "@/contexts/TenantContext";
 import { usePageSearch } from "@/components/shared/layout/page-search-slot";
 import { Skeleton } from "@/components/ui-v2/skeleton";
@@ -50,6 +52,46 @@ export function GrowthLeadsPage() {
   const [openLead, setOpenLead] = useState<string | null>(null);
   const [newLeadStage, setNewLeadStage] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"meta" | "google" | null>(null);
+  const [full, setFull] = useState(false);
+
+  // Full screen: the board alone, edge to edge, over the sidebar and top bar.
+  // The browser goes full screen too (the whole document, not the board's own
+  // element, so the lead panel and menus, which portal to <body>, still show).
+  const enterFull = useCallback(() => {
+    setFull(true);
+    document.documentElement.requestFullscreen?.().catch(() => {
+      /* refused (iframe, iOS Safari): the in-page full screen still works */
+    });
+  }, []);
+  const exitFull = useCallback(() => {
+    setFull(false);
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!full) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    // Esc leaves full screen, unless it is closing something on top first
+    // (the lead panel, a menu, a dialog, or an inline name field).
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+      exitFull();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [full, exitFull]);
+
+  // Leaving the page while full screen hands the browser back.
+  useEffect(() => () => {
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  }, []);
 
   const visibleLeadIds = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -94,6 +136,16 @@ export function GrowthLeadsPage() {
         <div className="flex items-center gap-2 pt-1">
           <ConnectButton mark={<MetaMark className="size-4" />} label="Meta" connected={!!meta} onClick={() => setDialog("meta")} />
           <ConnectButton mark={<GoogleAdsMark className="size-4" />} label="Google" connected={!!google} onClick={() => setDialog("google")} />
+          <button
+            type="button"
+            onClick={enterFull}
+            disabled={!board.ready}
+            aria-label="Full screen"
+            title="Full screen"
+            className="inline-flex size-8 items-center justify-center rounded-full bg-background text-muted-foreground ring-1 ring-foreground/10 transition-colors hover:bg-muted/60 hover:text-foreground disabled:opacity-50"
+          >
+            <Maximize2 className="size-3.5" />
+          </button>
         </div>
       </div>
 
@@ -102,7 +154,27 @@ export function GrowthLeadsPage() {
           {visibleLeadIds && visibleLeadIds.size === 0 && (
             <p className="text-sm text-muted-foreground">No lead matches “{search.trim()}”.</p>
           )}
-          <LeadsBoard board={board} visibleLeadIds={visibleLeadIds} onOpenLead={setOpenLead} onAddLead={setNewLeadStage} />
+          {full ? (
+            createPortal(
+              <div role="region" aria-label="Leads board, full screen" className="fixed inset-0 z-50 bg-background">
+                <div className="h-full p-4 pt-5">
+                  <LeadsBoard board={board} visibleLeadIds={visibleLeadIds} onOpenLead={setOpenLead} onAddLead={setNewLeadStage} fill />
+                </div>
+                <button
+                  type="button"
+                  onClick={exitFull}
+                  aria-label="Exit full screen"
+                  title="Exit full screen (Esc)"
+                  className="fixed right-4 top-4 inline-flex size-8 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-sm ring-1 ring-foreground/10 backdrop-blur transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <Minimize2 className="size-3.5" />
+                </button>
+              </div>,
+              document.body
+            )
+          ) : (
+            <LeadsBoard board={board} visibleLeadIds={visibleLeadIds} onOpenLead={setOpenLead} onAddLead={setNewLeadStage} />
+          )}
         </>
       ) : (
         <div className="flex gap-3">
