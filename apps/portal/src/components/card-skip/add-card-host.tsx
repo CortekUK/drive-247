@@ -195,7 +195,8 @@ export function AddCardHost() {
         className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-3xl border-0 p-0 sm:max-w-md sm:rounded-3xl md:max-w-[840px]"
         data-testid="add-card-dialog"
       >
-        <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] overflow-y-auto overscroll-contain md:grid-cols-[320px_minmax(0,1fr)]">
+        {/* auto-rows-max: on a short phone the panel keeps its height and the window scrolls; without it the panel is squeezed. */}
+        <div className="grid min-h-0 auto-rows-max grid-cols-[minmax(0,1fr)] overflow-y-auto overscroll-contain md:auto-rows-auto md:grid-cols-[320px_minmax(0,1fr)]">
           <Drive247Panel className="gap-5 p-6 md:justify-between md:p-9">
             <div className="space-y-2">
               <DialogTitle className="text-[22px] font-semibold leading-tight tracking-tight md:text-[26px]">{words.title}</DialogTitle>
