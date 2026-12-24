@@ -21,7 +21,7 @@
  * on a phone). The whole window scrolls when the screen is short.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 // `/pure`: Stripe's script loads when a card form asks for it, not on every page.
 // An early load that failed left every later card form waiting for it.
 import { loadStripe } from "@stripe/stripe-js/pure";
@@ -57,6 +57,10 @@ interface StartAnswer {
   publishableKey?: string;
   trialEnd?: string | null;
 }
+
+// Run beside the database, not beside the person: this function asks it several
+// questions, and each one crossed the world (the signup does the same).
+const PLATFORM_CARD = "platform-card?forceFunctionRegion=eu-west-2";
 
 const stripeByKey = new Map<string, Promise<StripeJs | null>>();
 function stripeFor(key: string): Promise<StripeJs | null> {
@@ -112,7 +116,7 @@ export function AddCardHost() {
       setCardOnly(false);
       addedRef.current = false;
       setOpen(true);
-      const { data, error } = await supabase.functions.invoke("platform-card", {
+      const { data, error } = await supabase.functions.invoke(PLATFORM_CARD, {
         body: { action: "start", tenantId: tenant?.id, origin: window.location.origin },
       });
       if (error) {
@@ -207,40 +211,53 @@ export function AddCardHost() {
                 <p className="text-sm">A card is already on file. You're all set.</p>
                 <Button onClick={() => close(true)}>Done</Button>
               </div>
-            ) : !start || !stripePromise || !start.clientSecret ? (
-              <Opening />
-            ) : view === "choose" ? (
-              // Its own Stripe form, with the currency stated: a setup intent
-              // carries none, and the wallet's sheet would then show the UAE
-              // account's dirhams (the signup's card step does the same).
-              <Elements
-                key={`choose-${start.clientSecret}`}
-                stripe={stripePromise}
-                options={{
-                  mode: "setup",
-                  currency: "usd",
-                  paymentMethodTypes: ["card"],
-                  appearance: { theme: dark ? "night" : "stripe", variables: { borderRadius: "12px" } },
-                }}
-              >
-                <ChooseHowToPay
-                  {...saveProps}
-                  dark={dark}
-                  onCard={() => setView("card")}
-                  onNoWallet={() => {
-                    setCardOnly(true);
-                    setView("card");
-                  }}
-                />
-              </Elements>
             ) : (
-              <Elements
-                key={start.clientSecret}
-                stripe={stripePromise}
-                options={{ clientSecret: start.clientSecret, appearance: { theme: dark ? "night" : "stripe" } }}
-              >
-                <CardForm {...saveProps} onBack={cardOnly ? undefined : () => setView("choose")} />
-              </Elements>
+              <>
+                {/* Kept while the card fields show, so going back is instant. */}
+                {!cardOnly && (
+                  <div hidden={view !== "choose"}>
+                    {!start?.clientSecret || !stripePromise ? (
+                      <Choices wallets={<WalletPlaceholders />} onCard={() => setView("card")} />
+                    ) : (
+                      // Its own Stripe form, with the currency stated: a setup intent
+                      // carries none, and the wallet's sheet would then show the UAE
+                      // account's dirhams (the signup's card step does the same).
+                      <Elements
+                        key={`choose-${start.clientSecret}`}
+                        stripe={stripePromise}
+                        options={{
+                          mode: "setup",
+                          currency: "usd",
+                          paymentMethodTypes: ["card"],
+                          appearance: { theme: dark ? "night" : "stripe", variables: { borderRadius: "12px" } },
+                        }}
+                      >
+                        <ChooseHowToPay
+                          {...saveProps}
+                          dark={dark}
+                          onCard={() => setView("card")}
+                          onNoWallet={() => {
+                            setCardOnly(true);
+                            setView("card");
+                          }}
+                        />
+                      </Elements>
+                    )}
+                  </div>
+                )}
+                {view === "card" &&
+                  (!start?.clientSecret || !stripePromise ? (
+                    <Opening />
+                  ) : (
+                    <Elements
+                      key={start.clientSecret}
+                      stripe={stripePromise}
+                      options={{ clientSecret: start.clientSecret, appearance: { theme: dark ? "night" : "stripe" } }}
+                    >
+                      <CardForm {...saveProps} onBack={cardOnly ? undefined : () => setView("choose")} />
+                    </Elements>
+                  ))}
+              </>
             )}
           </div>
         </div>
@@ -249,9 +266,9 @@ export function AddCardHost() {
   );
 }
 
-const Opening = ({ children = "Opening the card form…" }: { children?: string }) => (
+const Opening = () => (
   <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-    <Loader2 className="size-4 animate-spin" /> {children}
+    <Loader2 className="size-4 animate-spin" /> Opening the card form…
   </div>
 );
 
@@ -300,7 +317,7 @@ function useSaveCard({ source, tenantId, subscriptionId, clientSecret, onSaved }
       // page hears of it before the answer is back, so "Your free trial is on"
       // would open on top of this window (Hamza, 22 Dec 2026).
       markSubscriptionGreeted(subscriptionId);
-      const { error: finishError } = await supabase.functions.invoke("platform-card", {
+      const { error: finishError } = await supabase.functions.invoke(PLATFORM_CARD, {
         body: { action: "finish", tenantId, setupIntentId: setupIntent.id, source },
       });
       if (finishError) {
@@ -316,6 +333,30 @@ function useSaveCard({ source, tenantId, subscriptionId, clientSecret, onSaved }
   return { ready: !!stripe, busy, error, setError, save };
 }
 
+/** Where the wallet buttons will be, until Stripe has drawn them. Android has no Apple Pay. */
+const WalletPlaceholders = () => (
+  <div className="space-y-2" aria-hidden="true">
+    <div className="h-12 animate-pulse rounded-xl bg-muted" />
+    {!/Android/i.test(navigator.userAgent) && <div className="h-12 animate-pulse rounded-xl bg-muted" />}
+  </div>
+);
+
+/** The wallets, then "Pay with card", which works before the wallets are there. */
+const Choices = ({ wallets, onCard, busy = false, error = null }: { wallets: ReactNode; onCard: () => void; busy?: boolean; error?: string | null }) => (
+  <div className="space-y-2" data-testid="choose-how-to-pay">
+    {wallets}
+    <Button type="button" variant="outline" className="h-12 w-full gap-2 rounded-xl text-[15px]" disabled={busy} onClick={onCard}>
+      {busy ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}
+      {busy ? "Saving your card…" : "Pay with card"}
+    </Button>
+    {error && (
+      <p className="text-sm text-destructive" role="alert" data-testid="add-card-error">
+        {error}
+      </p>
+    )}
+  </div>
+);
+
 /** The first screen: a button each for Google Pay, Apple Pay and a card. */
 function ChooseHowToPay({
   dark,
@@ -325,10 +366,10 @@ function ChooseHowToPay({
 }: SaveProps & { dark: boolean; onCard: () => void; onNoWallet: () => void }) {
   const { busy, error, save } = useSaveCard(saveProps);
   const [ready, setReady] = useState(false);
-  /** Stripe is slow to answer: offer the card, and let the wallets join it. */
-  const [waited, setWaited] = useState(false);
+  /** Stripe has not answered for a long while: stop promising wallets. A late answer still shows them. */
+  const [gaveUp, setGaveUp] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setWaited(true), 5000);
+    const timer = setTimeout(() => setGaveUp(true), 15000);
     return () => clearTimeout(timer);
   }, []);
 
@@ -349,32 +390,29 @@ function ChooseHowToPay({
   );
 
   return (
-    <div className="space-y-3" data-testid="choose-how-to-pay">
-      {!ready && !waited && <Opening>One moment…</Opening>}
-      <div className={busy ? "pointer-events-none opacity-50" : undefined}>
-        <ExpressCheckoutElement
-          options={options}
-          onReady={({ availablePaymentMethods }) => {
-            if (hasWallet(availablePaymentMethods)) setReady(true);
-            else onNoWallet();
-          }}
-          onLoadError={onNoWallet}
-          onClick={(event) => event.resolve()}
-          onConfirm={() => void save()}
-        />
-      </div>
-      {(ready || waited) && (
-        <Button type="button" variant="outline" className="h-12 w-full gap-2 rounded-xl text-[15px]" disabled={busy} onClick={onCard}>
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}
-          {busy ? "Saving your card…" : "Pay with card"}
-        </Button>
-      )}
-      {error && (
-        <p className="text-sm text-destructive" role="alert" data-testid="add-card-error">
-          {error}
-        </p>
-      )}
-    </div>
+    <Choices
+      busy={busy}
+      error={error}
+      onCard={onCard}
+      wallets={
+        <div className="relative">
+          {!ready && !gaveUp && <WalletPlaceholders />}
+          {/* Out of sight until drawn: Stripe's empty frame shows as a grey line. */}
+          <div className={ready ? (busy ? "pointer-events-none opacity-50" : undefined) : "pointer-events-none absolute inset-x-0 top-0 opacity-0"}>
+            <ExpressCheckoutElement
+              options={options}
+              onReady={({ availablePaymentMethods }) => {
+                if (hasWallet(availablePaymentMethods)) setReady(true);
+                else onNoWallet();
+              }}
+              onLoadError={onNoWallet}
+              onClick={(event) => event.resolve()}
+              onConfirm={() => void save()}
+            />
+          </div>
+        </div>
+      }
+    />
   );
 }
 
