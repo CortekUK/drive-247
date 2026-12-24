@@ -18,7 +18,13 @@ export async function GET(request: Request) {
   if (root) {
     try {
       const page = await fetch(`https://northwind.${root}/`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
-      if (page.ok) files = [...new Set((await page.text()).match(FILE) ?? [])].slice(0, 150);
+      if (page.ok) {
+        const html = await page.text();
+        // Vercel puts the build's id on every script and stylesheet address (not
+        // on fonts). Without it the browser takes them for other files.
+        const build = /\?dpl=[\w-]+/.exec(html)?.[0] ?? "";
+        files = [...new Set(html.match(FILE) ?? [])].slice(0, 150).map((f) => (f.endsWith(".woff2") ? f : f + build));
+      }
     } catch {
       /* no list: the portal simply loads its files when it opens */
     }
@@ -27,7 +33,7 @@ export async function GET(request: Request) {
     { files },
     {
       headers: {
-        "Cache-Control": files.length ? "public, max-age=60, s-maxage=60, stale-while-revalidate=3600" : "no-store",
+        "Cache-Control": files.length ? "public, max-age=60, s-maxage=60, stale-while-revalidate=600" : "no-store",
       },
     },
   );

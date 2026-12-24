@@ -43,7 +43,8 @@ export async function warmPortal(slug: string | null | undefined): Promise<void>
     for (const file of [LOGO, ...files]) {
       const link = document.createElement("link");
       link.rel = rel;
-      link.as = file.endsWith(".css") ? "style" : file.endsWith(".woff2") ? "font" : file.endsWith(".js") ? "script" : "image";
+      const path = file.split("?")[0];
+      link.as = path.endsWith(".css") ? "style" : path.endsWith(".woff2") ? "font" : path.endsWith(".js") ? "script" : "image";
       if (link.as === "font") link.crossOrigin = "anonymous";
       link.href = origin + file;
       document.head.appendChild(link);
