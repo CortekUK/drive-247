@@ -149,8 +149,9 @@ Deno.serve(async (req) => {
 
       case 'meta_oauth_url': {
         const redirectUri = body.redirect_uri as string;
+        const state = (body.state as string) || '';
         if (!appId) return errorResponse('Meta app is not configured', 400);
-        const u = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${META_SCOPES.join(',')}&response_type=code`;
+        const u = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${META_SCOPES.join(',')}&response_type=code${state ? `&state=${encodeURIComponent(state)}` : ''}`;
         return jsonResponse({ ok: true, url: u });
       }
 
