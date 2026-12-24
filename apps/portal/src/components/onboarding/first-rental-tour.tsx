@@ -448,6 +448,39 @@ function TourBlocker() {
   return <div ref={ref} aria-hidden className="fixed inset-0 z-[64]" style={{ pointerEvents: 'auto' }} data-tour-blocker="" />;
 }
 
+/**
+ * Bryan's card itself, pressable through the tour. The button on the tour card
+ * does the same, so this one is for the pointer only. The press stops here: on a
+ * phone the card is inside the menu, which closes on a press outside it and took
+ * the calendar with it.
+ */
+function CallCardPress({ box, onPress }: { box: Rect; onPress: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const stop = (e: Event) => e.stopPropagation();
+    el.addEventListener('pointerdown', stop);
+    el.addEventListener('focusin', stop);
+    return () => {
+      el.removeEventListener('pointerdown', stop);
+      el.removeEventListener('focusin', stop);
+    };
+  }, []);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-hidden="true"
+      tabIndex={-1}
+      data-tour-press-call=""
+      onClick={onPress}
+      className="absolute cursor-pointer rounded-xl"
+      style={{ ...box, pointerEvents: 'auto' }}
+    />
+  );
+}
+
 function TourVeil({ spot }: { spot: Hole[] | null }) {
   const reduceMotion = useReducedMotion();
   const viewportW = window.innerWidth;
@@ -1106,19 +1139,7 @@ function TourLayer({
       aria-live="polite"
     >
       <style>{'html[data-tour-dock-off] [data-record-dock] { visibility: hidden; }'}</style>
-      {onBookCall && anchorBox && (
-        // Bryan's card itself, pressable through the tour. The button on the
-        // tour card does the same, so this one is for the pointer only.
-        <button
-          type="button"
-          aria-hidden="true"
-          tabIndex={-1}
-          data-tour-press-call=""
-          onClick={onBookCall}
-          className="absolute cursor-pointer rounded-xl"
-          style={{ ...anchorBox, pointerEvents: 'auto' }}
-        />
-      )}
+      {onBookCall && anchorBox && <CallCardPress box={anchorBox} onPress={onBookCall} />}
       {tip && <TourCursor x={tip.x} y={tip.y} reduceMotion={reduceMotion} />}
 
       <AnimatePresence mode="wait">
