@@ -96,7 +96,7 @@ function displayName(user: AppUser): string {
 }
 
 /**
- * The ⋯ menu, shared by the table row and the phone row. Text only, with v1's
+ * The row's ⋯ menu. Text only, with v1's
  * labels, which are also the titles of the dialogs they open.
  */
 function UserRowMenu<T extends AppUser>({
@@ -190,7 +190,7 @@ export function UsersTableV2<T extends AppUser>({
 }) {
   const loadedRows = users ?? [];
   // While the first rows load, placeholder people render through the real
-  // table and phone rows, and <AutoSkeleton> turns them into the skeleton.
+  // table, and <AutoSkeleton> turns them into the skeleton.
   const isLoading = useSkeletonLoading(loading && loadedRows.length === 0 && !error);
   const rows = isLoading ? (SKELETON_USERS as T[]) : loadedRows;
 
@@ -240,33 +240,11 @@ export function UsersTableV2<T extends AppUser>({
   return (
     <AutoSkeleton loading={isLoading}>
       {isLoading && <span role="status" className="sr-only">{TEAM_LIST_COPY.loading}</span>}
-      {/* Phones and narrow windows: one stacked row per person. The table
-          below is hidden here. */}
-      <ul className="divide-y lg:hidden" aria-label="Team">
-        {rows.map((user) => (
-          <li key={user.id} className="flex items-start gap-3 py-3">
-            <div className="min-w-0 flex-1">
-              <p className={cn("truncate", LIST_CLASSES.identifier)} title={displayName(user)}>
-                {displayName(user)}
-              </p>
-              <p className="truncate text-sm text-muted-foreground" title={user.email}>
-                {user.email}
-              </p>
-              <div className="mt-1 flex items-start gap-3 text-sm">
-                <span className={LIST_CLASSES.text}>{roleLabel(user.role)}</span>
-                <UserStatus user={user} />
-              </div>
-            </div>
-            <UserRowMenu user={user} {...actions} />
-          </li>
-        ))}
-      </ul>
-
-      {/* From `lg`: the table, straight on the page. Should it still get less
-          than 600px of room it scrolls sideways inside its own box instead of
+      {/* Every width: the table, straight on the page. With less than 600px of
+          room it scrolls sideways inside its own box instead of
           crushing Status. Name and email truncate with their full text in a
           tooltip. */}
-      <div className="hidden lg:block">
+      <div>
         {/* The kit's card and its sticky header, exactly as the rentals,
             invoices and agreements lists render theirs. The header is
             `ListTableHeader` again: its near-opaque `bg-card/95` was a visible

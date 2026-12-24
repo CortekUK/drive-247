@@ -224,19 +224,6 @@ export function ReportsView({
   );
 }
 
-/*
- * Below `sm` each row is a card (Nov 20 2026: on a phone every cell wrapped a
- * word a line, and the wider reports had nowhere to go). The first column on
- * top, the rest two to a row under their own small labels (`data-label`), a
- * note across the full width. The dialog scrolls, so the table's own 50vh box
- * goes away there.
- */
-const PHONE_CELL =
-  'max-sm:min-w-0 max-sm:p-0 max-sm:text-left max-sm:whitespace-normal max-sm:break-words ' +
-  'max-sm:before:mb-0.5 max-sm:before:block max-sm:before:text-[10px] max-sm:before:font-semibold max-sm:before:leading-4 max-sm:before:uppercase max-sm:before:tracking-[0.06em] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)] ' +
-  'max-sm:first:col-span-2 max-sm:first:text-[15px] max-sm:first:font-medium max-sm:first:before:hidden max-sm:empty:hidden';
-const PHONE_ROW = 'max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:gap-y-2.5 max-sm:px-4 max-sm:py-3.5';
-
 /** The portal's table pattern: indigo-tinted header, hairline rows, text-only figures. */
 function ReportTableView({ table, money }: { table: ReportTable; money: (n: number) => string }) {
   const cell = (value: string | number | null | undefined, isMoney?: boolean) => {
@@ -253,9 +240,9 @@ function ReportTableView({ table, money }: { table: ReportTable; money: (n: numb
   }
 
   return (
-    <div className="max-h-[50vh] overflow-auto rounded-3xl ring-1 ring-foreground/5 max-sm:max-h-none max-sm:overflow-visible">
-      <table className="w-full text-sm max-sm:block">
-        <thead className="sticky top-0 bg-primary/[0.07] backdrop-blur max-sm:hidden">
+    <div className="max-h-[50vh] overflow-auto rounded-3xl ring-1 ring-foreground/5 max-sm:max-h-none max-sm:overscroll-x-contain">
+      <table className="w-full text-sm max-sm:min-w-[640px]">
+        <thead className="sticky top-0 bg-primary/[0.07] backdrop-blur">
           <tr>
             {table.columns.map((c) => (
               <th
@@ -270,18 +257,16 @@ function ReportTableView({ table, money }: { table: ReportTable; money: (n: numb
             ))}
           </tr>
         </thead>
-        <tbody className="max-sm:block">
+        <tbody>
           {table.rows.map((row, i) => (
-            <tr key={i} className={cn('border-t border-foreground/5 max-sm:first:border-t-0', PHONE_ROW)}>
+            <tr key={i} className="border-t border-foreground/5">
               {table.columns.map((c) => (
                 <td
                   key={c.key}
-                  data-label={c.label}
                   className={cn(
                     'px-4 py-2 align-top',
                     (c.money || c.align === 'right') && 'text-right tabular-nums whitespace-nowrap',
-                    c.key === 'note' && 'text-xs text-muted-foreground max-sm:col-span-2',
-                    PHONE_CELL,
+                    c.key === 'note' && 'text-xs text-muted-foreground',
                   )}
                 >
                   {cell(row[c.key], c.money)}
@@ -291,16 +276,14 @@ function ReportTableView({ table, money }: { table: ReportTable; money: (n: numb
           ))}
         </tbody>
         {table.totals ? (
-          <tfoot className="max-sm:block">
-            <tr className={cn('border-t-2 border-foreground/10 font-medium max-sm:bg-primary/[0.05]', PHONE_ROW)}>
+          <tfoot>
+            <tr className="border-t-2 border-foreground/10 font-medium">
               {table.columns.map((c) => (
                 <td
                   key={c.key}
-                  data-label={c.label}
                   className={cn(
                     'px-4 py-2.5',
                     (c.money || c.align === 'right') && 'text-right tabular-nums whitespace-nowrap',
-                    PHONE_CELL,
                   )}
                 >
                   {cell(table.totals![c.key], c.money)}

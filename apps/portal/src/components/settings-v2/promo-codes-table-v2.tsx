@@ -44,14 +44,8 @@
  */
 
 import { format } from "date-fns";
-import { Copy, MoreHorizontal, Pencil, Power, Trash2, type LucideIcon } from "lucide-react";
+import { Copy, Pencil, Power, Trash2, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui-v2/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui-v2/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui-v2/tooltip";
 import {
   LIST_CLASSES,
@@ -69,8 +63,6 @@ import {
 import {
   formatSettingsMoney,
   formatSettingsNumber,
-  SETTINGS_PHONE_FACTS,
-  TruncatedText,
 } from "@/components/settings-v2/section-states";
 import { parseLocalDate } from "@/lib/date-utils";
 import { isPromoExpired } from "@/lib/settings-money-states";
@@ -182,43 +174,6 @@ interface PromoMenuProps<T> {
   onDelete: (promo: T) => void;
   /** Turns the code off (or back on) without deleting it. */
   onToggleActive?: (promo: T) => void;
-}
-
-function PromoRowMenu<T extends PromoCodeRowV2>({ promo, onEdit, onDelete, onToggleActive }: PromoMenuProps<T>) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className={LIST_ROW_ACTION}
-          aria-label={`Actions for promo code ${promo.code}`}
-        >
-          <MoreHorizontal className="h-4 w-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      {/* Surface tone: this row menu sits on a light Settings table, where the
-          default translucent near-black panel reads as an OS menu. */}
-      <DropdownMenuContent tone="surface" align="end" className="w-auto">
-        {/* The same glyphs and the same 14px size the Extras row menu uses, so
-            the phone rows do not disagree with the table above them either. */}
-        <DropdownMenuItem onClick={() => onEdit(promo)}>
-          <Pencil className="h-3.5 w-3.5" />
-          Edit
-        </DropdownMenuItem>
-        {onToggleActive && (
-          <DropdownMenuItem onClick={() => onToggleActive(promo)}>
-            <Power className="h-3.5 w-3.5" />
-            {isPromoOff(promo) ? "Turn on" : "Turn off"}
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onDelete(promo)}>
-          <Trash2 className="h-3.5 w-3.5" />
-          Delete
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
 }
 
 /**
@@ -337,43 +292,7 @@ export function PromoCodesTableV2<T extends PromoCodeRowV2>({
 
   return (
     <>
-      {/* Phones: one stacked row per code. The table below is hidden here. */}
-      <ul className="space-y-2 sm:hidden" aria-label="Promo codes">
-        {promoRows.visible.map((promo) => (
-          <li key={promo.id} className="flex items-start gap-3 rounded-2xl bg-muted/40 px-4 py-3">
-            <div className="min-w-0 flex-1 space-y-1">
-              <TruncatedText text={promo.name} className={LIST_CLASSES.identifier} />
-              {promo.show_on_site ? <p className="text-xs text-primary">On your website</p> : null}
-              <CopyCode code={promo.code} onCopy={onCopy} />
-              <p className={cn(SETTINGS_PHONE_FACTS.line, "text-sm")}>
-                <span
-                  className={cn(
-                    "tabular-nums [overflow-wrap:anywhere]",
-                    LIST_CLASSES.text,
-                    Number(promo.value) < 0 && "text-red-500 dark:text-red-400",
-                  )}
-                >
-                  {promoValueLabel(promo, currencyCode)}
-                </span>
-                <span className={cn("tabular-nums", SETTINGS_PHONE_FACTS.afterDot)}>
-                  <PromoDate value={promo.expires_at} expiry off={isPromoOff(promo)} />
-                </span>
-              </p>
-              <p className={cn(SETTINGS_PHONE_FACTS.line, "text-xs text-muted-foreground tabular-nums")}>
-                <span>{formatSettingsNumber(promo.max_users)} max uses</span>
-                <span className={SETTINGS_PHONE_FACTS.afterDot}>
-                  {durationRuleLabel(promo.min_duration_days, promo.max_duration_days)
-                    ? `Applies by itself on ${durationRuleLabel(promo.min_duration_days, promo.max_duration_days)}`
-                    : "Typed at checkout"}
-                </span>
-              </p>
-            </div>
-            {canEdit && <PromoRowMenu promo={promo} onEdit={onEdit} onDelete={onDelete} onToggleActive={onToggleActive} />}
-          </li>
-        ))}
-      </ul>
-
-      <div className="hidden sm:block">
+      <div>
         {/* One provider for the whole table: a tooltip per row would mount a
             provider per row. `delayDuration` matches Custom pricing's. */}
         <TooltipProvider delayDuration={300}>

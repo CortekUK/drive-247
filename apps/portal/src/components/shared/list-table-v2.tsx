@@ -45,15 +45,12 @@ import { ListTable as SharedListTable } from "../../../../../shared/portal-v2/li
 import type { ComponentProps } from "react";
 
 /**
- * The kit's table with phone cards ON (boss, Nov 2026: the portal is a phone
- * app first). Below `md` each row is a compact block, the first cell on top
- * and the rest as small labelled values, scrolling with the page; the layout
- * is `[data-phone-cards]` in styles/v2-theme.css. From `md` up nothing
- * changes. A list that really must stay a table passes `phoneCards={false}`.
- * The customer portal's copy of the kit leaves it off.
+ * The kit's table, whose rows scroll with the page on a phone while the table
+ * scrolls sideways (`[data-phone-scroll]` in styles/v2-theme.css). A table is
+ * never turned into cards on a phone (Ghulam, 24 Dec 2026).
  */
-export function ListTable({ phoneCards = true, ...props }: ComponentProps<typeof SharedListTable>) {
-  return <SharedListTable phoneCards={phoneCards} {...props} />;
+export function ListTable(props: Omit<ComponentProps<typeof SharedListTable>, "phoneCards" | "phoneScroll">) {
+  return <SharedListTable phoneScroll {...props} />;
 }
 
 /** The rentals list's class strings, one place. */

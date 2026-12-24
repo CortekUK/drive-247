@@ -139,7 +139,7 @@ export function useProgressiveRows<T>(rows: readonly T[], resetKey: string): Pro
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) showMore();
       },
-      // A box that does not scroll (a phone-cards list, which scrolls with the
+      // A box that does not scroll (a phone list, which scrolls down with the
       // page) is no root at all: the sentinel would always sit inside it and
       // every row would load at once. The viewport is the root then.
       { root: scrollsItself(scrollRootRef.current) ? scrollRootRef.current : null, rootMargin: "300px 0px", threshold: 0 },
@@ -176,7 +176,9 @@ export function useProgressiveRows<T>(rows: readonly T[], resetKey: string): Pro
 
 function scrollsItself(el: HTMLElement | null): boolean {
   if (!el || typeof getComputedStyle !== "function") return false;
-  return getComputedStyle(el).overflowY !== "visible";
+  // The height cap, not `overflowY`: a box that only scrolls sideways reports
+  // `auto` for both.
+  return getComputedStyle(el).maxHeight !== "none";
 }
 
 /** Tailwind's `md`. Below it a list keeps the fixed 520px box. */
@@ -353,6 +355,7 @@ export function ListTable({
   fillViewport = false,
   surface = "card",
   phoneCards = false,
+  phoneScroll = false,
   children,
 }: {
   rows: RowsShell;
@@ -376,6 +379,13 @@ export function ListTable({
    * so an app that does not style it keeps the table.
    */
   phoneCards?: boolean;
+  /**
+   * Below `md` the table stays a table that scrolls sideways, and its rows
+   * scroll down with the page instead of inside a 520px box. The rule is the
+   * host app's CSS, keyed on `data-phone-scroll` (the operator portal's; the
+   * customer portal uses `phoneCards`). Off by default.
+   */
+  phoneScroll?: boolean;
   children: ReactNode;
 }) {
   // ListTable only renders with its table, so the scroll root is mounted by
@@ -386,6 +396,7 @@ export function ListTable({
     <CardContent
       ref={rows.scrollRootRef}
       data-phone-cards={phoneCards ? "" : undefined}
+      data-phone-scroll={phoneScroll ? "" : undefined}
       className={cn(V2_LIST_CLASSES.scrollRoot, fillViewport && V2_LIST_CLASSES.fillViewport)}
       style={fillCap !== undefined ? { maxHeight: fillCap } : undefined}
     >

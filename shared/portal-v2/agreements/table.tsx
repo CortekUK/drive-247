@@ -46,6 +46,7 @@ export function AgreementsTable<T extends AgreementListRow>({
   onOpen,
   rowProps,
   phoneCards = false,
+  phoneScroll = false,
 }: {
   /** The page's progressive rows over every filtered agreement. */
   rows: ProgressiveRows<T>;
@@ -59,13 +60,15 @@ export function AgreementsTable<T extends AgreementListRow>({
    * portal ships that CSS (`[data-phone-cards]` in its v2-theme.css).
    */
   phoneCards?: boolean;
+  /** Below `md` the rows scroll with the page and the table sideways; see `ListTable`. */
+  phoneScroll?: boolean;
 }) {
   const now = new Date();
   return (
     // Not `fillViewport`: the kit's 520px box, as on the operator's list. The
     // first column takes the most room and truncates with a title; the email
     // truncates too. Sent holds "Sep 21, 2025, 12:45 PM" whole.
-    <ListTable rows={rows} minWidth="min-w-[920px]" phoneCards={phoneCards}>
+    <ListTable rows={rows} minWidth="min-w-[920px]" phoneCards={phoneCards} phoneScroll={phoneScroll}>
       <ListTableHeader>
         <ListHead className="w-[20%]">{party.label}</ListHead>
         <ListHead className="w-[25%]">{party.emailLabel ?? "Email"}</ListHead>
