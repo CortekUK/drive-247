@@ -16,11 +16,11 @@ export const STATUS_LABEL: Record<VerificationStatus, string> = {
   expired: "Expired",
 };
 
-/** Text-only status colours, as the portal design system asks. */
+/** Text-only colours: verified green, waiting amber, not verified red (Ghulam, 24 Dec 2026). */
 export const STATUS_TONE: Record<VerificationStatus, string> = {
-  not_verified: "text-muted-foreground",
-  link_sent: "text-[#2563eb]",
-  in_progress: "text-[#2563eb]",
+  not_verified: "text-[#dc2626]",
+  link_sent: "text-[#d97706]",
+  in_progress: "text-[#d97706]",
   verified: "text-[#16a34a]",
   needs_review: "text-[#d97706]",
   failed: "text-[#dc2626]",

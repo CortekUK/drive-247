@@ -1,13 +1,13 @@
 # QA report · feat-024 · Customers
 
-**Checked by:** Hamza · **Status:** 2 of 51 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
+**Checked by:** Hamza · **Status:** 2 of 53 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
 
 Every item below was run between 7 and 12 Dec 2026, by Hamza with Claude driving the browser.
 "Seen" says what happened. **A box is ticked only when Hamza confirms it in his own words.**
 
 | Part | Where | Ticked |
 |---|---|---|
-| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 2 of 47 |
+| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 2 of 49 |
 | 2. Staging look | `northwind.portal.staging.drive-247.com`, `northwind.staging.drive-247.com` | 0 of 2 |
 | 3. Production check | northwind, live | not started (after the relay) |
 
@@ -294,6 +294,16 @@ On ray2: `northwind.portal.ray2.drive-247.com/customers` and `northwind.ray2.dri
 #### C8. The logo while it loads
 - **Do:** open the customer portal in a private window, sign in, then refresh. Open an invite link too.
 - **You should see:** the Drive247 logo with a purple ring turning round it on each loading screen, never a plain grey line or a small spinner.
+- [ ] Checked
+
+#### C9. One status in the Customers list
+- **Do:** open Customers. Read the columns, then press **Not verified** on a row. Do it on a phone too, after swiping the table sideways.
+- **You should see:** only Name, Email, Verification and Block. The status is one coloured word (Verified green, Link sent amber, Not verified red) with no button beside it. Pressing it opens the Verify window, not the customer.
+- [ ] Checked
+
+#### C10. Import window colours
+- **Do:** press import and choose a file, one with a bad row if you have it.
+- **You should see:** three plain numbers with no boxes: Ready to import in the portal's own colour, the other two in black or grey. No green, red or yellow.
 - [ ] Checked
 
 ## Part 2 · Staging look

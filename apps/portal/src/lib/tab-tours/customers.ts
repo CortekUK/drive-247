@@ -119,7 +119,7 @@ const list: TabTourTopic = {
       id: 'customers.list.columns',
       label: 'Columns',
       title: 'What the columns say',
-      body: 'Verification says whether their ID has been checked. Gig driver shows who drives for Uber, Lyft and the like.',
+      body: 'Verification says whether their ID has been checked. Press it to check someone.',
       route: '/customers',
       anchors: ['thead:has([data-tour="customers-verified-column"])', ROW],
       // Phone rows are cards with no column headings, so point at a card.

@@ -123,7 +123,7 @@ export function BlockedCustomersTableV2<T extends BlockedCustomerRowV2>({
                     {customer.name}
                   </button>
                 </ListCell>
-                <ListCell className="max-lg:col-span-2">
+                <ListCell>
                   {contact ? (
                     <span
                       className={`block truncate ${customer.email ? "" : "tabular-nums "}${LIST_CLASSES.text}`}

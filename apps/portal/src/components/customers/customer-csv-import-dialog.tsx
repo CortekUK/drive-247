@@ -244,20 +244,21 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
 
         {stage === "review" && result && !result.fileProblem && (
           <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-lg border p-3">
-                <div className="text-2xl font-semibold text-emerald-600">{rows.length}</div>
-                <div className="text-xs text-muted-foreground">Ready to import</div>
-              </div>
-              <div className="rounded-lg border p-3">
-                <div className="text-2xl font-semibold text-rose-600">{rejected.length}</div>
-                <div className="text-xs text-muted-foreground">Cannot import</div>
-              </div>
-              <div className="rounded-lg border p-3">
-                <div className="text-2xl font-semibold text-amber-600">{warnings.length}</div>
-                <div className="text-xs text-muted-foreground">Worth checking</div>
-              </div>
-            </div>
+            {/* Three plain counts: no boxes and no traffic-light colours (Ghulam, 24 Dec 2026). */}
+            <dl className="grid grid-cols-3 gap-3">
+              {(
+                [
+                  ["Ready to import", rows.length, "text-primary"],
+                  ["Cannot import", rejected.length, "text-foreground"],
+                  ["Worth checking", warnings.length, "text-foreground"],
+                ] as const
+              ).map(([label, count, tone]) => (
+                <div key={label} className="flex flex-col-reverse justify-end">
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className={`text-2xl font-semibold tabular-nums ${count > 0 ? tone : "text-muted-foreground/60"}`}>{count}</dd>
+                </div>
+              ))}
+            </dl>
 
             {precheckFailed && (
               <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/20 p-3 text-xs text-amber-800">
@@ -283,14 +284,14 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
             </p>
 
             {rejected.length > 0 && (
-              <div className="rounded-md border border-rose-200 bg-rose-50 dark:bg-rose-950/20 p-3">
-                <div className="flex items-center gap-2 text-sm font-medium text-rose-700 mb-2">
+              <div className="rounded-md border bg-muted/40 p-3">
+                <div className="flex items-center gap-2 text-sm font-medium mb-2">
                   <XCircle className="h-4 w-4" />
                   These rows will be skipped
                 </div>
                 <div className="max-h-40 overflow-y-auto text-xs space-y-1">
                   {rejected.map((r, i) => (
-                    <div key={i} className="text-rose-700/90">
+                    <div key={i} className="text-muted-foreground">
                       Line {r.line}
                       {r.label ? ` · ${r.label}` : ""} — {r.reason}
                     </div>
@@ -300,14 +301,14 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
             )}
 
             {warnings.length > 0 && (
-              <div className="rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-950/20 p-3">
-                <div className="flex items-center gap-2 text-sm font-medium text-amber-700 mb-2">
+              <div className="rounded-md border bg-muted/40 p-3">
+                <div className="flex items-center gap-2 text-sm font-medium mb-2">
                   <AlertTriangle className="h-4 w-4" />
                   Imported, but worth a look
                 </div>
                 <div className="max-h-40 overflow-y-auto text-xs space-y-1">
                   {warnings.map((w, i) => (
-                    <div key={i} className="text-amber-700/90">
+                    <div key={i} className="text-muted-foreground">
                       Line {w.line} · {w.label} — {w.message}
                     </div>
                   ))}
@@ -336,18 +337,18 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
 
         {stage === "done" && outcome && (
           <div className="space-y-3">
-            <div className="flex items-center gap-2 text-sm font-medium text-emerald-700">
+            <div className="flex items-center gap-2 text-sm font-medium text-primary">
               <CheckCircle2 className="h-5 w-5" />
               {outcome.inserted} customer{outcome.inserted === 1 ? "" : "s"} imported
             </div>
             {outcome.failed.length > 0 && (
-              <div className="rounded-md border border-rose-200 bg-rose-50 dark:bg-rose-950/20 p-3">
-                <div className="text-sm font-medium text-rose-700 mb-2">
+              <div className="rounded-md border bg-muted/40 p-3">
+                <div className="text-sm font-medium mb-2">
                   {outcome.failed.length} could not be added
                 </div>
                 <div className="max-h-40 overflow-y-auto text-xs space-y-1">
                   {outcome.failed.map((f, i) => (
-                    <div key={i} className="text-rose-700/90">
+                    <div key={i} className="text-muted-foreground">
                       Line {f.line} · {f.name} — {f.reason}
                     </div>
                   ))}

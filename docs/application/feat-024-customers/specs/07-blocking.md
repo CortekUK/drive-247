@@ -19,7 +19,7 @@ Blocking and unblocking on the Customers list, the All and Blocked buttons that 
 - **07.11** While Blocked is picked, a Blocked IDs button opens the list of refused numbers, where one can be removed or added by hand.
 - **07.12** Adding a licence or ID card number blocks every customer of the company who has it, and removing it unblocks the ones it blocked.
 - **07.13** The card beside the graph is Invite link, and pressing it opens the invite link window.
-- **07.14** On a phone, the button sits in the top corner of each customer's card and covers no text.
+- **07.14** On a phone, the list is the same table and scrolls sideways; the button is at the end of each row. Changed 24 Dec 2026 (Ghulam): it sat in the corner of a card.
 - **07.15** A manager can block only with edit access to Customers or Blocked Customers.
 - **07.16** Head admins, admins and ops can block; a signed-in person who is not staff cannot.
 
