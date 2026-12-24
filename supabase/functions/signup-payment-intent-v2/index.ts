@@ -69,6 +69,14 @@ const HOUR_MS = 60 * 60 * 1000;
 // subscription is `trialing` before its card is even entered.
 const DEAD_STATUSES = new Set(["incomplete_expired", "canceled"]);
 
+/** Work the visitor does not wait for; the platform keeps the function alive until it is done. */
+function later(work: Promise<unknown>): void {
+  const safe = work.catch((e) => console.error(`${LOG} after the reply (non-fatal):`, e));
+  // deno-lint-ignore no-explicit-any
+  const runtime = (globalThis as any).EdgeRuntime;
+  if (runtime?.waitUntil) runtime.waitUntil(safe);
+}
+
 function clientSecretOf(sub: any): string | null {
   const pi = sub?.latest_invoice?.payment_intent;
   return typeof pi?.client_secret === "string" ? pi.client_secret : null;
@@ -452,6 +460,24 @@ Deno.serve(async (req) => {
           customerId = null;
         }
       }
+      // The price, its product and the code's coupon do not need the customer,
+      // so they are looked up at the same time (Hamza, 24 Dec: a signup waits
+      // on this function longer than on anything else).
+      const priced = (async (): Promise<{ priceId: string; discounts: Array<{ coupon: string }> }> => {
+        const found = pinnedPriceId ? null : await getOrCreateSignupPrice(stripe, plan, mode);
+        const priceId = pinnedPriceId ?? found!.priceId;
+        // The code's coupon, for this plan's product only. A free trial
+        // stretches a limited-duration coupon so the discounted months start
+        // after the trial rather than being spent inside it.
+        if (!promo) return { priceId, discounts: [] };
+        const productId = found?.productId ?? await productForPrice(stripe as never, priceId);
+        const { couponId } = await ensureCodeCoupon(supabase, stripe as never, promo, {
+          account: "uae", mode, productId, trialDays, signupMs: Date.now(),
+        });
+        return { priceId, discounts: [{ coupon: couponId }] };
+      })();
+      priced.catch(() => undefined); // read, and handled, below
+
       let stripeCustomerId: string;
       if (customerId) {
         stripeCustomerId = customerId;
@@ -466,33 +492,21 @@ Deno.serve(async (req) => {
         );
         stripeCustomerId = customer.id as string;
       }
-      await stampStripeCustomer(stripe, stripeCustomerId, meta as SignupAttribution);
-      // The code on the customer too, so redemptions (BF30, Black Friday) can be
-      // counted from the customer list as well as the subscriptions.
-      if (promo) {
+      // Notes on the customer for our own reading; nobody waits for them.
+      later((async () => {
+        await stampStripeCustomer(stripe, stripeCustomerId, meta as SignupAttribution);
+        // The code on the customer too, so redemptions (BF30, Black Friday) can be
+        // counted from the customer list as well as the subscriptions.
+        if (!promo) return;
         try {
           await stripe.customers.update(stripeCustomerId, { metadata: { promo: promo.code } });
         } catch (e) {
           console.error(`${LOG} could not tag customer ${stripeCustomerId} with ${promo.code} (non-fatal):`, e);
         }
-      }
+      })());
 
-      // 3. Price.
-      const priceId = pinnedPriceId
-        ? pinnedPriceId
-        : (await getOrCreateSignupPrice(stripe, plan, mode)).priceId;
-
-      // 3b. The code's coupon, for this plan's product only. A free trial
-      // stretches a limited-duration coupon so the discounted months start
-      // after the trial rather than being spent inside it.
-      let discounts: Array<{ coupon: string }> = [];
-      if (promo) {
-        const productId = await productForPrice(stripe as never, priceId);
-        const { couponId } = await ensureCodeCoupon(supabase, stripe as never, promo, {
-          account: "uae", mode, productId, trialDays, signupMs: Date.now(),
-        });
-        discounts = [{ coupon: couponId }];
-      }
+      // 3. Price and coupon.
+      const { priceId, discounts } = await priced;
 
       // 4. Subscription, incomplete until the card confirms.
       const subscription = await stripe.subscriptions.create(
@@ -540,7 +554,7 @@ Deno.serve(async (req) => {
         paymentAttempts,
       });
 
-      await recordAttempt(supabase, {
+      later(recordAttempt(supabase, {
         scope: "payment_intent",
         email: meta.email,
         auth_user_id: user.id,
@@ -549,7 +563,7 @@ Deno.serve(async (req) => {
         stripe_customer_id: stripeCustomerId,
         stripe_subscription_id: subscription.id,
         metadata: { mode, amountCents: plan.amountCents, attempt: paymentAttempts, promo: promo?.code ?? null, trialDays },
-      });
+      }));
 
       return jsonResponse({
         success: true,
