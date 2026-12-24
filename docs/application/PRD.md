@@ -40,6 +40,7 @@ feature's folder.
 | 032 | Notifications and emails QA | Being built | Staff, renters and our team are told once, in the right place, when something happens on a rental; a QA pass and its fixes. |
 | 033 | Split payments, one kind of rental, and v2 links | Being built | On v2 a rental always has an end date and a long one can be paid in parts; every company still on v1 also gets a v2 address of its own. |
 | 034 | Final invoice | Being built | When a trip is over, staff see a correct final invoice and send it to the customer in one email with the company's own wording. |
+| 035 | Growth: Leads | Being built | A company connects its Facebook, Instagram or Google ad forms and works every enquiry on a board from first contact to booked, with emails and texts that can send themselves at each step. |
 
 ## feat-001 · Account creation and the account
 
@@ -1713,3 +1714,95 @@ RevTek Rentals asked for it. The invoice made when a car is booked covers only t
 ### How we know it is working
 - The company's history shows "Final Invoice Sent" with the total and the balance.
 - `npm run eval -- feat-034` proves the sums and the sending.
+
+## feat-035 · Growth: Leads
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-035-growth-leads`
+
+### In one line
+
+A rental company connects its Facebook, Instagram or Google ad forms, and every person who fills one in lands on a board of cards the company works through from first contact to booked, with emails and texts that can go out by themselves at each step.
+
+### Why we have it
+
+Rental companies pay for ads, but the people who fill in those ad forms often sit in a spreadsheet or an inbox and go cold. Ghulam asked for a place inside the portal where those enquiries arrive the moment they are made, sit on a simple board the company moves them along, and get followed up without anyone remembering to. It is the first piece of a new part of the portal called Growth.
+
+### Who it is for
+
+- **A rental company's staff**: the owner and their team, who want every enquiry in one place and followed up.
+- **A person who enquired**: someone who filled in a car-rental ad form on Facebook, Instagram or Google, or who phoned or walked in.
+- **Our team**: who want to see companies use their ad spend better and keep renting through Drive247.
+
+### What happens
+
+**Connecting the ads**
+
+1. **The company opens Growth.** A third choice, Growth, sits next to Portal and Website at the top of the sidebar. Inside it there is one group, Leads, with two tabs: Board and Sources.
+2. **They connect Facebook and Instagram.** On Sources they press Continue with Facebook, sign in with their own Facebook account, and choose which of their Pages Drive may use. The card turns to Connected and names each Page.
+3. **They connect Google Ads.** They press Connect Google Ads and see a link and a key, each with a Copy button, and three short lines telling them where these go inside Google Ads. Until the first enquiry arrives the card says it is waiting; it turns to Connected when a test enquiry comes through.
+4. **Their ads send people to their website, not a form.** The board stays empty, and one quiet line on Sources explains that only ad forms feed the board.
+
+**The board**
+
+5. **An enquiry arrives.** Within seconds a card appears in the first column, New, on every open board, and the company gets an alert. The card shows the person's name, a small mark for where they came from, and when they arrived.
+6. **The company works the board.** They drag a card from one column to the next as they deal with the person. The columns are their own: New, Contacted, Interested, Booked and Lost to begin with, and they can add, rename, reorder and remove columns in between.
+7. **They open a card.** They see the person's name, phone, email and every answer from the form; a history of everything that happened, newest first; and a place to add notes. From the top of the card they can call, email, turn it into a booking, or mark it lost.
+8. **They mark a card lost.** Dragging it to Lost, or pressing Mark lost, asks why: price, no car free, no answer, went elsewhere, or other. The reason shows on the card.
+9. **The same person enquires again.** No second card is made. Their existing card is marked "Asked again", moves to the top of its column, and the company is alerted. If that card was in Lost it comes back to New.
+10. **A card goes quiet.** When nobody has touched a card for two days, and it is not yet booked or lost, it shows a small amber "Quiet for 2 days" mark, which clears the moment a person does something with it.
+
+**Following up by itself**
+
+11. **The company sets up follow-ups on a column.** A small mail icon on each column opens its messages: an on/off switch and up to five steps. A step is a wait, a choice of email or text, and the words. When a card enters that column the steps go out on their own in order.
+12. **A step is sent.** The card shows where it is, such as "Step 1 of 3 sent, next in 1 day", and the history records each send.
+13. **The follow-ups stop on their own.** They stop when the card moves to another column, when the person replies by email or text, or when the column is switched off. Each column's steps go to a person only once.
+14. **The person replies.** Their reply shows on the card and is also passed to the company's own inbox or phone, so staff can carry on the conversation where they already work.
+15. **The person opts out.** An Unsubscribe link in every email, and replying STOP to a text, stops that kind of message to them; the other kind still goes.
+
+**Writing a message**
+
+16. **Staff write a follow-up.** They see the words on the left and a live preview on the right that changes as they type. For an email they set a subject and a message; for a text, just a message, with a counter showing how many texts it will cost. They drop in fill-ins such as the person's first name or the booking link from a menu.
+17. **Every step starts with ready words** in the company's own voice, which staff keep or change. One button sends a test of the message to the staff member's own email or phone.
+
+**Turning a lead into a booking, and the extras**
+
+18. **They turn a lead into a booking.** One button on the card opens the normal New Rental screen with the person's name, phone and email already filled in. When the rental is made the card moves to Booked by itself and links to the rental.
+19. **They add a lead by hand.** For a phone call or a walk-in, an Add lead button takes a name, phone, email and how they came in, and the card lands in New.
+20. **They get a new-lead alert.** The moment a lead arrives, the company is emailed (and texted, if they turn that on) the person's details with a button to call them and a button to open their card.
+21. **They read the numbers.** A quiet row above the board shows new leads in the last 7 days, how many are booked, the booked rate, and how many are lost, with a breakdown by source when hovered.
+22. **They tell Meta and Google which leads booked.** A switch on each source, marked Demo, records that a booked lead would be reported back to the ad platform. For now this is only recorded, not sent, because the ad platforms have not approved it yet.
+
+**Who can do what**
+
+23. **A viewer opens the board.** They can open cards and read everything, but nothing they press changes anything.
+24. **A company that does not have the feature.** Growth does not appear, and typing the address shows the normal not-found page.
+
+### The rules
+
+- Only enquiries from ad **forms** feed the board. An ad that sends people to the company's website does not.
+- Every company starts with five columns: New, Contacted, Interested, Booked and Lost. New, Booked and Lost each have a job and cannot be removed or moved, but can be renamed. A company may have up to ten columns.
+- Two people are the same person when their phone numbers match (compared as digits) or their emails match (ignoring capitals). The same ad enquiry delivered twice is one card.
+- A column can hold up to five follow-up steps. A wait is counted from when the card entered the column, and the steps are ordered shortest wait first.
+- Texts go out only between 9:00 and 20:00 in the company's own time zone. Emails go at any hour. A text due outside those hours waits until 9:00.
+- A text is sent only to a person who agreed to texts, through the company's own Telnyx connection, which the company pays for. The first text ends with "Reply STOP to opt out". A company with no Telnyx connection cannot choose text.
+- An email is sent with the company's name and brand, and every email carries an Unsubscribe link.
+- New leads, booked and the booked rate count the last 7 days in the company's time zone. The booked rate shows a dash, never 0%, when there are no new leads. Test leads are never counted.
+- A test lead carries the signed-in person's own name, email and phone, is marked Test, and is left out of the numbers and of any report back to the ad platforms.
+- Only a head admin and an admin may connect a source or change a column's follow-ups. The feature is on for companies on the new portal only, and for Northwind only, until Ghulam widens it.
+
+### What it does not do
+
+- It does not read ad spend, campaigns or cost per lead. Only the enquiries.
+- It does not take enquiries from the company's own website. That is a later step.
+- It does not let staff write a one-off message to a person from inside a card; the card's Call and Email buttons open the phone and the mail app instead.
+- It has no search, filters, bulk actions, lead scores, or assigning a lead to a staff member.
+- It has no "if this then that" rules; a message is sent only because a card entered a column.
+- It does not change any price or take any payment when a lead becomes a booking; it only fills in the customer.
+- It does not actually report booked leads back to Meta or Google yet; that part is a marked demo.
+
+### How we know it is working
+
+- A real enquiry from a Google ad form, and one from Meta's testing tool, appear on the board within seconds of being sent.
+- The company's numbers row shows new leads, booked and the booked rate moving as cards are worked.
+- A follow-up email arrives in a real inbox and a follow-up text on a real phone, and both stop the moment the person replies.
+- `npm run eval -- feat-035` proves the follow-up timing, the counting and the two webhooks.

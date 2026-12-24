@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { serverIsV2 } from "@/lib/v2-server";
+import { serverGrowthEnabled } from "@/lib/v2-server";
 
 /**
  * Growth — the third side of the v2 rail (Portal / Website / Growth).
@@ -9,6 +9,6 @@ import { serverIsV2 } from "@/lib/v2-server";
  * Integrations: a v1 tenant gets the portal's normal 404.
  */
 export default async function GrowthPage() {
-  if (!(await serverIsV2("appearance"))) notFound();
+  if (!(await serverGrowthEnabled())) notFound();
   redirect("/growth/leads");
 }

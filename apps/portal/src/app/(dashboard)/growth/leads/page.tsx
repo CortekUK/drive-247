@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { serverIsV2 } from "@/lib/v2-server";
+import { serverGrowthEnabled } from "@/lib/v2-server";
 import { GrowthLeadsPage } from "@/components/growth/leads-page";
 
 /**
@@ -8,6 +8,6 @@ import { GrowthLeadsPage } from "@/components/growth/leads-page";
  * Integrations, so a v1 tenant gets the portal's normal 404.
  */
 export default async function GrowthLeadsRoute() {
-  if (!(await serverIsV2("appearance"))) notFound();
+  if (!(await serverGrowthEnabled())) notFound();
   return <GrowthLeadsPage />;
 }

@@ -244,3 +244,24 @@ export function isV2(
   if (onV2) return true;
   return V2_AREAS[area]?.includes(tenantSlug) ?? false;
 }
+
+/**
+ * Growth > Leads (feat-035) is NORTHWIND ONLY, and deliberately NOT a V2Area.
+ *
+ * A V2Area is widened to every tenant whose row says `portal_experience = 'v2'`
+ * (the `onV2` short-circuit in `isV2` above), because that is how self-serve v2
+ * signups get every v2 screen at once. Growth must not ride that: Ghulam wants
+ * it on the canary alone until Part 2's Meta app is approved, and there are
+ * already several onV2 tenants (Square companies, self-serve signups) who must
+ * NOT see it. So this gate is its own slug list and never consults `onV2`.
+ *
+ * Widening later is adding a slug here. The route and the sidebar BOTH read this
+ * (via `serverGrowthEnabled` on the server, `isGrowthEnabled` on the client), so
+ * the two move together — the same rule that keeps the v2 tab gate and route
+ * gate in step (see v2-server.ts).
+ */
+export const GROWTH_TENANTS: readonly string[] = [NORTHWIND];
+
+export function isGrowthEnabled(tenantSlug: string | null | undefined): boolean {
+  return !!tenantSlug && GROWTH_TENANTS.includes(tenantSlug);
+}

@@ -18,7 +18,7 @@ export const ALLOWED_TAB_KEYS: readonly string[] = [
   // Customers
   'customers', 'blocked_customers', 'enquiries', 'messages',
   // Pipeline
-  'leads', 'automations',
+  'leads', 'automations', 'growth',
   // Finance
   'payments', 'invoices', 'fines', 'expenses',
   // Insights
