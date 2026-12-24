@@ -228,9 +228,19 @@ export function SignupLogoLoader({ label }: { label: string }) {
   return (
     <div role="status" className="flex min-h-[40vh] flex-col items-center justify-center gap-5 text-center">
       <SignupLogoMark />
-      <p className="text-[15px] text-muted-foreground">{label}</p>
+      {/* Keyed: a new line fades in while the logo above it keeps turning. */}
+      <p key={label} className="animate-in fade-in-0 text-[15px] text-muted-foreground duration-500 motion-reduce:animate-none">{label}</p>
     </div>
   );
+}
+
+/** The logo turns by the clock, here and in the portal (logo-loader.tsx), so it
+ *  does not jump back to its start when one page hands over to the next. 19.8 s
+ *  is the shortest time that is a whole number of both its turns. */
+function turnByTheClock(el: HTMLDivElement | null) {
+  el?.getAnimations?.({ subtree: true }).forEach((a) => {
+    a.startTime = -(performance.timeOrigin % 19_800);
+  });
 }
 
 /**
@@ -248,7 +258,7 @@ export function SignupWaitScreen({ label }: { label: string }) {
 /** The mark and its ring alone, for a wait inside a smaller box. */
 export function SignupLogoMark() {
   return (
-    <div aria-hidden className="signup-logo-loader">
+    <div aria-hidden ref={turnByTheClock} className="signup-logo-loader">
       <span className="signup-logo-loader-ring" />
       <span className="signup-logo-loader-mark">
         <Image src="/apple-touch-icon.png" alt="" width={180} height={180} priority />

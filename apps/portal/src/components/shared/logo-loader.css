@@ -25,7 +25,7 @@
   background: conic-gradient(from 0deg, rgb(91 61 245 / 0.12) 0 25%, #5b3df5 95%, rgb(91 61 245 / 0.12) 100%);
   -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4px));
   mask: radial-gradient(closest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4px));
-  animation: logo-loader-turn 1.1s linear infinite;
+  animation: logo-loader-turn 1.1s linear var(--loader-at, 0ms) infinite;
 }
 
 .logo-loader-mark {
@@ -34,7 +34,7 @@
   overflow: hidden;
   border-radius: 9999px;
   background: #fff;
-  animation: logo-loader-breathe 1.8s ease-in-out infinite;
+  animation: logo-loader-breathe 1.8s ease-in-out var(--loader-at, 0ms) infinite;
 }
 
 /* The picture has a ring of its own at its edge; only the "D" inside it shows. */
@@ -43,6 +43,16 @@
   height: 100%;
   max-width: none;
   transform: scale(1.55);
+}
+
+/* In the page's first HTML, before any script has loaded: shown only on a device
+   that has no remembered page shape to draw instead (shape-snapshot.tsx). */
+.logo-loader-first {
+  display: none;
+}
+
+html.d247-no-shape .logo-loader-first {
+  display: block;
 }
 
 @media (prefers-reduced-motion: reduce) {

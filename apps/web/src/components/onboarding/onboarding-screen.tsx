@@ -9,7 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import { phonePlatform } from "@/lib/open-in-browser";
 
-import { useOnboarding, useOnboardingShell } from "./onboarding-provider";
+import { isStartingTrial, useOnboarding, useOnboardingShell } from "./onboarding-provider";
 import { prewarmStripeJs } from "./stripe-prewarm";
 import {
   SIGNUP_ERROR_COPY,
@@ -170,8 +170,11 @@ export function OnboardingScreen() {
   const clearStepError = useCallback(() => setError(null), [setError]);
 
   const step = state.step;
+  // Starting the trial belongs to the loading screen (provisioning-screen.tsx)
+  // too, unless it fails: then this screen comes back with what went wrong.
+  const waiting = !resolving && isStartingTrial(state);
   const dialogStep: DialogStep | null =
-    step === "verify" ? "account" : isDialogStep(step) ? step : null;
+    waiting ? null : step === "verify" ? "account" : isDialogStep(step) ? step : null;
 
   // The provisioning and done steps are owned by the full-screen boot overlay,
   // so this screen closes itself the moment the flow reaches them.
@@ -321,7 +324,7 @@ export function OnboardingScreen() {
     seenLocally: exitOfferSeen,
     seenOnAccount: false,
     // feat-021: someone who pressed "Skip for now" is going in, not leaving.
-    covered: exitOffer !== null || !isOpen || planPickerOpen || cardSkipping,
+    covered: exitOffer !== null || !isOpen || planPickerOpen || cardSkipping || waiting,
   });
   const offerAllowedRef = useRef(offerAllowed);
   useEffect(() => {
@@ -470,7 +473,8 @@ export function OnboardingScreen() {
    * download, so `loadStripe` resolves at once when payment arrives.
    */
   useEffect(() => {
-    if (open) prewarmStripeJs();
+    // Only the localhost rehearsal still has a card page at signup.
+    if (open && isMockSignup()) prewarmStripeJs();
   }, [open]);
 
   /**

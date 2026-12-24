@@ -6,6 +6,7 @@ import { MessageSquare, Pencil, RotateCcw, TriangleAlert, X } from "lucide-react
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { straightToDashboard } from "@/lib/portal-warm";
 import { cn } from "@/lib/utils";
 
 import { forgetOpenSignup, useOnboarding } from "./onboarding-provider";
@@ -29,17 +30,18 @@ const PAID_FAILURE_COPY =
   "Your payment went through and your subscription is active — nothing was charged twice. We just couldn't finish building your portal. Try again, or talk to us and we'll finish it for you.";
 
 /**
- * ONE SCREEN, THREE SHORT LINES (Neema and Ghulam, 24 Dec): the logo, and
- * "Starting your free trial…" (the step before this one), then these two. The
- * eight step screens and Bryan's offer are gone: they cost signups.
+ * ONE SCREEN, THREE SHORT LINES (Neema and Ghulam, 24 Dec): the logo, and one
+ * line under it that changes. It is up from the start of the trial until the
+ * portal, whose own first screen is the same logo with the same last line
+ * (portal logo-loader.tsx), so nothing seems to load twice. The eight step
+ * screens and Bryan's offer are gone: they cost signups.
  */
+const TRIAL_LINE = "Starting your free trial…";
 const BUILDING_LINE = "Building your portal…";
-const LAST_LINE = "Almost ready…";
-/** The last line comes after this long, and stays until the portal opens. */
-const LAST_LINE_AFTER_MS = 2500;
+const LAST_LINE = "Opening your portal…";
 
 /** A breath once the portal is ready, so the trial is counted before the page changes. */
-const DONE_HOLD_MS = 500;
+const DONE_HOLD_MS = 150;
 
 const UNPAID_FAILURE_COPY =
   "We couldn't finish building your portal. Try again, or talk to us and we'll finish it for you.";
@@ -91,17 +93,7 @@ export function ProvisioningScreen() {
 
   const succeeded = phase === "succeeded" || (state.step === "done" && result !== null);
   const failed = phase === "failed" && !succeeded;
-  const running = !succeeded && !failed;
-
-  const [lastLine, setLastLine] = useState(false);
-  useEffect(() => {
-    if (!running) return;
-    const t = window.setTimeout(() => setLastLine(true), LAST_LINE_AFTER_MS);
-    return () => {
-      window.clearTimeout(t);
-      setLastLine(false);
-    };
-  }, [running]);
+  const line = succeeded ? LAST_LINE : state.step === "payment" ? TRIAL_LINE : BUILDING_LINE;
 
   /**
    * A full-screen takeover that leaves the page scrollable behind it lets the
@@ -134,8 +126,9 @@ export function ProvisioningScreen() {
 
   const email = account?.email ?? "";
   const portalHref = result
-    ? (result.portalSignInUrl ??
-      (email
+    ? (result.portalSignInUrl
+      ? straightToDashboard(result.portalSignInUrl)
+      : (email
         ? `${result.portalUrl}/login?email=${encodeURIComponent(email)}`
         : `${result.portalUrl}/login`))
     : "";
@@ -209,7 +202,10 @@ export function ProvisioningScreen() {
           // The content covers the whole viewport, so there is no "outside" to
           // click — but a stray pointer/focus event must never dismiss it.
           onInteractOutside={(e) => e.preventDefault()}
-          // Hides the landing page underneath (globals.css).
+          // Hides the landing page underneath (globals.css). The first is the
+          // form's own marker: carrying it too means the page behind does not
+          // have to be hidden all over again, which froze a phone for a second.
+          data-signup-overlay=""
           data-signup-build=""
           /*
             `items-start` + `my-auto` on the child, not `items-center`:
@@ -219,7 +215,7 @@ export function ProvisioningScreen() {
             there is not, so a tall failure panel on a small phone stays
             reachable.
           */
-          className="fixed inset-0 z-[300] overflow-y-auto bg-white outline-none dark:bg-[#0e0e14] [&_button:not(:disabled)]:cursor-pointer [&_a[href]]:cursor-pointer [&_[role=checkbox]:not(:disabled)]:cursor-pointer"
+          className="fixed inset-0 z-[300] overflow-y-auto bg-white outline-none animate-in fade-in-0 duration-300 motion-reduce:animate-none dark:bg-[#0e0e14] [&_button:not(:disabled)]:cursor-pointer [&_a[href]]:cursor-pointer [&_[role=checkbox]:not(:disabled)]:cursor-pointer"
         >
           {/* The same wash the signup screens wear, so the hand-off is seamless. */}
           <SignupWash />
@@ -301,7 +297,7 @@ export function ProvisioningScreen() {
           ) : (
             <>
               <DialogPrimitive.Title className="sr-only">Setting up your portal</DialogPrimitive.Title>
-              <SignupWaitScreen label={succeeded || lastLine ? LAST_LINE : BUILDING_LINE} />
+              <SignupWaitScreen label={line} />
             </>
           )}
         </DialogPrimitive.Content>

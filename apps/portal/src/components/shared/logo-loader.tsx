@@ -3,11 +3,14 @@
 import { usePortalExperience } from "@/lib/v2-context";
 import "./logo-loader.css";
 
-/** Every copy turns in step, so one screen handing over to the next does not
- *  make the ring jump back to its start. */
+/** Every copy turns by the clock, here and on the signup's loading screen
+ *  (apps/web signup-ui.tsx), so one screen handing over to the next does not
+ *  make the ring jump back to its start. 19.8 s is the shortest time that is a
+ *  whole number of both its turns. */
 function keepInStep(el: HTMLDivElement | null) {
   el?.getAnimations?.({ subtree: true }).forEach((a) => {
-    a.startTime = 0;
+    // The delay is the first HTML's own way of turning by the clock (shape-snapshot.tsx).
+    a.startTime = -(performance.timeOrigin % 19_800) - Number(a.effect?.getTiming().delay ?? 0);
   });
 }
 

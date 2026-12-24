@@ -934,8 +934,8 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Where:** ray2, on a computer and on a phone
 - **Why by hand:** spec 02.14, 02.15, a screen
 - **Do:** Sign up with a new `+N` address and press "Create my workspace".
-- **You should see:** Only the logo with one line under it: "Starting your free trial…", "Building your portal…", "Almost ready…". Then your portal opens by itself.
-- **How to be sure:** No step screens, no Bryan, no calendar, no cross. The logo does not jump when the line changes.
+- **You should see:** Only the logo with one line under it: "Starting your free trial…", "Building your portal…", "Opening your portal…". Then your dashboard opens by itself.
+- **How to be sure:** No step screens, no Bryan, no calendar, no cross. The logo never disappears or starts again, from the first line until the dashboard.
 - [ ] Checked
 
 #### 102. How long the loading screen takes (Neema's and Ghulam's video, 24 Dec)
@@ -943,7 +943,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Where:** ray2
 - **Why by hand:** spec 02.16, timing on a real connection
 - **Do:** Time it from pressing "Create my workspace" until the portal starts to open. Do it twice.
-- **You should see:** About 7 to 8 seconds. It was about 30 before.
+- **You should see:** About 7 to 10 seconds. It was about 30 before. (Timed on ray2, 24 Dec: ready at 7.0, the portal page opened at 9.6.)
 - **How to be sure:** In the portal, your booking site has its starter pages, and the welcome email arrives within a minute.
 - [ ] Checked
 

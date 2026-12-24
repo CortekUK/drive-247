@@ -19,6 +19,7 @@ import {
   type SignupPlan,
   type SignupPlanId,
 } from "@/lib/plans";
+import { warmPortal } from "@/lib/portal-warm";
 import { captureSignup, captureStepCompleted, captureStepViewed, identifyAccount } from "@/lib/analytics";
 import {
   adoptLeadToken,
@@ -163,6 +164,11 @@ import {
 const POLL_INTERVAL_MS = 1500;
 /** How long a finished build waits for this tab's own answer before the poller goes in. */
 const READY_GRACE_MS = 2_000;
+/** The trial is being set up and nothing went wrong: the loading screen has the window. */
+export function isStartingTrial(state: { step: string; error: unknown }): boolean {
+  return state.step === "payment" && !state.error && !isMockSignup();
+}
+
 /** Long enough for the build request to leave the browser before the screen changes. */
 const REQUEST_HEAD_START_MS = 80;
 
@@ -1510,6 +1516,7 @@ export function OnboardingProvider({
     // build screen can hold the browser for a second, and the build would only
     // start after it.
     const body = buildProvisionRequest(values);
+    if (!isMockSignup()) void warmPortal(body.slug);
     const sent = signupProvision(body);
     sent.catch(() => undefined); // read, and handled, by runProvision
     await new Promise((r) => window.setTimeout(r, REQUEST_HEAD_START_MS));
@@ -2532,6 +2539,7 @@ export function OnboardingProvider({
       // rate limit) does not also throw away the business name and address the
       // operator just typed — the step re-renders from this.
       dispatch({ type: "business", patch: draftToBusiness(tenant) });
+      if (!isMockSignup()) void warmPortal(tenant.slug);
       // The lead moves to "business" (lib/signup-lead.ts), with the city they gave.
       if (!isMockSignup()) void saveLead("business", { cityState: cityState || undefined, planId });
       /*
@@ -3765,7 +3773,10 @@ export function OnboardingProvider({
     ],
   );
 
-  const overlayMounted = state.step === "provisioning" || state.step === "done";
+  // One screen from "Starting your free trial…" to the portal (Hamza, 24 Dec):
+  // two of them, one after the other, looked like the page loading again.
+  const overlayMounted =
+    state.step === "provisioning" || state.step === "done" || (isOpen && !resolving && !openingPortal && isStartingTrial(state));
 
   return (
     <OnboardingContext.Provider value={value}>
