@@ -55,7 +55,7 @@ import { useForcedEmptyState } from "@/hooks/use-forced-empty-state";
 import { useIsLean } from "@/lib/lean-context";
 import { TabTourButton } from "@/components/onboarding/tab-tour-button";
 import { HEADER_ACTIONS_V2, HEADER_PRIMARY_V2, HeaderIconButton } from "@/components/shared/header-icon-button-v2";
-import { useViewportFillCap } from "@/components/shared/list-table-v2";
+import { scrollsItself, useViewportFillCap } from "@/components/shared/list-table-v2";
 import { csvDate, csvFilename, downloadCsv } from "@/lib/csv-export";
 import { AutoSkeleton } from "@/components/skeleton-v2/auto-skeleton";
 import { skeletonRows } from "@/lib/skeleton-data";
@@ -313,7 +313,7 @@ export function RentalsListV2() {
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) showMore();
       },
-      { root: scrollRootRef.current, rootMargin: "300px 0px", threshold: 0 }
+      { root: scrollsItself(scrollRootRef.current) ? scrollRootRef.current : null, rootMargin: "300px 0px", threshold: 0 }
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
