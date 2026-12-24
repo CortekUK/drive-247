@@ -21,14 +21,14 @@ Deno.serve(async (req) => {
 
     const supabase = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const { data: me } = await supabase.from('app_users')
-      .select('id, role, tenant_id, is_active, full_name, email, phone').eq('auth_user_id', user.id).maybeSingle();
+      .select('id, role, tenant_id, is_active, name, email, forwarding_number').eq('auth_user_id', user.id).maybeSingle();
     if (!me || me.is_active === false || !me.tenant_id || !['head_admin', 'admin'].includes(me.role)) {
       return errorResponse('Only a head admin or an admin may send a test lead', 403);
     }
     const provider = (await req.json().catch(() => ({})))?.provider === 'google' ? 'google' : 'meta';
-    const name = me.full_name || user.email || 'Test lead';
+    const name = me.name || user.email || 'Test lead';
     const email = me.email || user.email || null;
-    const phone = me.phone || null;
+    const phone = me.forwarding_number || null;
     if (!email && !phone) return errorResponse('Your account has no email or phone to test with', 400);
 
     const res = await saveGrowthLead(supabase, {

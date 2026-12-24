@@ -17,16 +17,16 @@ Deno.serve(async (req) => {
     if (!user) return errorResponse('Unauthorized', 401);
     const supabase = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const { data: me } = await supabase.from('app_users')
-      .select('id, role, tenant_id, is_active, full_name, email, phone').eq('auth_user_id', user.id).maybeSingle();
+      .select('id, role, tenant_id, is_active, name, email, forwarding_number').eq('auth_user_id', user.id).maybeSingle();
     if (!me || me.is_active === false || !me.tenant_id || !['head_admin', 'admin', 'manager'].includes(me.role)) {
       return errorResponse('Not allowed', 403);
     }
     const body = await req.json().catch(() => ({}));
     const channel = body.channel === 'sms' ? 'sms' : 'email';
-    const to = channel === 'email' ? (me.email || user.email) : me.phone;
+    const to = channel === 'email' ? (me.email || user.email) : me.forwarding_number;
     if (!to) return errorResponse(`Your account has no ${channel === 'email' ? 'email' : 'phone'} to test with`, 400);
 
-    const fakeLead = { id: 'test', tenant_id: me.tenant_id, name: me.full_name || 'there', email: channel === 'email' ? to : null, phone: channel === 'sms' ? to : null };
+    const fakeLead = { id: 'test', tenant_id: me.tenant_id, name: me.name || 'there', email: channel === 'email' ? to : null, phone: channel === 'sms' ? to : null };
     try {
       await sendGrowthMessage(supabase, { lead: fakeLead, channel, subject: body.subject ?? null, body: String(body.body ?? '') });
     } catch (e) {
