@@ -233,6 +233,18 @@ export function SignupLogoLoader({ label }: { label: string }) {
   );
 }
 
+/**
+ * The free trial wait: the logo in the exact middle of the window. The trial step
+ * and the build both use it, so only the line under the logo changes between them.
+ */
+export function SignupWaitScreen({ label }: { label: string }) {
+  return (
+    <div className="pointer-events-none fixed inset-0 flex items-center justify-center px-6">
+      <SignupLogoLoader label={label} />
+    </div>
+  );
+}
+
 /** The mark and its ring alone, for a wait inside a smaller box. */
 export function SignupLogoMark() {
   return (
