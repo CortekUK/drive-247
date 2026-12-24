@@ -1,10 +1,10 @@
-# QA report · feat-035 · Growth: Leads (Part 1 — the board)
+# QA report · feat-035 · Growth: Leads (Parts 1–4)
 
-**Checked by:** Haris · **Status:** 0 of 18 checked · **Evals:** 62/62 proved (`evals/RESULTS.md`)
+**Checked by:** Haris · **Status:** 0 of 27 checked · **Evals:** 76/76 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `https://northwind.portal.ray1.drive-247.com` → Growth | 0 of 15 |
+| 1. Full check (board + Sources + messages + booking) | `https://northwind.portal.ray1.drive-247.com` → Growth | 0 of 24 |
 | 2. Staging look | `https://northwind.portal.staging.drive-247.com` → Growth | 0 of 2 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -140,6 +140,62 @@
 - **Why by hand:** the wording the product says.
 - **Do:** read, out loud: the empty-board line ("No leads yet. Connect a source…"), the Sources tab copy, the lost reasons, the numbers labels, the "Ten stages is the most a board can have" line.
 - **You should see:** plain, correct English; no developer words; nothing that reads as a half-finished sentence.
+- [ ] Checked
+
+## Part 1b · Parts 2–4 (Sources, Automatic messages, Finishing)
+
+> The backend of Parts 2–4 is proved by `evals/07-automations-backend.mjs` (14/14): intake
+> dedup, the follow-up engine (queue, order, stop-on-move, consent gate, reply/opt-out, the
+> scheduler claim) and the booking link + demo report-back. These items are what an eval cannot
+> reach: the connect flows, the composer, and anything that needs a live third party.
+
+### 18. Connect Facebook/Instagram (spec 07.7)
+- **Why by hand:** a live Facebook Login + Page subscription; no eval can drive it.
+- **Do:** Sources → Continue with Facebook, sign in, choose a Page.
+- **You should see:** the card turns Connected and names the Page. (Needs the Drive247 Leads app's webhook subscription pointed at `growth-webhook-meta` — **Ghulam**.)
+- [ ] Checked
+
+### 19. Connect Google Ads + a test enquiry (spec 07.8–07.9)
+- **Do:** Sources → Connect Google Ads; copy the URL and key into a Google lead form's Webhook integration; press Google's "Send test data".
+- **You should see:** the card says Waiting, then turns Connected; a test card appears on the board within seconds.
+- [ ] Checked
+
+### 20. A live lead arrives (spec 07.9, PRD "how we know")
+- **Why by hand:** a real enquiry from a live Meta or Google ad form.
+- **Do:** submit a real test enquiry from each connected source.
+- **You should see:** the card appears in New within seconds, with the right name and answers; the new-lead alert email arrives (Call + Open-card buttons work).
+- [ ] Checked
+
+### 21. The composer (spec 10.12)
+- **Do:** open a column's mail icon, turn follow-ups on, add a step, type a body with Insert field ({{first_name}}), set a wait and channel.
+- **You should see:** the preview fills in as you type; an SMS step shows a character/segment count; Save works; the mail icon turns indigo when on.
+- [ ] Checked
+
+### 22. A follow-up email arrives and stops on reply (spec 10, PRD 12–15)
+- **Why by hand:** real delivery; an eval never sends.
+- **Do:** make a lead with your own email in a column that has an email step with a short wait; wait for it; then reply to it.
+- **You should see:** the email arrives branded, with a working Unsubscribe link; the card's Activity shows "message sent"; replying stops any further steps and shows "replied" on the card. (The scheduler `growth-messages-run` must be deployed and on a one-minute schedule — see relay notes.)
+- [ ] Checked
+
+### 23. A follow-up text (spec 10.10) — needs Telnyx
+- **Why by hand:** needs the company's own Telnyx connection (feat-023) and a real phone.
+- **Do:** with Telnyx connected and a lead who agreed to texts, run an SMS step; reply STOP.
+- **You should see:** the text arrives from the company number, only between 09:00–20:00 local; STOP opts the person out of texts (emails still allowed). Without Telnyx the step is skipped, not failed.
+- [ ] Checked
+
+### 24. Turn a lead into a booking (spec 13.1, 13.3)
+- **Do:** open a lead card, press Create booking, finish a rental on the New Rental screen.
+- **You should see:** on save, the card moves to Booked by itself and links to the rental; the Activity shows "booked". **Known gap:** the name/phone/email are passed as URL params but the New Rental screen does not yet prefill them — confirm whether that matters.
+- [ ] Checked
+
+### 25. Demo report-back (spec 13.2)
+- **Do:** turn a source's Demo switch on, then book a lead from that source.
+- **You should see:** nothing is sent to Meta/Google (demo only); the booked lead is recorded in `growth_report_back`. With Demo off, nothing is recorded.
+- [ ] Checked
+
+### 26. A reply into the company's own inbox/phone (PRD 14) — flagged, Hamza
+- **Why by hand / flagged:** forwarding a reply into the company's existing inbox or phone is wired with **Hamza's** messaging functions; this feature records the reply and stops the sequence, but the forward is not built here.
+- **Do:** confirm with Hamza how a growth reply should land in the shared inbox before this is called done.
 - [ ] Checked
 
 ## Part 2 · Staging look (during the relay)

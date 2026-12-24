@@ -1,8 +1,8 @@
 # Eval results · feat-035-growth-leads
 
-**PASS** · 62/62 statements proved · 67 checks · 2026-12-24 19:46 UTC
+**PASS** · 76/76 statements proved · 81 checks · 2026-12-24 21:27 UTC
 
-Run on staging by `npm run eval -- feat-035`, at commit `af4d1c8f1` on `haris/feat/growth` (with uncommitted changes).
+Run on staging by `npm run eval -- feat-035`, at commit `9b181e92c` on `haris/feat/growth` (with uncommitted changes).
 This file is written by the command. Do not edit it by hand.
 
 | Statement | Result | Checks | Eval |
@@ -69,3 +69,17 @@ This file is written by the command. Do not edit it by hand.
 | 06.14 | pass | 1 | `06-lost-quiet-numbers.mjs` |
 | 06.15 | pass | 1 | `06-lost-quiet-numbers.mjs` |
 | 06.16 | pass | 1 | `06-lost-quiet-numbers.mjs` |
+| 07.1 | pass | 1 | `07-automations-backend.mjs` |
+| 07.2 | pass | 1 | `07-automations-backend.mjs` |
+| 07.3 | pass | 1 | `07-automations-backend.mjs` |
+| 07.4 | pass | 1 | `07-automations-backend.mjs` |
+| 07.5 | pass | 1 | `07-automations-backend.mjs` |
+| 10.1 | pass | 1 | `07-automations-backend.mjs` |
+| 10.2 | pass | 1 | `07-automations-backend.mjs` |
+| 10.3 | pass | 1 | `07-automations-backend.mjs` |
+| 10.4 | pass | 1 | `07-automations-backend.mjs` |
+| 10.5 | pass | 1 | `07-automations-backend.mjs` |
+| 10.6 | pass | 1 | `07-automations-backend.mjs` |
+| 10.7 | pass | 1 | `07-automations-backend.mjs` |
+| 13.1 | pass | 1 | `07-automations-backend.mjs` |
+| 13.2 | pass | 1 | `07-automations-backend.mjs` |

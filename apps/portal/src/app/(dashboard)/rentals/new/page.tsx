@@ -209,6 +209,9 @@ const CreateRental = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const renewFromId = searchParams?.get("renew_from");
+  // feat-035 Growth: when a rental is opened from a lead card, the card moves to
+  // Booked by itself once the rental is created (DB trigger on growth_lead_id).
+  const growthLeadId = searchParams?.get("growth_lead") || null;
   const { toast } = useToast();
   const { tenant } = useTenant();
   // Charged-deposit tenants bill the deposit with the booking; hold tenants
@@ -1771,6 +1774,8 @@ const CreateRental = () => {
       const rentalInsertPayload: any = {
         customer_id: data.customer_id,
         vehicle_id: data.vehicle_id,
+        // feat-035 Growth: carries the lead so the DB links the card to Booked.
+        ...(growthLeadId ? { growth_lead_id: growthLeadId } : {}),
         ...(waiverApplied
           ? {
               id_verification_waived: true,
