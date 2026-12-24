@@ -40,6 +40,7 @@ feature's folder.
 | 032 | Notifications and emails QA | Being built | Staff, renters and our team are told once, in the right place, when something happens on a rental; a QA pass and its fixes. |
 | 033 | Split payments, one kind of rental, and v2 links | Being built | On v2 a rental always has an end date and a long one can be paid in parts; every company still on v1 also gets a v2 address of its own. |
 | 034 | Final invoice | Being built | When a trip is over, staff see a correct final invoice and send it to the customer in one email with the company's own wording. |
+| 042 | Tables on a phone | Being built | On a phone, a table stays a table and swipes sideways. |
 
 ## feat-001 · Account creation and the account
 
@@ -1724,3 +1725,32 @@ RevTek Rentals asked for it. The invoice made when a car is booked covers only t
 ### How we know it is working
 - The company's history shows "Final Invoice Sent" with the total and the balance.
 - `npm run eval -- feat-034` proves the sums and the sending.
+
+## feat-042 · Tables on a phone
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-042-phone-tables`
+
+### In one line
+On a phone, every table in the operator's portal looks like the table on a computer and swipes sideways.
+
+### Why we have it
+Rows used to turn into tall cards on a phone. Ghulam found them hard to read and compare (24 Dec 2026).
+
+### Who it is for
+Anyone running a rental company from a phone.
+
+### What happens
+1. An operator opens Rentals on a phone. They see the table with its headings and first columns, and swipe left for the rest.
+2. They scroll down. The page moves, and more rows arrive as they reach the end.
+3. They open Settings or Insights. The tables there behave the same way.
+
+### The rules
+- A table never turns into cards on a phone.
+- Only the table swipes sideways, never the whole page.
+- Every column a computer shows is there on a phone.
+
+### What it does not do
+It does not change tables on a computer, or the customer's own portal.
+
+### How we know it is working
+Open any list on a phone and swipe it.

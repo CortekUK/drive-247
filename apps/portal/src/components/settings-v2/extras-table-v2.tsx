@@ -59,7 +59,7 @@ import {
   AlertTriangle,
   ImageIcon,
   Loader2,
-  MoreHorizontal,
+ 
   PackagePlus,
   Pencil,
   Power,
@@ -67,13 +67,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui-v2/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui-v2/dropdown-menu";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui-v2/hover-card";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui-v2/tooltip";
 import {
@@ -92,9 +85,7 @@ import {
 import {
   formatSettingsMoney,
   formatSettingsNumber,
-  SETTINGS_PHONE_FACTS,
   SettingsImage,
-  TruncatedText,
 } from "@/components/settings-v2/section-states";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RentalExtra } from "@/hooks/use-rental-extras";
@@ -175,49 +166,6 @@ interface RowActionProps<T> {
 }
 
 /**
- * The phone stacked row's controls. The table's live in the row itself
- * (`ExtraRowActions`); on a 360px row four buttons do not fit, so the menu is
- * kept here, with the same items, in the same order, under the same conditions.
- */
-function ExtraRowMenu<T extends RentalExtra>({ extra, busy, onEdit, onUpdateStock, onToggleActive, onDelete }: RowActionProps<T>) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className={LIST_ROW_ACTION} aria-label={`Actions for ${extra.name}`}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
-        </Button>
-      </DropdownMenuTrigger>
-      {/* Surface tone: this row menu sits on a light Settings table, where the
-          default translucent near-black panel reads as an OS menu. */}
-      <DropdownMenuContent tone="surface" align="end" className="w-auto">
-        <DropdownMenuItem onClick={() => onEdit(extra)}>
-          <Pencil className="h-3.5 w-3.5" />
-          Edit
-        </DropdownMenuItem>
-        {extra.max_quantity !== null && (
-          <DropdownMenuItem onClick={() => onUpdateStock(extra)}>
-            <PackagePlus className="h-3.5 w-3.5" />
-            Update Stock
-          </DropdownMenuItem>
-        )}
-        {/* v1 reads "Deactive", a typo; v2 says what it does. Disabled while
-            its own write is in flight, so a double click cannot send two
-            opposite writes. */}
-        <DropdownMenuItem disabled={busy} onClick={() => void onToggleActive(extra)}>
-          <Power className="h-3.5 w-3.5" />
-          {busy ? "Updating…" : extra.is_active ? "Deactivate" : "Activate"}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onDelete(extra)}>
-          <Trash2 className="h-3.5 w-3.5" />
-          Delete
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/**
  * One row control: an icon button that says what it does on hover and to a
  * screen reader. The same shape Custom pricing's holiday rows use, so the two
  * Pricing tables read alike.
@@ -293,12 +241,6 @@ function ExtraRowActions<T extends RentalExtra>({ extra, busy, onEdit, onUpdateS
         destructive
       />
     </div>
-  );
-}
-
-function Thumbnail({ extra, className }: { extra: RentalExtra; className: string }) {
-  return (
-    <SettingsImage src={extra.image_urls[0]} alt="" fallbackIcon={ImageIcon} className={cn("block", className)} />
   );
 }
 
@@ -491,62 +433,7 @@ export function ExtrasTableV2<T extends RentalExtra>({
 
   return (
     <>
-      {/* Phones: one stacked row per extra. The table below is hidden here, and
-          so is the hover card — there is no hover on a touch screen, which is
-          why these rows keep their thumbnail. */}
-      <ul className="space-y-2 sm:hidden" aria-label="Rental extras">
-        {extraRows.visible.map((extra) => {
-          const lowStock = isLowStock(extra);
-          return (
-            <li key={extra.id} className="flex items-start gap-3 rounded-2xl bg-muted/40 px-4 py-3">
-              <Thumbnail extra={extra} className="size-10 rounded-lg" />
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <TruncatedText text={extra.name} className={LIST_CLASSES.identifier} />
-                  {lowStock && extra.is_active && (
-                    <AlertTriangle className="size-3.5 shrink-0 text-red-500 dark:text-red-400" aria-label="Low stock" />
-                  )}
-                </div>
-                <p className={cn(SETTINGS_PHONE_FACTS.line, "text-sm")}>
-                  <span
-                    className={cn(
-                      "tabular-nums [overflow-wrap:anywhere]",
-                      LIST_CLASSES.text,
-                      extra.pricing_type !== "per_vehicle" && Number(extra.price) < 0 && "text-red-500 dark:text-red-400",
-                    )}
-                  >
-                    {extraPriceLabel(extra, currencyCode)}
-                  </span>
-                  <span className={SETTINGS_PHONE_FACTS.afterDot}>
-                    <StatusText extra={extra} />
-                  </span>
-                  {extra.max_quantity !== null && (
-                    <span className={cn("tabular-nums", SETTINGS_PHONE_FACTS.afterDot)}>
-                      <StockText extra={extra} lowStock={lowStock} />
-                    </span>
-                  )}
-                </p>
-                <p className={cn(SETTINGS_PHONE_FACTS.line, "text-xs text-muted-foreground")} title={pricingLabel(extra).title}>
-                  <span className="[overflow-wrap:anywhere]">{pricingLabel(extra).text}</span>
-                  <span className={SETTINGS_PHONE_FACTS.afterDot}>{extra.max_quantity !== null ? "Quantity" : "Add-on"}</span>
-                </p>
-              </div>
-              {canEdit && (
-                <ExtraRowMenu
-                  extra={extra}
-                  busy={busyId === extra.id}
-                  onEdit={onEdit}
-                  onUpdateStock={onUpdateStock}
-                  onToggleActive={onToggleActive}
-                  onDelete={onDelete}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ul>
-
-      <div className="hidden sm:block">
+      <div>
         {/* One provider for the whole table: a tooltip per row would mount a
             provider per row. `delayDuration` matches Custom pricing's. */}
         <TooltipProvider delayDuration={300}>

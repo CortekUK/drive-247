@@ -35,7 +35,8 @@ export const PREVIEW_ONLY_KEYS: readonly string[] = ['turo_sync', 'inshur', 'che
  * CheckMyDriver. Mirrors DEFAULT_PREMIUM_KEYS in
  * apps/portal/src/lib/integration-billing/catalog.ts (pinned by a test).
  */
-export const DEFAULT_PREMIUM_KEYS: readonly string[] = ['turo_sync', 'inshur', 'checkmydriver'];
+// Turo Sync left this list on 23 Dec 2026: free for every v2 company.
+export const DEFAULT_PREMIUM_KEYS: readonly string[] = ['inshur', 'checkmydriver'];
 
 /** Stripe's smallest USD charge, and a ceiling that catches a typo'd extra zero. */
 export const MIN_PRICE_CENTS = 50;

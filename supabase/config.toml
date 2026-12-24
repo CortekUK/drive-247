@@ -647,3 +647,6 @@ verify_jwt = false
 
 [functions.lead-voice]
 verify_jwt = false
+
+[functions.site-visit]
+verify_jwt = false

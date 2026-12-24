@@ -598,12 +598,12 @@ function HolidayPricingSection({ canEdit }: { canEdit: boolean }) {
           />
         ) : (
           <TooltipProvider delayDuration={300}>
-            <ListTable rows={rows} minWidth="min-w-0" surface="settings">
+            <ListTable rows={rows} minWidth="min-w-[600px]" surface="settings">
               <ListTableHeader>
                 <ListHead>Holiday</ListHead>
-                <ListHead className="hidden w-[30%] sm:table-cell">Dates</ListHead>
-                <ListHead className="w-[8rem] sm:w-[16%]">Surcharge</ListHead>
-                <ListHead className="hidden w-[12%] md:table-cell">Repeats</ListHead>
+                <ListHead className="w-[30%]">Dates</ListHead>
+                <ListHead className="w-[16%]">Surcharge</ListHead>
+                <ListHead className="w-[12%]">Repeats</ListHead>
                 {canEdit && (
                   <ListHead className="w-[5.5rem] text-right">
                     <span className="sr-only">Actions</span>
@@ -628,12 +628,8 @@ function HolidayPricingSection({ canEdit }: { canEdit: boolean }) {
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground sm:hidden" title={dates}>
-                          {dates}
-                          {holiday.recurs_annually ? " · Yearly" : ""}
-                        </p>
                       </ListCell>
-                      <ListCell className="hidden sm:table-cell">
+                      <ListCell>
                         <span
                           className={cn("block truncate tabular-nums", LIST_CLASSES.text, past && "text-muted-foreground")}
                           title={dates}
@@ -649,7 +645,7 @@ function HolidayPricingSection({ canEdit }: { canEdit: boolean }) {
                           <BreakAtCommas text={formatPercent(holiday.surcharge_percent, true)} />
                         </TabularValue>
                       </ListCell>
-                      <ListCell className="hidden md:table-cell">
+                      <ListCell>
                         <span className={cn(LIST_CLASSES.text, past && "text-muted-foreground")}>
                           {holiday.recurs_annually ? "Yearly" : "Once"}
                         </span>

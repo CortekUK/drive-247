@@ -1,6 +1,14 @@
 import { SupportError, UUID, type SupportContext, type SupportReads, type StaffRole } from './types.ts';
 import { getTabKeyForRoute, SETTINGS_VALUE_TO_KEY } from './portal-permissions.generated.js';
 import { isV2, isV2Experience } from './portal-v2.generated.js';
+import { fromV2Link } from '../../_shared/v2-link.ts';
+
+/** The address the browser was on: its Origin, or failing that its Referer. */
+export function requestSite(req: Request): string | null {
+  const origin = req.headers.get('origin');
+  if (origin && origin !== 'null') return origin;
+  return req.headers.get('referer');
+}
 
 export async function digest(value: string): Promise<string> {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -8,7 +16,7 @@ export async function digest(value: string): Promise<string> {
 }
 
 /** The selected tenant is a hint; ordinary staff always use their membership. */
-export async function authorize(reads: SupportReads, bearer: string, tenantHint: unknown): Promise<SupportContext> {
+export async function authorize(reads: SupportReads, bearer: string, tenantHint: unknown, site: string | null = null): Promise<SupportContext> {
   const user = await reads.authenticate(bearer);
   if (!user) throw new SupportError('unauthorized', 'Sign in again to use TRAX.', 401);
   const staff = await reads.staff(user.id);
@@ -22,9 +30,17 @@ export async function authorize(reads: SupportReads, bearer: string, tenantHint:
   }
   const tenantId = staff.is_super_admin ? (tenantHint || staff.tenant_id) : staff.tenant_id;
   if (!tenantId || (tenantHint && tenantHint !== tenantId)) throw new SupportError('forbidden', 'Account access could not be verified.', 403);
-  const tenant = await reads.tenant(String(tenantId));
+  let tenant = await reads.tenant(String(tenantId));
   if (!tenant || tenant.id !== tenantId || tenant.status !== 'active' || !tenant.slug) {
     throw new SupportError('forbidden', 'Account access could not be verified.', 403);
+  }
+  // A v1 company looking at v2 on its own v2 link (`v2-<slug>.portal…`, offered
+  // to every v1 company by the "Drive247 V2 is here" invite) sees the v2 portal,
+  // so its TRAX must answer too (Moore Luxe, 23 Dec 2026). Same rule as
+  // simple-booking and verification-v2: the browser's own address, which page
+  // script cannot change, and only for this company's own slug.
+  if (!isV2Experience(tenant.portal_experience) && fromV2Link(site, tenant.slug)) {
+    tenant = { ...tenant, portal_experience: 'v2' };
   }
   // Scope comes from the authenticated membership and server-loaded tenant.
   // A client slug, V2 flag or super-admin role cannot enroll a V1 tenant.

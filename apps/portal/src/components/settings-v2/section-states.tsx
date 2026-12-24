@@ -1067,23 +1067,6 @@ export function SettingsBlank() {
  * exactly). This only adds the edge cases: null/NaN/Infinity -> "—".
  * Render the result inside `<TabularValue>` so columns align.
  */
-/**
- * A phone list row's facts ("AED 12.50 · Active · 3 left"): the dot belongs to
- * the fact AFTER it and sits in the gap to its left, and the line clips its
- * left edge. When a fact wraps onto a new line its dot is cut off, instead of
- * dangling at the end of the line above.
- *
- *   <p className={SETTINGS_PHONE_FACTS.line}>
- *     <span>AED 12.50</span>
- *     <span className={SETTINGS_PHONE_FACTS.afterDot}>Active</span>
- *   </p>
- */
-export const SETTINGS_PHONE_FACTS = {
-  line: "flex flex-wrap items-baseline gap-x-3 gap-y-0.5 overflow-hidden",
-  afterDot:
-    "relative before:absolute before:right-full before:w-3 before:text-center before:text-muted-foreground before:content-['·']",
-} as const;
-
 export function formatSettingsMoney(amount: number | string | null | undefined, currencyCode = "USD"): string {
   const n = typeof amount === "string" ? Number(amount) : amount;
   if (n === null || n === undefined || !Number.isFinite(n)) return "—";

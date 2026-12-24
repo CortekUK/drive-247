@@ -119,11 +119,13 @@ export interface RentalsTableProps {
    * default: only the operator portal ships that CSS.
    */
   phoneCards?: boolean;
+  /** Below `md` the rows scroll with the page and the table sideways; see `ListTable`. */
+  phoneScroll?: boolean;
 }
 
-export function RentalsTable({ rows, partyLabel, showAmount = false, onOpen, scrollRootRef, sentinelRef, hasMore = false, maxHeight, phoneCards = false }: RentalsTableProps) {
+export function RentalsTable({ rows, partyLabel, showAmount = false, onOpen, scrollRootRef, sentinelRef, hasMore = false, maxHeight, phoneCards = false, phoneScroll = false }: RentalsTableProps) {
   return (
-    <RentalsTableFrame scrollRootRef={scrollRootRef} maxHeight={maxHeight} partyLabel={partyLabel} showAmount={showAmount} phoneCards={phoneCards} footer={
+    <RentalsTableFrame scrollRootRef={scrollRootRef} maxHeight={maxHeight} partyLabel={partyLabel} showAmount={showAmount} phoneCards={phoneCards} phoneScroll={phoneScroll} footer={
       // The sentinel, inside the scroll container after the last row. The bars
       // read as "more coming" on a slow frame; `aria-hidden` because the count
       // line under the card says the same thing in words.
@@ -172,6 +174,7 @@ function RentalsTableFrame({
   scrollRootRef,
   maxHeight,
   phoneCards = false,
+  phoneScroll = false,
   footer,
   children,
 }: {
@@ -180,6 +183,7 @@ function RentalsTableFrame({
   scrollRootRef?: RefObject<HTMLDivElement>;
   maxHeight?: number;
   phoneCards?: boolean;
+  phoneScroll?: boolean;
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -199,6 +203,7 @@ function RentalsTableFrame({
         className={cn(V2_LIST_CLASSES.scrollRoot, V2_LIST_CLASSES.fillViewport)}
         style={style}
         data-phone-cards={phoneCards ? "" : undefined}
+        data-phone-scroll={phoneScroll ? "" : undefined}
       >
         <Table className="min-w-[720px] table-fixed">
           {/* Sticky while the body scrolls inside the card, nearly opaque with a

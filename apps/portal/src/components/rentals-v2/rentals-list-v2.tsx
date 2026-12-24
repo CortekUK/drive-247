@@ -656,7 +656,7 @@ export function RentalsListV2() {
             sentinelRef={sentinelRef}
             hasMore={hasMore}
             maxHeight={tableFillCap}
-            phoneCards
+            phoneScroll
           />
 
           {/* No pager — just how much of the set is on screen.
