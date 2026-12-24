@@ -12,7 +12,9 @@ spec 04.
 
 - 03.1 The window shows only for a signed-in person whose `d247_signup_email_pending` or
   `d247_signup_password_pending` is true.
-- 03.2 It has two parts in order: the code, then the password. Someone whose email is confirmed
+- 03.2 It is one window, "Verify and secure your account", with two parts in order, both always in
+  view and numbered 1 and 2. A finished part shows a green tick, and only the part to do now is open
+  (Ghulam, 24 Dec 2026: two parts on one screen, not two screens): the code, then the password. Someone whose email is confirmed
   but who has no password yet starts at the password part.
 - 03.3 The code is 6 digits. The field opens the number keyboard, accepts a pasted code, and offers
   the phone's one-time-code autofill (`autocomplete="one-time-code"`).
@@ -49,6 +51,9 @@ spec 04.
 - 03.19 When the code part first opens, "Send a new code" counts down from 60 seconds before it can be
   pressed, as long as the code already sent is under 30 minutes old. With an expired code, or none
   sent, it can be pressed at once. (Ghulam, 23 Dec 2026; `codeWaitOnOpen`.)
+- 03.21 The window sends the code itself when it opens, if no code that still works has been sent. If
+  one has, it asks for that one and sends nothing. If a code was sent less than 60 seconds ago from
+  another tab, it counts down instead of showing an error.
 - 03.20 "Send a new code" sits under the left end of the Verify button and "Wrong email?" under the
   right end.
 
@@ -96,7 +101,7 @@ so it cannot be used to take over a confirmed account.
 | 03.1, 03.2, 03.4 – 03.11 | `evals/03-verify-and-password-window.mjs` (staging, once deployed) and, before that, `supabase/functions/_tests/signup-verify-window_test.ts` (the real functions in Deno, no network) |
 | 03.13 | `evals/03-verify-and-password-window.mjs` (reads the source) |
 | 03.19 | `evals/03-verify-and-password-window.test.ts` |
-| 03.20 | QA report (how it looks) |
+| 03.20, 03.21 | QA report (how it looks, and an email as received); 03.21's age rule in `evals/03-verify-and-password-window.test.ts` |
 | 03.3, 03.12, 03.14 | QA report (keyboard, autofill and password managers are on the phone) |
 
 ## Not in this spec

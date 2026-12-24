@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useCustomerImport, type ImportFailure } from "@/hooks/use-customer-import";
 import { supabase } from "@/integrations/supabase/client";
+import { confirmAccountFirst } from "@/lib/verify-account-gate";
+import { useAuthStore } from "@/stores/auth-store";
 import { useTenant } from "@/contexts/TenantContext";
 import {
   MAX_BYTES,
@@ -152,6 +154,8 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
 
   const runImport = async () => {
     if (!result) return;
+    // A new owner confirms their email and picks a password before the first save.
+    if (!(await confirmAccountFirst(useAuthStore.getState().user, "customers"))) return;
     try {
       const res = await importer.mutateAsync(result.rows);
       setOutcome(res);

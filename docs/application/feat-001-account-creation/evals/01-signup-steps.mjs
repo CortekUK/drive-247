@@ -41,10 +41,9 @@ statement("01.4", "The new user is marked email-pending and password-pending in 
   equal(user?.app_meta?.[PENDING_PASSWORD], true, PENDING_PASSWORD);
 });
 
-statement("01.5", "signup-begin sends the email code when the account is made", async () => {
+statement("01.5", "No email code is made at signup; the portal's window asks for one", async () => {
   const { user } = await begin();
-  const otp = user?.app_meta?.d247_signup?.otp;
-  ok(otp?.hash && otp?.sentAt, "no code was stored for the new user");
+  equal(user?.app_meta?.d247_signup?.otp ?? null, null, "a code stored at signup");
 });
 
 statement("01.6", "A Google signup sets neither pending flag", async () => {

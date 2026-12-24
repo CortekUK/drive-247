@@ -1,12 +1,12 @@
 # QA report · feat-001 · Account creation and the account
 
-**Checked by:** Hamza · **Status:** 13 of 97 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
+**Checked by:** Hamza · **Status:** 13 of 99 checked · **Evals:** 62/62 statements proved, PASS (`evals/RESULTS.md`, 29 Nov). Trials capped at 27 days after Ghulam's answer (spec 08.17).
 
 🎥 **Walkthrough video (Hamza):** https://supercut.ai/share/hamza-8/cGdEjz2zn1Opgp6aLdzl0P
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | `ray2` only, never localhost | 13 of 97 |
+| 1. Full check | `ray2` only, never localhost | 13 of 99 |
 | 2. Staging look | https://staging.drive-247.com, https://northwind.portal.staging.drive-247.com | 0 of 2 |
 | 3. Production check | northwind, live, no new company | 0 of 2 |
 
@@ -132,13 +132,13 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **How to be sure:** `node scripts/dev-account-tools.mjs status <email>` shows `email_owed: 'true'` and `password_owed: 'true'`.
 - [ ] Checked
 
-#### 11. The code email is sent at signup
+#### 11. No code email at signup (changed 24 Dec)
 
 - **Where:** ray2
-- **Why by hand:** not covered by an eval: the email is built but never received in an eval
+- **Why by hand:** spec 01.5, an email as received
 - **Do:** After item 10, look at your Gmail.
-- **You should see:** "<6 digits> is your Drive247 verification code", to the address you typed.
-- **How to be sure:** The portal's verify window later accepts this exact code (item 24).
+- **You should see:** The welcome email only. No "is your Drive247 verification code" email yet.
+- **How to be sure:** The code arrives when you do item 104.
 - [ ] Checked
 
 #### 12. The leave offer shows once
@@ -289,13 +289,13 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 ### D. The portal: verify window
 
-#### 28. The verify window after the tour
+#### 28. Nothing asks for a code before the first save (changed 24 Dec)
 
 - **Where:** ray2
-- **Why by hand:** PRD story 7, spec 03 (keyboard, autofill)
-- **Do:** Sign in to the portal as a 3-step signup that still owes the code (item 10's account, or `owe <email>`). Close the quick tour.
-- **You should see:** "Check your email. We sent a 6-digit code to <email>. Enter it to keep using your portal." Six boxes, "Verify", "Send a new code", "Wrong email?". No "Not now" and no ✕: the email code can't be skipped (spec 04.2).
-- **How to be sure:** The window waits until the tour is closed; it never covers it.
+- **Why by hand:** PRD story 7, spec 04.1
+- **Do:** In a new company's portal, finish the tour, open a few pages, then reload.
+- **You should see:** No code or password window at any point.
+- **How to be sure:** Wait 10 seconds on the dashboard after the tour ends.
 - [ ] Checked
 
 #### 29. Right code, then choose a password
@@ -334,13 +334,13 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **How to be sure:** After finishing, you sign in with the corrected email; the old one no longer works.
 - [ ] Checked
 
-#### 33. The code can't be skipped, "Not now" on the password, and the 3-day block
+#### 33. The 3-day block (changed 24 Dec)
 
 - **Where:** ray2
 - **Why by hand:** PRD story 11, spec 04 (the clock is moved on a test account)
-- **Do:** 0. While the code is still owed, press Escape and click outside the window. 1. Enter the code, then on the password part tap "Not now", reload: it comes back. 2. `age <email> 49` → reload. 3. `age <email> 70` → reload. 4. `age <email> 72` → reload.
-- **You should see:** 0: nothing happens; there is no "Not now" and no ✕ until the code is entered. 1: the window again. 2: "2 days left". 3: "2 hours left" and "Not now" still there. 4: no "Not now", no ✕, Escape does nothing.
-- **How to be sure:** In 4, Subscription and Settings pages still open, so a payment link is never blocked.
+- **Do:** On an account that still owes the code: 1. `age <email> 70` → reload. 2. `age <email> 72` → reload.
+- **You should see:** 1: no window. 2: "Verify and secure your account" opens by itself, with no ✕, and Escape does nothing.
+- **How to be sure:** In 2, finishing both parts closes it and the portal works.
 - [ ] Checked
 
 #### 34. Locked out: "Email me a sign-in code"
@@ -348,7 +348,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **Where:** ray2
 - **Why by hand:** PRD story 12, Ghulam's other "must solve" case; spec 05.1
 - **Do:** On https://northwind.portal.ray2.drive-247.com/login tap "Email me a sign-in code", enter your email, type the code from Gmail.
-- **You should see:** Signed in to the portal. For an account that still owes a password, the window from item 28 follows.
+- **You should see:** Signed in to the portal.
 - **How to be sure:** Ask for a second code at once: the button counts down ("Wait 58s").
 - [ ] Checked
 
@@ -586,8 +586,8 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 - **Where:** ray2 (a new account's portal)
 - **Why by hand:** a screen; spec 03
-- **Do:** After the setup questions and the Trax intro, the "Check your email" window opens.
-- **You should see:** "We sent a 6-digit code to **your +N address**. 3 days left to finish this." The address is never missing.
+- **Do:** Open the window as in item 104.
+- **You should see:** "Enter the 6-digit code we sent to **your +N address**". The address is never missing.
 - **Claude ran it (not a tick):** 28 Nov on `hamza-final-check.portal.ray2`: the address shown in full.
 - [ ] Checked
 
@@ -638,7 +638,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 - **Where:** ray2
 - **Why by hand:** Ghulam's video, 21 Dec (5:33), a screen
-- **Do:** In the new portal, open "Check your email".
+- **Do:** Open the window as in item 104.
 - **You should see:** A centred window with six white boxes that have a clear outline, the active one purple. No grey boxes.
 - **How to be sure:** A wrong code is refused with a message.
 - [ ] Checked
@@ -802,7 +802,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 
 - **Where:** ray2, on a phone
 - **Why by hand:** spec 03.20, a screen
-- **Do:** Sign up, finish the tour and look at "Check your email".
+- **Do:** Open the window as in item 104.
 - **You should see:** "Resend in 60s" counting down on the left and "Wrong email?" on the right.
 - **How to be sure:** At 0 it changes to "Send a new code" and can be pressed.
 - [ ] Checked
@@ -956,6 +956,24 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 - **How to be sure:** The tour never ends or starts again because of the calendar, and you can finish it without booking.
 - [ ] Checked
 
+#### 104. The code and password window on the first vehicle (Neema's and Ghulam's video, 24 Dec)
+
+- **Where:** ray2, on a computer and on a phone
+- **Why by hand:** spec 03.2, 03.21, 04.1, 04.2, a screen and an email as received
+- **Do:** In a new company, open Vehicles → Add Vehicle, fill everything in and press the last button, "Add vehicle". Enter the code from your email, then choose a password (12+ characters, an uppercase letter, a lowercase letter and a number) and press "Save and add vehicle".
+- **You should see:** One window, "Verify and secure your account", with two parts: 1 "Confirm your email" and 2 "Choose a password". After the right code, part 1 gets a green tick and part 2 opens in the same window. After the password, the window closes and the vehicle is saved by itself.
+- **How to be sure:** The vehicle is in your list with its photo. Add a second vehicle: no window. Sign out and sign in with the new password.
+- [ ] Checked
+
+#### 105. The same window on the first customer, and closing it (24 Dec)
+
+- **Where:** ray2, on a computer and on a phone
+- **Why by hand:** spec 04.2, a screen
+- **Do:** In another new company, open Customers → Add Customer, fill it in and press "Add customer". Close the window with its cross. Press "Add customer" again and finish both parts.
+- **You should see:** After the cross: no customer is added and everything you typed is still there. After finishing: the customer is saved by itself.
+- **How to be sure:** The customer is in the list once, not twice.
+- [ ] Checked
+
 #### 50. Every screen on a real iPhone and Android phone
 
 - **Where:** phone (ray2): iPhone Safari and Chrome, Android Chrome
@@ -996,7 +1014,7 @@ Each tick says what you saw, in your own words. A money item has three numbers w
 #### S2. The verify window on the staging portal
 
 - **Do:** Sign in to the staging portal as that account (item 34's sign-in code).
-- **You should see:** "Check your email" after the tour.
+- **You should see:** "Verify and secure your account" when you save a first vehicle or customer.
 - [ ] Checked
 
 ## Part 3 · Production check (straight after the relay)

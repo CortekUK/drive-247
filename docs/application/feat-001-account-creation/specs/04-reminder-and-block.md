@@ -4,36 +4,33 @@
 
 ## What this covers
 
-When the window from spec 03 appears, what happens when it is closed, and the point after which
-the portal waits for it.
+When the window from spec 03 appears, what happens to the save that opened it, and the point after
+which the portal waits for it.
 
 ## Behaviour
 
-- 04.1 On the first visit the window opens straight after the quick tour ends or is skipped. If
-  the tour is not shown, it opens on load. It waits for the first-run questions and for any tour
-  card, prompt or transit on screen (`data-first-rental-tour`, `data-tour-prompt`,
-  `data-tour-transit`), read from the page so the tours themselves are not changed. *(Found testing
-  step 5: without this, the verify window opened underneath the Trax tour card.)*
-  It also waits for a tour that has not started yet or is part way through: until the tour's saved
-  state has been read, the tour has started once, and that run is finished or closed. After the
-  deadline (04.4) this wait applies on the dashboard only, where the tour starts. *(Hamza, 22 Dec
-  2026: the window opened, the tour started over it, and the window came back after the tour.)*
-- 04.2 The email code can't be skipped: while the email is not proved the window has no "Not now",
-  no close button, and Esc or a click outside does nothing *(Haris, 2 Dec 2026: "it must have to
-  verify its email")*. Once the email is proved, closing the password part lets the person use the
-  portal until the deadline.
-- 04.3 On every later visit (each new page load or sign-in) the window opens again while a pending
-  flag is set.
+- 04.1 The window opens when the person saves a vehicle or a customer, or imports customers, while a
+  pending flag is set. It is not shown at signup, after the tour, or on a later visit before the
+  deadline. *(Ghulam and Neema, 24 Dec 2026. Before that it opened straight after the tour.)*
+- 04.2 Nothing is saved until both parts are done. Then the save goes ahead by itself, with no second
+  press. Closing the window with the cross or Esc saves nothing and leaves the form as it was
+  typed; saving again opens the window again. A click outside does not close it.
+- 04.3 A person who proved the email and closed the window before choosing a password starts at the
+  password next time.
 - 04.4 The deadline is 72 hours after the account was created (`auth.users.created_at`), in UTC.
-- 04.5 After the deadline the window cannot be closed, and the rest of the portal is not usable
+- 04.5 After the deadline the window opens by itself, cannot be closed, and the rest of the portal is not usable
   until both parts are done. `/settings` and `/subscription` are not exempt; only signing out is.
-- 04.6 Before the deadline the password part says how long is left (the email part says "Enter it to keep using your portal."). Over a day left, whole days are
-  counted up ("3 days left" straight after signup); under a day, whole hours ("23 hours left"),
-  then "Less than an hour left".
+- 04.6 ~~Before the deadline the password part says how long is left.~~ Removed on 24 Dec 2026: before
+  the deadline the window only shows while something is being saved.
 - 04.7 A person with no pending flag (Google signups, people who finished) never sees the window.
 - 04.8 The deadline is checked on the server too: after it, `signup-verify-otp` and
   `signup-set-password` are the only signup-flag functions a pending account may call, and the
   dashboard data still loads behind the window (nothing is deleted).
+- 04.10 Opening by itself (04.5), it waits for the first-run questions, a system notice, and any tour on
+  screen or still to come. On pages other than the dashboard it does not wait for a tour that has not
+  started.
+- 04.11 If the email and password were finished somewhere else in the meantime (a password reset,
+  another tab), the save goes ahead with no window.
 - 04.9 While the "Add a card" window is open the window waits, and opens about 4 seconds after the
   card window closes. Together, the code window sat behind the card window and the card could not be
   typed in (22 Dec 2026).
@@ -58,7 +55,9 @@ None beyond spec 03.
 
 Portal `app/(dashboard)/layout.tsx` and `verify-account-dialog-v2.tsx`. The dialog takes
 `blocking: boolean` from a shared `isSignupVerifyOverdue(createdAt, now)` in
-`apps/portal/src/lib/signup-verify.ts`, the one place the 72-hour rule lives.
+`apps/portal/src/lib/signup-verify.ts`, the one place the 72-hour rule lives. The saves that open it
+(`add-vehicle-dialog-v2.tsx`, `customer-form-dialog-v2.tsx`, `customer-csv-import-dialog.tsx`) call
+`confirmAccountFirst` in `apps/portal/src/lib/verify-account-gate.ts` right before they write.
 
 ## Money and safety
 
@@ -70,8 +69,8 @@ The trial keeps running whether or not the window is done; nothing is charged or
 |---|---|
 | 04.4 (worked examples) | `evals/04-reminder-and-block.test.ts` (Vitest) |
 | 04.7 | `evals/04-reminder-and-block.test.ts` |
-| 04.2 | `evals/04-reminder-and-block.test.ts` (the dialog's source), QA report item 33 |
-| 04.1, 04.3, 04.5, 04.6, 04.8, 04.9 | QA report (a flow across visits; the clock is moved on a test account) |
+| 04.1, 04.2, 04.5 | `evals/04-reminder-and-block.test.ts` (the real gate, and the source of the window and the three saves), QA report items 104 and 105 |
+| 04.3, 04.8, 04.9, 04.10, 04.11 | QA report (a flow across visits; the clock is moved on a test account) |
 
 ## Not in this spec
 
