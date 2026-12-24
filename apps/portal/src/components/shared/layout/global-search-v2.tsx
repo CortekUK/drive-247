@@ -317,7 +317,7 @@ const CAPABILITIES = [
   "a payment by its amount",
   "an invoice, a fine or a promo code",
   "a page or a setting, like weekend pricing",
-  "a team member, a lead or an enquiry",
+  "a team member, a lead or an inquiry",
 ];
 
 function useTypedPlaceholder(active: boolean, tenantName: string | null): string {

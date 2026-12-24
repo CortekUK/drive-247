@@ -151,7 +151,7 @@ export function BookingForm({
         label="Delivery address"
         value={form.pickupAddress}
         onChange={(value) => form.set("pickupAddress", value)}
-        placeholder="Street, city, postcode"
+        placeholder="Street, city, ZIP code"
         autoComplete="street-address"
         required={required.pickup}
         error={errorFor("pickupLocation")}
@@ -197,7 +197,7 @@ export function BookingForm({
           label={mode === "area" ? "Collection address" : "Return address"}
           value={form.returnAddress}
           onChange={(value) => form.set("returnAddress", value)}
-          placeholder={returnAddressFallback ?? "Street, city, postcode"}
+          placeholder={returnAddressFallback ?? "Street, city, ZIP code"}
           autoComplete="street-address"
           required={required.return}
           optional={!required.return}
@@ -357,7 +357,7 @@ export function BookingForm({
             label="Full name"
             value={form.customerName}
             onChange={(value) => form.set("customerName", value)}
-            placeholder="As it appears on your licence"
+            placeholder="As it appears on your license"
             autoComplete="name"
             required
             error={errorFor("customerName")}
@@ -532,7 +532,7 @@ export function BookingForm({
           required
           error={errorFor("agreeCharges")}
         >
-          I authorise charges after the rental for fuel, excess mileage, tolls,
+          I authorize charges after the rental for fuel, excess mileage, tolls,
           fines or damage, in line with the rental agreement.
         </CheckboxRow>
 

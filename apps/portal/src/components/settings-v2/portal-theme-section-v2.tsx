@@ -30,8 +30,8 @@ import { cn } from '@/lib/utils';
 export type PortalMode = 'light' | 'dark' | 'system';
 
 const LOOKS: { id: PortalLook; name: string; blurb: string }[] = [
-  { id: 'standard', name: 'Standard', blurb: 'Clean cards on a soft wash of your brand colour.' },
-  { id: 'glass', name: 'Glass', blurb: 'Frosted glass cards over a photo tinted with your brand colour.' },
+  { id: 'standard', name: 'Standard', blurb: 'Clean cards on a soft wash of your brand color.' },
+  { id: 'glass', name: 'Glass', blurb: 'Frosted glass cards over a photo tinted with your brand color.' },
 ];
 
 const MODES: { id: PortalMode; name: string; icon: typeof Sun }[] = [

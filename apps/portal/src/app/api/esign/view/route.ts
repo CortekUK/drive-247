@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { isLeanTenant } from '@/lib/lean-areas';
 import { readTenantOnV2ById } from '@/lib/portal-tenant';
+import { requireAgreementStaff } from '@/lib/esign-staff';
 
 // BoldSign configuration — resolved per-request based on tenant mode
 const BOLDSIGN_BASE_URL = process.env.BOLDSIGN_BASE_URL || 'https://api.boldsign.com';
@@ -111,6 +112,9 @@ export async function POST(request: NextRequest) {
         }
 
         const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+        const staff = await requireAgreementStaff(request, supabase, { rentalId, agreementId, envelopeId: providedEnvelopeId });
+        if (!staff.ok) return staff.response;
 
         let documentId = providedEnvelopeId;
         let boldsignMode: 'test' | 'live' = 'test';

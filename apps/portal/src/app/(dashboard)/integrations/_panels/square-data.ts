@@ -146,7 +146,7 @@ export const SQUARE_COUNTRIES: ReadonlyArray<{ code: string; name: string }> = [
 export const SQUARE_LIMITS: ReadonlyArray<string> = [
   "Auto-extend auto-charge — renters open a payment link each time instead",
   "Charging a saved card from the portal",
-  "Deposit authorisation holds — deposits are taken as a real charge and refunded",
+  "Deposit authorization holds — deposits are taken as a real charge and refunded",
 ];
 
 /** Square OAuth access tokens live 30 days. Nothing we control changes this. */
@@ -745,7 +745,7 @@ export function useConnectSquare(tenant: PanelTenant, mode: SquareMode) {
       // rename in a function this file does not own.
       const payload = (data ?? {}) as { url?: string; authorizeUrl?: string };
       const url = payload.url ?? payload.authorizeUrl;
-      if (!url) throw new Error("Square did not return an authorisation link.");
+      if (!url) throw new Error("Square did not return an authorization link.");
       // Same tab: a popup is blocked by default and the callback needs to land
       // the operator back in this portal.
       window.location.href = url;
@@ -821,10 +821,10 @@ export function useDisconnectSquare(tenant: PanelTenant, mode: SquareMode) {
  */
 const OAUTH_REASONS: Record<string, string> = {
   state_expired:
-    "The connection request timed out before you finished authorising. Click Connect again and complete Square's screens without pausing.",
-  missing_code: "Square redirected back without an authorisation code.",
+    "The connection request timed out before you finished authorizing. Click Connect again and complete Square's screens without pausing.",
+  missing_code: "Square redirected back without an authorization code.",
   connection_failed:
-    "Square authorised the connection, but we could not finish saving it. Please try again.",
+    "Square authorized the connection, but we could not finish saving it. Please try again.",
   no_card_capable_location:
     "That Square account has no location that can take card payments yet. Create or activate a location in your Square dashboard, then reconnect.",
   currency_mismatch:
@@ -833,8 +833,8 @@ const OAUTH_REASONS: Record<string, string> = {
   invalid_request: "Square rejected the connection request.",
   invalid_client: "Square rejected our application credentials for this environment.",
   invalid_grant:
-    "Square rejected the authorisation code — it is only valid for five minutes and only once.",
-  unauthorized_client: "This portal is not authorised to connect that Square account.",
+    "Square rejected the authorization code — it is only valid for five minutes and only once.",
+  unauthorized_client: "This portal is not authorized to connect that Square account.",
 };
 
 /**

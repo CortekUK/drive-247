@@ -41,6 +41,7 @@ import { Loader2, AlertCircle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useRateLimiting } from "@/hooks/use-rate-limiting";
 import { supabase } from "@/integrations/supabase/client";
+import { CompanyMark } from "./company-mark";
 import { ForgotPasswordDialogV2 } from "./forgot-password-dialog-v2";
 import { SignInCodeDialog } from "./sign-in-code-dialog";
 import { HeroTypedHeadline } from "@/components/shared/layout/hero-typed-headline";
@@ -55,6 +56,7 @@ import { useTenantBranding } from "@/hooks/use-tenant-branding";
 import { useTenant } from "@/contexts/TenantContext";
 import { WRONG_PORTAL_MESSAGE, flagWrongPortal, isWrongPortal, takeWrongPortal } from "@/lib/wrong-portal";
 import { useIsAreaHidden } from "@/lib/lean-context";
+import { usePortalExperience } from "@/lib/v2-context";
 import { usePinnedLightTheme } from "@/hooks/use-pinned-light-theme";
 
 import { PLATFORM_PRIVACY_URL, PLATFORM_TERMS_URL } from "@/lib/legal/urls";
@@ -142,6 +144,8 @@ function LoginV2Content() {
   const brandReady = hasBrandingData || !!brandingError;
   const brandFade = `${FADE_CLASSES} ${brandReady ? "opacity-100" : "opacity-0"}`;
   const { tenant, tenantSlug } = useTenant();
+  // A company still on v1, on its v2 link: its own logo, not ours (company-mark.tsx).
+  const { v2Link } = usePortalExperience();
   // Read here and CLOSED OVER by getRedirectPath() below, which is a plain
   // function and not a position a hook can be called from.
   const reportsHidden = useIsAreaHidden("reports");
@@ -299,8 +303,19 @@ function LoginV2Content() {
     }
   }, [user, wrongPortal, loading, router]);
 
+  // Signed in and on the way to the dashboard.
+  const goingIn = !!user && !!appUser?.is_active && !wrongPortal;
+
+  // Once the form has been on screen it stays there until the dashboard replaces
+  // it. Signing in sets `loading`, which used to swap the form for the blank
+  // loading screen and back again: the flashing screens reported on iPhone.
+  const [formShown, setFormShown] = useState(false);
+  useEffect(() => {
+    if (!loading && !goingIn) setFormShown(true);
+  }, [loading, goingIn]);
+
   // Show loading screen while checking auth
-  if (loading) {
+  if (!formShown && (loading || goingIn)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="flex items-center gap-2">
@@ -557,11 +572,15 @@ function LoginV2Content() {
             app rather than a URL out of their row, so there is no missing case
             left to catch. */}
         <div className="relative z-10">
-          <img
-            src={heroLogo}
-            alt="Drive247"
-            className="h-14 w-auto max-w-[220px] object-contain"
-          />
+          {v2Link ? (
+            <CompanyMark />
+          ) : (
+            <img
+              src={heroLogo}
+              alt="Drive247"
+              className="h-14 w-auto max-w-[220px] object-contain"
+            />
+          )}
         </div>
 
         {/* The whole middle band is one line of copy. The Trax chip and the
@@ -604,11 +623,15 @@ function LoginV2Content() {
           390px screen. `w-auto` keeps the ratio and `max-w` catches the
           narrowest phones. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center pt-8 lg:hidden">
-        <img
-          src={mobileOnDark ? PLATFORM_LOGO_DARK_GROUND : PLATFORM_LOGO_LIGHT_GROUND}
-          alt="Drive247"
-          className="h-8 w-auto max-w-[180px] object-contain"
-        />
+        {v2Link ? (
+          <CompanyMark small />
+        ) : (
+          <img
+            src={mobileOnDark ? PLATFORM_LOGO_DARK_GROUND : PLATFORM_LOGO_LIGHT_GROUND}
+            alt="Drive247"
+            className="h-8 w-auto max-w-[180px] object-contain"
+          />
+        )}
       </div>
 
       {/* `min-h-screen` so the form centres on a phone too. Below `lg` the
@@ -685,7 +708,7 @@ function LoginV2Content() {
                           type="email"
                           className={FIELD_CLASS}
                           placeholder="Enter your email"
-                          disabled={isSubmitting || isLocked}
+                          disabled={isSubmitting || goingIn || isLocked}
                           autoComplete="email"
                           autoFocus
                           {...field}
@@ -706,7 +729,7 @@ function LoginV2Content() {
                         <PasswordInput
                           className={FIELD_CLASS}
                           placeholder="Enter your password"
-                          disabled={isSubmitting || isLocked}
+                          disabled={isSubmitting || goingIn || isLocked}
                           autoComplete="current-password"
                           {...field}
                         />
@@ -723,7 +746,7 @@ function LoginV2Content() {
                   className="-mt-2 h-auto px-0 py-1 text-sm max-sm:min-h-11"
                   style={{ color: ink }}
                   onClick={() => { setError(""); setCodeOpen(true); }}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || goingIn}
                 >
                   Email me a sign-in code
                 </Button>
@@ -744,7 +767,7 @@ function LoginV2Content() {
                             className={CHECKBOX_CLASS}
                             checked={field.value}
                             onCheckedChange={field.onChange}
-                            disabled={isSubmitting || isLocked}
+                            disabled={isSubmitting || goingIn || isLocked}
                           />
                         </FormControl>
                         <FormLabel className="text-sm font-normal cursor-pointer">
@@ -759,7 +782,7 @@ function LoginV2Content() {
                     className="px-0 text-sm"
                     style={{ color: ink }}
                     onClick={handleForgotPassword}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || goingIn}
                   >
                     Forgot password?
                   </Button>
@@ -781,7 +804,7 @@ function LoginV2Content() {
                             className={CHECKBOX_CLASS}
                             checked={field.value}
                             onCheckedChange={field.onChange}
-                            disabled={isSubmitting || isLocked}
+                            disabled={isSubmitting || goingIn || isLocked}
                           />
                         </FormControl>
                         <div className="space-y-1 leading-none">
@@ -804,9 +827,9 @@ function LoginV2Content() {
                 <Button
                   type="submit"
                   className="h-12 w-full rounded-2xl text-base"
-                  disabled={isSubmitting || !form.formState.isValid || (requiresPolicyAcceptance && !form.watch("acceptPolicies"))}
+                  disabled={isSubmitting || goingIn || !form.formState.isValid || (requiresPolicyAcceptance && !form.watch("acceptPolicies"))}
                 >
-                  {isSubmitting ? (
+                  {isSubmitting || goingIn ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       Signing in...
@@ -845,7 +868,7 @@ function LoginV2Content() {
                          tint and not a fill: password is the primary action on
                          this screen and the hierarchy should still say so. */
                       className="h-12 w-full gap-3 rounded-2xl border-primary/20 bg-primary/[0.06] text-base shadow-sm hover:border-primary/30 hover:bg-primary/[0.12] dark:bg-primary/10 dark:hover:bg-primary/20"
-                      disabled={google.busy || isSubmitting}
+                      disabled={google.busy || isSubmitting || goingIn}
                       onClick={() => void google.start("google")}
                     >
                       {google.busy && google.via === "google" ? (
@@ -872,7 +895,7 @@ function LoginV2Content() {
                         type="button"
                         data-testid="portal-apple-sign-in"
                         className="h-12 w-full gap-3 rounded-2xl bg-black text-base text-white shadow-sm hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
-                        disabled={google.busy || isSubmitting}
+                        disabled={google.busy || isSubmitting || goingIn}
                         onClick={() => void google.start("apple")}
                       >
                         {google.busy && google.via === "apple" ? (

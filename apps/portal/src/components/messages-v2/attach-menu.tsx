@@ -249,7 +249,7 @@ export function AttachMenu({
                             {rentalNumber(r.id)} · {r.vehicle?.reg}
                           </span>
                           <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                            {format(new Date(r.start_date), "d MMM yyyy")}
+                            {format(new Date(r.start_date), "MMM d, yyyy")}
                             {r.end_date ? ` – ${format(new Date(r.end_date), "d MMM yyyy")}` : ""}
                           </span>
                         </span>

@@ -1,6 +1,6 @@
 import { loadFleetSeed } from "@nw/components/fleet/fleet-seed";
 import { formatMoney } from "@nw/components/fleet/format";
-import { DEFAULT_STATS } from "@nw/lib/cms/defaults";
+import type { StatsContent } from "@nw/lib/cms/types";
 import { getTenantSlug, loadSection } from "@nw/lib/cms/server";
 import { ABOUT_TODAY } from "@nw/site-v2/sections/about-today";
 
@@ -49,12 +49,18 @@ function fromMoney(amount: number, currencyCode: string | null): Pick<SiteNumber
   return { to: amount, prefix: text.slice(0, first), suffix: text.slice(last) };
 }
 
+/**
+ * No defaults for these: "15+ years" and "4.9/5" were shown as facts about every
+ * company that had not typed its own (19 Dec 2026). Nothing typed, nothing shown.
+ */
+const NO_STATS: StatsContent = { items: [] };
+
 /** The numbers, in the order cars → lowest price → rating → years; any without data are left out. */
 export async function loadSiteNumbers(): Promise<SiteNumber[]> {
   const slug = await getTenantSlug();
   const [seed, stats, today] = await Promise.all([
     loadFleetSeed(slug),
-    loadSection("about", "stats", DEFAULT_STATS),
+    loadSection("about", "stats", NO_STATS),
     loadSection("about", "about_today", ABOUT_TODAY),
   ]);
 

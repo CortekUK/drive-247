@@ -46,6 +46,7 @@ import { RentalsOverviewFlip } from "@/components/rentals-v2/rentals-overview-fl
 import { ConnectedTimeline } from "@/components/timeline-v2/connected-timeline";
 import { useTenant } from "@/contexts/TenantContext";
 import { RentalDrafts, useCreateDraftRental } from "./rental-drafts";
+import { CloseFinishedRentals } from "./close-finished-rentals";
 import { useRentalCreationGate } from "@/hooks/use-rental-creation-gate";
 import { ConnectStripeRequiredDialog } from "@/components/rentals/connect-stripe-required-dialog";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
@@ -634,6 +635,7 @@ export function RentalsListV2() {
           open or discard one. A viewer, or a manager given Rentals as view
           only, had Discard buttons here (QA B8.6, 2026-11-10). */}
       {currentView !== "calendar" && canEdit('rentals') && <RentalDrafts />}
+      {currentView !== "calendar" && canEdit('rentals') && <CloseFinishedRentals />}
 
       {/* Calendar View */}
       {currentView === "calendar" ? (

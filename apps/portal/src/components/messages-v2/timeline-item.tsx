@@ -144,7 +144,7 @@ function EmailItem({
             <AttachmentList attachments={attachments} isOwnMessage={false} />
           )}
           <p className="mt-2.5 text-[11px] text-muted-foreground">
-            {format(new Date(message.created_at), "d MMM, h:mm a")}
+            {format(new Date(message.created_at), "MMM d, h:mm a")}
             {own && message.external_status === "sent" && " · Sent"}
           </p>
         </div>

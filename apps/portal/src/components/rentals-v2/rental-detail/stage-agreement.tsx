@@ -58,7 +58,8 @@
  * a quiet muted line instead, which is all the evidence actually supports.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { esignHeaders } from '@/lib/esign-headers';
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -338,6 +339,9 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
   const { canEditSettings } = useManagerPermissions();
 
   const [sending, setSending] = useState(false);
+  // One click used to void the renter's copy, even a signed one, and email a
+  // new one with no second look (feat-031 issue 12, B7).
+  const [confirmResend, setConfirmResend] = useState(false);
   const [checking, setChecking] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
   const [versionsOpen, setVersionsOpen] = useState(false);
@@ -585,7 +589,7 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
 
         const response = await fetch("/api/esign/view", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: await esignHeaders(),
           body: JSON.stringify({ rentalId: rental.id, agreementId: agreement.id }),
         });
         const data = await response.json();
@@ -630,7 +634,7 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
     try {
       const response = await fetch("/api/esign/status", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await esignHeaders(),
         body: JSON.stringify({
           rentalId: rental.id,
           envelopeId: current.document_id,
@@ -654,6 +658,38 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
       setChecking(false);
     }
   }, [current, rental.id, toast, invalidate]);
+
+  // BoldSign's own message about a signature, a decline or an opening does not
+  // always arrive (on staging it never does: the account's webhook points at
+  // production). So while the agreement waits on the renter, ask BoldSign
+  // quietly every 30 seconds, the same question the Check button asks
+  // (feat-031 issue 9, B3, B6, R3). Only while this page is open and visible.
+  const waitingOnRenter = !!current?.document_id && (state === "sent" || state === "opened");
+  useEffect(() => {
+    if (!waitingOnRenter || !current?.document_id) return;
+    let stopped = false;
+    const ask = async () => {
+      if (stopped || document.visibilityState !== "visible") return;
+      try {
+        const response = await fetch("/api/esign/status", {
+          method: "POST",
+          headers: await esignHeaders(),
+          body: JSON.stringify({ rentalId: rental.id, envelopeId: current.document_id, agreementId: current.id }),
+        });
+        const data = await response.json().catch(() => null);
+        if (!stopped && data?.ok) await invalidate();
+      } catch {
+        /* the next round tries again */
+      }
+    };
+    const first = window.setTimeout(ask, 5_000);
+    const every = window.setInterval(ask, 30_000);
+    return () => {
+      stopped = true;
+      window.clearTimeout(first);
+      window.clearInterval(every);
+    };
+  }, [waitingOnRenter, current?.document_id, current?.id, rental.id, invalidate]);
 
   /* ── the states before the body ─────────────────────────────────────── */
 
@@ -688,7 +724,7 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
         <StageAction
           icon={sending ? Loader2 : Send}
           label={rank === 0 ? "Send the agreement" : "Send an updated agreement"}
-          onClick={send}
+          onClick={rank === 0 ? send : () => setConfirmResend(true)}
           disabledReason={
             sending
               ? "Sending…"
@@ -815,6 +851,33 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
         )}
 
       </div>
+
+      <Dialog open={confirmResend} onOpenChange={setConfirmResend}>
+        <DialogContent className={cn("sm:max-w-md", PHONE_FORM_DIALOG)} aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{state === "signed" ? "Replace the signed agreement?" : "Send an updated agreement?"}</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            {state === "signed"
+              ? `${detail.customerName ?? "The customer"} has already signed. A new copy goes to ${customer?.email ?? "them"}, and they will need to sign again.`
+              : `A new copy goes to ${customer?.email ?? "the customer"}. The copy they have now is cancelled and can no longer be signed.`}
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" size="sm" onClick={() => setConfirmResend(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setConfirmResend(false);
+                void send();
+              }}
+            >
+              Send
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* ── earlier versions — a dialog, not a growing list ──────────────── */}
       <Dialog open={versionsOpen} onOpenChange={setVersionsOpen}>

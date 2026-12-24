@@ -32,6 +32,10 @@ import { authenticateAgreementsV2, type DbClient } from '../agreements-v2/auth.t
 import { withPhoenix } from '../_shared/phoenix.ts';
 
 const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY');
+// Tried when the main key is refused (wrong, expired, out of credit), as
+// scan-insurance-document does. feat-031: Trax was dead on staging while this
+// key sat unused.
+const OPENAI_API_KEY_FALLBACK = Deno.env.get('OPENAI_API_KEY_FALLBACK');
 const MODEL = Deno.env.get('TRAX_AGREEMENT_MODEL') || 'gpt-4o';
 
 /** Ceilings on what the browser may send, so one request stays one request. */
@@ -127,7 +131,7 @@ Deno.serve(withPhoenix('trax-agreement-editor', async (req) => {
   const url = Deno.env.get('SUPABASE_URL');
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !serviceKey) return jsonResponse({ error: 'Trax is not configured.' }, 503);
-  if (!OPENAI_API_KEY) return jsonResponse({ error: 'Trax is not connected to an AI model.' }, 503);
+  if (!OPENAI_API_KEY && !OPENAI_API_KEY_FALLBACK) return jsonResponse({ error: 'Trax is not connected to an AI model.' }, 503);
 
   const client = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const auth = await authenticateAgreementsV2(req.headers, client as unknown as DbClient, { write: true });
@@ -151,9 +155,9 @@ Deno.serve(withPhoenix('trax-agreement-editor', async (req) => {
   // carry a stale copy of it.
   const history = messages.slice(0, -1);
   const last = messages[messages.length - 1];
-  const upstream = await fetch('https://api.openai.com/v1/chat/completions', {
+  const callModel = (key: string) => fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     signal: AbortSignal.any([req.signal, AbortSignal.timeout(120_000)]),
     body: JSON.stringify({
       model: MODEL,
@@ -167,6 +171,11 @@ Deno.serve(withPhoenix('trax-agreement-editor', async (req) => {
       ],
     }),
   }).catch(() => null);
+  let upstream = OPENAI_API_KEY ? await callModel(OPENAI_API_KEY) : null;
+  // Only a refused key (401/403/429) is worth a second try; anything else would fail the same way.
+  if (OPENAI_API_KEY_FALLBACK && (!upstream || [401, 403, 429].includes(upstream.status))) {
+    upstream = await callModel(OPENAI_API_KEY_FALLBACK);
+  }
 
   if (!upstream || !upstream.ok || !upstream.body) {
     console.warn(JSON.stringify({ event: 'trax_agreement_upstream_failed', status: upstream?.status ?? null }));

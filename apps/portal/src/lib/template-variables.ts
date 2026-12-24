@@ -356,7 +356,7 @@ export const TEMPLATE_VARIABLES: TemplateVariable[] = [
     label: 'Mileage Allowance',
     description:
       "Mileage included for this rental, resolved from the rental's override or the vehicle's allowance for the billing tier. Shows 'Not specified' when none is configured — never 'Unlimited'.",
-    sample: '4,500 miles total (4,500 per month over 30 days)',
+    sample: '4,500 miles total (4,500 per month over 31 days)',
     category: 'vehicle',
   },
   {
@@ -409,7 +409,7 @@ export const TEMPLATE_VARIABLES: TemplateVariable[] = [
     key: 'rental_days',
     label: 'Days Rented',
     description: 'Number of days between start and end date',
-    sample: '30',
+    sample: '31',
     category: 'rental',
   },
   {
@@ -431,6 +431,13 @@ export const TEMPLATE_VARIABLES: TemplateVariable[] = [
     label: 'Rental Price',
     description: 'Agreed rental rate for the period, after any discount',
     sample: '$100.00',
+    category: 'rental',
+  },
+  {
+    key: 'total_amount',
+    label: 'Total',
+    description: 'What the renter pays for the whole booking: rent, fees and tax',
+    sample: '$153.80',
     category: 'rental',
   },
   {

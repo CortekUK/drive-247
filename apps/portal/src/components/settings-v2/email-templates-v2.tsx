@@ -40,7 +40,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { toast } from "@/hooks/use-toast";
 import { getDefaultEmailTemplate } from "@/lib/default-email-templates";
 import {
-  EMAIL_TEMPLATE_TYPES,
+  EMAIL_TEMPLATE_TYPES_V2,
   getEmailSampleData,
   getEmailTemplateType,
   replaceEmailVariables,
@@ -85,8 +85,8 @@ export function EmailTemplatesListV2() {
   const isLoading = useSkeletonLoading(!strict.data && !strict.isError);
   const custom = isLoading ? NO_CUSTOM_TEMPLATES : strict.data;
   const customByKey = useMemo(() => new Map((custom ?? []).map((t) => [t.template_key, t])), [custom]);
-  const customizedTypes = EMAIL_TEMPLATE_TYPES.filter((t) => customByKey.has(t.key));
-  const filtered = useMemo(() => filterEmailTemplateTypes(EMAIL_TEMPLATE_TYPES, query), [query]);
+  const customizedTypes = EMAIL_TEMPLATE_TYPES_V2.filter((t) => customByKey.has(t.key));
+  const filtered = useMemo(() => filterEmailTemplateTypes(EMAIL_TEMPLATE_TYPES_V2, query), [query]);
   // The search lives in the top bar (page-search-slot.tsx), as on every v2 list.
   usePageSearch({
     placeholder: "Search emails",
@@ -170,7 +170,7 @@ export function EmailTemplatesListV2() {
         <p className="text-sm text-muted-foreground">
           {customizedTypes.length === 0
             ? "Every email uses the default wording."
-            : `${customizedTypes.length} of ${EMAIL_TEMPLATE_TYPES.length} emails customized.`}{" "}
+            : `${customizedTypes.length} of ${EMAIL_TEMPLATE_TYPES_V2.length} emails customized.`}{" "}
           Variables like <code className="rounded bg-muted px-1 py-0.5 text-xs">{"{{customer_name}}"}</code> fill in each
           customer&apos;s details.
         </p>

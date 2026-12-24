@@ -65,7 +65,7 @@ export function Template2Shell({
 }) {
   const { tenant } = useTenant();
   const [sceneColour, setSceneColour] = useState<string | null>(null);
-  const brandVars = brandHslVars(tenant?.primary_color);
+  const brandVars = brandHslVars(tenant?.primary_color, tenant?.v1_look);
 
   // Popovers portal to <body>, outside the template: give <body> the same
   // tokens, font and brand colour while the template is mounted.

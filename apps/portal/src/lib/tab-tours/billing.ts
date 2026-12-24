@@ -124,7 +124,7 @@ const bills: TabTourTopic = {
       id: 'billing.bills.list',
       label: 'Past bills',
       title: 'Every bill before it',
-      body: 'Below are all your past bills, newest first, each with its status in colour: Paid, Failed, Overdue, Due or Refunded. Scroll for older ones.',
+      body: 'Below are all your past bills, newest first, each with its status in color: Paid, Failed, Overdue, Due or Refunded. Scroll for older ones.',
       anchors: [t('billing-bill'), t('billing-payments')],
       side: 'bottom',
     }),

@@ -220,13 +220,13 @@ function CustomerOverview({
             tone: "caution" as const,
             icon: Check,
             word: "Ready, with a caveat",
-            why: `Identity, licence and standing check out. ${optionalOpen.map((k) => k.detail).join(" · ")}.`,
+            why: `Identity, license and standing check out. ${optionalOpen.map((k) => k.detail).join(" · ")}.`,
           }
         : {
             tone: "success" as const,
             icon: BadgeCheck,
             word: "Ready to rent",
-            why: "Identity, licence and standing all check out. Nothing outstanding.",
+            why: "Identity, license and standing all check out. Nothing outstanding.",
           };
 
   const verdictCls = {

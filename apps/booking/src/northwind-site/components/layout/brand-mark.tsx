@@ -6,6 +6,7 @@ import { useCmsSection } from "@nw/hooks/use-cms";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
 import { DEFAULT_SITE_LOGO } from "@nw/lib/cms/defaults";
 import type { PageSections } from "@nw/lib/cms/types";
+import { usePaleLogo } from "@nw/lib/use-pale-logo";
 import { cn } from "@nw/lib/utils";
 
 /**
@@ -51,6 +52,8 @@ type BrandMarkProps = {
    * header opts in.
    */
   withName?: boolean;
+  /** Put a dark ground behind a logo too pale for a light page. The v2 header asks for it. */
+  liftPaleLogo?: boolean;
 };
 
 export function BrandMark({
@@ -60,6 +63,7 @@ export function BrandMark({
   nameSeed,
   logoSeed,
   withName = false,
+  liftPaleLogo = false,
 }: BrandMarkProps) {
   const { appName: clientName, logoUrl: tenantLogoUrl } = useTenantBranding();
   /* The server's value first render, the live one thereafter. They agree, so
@@ -78,6 +82,7 @@ export function BrandMark({
   const { content: logo } = useCmsSection("site-settings", "logo", DEFAULT_SITE_LOGO, seed);
 
   const logoUrl = logo.logo_url.trim() || tenantLogoUrl || logoSeed || null;
+  const pale = usePaleLogo(liftPaleLogo ? logoUrl : null);
   /* Alt text the operator typed wins; then their name. Never ours, and never
      the file name. */
   const label = logo.logo_alt.trim() || (appName ? `${appName} home` : "Home");
@@ -110,7 +115,8 @@ export function BrandMark({
            * banner can push the header around, and `object-contain` so nothing
            * is ever cropped — a cropped logo is worse than a small one.
            */
-          className="max-h-10 w-auto max-w-[200px] object-contain"
+          className={cn("max-h-10 w-auto max-w-[200px] object-contain", pale && "rounded-lg px-2 py-1")}
+          style={pale ? { backgroundColor: "#101828" } : undefined}
         />
       ) : appName ? (
         /*

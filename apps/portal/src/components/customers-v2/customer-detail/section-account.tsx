@@ -46,7 +46,7 @@ import { RULE_MESSAGES, validRejection } from "@/lib/customer-rules";
 import type { SectionProps } from "./sections";
 
 const BLOCK_KINDS: { kind: GlobalBlock["kind"]; label: string; hint: string }[] = [
-  { kind: "license", label: "Licence number", hint: "Follows the person across email addresses" },
+  { kind: "license", label: "License number", hint: "Follows the person across email addresses" },
   { kind: "id_card", label: "Other ID", hint: "Passport or national ID" },
   { kind: "email", label: "Email", hint: "Weakest — a new address defeats it" },
 ];
@@ -156,7 +156,7 @@ export function SectionAccount({ c, set, onJump, canEdit }: SectionProps) {
                 className={textareaCls}
                 autoFocus
                 value={rejectReason}
-                placeholder="e.g. Could not evidence a licence held for the minimum 12 months."
+                placeholder="e.g. Could not evidence a license held for the minimum 12 months."
                 onChange={(e) => setRejectReason(e.target.value)}
               />
             </Field>
@@ -185,7 +185,7 @@ export function SectionAccount({ c, set, onJump, canEdit }: SectionProps) {
                 className={textareaCls}
                 disabled={!canEdit}
                 value={c.account.rejection?.reason ?? ""}
-                placeholder="e.g. Could not evidence a licence held for the minimum 12 months."
+                placeholder="e.g. Could not evidence a license held for the minimum 12 months."
                 onChange={(e) => set({ rejection_reason: e.target.value })}
               />
             </Field>
@@ -348,7 +348,7 @@ export function SectionAccount({ c, set, onJump, canEdit }: SectionProps) {
                     onClick={() => onJump(globalKind === "email" ? "identity" : "licence")}
                     className="cursor-pointer font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))] underline-offset-2 hover:underline"
                   >
-                    {globalKind === "email" ? "Identity" : "Licence & driving"}
+                    {globalKind === "email" ? "Identity" : "License & driving"}
                   </button>
                   .
                 </p>

@@ -46,6 +46,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { excessMileageState, expectedHoldCents, unlikelyMiles } from "@/lib/handover-money";
 import {
   AlertTriangle,
   Camera,
@@ -124,6 +125,13 @@ import {
  * `stage-agreement.tsx`; duplicated rather than shared for the reason given
  * there.
  */
+/** Now, as a `datetime-local` value in the browser's own time zone. */
+function localNow(): string {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
 function useDriftAcknowledgement(scope: string, fingerprint: string) {
   const key = `d247.v2.drift.${scope}.${fingerprint}`;
 
@@ -204,6 +212,21 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
   const review = useReviewDamageReport(rental.id);
 
   const [confirming, setConfirming] = useState<HandoverType | null>(null);
+  /**
+   * When the keys really changed hands, as a datetime-local value. Empty means
+   * "just now", the old behaviour. Staff often record the handover days later
+   * (RevTek, 22 Dec 2026), and the agreement and the rental record print this
+   * time as the collection or return. It only sets `handed_at`: the booked
+   * dates and the billing are not moved.
+   */
+  const [handedWhen, setHandedWhen] = useState("");
+  const openConfirm = (type: HandoverType) => {
+    setHandedWhen("");
+    setConfirming(type);
+  };
+  const whenProblem =
+    handedWhen && Date.parse(handedWhen) > Date.now() + 60_000 ? "That time is still to come. Pick a time that has passed." : null;
+  const handedAtIso = () => (handedWhen ? new Date(handedWhen).toISOString() : undefined);
   const { toast } = useToast();
   /** How the car leaves, chosen in the collection confirm (QA R10.5). */
   const [collectBy, setCollectBy] = useState<"in_person" | "lockbox">("in_person");
@@ -269,6 +292,27 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
     queryFn: fetchMileageSummary,
     enabled: givingHandover?.mileage != null && receivingHandover?.mileage != null,
   });
+
+  /* Saving the return reading adds the excess mileage charge by itself
+     (calculate-excess-mileage). This stage used to say nothing had been charged
+     and to raise it on Payments, which billed the renter twice (feat-034). The
+     key sits under "excess-mileage-charge", which saving a reading refreshes. */
+  const { data: excessCharges } = useQuery({
+    queryKey: ["excess-mileage-charge", rental.id, "handover-v2", tenant?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("ledger_entries")
+        .select("amount, remaining_amount")
+        .eq("rental_id", rental.id)
+        .eq("tenant_id", tenant!.id)
+        .eq("type", "Charge")
+        .eq("category", "Excess Mileage");
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!tenant?.id && receivingHandover?.mileage != null,
+  });
+  const excessState = excessMileageState(excessCharges);
 
   /* ── drift on the report ────────────────────────────────────────────── */
 
@@ -390,7 +434,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
         .eq("id", rental.id)
         .eq("tenant_id", tenant.id);
     }
-    markKeyHanded.mutate("giving", { onSuccess: () => refetch() });
+    markKeyHanded.mutate({ type: "giving", at: handedAtIso() }, { onSuccess: () => refetch() });
   };
 
   /* ── the panel ──────────────────────────────────────────────────────── */
@@ -418,13 +462,20 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
       : 0;
   const owedOnReturn = owedCents ?? 0;
 
+  /* Only promise a hold that will really be tried (feat-034). */
+  const holdCents = expectedHoldCents(settings, rental as any);
+
   const confirmCopy =
     confirming === "giving"
       ? {
           title: "Confirm the car has gone out?",
           body: `This records the collection against ${
             detail.customerName ?? "this customer"
-          }. If the rental is approved and paid, it also turns the rental Active, emails them to say it has started, and places the deposit hold on their card.`,
+          }, turns the rental Active and emails them to say it has started. ${
+            holdCents > 0
+              ? `It also tries to place the ${toCents(holdCents / 100)} deposit hold on their saved card.`
+              : "No deposit hold is placed."
+          }`,
         }
       : {
           title: "Confirm the car is back?",
@@ -439,7 +490,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
         <div data-tour="rental-handover-confirm">
         {!wentOut ? (
           <ActionButton
-            onClick={() => setConfirming("giving")}
+            onClick={() => openConfirm("giving")}
             disabled={markKeyHanded.isPending || missing.length > 0}
             title={missing.length > 0 ? `Not yet: ${missing.map((m) => m.text).join(" ")}` : undefined}
           >
@@ -454,7 +505,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
           <ActionButton
             onClick={() => {
               void refetchOwed();
-              setConfirming("receiving");
+              openConfirm("receiving");
             }}
             disabled={markKeyHanded.isPending}
           >
@@ -538,6 +589,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
         onDelete={(photo) => deletePhoto.mutate(photo)}
         minMileage={givingHandover?.mileage ?? null}
         minMileageWhy="the reading when it went out"
+        doubtful={(reading) => unlikelyMiles(givingHandover?.mileage, reading, rental.start_date, new Date().toISOString())}
         onMileage={(m) => updateMileage.mutate({ type: "receiving", mileage: m })}
         onNotes={(notes) => updateNotes.mutate({ type: "receiving", notes })}
         onUndo={() => unmarkKeyHanded.mutate("receiving")}
@@ -583,11 +635,26 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
           {mileage.chargeAmount != null && mileage.chargeAmount > 0 && (
             <div className="mt-5 rounded-3xl bg-destructive-light px-5 py-4 ring-1 ring-destructive/20">
               <p className="text-sm font-medium text-destructive">
-                {money(mileage.chargeAmount)} of excess mileage to collect.
+                {toCents(mileage.chargeAmount)} of excess mileage{excessState === "paid" ? ", paid." : " to collect."}
               </p>
-              <p className="mt-1 text-xs text-destructive/80">
-                Nothing has been charged — raise it on the Payments stage, where it can be taken against a card.
-              </p>
+              {excessState !== "loading" && (
+                <p className="mt-1 text-xs text-destructive/80">
+                  {excessState === "owed"
+                    ? "Already added to this rental. Take the payment on Payments; there is no need to add a charge."
+                    : excessState === "paid"
+                      ? "It was added to this rental and has been paid."
+                      : "Not added to this rental yet. Add it on Payments, where it can be taken against a card."}
+                </p>
+              )}
+              {(excessState === "owed" || excessState === "not_added") && (
+                <button
+                  type="button"
+                  onClick={() => onStage("payments")}
+                  className="mt-2 cursor-pointer text-xs font-medium text-primary underline-offset-2 hover:underline dark:text-[hsl(var(--v2-link,var(--primary)))]"
+                >
+                  Go to Payments
+                </button>
+              )}
             </div>
           )}
 
@@ -878,12 +945,41 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
               ))}
             </div>
           )}
+          {confirming && (
+            <div className="space-y-1.5 text-sm">
+              <label htmlFor="handover-when" className="font-medium">
+                {confirming === "giving" ? "When did the car go out?" : "When did the car come back?"}
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="handover-when"
+                  type="datetime-local"
+                  value={handedWhen || localNow()}
+                  max={localNow()}
+                  onChange={(e) => setHandedWhen(e.target.value)}
+                  className="h-9 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm"
+                />
+                <Button type="button" size="sm" variant={handedWhen ? "outline" : "secondary"} onClick={() => setHandedWhen("")}>
+                  Just now
+                </Button>
+              </div>
+              {whenProblem ? (
+                <p role="alert" className="text-xs text-destructive">{whenProblem}</p>
+              ) : handedWhen ? (
+                <p className="text-xs text-muted-foreground">
+                  Recorded as {new Date(handedWhen).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. The
+                  booked dates and the billing stay as they are.
+                </p>
+              ) : null}
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Not yet</AlertDialogCancel>
             <AlertDialogAction
+              disabled={!!whenProblem}
               onClick={() => {
                 if (confirming === "giving") void confirmCollection();
-                else if (confirming) markKeyHanded.mutate(confirming, { onSuccess: () => refetch() });
+                else if (confirming) markKeyHanded.mutate({ type: confirming, at: handedAtIso() }, { onSuccess: () => refetch() });
                 setConfirming(null);
               }}
             >
@@ -919,7 +1015,10 @@ function HandoverCard({
   undoing,
   minMileage,
   minMileageWhy,
+  doubtful,
 }: {
+  /** The miles a reading would mean when that cannot be right, else null. Asked about before saving. */
+  doubtful?: (reading: number) => number | null;
   /** The lowest reading that makes sense here (QA R10.4). */
   minMileage?: number | null;
   minMileageWhy?: string;
@@ -953,7 +1052,9 @@ function HandoverCard({
   const [notes, setNotes] = useState(handover?.notes ?? "");
 
   const [odometerProblem, setOdometerProblem] = useState<string | null>(null);
-  const commitOdometer = () => {
+  const [doubt, setDoubt] = useState<number | null>(null);
+  const commitOdometer = (sure = false) => {
+    setDoubt(null);
     const trimmed = odometer.trim();
     const next = trimmed === "" ? null : Number(trimmed);
     if (next !== null && !Number.isFinite(next)) return;
@@ -968,7 +1069,13 @@ function HandoverCard({
       return;
     }
     setOdometerProblem(null);
-    if ((handover?.mileage ?? null) !== next) onMileage(next);
+    if ((handover?.mileage ?? null) === next) return;
+    const miles = next !== null && !sure ? (doubtful?.(next) ?? null) : null;
+    if (miles !== null) {
+      setDoubt(miles);
+      return;
+    }
+    onMileage(next);
   };
 
   const commitNotes = () => {
@@ -1100,10 +1207,10 @@ function HandoverCard({
                   type="number"
                   value={odometer}
                   onChange={(e) => setOdometer(e.target.value)}
-                  onBlur={commitOdometer}
+                  onBlur={() => commitOdometer()}
                   placeholder={giving ? "Mileage at pickup" : "Mileage at return"}
                   aria-label={giving ? "Mileage at pickup" : "Mileage at return"}
-                  aria-invalid={odometerProblem ? true : undefined}
+                  aria-invalid={odometerProblem || doubt !== null ? true : undefined}
                   className={cn(inputCls, "pl-9", odometerProblem && "border-destructive")}
                 />
               </div>
@@ -1111,6 +1218,18 @@ function HandoverCard({
                 <p role="alert" className="mt-1.5 text-xs font-medium text-destructive">
                   {odometerProblem}
                 </p>
+              ) : doubt !== null ? (
+                <div role="alert" className="mt-1.5 text-xs font-medium text-destructive" data-mileage-doubt>
+                  That is {doubt.toLocaleString("en-US")} miles on this rental. Check the dashboard. Not saved.{" "}
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => commitOdometer(true)}
+                    className="cursor-pointer underline underline-offset-2"
+                  >
+                    It is right, save it
+                  </button>
+                </div>
               ) : minMileage != null ? (
                 <p className="mt-1.5 text-xs text-muted-foreground">
                   At least {minMileage.toLocaleString()} ({minMileageWhy}).

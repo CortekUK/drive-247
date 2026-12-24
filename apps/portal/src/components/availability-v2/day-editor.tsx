@@ -86,7 +86,7 @@ export function DayEditorPanel({ day, defaults, onSet, onDone }: DayEditorPanelP
     <>
       <div className="border-b border-border px-4 py-3">
         <p className="font-heading text-sm font-medium text-foreground">
-          {DAY_LABEL[day.dayKey]} {format(day.date, 'd MMM')}
+          {DAY_LABEL[day.dayKey]} {format(day.date, 'MMM d')}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">
           Weekly default: {defaultSummary}

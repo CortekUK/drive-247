@@ -321,7 +321,18 @@ export interface UseCustomerNotificationsResult {
   mutationError: Error | null;
 }
 
-export function useCustomerNotifications(): UseCustomerNotificationsResult {
+export interface UseCustomerNotificationsOptions {
+  /**
+   * Leave chat messages out, for the v2 bell: they have their own sheet and
+   * badge. Left out in the query, not after it, or a page of recent messages
+   * pushes every other notice past the limit and the bell looks empty.
+   */
+  withoutMessages?: boolean;
+}
+
+export function useCustomerNotifications({
+  withoutMessages = false,
+}: UseCustomerNotificationsOptions = {}): UseCustomerNotificationsResult {
   const queryClient = useQueryClient();
   const { tenant, isLoading: tenantLoading } = useTenant();
   const { customerUserId, isLoading: authLoading } = useCustomer();
@@ -333,8 +344,8 @@ export function useCustomerNotifications(): UseCustomerNotificationsResult {
   // customer signing out and another signing in on the same browser would be
   // served the first one's cached notifications until the stale time elapsed.
   const queryKey = useMemo(
-    () => ['customer-notifications', tenantId, customerUserId] as const,
-    [tenantId, customerUserId],
+    () => ['customer-notifications', tenantId, customerUserId, { withoutMessages }] as const,
+    [tenantId, customerUserId, withoutMessages],
   );
 
   const query = useQuery({
@@ -342,12 +353,16 @@ export function useCustomerNotifications(): UseCustomerNotificationsResult {
     queryFn: async (): Promise<CustomerNotification[]> => {
       if (!customerUserId || !tenantId) return [];
 
-      const { data, error } = await supabase
+      let request = supabase
         .from('customer_notifications')
         .select(NOTIFICATION_COLUMNS)
         // Read the file header before touching either filter.
         .eq('customer_user_id', customerUserId)
-        .or(tenantPredicate(tenantId))
+        .or(tenantPredicate(tenantId));
+      // `type` is nullable, and `neq` alone would drop those rows too.
+      if (withoutMessages) request = request.or('type.is.null,type.neq.chat_message');
+
+      const { data, error } = await request
         // Nulls last so a legacy row with no timestamp cannot squat the top slot.
         .order('created_at', { ascending: false, nullsFirst: false })
         .limit(NOTIFICATIONS_PAGE_SIZE + 1)

@@ -26,6 +26,7 @@
  * page (the spine tests count that file's fetches).
  */
 
+import { esignHeaders } from '@/lib/esign-headers';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Send } from "lucide-react";
@@ -145,9 +146,8 @@ export function AgreementsPageV2() {
 
   /**
    * Once per visit, ask the signing service where every individual agreement
-   * still out for signature has got to, then read the list again. Individual
-   * agreements have no webhook of their own (D4), so this is how a signature
-   * reaches the list. A failure changes nothing on screen.
+   * still out for signature has got to, then read the list again: the backup
+   * for a webhook message that never came. A failure changes nothing on screen.
    *
    * It waits for the tenant: `refetch` runs the list's read even while that
    * query is disabled, and without a tenant it has nothing to filter on.
@@ -280,7 +280,7 @@ export function AgreementsPageV2() {
          the agreement row, so this works for an extension too. */
       const remindRes = await fetch("/api/esign/remind", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await esignHeaders(),
         body: JSON.stringify({ agreementId: row.id }),
       });
       const remindData = await remindRes.json().catch(() => ({}) as Record<string, any>);
@@ -468,7 +468,11 @@ export function AgreementsPageV2() {
           <AlertDialogHeader>
             <AlertDialogTitle>Resend this agreement?</AlertDialogTitle>
             <AlertDialogDescription>
-              {confirmRow?.kind === "rental"
+              {/* A waiting rental agreement is only reminded (/api/esign/remind): same link, no credit.
+                  The dialog said a new copy goes out, which was not what happens (feat-031 L2). */}
+              {confirmRow?.kind === "rental" && confirmRow?.status === "pending"
+                ? `${confirmRow?.customerName} (${confirmRow?.customerEmail}) gets a reminder to sign the copy they already have. Same link, no credit used.`
+                : confirmRow?.kind === "rental"
                 ? `A new copy goes to ${confirmRow?.customerName} (${confirmRow?.customerEmail}) to sign, and any earlier copy still waiting for a signature is cancelled, so only the new one can be signed. It is built from your current default template and the rental as it stands now.${creditsSentence}`
                 : `A new copy goes to ${confirmRow?.customerName} (${confirmRow?.customerEmail}) to sign, as a new row in this list. The one sent before is left as it is, word for word.${creditsSentence}`}
             </AlertDialogDescription>

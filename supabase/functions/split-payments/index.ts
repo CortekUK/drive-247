@@ -20,6 +20,7 @@
 // that is not theirs is "not found", never "not allowed".
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
+import { readTenantOnV2ById } from '../_shared/lean-tenants.ts';
 import { amountToCents } from '../_shared/split-payments-rules.ts';
 import {
   chargeCardOnFile, closeLinksIfSettled, emailCustomer, esc, history, loadRentalCtx, owedCents, prettyDay, splitRows, tellCompany, type RentalCtx, type Row,
@@ -159,6 +160,12 @@ Deno.serve(async (req) => {
       if (!UUID_RE.test(rentalId) || !Number.isInteger(days)) return refuse(400, 'bad_request', 'The request could not be read.');
       const ctx = await loadRentalCtx(sb, rentalId);
       if (!ctx || !mine(ctx.tenant.id)) return NOT_FOUND();
+      // A rental made in v1 by a company still on v1 is often never closed, so its "late" days are
+      // not real ones. Those are charged by hand, as in v1 (19 Dec 2026).
+      const { data: plan } = await sb.from('rental_payment_plans').select('rental_id').eq('rental_id', rentalId).maybeSingle();
+      if (!plan && !(await readTenantOnV2ById(sb, ctx.tenant.id))) {
+        return refuse(409, 'made_in_v1', 'This rental was made in v1. If the car is back, close the rental. If it is really late, add a charge.');
+      }
       const { data, error } = await asUser.rpc('v2_charge_late_days', { p_rental_id: rentalId, p_days: days });
       if (error) throw error;
       if (!data?.ok) return refuse(409, 'refused', data?.reason ?? 'The late days could not be added.');

@@ -12,10 +12,30 @@ import { supabase } from '@/lib/supabase';
 export type TenantStatus = 'active' | 'suspended';
 export type TenantType = 'production' | 'test';
 
-/** Active ↔ suspended. Scoped to this one tenant's id. */
+/**
+ * Active ↔ suspended, through `admin-tenant-status`. A suspended company must
+ * not be charged (22 Dec 2026): suspending pauses its Stripe billing and voids
+ * its open bills first, and refuses if Stripe cannot be reached; activating
+ * restarts only the billing that Suspend paused.
+ */
 export async function setTenantStatus(tenantId: string, status: TenantStatus): Promise<void> {
-  const { error } = await supabase.from('tenants').update({ status }).eq('id', tenantId);
-  if (error) throw error;
+  const { data, error } = await supabase.functions.invoke('admin-tenant-status', {
+    body: { tenantId, status },
+  });
+  if (error) {
+    let detail = error.message;
+    const res = (error as any)?.context;
+    if (res && typeof res.json === 'function') {
+      try {
+        const body = await res.clone().json();
+        if (body?.error) detail = String(body.error);
+      } catch {
+        // not JSON: keep the generic message
+      }
+    }
+    throw new Error(detail);
+  }
+  if (data?.error) throw new Error(data.error);
 }
 
 /** Production ↔ test. Scoped to this one tenant's id. */

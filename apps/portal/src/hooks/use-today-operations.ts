@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { useSettings } from '@/stores/settings-store';
+import { wentOutAgain, type PastRental } from '@nw/lib/vehicles/finished-rentals';
 
 /**
  * What has to physically happen today: which cars go out, which come back, and
@@ -13,7 +14,7 @@ import { useSettings } from '@/stores/settings-store';
  * comparison — but it has to be the TENANT's today. An operator in Denver
  * opening the portal at 11pm UK time must still see Denver's Tuesday, so the
  * date is formatted in the tenant's configured timezone rather than the
- * browser's. Same timezone source as useDashboardKPIs, so the two panels can
+ * browser's. `dashboard-kpis` uses the same one for v2, so the two panels can
  * never disagree about what day it is.
  *
  * TENANT ISOLATION: RLS is OFF on `rentals` (V2_PLAN §5). Every one of the four
@@ -59,7 +60,7 @@ const LIVE = ['Pending', 'Active'];
 const OVERDUE_WINDOW_DAYS = 30;
 
 const SELECT =
-  'id, rental_number, start_date, end_date, pickup_time, return_time, ' +
+  'id, rental_number, status, vehicle_id, start_date, end_date, pickup_time, return_time, ' +
   'customer:customers(name), vehicle:vehicles(reg, make, model)';
 
 /** Today in a given IANA zone, as `yyyy-MM-dd`. */
@@ -112,7 +113,9 @@ function toMovement(row: any, kind: MovementKind, today: string): Movement {
 export function useTodayOperations() {
   const { tenant } = useTenant();
   const { settings } = useSettings();
-  const timezone = settings?.timezone || 'America/New_York';
+  // The company's own clock. The settings row is missing for every company, and
+  // its default is London: from 7 PM in New York "today" was already tomorrow.
+  const timezone = tenant?.timezone || settings?.timezone || 'America/New_York';
   const today = todayIn(timezone);
 
   const query = useQuery({
@@ -133,7 +136,7 @@ export function useTodayOperations() {
       const notRolling = () =>
         base().eq('auto_extend_enabled', false);
 
-      const [pickups, returns, overdue, stale] = await Promise.all([
+      const [pickups, returns, overdue, stale, since] = await Promise.all([
         base().eq('start_date', today).order('pickup_time', { ascending: true }),
         base().eq('end_date', today).order('return_time', { ascending: true }),
         notRolling()
@@ -148,15 +151,29 @@ export function useTodayOperations() {
           .in('status', LIVE)
           .eq('auto_extend_enabled', false)
           .lt('end_date', cutoff),
+        // Rentals that really started inside the window: proof that a car which
+        // looks late came back, because it has gone out again since.
+        supabase
+          .from('rentals')
+          .select('id, vehicle_id, status, start_date, end_date')
+          .eq('tenant_id', tenant!.id)
+          .in('status', ['Active', 'Closed', 'Completed'])
+          .not('vehicle_id', 'is', null)
+          .gte('start_date', cutoff)
+          .lte('start_date', today)
+          .order('start_date', { ascending: false }),
       ]);
 
-      const err = pickups.error || returns.error || overdue.error || stale.error;
+      const err = pickups.error || returns.error || overdue.error || stale.error || since.error;
       if (err) throw err;
+      const started = (since.data ?? []) as PastRental[];
 
       return {
         pickups: (pickups.data || []).map((r) => toMovement(r, 'pickup', today)),
         returns: (returns.data || []).map((r) => toMovement(r, 'return', today)),
-        overdue: (overdue.data || []).map((r) => toMovement(r, 'overdue', today)),
+        overdue: (overdue.data || [])
+          .filter((r) => !wentOutAgain(r as unknown as PastRental, started, today))
+          .map((r) => toMovement(r, 'overdue', today)),
         staleCount: stale.count ?? 0,
       };
     },

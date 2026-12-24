@@ -40,7 +40,7 @@ export async function RealStoriesSection({ sample = false }: { sample?: boolean 
     loadSection('reviews', 'feedback_cta', {
       ...DEFAULT_FEEDBACK_CTA,
       button_link: '/contact',
-      summary_text: 'by people who rented from us',
+      summary_text: '',
       empty_title: 'No reviews yet',
       empty_button: 'See our cars',
       empty_button_link: '/fleet',

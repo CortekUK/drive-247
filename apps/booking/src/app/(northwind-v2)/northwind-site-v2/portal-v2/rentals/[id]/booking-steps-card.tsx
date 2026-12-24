@@ -101,7 +101,7 @@ export function BookingStepsCard({ rental }: { rental: CustomerRentalDetail }) {
   const note = next
     ? `Do these before you pick up the ${name}.`
     : allDone && status.approved
-      ? `Come and pick up your ${name} on the day. Bring your driving licence.`
+      ? `Come and pick up your ${name} on the day. Bring your driver’s license.`
       : 'There is nothing else for you to do right now. We will email you when it is confirmed.';
 
   return (
@@ -182,7 +182,7 @@ function IdStep({ tenantId, rentalId, failed, onStarted }: { tenantId: string; r
     <>
       <p className="mb-3 text-[14px] leading-relaxed text-pv-muted-fg">
         {failed ? "We couldn't confirm your ID last time. Please try again with good light. " : ''}
-        Have your driving licence ready. You will take a photo of it and one of yourself. It takes about two minutes.
+        Have your driver’s license ready. You will take a photo of it and one of yourself. It takes about two minutes.
       </p>
       <button type="button" onClick={() => void start()} disabled={busy} className={PRIMARY}>
         {busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}

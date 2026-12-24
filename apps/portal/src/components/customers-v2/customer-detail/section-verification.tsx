@@ -65,8 +65,8 @@ const CMD_TONE = {
 const CMD_WORD = {
   none: "Not started",
   awaiting: "Waiting on the customer",
-  valid: "Licence valid",
-  invalid: "Licence not valid",
+  valid: "License valid",
+  invalid: "License not valid",
   expired: "Link expired",
 } as const;
 
@@ -156,7 +156,7 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
           onClick={() => onJump("licence")}
           className="cursor-pointer font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))] underline-offset-2 hover:underline"
         >
-          Licence &amp; driving
+          License &amp; driving
         </button>
       </p>
 
@@ -207,7 +207,7 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
                     : stale
                       ? "The check itself passed. What it checked has since been edited."
                       : `Passed ${c.ai.completedAt ? fmtDate(c.ai.completedAt) : "earlier"}${
-                          c.ai.extracted?.documentNumber ? ` against licence ${c.ai.extracted.documentNumber}` : ""
+                          c.ai.extracted?.documentNumber ? ` against license ${c.ai.extracted.documentNumber}` : ""
                         }.`}
             </p>
           </div>
@@ -234,7 +234,7 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
                 done: c.ai.state === "passed" || c.ai.state === "declined",
               },
               {
-                label: "Licence checked with the issuing state",
+                label: "License checked with the issuing state",
                 at: c.cmd.lastEventAt ? fmtDate(c.cmd.lastEventAt) : undefined,
                 done: c.cmd.state === "valid" || c.cmd.state === "invalid",
               },
@@ -295,13 +295,13 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
                 <Thumb
                   className="aspect-[3/4] w-full"
                   src={c.ai.photos.docFront}
-                  caption="Licence front"
+                  caption="License front"
                   onClick={() => c.ai.photos.docFront && openDocument(c.ai.photos.docFront)} // QA I4.13: signed link (bucket going private)
                 />
                 <Thumb
                   className="aspect-[3/4] w-full"
                   src={c.ai.photos.docBack}
-                  caption="Licence back"
+                  caption="License back"
                   onClick={() => c.ai.photos.docBack && openDocument(c.ai.photos.docBack)} // QA I4.13: signed link (bucket going private)
                 />
               </div>
@@ -321,9 +321,9 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
               description="Any of these moving is what turns this panel amber."
             >
               <div className={listCls}>
-                <ComparisonRow label="Licence number" was={c.ai.extracted.documentNumber} now={c.licence.number} />
+                <ComparisonRow label="License number" was={c.ai.extracted.documentNumber} now={c.licence.number} />
                 <ComparisonRow
-                  label="Licence expiry"
+                  label="License expiry"
                   was={fmtDate(c.ai.extracted.documentExpiry)}
                   now={fmtDate(c.licence.expiry)}
                 />
@@ -367,7 +367,7 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
                 </Button>
               </div>
               <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-                The customer opens the link themselves and photographs their licence and their face.
+                The customer opens the link themselves and photographs their license and their face.
                 Nothing on this panel can be typed in — that is what makes it evidence.
               </p>
             </Section>
@@ -377,12 +377,12 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
         <>
           <Section
             title="CheckMyDriver"
-            description="Checks the licence against the issuing state directly, which the document scan cannot do."
+            description="Checks the license against the issuing state directly, which the document scan cannot do."
             right={<Pill tone={CMD_TONE[c.cmd.state]}>{CMD_WORD[c.cmd.state]}</Pill>}
           >
             <div className={listCls}>
               <Row label="Holder" value={c.cmd.holder || "—"} />
-              <Row label="Licence number" value={c.cmd.number || "—"} mono />
+              <Row label="License number" value={c.cmd.number || "—"} mono />
               <Row label="Expires" value={fmtDate(c.cmd.expires)} />
               <Row label="Issued in" value={c.cmd.place || "—"} />
               <Row label="Last update" value={fmtDate(c.cmd.lastEventAt)} tone="muted" />

@@ -3,6 +3,7 @@ import { boldsignTimeToIso } from '@/lib/boldsign-time';
 import { createClient } from '@supabase/supabase-js';
 import { isLeanTenant } from '@/lib/lean-areas';
 import { readTenantOnV2ById } from '@/lib/portal-tenant';
+import { requireAgreementStaff } from '@/lib/esign-staff';
 
 // BoldSign configuration — resolved per-request based on tenant mode
 const BOLDSIGN_BASE_URL = process.env.BOLDSIGN_BASE_URL || 'https://api.boldsign.com';
@@ -64,6 +65,9 @@ export async function POST(request: NextRequest) {
         console.log('Rental ID:', rentalId, 'Agreement ID:', agreementId);
 
         const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+        const staff = await requireAgreementStaff(request, supabase, { rentalId, agreementId, envelopeId });
+        if (!staff.ok) return staff.response;
         let documentId = envelopeId;
         let boldsignMode: 'test' | 'live' = 'test';
         let agreementType: string | null = null;
@@ -181,7 +185,14 @@ export async function POST(request: NextRequest) {
         }
 
         // Map to our status
-        const newStatus = mapDocumentStatus(propsData.status);
+        let newStatus = mapDocumentStatus(propsData.status);
+        // BoldSign keeps a document "InProgress" after the renter opens it; the
+        // opening is only in its history. Without this the rental's Opened step
+        // never lit, even after Check (feat-031 R3).
+        if (newStatus === 'sent') {
+            const history: Array<{ action?: string }> = Array.isArray(propsData.documentHistory) ? propsData.documentHistory : [];
+            if (history.some((h) => /view/i.test(String(h?.action ?? '')))) newStatus = 'viewed';
+        }
         console.log('Mapped status:', newStatus);
 
         const updateData: Record<string, any> = {

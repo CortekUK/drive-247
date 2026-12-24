@@ -41,8 +41,8 @@ export interface PhotoSpec {
 export const PHOTOS: readonly PhotoSpec[] = [
   {
     slot: 'front',
-    title: 'Front of your driving licence',
-    shortTitle: 'the front of your licence',
+    title: 'Front of your driver’s license',
+    shortTitle: 'the front of your license',
     guidance:
       'Lay it flat in good light and fill the frame. All four corners visible, text readable.',
     capture: 'environment',
@@ -51,8 +51,8 @@ export const PHOTOS: readonly PhotoSpec[] = [
   },
   {
     slot: 'back',
-    title: 'Back of your driving licence',
-    shortTitle: 'the back of your licence',
+    title: 'Back of your driver’s license',
+    shortTitle: 'the back of your license',
     guidance:
       'The same again, turned over. Leave this one out if your document has nothing on the back — a passport, for instance.',
     capture: 'environment',

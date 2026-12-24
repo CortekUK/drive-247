@@ -410,6 +410,29 @@ const DEFAULT_EMAIL_TEMPLATES: Record<string, { subject: string; content: string
 <p>Warm regards,<br>
 <strong>The {{company_name}} Team</strong></p>`,
   },
+  // Sent by staff from a finished rental (feat-034). {{invoice}} is where the invoice goes.
+  final_invoice: {
+    subject: 'Your Final Invoice - {{rental_number}} | {{company_name}}',
+    content: `<h1>Your Final Invoice</h1>
+
+<p>Dear {{customer_name}},</p>
+
+<p>Thank you for renting with <strong>{{company_name}}</strong>. Your rental of the {{vehicle_make}} {{vehicle_model}} is complete. Here is your final invoice, with every charge and payment on your rental.</p>
+
+<p>{{invoice}}</p>
+
+<p>If you have any questions about this invoice, contact us and quote {{rental_number}}:</p>
+
+<ul>
+  <li><strong>Email:</strong> {{company_email}}</li>
+  <li><strong>Phone:</strong> {{company_phone}}</li>
+</ul>
+
+<p>Thank you for choosing {{company_name}}. We look forward to seeing you again!</p>
+
+<p>Warm regards,<br>
+<strong>The {{company_name}} Team</strong></p>`,
+  },
   return_due: {
     subject: 'Vehicle Return Reminder - {{rental_number}} | {{company_name}}',
     content: `<h1>Vehicle Return Reminder</h1>

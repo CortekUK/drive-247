@@ -25,6 +25,14 @@ import { creditsRetiredForSend } from '@/lib/integration-billing/gate';
 // BoldSign configuration — resolved per-request based on tenant mode
 const BOLDSIGN_BASE_URL = process.env.BOLDSIGN_BASE_URL || 'https://api.boldsign.com';
 
+
+/**
+ * Room kept under a heading for the start of what follows it, so a heading is
+ * never left alone at the foot of a page with its section on the next
+ * (feat-031 issue 5: "Vehicle Collection & Return", "3. Deposit"). About three
+ * body lines, or a table's first two rows.
+ */
+const KEEP_WITH_NEXT = 42;
 function getBoldSignApiKey(mode: 'test' | 'live'): string {
     return mode === 'live'
         ? (process.env.BOLDSIGN_LIVE_API_KEY || process.env.BOLDSIGN_API_KEY || '')
@@ -278,6 +286,10 @@ function processTemplate(template: string, rental: any, customer: any, vehicle: 
         })(),
         monthly_amount: formatCurrency(rental?.discount_applied ? (rental.monthly_amount - rental.discount_applied) : rental?.monthly_amount, currencyCode),
         rental_amount: formatCurrency(rental?.discount_applied ? (rental.monthly_amount - rental.discount_applied) : rental?.monthly_amount, currencyCode),
+        // What the renter pays for the whole booking (the rental's invoice: rent,
+        // fees and tax). Set on the rental by the send below (feat-031 issue 6:
+        // the agreement showed only the daily rate, $58, of a $153.80 booking).
+        total_amount: rental?.__total_paid != null ? formatCurrency(Number(rental.__total_paid), currencyCode) : '',
         rental_price: (() => {
             const type = rental?.rental_period_type || 'Monthly';
             const rate = type === 'Daily' ? vehicle?.daily_rent : type === 'Weekly' ? vehicle?.weekly_rent : vehicle?.monthly_rent;
@@ -399,6 +411,12 @@ function processTemplate(template: string, rental: any, customer: any, vehicle: 
     };
 
     let result = template;
+    if ((variables as any).total_amount && !/\{{2,3}\s*total_amount\s*\}{2,3}/i.test(result)) {
+        result = result.replace(
+            /(<tr>(?:(?!<\/tr>)[\s\S])*?\{{2,3}\s*rental_price\s*\}{2,3}[\s\S]*?<\/tr>)/i,
+            '$1<tr><td><strong>Total</strong></td><td>{{total_amount}}</td></tr>',
+        );
+    }
     // Conditional blocks, exactly as the portal preview resolves them
     // (lib/template-variables.ts replaceVariables). Without this pass the send
     // printed "{{#if is_gig_driver}}" and "{{/if}}" into the contract and kept
@@ -421,6 +439,11 @@ function processTemplate(template: string, rental: any, customer: any, vehicle: 
         // (three open, two close) is just as easy to type as the balanced form.
         result = result.replace(new RegExp(`\\{{2,3}\\s*${key}\\s*\\}{2,3}`, 'gi'), value);
     }
+    // Wording a filled-in template gets wrong on its own (feat-031 ED1):
+    // "(1 days)" for a one-day rental, and "(licence , )" when the renter has
+    // no licence on file. Both are tidied after the variables are in.
+    result = result.replace(/\b1 days\b/g, '1 day');
+    result = result.replace(/ ?\((?:[A-Za-z]+ )?\s*,\s*\)/g, '');
     // Unwrap block-level elements that ended up inside <p> tags from variable substitution
     // e.g. <p><h2>...</h2><table>...</table></p> → <h2>...</h2><table>...</table>
     result = result.replace(/<p>(\s*<(?:h[1-6]|table|div|ul|ol|hr)[\s\S]*?)<\/p>/gi, (_, inner) => inner.trim());
@@ -869,14 +892,14 @@ async function renderBlocksToPdf(ctx: PdfCtx, blocks: PdfBlock[]) {
     for (const block of blocks) {
         switch (block.type) {
             case 'h1': {
-                ensureSpace(ctx, S.h1 + 16);
+                ensureSpace(ctx, S.h1 + 16 + KEEP_WITH_NEXT);
                 ctx.y -= 14;
                 drawWrappedRuns(ctx, block.runs || [], S.h1, LH.h1, true, 0, block.align || 'left');
                 ctx.y -= 4;
                 break;
             }
             case 'h2': {
-                ensureSpace(ctx, S.h2 + 14);
+                ensureSpace(ctx, S.h2 + 14 + KEEP_WITH_NEXT);
                 ctx.y -= 12;
                 drawWrappedRuns(ctx, block.runs || [], S.h2, LH.h2, true, 0, block.align || 'left');
                 ctx.page.drawLine({
@@ -888,7 +911,7 @@ async function renderBlocksToPdf(ctx: PdfCtx, blocks: PdfBlock[]) {
                 break;
             }
             case 'h3': {
-                ensureSpace(ctx, S.h3 + 10);
+                ensureSpace(ctx, S.h3 + 10 + KEEP_WITH_NEXT);
                 ctx.y -= 8;
                 drawWrappedRuns(ctx, block.runs || [], S.h3, LH.h3, true, 0, block.align || 'left');
                 ctx.y -= 2;
@@ -1375,7 +1398,7 @@ export async function POST(request: NextRequest) {
                 // `slug` feeds resolveBoldSignMode(), which is slug-keyed AND column-keyed:
                 // `tenants.portal_experience` is the second term, read in a query of
                 // its own so an unreadable column cannot refuse this whole row.
-                .select('slug, company_name, contact_email, contact_phone, phone, address, admin_name, admin_email, currency_code, logo_url, boldsign_mode, boldsign_test_brand_id, boldsign_live_brand_id, monthly_tier_days, integration_bonzah, deposit_charge_enabled, deposit_mode, global_deposit_amount, security_deposit_enabled, timezone')
+                .select('slug, company_name, contact_email, contact_phone, phone, address, admin_name, admin_email, currency_code, logo_url, boldsign_mode, boldsign_test_brand_id, boldsign_live_brand_id, monthly_tier_days, distance_unit, integration_bonzah, deposit_charge_enabled, deposit_mode, global_deposit_amount, security_deposit_enabled, timezone')
                 .eq('id', body.tenantId)
                 .single();
             tenant = tenantData;
@@ -1511,6 +1534,16 @@ export async function POST(request: NextRequest) {
             // Tenant's own T&Cs and whether a real mileage allowance resolves for
             // this rental. Both drive conditional injection below: we only add a
             // clause the operator has actually configured, never an invented one.
+            if (rental?.id) {
+                const { data: invoice } = await supabase
+                    .from('invoices')
+                    .select('total_amount')
+                    .eq('rental_id', rental.id)
+                    .order('created_at', { ascending: true })
+                    .limit(1)
+                    .maybeSingle();
+                if (invoice?.total_amount != null) (rental as any).__total_paid = invoice.total_amount;
+            }
             termsBlockHtml = await fetchTenantTermsBlock(supabase, rental?.tenant_id);
             const _mileage = resolveAgreementMileage(rental, vehicle, (tenant as any)?.monthly_tier_days ?? 30);
             hasMileageConfigured = !_mileage.isUnspecified;

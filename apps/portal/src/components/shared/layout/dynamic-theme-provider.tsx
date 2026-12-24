@@ -6,7 +6,7 @@ import { useTenantBranding } from '@/hooks/use-tenant-branding';
 import { useTenant } from '@/contexts/TenantContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TenantNotFound } from '@/components/shared/layout/tenant-not-found';
-import { useV2 } from '@/lib/v2-context';
+import { usePortalExperience, useV2 } from '@/lib/v2-context';
 
 export function DynamicThemeProvider({
   children,
@@ -20,7 +20,7 @@ export function DynamicThemeProvider({
   // This hook applies dynamic theme colors from org settings. On the v2 theme
   // it writes the brand parameters to <body> instead of v1's tokens to <html>,
   // which the `.v2-theme` class would override.
-  useDynamicTheme({ v2Theme: useV2('theme') });
+  useDynamicTheme({ v2Theme: useV2('theme'), v1Look: !!usePortalExperience().v2Link });
   const { isLoading: brandingLoading, branding } = useTenantBranding();
   const {
     loading: tenantLoading,

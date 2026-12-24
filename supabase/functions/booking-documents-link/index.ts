@@ -65,6 +65,8 @@ import { handleCors, jsonResponse } from '../_shared/cors.ts';
 import { deriveBookingOrigin, buildDocumentsUrl } from '../_shared/booking-origin.ts';
 import { enqueueBookingEmail } from '../_shared/email-outbox.ts';
 import { bookingVerificationState, identityStatusFromV2, startFromBooking } from '../_shared/verification/booking.ts';
+import { requestSite } from '../_shared/lean-tenants.ts';
+import { fromV2Link } from '../_shared/v2-link.ts';
 
 /**
  * How long a documents link stays usable.
@@ -1167,6 +1169,19 @@ Deno.serve(async (req) => {
       .eq('id', rental.tenant_id)
       .maybeSingle();
     const tenantSlug: string | null = (tenantRow?.slug as string | null) ?? null;
+
+    // A company still on v1, working from its own v2 link (v2-<slug>…) or on a
+    // rental made the v2 way, gets the v2 identity step (Didit) here too. Same
+    // rule as `tenantBy` in simple-booking. Its v1 address is unchanged.
+    if (tenantRow && tenantRow.portal_experience !== 'v2') {
+      let v2 = fromV2Link(requestSite(req), tenantSlug);
+      if (!v2) {
+        const { data: plan } = await supabase
+          .from('rental_payment_plans').select('rental_id').eq('rental_id', rental.id).maybeSingle();
+        v2 = !!plan;
+      }
+      if (v2) tenantRow.portal_experience = 'v2';
+    }
 
     // ---- The resend action -------------------------------------------------
     // Handled AFTER the cancelled/verified guards and BEFORE the expiry check,

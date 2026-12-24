@@ -28,8 +28,8 @@ const FIELDS: Record<string, { label: string; hint?: string; type?: string; auto
   address_city: { label: 'City', autoComplete: 'address-level2' },
   address_state: { label: 'State', hint: 'Two letters, like FL', autoComplete: 'address-level1' },
   address_zip: { label: 'ZIP code', autoComplete: 'postal-code' },
-  license_number: { label: 'Licence number' },
-  license_state: { label: 'State on your licence', hint: 'Two letters, like FL' },
+  license_number: { label: 'License number' },
+  license_state: { label: 'State on your license', hint: 'Two letters, like FL' },
 };
 
 export function CoverForm({ tenantId, rental }: { tenantId: string; rental: CustomerRentalDetail }) {

@@ -172,7 +172,7 @@ export function BusyDaysCard({ data: loadedData, isLoading }: { data: BusyDays |
             <div>
               <dt className="text-[11px] text-[var(--pv-ink-3)]">Busiest day</dt>
               <dd className="mt-1 text-[13px] font-semibold leading-snug text-[var(--pv-ink)] sm:text-[15px]">
-                {format(parseISO(view.busiest.date), 'EEE d MMM')}
+                {format(parseISO(view.busiest.date), 'EEE, MMM d')}
                 <span className="ml-1.5 text-[12px] font-medium text-[var(--pv-accent-ink)]">
                   {Math.round(view.share(view.busiest.rented) * 100)}%
                 </span>

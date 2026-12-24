@@ -186,7 +186,7 @@ export function SecondaryDriverPanel({ rentalId }: { rentalId: string }) {
             <DialogHeader>
               <DialogTitle>Add Secondary Driver</DialogTitle>
               <DialogDescription>
-                We will email them a secure link to verify their driving licence.
+                We will email them a secure link to verify their driver’s license.
               </DialogDescription>
             </DialogHeader>
 

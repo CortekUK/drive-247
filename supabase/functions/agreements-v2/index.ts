@@ -9,6 +9,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
 import { handleAgreementsV2 } from './core.ts';
+import { agreementEmailSender } from './send-email.ts';
 import type { DbClient } from './auth.ts';
 
 const env = (key: string): string | undefined => Deno.env.get(key) ?? undefined;
@@ -40,6 +41,7 @@ Deno.serve(async (req: Request) => {
       fetch: (input, init) => fetch(input, init),
       env,
       waitUntil: (promise) => runtime?.waitUntil?.(promise),
+      sendEmail: agreementEmailSender(client),
     });
     return respond(outcome.body, outcome.status);
   } catch (e) {

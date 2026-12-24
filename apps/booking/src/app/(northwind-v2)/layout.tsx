@@ -10,6 +10,7 @@ import { ServiceWorkerRegistrarV2 } from "@nw/components/pwa/service-worker-regi
 import { CMS_EDIT_HEADER, TENANT_HEADER } from "@nw/lib/constants";
 import { resolveTenant } from "@nw/lib/cms/server";
 import { NORTHWIND_SITE_CSS } from "@nw/site-css";
+import { SuspendedNotice } from "@nw/site-v2/suspended-notice";
 
 /**
  * Root layout of Northwind's booking site v2 — the redesign being built beside
@@ -96,6 +97,7 @@ export default async function NorthwindV2RootLayout({ children }: { children: Re
   const requestHeaders = await headers();
   const tenantSlug = requestHeaders.get(TENANT_HEADER);
   const editMode = requestHeaders.get(CMS_EDIT_HEADER) === "1";
+  const tenant = await resolveTenant();
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -118,7 +120,11 @@ export default async function NorthwindV2RootLayout({ children }: { children: Re
         <Providers tenantSlug={tenantSlug}>
           {/* Installs the service worker that shows the offline page and receives push while the app is closed. */}
           <ServiceWorkerRegistrarV2 />
-          <NwBookingPauseGate>{children}</NwBookingPauseGate>
+          {tenant?.status === "suspended" ? (
+            <SuspendedNotice companyName={tenant.company_name || tenant.app_name} />
+          ) : (
+            <NwBookingPauseGate>{children}</NwBookingPauseGate>
+          )}
           {editMode && <CmsEditOverlay />}
         </Providers>
       </body>

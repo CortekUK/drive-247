@@ -11,6 +11,8 @@ import {
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { isV2LinkHost } from "@/lib/v2-link";
+import { v1LookColor } from "@portal-v2-shared/v1-look";
 import { supabase } from "@nw/integrations/supabase/client";
 import type { Database } from "@nw/integrations/supabase/types";
 import {
@@ -165,7 +167,10 @@ export type Tenant = Pick<
   // Settings → Consent: the versions a customer accepts at sign-in
   | "privacy_policy_version"
   | "terms_version"
->;
+> & {
+  /** On a v1 company's v2 link: `primary_color` is the colour its v1 site wears (shared/portal-v2/v1-look.ts). */
+  v1_look?: boolean;
+};
 
 /**
  * Explicit column list — never `select("*")`. `*` returns whatever the schema
@@ -292,7 +297,7 @@ const TENANT_SELECT = [
   "hide_vehicle_registration",
   "privacy_policy_version",
   "terms_version",
-] satisfies readonly (keyof Tenant)[];
+] satisfies readonly (keyof Omit<Tenant, "v1_look">)[];
 
 /**
  * Compile-time proof that the select list and the `Tenant` type cannot drift
@@ -303,7 +308,7 @@ const TENANT_SELECT = [
  */
 type AssertTrue<T extends true> = T;
 type _EveryTenantColumnIsSelected = AssertTrue<
-  [Exclude<keyof Tenant, (typeof TENANT_SELECT)[number]>] extends [never]
+  [Exclude<keyof Omit<Tenant, "v1_look">, (typeof TENANT_SELECT)[number]>] extends [never]
     ? true
     : false
 >;
@@ -351,6 +356,10 @@ async function fetchTenant(slug: string): Promise<Tenant | null> {
     );
   }
 
+  // Same as the server's `resolveTenant` (lib/cms/server.ts), so nothing repaints.
+  if (data && isV2LinkHost(window.location.hostname)) {
+    return { ...data, primary_color: v1LookColor(data, "site"), v1_look: true };
+  }
   return data;
 }
 

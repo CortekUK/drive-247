@@ -57,6 +57,8 @@ export function SiteV2Shell({
   fontClass,
   tenantName,
   tenantLogoUrl = null,
+  brandColor = null,
+  v1Look = false,
   siteSettings,
   blogEnabled = false,
   nav = DEFAULT_SITE_NAV,
@@ -69,6 +71,10 @@ export function SiteV2Shell({
   tenantName: string | null;
   /** The server's `tenants.logo_url` — the logo's fallback, in the first HTML. */
   tenantLogoUrl?: string | null;
+  /** The server's `tenants.primary_color`: without it every site opened in our indigo for about two seconds. */
+  brandColor?: string | null;
+  /** The server's `v1_look`: this is a v1 company's v2 link. */
+  v1Look?: boolean;
   /** The server's `site-settings` sections — the logo, in the first HTML. */
   siteSettings?: PageSections | null;
   /** "Show blog on website". /blog 404s when off, so no link to it then. */
@@ -82,7 +88,7 @@ export function SiteV2Shell({
   children: React.ReactNode;
 }) {
   const { tenant } = useTenant();
-  const brandVars = brandHslVars(tenant?.primary_color);
+  const brandVars = brandHslVars(tenant?.primary_color ?? brandColor, tenant?.v1_look ?? v1Look);
   const { status: customerStatus } = useCustomer();
   // Counts visits for the portal's Website dashboard; never while editing.
   useTrackVisits(customerStatus === 'loading' ? null : customerStatus === 'authenticated', editing);
@@ -99,7 +105,7 @@ export function SiteV2Shell({
       body.classList.remove(...classes);
       for (const [name] of entries) body.style.removeProperty(name);
     };
-  }, [fontClass, brandVars?.['--brand-h'], brandVars?.['--brand-s'], brandVars?.['--brand-l']]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fontClass, brandVars?.['--brand-h'], brandVars?.['--brand-s'], brandVars?.['--brand-l'], brandVars?.['--brand-fg']]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Every link keeps its place in the stored list, so the editor writes the right one.
   const all = cleanLinks(nav.links).map((link, index) => ({ ...link, index }));
@@ -174,6 +180,7 @@ function Brand({
       seed={siteSettings}
       nameSeed={tenantName}
       logoSeed={tenantLogoUrl}
+      liftPaleLogo
       className={cn(
         'inline-flex min-h-11 min-w-0 shrink items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pv-primary/30',
         '[&_img]:max-h-8 [&_img]:max-w-[140px] [&_span]:truncate [&_span]:text-[15px] [&_span]:text-pv-fg',

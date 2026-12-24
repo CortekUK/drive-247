@@ -23,7 +23,7 @@ const STAGE_OF: Record<BookingStepKey, StageId> = { id: "customer", protection: 
 export function StepsLeft({ rentalId, stage, onStage }: { rentalId: string; stage: StageId; onStage: (stage: StageId) => void }) {
   const { tenant } = useTenant();
   const on = useStaffFlow();
-  const { data } = useQuery({
+  const { data, isPending } = useQuery({
     queryKey: ["staff-booking-steps", rentalId],
     queryFn: () => fetchStaffBookingSteps(tenant!.id, rentalId),
     enabled: on && !!tenant?.id,
@@ -32,6 +32,11 @@ export function StepsLeft({ rentalId, stage, onStage }: { rentalId: string; stag
     refetchOnWindowFocus: true,
     staleTime: 0,
   });
+  // Hold the bar's place while the answer loads, so the stage below does not
+  // jump down under the pointer when it arrives (feat-031 issue 3).
+  if (on && tenant?.id && isPending) {
+    return <div aria-hidden="true" className="mb-4 h-[62px] shrink-0 animate-pulse rounded-3xl bg-card ring-1 ring-foreground/5 dark:ring-foreground/10" />;
+  }
   if (!data?.ok || !data.paid || data.cancelled || !data.canCancel || data.steps.every((step) => step.state === "done")) return null;
 
   const next = nextStep(data.steps);

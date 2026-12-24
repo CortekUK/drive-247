@@ -152,7 +152,7 @@ export const vehicleKey = (tenantId: string | undefined, id: string) =>
 const savedKey = (tenantId: string | undefined, id: string) => ["vehicle-v2-saved", tenantId, id] as const;
 
 const FIELD_LABELS: Record<string, string> = {
-  make: "the make", model: "the model", year: "the year", colour: "the colour", reg: "the plate",
+  make: "the make", model: "the model", year: "the year", colour: "the color", reg: "the plate",
   vin: "the VIN", description: "the description", fuel_type: "the fuel", category: "the class",
 };
 const labelFor = (k: string) => FIELD_LABELS[k] ?? k.replace(/_/g, " ");

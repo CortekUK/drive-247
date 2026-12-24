@@ -1,4 +1,4 @@
-import { sendCardFailedEmail, sendDisputeAlert } from "../_shared/billing-emails.ts";
+import { sendCardFailedEmail, sendDisputeAlert, sendTeamPaymentFailedAlert, sendTeamSubscriptionEndedAlert } from "../_shared/billing-emails.ts";
 import { jsonResponse, errorResponse } from "../_shared/cors.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -12,6 +12,7 @@ import {
 import { uploadPaidConversion } from "../_shared/google-ads-conversions.ts";
 import { STRIPE_AD_OPT_OUT_KEY } from "../_shared/ad-opt-out.ts";
 import { captureServer } from "../_shared/posthog-server.ts";
+import { closePausesResumedInStripe } from "../_shared/subscription-pause.ts";
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
@@ -114,7 +115,7 @@ Deno.serve(async (req) => {
         await handleSubscriptionUpdated(stripe, supabase, event.data.object, account);
         break;
       case "customer.subscription.deleted":
-        await handleSubscriptionDeleted(supabase, event.data.object, account);
+        await handleSubscriptionDeleted(supabase, event.data.object, account, event.livemode);
         break;
       // A card added under Wallet on Stripe's billing page becomes the customer's
       // default. The subscription itself does not change, so this is the only event.
@@ -130,7 +131,7 @@ Deno.serve(async (req) => {
       // Trial-ending emails are sent by customer-management-run (Haris, feat-010:
       // 3, 2 and 1 days before), not from this webhook, so a company gets one set.
       case "invoice.payment_failed":
-        await handleInvoicePaymentFailed(supabase, event.data.object);
+        await handleInvoicePaymentFailed(supabase, event.data.object, event.livemode);
         break;
       // An invoice can stop being owed WITHOUT being paid — support voids it as
       // goodwill, or Stripe writes it off. Nothing used to tell us, so the local
@@ -904,6 +905,14 @@ async function handleSubscriptionUpdated(
 
   const card = await resolveSubscriptionCard(stripe, fullSub);
 
+  // Resumed in Stripe by hand: close the pause booked here too.
+  try {
+    const closed = await closePausesResumedInStripe(supabase, fullSub.id, fullSub.pause_collection);
+    if (closed) console.log(`Closed ${closed} pause(s) for ${fullSub.id}: resumed in Stripe`);
+  } catch (e) {
+    console.error(`Could not close the pause for ${fullSub.id}:`, e);
+  }
+
   // READ FROM fullSub, NOT FROM THE EVENT.
   //
   // The event payload is a snapshot of the subscription when the event was
@@ -1208,8 +1217,19 @@ async function handleCustomerUpdated(stripe: Stripe, supabase: any, customer: an
   console.log(`Card on file recorded for tenant ${row.tenant_id} from customer.updated`);
 }
 
-async function handleSubscriptionDeleted(supabase: any, subscription: any, account: SubscriptionAccount) {
+async function handleSubscriptionDeleted(supabase: any, subscription: any, account: SubscriptionAccount, livemode: boolean) {
   const tenantId = subscription.metadata?.tenant_id;
+
+  // Read BEFORE the update: the team is told only about a subscription we know
+  // and that was paid at some point. 'incomplete' never was (an abandoned
+  // signup). 'canceled' still counts: the hourly reconciler can get there before
+  // this event does, and a Stripe redelivery is caught by the send's
+  // idempotency key.
+  const { data: before } = await supabase
+    .from("tenant_subscriptions")
+    .select("status, plan_name")
+    .eq("stripe_subscription_id", subscription.id)
+    .maybeSingle();
 
   const { error } = await supabase
     .from("tenant_subscriptions")
@@ -1260,6 +1280,20 @@ async function handleSubscriptionDeleted(supabase: any, subscription: any, accou
       console.log(`Subscription ${subscription.id} (${account}) deleted for tenant ${tenantId}, but another active subscription exists — keeping current plan`);
     } else {
       await supabase.from("tenants").update({ subscription_plan: "basic" }).eq("id", tenantId);
+
+      // Tell the team (Bryan) the company has left. Not for test mode, not for a
+      // subscription that never paid, and not for the UK subscription a migrated
+      // tenant leaves behind: the tenant flips to 'uae' before that cancel, and
+      // its deleted event can land before the new UAE row exists. Never throws.
+      const wasPaying = !!before && !["incomplete", "incomplete_expired"].includes(before.status);
+      let migratedAway = false;
+      if (wasPaying && account === "uk") {
+        const { data: t } = await supabase.from("tenants").select("subscription_account").eq("id", tenantId).maybeSingle();
+        migratedAway = t?.subscription_account === "uae";
+      }
+      if (livemode && wasPaying && !migratedAway) {
+        await sendTeamSubscriptionEndedAlert(supabase, tenantId, subscription, before?.plan_name ?? null);
+      }
     }
   }
   console.log(`Subscription ${subscription.id} deleted/canceled`);
@@ -1876,7 +1910,7 @@ async function handleInvoiceClosed(supabase: any, invoice: any, eventType: strin
   );
 }
 
-async function handleInvoicePaymentFailed(supabase: any, invoice: any) {
+async function handleInvoicePaymentFailed(supabase: any, invoice: any, livemode: boolean) {
   const customerId = invoice.customer;
 
   const subscriptionId = resolveInvoiceSubscriptionId(invoice);
@@ -1906,6 +1940,8 @@ async function handleInvoicePaymentFailed(supabase: any, invoice: any) {
 
   // feat-005 D13: tell the company, on every failed attempt (never throws).
   await sendCardFailedEmail(supabase, tenant.id, invoice);
+  // And the team (Bryan), so someone can call them. Live mode only; never throws.
+  await sendTeamPaymentFailedAlert(supabase, tenant.id, invoice, livemode);
 
   const { data: sub } = await supabase.from("tenant_subscriptions").select("id").eq("stripe_subscription_id", subscriptionId).maybeSingle();
 

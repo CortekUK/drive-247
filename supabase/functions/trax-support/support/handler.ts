@@ -1,4 +1,4 @@
-import { authorize, digest } from './auth.ts';
+import { authorize, digest, requestSite } from './auth.ts';
 import { conversationToken, verifyConversation, type Conversation } from './conversation.ts';
 import { KNOWLEDGE } from './knowledge.generated.ts';
 import { guideAvailable, guideNavigation, isFinanceQuestion, needsProviderEvidence, runTool, validateEntity, type Guide } from './registry.ts';
@@ -66,7 +66,7 @@ export async function handleSupportRequest(req:Request,deps:Dependencies):Promis
     const body=await boundedBody(req);onlyKeys(body,['type','message','tenantId','conversationId','contextScope','pageContext','navigation','locale','issueId','resumeId','ticket','policy','retentionHold']);
     const type=body.type??'message';
     if(!['message','context','navigate','recheck','resume','select_issue','new_issue','resolve_issue','tickets','ticket_detail','update_ticket','retention_policy','retention_preview','retention_hold'].includes(String(type)))throw new SupportError('tool_unavailable','Business actions are not available in this TRAX phase.',403);
-    const auth=await authorize(deps.reads,token,body.tenantId);auth.scope=await digest(auth.scope+authorizationRevision);
+    const auth=await authorize(deps.reads,token,body.tenantId,requestSite(req));auth.scope=await digest(auth.scope+authorizationRevision);
     if(body.contextScope!=null && body.contextScope!==auth.scope)throw new SupportError('context_changed','Account access changed. Start a new conversation.',409);
     const now=deps.now?.()??Date.now();
     let conversation=body.conversationId==null?{id:crypto.randomUUID(),expires:now+30*60_000} as Conversation:await verifyConversation(deps.signingSecret,auth,body.conversationId,now);
@@ -86,7 +86,7 @@ export async function handleSupportRequest(req:Request,deps:Dependencies):Promis
     }
     const env={auth,reads:deps.reads};let page:PageContext|undefined;
     if(body.pageContext!=null){const p=object(body.pageContext);onlyKeys(p,['kind','id']);if(typeof p.kind!=='string'||typeof p.id!=='string')throw new SupportError('invalid_input','Invalid page context.');page=p as unknown as PageContext;await validateEntity(env,page);}
-    const reauthorize=async()=>{const fresh=await authorize(deps.reads,token,body.tenantId);fresh.scope=await digest(fresh.scope+authorizationRevision);if(fresh.scope!==auth.scope)throw new SupportError('context_changed','Account access changed. Start a new conversation.',409);};
+    const reauthorize=async()=>{const fresh=await authorize(deps.reads,token,body.tenantId,requestSite(req));fresh.scope=await digest(fresh.scope+authorizationRevision);if(fresh.scope!==auth.scope)throw new SupportError('context_changed','Account access changed. Start a new conversation.',409);};
     const modelReady=!!(deps.model&&deps.operational&&deps.clock);
     const financeReady=modelReady&&financeScopes(auth,deps.finance?.policy).length>0;
     // A money question used to be diverted away from the model unless the STRIPE
@@ -204,7 +204,7 @@ export async function handleSupportRequest(req:Request,deps:Dependencies):Promis
       stateChanged=true;
     }
 
-    const fresh=await authorize(deps.reads,token,body.tenantId);fresh.scope=await digest(fresh.scope+authorizationRevision);
+    const fresh=await authorize(deps.reads,token,body.tenantId,requestSite(req));fresh.scope=await digest(fresh.scope+authorizationRevision);
     if(fresh.scope!==auth.scope)throw new SupportError('context_changed','Account access changed. Start a new conversation.',409);
     if(storageReady&&stateChanged){conversation.persisted=true;revision=await deps.store!.save(auth,conversation,revision);}
     if(storageReady){const latestAccess=await deps.store!.capabilities(fresh);if(JSON.stringify(latestAccess)!==JSON.stringify(supportAccess))throw new SupportError('context_changed','Support permissions changed. Reload this conversation.',409);}

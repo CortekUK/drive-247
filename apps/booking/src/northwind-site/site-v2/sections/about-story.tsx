@@ -19,12 +19,14 @@ import { EYEBROW, SITE_H2, SITE_WIDE } from "@nw/site-v2/kit";
  */
 export async function AboutStory() {
   const [story, editing] = await Promise.all([
-    loadSection("about", "about_story", { ...DEFAULT_ABOUT_STORY, eyebrow: "Our story", since_label: "since", hidden: false }),
+    loadSection("about", "about_story", { ...DEFAULT_ABOUT_STORY, eyebrow: "", since_label: "since", hidden: false }),
     isEditMode(),
   ]);
   if (story.hidden && !editing) return null;
   const [lead, ...rest] = htmlToParagraphs(story.content);
   const since = story.founded_year?.trim();
+  // "Our story" only over a story the company wrote.
+  const eyebrow = story.eyebrow.trim() || (story.content === DEFAULT_ABOUT_STORY.content ? "How it works" : "Our story");
 
   return (
     <section
@@ -39,7 +41,7 @@ export async function AboutStory() {
 
       <div data-reveal style={{ "--d": "100ms" } as React.CSSProperties}>
         <span className={cn(EYEBROW, "bg-pv-card")}>
-          <Editable path="about.about_story.eyebrow">{story.eyebrow}</Editable>
+          <Editable path="about.about_story.eyebrow">{eyebrow}</Editable>
           {since || editing ? (
             <>
               <span aria-hidden className="text-pv-muted-fg">·</span>

@@ -9,12 +9,17 @@ import { META_PIXEL_LOADER } from "@/lib/meta-pixel-snippet";
 import { LIVE_SITE_CHECK, POSTHOG_SCRIPT } from "@/lib/analytics";
 import { googleTagScript } from "@/lib/google-ads";
 import { gatedScript, privacyGateScript } from "@/lib/privacy-choices";
+import { siteVisitScript } from "@/lib/site-visit";
 import { CookieBanner } from "@/components/shared/cookie-banner";
 import "./globals.css";
 
 // The Google tag (Turo alternative page brief, Neema, 7 Dec 2026): the whole site, under the same two
 // rules as the pixels (not inside a frame, the live site only). Container GTM-P9GK2HJK (Neema, 11 Dec).
 const GOOGLE_TAG_SCRIPT = googleTagScript(LIVE_SITE_CHECK);
+
+// Our own visitor counter for the super admin's Ads tab (lib/site-visit.ts): analytics, so it waits
+// for consent in the UK/EU like PostHog does.
+const SITE_VISIT_SCRIPT = siteVisitScript(process.env.NEXT_PUBLIC_SUPABASE_URL);
 
 // The Meta pixel is a file (/scripts/mp.js, lib/meta-pixel-snippet.ts): inline, Next.js repeated it
 // as text in the page data and it showed twice in the page source (Neema, 11 Dec 2026).
@@ -122,6 +127,7 @@ export default function RootLayout({
         {POSTHOG_SCRIPT && (
           <script dangerouslySetInnerHTML={{ __html: gatedScript("analytics", `if(window.self===window.top){${POSTHOG_SCRIPT}}`) }} />
         )}
+        {SITE_VISIT_SCRIPT && <script dangerouslySetInnerHTML={{ __html: gatedScript("analytics", SITE_VISIT_SCRIPT) }} />}
       </head>
       <body className="font-sans antialiased">
         {/* No <noscript> pixel: without scripts there is no way to ask a UK/EU visitor first, or to

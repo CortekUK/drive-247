@@ -498,7 +498,7 @@ export function AvailabilityV2() {
                 aria-label="Choose a week"
                 className="min-w-[132px] rounded-full px-2.5 py-1 text-center text-[13px] max-sm:flex-1 font-medium tabular-nums transition-colors duration-200 ease-out hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-primary/10 motion-reduce:transition-none dark:hover:bg-[hsl(var(--v2-hover,var(--muted)))] dark:aria-expanded:bg-[hsl(var(--v2-hover,var(--muted)))]"
               >
-                {format(weekStart, 'd MMM')} – {format(addDays(weekStart, 6), 'd MMM yyyy')}
+                {format(weekStart, 'MMM d')} – {format(addDays(weekStart, 6), 'MMM d, yyyy')}
               </button>
             </PopoverTrigger>
             {/* Right-aligned to the date range, and kept 16px off the window

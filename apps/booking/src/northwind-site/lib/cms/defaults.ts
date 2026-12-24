@@ -179,16 +179,17 @@ export const DEFAULT_FEEDBACK_CTA = {
 /* ------------------------------------------------------------------- about */
 
 export const DEFAULT_ABOUT_HERO: HeroContent = {
-  title: "The Pinnacle of Luxury Mobility.",
-  subtitle:
-    "Founded in 2010 to provide the highest standard of premium vehicle rentals with unmatched flexibility and discretion.",
+  // Shown until a company writes its own, so it claims nothing about them: no founding
+  // year, no "luxury". It used to say both, on the site of a company renting economy cars.
+  title: "About us",
+  subtitle: "",
 };
 
 export const DEFAULT_ABOUT_STORY: AboutStoryContent = {
-  title: "Uncompromising Standards",
+  title: "Renting with us",
   founded_year: "",
   content:
-    "“What began as a boutique service has grown into the trusted choice for executives and discerning clients. We recognized a need for a service that truly understood the unique requirements of premium hire, offering flexible terms without compromising on quality.”",
+    "Every car we rent is listed online with its real price. Choose one, pick your dates and pay online. You check your license and sign your agreement from your phone, so collecting the car takes minutes.",
 };
 
 export const DEFAULT_WHY_CHOOSE_US: WhyChooseUsContent = {

@@ -175,7 +175,7 @@ export function DateTimePicker({
           }
         >
           <CalendarClock className="size-3.5 shrink-0" />
-          <span className="truncate">{selected ? format(selected, "EEE d MMM, h:mm a") : placeholder}</span>
+          <span className="truncate">{selected ? format(selected, "EEE, MMM d, h:mm a") : placeholder}</span>
         </button>
       </PopoverTrigger>
 

@@ -96,17 +96,17 @@ export async function callVerification<T>(action: string, body: Record<string, u
 
 /** The plain-words name of each result line (spec 07.12 to 07.20, 08.15). */
 export const LINE_LABEL: Record<string, string> = {
-  real_licence: "Real licence",
+  real_licence: "Real license",
   live_person: "Live person",
   face_match: "Face match",
   details_saved: "Details saved",
   not_expired: "Not expired",
   old_enough: "Old enough",
   name_matches: "Name matches",
-  licence_type: "Right type of licence",
+  licence_type: "Right type of license",
   not_blocked: "Not blocked, not a repeat",
   document_kind: "Kind of document",
-  licence_status: "Licence active with the state",
+  licence_status: "License active with the state",
   driving_record: "Driving record",
   criminal_record: "Criminal record",
   premium: "Premium check",

@@ -3,6 +3,8 @@ import { recordWebhookDelivery } from '../_shared/webhook-health.ts';
 import { handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts';
 import { getBoldSignApiKey, getBoldSignBaseUrl, getTenantBoldSignMode } from '../_shared/boldsign-client.ts';
 import type { BoldSignMode } from '../_shared/boldsign-client.ts';
+import { handleIndividualEvent } from '../agreements-v2/webhook-event.ts';
+import { agreementEmailSender } from '../agreements-v2/send-email.ts';
 
 interface BoldSignEvent {
   event: {
@@ -70,6 +72,22 @@ function isStatusRegression(current: string | null | undefined, incoming: string
   const to = STATUS_RANK[incoming];
   if (from === undefined || to === undefined) return false;
   return to < from;
+}
+
+/**
+ * The id of a customer's "agreement signed" notice, always the same one for the
+ * same document and person. BoldSign sends Signed and then Completed, and the
+ * booking site hands us Completed as well, so one signature came in two or three
+ * times and the renter was told each time. Two calls can run side by side, so
+ * the database's primary key does the refusing, not a look first.
+ */
+async function signedNoticeId(documentId: string, customerUserId: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`agreement-signed:${documentId}:${customerUserId}`);
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).slice(0, 16);
+  hash[6] = (hash[6] & 0x0f) | 0x80; // uuid version 8 (custom)
+  hash[8] = (hash[8] & 0x3f) | 0x80; // uuid variant
+  const hex = Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 async function downloadSignedDocument(
@@ -178,8 +196,24 @@ async function handleBoldSignWebhook(supabaseClient: ReturnType<typeof createCli
         .single();
 
       if (rentalError || !rentalData) {
-        console.error('Rental not found for document:', documentId);
-        return { ok: false, error: 'Rental not found' };
+        // Step 3: an agreement sent on its own, not tied to a rental. Without this
+        // it stayed Pending after signing until someone reloaded the list (feat-031).
+        const individual = await handleIndividualEvent(documentId, eventType, {
+          client: supabaseClient as any,
+          fetch: (input, init) => fetch(input, init),
+          env: (key) => Deno.env.get(key) ?? undefined,
+          sendEmail: agreementEmailSender(supabaseClient),
+        });
+        if (individual) {
+          console.log('Individual agreement:', documentId, eventType, individual.status ?? individual.error);
+          return individual;
+        }
+
+        // Production and staging share one BoldSign account, so each receives the
+        // other's events. A document we never issued is not an error: answer 200 so
+        // BoldSign does not retry it or switch the webhook off (feat-031 Q3).
+        console.log('Document not issued here, ignored:', documentId);
+        return { ok: true, ignored: 'unknown_document' } as any;
       }
       rental = rentalData;
     }
@@ -331,8 +365,11 @@ async function handleBoldSignWebhook(supabaseClient: ReturnType<typeof createCli
       console.warn('Additional driver signing status sync failed:', signerSyncErr);
     }
 
-    // Send customer notification when agreement is signed or completed
-    if (mappedStatus === 'signed' || mappedStatus === 'completed') {
+    // Send customer notification when agreement is signed or completed. Not for
+    // a document already voided, declined or expired: a late event for one told
+    // the renter it was signed.
+    const endedUnsigned = ['voided', 'declined', 'expired'].includes(String(agreement?.document_status));
+    if (!endedUnsigned && (mappedStatus === 'signed' || mappedStatus === 'completed')) {
       try {
         const { data: customerUser } = await supabaseClient
           .from('customer_users')
@@ -351,9 +388,10 @@ async function handleBoldSignWebhook(supabaseClient: ReturnType<typeof createCli
 
           const companyName = tenantData?.company_name || tenantData?.app_name || 'Drive 247';
 
-          await supabaseClient
+          const { error: noticeError } = await supabaseClient
             .from('customer_notifications')
             .insert({
+              id: await signedNoticeId(documentId, customerUser.id),
               customer_user_id: customerUser.id,
               tenant_id: rental.tenant_id,
               title: 'Rental Agreement Signed',
@@ -362,7 +400,12 @@ async function handleBoldSignWebhook(supabaseClient: ReturnType<typeof createCli
               link: '/portal/agreements',
               metadata: { rental_id: rental.id, document_id: documentId },
             });
-          console.log('Agreement signed notification sent to customer:', customerUser.id);
+          // 23505: this signature was already told to them.
+          if (noticeError && noticeError.code !== '23505') {
+            console.warn('Failed to create agreement signed notification:', noticeError);
+          } else if (!noticeError) {
+            console.log('Agreement signed notification sent to customer:', customerUser.id);
+          }
         }
       } catch (notifErr) {
         console.warn('Failed to create agreement signed notification:', notifErr);

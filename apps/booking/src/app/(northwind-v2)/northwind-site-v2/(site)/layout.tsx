@@ -37,6 +37,8 @@ export default async function SiteV2Layout({ children }: { children: React.React
       fontClass={manrope.variable}
       tenantName={tenantName}
       tenantLogoUrl={tenant?.logo_url?.trim() || null}
+      brandColor={tenant?.primary_color ?? null}
+      v1Look={tenant?.v1_look}
       siteSettings={siteSettings}
       blogEnabled={blogEnabled}
       nav={getSection(siteSettings, "navigation", DEFAULT_SITE_NAV)}

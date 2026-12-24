@@ -5,7 +5,7 @@ import { CalendarDays, Check, ChevronDown, Search } from "lucide-react-nw";
 
 import { formatClockLabel } from "@nw/components/booking/time-utils";
 import { EMPTY_FILTERS, filterVehicles } from "@nw/components/fleet/fleet-filters";
-import { toFleetVehicle, type FleetVehicle } from "@nw/components/fleet/fleet-vehicle";
+import { openingRate, RATE_PERIOD_EACH, toFleetVehicle, type FleetVehicle } from "@nw/components/fleet/fleet-vehicle";
 import { Skeleton } from "@nw/components/ui/skeleton";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
 import { useVehicles } from "@nw/hooks/use-vehicles";
@@ -18,7 +18,8 @@ import { PRIMARY_BUTTON, QUIET_LINK } from "../book/steps/step-shell";
 import { prettyDate } from "../book/trip-calendar";
 import type { BookingFlow } from "../book/use-booking-flow";
 import { CarDialog } from "./car-dialog";
-import { BAR_FIELD, PlacePicker } from "./place-picker";
+import { DeliveryAddress, type DeliverySetup } from "./delivery-address";
+import { BAR_FIELD, PlacePicker, TO_ME } from "./place-picker";
 import { TripPanel } from "./trip-panel";
 
 /** A car on screen: priced for the trip once there are dates, by the day before. */
@@ -33,9 +34,17 @@ export interface PlaceOption {
   id: string | null;
   label: string;
   address: string | null;
-  /** What using it adds to the bill: its fee is charged for the pickup and the return. */
+  /** What using it adds to the bill: the pickup and the return, each at the company's own price. */
   fee: number;
+  /** The fee is the lowest it can be: the real one needs the address. */
+  from?: boolean;
+  /** Set when the car does not come back here: where it goes instead. */
+  returnTo?: string | null;
 }
+
+/** The rental itself: the deposit is money the customer gets back, so it is never mixed into the price. */
+export const rentalPrice = (quote: QuoteResult) => quote.grandTotal - quote.chargedSecurityDeposit;
+export const depositOf = (quote: QuoteResult) => quote.chargedSecurityDeposit || quote.depositHeldAmount;
 
 type SortKey = "cheap" | "dear" | "new";
 
@@ -45,11 +54,13 @@ type SortKey = "cheap" | "dear" | "new";
  * trip up stays at its foot with "Continue to payment". Nothing scrolls inside
  * a box, and no car is ever picked for the customer.
  */
-export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSelect, presetVehicleId, onContinue }: {
+export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicleId, onSelect, presetVehicleId, onContinue }: {
   flow: BookingFlow;
   places: readonly PlaceOption[];
   placeId: string | null;
   onPlace: (id: string | null) => void;
+  /** The customer's own address, when they chose to have the car brought to them. */
+  delivery: DeliverySetup;
   vehicleId: string | null;
   onSelect: (id: string) => void;
   /** The car the customer came from: first in the list. */
@@ -107,7 +118,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
   const fuels = useMemo(() => optionsOf(here, (car) => car.fleet.fuelType).filter((value) => !types.includes(value)), [here, types]);
 
   const shown = useMemo(() => {
-    const price = (car: CarItem) => car.quote?.grandTotal ?? car.fleet.dailyRent ?? Number.POSITIVE_INFINITY;
+    const price = (car: CarItem) => (car.quote ? rentalPrice(car.quote) : (openingRate(car.fleet)?.amount ?? Number.POSITIVE_INFINITY));
     const found = new Set(filterVehicles(here.map((car) => car.fleet), { ...EMPTY_FILTERS, search }).map((v) => v.id));
     return here
       .filter(
@@ -149,20 +160,38 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
   }, [chosenName]);
   const notFree = hasDates && !loading && !failed && vehicleId !== null && chosen === null;
   const place = places.find((p) => p.id === placeId) ?? places[0];
+  const toMe = placeId === TO_ME;
+  const needsAddress = toMe && delivery.address === "";
   const { trip } = flow;
   const tripLabel = `${prettyDate(trip.pickupDate)} to ${prettyDate(trip.dropoffDate)} (${flow.days} ${flow.days === 1 ? "day" : "days"})`;
+
+  const cost = (quote: QuoteResult) => (
+    <>
+      <Strong>{formatCurrency(rentalPrice(quote))}</Strong>
+      {depositOf(quote) > 0 ? <>, plus a {formatCurrency(depositOf(quote))} refundable deposit</> : null}
+    </>
+  );
 
   let overview: React.ReactNode;
   if (!hasDates) overview = "Pick your dates to see which cars are free and the full price.";
   else if (loading) overview = "Checking which cars are free…";
   else if (notFree) overview = `${lastName ?? "That car"} isn't free here on those dates. Choose another car.`;
-  else if (chosen?.quote) {
+  else if (chosen && needsAddress) overview = "Pick your address above to see the full price.";
+  else if (chosen?.quote && toMe) {
+    overview = (
+      <>
+        We bring the <Strong>{chosen.fleet.name}</Strong> to <Strong>{delivery.address}</Strong> on{" "}
+        <Strong>{prettyDate(trip.pickupDate)} at {formatClockLabel(trip.pickupTime)}</Strong> and collect it there on{" "}
+        <Strong>{prettyDate(trip.dropoffDate)} at {formatClockLabel(trip.dropoffTime)}</Strong> for {cost(chosen.quote)}.
+      </>
+    );
+  } else if (chosen?.quote) {
     overview = (
       <>
         You will pick up the <Strong>{chosen.fleet.name}</Strong> from <Strong>{place?.label ?? "the company's address"}</Strong> on{" "}
         <Strong>{prettyDate(trip.pickupDate)} at {formatClockLabel(trip.pickupTime)}</Strong> until{" "}
-        <Strong>{prettyDate(trip.dropoffDate)} at {formatClockLabel(trip.dropoffTime)}</Strong> for{" "}
-        <Strong>{formatCurrency(chosen.quote.grandTotal)}</Strong>.
+        <Strong>{prettyDate(trip.dropoffDate)} at {formatClockLabel(trip.dropoffTime)}</Strong>
+        {place?.returnTo ? <>, return it to <Strong>{place.returnTo}</Strong>,</> : null} for {cost(chosen.quote)}.
       </>
     );
   } else if (failed) overview = tripLabel;
@@ -194,6 +223,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
         </button>
       </div>
 
+      {toMe ? <DeliveryAddress {...delivery} /> : null}
       {open ? (
         <TripPanel
           flow={flow}
@@ -284,7 +314,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, vehicleId, onSele
         </p>
         <button
           type="button"
-          disabled={hasDates && (!chosen?.quote || loading)}
+          disabled={hasDates && (!chosen?.quote || loading || needsAddress)}
           onClick={hasDates ? onContinue : openDates}
           className={cn(PRIMARY_BUTTON, "shrink-0 lg:w-auto lg:px-9")}
         >
@@ -350,7 +380,9 @@ function CarCard({ car, selected, onOpen, onSelect }: {
   onSelect: () => void;
 }) {
   const { formatCurrency } = useTenantBranding();
-  const price = car.quote ? car.quote.grandTotal : car.fleet.dailyRent;
+  const rate = openingRate(car.fleet);
+  const price = car.quote ? rentalPrice(car.quote) : rate?.amount;
+  const deposit = car.quote ? depositOf(car.quote) : 0;
   // A photo that no longer loads falls back to the drawing, never to an empty box.
   const [broken, setBroken] = useState(false);
   return (
@@ -397,9 +429,10 @@ function CarCard({ car, selected, onOpen, onSelect }: {
           </span>
           {price ? (
             <span className="mt-0.5 block text-[14px] font-semibold tabular-nums text-pv-fg">
-              {formatCurrency(price)} <span className="font-normal text-pv-muted-fg">{car.quote ? "total" : "a day"}</span>
+              {formatCurrency(price)} <span className="font-normal text-pv-muted-fg">{car.quote ? "total" : rate ? RATE_PERIOD_EACH[rate.period] : null}</span>
             </span>
           ) : null}
+          {deposit > 0 ? <span className="block text-[12px] tabular-nums text-pv-muted-fg">+ {formatCurrency(deposit)} refundable deposit</span> : null}
         </span>
         <button
           type="button"

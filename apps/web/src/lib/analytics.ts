@@ -88,6 +88,8 @@ type PostHog = {
   capture: (event: string, properties?: Record<string, unknown>) => void;
   identify: (id: string, properties?: Record<string, unknown>) => void;
   register?: (properties: Record<string, unknown>) => void;
+  get_distinct_id?: () => string;
+  get_session_id?: () => string;
 };
 
 function posthog(): PostHog | null {
@@ -145,6 +147,25 @@ export function registerSignupLead(leadId: string): void {
     posthog()?.register?.({ signup_lead_id: leadId });
   } catch {
     /* analytics never gets in the way */
+  }
+}
+
+/**
+ * This browser's PostHog ids, saved on the signup lead (Leads, Ghulam 21 Dec
+ * 2026) so admin can open this person's own session recording. Ids only:
+ * nothing typed. Empty when PostHog is not loaded (dev, blocked).
+ */
+export function posthogIds(): { distinctId?: string; sessionId?: string } {
+  try {
+    const ph = posthog();
+    const distinctId = ph?.get_distinct_id?.();
+    const sessionId = ph?.get_session_id?.();
+    return {
+      ...(typeof distinctId === "string" && distinctId ? { distinctId } : {}),
+      ...(typeof sessionId === "string" && sessionId ? { sessionId } : {}),
+    };
+  } catch {
+    return {};
   }
 }
 

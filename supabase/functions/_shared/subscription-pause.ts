@@ -165,6 +165,40 @@ async function stripeFor(db: Db, tenantId: string, sub: SubLite): Promise<any> {
   return getSubscriptionStripeClientForAccount(account, mode);
 }
 
+/**
+ * Billing was switched back on in Stripe by hand (Resume payment collection),
+ * so the pause booked here is over: close it, or the company stays "Paused"
+ * in Super Admin and Pausing Accounts while Stripe bills it (Haris, 23 Dec
+ * 2026). Only a pause whose Stripe pause was applied is closed; a scheduled
+ * one, or one still being applied, has no Stripe pause to lose. The caller
+ * passes Stripe's CURRENT pause_collection (a fresh retrieve, never an event
+ * snapshot, which can arrive late and out of order). Nothing is charged for
+ * the days used: whoever resumed in Stripe chose when billing restarts.
+ */
+export async function closePausesResumedInStripe(
+  db: Db,
+  stripeSubscriptionId: string,
+  currentPauseCollection: unknown,
+): Promise<number> {
+  if (currentPauseCollection || !stripeSubscriptionId) return 0;
+  const now = new Date().toISOString();
+  const { data, error } = await db
+    .from("tenant_subscription_pauses")
+    .update({
+      status: "ended",
+      ended_at: now,
+      updated_at: now,
+      stripe_status: "resumed",
+      stripe_error: "Billing was switched back on in Stripe by hand",
+    })
+    .eq("stripe_subscription_id", stripeSubscriptionId)
+    .eq("status", "active")
+    .eq("stripe_status", "applied")
+    .select("id");
+  if (error) throw error;
+  return (data ?? []).length;
+}
+
 /** Pause collection until `endsAt`. Stripe resumes by itself at that moment. */
 export async function stripePause(db: Db, tenantId: string, sub: SubLite, endsAt: Date): Promise<void> {
   if (!sub.stripe_subscription_id) throw new Error("No Stripe subscription");

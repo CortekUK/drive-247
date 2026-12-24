@@ -29,6 +29,7 @@
  * A failed save keeps the editor open and says why.
  */
 
+import { toast } from "@/hooks/use-toast";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { EditorContent, useEditor } from "@tiptap/react";
@@ -42,7 +43,7 @@ import { AgreementPreviewV2, isBlankAgreementHtml } from "@/components/agreement
 import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { renderAgreementHtml } from "@/lib/agreements-v2/render";
 import { cn } from "@/lib/utils";
-import { createAgreementEditorExtensions, isInsideTableOrList, SIGNATURE_PLACEMENT_REASON } from "./editor-extensions";
+import { createAgreementEditorExtensions, isInsideTableOrList, OPERATOR_SIGNATURE_NODE, SIGNATURE_PLACEMENT_REASON } from "./editor-extensions";
 import { EditorToolbarV2 } from "./editor-toolbar-v2";
 import { SelectionBarV2, SlashMenuV2 } from "./slash-menu-v2";
 import { EditorSidePanelV2, type SidePanelTabV2 } from "./editor-side-panel-v2";
@@ -323,6 +324,8 @@ function EditorWorkspace({
     } catch (e) {
       if (mounted.current) {
         setSaveError(errorMessage(e));
+        // The red line sits at the very top edge and is easy to miss (feat-031 issue 1).
+        toast({ title: "Not saved", description: errorMessage(e), variant: "destructive" });
         setSaving(false);
       }
       return false;
@@ -361,6 +364,23 @@ function EditorWorkspace({
    */
   const insertSignature = (src: string): string | null => {
     if (!editor) return "The editor is still loading. Try again in a moment.";
+    // With no cursor placed yet, the company's signature belongs in the
+    // "FOR THE COMPANY" block, not at the end of the document under the
+    // customer's lines (feat-031 ED6). It goes just before "FOR THE CUSTOMER".
+    if (!focusedOnce.current) {
+      const at = companySignaturePosition(editor.state.doc);
+      if (at !== null) {
+        const placed = editor
+          .chain()
+          .focus()
+          .insertContentAt(at, { type: OPERATOR_SIGNATURE_NODE, attrs: { src } })
+          .run();
+        if (placed) {
+          afterInsert();
+          return null;
+        }
+      }
+    }
     const chain = editor.chain();
     const inserted = (focusedOnce.current ? chain.focus() : chain.focus("end")).insertOperatorSignature(src).run();
     if (!inserted) {
@@ -902,4 +922,25 @@ function EditorWorkspace({
       </DialogPrimitive.Content>
     </DialogPortal>
   );
+}
+
+/**
+ * Where the company's signature goes when nobody has placed the cursor: under
+ * the company's "Signature:" line, else just before the "FOR THE CUSTOMER" line, when a "FOR THE COMPANY" line comes
+ * before it. Null when the document has no such pair.
+ */
+function companySignaturePosition(doc: import("@tiptap/pm/model").Node): number | null {
+  let company = false;
+  let at: number | null = null;
+  doc.descendants((node, pos) => {
+    if (at !== null) return false;
+    if (!node.isTextblock) return true;
+    const text = node.textContent.trim().toUpperCase();
+    if (text.startsWith("FOR THE COMPANY")) company = true;
+    // The company's own "Signature:" line (starter-content.ts) is the place for it.
+    else if (company && text.startsWith("SIGNATURE:")) at = pos + node.nodeSize;
+    else if (company && text.startsWith("FOR THE CUSTOMER")) at = pos;
+    return false;
+  });
+  return at;
 }

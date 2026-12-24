@@ -25,7 +25,11 @@
  *     tenant, it is reported as an orphan, never guessed at.
  *  4. Scope with {"tenantId": "..."} to rehearse on exactly one tenant first.
  *
- * POST body: { dryRun?: boolean (default true), tenantId?: string }
+ * POST body: { dryRun?: boolean (default true), tenantId?: string,
+ *              background?: boolean (answer at once, finish in the background) }
+ *
+ * A full writing run (dryRun false, no tenantId) is recorded in
+ * stripe_sync_runs: the hourly cron and the admin "Sync with Stripe" button.
  */
 import {
   getSubscriptionStripeClientForAccount,
@@ -34,6 +38,7 @@ import {
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { requireActiveSubscription } from "../_shared/subscription-gate.ts";
+import { closePausesResumedInStripe } from "../_shared/subscription-pause.ts";
 import { sendAccessStoppedEmail, sendCancellationReminder } from "../_shared/billing-emails.ts";
 
 type Mode = "test" | "live";
@@ -55,6 +60,13 @@ interface Snapshot {
   trial_end: string | null;
   card_brand: string | null;
   card_last4: string | null;
+  // The Stripe customer as Stripe's Subscriptions page lists it, and the
+  // pause state, for the admin Subscriptions tab (Ghulam, 21 Dec 2026).
+  customer_email: string | null;
+  customer_name: string | null;
+  pause_collection: string | null;
+  stripe_mode: Mode;
+  stripe_created_at: string | null;
 }
 
 /** Unix seconds -> ISO, or null. Never throws (the original webhook bug). */
@@ -187,6 +199,8 @@ function toSnapshot(
   card?: { brand: string | null; last4: string | null },
 ): Snapshot {
   const period = resolvePeriod(sub);
+  // Expanded by the list call (data.customer); a bare id gives no name/email.
+  const cust = typeof sub.customer === "object" && sub.customer ? sub.customer : null;
   const pm = typeof sub.default_payment_method === "object"
     ? sub.default_payment_method
     : null;
@@ -209,6 +223,11 @@ function toSnapshot(
     trial_end: toIso(sub.trial_end),
     card_brand: card ? card.brand : (pm?.card?.brand ?? null),
     card_last4: card ? card.last4 : (pm?.card?.last4 ?? null),
+    customer_email: cust && !cust.deleted ? (cust.email ?? null) : null,
+    customer_name: cust && !cust.deleted ? (cust.name ?? null) : null,
+    pause_collection: sub.pause_collection?.behavior ?? null,
+    stripe_mode: mode,
+    stripe_created_at: toIso(sub.created),
   };
 }
 
@@ -271,6 +290,11 @@ const COMPARED = [
   "trial_end",
   "card_brand",
   "card_last4",
+  "customer_email",
+  "customer_name",
+  "pause_collection",
+  "stripe_mode",
+  "stripe_created_at",
 ] as const;
 
 /** Normalise for comparison so 2026-01-01T00:00:00.000Z == 2026-01-01T00:00:00+00. */
@@ -504,6 +528,31 @@ async function reconcileInvoicesForSubscription(
   return { seen, changes, errors };
 }
 
+/**
+ * Runs fn over items, at most `limit` at a time. A throw on one item is
+ * logged and handed to onError; the others carry on.
+ */
+async function eachLimit<T>(
+  items: T[],
+  limit: number,
+  onError: (item: T, e: unknown) => void,
+  fn: (item: T) => Promise<void>,
+): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const item = items[next++];
+      try {
+        await fn(item);
+      } catch (e) {
+        console.error("[reconcile] subscription failed:", (e as any)?.message ?? e);
+        onError(item, e);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
+
 Deno.serve(async (req) => {
   const cors = handleCors(req);
   if (cors) return cors;
@@ -548,10 +597,15 @@ Deno.serve(async (req) => {
 
   let dryRun = true;
   let onlyTenantId: string | null = null;
+  // background: answer at once and run on (the admin "Sync with Stripe"
+  // button); the page follows the run through stripe_sync_runs.
+  let background = false;
+  const source = bearer === serviceKey ? "cron" : "button";
   try {
     const body = await req.json();
     if (body?.dryRun === false) dryRun = false;
     if (typeof body?.tenantId === "string") onlyTenantId = body.tenantId;
+    if (body?.background === true) background = true;
   } catch {
     /* no body — safest defaults (dry run, all tenants) */
   }
@@ -561,6 +615,7 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
+  const work = async (): Promise<Record<string, any>> => {
   const started = new Date().toISOString();
 
   // feat-005 G6: an add-on a company removed stays until its paid period ends
@@ -649,22 +704,24 @@ Deno.serve(async (req) => {
 
     try {
       // status:'all' so canceled/incomplete_expired are seen, not just active.
+      // Read every subscription first, then work through them six at a time:
+      // one after another took several minutes, too slow for the admin
+      // "Sync with Stripe" button. Each subscription is independent, and a
+      // failure on one is recorded without stopping the rest.
+      const subs: any[] = [];
       for await (const sub of stripe.subscriptions.list({
         status: "all",
         limit: 100,
-        expand: ["data.default_payment_method"],
-      })) {
+        expand: ["data.default_payment_method", "data.customer"],
+      })) subs.push(sub);
+
+      await eachLimit(subs, 6, (sub, e) => {
+        errors.push({ account, mode, stripe_subscription_id: sub?.id, error: String((e as any)?.message ?? e) });
+      }, async (sub: any) => {
         stripeCount++;
-        // Look the card up beyond default_payment_method — see
-        // resolveCardForSnapshot. Only costs an extra call when nothing is
-        // pinned to the subscription, which is exactly the case that was
-        // recording no card at all.
-        const resolvedCard = await resolveCardForSnapshot(stripe, sub);
-        if (resolvedCard.last4) cardLookup.found++; else cardLookup.none++;
-        if (!(typeof sub.default_payment_method === "object" && sub.default_payment_method?.card) && resolvedCard.last4) {
-          cardLookup.recovered++;
-        }
-        const snap = toSnapshot(sub, account, mode, resolvedCard);
+        // Which company first: a subscription no company owns is reported and
+        // skipped before any card lookup (up to four Stripe calls) is spent on it.
+        let snap = toSnapshot(sub, account, mode);
         const { tenantId, via } = await resolveTenantId(supabase, sub, snap);
 
         if (!tenantId) {
@@ -674,10 +731,25 @@ Deno.serve(async (req) => {
             stripe_subscription_id: snap.stripe_subscription_id,
             stripe_customer_id: snap.stripe_customer_id,
             status: snap.status,
+            // So the admin Subscriptions tab can list it like Stripe does.
+            customer_email: snap.customer_email,
+            customer_name: snap.customer_name,
+            stripe_created_at: snap.stripe_created_at,
           });
-          continue;
+          return;
         }
-        if (onlyTenantId && tenantId !== onlyTenantId) continue;
+        if (onlyTenantId && tenantId !== onlyTenantId) return;
+
+        // Look the card up beyond default_payment_method — see
+        // resolveCardForSnapshot. Only costs an extra call when nothing is
+        // pinned to the subscription, which is exactly the case that was
+        // recording no card at all.
+        const resolvedCard = await resolveCardForSnapshot(stripe, sub);
+        if (resolvedCard.last4) cardLookup.found++; else cardLookup.none++;
+        if (!(typeof sub.default_payment_method === "object" && sub.default_payment_method?.card) && resolvedCard.last4) {
+          cardLookup.recovered++;
+        }
+        snap = toSnapshot(sub, account, mode, resolvedCard);
 
         // EXISTENCE CHECK (must precede any write attempt).
         //
@@ -699,10 +771,14 @@ Deno.serve(async (req) => {
             stripe_subscription_id: snap.stripe_subscription_id,
             stripe_customer_id: snap.stripe_customer_id,
             status: snap.status,
+            // So the admin Subscriptions tab can list it like Stripe does.
+            customer_email: snap.customer_email,
+            customer_name: snap.customer_name,
+            stripe_created_at: snap.stripe_created_at,
             metadata_tenant_id: tenantId,
             reason: "tenant no longer exists — stale Stripe subscription",
           });
-          continue;
+          return;
         }
 
         // POST-MIGRATION GUARD — mirrors handleSubscriptionUpdated.
@@ -723,9 +799,14 @@ Deno.serve(async (req) => {
               tenant_id: tenantId,
               stripe_subscription_id: snap.stripe_subscription_id,
               stripe_status: snap.status,
+              account,
+              mode,
+              customer_email: snap.customer_email,
+              customer_name: snap.customer_name,
+              stripe_created_at: snap.stripe_created_at,
               reason: "tenant migrated to UAE; legacy UK subscription is retired",
             });
-            continue;
+            return;
           }
         }
 
@@ -799,7 +880,7 @@ Deno.serve(async (req) => {
         }
 
         const isNew = !row;
-        if (!isNew && Object.keys(diff).length === 0) continue;
+        if (!isNew && Object.keys(diff).length === 0) return;
 
         changes.push({
           tenant_id: tenantId,
@@ -838,6 +919,12 @@ Deno.serve(async (req) => {
             ...(snap.card_brand || !row ? { card_brand: snap.card_brand } : {}),
             ...(snap.card_last4 || !row ? { card_last4: snap.card_last4 } : {}),
             stripe_account: account,
+            stripe_mode: snap.stripe_mode,
+            pause_collection: snap.pause_collection,
+            ...(snap.stripe_created_at ? { stripe_created_at: snap.stripe_created_at } : {}),
+            // Never blank a stored customer name/email (a deleted customer reads as null).
+            ...(snap.customer_email ? { customer_email: snap.customer_email } : {}),
+            ...(snap.customer_name ? { customer_name: snap.customer_name } : {}),
             last_synced_at: new Date().toISOString(),
             last_sync_source: "reconcile",
             // Never clobber a stored period with null (see webhook fix).
@@ -860,16 +947,26 @@ Deno.serve(async (req) => {
               error: error.message,
             });
           }
+          // Resumed in Stripe by hand: close the pause booked here too.
+          try {
+            await closePausesResumedInStripe(supabase, snap.stripe_subscription_id, snap.pause_collection);
+          } catch (e) {
+            errors.push({
+              tenant_id: tenantId,
+              stripe_subscription_id: snap.stripe_subscription_id,
+              error: `close pause: ${(e as Error)?.message ?? e}`,
+            });
+          }
           // NOTE: deliberately no writes to `tenants` here — see invariant 2.
           // Plan name and go-live remain the webhook's business.
         }
-      }
+      });
     } catch (e) {
       errors.push({ account, mode, error: String((e as any)?.message ?? e) });
     }
   }
 
-  return jsonResponse({
+  return {
     ok: true,
     dryRun,
     startedAt: started,
@@ -888,5 +985,61 @@ Deno.serve(async (req) => {
     skippedCells: skipped,
     cardLookup,
     errors,
-  });
+  };
+  };
+
+  // Every full writing run is recorded, so the admin Subscriptions tab can say
+  // when the data was last checked against Stripe and what did not match.
+  const fullRun = !dryRun && !onlyTenantId;
+  let runId: string | null = null;
+  if (fullRun) {
+    const { data: run, error: runErr } = await supabase
+      .from("stripe_sync_runs").insert({ source }).select("id").maybeSingle();
+    if (runErr) console.error("[reconcile] could not record the run:", runErr.message);
+    runId = run?.id ?? null;
+  }
+
+  const exec = async (): Promise<Record<string, any>> => {
+    try {
+      const r = await work();
+      if (runId) {
+        await supabase.from("stripe_sync_runs").update({
+          finished_at: new Date().toISOString(),
+          ok: (r.errors?.length ?? 0) === 0,
+          subscriptions_seen: r.stripeSubscriptionsSeen ?? null,
+          changed: r.wouldChange ?? null,
+          invoices_changed: r.invoicesWouldChange ?? null,
+          unlinked: (r.orphans?.length ?? 0) + (r.retiredUkIgnored?.length ?? 0),
+          errors: r.errors?.length ?? 0,
+          detail: {
+            orphans: r.orphans ?? [],
+            retiredUk: r.retiredUkIgnored ?? [],
+            skippedCells: r.skippedCells ?? [],
+            errors: (r.errors ?? []).slice(0, 20),
+          },
+        }).eq("id", runId);
+      }
+      return r;
+    } catch (e) {
+      if (runId) {
+        await supabase.from("stripe_sync_runs").update({
+          finished_at: new Date().toISOString(),
+          ok: false,
+          detail: { error: String((e as any)?.message ?? e) },
+        }).eq("id", runId);
+      }
+      throw e;
+    }
+  };
+
+  const edge = (globalThis as any).EdgeRuntime;
+  if (background && edge?.waitUntil) {
+    edge.waitUntil(exec().catch((e) => console.error("[reconcile] background run failed:", e)));
+    return jsonResponse({ ok: true, background: true, runId });
+  }
+  try {
+    return jsonResponse(await exec());
+  } catch (e) {
+    return errorResponse(String((e as any)?.message ?? e), 500);
+  }
 });

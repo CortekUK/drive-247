@@ -483,7 +483,7 @@ function CardForm({
           KLARNA_TERMS
         ) : (
           <>
-            By paying you authorise{" "}
+            By paying you authorize{" "}
             <strong className="font-semibold text-pv-fg">
               {tenant?.app_name || tenant?.company_name || "the rental company"}
             </strong>{" "}

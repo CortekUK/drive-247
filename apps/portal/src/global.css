@@ -523,6 +523,27 @@ html[data-system-banner] [data-bounded-height] {
   }
 }
 
+/* ─── The "Drive247 V2 is here" strip ────────────────────────────────────────
+   Owner: components/v2-invite/v2-invite.tsx. A second fixed bar, above the
+   system announcement when there is one, so the same pinned pieces move down by
+   the two heights together. After the rules above on purpose: same specificity,
+   so these win while the strip is up. Absent for everybody who does not see it. */
+html[data-v2-strip] [data-system-banner-root] {
+  top: var(--v2-strip-h, 0px);
+}
+html[data-v2-strip] [data-slot="sidebar-container"] {
+  top: calc(var(--v2-strip-h, 0px) + var(--system-banner-h, 0px));
+  height: calc(100svh - var(--v2-strip-h, 0px) - var(--system-banner-h, 0px));
+}
+html[data-v2-strip] [data-slot="sidebar-wrapper"],
+html[data-v2-strip] [data-slot="sidebar-inset"] {
+  min-height: calc(100svh - var(--v2-strip-h, 0px) - var(--system-banner-h, 0px));
+}
+html[data-v2-strip] [data-slot="sidebar-gap"],
+html[data-v2-strip] [data-bounded-height] {
+  height: calc(100svh - var(--v2-strip-h, 0px) - var(--system-banner-h, 0px));
+}
+
 /* Mount-time entrances (the Trax motion) stay still under reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   .animate-slide-up,

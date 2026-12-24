@@ -145,7 +145,7 @@ export function CheckoutTotal({
         aria-describedby={block !== null ? DESKTOP_REASON_ID : undefined}
         onClick={onCheckout}
       >
-        {collectPaymentUpfront ? "Continue to payment" : "Send enquiry"}
+        {collectPaymentUpfront ? "Continue to payment" : "Send inquiry"}
         <ArrowRight strokeWidth={2} />
       </Button>
 
@@ -235,7 +235,7 @@ export function MobileCheckoutBar({
                 <span className="hidden sm:inline">Continue to payment</span>
               </>
             ) : (
-              "Send enquiry"
+              "Send inquiry"
             )}
             <ArrowRight strokeWidth={2} />
           </Button>

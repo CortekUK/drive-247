@@ -308,10 +308,10 @@ function derive(data: TeslaStatusData): TeslaView {
       ...base,
       needsReconnect: true,
       state: "attention",
-      label: "Authorisation missing",
+      label: "Authorization missing",
       tone: "danger",
       headline:
-        "The integration is switched on but Tesla's authorisation is gone, so every hourly sync fails before it starts. Reconnect to restore it.",
+        "The integration is switched on but Tesla's authorization is gone, so every hourly sync fails before it starts. Reconnect to restore it.",
     };
   }
 
@@ -323,7 +323,7 @@ function derive(data: TeslaStatusData): TeslaView {
       label: "Cannot renew",
       tone: "warn",
       headline:
-        "Tesla did not give us a renewal token, so this authorisation will stop working within hours and cannot be refreshed. Reconnect — Tesla asks for offline access on the next authorisation.",
+        "Tesla did not give us a renewal token, so this authorization will stop working within hours and cannot be refreshed. Reconnect — Tesla asks for offline access on the next authorization.",
     };
   }
 
@@ -332,10 +332,10 @@ function derive(data: TeslaStatusData): TeslaView {
       ...base,
       needsReconnect: true,
       state: "attention",
-      label: "Authorisation lapsed",
+      label: "Authorization lapsed",
       tone: "danger",
       headline:
-        "Tesla's authorisation expired and the hourly sync has not been able to renew it, so no Supercharger sessions are being picked up. Run a sync to retry the renewal; if that fails, reconnect.",
+        "Tesla's authorization expired and the hourly sync has not been able to renew it, so no Supercharger sessions are being picked up. Run a sync to retry the renewal; if that fails, reconnect.",
     };
   }
 
@@ -346,7 +346,7 @@ function derive(data: TeslaStatusData): TeslaView {
       label: "No Tesla vehicles linked",
       tone: "warn",
       headline:
-        "Tesla is authorised, but no vehicle is linked to it — the hourly sync runs and finds nothing to check. Link a Tesla below to start tracking.",
+        "Tesla is authorized, but no vehicle is linked to it — the hourly sync runs and finds nothing to check. Link a Tesla below to start tracking.",
     };
   }
 
@@ -684,7 +684,7 @@ export default function TeslaPanel({ tenant, onClose, onBack, fromIntro }: Integ
         tenantId: tenant.id,
         returnUrl: `${window.location.origin}/integrations`,
       });
-      if (!res?.authUrl) throw new Error("Tesla did not return an authorisation link");
+      if (!res?.authUrl) throw new Error("Tesla did not return an authorization link");
       // Latched: the button keeps spinning until the browser actually leaves.
       window.location.href = res.authUrl;
     } catch (e) {

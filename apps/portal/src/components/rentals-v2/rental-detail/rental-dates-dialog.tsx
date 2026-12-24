@@ -424,7 +424,7 @@ function End({
       <div className="min-w-0 flex-1">
         <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
         <p className={cn("mt-1 truncate font-heading text-lg font-semibold tracking-tight max-sm:text-base", !day && "text-base font-normal text-muted-foreground")}>
-          {day ? format(fromYmd(day), "EEE d MMM yyyy") : `Pick the ${label.toLowerCase()} day`}
+          {day ? format(fromYmd(day), "EEE, MMM d, yyyy") : `Pick the ${label.toLowerCase()} day`}
         </p>
       </div>
       <Select value={time} onValueChange={setTime}>

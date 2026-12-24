@@ -239,7 +239,7 @@ export const RentalCreateV2 = () => {
     { label: 'Configuring pricing & charges' },
     { label: 'Sending agreement for signing' },
     { label: 'Sending notifications' },
-    { label: 'Finalising rental' },
+    { label: 'Finalizing rental' },
   ], []);
   const [vehicleOpen, setVehicleOpen] = useState(false);
   const [customerOpen, setCustomerOpen] = useState(false);
@@ -3146,7 +3146,7 @@ export const RentalCreateV2 = () => {
                                   {manualVerifyRecord.actor?.name || manualVerifyRecord.details?.approved_by_name || manualVerifyRecord.actor?.email || manualVerifyRecord.details?.approved_by_email || "an unknown user"}
                                 </span>
                                 {manualVerifyRecord.created_at && (
-                                  <> on {format(parseISO(manualVerifyRecord.created_at), "d MMM yyyy 'at' HH:mm")}</>
+                                  <> on {format(parseISO(manualVerifyRecord.created_at), "MMM d, yyyy 'at' h:mm a")}</>
                                 )}
                               </p>
                               {manualVerifyRecord.details?.reason && (
@@ -5944,7 +5944,7 @@ export const RentalCreateV2 = () => {
               onChange={(e) => setManualVerifyReason(e.target.value)}
               disabled={manualVerifying}
               rows={3}
-              placeholder="e.g. Passport and driving licence checked in person at the branch on 9 Aug; AI verification repeatedly failed on document scan."
+              placeholder="e.g. Passport and driver’s license checked in person at the branch on 9 Aug; AI verification repeatedly failed on document scan."
             />
             <p className="text-xs text-muted-foreground">
               {manualVerifyReason.trim().length < MANUAL_VERIFY_MIN_REASON

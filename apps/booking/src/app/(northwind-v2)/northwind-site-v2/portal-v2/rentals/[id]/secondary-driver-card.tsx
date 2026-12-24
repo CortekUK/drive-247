@@ -178,7 +178,7 @@ export function SecondaryDriverCard({ rentalId }: { rentalId: string }) {
           <form onSubmit={handleAdd} className="flex flex-col gap-6">
             <PvDialogHeader
               title="Add Secondary Driver"
-              description="We will email them a secure link to verify their driving licence."
+              description="We will email them a secure link to verify their driver’s license."
             />
 
             <div className="flex flex-col gap-4">

@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabaseUntyped } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
-import { usePendingBookings } from '@/hooks/use-pending-bookings';
+import { useOpenBookingRequests } from '@/hooks/use-open-booking-requests';
 
 /**
  * What customers are waiting on the operator for, for the "Requests" card on
@@ -57,7 +57,7 @@ function carName(v: any): string {
 
 export function useCustomerRequests() {
   const { tenant } = useTenant();
-  const bookings = usePendingBookings();
+  const bookings = useOpenBookingRequests();
 
   const rentals = useQuery({
     queryKey: ['customer-requests', tenant?.id],
@@ -74,6 +74,8 @@ export function useCustomerRequests() {
         )
         .eq('tenant_id', tenant!.id)
         .or('is_extended.eq.true,cancellation_requested.eq.true')
+        // Nothing left to decide once the rental is over.
+        .in('status', ['Pending', 'Active'])
         .order('updated_at', { ascending: false })
         .limit(40);
       if (error) throw error;

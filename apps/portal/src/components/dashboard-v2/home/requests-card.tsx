@@ -69,7 +69,7 @@ const CARD_WASH =
 /** Google-style initial colours: distinct, mid-tone, a white letter on each. */
 const INITIAL_COLOURS = ['#5b5bd6', '#12a594', '#e5484d', '#f76b15', '#0090ff', '#8e4ec6', '#30a46c', '#d6409f'];
 
-const day = (d: string | null | undefined) => (d ? format(parseISO(d), 'EEE d MMM') : null);
+const day = (d: string | null | undefined) => (d ? format(parseISO(d), 'EEE, MMM d') : null);
 
 function colourFor(key: string): string {
   let h = 0;

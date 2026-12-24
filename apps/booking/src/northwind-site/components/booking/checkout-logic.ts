@@ -111,7 +111,7 @@ export function describeOutstanding(errors: BookingErrors): string | null {
   } else if (needsTerms) {
     clauses.push("accept the rental terms");
   } else if (needsCharges) {
-    clauses.push("authorise post-rental charges");
+    clauses.push("authorize post-rental charges");
   }
 
   if (clauses.length === 0) return null;

@@ -12,7 +12,7 @@ import {
   noteTourWrite,
 } from '@/lib/tour-sync';
 import { useAuth } from '@/stores/auth-store';
-import { useV2 } from '@/lib/v2-context';
+import { usePortalExperience, useV2 } from '@/lib/v2-context';
 import { useIsLean } from '@/lib/lean-context';
 import { getBookingBaseUrl } from '@/lib/booking-url';
 import { useFirstRunWizard } from '@/hooks/use-first-run-wizard';
@@ -319,6 +319,7 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
   const promptYieldedRef = useRef(false);
 
   const isCanary = useIsLean();
+  const { v2Link } = usePortalExperience();
   const appUserId = appUser?.id ?? null;
   const authReady = !authLoading && !!appUser?.is_active;
 
@@ -771,7 +772,8 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
     if (readTourProgress(appUserId)) return;
 
     const go = shouldAutostartTour({
-      isCanary,
+      // The menu still offers the tour on a v2 link; it just does not start by itself.
+      isCanary: isCanary && !v2Link,
       hasV2Chrome,
       onDashboard: pathname === '/',
       authReady,
@@ -804,6 +806,7 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
     gatesSettled,
     systemBusy,
     isCanary,
+    v2Link,
     hasV2Chrome,
     pathname,
     authReady,

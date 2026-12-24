@@ -221,7 +221,7 @@ function PortalV2Shell({ fontClass, children }: { fontClass: string; children: R
     resetDismissedAlerts();
     return () => resetDismissedAlerts();
   }, []);
-  const brandVars = brandHslVars(tenant?.primary_color);
+  const brandVars = brandHslVars(tenant?.primary_color, tenant?.v1_look);
 
   const onMessages = isPortalV2Active('/portal/messages', pathname);
   const messages = useUnreadMessageCount(onMessages);
@@ -240,7 +240,7 @@ function PortalV2Shell({ fontClass, children }: { fontClass: string; children: R
     setNotificationsOpen(true);
     router.replace(pathname ?? '/portal');
   }, [panel, pathname, router]);
-  const { unreadCount: notifications } = useCustomerNotifications();
+  const { unreadCount: notifications } = useCustomerNotifications({ withoutMessages: true });
   const counts: Counts = { messages, notifications };
 
   // Leaving the thread: it has just marked everything read, so re-count.

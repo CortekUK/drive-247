@@ -17,6 +17,7 @@ import {
   type AgreementDocumentSource,
 } from "../../../../../shared/portal-v2/agreements/document";
 import { AgreementPreviewV2 } from "@/components/agreements-v2/agreement-preview-v2";
+import { esignHeaders } from "@/lib/esign-headers";
 import { fetchAgreementDocumentV2, fetchAgreementHistoryV2 } from "@/lib/agreements-v2/api-client";
 import type { AgreementRowV2 } from "@/lib/agreements-v2/types";
 
@@ -37,6 +38,7 @@ export function unavailableReasonV2(rawStatus: string | null | undefined): strin
 const OPERATOR_SOURCE: AgreementDocumentSource = {
   fetchIndividualDocument: fetchAgreementDocumentV2,
   unavailableReason: unavailableReasonV2,
+  viewHeaders: esignHeaders,
 };
 
 /** The document for a row, as the dialog and Download both need it. */

@@ -223,6 +223,8 @@ interface TenantRow {
   created_at: string;
   stripe_onboarding_complete: boolean | null;
   stripe_account_status: string | null;
+  /** 'square' companies take payments through Square, never Stripe. */
+  payment_provider: string | null;
   own_stripe_account_id: string | null;
   own_stripe_test_account_id: string | null;
   integration_bonzah: boolean | null;
@@ -268,6 +270,8 @@ function unmetCondition(
   bonzahFormSent: Set<string>,
 ): string | null {
   if (sendIf === 'stripe_not_connected' && stripeConnected(tenant)) return 'stripe_already_connected';
+  // A Square company takes its payments through Square: "connect Stripe" is not for them.
+  if (sendIf === 'stripe_not_connected' && tenant.payment_provider === 'square') return 'uses_square';
   if (sendIf === 'bonzah_form_not_submitted' && bonzahFormSent.has(tenant.id)) {
     return 'bonzah_form_already_submitted';
   }
@@ -441,7 +445,7 @@ async function handleRequest(req: Request): Promise<Response> {
   let tenantQuery = db
     .from('tenants')
     .select(
-      'id, slug, company_name, admin_name, admin_email, contact_email, notification_recipient_email, created_at, stripe_onboarding_complete, stripe_account_status, own_stripe_account_id, own_stripe_test_account_id, integration_bonzah, bonzah_mode, bonzah_username',
+      'id, slug, company_name, admin_name, admin_email, contact_email, notification_recipient_email, created_at, stripe_onboarding_complete, stripe_account_status, payment_provider, own_stripe_account_id, own_stripe_test_account_id, integration_bonzah, bonzah_mode, bonzah_username',
     );
   // A rehearsal is always the scope tenant alone — see TEST MODE in the header.
   if (testMode || !settings.scope_all_tenants) {

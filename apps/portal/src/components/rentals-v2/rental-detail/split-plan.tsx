@@ -30,6 +30,7 @@ import {
 import { Button } from "@/components/ui-v2/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui-v2/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { usePortalExperience } from "@/lib/v2-context";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { Surface, inputCls } from "./_kit";
@@ -78,7 +79,7 @@ interface RentalBits {
   auto_extend_enabled?: boolean | null;
 }
 
-const dayWords = (iso: string) => format(new Date(`${iso.slice(0, 10)}T00:00:00`), "EEE d MMM");
+const dayWords = (iso: string) => format(new Date(`${iso.slice(0, 10)}T00:00:00`), "EEE, MMM d");
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** What the server answered, in words. A refusal arrives as an error with the answer inside. */
@@ -130,6 +131,7 @@ const STATE_WORDS: Record<SplitState, { word: string; tone: string }> = {
 
 export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; mayEdit: boolean; onChanged: () => void }) {
   const { toast } = useToast();
+  const { v2Link } = usePortalExperience();
   const query = useSplitPlan(rental);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<null | { title: string; body: string; yes: string; run: () => Promise<void> }>(null);
@@ -179,6 +181,9 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
   /* ── late ─────────────────────────────────────────────────────────────── */
   const late = useMemo(() => {
     if (statusLc !== "active" || !rental.end_date || !data) return null;
+    // A rental made in v1 and seen on the v2 link: nobody closes those on the day, so one
+    // from May read "205 days late" with a button that billed all of it (19 Dec 2026).
+    if (!plan && v2Link) return null;
     const days = lateDays(zonedMs(rental.end_date, rental.return_time, data.timeZone), now);
     if (days <= 0) return null;
     const rentalTotal = amountToCents(plan?.rental_total ?? data.invoice?.rental_fee ?? 0);
@@ -189,7 +194,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
     const toAdd = Math.max(days - charged, 0);
     const price = rate * toAdd;
     return { days, charged, toAdd, rate, total: price + taxAtRentalRate(price, rentalTotal, taxTotal) };
-  }, [statusLc, rental.end_date, rental.return_time, rental.start_date, data, plan, now]);
+  }, [statusLc, rental.end_date, rental.return_time, rental.start_date, data, plan, now, v2Link]);
 
   if (!data || rental.auto_extend_enabled) return null;
 
@@ -254,7 +259,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
       {holding && open ? (
         <Surface className="shrink-0 border-amber-200 bg-amber-50 px-5 py-3">
           <p className="text-sm text-amber-900">
-            <span className="font-semibold">The payment link holds this car until {format(holding, "EEE d MMM, h:mm a")}</span>
+            <span className="font-semibold">The payment link holds this car until {format(holding, "EEE, MMM d, h:mm a")}</span>
             {" "}(or pickup, if that is sooner). Unpaid by then, the rental is cancelled and the car is free again.
           </p>
         </Surface>

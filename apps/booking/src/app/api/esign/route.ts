@@ -153,7 +153,12 @@ function processTemplate(template: string, rental: any, customer: any, vehicle: 
     // Canonical mileage + the tenant's own T&Cs, identical to the portal engine.
     // A customer self-service booking must produce the same contract as an
     // operator-created one.
-    const _mileage = resolveAgreementMileage(rental, vehicle, (tenant as any)?.monthly_tier_days ?? 30);
+    // The company's own unit and currency, as the portal's send does; it said "miles" for a km company (feat-031 issue 15).
+    const _mileage = resolveAgreementMileage(rental, vehicle, {
+        monthlyTierDays: (tenant as any)?.monthly_tier_days ?? 30,
+        currencyCode: (tenant as any)?.currency_code || undefined,
+        distanceUnit: (tenant as any)?.distance_unit,
+    });
 
     // Deposit amount + wording, resolved ONCE so the amount variable and the
     // clause below cannot disagree. Precedence matches resolveDepositAmount:
@@ -291,6 +296,10 @@ function processTemplate(template: string, rental: any, customer: any, vehicle: 
         })(),
         monthly_amount: formatCurrency(rental?.monthly_amount, cc),
         rental_amount: formatCurrency(rental?.monthly_amount, cc),
+        // What the renter pays for the whole booking (the rental's invoice: rent,
+        // fees and tax). Set on the rental by the send below (feat-031 issue 6:
+        // the agreement showed only the daily rate, $58, of a $153.80 booking).
+        total_amount: rental?.__total_paid != null ? formatCurrency(Number(rental.__total_paid), cc) : '',
         rental_price: (() => {
             const type = rental?.rental_period_type || 'Monthly';
             const rate = type === 'Daily' ? vehicle?.daily_rent : type === 'Weekly' ? vehicle?.weekly_rent : vehicle?.monthly_rent;
@@ -328,6 +337,21 @@ function processTemplate(template: string, rental: any, customer: any, vehicle: 
     };
 
     let result = template;
+    if ((variables as any).total_amount && !/\{{2,3}\s*total_amount\s*\}{2,3}/i.test(result)) {
+        result = result.replace(
+            /(<tr>(?:(?!<\/tr>)[\s\S])*?\{{2,3}\s*rental_price\s*\}{2,3}[\s\S]*?<\/tr>)/i,
+            '$1<tr><td><strong>Total</strong></td><td>{{total_amount}}</td></tr>',
+        );
+    }
+    // Conditional blocks, resolved the same way as the portal's send and preview.
+    // Without this the booking-site send printed "{{#if is_gig_driver}}" and
+    // "{{/if}}" into the contract and kept the gig clause for every renter
+    // (feat-031 B4).
+    result = result.replace(
+        /\{\{#if is_gig_driver\}\}([\s\S]*?)\{\{\/if\}\}/g,
+        (_m: string, inner: string) => ((variables as any).is_gig_driver === 'Yes' ? inner : ''),
+    );
+    result = result.replace(/\{\{#if \w+\}\}[\s\S]*?\{\{\/if\}\}/g, '');
     for (const [key, value] of Object.entries(variables)) {
         // Tolerate 2-3 braces on each side. `{{{customer_name}}}` is Mustache /
         // Handlebars syntax for "insert unescaped", so operators type it by
@@ -340,6 +364,11 @@ function processTemplate(template: string, rental: any, customer: any, vehicle: 
         // (three open, two close) is just as easy to type as the balanced form.
         result = result.replace(new RegExp(`\\{{2,3}\\s*${key}\\s*\\}{2,3}`, 'gi'), value);
     }
+    // Wording a filled-in template gets wrong on its own (feat-031 ED1):
+    // "(1 days)" for a one-day rental, and "(licence , )" when the renter has
+    // no licence on file. Both are tidied after the variables are in.
+    result = result.replace(/\b1 days\b/g, '1 day');
+    result = result.replace(/ ?\((?:[A-Za-z]+ )?\s*,\s*\)/g, '');
     return stripUnresolvedPlaceholders(result);
 }
 
@@ -551,7 +580,7 @@ export async function POST(request: NextRequest) {
                 // `slug` feeds resolveBoldSignMode(), which is slug-keyed AND column-keyed:
                 // `tenants.portal_experience` is the second term, read separately
                 // below so an unreadable column cannot refuse this whole row.
-                .select('slug, company_name, contact_email, contact_phone, phone, address, admin_name, admin_email, currency_code, logo_url, boldsign_mode, boldsign_test_brand_id, boldsign_live_brand_id, monthly_tier_days, integration_bonzah, deposit_charge_enabled, deposit_mode, global_deposit_amount, security_deposit_enabled, timezone')
+                .select('slug, company_name, contact_email, contact_phone, phone, address, admin_name, admin_email, currency_code, logo_url, boldsign_mode, boldsign_test_brand_id, boldsign_live_brand_id, monthly_tier_days, distance_unit, integration_bonzah, deposit_charge_enabled, deposit_mode, global_deposit_amount, security_deposit_enabled, timezone')
                 .eq('id', tenantId)
                 .single();
             tenant = tenantData;
@@ -572,6 +601,16 @@ export async function POST(request: NextRequest) {
             // Same conditional-injection rule as the portal engine: surface the
             // operator's OWN configured mileage and published terms, and only
             // when they exist. Declared outside the branches so both can use it.
+            if (rental?.id) {
+                const { data: invoice } = await supabase
+                    .from('invoices')
+                    .select('total_amount')
+                    .eq('rental_id', rental.id)
+                    .order('created_at', { ascending: true })
+                    .limit(1)
+                    .maybeSingle();
+                if (invoice?.total_amount != null) (rental as any).__total_paid = invoice.total_amount;
+            }
             const termsBlockHtml = await fetchTenantTermsBlock(supabase, tenantId);
             const termsPlain = termsBlockHtml
                 ? buildTermsPlainText([{ section_key: 'terms_content', content: { content: termsBlockHtml }, is_visible: true }])
@@ -620,8 +659,12 @@ export async function POST(request: NextRequest) {
         }
 
         // Inject BoldSign text tag at the signature line so the field is placed exactly there
-        const sigTagInserted = /Customer Signature:\s*_+/i.test(documentContent);
-        documentContent = documentContent.replace(/Customer Signature:\s*_+/i, 'Customer Signature: {{@sig1}}');
+        // A template made in the editor already carries {{@sig1}} where the
+        // customer signs. Adding a second one gave the renter two signature
+        // boxes (feat-031 B2), so only add it when the document has none.
+        const hasSigTag = /\{\{@sig1\}\}/.test(documentContent);
+        const sigTagInserted = hasSigTag || /Customer Signature:\s*_+/i.test(documentContent);
+        if (!hasSigTag) documentContent = documentContent.replace(/Customer Signature:\s*_+/i, 'Customer Signature: {{@sig1}}');
         if (!sigTagInserted) {
             documentContent += '\n\nCustomer Signature: {{@sig1}}';
         } else if (!/\{\{@date1\}\}/.test(documentContent)) {
@@ -649,6 +692,18 @@ export async function POST(request: NextRequest) {
         const pageHeight = 842;
         const maxWidth = pageWidth - margin * 2;
 
+        // BoldSign finds {{@sig1}}/{{@date1}} in the PDF text and puts its field
+        // there. Draw the tags in white so the renter never sees them, as the
+        // portal does (feat-031 B4: the signed copy printed "{{@sig1}}").
+        const drawWithTags = (pg: any, text: string, x: number, yy: number, size: number, f: any) => {
+            let cx = x;
+            for (const part of text.split(/(\{\{@\w+\}\})/)) {
+                if (!part) continue;
+                const isTag = /^\{\{@\w+\}\}$/.test(part);
+                pg.drawText(part, { x: cx, y: yy, size, font: f, color: isTag ? rgb(1, 1, 1) : rgb(0, 0, 0) });
+                cx += f.widthOfTextAtSize(part, size);
+            }
+        };
         const lines = documentContent.split('\n');
         let page = pdfDoc.addPage([pageWidth, pageHeight]);
         let y = pageHeight - margin;
@@ -674,7 +729,7 @@ export async function POST(request: NextRequest) {
                         y = pageHeight - margin;
                     }
                     const isHeader = currentLine.startsWith('=') || currentLine === currentLine.toUpperCase() && currentLine.length > 3 && !currentLine.startsWith('{{');
-                    page.drawText(currentLine, { x: margin, y, size: fontSize, font: isHeader ? boldFont : font, color: rgb(0, 0, 0) });
+                    drawWithTags(page, currentLine, margin, y, fontSize, isHeader ? boldFont : font);
                     y -= lineHeight;
                     currentLine = word;
                 } else {
@@ -687,7 +742,7 @@ export async function POST(request: NextRequest) {
             }
             if (currentLine) {
                 const isHeader = currentLine.startsWith('=') || (currentLine === currentLine.toUpperCase() && currentLine.length > 3 && !currentLine.startsWith('{{'));
-                page.drawText(currentLine, { x: margin, y, size: fontSize, font: isHeader ? boldFont : font, color: rgb(0, 0, 0) });
+                drawWithTags(page, currentLine, margin, y, fontSize, isHeader ? boldFont : font);
             }
             y -= lineHeight;
             // BoldSign draws the 50pt signature field DOWNWARD from the tag, so
@@ -1007,7 +1062,7 @@ export async function POST(request: NextRequest) {
                 await new Promise(r => setTimeout(r, attempt === 1 ? 3000 : 2000));
                 try {
                     const signLinkRes = await fetch(
-                        `${BOLDSIGN_BASE_URL}/v1/document/getEmbeddedSignLink?documentId=${documentId}&signerEmail=${encodeURIComponent(body.customerEmail)}`,
+                        `${BOLDSIGN_BASE_URL}/v1/document/getEmbeddedSignLink?documentId=${documentId}&signerEmail=${encodeURIComponent(body.customerEmail)}&redirectUrl=${encodeURIComponent(`https://${request.headers.get('x-forwarded-host') || request.nextUrl.host}/portal/agreements`)}`,
                         { headers: { 'X-API-KEY': BOLDSIGN_API_KEY } }
                     );
                     if (signLinkRes.ok) {

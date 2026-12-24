@@ -68,7 +68,7 @@ export const SECTION_GROUPS: readonly { label: string; items: readonly Section[]
     label: "The person",
     items: [
       { id: "identity", label: "Identity", icon: User },
-      { id: "licence", label: "Licence & driving", icon: IdCard },
+      { id: "licence", label: "License & driving", icon: IdCard },
       { id: "documents", label: "Documents", icon: FileText },
     ],
   },

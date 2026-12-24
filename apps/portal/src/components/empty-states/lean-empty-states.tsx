@@ -96,10 +96,10 @@ export function CustomersTeachingEmptyState({
       icon={Users}
       illustration={<CustomersEmptyArt />}
       headline="Everyone who rents from you, in one place"
-      body="Everyone who books with you, with their licence checks and rental history."
+      body="Everyone who books with you, with their license checks and rental history."
       primaryAction={
         onAddCustomer
-          ? { label: "Add a customer", onClick: onAddCustomer, icon: Plus, hint: "Add someone’s details and driving licence by hand." }
+          ? { label: "Add a customer", onClick: onAddCustomer, icon: Plus, hint: "Add someone’s details and driver’s license by hand." }
           : undefined
       }
       secondaryAction={
@@ -108,7 +108,7 @@ export function CustomersTeachingEmptyState({
               label: "Invite by link",
               onClick: onInviteCustomer,
               icon: Link2,
-              hint: "Send a sign-up link. They fill in their own details and licence.",
+              hint: "Send a sign-up link. They fill in their own details and license.",
             }
           : undefined
       }

@@ -631,8 +631,8 @@ export function useCustomerRecord(id: string) {
             first_name: "First name",
             last_name: "Last name",
             date_of_birth: "Date of birth",
-            document_number: "Licence number",
-            document_expiry_date: "Licence expiry",
+            document_number: "License number",
+            document_expiry_date: "License expiry",
             document_country: "Country of issue",
             address: "Address",
           };

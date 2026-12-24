@@ -863,7 +863,7 @@ export const SITE: PageSpec = {
         { key: "address_line2", label: "Second line", type: "text", hint: "Optional, e.g. Unit 4." },
         { key: "city", label: "City", type: "text" },
         { key: "state", label: "State or county", type: "text" },
-        { key: "zip", label: "Postcode or ZIP", type: "text" },
+        { key: "zip", label: "ZIP code", type: "text" },
         { key: "country", label: "Country", type: "text", fallback: "USA" },
         {
           key: "google_maps_url",

@@ -345,7 +345,7 @@ const PaymentsList = () => {
 
       toast({
         title: "Payment Reversed",
-        description: `Payment of ${formatCurrency(reversePaymentDetails?.amount || 0, tenant?.currency_code || 'USD')} has been reversed. ${data.details?.applicationsReversed || 0} allocations were undone.`,
+        description: `Payment of ${formatCurrency(reversePaymentDetails?.amount || 0, tenant?.currency_code || 'USD')} has been reversed. ${data.details?.applicationsReversed || 0} allocations were undone.${data.details?.refundCleared > 0 ? ` The ${formatCurrency(data.details.refundCleared, tenant?.currency_code || 'USD')} refund recorded against it was removed too.` : ''}`,
       });
 
       // Invalidate all related queries
@@ -356,6 +356,9 @@ const PaymentsList = () => {
       queryClient.invalidateQueries({ queryKey: ['rental-charges'] });
       queryClient.invalidateQueries({ queryKey: ['rental-payments'] });
       queryClient.invalidateQueries({ queryKey: ['rental-totals'] });
+      queryClient.invalidateQueries({ queryKey: ['rental-refund-breakdown'] });
+      queryClient.invalidateQueries({ queryKey: ['rental-payment-breakdown'] });
+      queryClient.invalidateQueries({ queryKey: ['rental-manual-paid-breakdown'] });
       queryClient.invalidateQueries({ queryKey: ['customer-balance'] });
 
       setShowReverseDialog(false);

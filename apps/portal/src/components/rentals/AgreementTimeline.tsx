@@ -1,5 +1,6 @@
 'use client';
 
+import { esignHeaders } from '@/lib/esign-headers';
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -152,7 +153,7 @@ function AgreementCard({
     try {
       const response = await fetch('/api/esign/status', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await esignHeaders(),
         body: JSON.stringify({ rentalId, envelopeId: agreement.document_id, agreementId: agreement.id }),
       });
       const data = await response.json();

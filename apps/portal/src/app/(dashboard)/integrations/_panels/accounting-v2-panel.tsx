@@ -51,7 +51,7 @@ import { ConnectionTest, DisconnectScreen, Hero, QuietNav, ScreenNav, ScreenPage
 
 /* ─────────────────────────────── helpers ────────────────────────────────── */
 
-const fmtDate = (iso: string | null | undefined) => (iso ? format(new Date(iso), "d MMM yyyy") : "—");
+const fmtDate = (iso: string | null | undefined) => (iso ? format(new Date(iso), "MMM d, yyyy") : "—");
 const fmtAgo = (iso: string | null | undefined) => (iso ? formatDistanceToNow(new Date(iso), { addSuffix: true }) : "—");
 
 /** The Zoho data centres to start sign-in in (Canada only arrives on return). Zoho tells us the real one on return; this only builds the first URL. */
@@ -68,14 +68,14 @@ const ZOHO_REGIONS = [
 const OAUTH_REASONS: Record<string, string> = {
   state_expired: "The sign-in took too long and expired. Start again and finish without pausing.",
   access_denied: "Access was not granted, so nothing was connected.",
-  missing_params: "The provider came back without an authorisation code.",
-  token_exchange_failed: "The provider rejected the authorisation code. Start again.",
+  missing_params: "The provider came back without an authorization code.",
+  token_exchange_failed: "The provider rejected the authorization code. Start again.",
   no_refresh_token: "The provider did not grant offline access, so the connection could not be kept alive. Remove Drive247 from its connected apps, then connect again.",
-  organisations_lookup_failed: "You signed in, but the provider would not list your organisations — usually a permission missing on the app.",
-  no_organisations: "That account has no organisation to connect. Create one, then connect again.",
-  persist_failed: "The connection was authorised but could not be saved. Try again.",
+  organisations_lookup_failed: "You signed in, but the provider would not list your organizations — usually a permission missing on the app.",
+  no_organisations: "That account has no organization to connect. Create one, then connect again.",
+  persist_failed: "The connection was authorized but could not be saved. Try again.",
   other_provider: "This company already has its other accounting integration connected. A company uses one — disconnect it first to switch.",
-  org_taken: "That organisation is already connected to another company on Drive247. Each company connects its own books — sign in with your company's own organisation.",
+  org_taken: "That organization is already connected to another company on Drive247. Each company connects its own books — sign in with your company's own organization.",
 };
 
 type Verdict = { state: IntegrationState; label?: string };
@@ -83,7 +83,7 @@ type Verdict = { state: IntegrationState; label?: string };
 export function verdictOf(c: AccountingConnection | null | undefined): Verdict {
   if (!c || c.status === "disconnected") return { state: "disconnected" };
   if (c.status === "connected") return { state: "connected" };
-  if (c.status === "pending_org") return { state: "attention", label: "Choose organisation" };
+  if (c.status === "pending_org") return { state: "attention", label: "Choose organization" };
   if (c.status === "needs_reauth") return { state: "attention", label: "Needs reconnect" };
   return { state: "attention", label: "Error" };
 }
@@ -133,7 +133,7 @@ function useOAuthReturn(tenant: PanelTenant, provider: AccountingProvider) {
     void invalidate();
     const name = PROVIDER_NAME[provider];
     if (status === "connected") toast({ title: `${name} connected`, description: "New charges, payments and refunds now go to your books as they happen." });
-    else if (status === "choose") toast({ title: "Choose an organisation", description: `You authorised more than one — pick the one Drive247 should post to.` });
+    else if (status === "choose") toast({ title: "Choose an organization", description: `You authorized more than one — pick the one Drive247 should post to.` });
     else toast({ variant: "destructive", title: `Couldn't connect ${name}`, description: OAUTH_REASONS[reason ?? ""] ?? `${name} reported: ${reason ?? "unknown error"}` });
   }, [provider, toast, invalidate]);
 }
@@ -226,11 +226,11 @@ export function AccountingPanel({ tenant, onBack, fromIntro, provider }: Integra
 
   if (screen === "account" && live && conn) {
     return (
-      <SubScreen title="Account details" description={`The ${name} organisation your bookings are recorded in.`} onBack={home}>
+      <SubScreen title="Account details" description={`The ${name} organization your bookings are recorded in.`} onBack={home}>
         <PanelCard className="divide-y divide-border/60">
           <PanelRow label="Organisation">{conn.external_org_name ?? <span className="text-muted-foreground">Not chosen yet</span>}</PanelRow>
           {conn.external_org_id && (
-            <PanelRow label="Organisation ID"><CopyValue value={conn.external_org_id} /></PanelRow>
+            <PanelRow label="Organization ID"><CopyValue value={conn.external_org_id} /></PanelRow>
           )}
           {provider === "zoho" && conn.region && <PanelRow label="Data centre">{`zoho.${conn.region}`}</PanelRow>}
           <PanelRow label="Connected">{fmtDate(conn.connected_at)}</PanelRow>
@@ -243,7 +243,7 @@ export function AccountingPanel({ tenant, onBack, fromIntro, provider }: Integra
         )}
         {/* A real call with the stored sign-in: Xero GET /Organisation, Zoho GET /organizations/{id}. */}
         <ConnectionTest
-          idle={`Check Drive247 can still reach your ${name} organisation.`}
+          idle={`Check Drive247 can still reach your ${name} organization.`}
           disabled={!canManage}
           run={usable ? async () => {
             const r = await accountingAction<{ organisation: string }>("test", provider, tenant.slug);
@@ -280,7 +280,7 @@ export function AccountingPanel({ tenant, onBack, fromIntro, provider }: Integra
           <>
             New charges, payments and refunds stop going to {short} straight away, and Drive247&rsquo;s access
             is revoked. Everything already in {short} stays exactly as it is — and reconnecting the same
-            organisation sends whatever happened in between, so nothing is missed.
+            organization sends whatever happened in between, so nothing is missed.
           </>
         }
       />
@@ -304,7 +304,7 @@ export function AccountingPanel({ tenant, onBack, fromIntro, provider }: Integra
             </div>
           }
         >
-          Sign in to {short} and choose your organisation. I&rsquo;ll pick it up here the moment {short} hands it back.
+          Sign in to {short} and choose your organization. I&rsquo;ll pick it up here the moment {short} hands it back.
         </Hero>
         <ScreenNav className="mt-8" onBack={onBack} />
       </>
@@ -366,7 +366,7 @@ export function AccountingPanel({ tenant, onBack, fromIntro, provider }: Integra
           </div>
           {conn?.disconnected_at && (
             <p className="text-center text-xs text-muted-foreground">
-              You disconnected Zoho Books on {fmtDate(conn.disconnected_at)}. Reconnecting the same organisation sends what happened since.
+              You disconnected Zoho Books on {fmtDate(conn.disconnected_at)}. Reconnecting the same organization sends what happened since.
             </p>
           )}
           {!canManage && <p className="text-center text-xs text-warning">Only an admin or head admin can connect an accounting system.</p>}
@@ -414,11 +414,11 @@ export function AccountingPanel({ tenant, onBack, fromIntro, provider }: Integra
 
   const body = !live
     ? conn?.disconnected_at
-      ? `You disconnected ${short} on ${fmtDate(conn.disconnected_at)}. What's already in ${short} was left as it was, and reconnecting the same organisation sends everything that happened since.`
-      : `Sign in to ${short} and pick your organisation. Every rental charge, payment and refund — card or cash — then goes to your ${short} books as it happens. I never see your ${short} password.`
+      ? `You disconnected ${short} on ${fmtDate(conn.disconnected_at)}. What's already in ${short} was left as it was, and reconnecting the same organization sends everything that happened since.`
+      : `Sign in to ${short} and pick your organization. Every rental charge, payment and refund — card or cash — then goes to your ${short} books as it happens. I never see your ${short} password.`
     : needsReconnect
       ? `${conn?.last_error ?? `${short} stopped accepting the stored sign-in.`} Nothing is lost — new transactions wait here and go the moment you reconnect.`
-      : `Every rental charge, payment and refund goes to ${conn?.external_org_name ?? `your ${short} organisation`} as it happens.`;
+      : `Every rental charge, payment and refund goes to ${conn?.external_org_name ?? `your ${short} organization`} as it happens.`;
 
   const blocker = (!live || needsReconnect) && !canManage ? `Only an admin or head admin can connect ${short} — ask one of them to open this card.` : null;
 
@@ -487,13 +487,13 @@ function OrgPicker({ conn, name, canManage, busy, onBack, onPick }: {
     <div className="duration-200 ease-out animate-in fade-in-0 slide-in-from-bottom-3 motion-reduce:animate-none">
       <Narrow>
         <div className="space-y-2 text-center">
-          <h3 className="text-xl font-medium leading-snug text-foreground">Which organisation?</h3>
+          <h3 className="text-xl font-medium leading-snug text-foreground">Which organization?</h3>
           <p className="mx-auto max-w-[32rem] text-sm leading-relaxed text-muted-foreground [text-wrap:balance]">
-            You gave Drive247 access to {orgs.length} {name} organisations. Pick the one your rentals belong in —
+            You gave Drive247 access to {orgs.length} {name} organizations. Pick the one your rentals belong in —
             access to the others is dropped.
           </p>
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label={`${name} organisation`}>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label={`${name} organization`}>
           {orgs.map((o) => (
             <ChoiceButton key={o.id} selected={orgId === o.id} onClick={() => setOrgId(o.id)}
               icon={<Building2 className="size-4 shrink-0 text-muted-foreground" aria-hidden />} label={o.name} />
@@ -503,7 +503,7 @@ function OrgPicker({ conn, name, canManage, busy, onBack, onPick }: {
         <div className="flex justify-center">
           <Button className="h-10 rounded-2xl px-6" disabled={!orgId || !canManage || busy} onClick={() => onPick(orgId)}>
             {busy ? <Loader2 className="animate-spin" /> : <ArrowRight />}
-            Use this organisation
+            Use this organization
           </Button>
         </div>
       </Narrow>
@@ -566,7 +566,7 @@ type SlotKey = "card_account" | "manual_account" | "sales_account" | "deposit_ac
 
 const SLOTS: { key: SlotKey; label: string; hint: string; pay: boolean }[] = [
   { key: "card_account", label: "Card payments", hint: "Stripe and Square payments and refunds.", pay: true },
-  { key: "manual_account", label: "Cash & manual payments", hint: "Cash, bank transfer, cheque — recorded by hand.", pay: true },
+  { key: "manual_account", label: "Cash & manual payments", hint: "Cash, bank transfer, check — recorded by hand.", pay: true },
   { key: "sales_account", label: "Rental income", hint: "Rental, fees, extras, fines.", pay: false },
   { key: "deposit_account", label: "Security deposits", hint: "Held for the customer — ideally a liability.", pay: false },
   { key: "tax_account", label: "Tax collected", hint: "Drive247's own Tax lines.", pay: false },
@@ -768,7 +768,7 @@ function SyncRow({ row, currency }: { row: SyncItemRow; currency: string }) {
         {sign && <span aria-hidden className="mr-0.5 text-muted-foreground">{sign}</span>}
         {formatCurrency(Number(row.amount), row.currency || currency)}
       </td>
-      <td className="px-2 py-2 text-muted-foreground">{format(new Date(row.occurred_at), "d MMM")}</td>
+      <td className="px-2 py-2 text-muted-foreground">{format(new Date(row.occurred_at), "MMM d")}</td>
       <td className="px-3 py-2 text-right"><SyncPill row={row} /></td>
     </tr>
   );

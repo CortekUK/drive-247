@@ -268,7 +268,7 @@ function ReadyScreen({
                   Your booking is{' '}
                   <span className="font-medium text-brand-text">not confirmed yet</span>.{' '}
                   {operator} needs two things from you first — photos of your driving
-                  licence, and a copy of your insurance. Add both below, then send them
+                  license, and a copy of your insurance. Add both below, then send them
                   together.
                 </>
               )}

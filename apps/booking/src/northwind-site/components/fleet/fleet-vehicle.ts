@@ -22,6 +22,7 @@
  */
 
 import { withTripIntent, type TripIntent } from '@nw/lib/booking/trip-intent';
+import { fuelWord } from '@nw/lib/vehicles/fuel-word';
 import { certificatesExpired } from '@nw/lib/vehicles/sellable';
 import {
   customerPhotoUrl,
@@ -239,7 +240,7 @@ export function fleetVehicleFromRow(
 
     category,
     categoryLabel: categoryLabelFor(category, plain.category),
-    fuelType: trimmed(plain.fuel_type),
+    fuelType: fuelWord(trimmed(plain.fuel_type), tenant?.currency_code),
 
     dailyRent: plain.daily_rent,
     weeklyRent: plain.weekly_rent,
@@ -284,6 +285,28 @@ export function rateForPeriod(vehicle: FleetVehicle, period: RatePeriod): Period
     case 'month':
       return { amount: vehicle.monthlyRent, offered: vehicle.availableMonthly };
   }
+}
+
+const PERIODS: readonly RatePeriod[] = ['day', 'week', 'month'];
+
+/** "a day", for a price in a sentence. */
+export const RATE_PERIOD_EACH: Record<RatePeriod, string> = { day: 'a day', week: 'a week', month: 'a month' };
+
+/**
+ * The one price to show before any dates are chosen: the shortest length the
+ * car is really let for. A car let only by the week shows its weekly price.
+ */
+export function openingRate(vehicle: FleetVehicle): { amount: number; period: RatePeriod } | null {
+  for (const period of PERIODS) {
+    const { amount, offered } = rateForPeriod(vehicle, period);
+    if (offered && amount != null && amount > 0) return { amount, period };
+  }
+  return vehicle.dailyRent ? { amount: vehicle.dailyRent, period: 'day' } : null;
+}
+
+/** The shortest length at least one car is let for: the tab the Fleet page opens on. */
+export function openingPeriod(vehicles: readonly FleetVehicle[]): RatePeriod {
+  return PERIODS.find((period) => vehicles.some((vehicle) => rateForPeriod(vehicle, period).offered)) ?? 'day';
 }
 
 /**
