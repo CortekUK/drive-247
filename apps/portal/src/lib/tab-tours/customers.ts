@@ -30,6 +30,11 @@ const ROW = '[data-tour="customer-row"]';
 const EMPTY = '[data-tour="customer-empty"]';
 /** The top of a customer's page, on every tab: the last resort under its steps. */
 const HEAD = '[data-tour="customer-head"]';
+/**
+ * The open tab's own name: the last resort for a step inside a tab. HEAD is on every
+ * tab, so it would be found on the tab the tour is leaving, before the right one opens.
+ */
+const openTab = (tab: string) => `[data-tour="customer-tabs"] [id$="-trigger-${tab}"][data-state="active"]`;
 /** A step on a customer's page. Folded parts stay folded: opening one makes it taller than the screen mid-step. */
 const at = (tab: 'details' | 'rentals' | 'money'): Pick<TourStep, 'route' | 'routeFor' | 'requires'> => ({
   route: '/customers',
@@ -361,7 +366,7 @@ const details: TabTourTopic = {
       title: 'Who they are',
       body: 'Their email, phone, date of birth and address. Press Edit to change them, then Save.',
       ...at('details'),
-      anchors: ['[data-tour="customer-contact"]', HEAD],
+      anchors: ['[data-tour="customer-contact"]', openTab('details')],
       side: 'bottom',
     },
     {
@@ -370,7 +375,7 @@ const details: TabTourTopic = {
       title: 'Their driver’s license',
       body: 'The number, the state and when it runs out. The line under it says whether your team typed it or the ID check read it.',
       ...at('details'),
-      anchors: ['[data-tour="customer-license"]', HEAD],
+      anchors: ['[data-tour="customer-license"]', openTab('details')],
       side: 'bottom',
     },
     {
@@ -389,7 +394,7 @@ const details: TabTourTopic = {
       title: 'Files you keep on them',
       body: 'Press Files to open it. Add a file, download one, or mark it verified. Each file is scanned, and one that needs a look says why.',
       ...at('details'),
-      anchors: ['[data-tour="customer-files"] > button', HEAD],
+      anchors: ['[data-tour="customer-files"] > button', openTab('details')],
       side: 'top',
     },
     {
@@ -398,7 +403,7 @@ const details: TabTourTopic = {
       title: 'The smaller things',
       body: 'Press More details for their emergency contact, a company account, gig driver proof, and whether they agreed to text messages.',
       ...at('details'),
-      anchors: ['[data-tour="customer-more"] > button', HEAD],
+      anchors: ['[data-tour="customer-more"] > button', openTab('details')],
       side: 'top',
     },
     {
@@ -427,7 +432,7 @@ const rentals: TabTourTopic = {
       title: 'What they have booked',
       body: 'Every rental they book shows here with its vehicle, dates, status and total, newest first.',
       ...at('rentals'),
-      anchors: ['[data-tour="customer-rentals"]', EMPTY, HEAD],
+      anchors: ['[data-tour="customer-rentals"]', EMPTY, openTab('rentals')],
       side: 'bottom',
     },
     {
@@ -464,7 +469,7 @@ const money: TabTourTopic = {
       title: 'One number first',
       body: 'What they owe you right now, with what was charged and received under it. I work it out from the list below, nobody types it in.',
       ...at('money'),
-      anchors: ['[data-tour="customer-money-net"]', EMPTY, HEAD],
+      anchors: ['[data-tour="customer-money-net"]', EMPTY, openTab('money')],
       side: 'bottom',
     },
     {
@@ -484,7 +489,7 @@ const money: TabTourTopic = {
       title: 'Every charge and payment',
       body: 'Newest first, with the balance after every row, so you can see where each number came from.',
       ...at('money'),
-      anchors: ['[data-tour="customer-money-ledger"]', HEAD],
+      anchors: ['[data-tour="customer-money-ledger"]', openTab('money')],
       side: 'top',
     },
     {
@@ -502,7 +507,7 @@ const money: TabTourTopic = {
       title: 'Fines and tolls',
       body: 'Tickets and tolls that came in against a vehicle while they had it. Click one to open it.',
       ...at('money'),
-      anchors: ['[data-tour="customer-fines"]', HEAD],
+      anchors: ['[data-tour="customer-fines"]', openTab('money')],
       side: 'top',
     },
   ],
