@@ -16,6 +16,7 @@ The amounts shown for a customer and a rental: owed, received, refunded, and pai
 - **04.8** A booking has at most one captured card payment for its first charge; a second hold on the same booking is released and never captured.
 - **04.9** After a renter pays with a saved card, Finances shows the card.
 - **04.10** The math lives in one place, `supabase/functions/_shared/customer-money-rules.ts`; `derive.ts`, the export and the booking site call it.
+- **04.11** Only money that arrived counts as received. A card hold that is waiting, ran out or was let go does not, and neither does a payment that was reversed.
 
 ## Worked examples
 All amounts in cents. "Charges" lists each charge's `remaining_amount`.
@@ -30,12 +31,13 @@ All amounts in cents. "Charges" lists each charge's `remaining_amount`.
 | 6 | 2000 | 10000 | 21857 | refund does not lower owed: owed 2000; received 10000 − 21857 = −11857 | 2000 | −11857 |
 | 7 | $10.005 stored | 0 | 0 | 1000.5 cents → rounds half away from zero to 1001 | 1001 | 0 |
 | 8 | 1250000, 1250000 | 0 | 0 | 2500000 | 2500000 | 0 |
+| 9 | 30860 | 15380 arrived; 15380 hold that ran out | 0 | the hold is left out: received 15380 (QA Demo Customer, staging, 26 Dec 2026) | 30860 | 15380 |
 
 ## Database
 None for 04.1 – 04.7. 04.8: a unique partial index on `payments (rental_id) where status in ('captured','succeeded') and payment_type = 'initial'` (the exact column names confirmed when built).
 
 ## Functions
-- `customer-money-rules.ts` (new, pure): `toCents(dollars)`, `owedCents(charges)`, `receivedCents(payments, refunds)`.
+- `customer-money-rules.ts` (new, pure): `toCents(dollars)`, `owedCents(charges)`, `receivedCents(payments, refunds)`, `moneyArrived(status, captureStatus)`.
 - The booking payment flow (`create-checkout-session` / `capture-booking-payment`): reuse an existing open hold for the rental instead of making a second.
 
 ## Screens
@@ -47,7 +49,7 @@ These are the numbers staff act on and renters pay from. 04.8 stops a renter pay
 ## Proof
 | Statement | Proved by |
 |---|---|
-| 04.1 – 04.4 (math) | `evals/04-what-a-customer-owes.test.ts` (Vitest, every worked example) and the QA report |
+| 04.1 – 04.4, 04.11 (math) | `evals/04-what-a-customer-owes.test.ts` (Vitest, every worked example) and the QA report |
 | 04.8 | `evals/04-what-a-customer-owes.mjs` |
 | 04.5 – 04.7, 04.9 | QA report (the numbers on several screens) |
 | 04.10 | Code review |

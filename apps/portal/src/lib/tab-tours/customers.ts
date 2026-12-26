@@ -30,10 +30,10 @@ const ROW = '[data-tour="customer-row"]';
 const EMPTY = '[data-tour="customer-empty"]';
 /** The top of a customer's page, on every tab: the last resort under its steps. */
 const HEAD = '[data-tour="customer-head"]';
-/** A step on a customer's page. `section` opens a folded part of the Details tab. */
-const at = (tab: 'details' | 'rentals' | 'money', section?: 'files' | 'more'): Pick<TourStep, 'route' | 'routeFor' | 'requires'> => ({
+/** A step on a customer's page. Folded parts stay folded: opening one makes it taller than the screen mid-step. */
+const at = (tab: 'details' | 'rentals' | 'money'): Pick<TourStep, 'route' | 'routeFor' | 'requires'> => ({
   route: '/customers',
-  routeFor: (ctx) => recordRoute(ctx.sampleIds?.customerId, '/customers', `tab=${tab}${section ? `&section=${section}` : ''}`),
+  routeFor: (ctx) => recordRoute(ctx.sampleIds?.customerId, '/customers', `tab=${tab}`),
   requires: { record: 'customerId' },
 });
 
@@ -388,8 +388,8 @@ const details: TabTourTopic = {
       label: 'Files',
       title: 'Files you keep on them',
       body: 'Press Files to open it. Add a file, download one, or mark it verified. Each file is scanned, and one that needs a look says why.',
-      ...at('details', 'files'),
-      anchors: ['[data-tour="customer-files"]', HEAD],
+      ...at('details'),
+      anchors: ['[data-tour="customer-files"] > button', HEAD],
       side: 'top',
     },
     {
@@ -397,8 +397,8 @@ const details: TabTourTopic = {
       label: 'More details',
       title: 'The smaller things',
       body: 'Press More details for their emergency contact, a company account, gig driver proof, and whether they agreed to text messages.',
-      ...at('details', 'more'),
-      anchors: ['[data-tour="customer-more"]', HEAD],
+      ...at('details'),
+      anchors: ['[data-tour="customer-more"] > button', HEAD],
       side: 'top',
     },
     {

@@ -21,6 +21,14 @@ export function receivedCents(paymentCents: number[], refundCents: number[] = []
   return sum(paymentCents) - sum(refundCents);
 }
 
+const NOT_ARRIVED = new Set(["pending", "failed", "cancelled", "canceled", "released", "reversed"]);
+const HOLD_ONLY = new Set(["requires_capture", "expired", "cancelled", "canceled"]);
+
+/** Did this payment really arrive? A card hold that is waiting, ran out or was let go never did (04.11). */
+export function moneyArrived(status: string | null | undefined, captureStatus?: string | null): boolean {
+  return !NOT_ARRIVED.has((status ?? "").toLowerCase()) && !HOLD_ONLY.has((captureStatus ?? "").toLowerCase());
+}
+
 /** Cents to "$1,234.56". */
 export function formatCents(cents: number, currency = "USD"): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
