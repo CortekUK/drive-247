@@ -135,7 +135,11 @@ export function CustomerMenu({
           {canEdit && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+              {/* Red by hand: the menu paints its own "destructive" items black. */}
+              <DropdownMenuItem
+                className="text-destructive focus:bg-destructive/10 focus:text-destructive [&_svg]:!text-destructive"
+                onSelect={() => setDeleting(true)}
+              >
                 <Trash2 />
                 Delete customer
               </DropdownMenuItem>

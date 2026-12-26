@@ -25,7 +25,7 @@ function whyNot(result: Result): string {
     case "other_email":
       return `They already sign in with ${result.to}, so they need to use that email.`;
     default:
-      return "Open their page, then Account, and press Send sign-in details to try again.";
+      return "Open their page, press the ⋯ button and then Send sign-in details to try again.";
   }
 }
 

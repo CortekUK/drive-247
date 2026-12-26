@@ -101,7 +101,16 @@ export function EditWindow({
 }) {
   return (
     <Dialog open={kind !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className={cn("sm:max-w-lg", PHONE_FORM_DIALOG)} data-testid="customer-edit-window">
+      <DialogContent
+        className={cn("sm:max-w-lg", PHONE_FORM_DIALOG)}
+        data-testid="customer-edit-window"
+        onOpenAutoFocus={(e) => {
+          // On a phone the first box would open the keyboard over the form.
+          if (!window.matchMedia("(pointer: coarse)").matches) return;
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
+      >
         {kind && <EditForm key={kind} kind={kind} c={c} set={set} onClose={onClose} />}
       </DialogContent>
     </Dialog>
