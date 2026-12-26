@@ -148,7 +148,7 @@ const SKELETON_RECORD: CustomerRecord = (() => {
   };
 })();
 
-const PAGE = "mx-auto w-full max-w-5xl space-y-5 p-4 sm:p-6";
+const PAGE = "mx-auto w-full max-w-5xl space-y-5 sm:p-6";
 
 export function CustomerDetailV2() {
   const params = useParams();
@@ -220,7 +220,7 @@ export function CustomerDetailV2() {
         <Tabs value={view.tab} onValueChange={(t) => go(t as CustomerTab)} className="min-w-0 gap-5">
           <TabsList className="w-full group-data-[orientation=horizontal]/tabs:h-11 sm:max-w-md" data-tour="customer-tabs">
             {CUSTOMER_TABS.map((t) => (
-              <TabsTrigger key={t.id} value={t.id}>
+              <TabsTrigger key={t.id} value={t.id} className="dark:data-[state=active]:bg-foreground/15">
                 {t.label}
               </TabsTrigger>
             ))}

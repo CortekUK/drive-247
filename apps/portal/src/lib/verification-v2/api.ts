@@ -110,6 +110,8 @@ export const LINE_LABEL: Record<string, string> = {
   driving_record: "Driving record",
   criminal_record: "Criminal record",
   premium: "Premium check",
+  // A check that never ran has no lines of its own, so it is named by its service.
+  standard: "License and face check",
 };
 
 export const RESULT_LABEL: Record<string, string> = {

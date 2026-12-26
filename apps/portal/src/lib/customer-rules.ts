@@ -15,7 +15,7 @@ export {
   DOCUMENT_TYPES,
 } from "../../../../supabase/functions/_shared/customer-rules";
 export type { SniffedType } from "../../../../supabase/functions/_shared/customer-rules";
-export { toCents, owedCents, receivedCents, formatCents } from "../../../../supabase/functions/_shared/customer-money-rules";
+export { toCents, owedCents, receivedCents, moneyArrived, formatCents } from "../../../../supabase/functions/_shared/customer-money-rules";
 import { toCents, owedCents } from "../../../../supabase/functions/_shared/customer-money-rules";
 
 /** Spec 04.2: what a customer owes, in cents, from their ledger rows (only `Charge` rows count). */
