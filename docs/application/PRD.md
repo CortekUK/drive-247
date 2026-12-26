@@ -1129,6 +1129,7 @@ Ghulam set vehicles as the next task on 5 December 2026. Every booking, price, i
 ### The rules
 What is true today:
 - A car needs make, model, year, colour, plate, fuel, how it was got and its cost, the three rates, and at least one photo (newer form).
+- A car always keeps at least one photo. To replace the last one, staff add the new photo first, then remove the old one.
 - The plate must be unique, today across all companies on Drive247.
 - Fuel is petrol, diesel, hybrid or electric. A car's class is economy, sedan, SUV, luxury, van or electric.
 - A car is shown to renters only when it is listed, not paused, not retired, and has a daily rate.

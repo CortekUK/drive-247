@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   blockDraftProblem,
+  canRemovePhoto,
   carCost,
   changedFields,
   costProblem,
@@ -26,6 +27,12 @@ const CAR = {
   mot_due_date: null,
 };
 const keys = (car: object) => offSiteReasons({ ...CAR, ...car }, TODAY).map((r) => r.key);
+
+describe("06 photos", () => {
+  it.each([[0, false], [1, false], [2, true], [9, true]])("06.17 a car with %i photos: one may be removed %s", (count, may) => {
+    expect(canRemovePhoto(count)).toBe(may);
+  });
+});
 
 describe("06 the page's addresses", () => {
   const at = (query: string) => {
