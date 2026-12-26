@@ -37,8 +37,10 @@ interface FieldDef {
   value: string;
   type?: "email" | "tel" | "date";
   placeholder?: string;
-  /** Takes the whole width; the others sit two to a row. */
+  /** Takes the whole width; the others sit two to a row on a computer. */
   wide?: boolean;
+  /** Short enough to sit two to a row on a phone as well. */
+  short?: boolean;
   /** A US state: two capitals. */
   state?: boolean;
   options?: readonly string[];
@@ -61,8 +63,8 @@ function fieldsOf(kind: EditKind, c: CustomerRecord): FieldDef[] {
       { key: "date_of_birth", label: "Date of birth", value: (i.dob || "").slice(0, 10), type: "date" },
       { key: "address_street", label: "Street", value: i.street, wide: true },
       { key: "address_city", label: "City", value: i.city, wide: true },
-      { key: "address_state", label: "State", value: i.state, placeholder: "FL", state: true },
-      { key: "address_zip", label: "ZIP", value: i.zip },
+      { key: "address_state", label: "State", value: i.state, placeholder: "FL", state: true, short: true },
+      { key: "address_zip", label: "ZIP", value: i.zip, short: true },
     ];
   }
   if (kind === "license") {
@@ -168,7 +170,7 @@ function EditForm({ kind, c, set, onClose }: { kind: EditKind; c: CustomerRecord
       </DialogHeader>
       <div className="grid grid-cols-2 gap-4">
         {shown.map((f) => (
-          <div key={f.key} className={cn("grid min-w-0 content-start gap-2", f.wide && "col-span-2")}>
+          <div key={f.key} className={cn("grid min-w-0 content-start gap-2", f.wide ? "col-span-2" : !f.short && "max-sm:col-span-2")}>
             <Label htmlFor={f.options ? undefined : `${uid}-${f.key}`}>{f.label}</Label>
             {f.options ? (
               <div>
