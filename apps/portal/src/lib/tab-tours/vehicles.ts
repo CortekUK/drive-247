@@ -24,6 +24,11 @@ import { recordRoute, type TabTour, type TabTourTopic } from './index';
 const LIST_HEADING = ['[data-slot="sidebar-inset"] h1', 'main h1'] as const;
 /** The top of a car's page, on every tab: the last resort under its steps. */
 const HEAD = '[data-tour="vehicle-head"]';
+/**
+ * The open tab's own name: the last resort for a step inside a tab. HEAD is on every
+ * tab, so it would be found on the tab the tour is leaving, before the right one opens.
+ */
+const openTab = (tab: string) => `[data-tour="vehicle-tabs"] [id$="-trigger-${tab}"][data-state="active"]`;
 /** A step on a car's page. Folded parts stay folded: opening one makes it taller than the screen mid-step. */
 const at = (tab: 'details' | 'bookings' | 'money'): Pick<TourStep, 'route' | 'routeFor' | 'requires'> => ({
   route: '/vehicles',
@@ -257,7 +262,7 @@ const record: TabTourTopic = {
       title: 'Nothing changes until you save',
       body: 'Every part is plain text. Press Edit to change it, then Save. Cancel leaves it as it was.',
       ...at('details'),
-      anchors: ['[data-tour="vehicle-price"]', HEAD],
+      anchors: ['[data-tour="vehicle-price"]', openTab('details')],
       side: 'bottom',
     },
     {
@@ -294,7 +299,7 @@ const details: TabTourTopic = {
       title: 'The first photo is the cover',
       body: 'Customers see it first on your website. Add takes several photos at once, and Make cover moves another one to the front.',
       ...at('details'),
-      anchors: ['[data-tour="vehicle-photos"]', HEAD],
+      anchors: ['[data-tour="vehicle-photos"]', openTab('details')],
       side: 'bottom',
     },
     {
@@ -303,7 +308,7 @@ const details: TabTourTopic = {
       title: 'What it costs',
       body: 'The price for a day, a week and a month, the deposit, and how far they can drive. Turn a length off and customers cannot book it.',
       ...at('details'),
-      anchors: ['[data-tour="vehicle-price"]', HEAD],
+      anchors: ['[data-tour="vehicle-price"]', openTab('details')],
       side: 'bottom',
       notes: [{ text: 'The deposit is held on the customer’s card. It is not a charge.' }],
     },
@@ -313,7 +318,7 @@ const details: TabTourTopic = {
       title: 'What it is',
       body: 'Color, fuel, class and VIN. The description sits under the photos on your website.',
       ...at('details'),
-      anchors: ['[data-tour="vehicle-car"]', HEAD],
+      anchors: ['[data-tour="vehicle-car"]', openTab('details')],
       side: 'bottom',
     },
     {
@@ -322,7 +327,7 @@ const details: TabTourTopic = {
       title: 'Where it is collected',
       body: 'The place it is kept, and the lockbox if the customer collects on their own. I send them the code and where to find the box.',
       ...at('details'),
-      anchors: ['[data-tour="vehicle-pickup"]', HEAD],
+      anchors: ['[data-tour="vehicle-pickup"]', openTab('details')],
       side: 'bottom',
     },
     {
@@ -331,7 +336,7 @@ const details: TabTourTopic = {
       title: 'Weekends, holidays and extras',
       body: 'Press this to open it. Offer extras like a child seat, charge more on weekends and holidays, or set a price for one day.',
       ...at('details'),
-      anchors: ['[data-tour="vehicle-extras"] > button', HEAD],
+      anchors: ['[data-tour="vehicle-extras"] > button', openTab('details')],
       side: 'top',
     },
     {
@@ -340,7 +345,7 @@ const details: TabTourTopic = {
       title: 'Service, papers and keys',
       body: 'Press this to open it. Registration and inspection dates, services, the spare key, and files like the title.',
       ...at('details'),
-      anchors: ['[data-tour="vehicle-service"] > button', HEAD],
+      anchors: ['[data-tour="vehicle-service"] > button', openTab('details')],
       side: 'top',
       notes: [{ text: 'An expired registration or inspection takes the vehicle off your website.' }],
     },
@@ -350,7 +355,7 @@ const details: TabTourTopic = {
       title: 'What Google shows',
       body: 'Press this to open it. The title and text Google shows for this vehicle. Leave it empty and I write it for you.',
       ...at('details'),
-      anchors: ['[data-tour="vehicle-google"] > button', HEAD],
+      anchors: ['[data-tour="vehicle-google"] > button', openTab('details')],
       side: 'top',
     },
   ],
@@ -369,7 +374,7 @@ const bookings: TabTourTopic = {
       title: 'Stop bookings',
       body: 'Block dates stops bookings on the days you pick. Pause takes the vehicle off your website until you resume it.',
       ...at('bookings'),
-      anchors: ['[data-tour="vehicle-booking-buttons"]', HEAD],
+      anchors: ['[data-tour="vehicle-booking-buttons"]', openTab('bookings')],
       side: 'bottom',
     },
     {
@@ -378,7 +383,7 @@ const bookings: TabTourTopic = {
       title: 'Who has it, and when',
       body: 'Whoever has it now is first, then who is next, then the past. Press one to open that rental.',
       ...at('bookings'),
-      anchors: ['[data-tour="vehicle-rentals"]', HEAD],
+      anchors: ['[data-tour="vehicle-rentals"]', openTab('bookings')],
       side: 'bottom',
     },
   ],
@@ -397,7 +402,7 @@ const money: TabTourTopic = {
       title: 'Is it ahead?',
       body: 'What it brought in, what it cost you, and the difference.',
       ...at('money'),
-      anchors: ['[data-tour="vehicle-totals"]', HEAD],
+      anchors: ['[data-tour="vehicle-totals"]', openTab('money')],
       side: 'bottom',
     },
     {
@@ -406,7 +411,7 @@ const money: TabTourTopic = {
       title: 'What you paid for it',
       body: 'How you got it, and the price or the payments. It counts in the cost.',
       ...at('money'),
-      anchors: ['[data-tour="vehicle-cost"]', HEAD],
+      anchors: ['[data-tour="vehicle-cost"]', openTab('money')],
       side: 'bottom',
     },
     {
@@ -415,7 +420,7 @@ const money: TabTourTopic = {
       title: 'Everything else you spend',
       body: 'Repairs, tires, cleaning. Add each one here and it counts in the cost.',
       ...at('money'),
-      anchors: ['[data-tour="vehicle-expenses"]', HEAD],
+      anchors: ['[data-tour="vehicle-expenses"]', openTab('money')],
       side: 'bottom',
     },
   ],
