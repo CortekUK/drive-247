@@ -51,7 +51,7 @@ export function InfoHeading({ title, right, onEdit }: { title: string; right?: R
 export function InfoRow({ label, children }: { label: string; children?: ReactNode }) {
   return (
     <div className="flex gap-4 py-2 text-sm">
-      <dt className="w-24 shrink-0 text-muted-foreground">{label}</dt>
+      <dt className="w-20 shrink-0 text-muted-foreground sm:w-24">{label}</dt>
       <dd className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         {children || <span className="text-muted-foreground">Not added</span>}
       </dd>

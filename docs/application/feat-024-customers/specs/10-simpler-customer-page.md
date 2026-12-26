@@ -18,7 +18,7 @@ The page of one customer in the portal. Asked for by Ghulam on 24 Dec 2026 ("it 
 - **10.10** Turning text messages on saves today's date as the proof of permission; turning it off clears it.
 - **10.11** Rentals is one table: car, dates, status, total. A row opens the rental. The staff rating is under it, closed, and only when there is one.
 - **10.12** Money shows what they owe first, then every charge and payment with the balance, newest first; payment requests only when there are any; then fines. A manager without Payments sees no amounts there, and is told so. Fine amounts show with Payments or Fines access.
-- **10.13** The ⋯ menu has Send sign-in details, Activity, Change status, Block (or Unblock) customer and Delete customer. Staff who may only look see Activity alone. Someone with Blocked Customers access also sees Block. A window opens over the tab it was opened from.
+- **10.13** The ⋯ menu has Send sign-in details, Activity, Change status, Block (or Unblock) customer and Delete customer. Staff who may only look see Activity alone. Someone with Blocked Customers access also sees Block. Activity is a plain list of what happened, newest first. A window opens over the tab it was opened from.
 - **10.14** Every address the page ever had still opens the place its content moved to. One nobody knows opens Details.
 - **10.15** Someone with rentals cannot be deleted. The window says so and offers Set to Inactive.
 - **10.16** Timezone, WhatsApp permission and "Other ID" are no longer on the page. What was saved stays saved.

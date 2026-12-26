@@ -3,7 +3,6 @@
 /** The three windows over the customer page: Verification, Activity and Change status. */
 
 import { useState, type ReactNode } from "react";
-import { ConnectedTimeline } from "@/components/timeline-v2/connected-timeline";
 import { Button } from "@/components/ui-v2/button";
 import {
   Dialog,
@@ -46,9 +45,13 @@ export function CustomerWindows({
       <Shell open={open === "verification"} onClose={onClose} title="Verification" wide tour="customer-verification-window">
         <SectionVerification c={c} canEdit={canEdit} drift={verifyDrift} onTextPermission={onTextPermission} />
       </Shell>
-      <Shell open={open === "activity"} onClose={onClose} title="Activity" wide tour="customer-activity-window">
-        <ConnectedTimeline scope={{ kind: "customer", id: c.id }} heading="Customer timeline" />
-        {c.events.length > 0 && <Timeline steps={c.events.map((e) => ({ ...e, at: e.at ? fmtDate(e.at) : undefined }))} />}
+      {/* What happened, newest first. Their bookings are the Rentals tab. */}
+      <Shell open={open === "activity"} onClose={onClose} title="Activity" tour="customer-activity-window">
+        {c.events.length > 0 ? (
+          <Timeline steps={[...c.events].reverse().map((e) => ({ ...e, at: e.at ? fmtDate(e.at) : undefined }))} />
+        ) : (
+          <p className="text-sm text-muted-foreground">Nothing has happened yet.</p>
+        )}
       </Shell>
       <Shell open={open === "status" && canEdit} onClose={onClose} title="Change status" tour="customer-status-window">
         <StatusForm c={c} set={set} onClose={onClose} />

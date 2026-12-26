@@ -258,12 +258,13 @@ export function ResultLines({ checks }: { checks: Array<{ service_key: string; r
   return (
     <ul className="grid gap-1 rounded-2xl border p-3">
       {lines.map((l, i) => (
-        <li key={i} className="flex items-baseline gap-2 text-sm">
-          <span className="w-44 shrink-0">{LINE_LABEL[l.check] ?? l.check}</span>
-          <span className={cn("w-28 shrink-0", l.result === "pass" ? "text-[#16a34a]" : l.result === "fail" ? "text-[#dc2626]" : "text-[#d97706]")}>
+        // On a phone the reason gets a line of its own, or it would be pushed off the edge.
+        <li key={i} className="flex flex-wrap items-baseline gap-x-2 text-sm sm:flex-nowrap">
+          <span className="min-w-0 flex-1 sm:w-44 sm:flex-none">{LINE_LABEL[l.check] ?? l.check}</span>
+          <span className={cn("shrink-0 sm:w-28", l.result === "pass" ? "text-[#16a34a]" : l.result === "fail" ? "text-[#dc2626]" : "text-[#d97706]")}>
             {RESULT_LABEL[l.result] ?? l.result}
           </span>
-          {l.reason && <span className="text-xs text-muted-foreground">{l.reason}</span>}
+          {l.reason && <span className="w-full text-xs text-muted-foreground sm:w-auto sm:min-w-0">{l.reason}</span>}
         </li>
       ))}
     </ul>
