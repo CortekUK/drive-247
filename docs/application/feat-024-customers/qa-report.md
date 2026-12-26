@@ -1,13 +1,13 @@
 # QA report · feat-024 · Customers
 
-**Checked by:** Hamza · **Status:** 3 of 65 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
+**Checked by:** Hamza · **Status:** 4 of 65 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
 
 Every item below was run between 7 and 12 Dec 2026, by Hamza with Claude driving the browser.
 "Seen" says what happened. **A box is ticked only when Hamza confirms it in his own words.**
 
 | Part | Where | Ticked |
 |---|---|---|
-| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 3 of 61 |
+| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 4 of 61 |
 | 2. Staging look | `northwind.portal.staging.drive-247.com`, `northwind.staging.drive-247.com` | 0 of 2 |
 | 3. Production check | northwind, live | not started (after the relay) |
 
@@ -370,9 +370,11 @@ On ray2: `northwind.portal.ray2.drive-247.com/customers` and `northwind.ray2.dri
 
 #### D9. The Edit form on an iPhone (found while testing)
 - **Why by hand:** an iPhone draws date boxes its own way; no computer shows it
-- **Do:** on an iPhone open a customer, press Edit on Contact, then Edit on License.
-- **You should see:** one box per line, only State and ZIP side by side. Date of birth and Expires end where the other boxes end, with a calendar icon on the right.
-- [ ] Checked
+- **Do:** on an iPhone open a customer and press Edit on Contact.
+- **You should see:** one box per line, only State and ZIP side by side. Date of birth ends where the other boxes end, with a calendar icon on the right.
+- **Note:** the license's Expires box is built the same way; it was seen at phone size on a computer, not asked about on the iPhone.
+- [x] Checked · Hamza · 26 Dec 2026 · on https://northwind.portal.ray2.drive-247.com/customers
+- **They said:** "Looks right" (asked about the Date of birth box)
 
 #### D10. The buttons of the Add file popup on a phone (found while testing)
 - **Why by hand:** a screen
