@@ -50,7 +50,16 @@ export interface BlockTarget {
   id_number?: string | null;
 }
 
-export function BlockCustomerDialogV2({ target, onClose }: { target: BlockTarget | null; onClose: () => void }) {
+export function BlockCustomerDialogV2({
+  target,
+  onClose,
+  onDone,
+}: {
+  target: BlockTarget | null;
+  onClose: () => void;
+  /** Once they really are blocked or unblocked. The customer page reads itself again. */
+  onDone?: () => void;
+}) {
   const { blockCustomer, unblockCustomer } = useCustomerBlockingActions();
   const [reason, setReason] = useState("");
 
@@ -66,7 +75,12 @@ export function BlockCustomerDialogV2({ target, onClose }: { target: BlockTarget
   const hasIds = !!(shown?.license_number?.trim() || shown?.id_number?.trim());
   const block = () => {
     if (!target || !reason.trim() || blockCustomer.isPending) return;
-    blockCustomer.mutate({ customerId: target.id, reason: reason.trim() }, { onSuccess: onClose });
+    blockCustomer.mutate({ customerId: target.id, reason: reason.trim() }, {
+      onSuccess: () => {
+        onDone?.();
+        onClose();
+      },
+    });
   };
 
   return (
@@ -119,7 +133,7 @@ export function BlockCustomerDialogV2({ target, onClose }: { target: BlockTarget
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep blocked</AlertDialogCancel>
-            <AlertDialogAction onClick={() => target && unblockCustomer.mutate(target.id)}>Unblock</AlertDialogAction>
+            <AlertDialogAction onClick={() => target && unblockCustomer.mutate(target.id, { onSuccess: onDone })}>Unblock</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

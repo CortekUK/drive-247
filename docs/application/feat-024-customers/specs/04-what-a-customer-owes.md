@@ -39,7 +39,7 @@ None for 04.1 – 04.7. 04.8: a unique partial index on `payments (rental_id) wh
 - The booking payment flow (`create-checkout-session` / `capture-booking-payment`): reuse an existing open hold for the rental instead of making a second.
 
 ## Screens
-Portal `customers-v2/customer-detail/section-money.tsx`, Rentals section, customer list, export. Booking `portal-v2` Rentals and Finances.
+Portal `customers-v2/customer-detail/tab-money.tsx`, Rentals tab, customer list, export. Booking `portal-v2` Rentals and Finances.
 
 ## Money and safety
 These are the numbers staff act on and renters pay from. 04.8 stops a renter paying twice for one booking.
