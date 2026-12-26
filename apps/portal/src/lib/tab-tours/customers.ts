@@ -26,8 +26,8 @@ import { recordRoute, type TabTour, type TabTourTopic } from './index';
 const LIST_HEADING = ['[data-slot="sidebar-inset"] h1', 'main h1'] as const;
 const CHART = '[data-tour="customers-chart"]';
 const ROW = '[data-tour="customer-row"]';
-/** The box a tab draws when it holds nothing yet: "No rentals yet". */
-const EMPTY = '[data-tour="customer-empty"]';
+/** The box a tab draws when it holds nothing yet: "No rentals yet". Its own tab's box, not the one being left. */
+const emptyIn = (tab: string) => `[id$="-content-${tab}"] [data-tour="customer-empty"]`;
 /** The top of a customer's page, on every tab: the last resort under its steps. */
 const HEAD = '[data-tour="customer-head"]';
 /**
@@ -432,7 +432,7 @@ const rentals: TabTourTopic = {
       title: 'What they have booked',
       body: 'Every rental they book shows here with its vehicle, dates, status and total, newest first.',
       ...at('rentals'),
-      anchors: ['[data-tour="customer-rentals"]', EMPTY, openTab('rentals')],
+      anchors: ['[data-tour="customer-rentals"]', emptyIn('rentals'), openTab('rentals')],
       side: 'bottom',
     },
     {
@@ -469,7 +469,7 @@ const money: TabTourTopic = {
       title: 'One number first',
       body: 'What they owe you right now, with what was charged and received under it. I work it out from the list below, nobody types it in.',
       ...at('money'),
-      anchors: ['[data-tour="customer-money-net"]', EMPTY, openTab('money')],
+      anchors: ['[data-tour="customer-money-net"]', emptyIn('money'), openTab('money')],
       side: 'bottom',
     },
     {
