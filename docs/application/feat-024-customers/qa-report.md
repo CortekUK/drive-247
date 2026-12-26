@@ -1,13 +1,13 @@
 # QA report · feat-024 · Customers
 
-**Checked by:** Hamza · **Status:** 2 of 63 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
+**Checked by:** Hamza · **Status:** 4 of 65 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
 
 Every item below was run between 7 and 12 Dec 2026, by Hamza with Claude driving the browser.
 "Seen" says what happened. **A box is ticked only when Hamza confirms it in his own words.**
 
 | Part | Where | Ticked |
 |---|---|---|
-| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 2 of 59 |
+| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 4 of 61 |
 | 2. Staging look | `northwind.portal.staging.drive-247.com`, `northwind.staging.drive-247.com` | 0 of 2 |
 | 3. Production check | northwind, live | not started (after the relay) |
 
@@ -367,6 +367,21 @@ On ray2: `northwind.portal.ray2.drive-247.com/customers` and `northwind.ray2.dri
 - **Do:** Customers, Tour, and go through "A customer's page" up to "Blocking, status and deleting", on a computer and on a phone.
 - **You should see:** each step points at the thing it talks about, and none of them talks about eleven sections or At a glance.
 - [ ] Checked
+
+#### D9. The Edit form on an iPhone (found while testing)
+- **Why by hand:** an iPhone draws date boxes its own way; no computer shows it
+- **Do:** on an iPhone open a customer and press Edit on Contact.
+- **You should see:** one box per line, only State and ZIP side by side. Date of birth ends where the other boxes end, with a calendar icon on the right.
+- **Note:** the license's Expires box is built the same way; it was seen at phone size on a computer, not asked about on the iPhone.
+- [x] Checked · Hamza · 26 Dec 2026 · on https://northwind.portal.ray2.drive-247.com/customers
+- **They said:** "Looks right" (asked about the Date of birth box)
+
+#### D10. The buttons of the Add file popup on a phone (found while testing)
+- **Why by hand:** a screen
+- **Do:** on a phone open a customer, Files, Add a file, and go to the bottom of the popup.
+- **You should see:** Add Document, and Cancel under it, with a space between them.
+- [x] Checked · Hamza · 26 Dec 2026 · on https://northwind.portal.ray2.drive-247.com/customers
+- **They said:** "Looks right"
 
 ## Part 2 · Staging look
 

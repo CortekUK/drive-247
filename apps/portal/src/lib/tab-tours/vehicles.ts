@@ -1,25 +1,20 @@
 /**
- * The Vehicles tab tour: eleven topics, in the order an operator meets them.
+ * The Vehicles tab tour: six topics, in the order an operator meets them.
  *
- *   1 fleet       the list page: graph, card, search, filters, rows, statuses, export
- *   2 add         the Add Vehicle form, opened by the tour itself
- *   3 record      what opening a car gives you, and how it saves
- *   4 photos      cover photo, adding, reordering, removing
- *   5 prices      the three rates, which lengths are offered, deposit, mileage
- *   6 surcharges  extras, weekends, holidays and single days
- *   7 booking     why a car cannot be booked: pause, blocked periods
- *   8 keys        pickup location, lockbox, keys and papers
- *   9 upkeep      certificates, servicing and its history
- *  10 site        what customers see, and why a car might be hidden
- *  11 money       what it earned and cost, and retiring it
+ *   1 fleet     the list page: graph, card, search, filters, rows, statuses, export
+ *   2 add       the Add Vehicle form, opened by the tour itself
+ *   3 record    opening a car: its name and status, the three tabs, the menu, back
+ *   4 details   photos, price, the car, pickup, and the three folded parts
+ *   5 bookings  who has it and when, blocking dates, pausing
+ *   6 money     what it brought in and cost, its expenses
  *
- * Topics 3 to 11 open a real car: the first one the page has drawn (see
+ * Topics 3 to 6 open a real car: the first one the list has drawn (see
  * `readSampleIds`). With no car yet they show as locked in the menu.
  *
- * Every record anchor is a section heading in `components/vehicles-v2`. A
- * section without its own `tourId` is marked from its title by `Section` in
- * `kit.tsx` (`vsec-<title>`), so renaming a section heading means updating
- * the selector here too.
+ * Record anchors are `data-tour` markers in `components/vehicles-v2`. Each one
+ * exists only on its own tab, so a step never lands on the tab the tour is
+ * leaving. The tour never opens the page's windows or its ⋯ menu: it points at
+ * the button and says what is in there.
  */
 
 import type { TourStep } from '@/lib/first-rental-tour';
@@ -27,15 +22,12 @@ import { recordRoute, type TabTour, type TabTourTopic } from './index';
 
 /** The list page's own heading: the last resort under every list step. */
 const LIST_HEADING = ['[data-slot="sidebar-inset"] h1', 'main h1'] as const;
-/** The record's section heading, on every section. */
-const PANEL = '[data-tour="vehicle-panel"]';
-/** A record section's row in the left rail (laptop). */
-const rail = (section: string) => `[data-sidebar="sidebar"] a[href*="section=${section}"]`;
-/** A section heading on the record, by its marker. */
-const sec = (id: string) => `[data-tour="${id}"]`;
-const at = (section: string): Pick<TourStep, 'route' | 'routeFor' | 'requires'> => ({
+/** The top of a car's page, on every tab: the last resort under its steps. */
+const HEAD = '[data-tour="vehicle-head"]';
+/** A step on a car's page. Folded parts stay folded: opening one makes it taller than the screen mid-step. */
+const at = (tab: 'details' | 'bookings' | 'money'): Pick<TourStep, 'route' | 'routeFor' | 'requires'> => ({
   route: '/vehicles',
-  routeFor: (ctx) => recordRoute(ctx.sampleIds?.vehicleId, '/vehicles', `section=${section}`),
+  routeFor: (ctx) => recordRoute(ctx.sampleIds?.vehicleId, '/vehicles', `tab=${tab}`),
   requires: { record: 'vehicleId' },
 });
 
@@ -99,7 +91,7 @@ const fleet: TabTourTopic = {
       id: 'vehicles.fleet.row',
       label: 'A vehicle',
       title: 'Each row is one vehicle',
-      body: 'Hover the plate to see its cover photo, and click anywhere on the row to open the vehicle. Newest vehicles come first.',
+      body: 'Its photo, name and plate, what it costs a day, and its status. Press anywhere on the row to open it. The newest are first.',
       route: '/vehicles',
       anchors: ['[data-tour="vehicle-row"]'],
       side: 'bottom',
@@ -109,12 +101,12 @@ const fleet: TabTourTopic = {
       id: 'vehicles.fleet.status',
       label: 'Status',
       title: 'What the status means',
-      body: 'Available can be booked, Rented is out now, Paused is off your site by choice, and Unavailable has every hire length switched off. Disposed vehicles are retired.',
+      body: 'Available can be booked. Rented is out now, and Reserved is booked but not picked up yet. Not on website, Paused and Unavailable mean customers cannot see or book it.',
       route: '/vehicles',
       anchors: ['[data-tour="vehicle-row"]'],
       side: 'bottom',
       requires: { record: 'vehicleId' },
-      notes: [{ text: 'An Unavailable vehicle is greyed out and its name is struck through.' }],
+      notes: [{ text: 'Open the vehicle and press its status to see why.' }],
     },
     {
       id: 'vehicles.fleet.export',
@@ -141,7 +133,7 @@ const fleet: TabTourTopic = {
       id: 'vehicles.fleet.empty-holds',
       label: 'One record',
       title: 'One vehicle, everything about it',
-      body: 'Photos, prices, the dates it cannot be booked, its papers and what it earns. A few answers create it, and the rest waits on its record.',
+      body: 'Photos, prices, the dates it cannot be booked, its papers and what it earns. A few answers create it, and the rest waits on its own page.',
       route: '/vehicles',
       anchors: ['[data-tour="vehicles-empty-points"]', '[data-tour="vehicles-empty"]', ...LIST_HEADING],
       side: 'bottom',
@@ -207,7 +199,7 @@ const add: TabTourTopic = {
       side: 'bottom',
       opens: OPEN_ADD,
       requires: { tab: 'vehicles', edit: true },
-      notes: [{ text: 'A screen only needs its required fields to move on. Anything else can wait for the vehicle’s record.' }],
+      notes: [{ text: 'A screen only needs its required fields to move on. Anything else can wait for the vehicle’s own page.' }],
     },
     {
       id: 'vehicles.add.photos',
@@ -236,457 +228,195 @@ const add: TabTourTopic = {
 
 const record: TabTourTopic = {
   id: 'vehicles.record',
-  title: "The vehicle's record",
-  summary: 'Opening a vehicle: its sections, how it saves, and what it is doing.',
+  title: 'Opening a vehicle',
+  summary: 'Its name and status, the three tabs, and the menu.',
   requires: NEEDS_CAR,
   unavailableText: NEEDS_CAR_TEXT,
   steps: [
     {
-      id: 'vehicles.record.sections',
-      label: 'Sections',
-      title: 'Everything about one vehicle',
-      body: 'A vehicle has nine sections, in the order you set one up: the vehicle, its prices, how it runs, then its listing and its money.',
-      ...at('vehicle'),
-      anchors: ['[data-sidebar="sidebar"] [data-sidebar="content"]', rail('vehicle')],
-      mobileAnchors: ['[data-record-dock]'],
-      mobileBody: 'A vehicle has nine sections. The button in the middle of this bar lists them all and shows which one you are on.',
-      side: 'right',
-    },
-    {
-      id: 'vehicles.record.saves',
-      label: 'Saving',
-      title: 'There is no Save button',
-      body: 'What you change is saved as you type or pick it. Each section says what it is for right under its name.',
-      ...at('vehicle'),
-      anchors: [PANEL],
+      id: 'vehicles.record.top',
+      label: 'Status',
+      title: 'Its status',
+      body: 'Press the status to see what it means, and why customers cannot see the vehicle when they cannot. If something is wrong, a coloured line under the name says so.',
+      ...at('details'),
+      anchors: ['[data-tour="vehicle-status"]', HEAD],
       side: 'bottom',
     },
     {
-      id: 'vehicles.record.overview',
-      label: 'Overview',
-      title: 'What it is doing now',
-      body: 'Overview shows the vehicle at a glance: whether it is on hire, anything that needs your attention, and its key numbers. Activity and Timeline show what has happened to it.',
-      ...at('vehicle'),
-      // A wide screen shows it as a column; narrower ones put it on the bar at the bottom.
-      anchors: ['aside[aria-label="Timeline & vehicle overview"]', '[data-record-dock] button[aria-label="Overview"]'],
-      side: 'left',
+      id: 'vehicles.record.tabs',
+      label: 'Three tabs',
+      title: 'Details, Bookings, Money',
+      body: 'Details is what it is and what it costs, Bookings is who has it and when, and Money is what it earned and cost you.',
+      ...at('details'),
+      anchors: ['[data-tour="vehicle-tabs"]', HEAD],
+      side: 'bottom',
     },
     {
-      id: 'vehicles.record.details',
-      label: 'The vehicle',
-      title: 'What the vehicle is',
-      body: 'Make, model, year, color, plate and VIN. The plate is how I tell your vehicles apart everywhere in the portal.',
-      ...at('vehicle'),
-      anchors: [sec('vsec-the-car'), PANEL],
-      side: 'top',
+      id: 'vehicles.record.saves',
+      label: 'Editing',
+      title: 'Nothing changes until you save',
+      body: 'Every part is plain text. Press Edit to change it, then Save. Cancel leaves it as it was.',
+      ...at('details'),
+      anchors: ['[data-tour="vehicle-price"]', HEAD],
+      side: 'bottom',
     },
     {
-      id: 'vehicles.record.description',
-      label: 'Description',
-      title: 'A line for customers',
-      body: 'This text sits under the photos on your booking site. Say what makes the vehicle nice to drive.',
-      ...at('vehicle'),
-      anchors: [sec('vsec-description'), PANEL],
-      side: 'top',
+      id: 'vehicles.record.menu',
+      label: 'More',
+      title: 'The smaller things',
+      body: 'This menu has everything that happened to the vehicle, your website, and Retire for when you sell it. Retiring takes it off your fleet, and nothing is deleted.',
+      ...at('details'),
+      anchors: ['[data-tour="vehicle-menu"]', HEAD],
+      side: 'bottom',
     },
     {
       id: 'vehicles.record.back',
       label: 'Back',
       title: 'Back to the list',
-      body: 'All vehicles takes you back to the list. The address keeps the section you are on, so a saved link opens the vehicle right here.',
-      ...at('vehicle'),
-      anchors: ['[data-sidebar="sidebar"] a[href="/vehicles"]', '[data-record-dock] a[aria-label="All vehicles"]'],
-      mobileAnchors: ['[data-record-dock] a[aria-label="All vehicles"]'],
-      mobileBody: 'The arrow on the left of this bar takes you back to all your vehicles. The address keeps the section you are on, so a saved link opens the vehicle right here.',
-      side: 'right',
+      body: 'This arrow takes you back to all your vehicles.',
+      ...at('details'),
+      anchors: ['[data-tour="vehicle-back"]', HEAD],
+      side: 'bottom',
     },
   ],
 };
 
-const photos: TabTourTopic = {
-  id: 'vehicles.photos',
-  title: 'Photos',
-  summary: 'The cover photo, adding more, and taking one off.',
+const details: TabTourTopic = {
+  id: 'vehicles.details',
+  title: 'The Details tab',
+  summary: 'Photos, price, the vehicle, pickup, and the parts you use less.',
   requires: NEEDS_CAR,
   unavailableText: NEEDS_CAR_TEXT,
   steps: [
     {
-      id: 'vehicles.photos.cover',
-      label: 'Cover',
+      id: 'vehicles.details.photos',
+      label: 'Photos',
       title: 'The first photo is the cover',
-      body: 'It is what customers see first on your booking site, and how you spot this vehicle everywhere in here.',
-      ...at('vehicle'),
-      anchors: [sec('vehicle-photos'), PANEL],
+      body: 'Customers see it first on your website. Add takes several photos at once, and Make cover moves another one to the front.',
+      ...at('details'),
+      anchors: ['[data-tour="vehicle-photos"]', HEAD],
       side: 'bottom',
     },
     {
-      id: 'vehicles.photos.add',
-      label: 'Add photo',
-      title: 'Add as many as you like',
-      body: 'Add photo takes JPG, PNG or WebP, several at once. A listing without photos gets far fewer bookings.',
-      ...at('vehicle'),
-      anchors: [`${sec('vehicle-photos')} button`, sec('vehicle-photos'), PANEL],
+      id: 'vehicles.details.price',
+      label: 'Price',
+      title: 'What it costs',
+      body: 'The price for a day, a week and a month, the deposit, and how far they can drive. Turn a length off and customers cannot book it.',
+      ...at('details'),
+      anchors: ['[data-tour="vehicle-price"]', HEAD],
       side: 'bottom',
-      requires: { record: 'vehicleId', tab: 'vehicles', edit: true },
+      notes: [{ text: 'The deposit is held on the customer’s card. It is not a charge.' }],
     },
     {
-      id: 'vehicles.photos.make-cover',
-      label: 'Make cover',
-      title: 'Pick a different cover',
-      body: 'Every other photo has a Cover button under it. Press it and that photo moves to the front, on your site too.',
-      ...at('vehicle'),
-      anchors: [sec('vehicle-photos')],
-      side: 'bottom',
-    },
-    {
-      id: 'vehicles.photos.remove',
-      label: 'Remove',
-      title: 'Taking one off',
-      body: 'The bin under a photo removes it straight away. If you remove the cover, the next photo takes its place.',
-      ...at('vehicle'),
-      anchors: [sec('vehicle-photos')],
-      side: 'bottom',
-    },
-  ],
-};
-
-const prices: TabTourTopic = {
-  id: 'vehicles.prices',
-  title: 'Prices',
-  summary: 'Daily, weekly and monthly rates, the deposit, and mileage.',
-  requires: NEEDS_CAR,
-  unavailableText: NEEDS_CAR_TEXT,
-  steps: [
-    {
-      id: 'vehicles.prices.rates',
-      label: 'Rates',
-      title: 'Three rates',
-      body: 'A daily rate for hires under 7 days, a weekly rate and a monthly rate. How long the hire is decides which one a booking uses.',
-      ...at('rates'),
-      anchors: [sec('vsec-rates'), PANEL],
+      id: 'vehicles.details.car',
+      label: 'The vehicle',
+      title: 'What it is',
+      body: 'Color, fuel, class and VIN. The description sits under the photos on your website.',
+      ...at('details'),
+      anchors: ['[data-tour="vehicle-car"]', HEAD],
       side: 'bottom',
     },
     {
-      id: 'vehicles.prices.lengths',
-      label: 'Hire lengths',
-      title: 'Which lengths you offer',
-      body: 'These switches decide whether customers can book this vehicle by the day, week or month. Turn all three off and the vehicle leaves your site.',
-      ...at('rates'),
-      anchors: [sec('vehicle-hire-lengths'), PANEL],
-      side: 'top',
-    },
-    {
-      id: 'vehicles.prices.deposit',
-      label: 'Deposit',
-      title: 'The deposit',
-      body: 'This amount is held on the customer’s card when they book. It is a hold, not a charge.',
-      ...at('rates'),
-      anchors: [sec('vsec-rates'), PANEL],
-      side: 'bottom',
-      notes: [{ text: 'If your fleet uses one deposit for every vehicle, it is set in Settings instead.' }],
-    },
-    {
-      id: 'vehicles.prices.mileage',
-      label: 'Mileage',
-      title: 'How far they can drive',
-      body: 'Set what is included per daily, weekly and monthly hire, and what each extra mile costs. An empty box means unlimited, not zero.',
-      ...at('rates'),
-      anchors: [sec('vsec-mileage'), PANEL],
-      side: 'top',
-    },
-    {
-      id: 'vehicles.prices.unlimited',
-      label: 'Unlimited upgrade',
-      title: 'Sell unlimited as an extra',
-      body: 'Offer unlimited mileage lets a customer pay to drop the limit at checkout. You set its price per hire length.',
-      ...at('rates'),
-      anchors: [sec('vsec-mileage'), PANEL],
-      side: 'top',
-    },
-  ],
-};
-
-const surcharges: TabTourTopic = {
-  id: 'vehicles.surcharges',
-  title: 'Weekends and holidays',
-  summary: 'Extras, weekend and holiday surcharges, and one-off day prices.',
-  requires: NEEDS_CAR,
-  unavailableText: NEEDS_CAR_TEXT,
-  steps: [
-    {
-      id: 'vehicles.surcharges.extras',
-      label: 'Extras',
-      title: 'Extras with this vehicle',
-      body: 'Things a customer can add, like a child seat. Switch one on to offer it with this vehicle, and set its price here.',
-      ...at('addons'),
-      anchors: [sec('vsec-extras'), PANEL],
-      side: 'bottom',
-    },
-    {
-      id: 'vehicles.surcharges.weekends',
-      label: 'Weekends',
-      title: 'Weekends can cost more',
-      body: 'The weekend surcharge is set once for the fleet in Settings. This vehicle follows it, opts out, or uses its own percentage or fixed price.',
-      ...at('addons'),
-      anchors: [sec('vehicle-weekends'), PANEL],
-      side: 'bottom',
-    },
-    {
-      id: 'vehicles.surcharges.holidays',
-      label: 'Holidays',
-      title: 'Holidays work the same way',
-      body: 'Holiday periods are set for the fleet in Settings. For each one, this vehicle follows the rule, opts out, or has its own price.',
-      ...at('addons'),
-      anchors: [sec('vsec-holidays'), PANEL],
-      side: 'top',
-    },
-    {
-      id: 'vehicles.surcharges.days',
-      label: 'Single days',
-      title: 'A price for one day',
-      body: 'Set a price on a single date, like a big local event. It wins over the base rate and over both surcharges.',
-      ...at('addons'),
-      anchors: [sec('vsec-individual-days'), PANEL],
-      side: 'top',
-      notes: [{ text: 'Surcharges apply to daily hires only, under 7 days.' }],
-    },
-  ],
-};
-
-const booking: TabTourTopic = {
-  id: 'vehicles.booking',
-  title: 'When a vehicle can be booked',
-  summary: 'What stops a booking, pausing a vehicle, and blocking dates.',
-  requires: NEEDS_CAR,
-  unavailableText: NEEDS_CAR_TEXT,
-  steps: [
-    {
-      id: 'vehicles.booking.blockers',
-      label: 'Bookable',
-      title: 'Bookable, or not',
-      body: 'This says whether customers can book the vehicle right now. If they cannot, it lists every reason in the way.',
-      ...at('availability'),
-      anchors: [sec('vehicle-blockers'), PANEL],
-      side: 'bottom',
-    },
-    {
-      id: 'vehicles.booking.pause',
-      label: 'Pause',
-      title: 'Pause it',
-      body: 'Pausing takes the vehicle off your booking site without deleting anything. A rental already under way carries on.',
-      ...at('availability'),
-      anchors: [sec('vsec-pause'), PANEL],
-      side: 'top',
-    },
-    {
-      id: 'vehicles.booking.blocked',
-      label: 'Blocked periods',
-      title: 'Block out some dates',
-      body: 'Block dates when the vehicle is away, like a service. It stays on your site, and customers just cannot pick those days.',
-      ...at('availability'),
-      anchors: [sec('vsec-blocked-periods'), PANEL],
-      side: 'top',
-    },
-    {
-      id: 'vehicles.booking.elsewhere',
-      label: 'Availability tab',
-      title: 'The whole fleet at once',
-      body: 'Your opening hours, and the dates the whole fleet is closed, are in the Availability tab.',
-      ...at('availability'),
-      anchors: ['[data-sidebar="sidebar"] [data-tour="nav-/blocked-dates"]', sec('vsec-blocked-periods')],
-      mobileAnchors: [sec('vsec-blocked-periods')],
-      side: 'right',
-    },
-  ],
-};
-
-const keys: TabTourTopic = {
-  id: 'vehicles.keys',
-  title: 'Keys and lockbox',
-  summary: 'Where it is picked up, lockbox handover, keys and papers.',
-  requires: NEEDS_CAR,
-  unavailableText: NEEDS_CAR_TEXT,
-  steps: [
-    {
-      id: 'vehicles.keys.location',
+      id: 'vehicles.details.pickup',
       label: 'Pickup',
       title: 'Where it is collected',
-      body: 'Pick the location this vehicle lives at. Your locations are set up in Settings, under Locations.',
-      ...at('pickup'),
-      anchors: [sec('vsec-pickup-location'), PANEL],
+      body: 'The place it is kept, and the lockbox if the customer collects on their own. I send them the code and where to find the box.',
+      ...at('details'),
+      anchors: ['[data-tour="vehicle-pickup"]', HEAD],
       side: 'bottom',
     },
     {
-      id: 'vehicles.keys.lockbox',
-      label: 'Lockbox',
-      title: 'Keys without meeting',
-      body: 'Give the lockbox code and where to find the box. I send both to the customer at pickup, by email or text.',
-      ...at('pickup'),
-      anchors: [sec('vehicle-lockbox'), PANEL],
-      side: 'top',
-      notes: [{ text: 'Lockbox handover is switched on for the whole fleet in Settings, under Rentals.' }],
-    },
-    {
-      id: 'vehicles.keys.security',
-      label: 'Keys',
-      title: 'Keys and security',
-      body: 'Note the spare key and who holds it, and whether a tracker or immobiliser is fitted. None of this is shown to customers.',
-      ...at('keys'),
-      anchors: [sec('vsec-keys-security'), PANEL],
-      side: 'bottom',
-    },
-    {
-      id: 'vehicles.keys.documents',
-      label: 'Documents',
-      title: 'Its papers, in one place',
-      body: 'Upload the title, insurance certificate, purchase invoice or inspection reports. Download or remove them here any time.',
-      ...at('keys'),
-      anchors: [sec('vsec-documents'), PANEL],
-      side: 'top',
-    },
-  ],
-};
-
-const upkeep: TabTourTopic = {
-  id: 'vehicles.upkeep',
-  title: 'Upkeep',
-  summary: 'Inspection and registration dates, servicing and its costs.',
-  requires: NEEDS_CAR,
-  unavailableText: NEEDS_CAR_TEXT,
-  steps: [
-    {
-      id: 'vehicles.upkeep.certificates',
-      label: 'Certificates',
-      title: 'Dates that matter',
-      body: 'Inspection, registration and warranty dates. An expired inspection or registration takes the vehicle off your site on its own.',
-      ...at('upkeep'),
-      anchors: [sec('vehicle-certificates'), PANEL],
-      side: 'bottom',
-      notes: [{ text: 'I remind you before the inspection or registration is due.' }],
-    },
-    {
-      id: 'vehicles.upkeep.servicing',
-      label: 'Servicing',
-      title: 'When it needs a service',
-      body: 'Keep the odometer up to date and I work out how far it is until the next service.',
-      ...at('upkeep'),
-      anchors: [sec('vsec-servicing'), PANEL],
+      id: 'vehicles.details.extras',
+      label: 'Extra prices',
+      title: 'Weekends, holidays and extras',
+      body: 'Press this to open it. Offer extras like a child seat, charge more on weekends and holidays, or set a price for one day.',
+      ...at('details'),
+      anchors: ['[data-tour="vehicle-extras"] > button', HEAD],
       side: 'top',
     },
     {
-      id: 'vehicles.upkeep.plan',
-      label: 'Service plan',
-      title: 'A prepaid service plan',
-      body: 'If this vehicle’s servicing is prepaid on a plan, switch it on here, so your team knows the service is already covered.',
-      ...at('upkeep'),
-      anchors: [sec('vsec-servicing'), PANEL],
+      id: 'vehicles.details.service',
+      label: 'Service',
+      title: 'Service, papers and keys',
+      body: 'Press this to open it. Registration and inspection dates, services, the spare key, and files like the title.',
+      ...at('details'),
+      anchors: ['[data-tour="vehicle-service"] > button', HEAD],
       side: 'top',
+      notes: [{ text: 'An expired registration or inspection takes the vehicle off your website.' }],
     },
     {
-      id: 'vehicles.upkeep.history',
-      label: 'History',
-      title: 'Every service logged',
-      body: 'Log each service with the work done, what it cost and the odometer. The cost goes straight onto this vehicle’s money, so you see what it really earns.',
-      ...at('upkeep'),
-      anchors: [sec('vsec-service-history'), PANEL],
+      id: 'vehicles.details.google',
+      label: 'Google',
+      title: 'What Google shows',
+      body: 'Press this to open it. The title and text Google shows for this vehicle. Leave it empty and I write it for you.',
+      ...at('details'),
+      anchors: ['[data-tour="vehicle-google"] > button', HEAD],
       side: 'top',
     },
   ],
 };
 
-const site: TabTourTopic = {
-  id: 'vehicles.site',
-  title: 'On your booking site',
-  summary: 'What customers see, and why a vehicle might be hidden.',
+const bookings: TabTourTopic = {
+  id: 'vehicles.bookings',
+  title: 'The Bookings tab',
+  summary: 'Who has it and when, blocking dates, and pausing.',
   requires: NEEDS_CAR,
   unavailableText: NEEDS_CAR_TEXT,
   steps: [
     {
-      id: 'vehicles.site.listing',
-      label: 'Listing',
-      title: 'Nothing to publish',
-      body: 'This is exactly what customers see, as of now. Change a price and the site shows the new price straight away.',
-      ...at('listing'),
-      anchors: [sec('vehicle-listing'), PANEL],
+      id: 'vehicles.bookings.buttons',
+      label: 'Block or pause',
+      title: 'Stop bookings',
+      body: 'Block dates stops bookings on the days you pick. Pause takes the vehicle off your website until you resume it.',
+      ...at('bookings'),
+      anchors: ['[data-tour="vehicle-booking-buttons"]', HEAD],
       side: 'bottom',
     },
     {
-      id: 'vehicles.site.built-from',
-      label: 'Built from',
-      title: 'Built from the other sections',
-      body: 'The photos and description come from Vehicle, the prices and mileage from Rates, and the extras from Extras. Fix things there.',
-      ...at('listing'),
-      anchors: [sec('vehicle-listing'), PANEL],
+      id: 'vehicles.bookings.rentals',
+      label: 'Bookings',
+      title: 'Who has it, and when',
+      body: 'Whoever has it now is first, then who is next, then the past. Press one to open that rental.',
+      ...at('bookings'),
+      anchors: ['[data-tour="vehicle-rentals"]', HEAD],
       side: 'bottom',
-    },
-    {
-      id: 'vehicles.site.hidden',
-      label: 'Hidden',
-      title: 'When customers cannot see it',
-      body: 'If the vehicle is off your site, I list why here: paused, no hire length on, an expired date. Each reason links to its fix.',
-      ...at('listing'),
-      anchors: [sec('vsec-why-customers-can-t-see-it'), sec('vehicle-listing')],
-      side: 'bottom',
-    },
-    {
-      id: 'vehicles.site.switch',
-      label: 'Website',
-      title: 'See it for yourself',
-      body: 'The Website switch at the top of the menu takes you to your booking site, where this vehicle is listed.',
-      // The record's own rail replaces the menu, so this step stands on the list.
-      route: '/vehicles',
-      requires: { record: 'vehicleId' },
-      anchors: ['[data-tour="website-switch"]'],
-      mobileAnchors: ['button[aria-label="Open menu"]'],
-      mobileBody: 'Your booking site is one tap away: open the menu and use the Website switch at the top.',
-      side: 'right',
     },
   ],
 };
 
 const money: TabTourTopic = {
   id: 'vehicles.money',
-  title: 'What it earns',
-  summary: 'Its rentals, what it cost, and retiring a vehicle.',
+  title: 'The Money tab',
+  summary: 'What it brought in, what it cost, and its expenses.',
   requires: NEEDS_CAR,
   unavailableText: NEEDS_CAR_TEXT,
   steps: [
     {
-      id: 'vehicles.money.rentals',
-      label: 'Rentals',
-      title: 'Every hire it has been on',
-      body: 'All of this vehicle’s rentals, newest first. Open one to see the booking.',
+      id: 'vehicles.money.totals',
+      label: 'Totals',
+      title: 'Is it ahead?',
+      body: 'What it brought in, what it cost you, and the difference.',
       ...at('money'),
-      anchors: [sec('vsec-rentals'), PANEL],
+      anchors: ['[data-tour="vehicle-totals"]', HEAD],
       side: 'bottom',
     },
     {
       id: 'vehicles.money.cost',
-      label: 'Cost',
-      title: 'What it cost you',
-      body: 'How you got it, the price or finance, and services. I set this against what it brought in to show whether the vehicle is ahead.',
+      label: 'What it cost',
+      title: 'What you paid for it',
+      body: 'How you got it, and the price or the payments. It counts in the cost.',
       ...at('money'),
-      anchors: [sec('vsec-what-it-cost'), PANEL],
-      side: 'top',
+      anchors: ['[data-tour="vehicle-cost"]', HEAD],
+      side: 'bottom',
     },
     {
-      id: 'vehicles.money.ledger',
-      label: 'Ledger',
-      title: 'Where the money went',
-      body: 'Every amount in and out for this vehicle, straight from its ledger, so you can see where each number came from.',
+      id: 'vehicles.money.expenses',
+      label: 'Expenses',
+      title: 'Everything else you spend',
+      body: 'Repairs, tires, cleaning. Add each one here and it counts in the cost.',
       ...at('money'),
-      anchors: [sec('vsec-where-it-came-from-and-went'), sec('vsec-what-it-cost')],
-      side: 'top',
-    },
-    {
-      id: 'vehicles.money.retire',
-      label: 'Retire',
-      title: 'When a vehicle leaves the fleet',
-      body: 'Sold it? Retire this vehicle records the sale and takes it off the fleet. It leaves your site and takes no bookings, but nothing is deleted.',
-      ...at('money'),
-      anchors: ['[data-tour="vehicle-retire"]', sec('vsec-retire-this-vehicle'), sec('vsec-retired'), PANEL],
-      side: 'top',
-      notes: [{ text: 'A vehicle out on hire cannot be retired until that rental is closed.' }],
+      anchors: ['[data-tour="vehicle-expenses"]', HEAD],
+      side: 'bottom',
     },
   ],
 };
@@ -697,5 +427,5 @@ export const VEHICLES_TAB_TOUR: TabTour = {
   homeRoute: '/vehicles',
   emptyMessage:
     'There is not enough of this tab open to you to walk through. A head admin can widen your access to Vehicles.',
-  topics: [fleet, add, record, photos, prices, surcharges, booking, keys, upkeep, site, money],
+  topics: [fleet, add, record, details, bookings, money],
 };

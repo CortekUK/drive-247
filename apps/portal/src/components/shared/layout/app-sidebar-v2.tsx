@@ -138,21 +138,10 @@ import {
   stageValues,
   stageNotes,
 } from "@/components/rentals-v2/rental-detail/stages";
-import { StageItem, HeroChip } from "@/components/rentals-v2/rental-detail/_kit";
+import { StageItem } from "@/components/rentals-v2/rental-detail/_kit";
 import { EXTENSION_STEPS, EXTENSION_TITLE, extensionHref, extensionValues, periodHref, readExtension, readPeriod } from "@/components/rentals-v2/rental-detail/extension-flow";
 import { periodValues } from "@/components/rentals-v2/rental-detail/period-view";
 import { previewPeriods } from "@/components/rentals-v2/rental-detail/rail-preview";
-// The vehicle record's section rail — the third scoped rail this sidebar
-// becomes, after Settings and the rental control centre. See
-// `isVehicleDetailPage` below.
-import {
-  SECTION_GROUPS,
-  SECTIONS,
-  readSection,
-  sectionHref,
-  vehicleIdFromPath,
-} from "@/components/vehicles-v2/sections";
-import { useVehicleRecord } from "@/components/vehicles-v2/use-vehicle-record";
 import { useCardForPublish } from "@/hooks/use-card-for-publish";
 
 /** Website nav order — matches the order the pages appear on the live site. */
@@ -529,36 +518,6 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
   const rentalStageNotes = stageNotes(rentalDetail);
   // Extras' answer lives in two tables the shared read does not join.
   const extrasOverview = useExtrasOverview(isRentalDetailPage ? rentalDetailId : null);
-
-  /* ── vehicle record mode ───────────────────────────────────────────────
-   *
-   * The same move as the rental rail above, for the same reason: the v2 vehicle
-   * screen wants a scoped left rail, and inside `(dashboard)/layout.tsx` drawing
-   * its own would stack two sidebars side by side. So the sidebar BECOMES the
-   * section rail while a car is open.
-   *
-   * The path test lives in `sections.ts` (`vehicleIdFromPath`) rather than here,
-   * because it is a fact about the vehicle route and both this file and anything
-   * else that needs it should read one copy. It matches a UUID only, so
-   * `/vehicles` and `/vehicles/analytics` — both real routes — keep the ordinary
-   * nav.
-   *
-   * Unlike the rental rail, this one shows no per-section values: a vehicle's
-   * sections are PLACES on a record, not decisions with answers, so the rail
-   * stays identical on every car and is learned by position. See `sections.ts`.
-   */
-  const vehicleDetailId = vehicleIdFromPath(pathname);
-  // Gated on the SAME area flag the page reads. Without it a tenant on v2 chrome
-  // but v1 vehicles would get a rail navigating sections their screen does not
-  // have.
-  const vehiclesV2 = useV2("vehicles");
-  const isVehicleDetailPage = !!vehicleDetailId && vehiclesV2;
-  const activeSection = readSection(searchParams.get("section"));
-  // Called unconditionally (hooks may not be conditional) but fetches nothing
-  // off a vehicle page: `enabled` is false without an id. On a vehicle page it
-  // shares a query key with the screen itself, so the two read one request. This
-  // instance never calls `patch`, so its write path is inert.
-  const { vehicle: railVehicle } = useVehicleRecord(isVehicleDetailPage ? vehicleDetailId : "");
 
   const financesV2 = useV2("finances");
 
@@ -1045,166 +1004,6 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
 
         {/* No status / dates chips in the footer (removed Oct 2 2026, at
             Ghulam's ask). */}
-        <SidebarRail />
-      </Sidebar>
-    );
-  }
-
-  // --- Vehicle Record Mode ---
-  //
-  // The third scoped rail, built from the Settings branch below like the rental
-  // one above it — same h-16 back-link header, same title block, same grouped
-  // nav, same collapsed popover behaviour — so all three read as one piece of
-  // furniture wearing different contents.
-  //
-  // It is closer to Settings than to the rental rail on purpose. A rental's rail
-  // lists decisions and shows each one's answer; a vehicle's lists nine PLACES
-  // on a record that already exists, with no answer to show. So this rail reads
-  // no record state beyond the car's own identity, and looks identical on every
-  // vehicle — which is what makes it findable by position.
-  if (isVehicleDetailPage && vehicleDetailId && !isMobile) {
-    // Registration is hidden for operators who have turned it off fleet-wide, so
-    // the subtitle falls back to the make and model rather than leaking a plate
-    // into a rail that is on screen all day.
-    const hidePlate =
-      (tenant as { hide_vehicle_registration?: boolean } | null)?.hide_vehicle_registration === true;
-    const modelLine = railVehicle
-      ? [railVehicle.year, railVehicle.make, railVehicle.model].filter(Boolean).join(" ").trim()
-      : "";
-    // The plate leads when there is one — it is what an operator says out loud —
-    // and the model line leads when there is not. Never a placeholder for a car
-    // that has neither; "Vehicle" is honest, an invented name would not be.
-    const heroTitle = railVehicle
-      ? (hidePlate ? modelLine : railVehicle.reg) || modelLine || railVehicle.reg || "Vehicle"
-      : "Vehicle";
-    const heroSubtitle = railVehicle
-      ? heroTitle === modelLine
-        ? ""
-        : modelLine
-      : "Loading…";
-
-    return (
-      <Sidebar collapsible="icon" className="transition-all duration-300 ease-in-out">
-        <SidebarHeader className="h-16">
-          <div className="flex items-center w-full h-full px-2 transition-all duration-300 ease-in-out">
-            {collapsed ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Link href="/vehicles" className="flex items-center justify-center w-full h-8 rounded-full hover:bg-primary/10 hover:text-primary dark:hover:bg-[hsl(var(--v2-hover,var(--muted)))] dark:hover:text-[hsl(var(--v2-link,var(--primary)))] transition-colors">
-                    <ArrowLeft className="h-4 w-4 shrink-0" />
-                  </Link>
-                </TooltipTrigger>
-                <TooltipContent side="right">Back to vehicles</TooltipContent>
-              </Tooltip>
-            ) : (
-              <Link href="/vehicles" className="flex items-center gap-2 h-8 px-1 rounded-xl hover:bg-primary/10 transition-colors text-muted-foreground hover:text-primary dark:hover:bg-[hsl(var(--v2-hover,var(--muted)))] dark:hover:text-[hsl(var(--v2-link,var(--primary)))]">
-                <ArrowLeft className="h-4 w-4 shrink-0" />
-                <span className="text-[15px] md:text-[13px]">All vehicles</span>
-              </Link>
-            )}
-          </div>
-        </SidebarHeader>
-
-        {/* Which car this is — the identity of the record, in the same slot
-            Settings puts its own title and the rental rail puts the customer. */}
-        {!collapsed && (
-          <div className="px-4 pt-4 pb-1">
-            <h2 className="truncate text-sm font-semibold text-foreground">{heroTitle}</h2>
-          </div>
-        )}
-
-        <SidebarContent className="transition-all duration-300 ease-in-out gap-0">
-          {collapsed ? (
-            // Collapsed there is no room for group headings, so the nine
-            // sections flatten into one icon list with labels in tooltips —
-            // what the rest of this sidebar does at this width.
-            <SidebarGroup className="p-1.5">
-              <SidebarMenu>
-                {SECTIONS.map((s) => (
-                  <SidebarMenuItem key={s.id}>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={activeSection === s.id}
-                          className="h-8 transition-all duration-200 ease-in-out"
-                        >
-                          <Link
-                            href={sectionHref(vehicleDetailId, s.id)}
-                            replace
-                            scroll={false}
-                            prefetch={false}
-                            onClick={closeMobileOnNav}
-                          >
-                            <s.icon className="h-4 w-4 shrink-0" />
-                          </Link>
-                        </SidebarMenuButton>
-                      </TooltipTrigger>
-                      <TooltipContent side="right">{s.label}</TooltipContent>
-                    </Tooltip>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroup>
-          ) : (
-            SECTION_GROUPS.map((group, groupIndex) => (
-              <SidebarGroup key={group.label} className="p-1.5 pb-0">
-                <SidebarGroupContent>
-                  {groupIndex > 0 && <div className="mx-2.5 mb-1.5 border-t" />}
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/50 px-2.5 pt-0.5 pb-1">
-                    {group.label}
-                  </p>
-                  <SidebarMenu>
-                    {group.items.map((s) => (
-                      <SidebarMenuItem key={s.id}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={activeSection === s.id}
-                          className="h-8 transition-all duration-200 ease-in-out"
-                        >
-                          <Link
-                            href={sectionHref(vehicleDetailId, s.id)}
-                            replace
-                            scroll={false}
-                            prefetch={false}
-                            onClick={closeMobileOnNav}
-                            className="flex items-center gap-2.5"
-                          >
-                            <s.icon className="h-4 w-4 shrink-0" />
-                            <span className="text-[15px] md:text-[13px]">{s.label}</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </SidebarGroup>
-            ))
-          )}
-        </SidebarContent>
-
-        {/* The footer carries only what stops a car being booked, and only when
-            it is true. Both facts are columns on the vehicle row itself, so
-            neither asserts that some other record exists — everything richer
-            (blockers, compliance, utilisation) is computed on the screen and
-            belongs in its right rail, not in 280px an operator reads at a
-            glance. Nothing shows on a healthy car, which is the point. */}
-        {/* `pb-14`, not `p-3`: the v2 chrome floats its account button over the
-            bottom-left corner of the sidebar, and at `p-3` this chip sits
-            directly underneath it — visible enough to notice, not enough to
-            read. The clearance is on this branch alone so the ordinary nav and
-            the other two rails are untouched. */}
-        <SidebarFooter className="p-3 pb-14">
-          {!collapsed && railVehicle && (railVehicle.is_disposed || railVehicle.is_paused) && (
-            <div className="flex flex-wrap gap-1.5">
-              {railVehicle.is_disposed ? (
-                <HeroChip tone="muted">Disposed</HeroChip>
-              ) : (
-                <HeroChip tone="warning">Paused</HeroChip>
-              )}
-            </div>
-          )}
-        </SidebarFooter>
         <SidebarRail />
       </Sidebar>
     );

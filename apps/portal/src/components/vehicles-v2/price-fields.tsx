@@ -1,35 +1,25 @@
 "use client";
 
-/**
- * PRICING, part one — Rates & mileage.
- *
- * The price sheet: what a day costs, what mileage that buys, what going over
- * costs, and which hire lengths are on offer. v1 spreads the same content over
- * four cards on two screens; here it is one tab with one question, and nothing
- * on it explains itself — the inputs are the explanation.
- */
+/** The boxes of the Edit price window: rates, deposit, the lengths on offer, and mileage. */
 
 import {
   Aside,
   Field,
   List,
   NumberInput,
-  Panel,
   Section,
   SwitchRow,
   useFmt,
 } from "./kit";
 import type { VehicleRecord } from "./use-vehicle-record";
 
-export function RatesTab({
+export function PriceFields({
   vehicle,
   patch,
   patchNow,
   depositMode,
   globalDeposit,
   monthlyTierDays,
-  readOnly,
-  pricesNote,
 }: {
   vehicle: VehicleRecord;
   patch: (fields: Partial<VehicleRecord>) => void;
@@ -39,9 +29,6 @@ export function RatesTab({
   globalDeposit: number | null;
   /** Where the monthly tier starts, from the tenant's rental settings. */
   monthlyTierDays: number;
-  readOnly: boolean;
-  /** Shown under the heading when the fields are locked for this person's role. */
-  pricesNote?: string;
 }) {
   const fmt = useFmt();
   const daily = Number(vehicle.daily_rent) || 0;
@@ -70,9 +57,8 @@ export function RatesTab({
   const depositIsGlobal = depositMode === "global";
 
   return (
-    <Panel title="Rates & mileage" description={pricesNote ?? "What a hire costs and what it includes."}>
+    <>
       <Section title="Rates">
-        {/* Two per row: at four, the suffix left room for one digit, so $58 read "5". */}
         <div className="grid grid-cols-2 gap-5">
           <Field label="Daily">
             <NumberInput
@@ -82,7 +68,6 @@ export function RatesTab({
               prefix={fmt.currencySymbol}
               suffix="/day"
               placeholder="0"
-              disabled={readOnly}
             />
           </Field>
           <Field label="Weekly" hint={perDay(vehicle.weekly_rent, 7)}>
@@ -93,7 +78,6 @@ export function RatesTab({
               prefix={fmt.currencySymbol}
               suffix="/week"
               placeholder="0"
-              disabled={readOnly}
             />
             {weeklyIssue && (
               <span role="alert" className="mt-1.5 block text-xs text-destructive">
@@ -109,7 +93,6 @@ export function RatesTab({
               prefix={fmt.currencySymbol}
               suffix="/month"
               placeholder="0"
-              disabled={readOnly}
             />
             {monthlyIssue && (
               <span role="alert" className="mt-1.5 block text-xs text-destructive">
@@ -121,7 +104,7 @@ export function RatesTab({
             label="Deposit"
             hint={
               depositIsGlobal
-                ? `Set for every car in Settings — ${fmt.money(globalDeposit)}.`
+                ? `The same for every car, set in Settings: ${fmt.money(globalDeposit)}.`
                 : "Held, not charged."
             }
           >
@@ -130,7 +113,7 @@ export function RatesTab({
               onChange={(n) => patch({ security_deposit: n })}
               prefix={fmt.currencySymbol}
               placeholder="0"
-              disabled={readOnly || depositIsGlobal}
+              disabled={depositIsGlobal}
             />
           </Field>
         </div>
@@ -140,38 +123,33 @@ export function RatesTab({
             <SwitchRow
               checked={vehicle.available_daily}
               onChange={(v) => patchNow({ available_daily: v })}
-              label="Daily hire"
+              label="By the day"
               hint="Under 7 days"
-              disabled={readOnly}
             />
             <SwitchRow
               checked={vehicle.available_weekly}
               onChange={(v) => patchNow({ available_weekly: v })}
-              label="Weekly hire"
+              label="By the week"
               hint={`7 to ${monthlyTierDays - 1} days`}
-              disabled={readOnly}
             />
             <SwitchRow
               checked={vehicle.available_monthly}
               onChange={(v) => patchNow({ available_monthly: v })}
-              label="Monthly hire"
+              label="By the month"
               hint={`${monthlyTierDays} days and over`}
-              disabled={readOnly}
             />
           </List>
           {noneOn && (
             <div className="mt-3">
               <Aside tone="warning">
-                Nothing is switched on, so this car is off the booking site entirely — nobody can be
-                quoted for it.
+                Nothing is switched on, so this car is not on your website and nobody can book it.
               </Aside>
             </div>
           )}
         </div>
       </Section>
 
-      <Section title="Mileage" hint="Included per hire length, and what going over costs.">
-        {/* Two per row: at four, the suffix left room for one digit, so $58 read "5". */}
+      <Section title="Mileage" hint="What is included, and what each extra one costs.">
         <div className="grid grid-cols-2 gap-5">
           <Field label="Daily">
             <NumberInput
@@ -180,7 +158,6 @@ export function RatesTab({
               onChange={(n) => patch({ daily_mileage: n || null })}
               suffix={fmt.distUnit}
               placeholder="Unlimited"
-              disabled={readOnly}
             />
           </Field>
           <Field label="Weekly">
@@ -190,7 +167,6 @@ export function RatesTab({
               onChange={(n) => patch({ weekly_mileage: n || null })}
               suffix={fmt.distUnit}
               placeholder="Unlimited"
-              disabled={readOnly}
             />
           </Field>
           <Field label="Monthly">
@@ -200,7 +176,6 @@ export function RatesTab({
               onChange={(n) => patch({ monthly_mileage: n || null })}
               suffix={fmt.distUnit}
               placeholder="Unlimited"
-              disabled={readOnly}
             />
           </Field>
           <Field label="Over the limit">
@@ -210,7 +185,6 @@ export function RatesTab({
               prefix={fmt.currencySymbol}
               suffix={`/${fmt.distUnit}`}
               placeholder="0.00"
-              disabled={readOnly}
             />
           </Field>
         </div>
@@ -222,7 +196,6 @@ export function RatesTab({
               onChange={(v) => patchNow({ unlimited_mileage_available: v })}
               label="Offer unlimited mileage"
               hint="A paid upgrade the customer picks at checkout"
-              disabled={readOnly}
             />
           </List>
           {vehicle.unlimited_mileage_available && (
@@ -233,7 +206,6 @@ export function RatesTab({
                   onChange={(n) => patch({ unlimited_mileage_price_daily: n || null })}
                   prefix={fmt.currencySymbol}
                   placeholder="0"
-                  disabled={readOnly}
                 />
               </Field>
               <Field label="Per weekly hire">
@@ -242,7 +214,6 @@ export function RatesTab({
                   onChange={(n) => patch({ unlimited_mileage_price_weekly: n || null })}
                   prefix={fmt.currencySymbol}
                   placeholder="0"
-                  disabled={readOnly}
                 />
               </Field>
               <Field label="Per monthly hire">
@@ -251,13 +222,12 @@ export function RatesTab({
                   onChange={(n) => patch({ unlimited_mileage_price_monthly: n || null })}
                   prefix={fmt.currencySymbol}
                   placeholder="0"
-                  disabled={readOnly}
                 />
               </Field>
             </div>
           )}
         </div>
       </Section>
-    </Panel>
+    </>
   );
 }

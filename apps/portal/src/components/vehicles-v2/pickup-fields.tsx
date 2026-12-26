@@ -1,16 +1,10 @@
 "use client";
 
 /**
- * OPERATIONS — Pickup & handover.
+ * The boxes of the Edit pickup window: where the car is collected, and its lockbox.
  *
- * Where the customer collects this car, and how they get the keys.
- *
- * The sandbox had a three-way handover chooser (in person / lockbox /
- * delivery). The database has no such column on `vehicles` — handover is
- * decided per RENTAL (`rentals.delivery_method`), and what the CAR carries is
- * only whether a lockbox has been set up for it. So the chooser is gone and
- * the lockbox is a switch, which is the same information without pretending
- * there is a setting behind it that there isn't.
+ * Handing the keys over is decided per rental (`rentals.delivery_method`). What
+ * the car carries is only whether a lockbox was set up for it.
  */
 
 import { useState } from "react";
@@ -18,13 +12,13 @@ import Link from "next/link";
 import { KeyRound, RefreshCw } from "lucide-react";
 import {
   useFmt,
+  useHoldSave,
   ActionButton,
   Aside,
   EmptyHint,
   Field,
   List,
   OptionCard,
-  Panel,
   Pill,
   Section,
   SwitchRow,
@@ -54,14 +48,13 @@ export function lockboxCodeDigits(settingLength: number | null | undefined): num
 
 const settingsLink = "font-medium underline underline-offset-2 hover:text-foreground";
 
-export function PickupTab({
+export function PickupFields({
   vehicle,
   patch,
   patchNow,
   locations,
   lockboxEnabled,
   lockboxCodeLength,
-  readOnly,
 }: {
   vehicle: VehicleRecord;
   patch: (fields: Partial<VehicleRecord>) => void;
@@ -70,22 +63,11 @@ export function PickupTab({
   /** Tenant-level. With it off, no lockbox message is ever sent. */
   lockboxEnabled: boolean;
   lockboxCodeLength: number;
-  readOnly: boolean;
 }) {
   const fmt = useFmt();
-  /*
-   * On = the fields exist (are not NULL), even while still empty.
-   *
-   * Switching on writes an empty code and empty instructions, and "on" used to
-   * be read back as "has a non-empty code or instructions" — so the switch
-   * flipped straight off again and the fields never appeared. Off writes NULL,
-   * so NULL vs "" is exactly the switch, and it survives a refresh. Everything
-   * that SENDS a code reads `lockbox_code || null`, so an empty one is still
-   * "no code" there. `switchedOn` only bridges the moment before the write lands.
-   */
-  const [switchedOn, setSwitchedOn] = useState(false);
-  const lockboxOn =
-    switchedOn || vehicle.lockbox_code != null || vehicle.lockbox_instructions != null;
+  // On = the two fields exist (are not NULL), even while still empty. Off writes
+  // NULL. Everything that sends a code treats an empty one as "no code".
+  const lockboxOn = vehicle.lockbox_code != null || vehicle.lockbox_instructions != null;
 
   /** The company sets one code length; a code that isn't that many digits won't open its boxes. */
   const codeDigits = lockboxCodeDigits(lockboxCodeLength);
@@ -98,12 +80,14 @@ export function PickupTab({
     codeDraft === null || codeDraft === ""
       ? null
       : !/^\d+$/.test(codeDraft)
-        ? "Digits only, so this wasn't saved."
+        ? "Digits only."
         : codeDraft.length > 20
-          ? "Up to 20 digits, so this wasn't saved."
+          ? "Up to 20 digits."
           : !lengthOk(codeDraft)
-          ? `Your lockbox codes are ${codeDigits} digits (Settings → Lockbox). Not saved yet.`
+          ? `Your lockbox codes are ${codeDigits} digits (Settings → Lockbox).`
           : null;
+
+  useHoldSave(codeIssue);
 
   const generateCode = () => {
     setCodeDraft(null);
@@ -113,13 +97,10 @@ export function PickupTab({
   };
 
   return (
-    <Panel
-      title="Pickup & handover"
-      description="Where the customer collects this car, and how they get the keys."
-    >
+    <>
       <Section
         title="Pickup location"
-        hint="Locations are set up in Settings → Locations. This picks the one this car lives at."
+        hint="Your places are set up in Settings → Locations."
       >
         {locations.length === 0 ? (
           <EmptyHint>
@@ -133,10 +114,9 @@ export function PickupTab({
           <div className="space-y-2.5">
             <OptionCard
               selected={!vehicle.pickup_location_id}
-              onClick={() => !readOnly && patchNow({ pickup_location_id: null })}
-              disabled={readOnly}
-              title="No fixed location"
-              subtitle="The customer is asked where they want it, as the tenant's default allows"
+              onClick={() => patchNow({ pickup_location_id: null })}
+              title="No fixed place"
+              subtitle="Your usual pickup places apply"
             />
             {locations.map((loc) => {
               const selected = vehicle.pickup_location_id === loc.id;
@@ -148,12 +128,12 @@ export function PickupTab({
                 <OptionCard
                   key={loc.id}
                   selected={selected}
-                  onClick={() => !readOnly && !blocked && patchNow({ pickup_location_id: loc.id })}
-                  disabled={readOnly || blocked}
+                  onClick={() => !blocked && patchNow({ pickup_location_id: loc.id })}
+                  disabled={blocked}
                   title={loc.name}
                   subtitle={
                     !loc.is_active
-                      ? "Inactive — not offered to customers, so a car cannot be placed here"
+                      ? "Switched off, so a car cannot be put here"
                       : [loc.address, loc.description].filter(Boolean).join(" · ")
                   }
                   right={
@@ -177,7 +157,6 @@ export function PickupTab({
               value={vehicle.garaging_state}
               onChange={(v) => patch({ garaging_state: v.trim() === "" ? null : v })}
               placeholder="Colorado"
-              disabled={readOnly}
             />
           </Field>
         </div>
@@ -186,7 +165,7 @@ export function PickupTab({
       <Section
         tourId="vehicle-lockbox"
         title="Lockbox"
-        hint="Lets a customer collect unattended — they are sent the code and where to find the box."
+        hint="The customer collects on their own. We send them the code and where to find the box."
         action={
           lockboxOn && lockboxEnabled ? (
             <Pill tone="primary">Set up</Pill>
@@ -213,9 +192,7 @@ export function PickupTab({
         <List>
           <SwitchRow
             checked={lockboxOn}
-            disabled={readOnly}
             onChange={(v) => {
-              setSwitchedOn(v);
               // Off clears the saved code; the typed one must go too, or the box
               // kept showing it after off → on while nothing was saved.
               setCodeDraft(null);
@@ -243,13 +220,10 @@ export function PickupTab({
                       if (t === "" || (/^\d+$/.test(t) && t.length <= 20 && lengthOk(t))) patch({ lockbox_code: t });
                     }}
                     placeholder={"4471".padEnd(codeDigits, "0").slice(0, codeDigits)}
-                    disabled={readOnly}
                   />
-                  {!readOnly && (
-                    <ActionButton variant="outline" onClick={generateCode}>
-                      <RefreshCw className="size-4" />
-                    </ActionButton>
-                  )}
+                  <ActionButton variant="outline" onClick={generateCode} label="Make a new code">
+                    <RefreshCw className="size-4" />
+                  </ActionButton>
                 </div>
                 {codeIssue && (
                   <span role="alert" className="mt-1.5 block text-xs text-destructive">
@@ -262,8 +236,7 @@ export function PickupTab({
                   value={vehicle.lockbox_instructions ?? ""}
                   onChange={(e) => patch({ lockbox_instructions: e.target.value })}
                   rows={2}
-                  disabled={readOnly}
-                  placeholder="Rear left wheel arch — magnetic box behind the mudflap."
+                  placeholder="Rear left wheel arch, magnetic box behind the mudflap."
                   className={textareaCls}
                 />
               </Field>
@@ -273,14 +246,13 @@ export function PickupTab({
               <Aside tone="warning">
                 <span className="inline-flex items-center gap-1.5">
                   <KeyRound className="size-3.5" />
-                  No code set — the customer would get the instructions and nothing to open the box
-                  with.
+                  No code yet, so the customer would not be able to open the box.
                 </span>
               </Aside>
             )}
           </div>
         )}
       </Section>
-    </Panel>
+    </>
   );
 }

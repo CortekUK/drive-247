@@ -34,6 +34,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useToast } from "@/hooks/use-toast";
 import { looksLikeImage } from "./kit";
+import { cleanForSave, vehicleFieldError } from "./vehicle-rules";
 
 /** How long to wait after the last keystroke before writing. */
 const WRITE_DEBOUNCE_MS = 700;
@@ -156,48 +157,6 @@ const FIELD_LABELS: Record<string, string> = {
   vin: "the VIN", description: "the description", fuel_type: "the fuel", category: "the class",
 };
 const labelFor = (k: string) => FIELD_LABELS[k] ?? k.replace(/_/g, " ");
-
-/**
- * The car's own rules, the same ones the Add Vehicle form applies
- * (client-schemas/vehicles/add-vehicle-dialog.ts). A value that breaks one stays
- * on screen with this message and is not written.
- */
-export function vehicleFieldError(field: string, value: unknown): string | null {
-  const text = typeof value === "string" ? value.trim() : value;
-  switch (field) {
-    case "make":
-      return text ? null : "Make is required, so this wasn't saved.";
-    case "model":
-      return text ? null : "Model is required, so this wasn't saved.";
-    case "reg":
-      return text ? null : "A plate is required, so this wasn't saved.";
-    case "year": {
-      const max = new Date().getFullYear() + 1;
-      const y = Number(value);
-      return value != null && Number.isInteger(y) && y >= 1900 && y <= max
-        ? null
-        : `Year must be between 1900 and ${max}, so this wasn't saved.`;
-    }
-    case "vin":
-      // Blank is fine (it can wait); otherwise a modern VIN is 17 letters and digits, never I, O or Q.
-      return !text || /^[A-HJ-NPR-Z0-9]{17}$/i.test(String(text))
-        ? null
-        : "A VIN is 17 letters and digits (no I, O or Q), so this wasn't saved.";
-    case "colour":
-      return text ? null : "Color is required, so this wasn't saved.";
-    default:
-      return null;
-  }
-}
-
-/** What is written for a field: plates in capitals, and no stray spaces on names. */
-export function cleanForSave(field: string, value: unknown): unknown {
-  if (typeof value !== "string") return value;
-  if (field === "reg") return value.trim().toUpperCase();
-  if (field === "make" || field === "model" || field === "colour" || field === "garaging_state") return value.trim();
-  if (field === "vin") return value.trim().toUpperCase() || null;
-  return value;
-}
 
 /* ══════════════════════════════════════════════════════════════════════════
  * The record

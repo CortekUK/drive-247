@@ -1,30 +1,14 @@
 "use client";
 
 /**
- * The vehicle screen's own vocabulary.
+ * The controls and small shapes of the car page: inputs, switches, list rows.
  *
- * Ported from the design sandbox at `app/playground/vehicle-detail-fake`, which
- * is where this screen was argued out against fake data. The playground keeps
- * its copies; this file is the production one, and the two are deliberately
- * separate — the sandbox is free to keep moving without touching a screen that
- * 32 operators' data flows through.
- *
- * The grammar is northwind's, not an invention. It comes from
- * `components/ui-v2/*` and `components/dashboard-v2/*`, which is what the
- * canary actually renders, and it is specific enough to get subtly wrong:
- *
- *   surfaces   rounded-4xl wearing `ring-1 ring-foreground/5` + `shadow-md` —
- *              a RING and a shadow, never `border border-border`, never flat
- *   controls   inputs rounded-3xl on `bg-input/50` with a transparent border
- *   type       `font-heading` (Manrope) on titles
- *   icons      `size-N`, not `h-N w-N`
- *
- * `border border-border` + `rounded-xl` + no shadow is the v1 portal's design
- * system. It reads as a tidy, plausible app and looks nothing like the canary.
+ * Cards, text rows and folds are the customer page's own (customer-parts.tsx),
+ * so the two pages look the same.
  */
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, ChevronDown } from "lucide-react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import { Calendar, Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui-v2/button";
 import { Badge } from "@/components/ui-v2/badge";
@@ -189,96 +173,39 @@ export const cardCls =
   "rounded-4xl bg-card text-card-foreground shadow-md ring-1 ring-foreground/5 dark:ring-foreground/10";
 
 export const inputCls =
-  "flex h-9 w-full rounded-3xl border border-transparent bg-input/50 px-3.5 py-1 text-sm outline-none transition-[color,box-shadow,background-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60";
+  "flex h-9 w-full rounded-3xl border border-transparent bg-input/50 px-3.5 py-1 text-base outline-none transition-[color,box-shadow,background-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60 md:text-sm";
 
 export const textareaCls =
-  "flex min-h-16 max-sm:min-h-20 w-full resize-none rounded-2xl border border-transparent bg-input/50 px-3.5 py-3 text-sm outline-none transition-[color,box-shadow,background-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60";
+  "flex min-h-16 max-sm:min-h-20 w-full resize-none rounded-2xl border border-transparent bg-input/50 px-3.5 py-3 text-base outline-none transition-[color,box-shadow,background-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60 md:text-sm";
 
-/**
- * A tab's frame: fixed head, scrolling body.
- *
- * The screen is a fixed frame — nothing scrolls the page itself. Each column is
- * its own viewport-height column and only the CONTENT inside one moves, so the
- * tab's title stays put while the list under it runs.
- */
-export function Panel({
-  title,
-  description,
-  action,
-  children,
-}: {
-  title: string;
-  description?: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex h-full min-h-0 w-full max-w-3xl flex-col">
-      <div className="flex shrink-0 items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2 data-tour="vehicle-panel" className="font-heading text-2xl font-medium tracking-tight">{title}</h2>
-          {description && <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>}
-        </div>
-        {action}
-      </div>
-
-      {/* `min-h-0` is load-bearing: without it a flex child refuses to shrink
-          below its content and the column grows the page instead of scrolling. */}
-      <div className="mt-7 min-h-0 flex-1 space-y-6 overflow-y-auto no-scrollbar pb-8 md:pr-1">{children}</div>
-    </div>
-  );
-}
-
-export function Surface({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn(cardCls, "p-6", className)}>{children}</div>;
-}
-
-/** A section without its own `tourId` is marked from its title: "Blocked periods" is `vsec-blocked-periods`. */
-const sectionTourId = (title?: string) =>
-  title ? `vsec-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` : undefined;
-
+/** A part of a card, a fold or a window: its heading, then its content. It draws no card of its own. */
 export function Section({
   title,
   hint,
   action,
   children,
-  className,
   tourId,
 }: {
   title?: string;
   hint?: string;
   action?: React.ReactNode;
   children: React.ReactNode;
-  className?: string;
-  /**
-   * Marks this section for the Vehicles tab tour (`lib/tab-tours/vehicles.ts`).
-   *
-   * Inert markup: one `data-tour` attribute, no styling and no behaviour, and
-   * nothing renders differently for a caller that omits it.
-   *
-   * It lands on the HEADING ROW rather than on the card, which is deliberate.
-   * The tour's spotlight degrades to a centred wash once the element it
-   * highlights passes roughly two thirds of the viewport, and a Section holding
-   * a photo grid or a long list goes past that on a laptop — the step would
-   * still "work" while pointing at nothing in particular. The heading row is
-   * small, carries the title, the hint and the status pill, and cannot render
-   * without the section it belongs to.
-   */
+  /** The tour points at the heading, which is always small enough to stay on screen. */
   tourId?: string;
 }) {
   return (
-    <div className={cn(cardCls, "p-6 max-sm:p-4", className)}>
+    <section className="min-w-0">
       {(title || action) && (
-        <div data-tour={tourId ?? sectionTourId(title)} className="mb-5 flex items-start justify-between gap-4">
+        <div data-tour={tourId} className="mb-3 flex min-h-8 items-center justify-between gap-4">
           <div className="min-w-0">
-            {title && <h3 className="font-heading text-sm font-semibold tracking-tight">{title}</h3>}
+            {title && <h3 className="font-heading text-sm font-semibold">{title}</h3>}
             {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
           </div>
-          {action && <div className="max-sm:shrink-0 max-sm:whitespace-nowrap">{action}</div>}
+          {action && <div className="shrink-0">{action}</div>}
         </div>
       )}
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -320,21 +247,6 @@ export function DataRow({
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="min-w-0 flex-1">
-      <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground/80">{label}</p>
-      <p className="mt-1.5 truncate font-heading text-2xl font-semibold tracking-tight">{value}</p>
-      {hint && <p className="mt-0.5 truncate text-xs text-muted-foreground max-sm:overflow-visible max-sm:whitespace-normal">{hint}</p>}
-    </div>
-  );
-}
-
-export function StatDivider() {
-  // Phones and tablets stack the stats (see tab-money), so the rule turns horizontal.
-  return <div className="w-px shrink-0 bg-foreground/10 max-lg:h-px max-lg:w-full" />;
-}
-
 export function EmptyHint({ children }: { children: React.ReactNode }) {
   return (
     <div className="rounded-4xl bg-muted/40 px-6 py-8 text-center ring-1 ring-foreground/5">
@@ -362,38 +274,28 @@ export function Aside({
   return <div className={cn("rounded-3xl px-5 py-3.5 text-xs ring-1", tones[tone])}>{children}</div>;
 }
 
-/** The one loud surface on the screen. Amber, never red. */
-export function WarningBanner({
-  title,
-  children,
-  icon = true,
-}: {
-  title: string;
-  children?: React.ReactNode;
-  icon?: boolean;
-}) {
-  return (
-    <div className="rounded-4xl bg-warning-light/70 p-6 shadow-md ring-1 ring-warning/30">
-      <div className="flex items-start gap-3">
-        {icon && <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warning" />}
-        <div className="min-w-0 flex-1">
-          <p className="font-heading text-sm font-semibold">{title}</p>
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /* ══════════════════════════════════════════════════════════════════════════
  * Controls
  *
- * Everything here writes THROUGH — there is no Save button on this screen. A
- * form that asks you to confirm you meant it is a form that does not trust its
- * own record. What that costs is one request per keystroke, so the text inputs
- * below own their string locally and publish it upward on a timer; see
- * `use-vehicle-record.ts`, which does the coalescing.
+ * They sit in Edit windows, which hold what is typed until Save. A box with a
+ * refused value tells its window through `useHoldSave`, and Save waits.
  * ═════════════════════════════════════════════════════════════════════════ */
+
+const FormProblems = createContext<((id: string, problem: string | null) => void) | null>(null);
+export const FormProblemsProvider = FormProblems.Provider;
+
+/** Holds the window's Save while `problem` is set. */
+export function useHoldSave(problem: string | null) {
+  const id = useId();
+  const report = useContext(FormProblems);
+  useEffect(() => {
+    report?.(id, problem);
+    return () => report?.(id, null);
+  }, [id, problem, report]);
+}
+
+/** Ties a Field's label to the box inside it. */
+const FieldId = createContext<string | undefined>(undefined);
 
 export function Field({
   label,
@@ -407,10 +309,11 @@ export function Field({
   error?: string;
   children: React.ReactNode;
 }) {
+  const id = useId();
   return (
     <div className="min-w-0">
-      <label className="mb-2 block text-sm font-medium">{label}</label>
-      {children}
+      <label htmlFor={id} className="mb-2 block text-sm font-medium">{label}</label>
+      <FieldId.Provider value={id}>{children}</FieldId.Provider>
       {error ? (
         <p role="alert" className="mt-2 text-xs text-destructive">
           {error}
@@ -421,6 +324,10 @@ export function Field({
     </div>
   );
 }
+
+/** An iPhone draws a date box at its own width, over the form's edge, and without an icon. We draw ours. */
+const PHONE_DATE =
+  "max-sm:block max-sm:appearance-none [&::-webkit-date-and-time-value]:text-left max-sm:[&::-webkit-calendar-picker-indicator]:opacity-0";
 
 /** Text/number/date input with an optional unit affix. */
 export function AffixInput({
@@ -444,6 +351,7 @@ export function AffixInput({
   disabled?: boolean;
   onBlur?: () => void;
 }) {
+  const id = useContext(FieldId);
   return (
     <div className="relative">
       {prefix && (
@@ -452,7 +360,9 @@ export function AffixInput({
         </span>
       )}
       <input
+        id={id}
         type={type}
+        autoComplete="off"
         value={value ?? ""}
         placeholder={placeholder}
         disabled={disabled}
@@ -460,8 +370,14 @@ export function AffixInput({
         onBlur={onBlur}
         // 80px is reserved for the longest unit ("/month"). On a phone a short
         // one ("km", "mi") keeps 44px, or "Unlimited" read "Unlimite".
-        className={cn(inputCls, prefix && "pl-7", suffix && "pr-20 max-sm:pr-14", suffix && suffix.length <= 3 && "max-sm:pr-11", type === "date" && "max-sm:px-2.5", className)}
+        className={cn(inputCls, prefix && "pl-7", suffix && "pr-20 max-sm:pr-14", suffix && suffix.length <= 3 && "max-sm:pr-11", type === "date" && PHONE_DATE, className)}
       />
+      {type === "date" && (
+        <Calendar
+          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground sm:hidden"
+          aria-hidden
+        />
+      )}
       {suffix && (
         <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
           {suffix}
@@ -545,7 +461,6 @@ export function NumberInput({
   min = 0,
   max = 9_999_999,
   integer = false,
-  onProblem,
 }: {
   value: number | null | undefined;
   onChange: (n: number) => void;
@@ -559,15 +474,10 @@ export function NumberInput({
   integer?: boolean;
   /** The highest value accepted. Above it the database overflows, or it is a typo. */
   max?: number;
-  /** Told whenever a refusal shows or clears, so a form can hold its submit button while one is on screen. */
-  onProblem?: (problem: string | null) => void;
 }) {
   const [raw, setRaw] = useState(value == null ? "" : String(value));
-  const [problem, setProblemState] = useState<string | null>(null);
-  const setProblem = (p: string | null) => {
-    setProblemState(p);
-    onProblem?.(p);
-  };
+  const [problem, setProblem] = useState<string | null>(null);
+  useHoldSave(problem);
   const focused = useRef(false);
   /** The saved value when typing began: a refused keystroke puts it back. */
   const atFocus = useRef<number | null | undefined>(value);
@@ -598,9 +508,8 @@ export function NumberInput({
       }}
       onBlur={() => {
         focused.current = false;
-        setRaw(value == null ? "" : String(value));
-        // The refusal stays on screen after the box is left. Clearing it here
-        // made a refused "-20" look as if it had been quietly put back.
+        // A refused value stays, with its reason, so it can be put right.
+        if (!problem) setRaw(value == null ? "" : String(value));
       }}
     >
       <AffixInput
@@ -616,13 +525,13 @@ export function NumberInput({
           // 0 (letters) or saved as typed (a minus sign).
           const t = v.trim().replace(/,/g, "");
           if (t !== "" && !/^-?\d*\.?\d*$/.test(t)) {
-            refuse("Numbers only, so this wasn't saved.");
+            refuse("Numbers only.");
             return;
           }
           // A minus sign is refused the moment it is typed: below 0 is never
           // valid here, and "-" on its own must not be read as 0 and saved.
           if (min >= 0 && t.startsWith("-")) {
-            refuse(`Can't be less than ${min}, so this wasn't saved.`);
+            refuse(`Can't be less than ${min}.`);
             return;
           }
           // Half-typed ("." or "-.") is not a number yet: wait for the next key.
@@ -631,21 +540,21 @@ export function NumberInput({
             return;
           }
           if (integer && t.includes(".")) {
-            refuse("Whole numbers only, so this wasn't saved.");
+            refuse("Whole numbers only.");
             return;
           }
           // Money is kept to the cent: "59.999" was rounded by the database without a word.
           if (/\.\d{3,}$/.test(t)) {
-            refuse("Up to 2 decimal places, so this wasn't saved.");
+            refuse("Up to 2 decimal places.");
             return;
           }
           const n = num(v);
           if (t !== "" && n < min) {
-            refuse(`Can't be less than ${min}, so this wasn't saved.`);
+            refuse(`Can't be less than ${min}.`);
             return;
           }
           if (t !== "" && n > max) {
-            refuse(`Can't be more than ${max.toLocaleString("en-US")}, so this wasn't saved.`);
+            refuse(`Can't be more than ${max.toLocaleString("en-US")}.`);
             return;
           }
           setProblem(null);
@@ -676,10 +585,12 @@ export function Select({
   placeholder?: string;
   disabled?: boolean;
 }) {
+  const id = useContext(FieldId);
   const opts = options.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
   return (
     <div className="relative">
       <select
+        id={id}
         value={value ?? ""}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
@@ -790,11 +701,14 @@ export function ActionButton({
   onClick,
   variant = "primary",
   disabled,
+  label,
 }: {
   children: React.ReactNode;
   onClick: () => void;
   variant?: "primary" | "outline";
   disabled?: boolean;
+  /** Said aloud when the button is only an icon. */
+  label?: string;
 }) {
   return (
     <Button
@@ -802,6 +716,7 @@ export function ActionButton({
       variant={variant === "primary" ? "default" : "outline"}
       onClick={onClick}
       disabled={disabled}
+      aria-label={label}
     >
       {children}
     </Button>
@@ -870,60 +785,6 @@ export function Pill({ tone, children }: { tone: Tone; children: React.ReactNode
   } as const;
   return <Badge className={cn("gap-1.5", tones[tone])}>{children}</Badge>;
 }
-
-/**
- * The page-hero chip, copied from `dashboard-v2/dashboard-v2.tsx`.
- *
- * Deliberately NOT the ui-v2 `Badge`: northwind's hero uses a bordered
- * `rounded-full` chip with a 1.5 dot at 11px — a lighter thing than the solid
- * badges used inside cards. A Badge up here reads as a card component that
- * escaped onto the page title.
- */
-export function HeroChip({
-  tone = "muted",
-  dot = true,
-  children,
-}: {
-  tone?: "muted" | "success" | "warning" | "primary";
-  dot?: boolean;
-  children: React.ReactNode;
-}) {
-  const tones = {
-    muted: { chip: "border-border bg-muted/60 text-muted-foreground", dot: "bg-muted-foreground/40" },
-    success: { chip: "border-success/30 bg-success/10 text-success", dot: "bg-success" },
-    warning: { chip: "border-warning/40 bg-warning/10 text-warning", dot: "bg-warning" },
-    primary: { chip: "border-primary/30 bg-primary/10 text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]", dot: "bg-primary" },
-  } as const;
-  const t = tones[tone];
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium",
-        t.chip,
-      )}
-    >
-      {dot && <span className={cn("size-1.5 rounded-full", t.dot)} />}
-      {children}
-    </span>
-  );
-}
-
-/* ══════════════════════════════════════════════════════════════════════════
- * The left rail — REMOVED, and where it went
- *
- * `RailHeader`, `RailGroup` and `NavItem` lived here and drew this screen's own
- * left column. They are gone because the column is: the APP SIDEBAR becomes the
- * vehicle's section rail while a car is open (`shared/layout/app-sidebar-v2.tsx`,
- * `isVehicleDetailPage`), the same way it already becomes the Settings rail and
- * the rental stage rail. Drawing one here as well stacked two sidebars side by
- * side inside `(dashboard)/layout.tsx`.
- *
- * Deleted rather than left exported. This screen's v1 predecessor accumulated
- * six status chips, a compliance panel and an events hook that nothing rendered;
- * an unused rail kit is how that pile starts. The section list now lives in
- * `sections.ts`, which both the sidebar and the screen import.
- * ═════════════════════════════════════════════════════════════════════════ */
-
 
 /**
  * Whether a file's first bytes are a real JPEG, PNG, WebP, GIF or HEIC image.
