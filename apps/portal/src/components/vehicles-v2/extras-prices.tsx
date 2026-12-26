@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * PRICING, part two — Extras & surcharges.
+ * The folded part "Extras, weekend and holiday prices". Each control here saves on its own.
  *
  * Everything charged ON TOP of the base rate: add-ons a customer picks, and
  * dates that cost more.
@@ -25,7 +25,6 @@ import {
   Field,
   IconButton,
   List,
-  NumberInput,
   Pill,
   Section,
   Select,

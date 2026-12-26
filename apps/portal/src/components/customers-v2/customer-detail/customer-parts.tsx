@@ -2,7 +2,7 @@
 
 /** The few shapes the customer page is made of: a card with Edit, a text row, a folded part. */
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui-v2/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui-v2/collapsible";
@@ -74,11 +74,16 @@ export function Fold({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(openWhen);
+  const card = useRef<HTMLDivElement>(null);
+  // A link to this part opens it and brings it on screen: it is folded near the bottom of the page.
   useEffect(() => {
-    if (openWhen) setOpen(true);
+    if (!openWhen) return;
+    setOpen(true);
+    const timer = setTimeout(() => card.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 300);
+    return () => clearTimeout(timer);
   }, [openWhen]);
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className={cardCls} data-tour={tour}>
+    <Collapsible ref={card} open={open} onOpenChange={setOpen} className={cn(cardCls, "scroll-mt-20")} data-tour={tour}>
       <CollapsibleTrigger className="flex w-full items-center justify-between gap-3 rounded-4xl px-5 py-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30 sm:px-6">
         <span className="font-heading text-base font-semibold">{title}</span>
         <span className="flex shrink-0 items-center gap-3 text-sm text-muted-foreground">

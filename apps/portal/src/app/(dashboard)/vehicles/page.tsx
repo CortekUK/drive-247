@@ -31,7 +31,7 @@ import {
   useInshurEligibilityMap,
   useInshurRecheck,
 } from "@/components/vehicles/inshur-eligibility-badge";
-import { VehicleStatus, VehiclePLData } from "@/lib/vehicle-utils";
+import { VehiclePLData } from "@/lib/vehicle-utils";
 import { useToast } from "@/hooks/use-toast";
 import { useTenant } from "@/contexts/TenantContext";
 import { useIsAreaHidden, useIsLean } from "@/lib/lean-context";
@@ -1077,7 +1077,8 @@ export default function VehiclesListEnhanced() {
                             {name || vehicle.reg}
                           </Link>
                           <span className="block truncate text-xs text-muted-foreground">
-                            {[name && vehicle.reg, vehicle.colour].filter(Boolean).join(' · ')}
+                            {name && vehicle.reg}
+                            {vehicle.colour && <span className={name && vehicle.reg ? 'max-sm:hidden' : undefined}>{name && vehicle.reg && ' · '}{vehicle.colour}</span>}
                           </span>
                           {/* Only for a car that belongs to somebody else. */}
                           {!ownersHidden && vehicle.owner_id && (

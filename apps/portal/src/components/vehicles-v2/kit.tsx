@@ -325,9 +325,12 @@ export function Field({
   );
 }
 
-/** An iPhone draws a date box at its own width, over the form's edge, and without an icon. We draw ours. */
-const PHONE_DATE =
-  "max-sm:block max-sm:appearance-none [&::-webkit-date-and-time-value]:text-left max-sm:[&::-webkit-calendar-picker-indicator]:opacity-0";
+/**
+ * `block` puts the browser's calendar icon at the right edge. An iPhone draws a date box at its own
+ * width, over the form's edge, and without an icon: there we draw ours.
+ */
+const DATE_BOX =
+  "block max-sm:appearance-none [&::-webkit-date-and-time-value]:text-left max-sm:[&::-webkit-calendar-picker-indicator]:opacity-0";
 
 /** Text/number/date input with an optional unit affix. */
 export function AffixInput({
@@ -370,7 +373,7 @@ export function AffixInput({
         onBlur={onBlur}
         // 80px is reserved for the longest unit ("/month"). On a phone a short
         // one ("km", "mi") keeps 44px, or "Unlimited" read "Unlimite".
-        className={cn(inputCls, prefix && "pl-7", suffix && "pr-20 max-sm:pr-14", suffix && suffix.length <= 3 && "max-sm:pr-11", type === "date" && PHONE_DATE, className)}
+        className={cn(inputCls, prefix && "pl-7", suffix && "pr-20 max-sm:pr-14", suffix && suffix.length <= 3 && "max-sm:pr-11", type === "date" && DATE_BOX, className)}
       />
       {type === "date" && (
         <Calendar

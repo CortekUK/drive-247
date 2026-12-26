@@ -5,7 +5,7 @@
  *
  * The same `vehicle_expenses` rows, hook and Add expense dialog as the
  * Expenses page, narrowed to this car. A row lands in the car's P&L through
- * the existing `vehicle_expense_pnl_trigger`, so "Cost so far" moves with it.
+ * the existing `vehicle_expense_pnl_trigger`, so "Cost" moves with it.
  */
 
 import { useState } from "react";
@@ -42,8 +42,8 @@ export function VehicleExpensesSection({ vehicleId, readOnly }: { vehicleId: str
       title="Expenses"
       hint={
         mine.length > 0
-          ? `${mine.length} on this car · ${fmt.money(total)} in all. Each one counts in Cost so far.`
-          : "Repairs, tyres, cleaning: anything you spend on this car. Each one counts in Cost so far."
+          ? `${mine.length} on this car · ${fmt.money(total)} in all. Each one counts in Cost.`
+          : "Repairs, tires, cleaning: anything you spend on this car. Each one counts in Cost."
       }
       action={
         readOnly ? undefined : (
