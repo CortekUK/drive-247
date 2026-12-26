@@ -12,10 +12,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Eye, Plus, Search, BarChart3, ChevronDown, X, ShieldCheck, Download } from "lucide-react";
+import { Car, Eye, Plus, Search, BarChart3, ChevronDown, X, ShieldCheck, Download } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui-v2/hover-card";
 import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/lib/format-utils";
 import { EmptyState } from "@/components/shared/data-display/empty-state";
 import { AddVehicleDialog } from "@/components/vehicles/add-vehicle-dialog";
 import { AddVehicleDialogV2 } from "@/components/vehicles-v2/add-vehicle-dialog-v2";
@@ -38,18 +38,15 @@ import { useIsAreaHidden, useIsLean } from "@/lib/lean-context";
 import { VehiclesTeachingEmptyState } from "@/components/empty-states/lean-empty-states";
 import { useForcedEmptyState } from "@/hooks/use-forced-empty-state";
 import {
-  LIST_CLASSES,
   ListBody,
   ListCell,
   ListFooter,
   ListHead,
-  ListMetaChip,
   ListRow,
   ListStatusText,
   ListTable,
   ListTableHeader,
   useProgressiveRows,
-  type ListTone,
 } from "@/components/shared/list-table-v2";
 import { usePickupLocations } from "@/hooks/use-pickup-locations";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
@@ -65,7 +62,8 @@ import { usePageSearch } from "@/components/shared/layout/page-search-slot";
 import { OverviewFlip } from "@/components/shared/layout/overview-flip";
 import { VehiclesFilterPanel, countActiveVehicleFilters } from "@/components/vehicles-v2/vehicles-filter-panel";
 import { VehiclesOverview } from "@/components/vehicles-v2/vehicles-overview";
-import { HiddenFromWebsite, hiddenBecause } from "@/components/vehicles-v2/hidden-from-website";
+import { HiddenFromWebsite } from "@/components/vehicles-v2/hidden-from-website";
+import { shownCarStatus } from "@/components/vehicles-v2/vehicle-rules";
 import { tenantToday } from "@/components/timeline-v2/model";
 import { useVehiclesOnRentV2 } from "@/hooks/use-vehicles-on-rent-v2";
 import { AutoSkeleton } from "@/components/skeleton-v2/auto-skeleton";
@@ -106,6 +104,9 @@ interface Vehicle {
   pickup_location_id?: string | null;
   vin?: string | null;
   garaging_state?: string | null;
+  daily_rent?: number | null;
+  weekly_rent?: number | null;
+  monthly_rent?: number | null;
 }
 
 /** Placeholder cars for the v2 skeleton: only their shapes are ever seen. */
@@ -125,19 +126,6 @@ const SKELETON_VEHICLES: Vehicle[] = skeletonRows(8, (f) => ({
 type SortField = 'reg' | 'make_model' | 'year' | 'status';
 type SortDirection = 'asc' | 'desc';
 
-/**
- * v2 status colours for the vehicles table: coloured text, the rentals list's
- * palette. Keyed by the lowercased label `resolveVehicleStatus` returns.
- */
-const VEHICLE_STATUS_TONE: Record<string, ListTone> = {
-  available: 'success',
-  rented: 'info',
-  reserved: 'info',
-  maintenance: 'warning',
-  paused: 'warning',
-  unavailable: 'danger',
-  disposed: 'muted',
-};
 type PerformanceFilter = 'all' | 'profitable' | 'loss';
 /** `needs_attention` is the roll-up (not_road_legal + overdue + attention); the rest are exact statuses. */
 type HealthFilter = 'all' | 'needs_attention' | 'not_road_legal' | 'overdue' | 'unknown';
@@ -205,63 +193,22 @@ function VehicleFilterPopover({
   );
 }
 
-/**
- * v2: a vehicle's registration, linking to its record. When the car has a cover
- * photo, hovering the registration (or focusing it from the keyboard) shows
- * that photo large in a card beside it; with no photo it is the plain link, and
- * no empty card opens. The row carries no thumbnail of its own.
- *
- * The photo is only fetched once the card opens (Radix mounts the content on
- * open). Clicks inside the card stop there: React bubbles portal events through
- * the component tree, so without it a click on the photo would reach the row's
- * `onOpen` and navigate. A photo that fails to load says so in one muted line
- * rather than showing a broken image, and the failure is remembered per URL so
- * a replaced cover gets a fresh try.
- */
 /** v1's stand-in for <AutoSkeleton>: renders the region as it always was. */
 function PlainRegion({ children }: { loading: boolean; className?: string; children: ReactNode }) {
   return <>{children}</>;
 }
 
-function VehicleRegLink({
-  vehicleId,
-  reg,
-  photoUrl,
-  className,
-}: {
-  vehicleId: string;
-  reg: string;
-  photoUrl?: string | null;
-  className?: string;
-}) {
+/** The car's cover photo, small. A car without one, or whose photo won't load, gets the car icon. */
+function CarThumb({ url }: { url?: string | null }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const link = (
-    <Link href={`/vehicles/${vehicleId}`} onClick={(e) => e.stopPropagation()} className={className}>
-      {reg}
-    </Link>
-  );
-  if (!photoUrl) return link;
   return (
-    <HoverCard openDelay={150} closeDelay={80}>
-      <HoverCardTrigger asChild>{link}</HoverCardTrigger>
-      <HoverCardContent
-        side="right"
-        align="start"
-        className="w-72 p-1.5"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {failedUrl === photoUrl ? (
-          <p className="px-3 py-2 text-sm text-muted-foreground">Photo unavailable</p>
-        ) : (
-          <img
-            src={photoUrl}
-            alt={`Photo of ${reg}`}
-            className="aspect-[16/10] w-full rounded-[18px] object-cover"
-            onError={() => setFailedUrl(photoUrl)}
-          />
-        )}
-      </HoverCardContent>
-    </HoverCard>
+    <span className="flex h-11 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted text-muted-foreground sm:h-12 sm:w-16">
+      {url && failedUrl !== url ? (
+        <img src={url} alt="" loading="lazy" className="size-full object-cover" onError={() => setFailedUrl(url)} />
+      ) : (
+        <Car className="size-5" aria-hidden />
+      )}
+    </span>
   );
 }
 
@@ -1080,105 +1027,83 @@ export default function VehiclesListEnhanced() {
         )
       ) : (
         v2Chrome ? (
-          // v2: the rentals list's table (components/shared/list-table-v2). No
-          // pager, rows arrive as it scrolls, and from md up the box fills the
-          // window under it. No thumbnail and no View column: the photo opens
-          // on hovering the registration, and the row opens the vehicle. No
-          // sort controls: newest added first, always. No Location column.
+          // v2: photo and name, price, status, and nothing else unless the company
+          // has INSHUR or Fleet Health. Sized so the status is on a phone's screen
+          // without scrolling sideways (feat-022 spec 06).
           <ListTable
             rows={vehicleRows}
             fillViewport
-            // Five columns fit the kit's 720px; the gated Owner, INSHUR and
-            // Health columns need the room they had.
-            minWidth={!ownersHidden || inshurEnabled || fleetHealthEnabled ? "min-w-[880px]" : undefined}
+            minWidth={inshurEnabled || fleetHealthEnabled ? "min-w-[560px] md:min-w-[720px]" : "min-w-0 md:min-w-[640px]"}
           >
             <ListTableHeader>
-              <ListHead className="w-[22%]">Vehicle</ListHead>
-              <ListHead className="w-[30%]">Make / model</ListHead>
-              <ListHead className="w-[12%]">Year</ListHead>
-              <ListHead className="w-[18%]">Color</ListHead>
-              {!ownersHidden && <ListHead className="w-[12%]">Owner</ListHead>}
-              {inshurEnabled && <ListHead className="w-[12%]">INSHUR</ListHead>}
-              <ListHead className="w-[18%]">Status</ListHead>
-              {fleetHealthEnabled && <ListHead className="w-[10%]">Health</ListHead>}
+              <ListHead className={inshurEnabled || fleetHealthEnabled ? "w-[36%]" : "w-[52%] md:w-[60%]"}>Car</ListHead>
+              <ListHead className={inshurEnabled || fleetHealthEnabled ? "w-[13%]" : "w-[21%] md:w-[20%]"}>Per day</ListHead>
+              <ListHead className={inshurEnabled || fleetHealthEnabled ? "w-[17%]" : "w-[27%] md:w-[20%]"}>Status</ListHead>
+              {inshurEnabled && <ListHead className="w-[17%]">INSHUR</ListHead>}
+              {fleetHealthEnabled && <ListHead className="w-[17%]">Health</ListHead>}
             </ListTableHeader>
             <ListBody>
               {vehicleRows.visible.map((vehicle, index) => {
-                const status = resolveVehicleStatus(withRentalSignal(vehicle));
-                const hidden = hiddenBecause(vehicle, tenantToday(tenant?.timezone));
-                // Off sale: resolved 'Unavailable' only (every hire duration
-                // switched off), not Paused, Maintenance or Disposed. The row
-                // recedes and the car's name is struck through, while Status
-                // keeps full strength so the red word still reads. Dimmed per
-                // CELL, never on the row, so the row's purple hover stays at
-                // full strength.
-                const unavailable = (status || '').toLowerCase() === 'unavailable';
-                const dim = unavailable ? 'opacity-60' : undefined;
-                const struck = 'line-through decoration-muted-foreground';
+                const status = shownCarStatus(
+                  resolveVehicleStatus(withRentalSignal(vehicle)),
+                  vehicle,
+                  tenantToday(tenant?.timezone),
+                );
+                const name = [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ');
+                const price = (amount: number | null | undefined, per = '') =>
+                  Number(amount) > 0
+                    ? formatCurrency(Number(amount), tenant?.currency_code || 'USD', {
+                        minimumFractionDigits: Number.isInteger(Number(amount)) ? 0 : 2,
+                        maximumFractionDigits: 2,
+                      }) + per
+                    : null;
                 return (
                   <ListRow
                     key={vehicle.id}
                     // Anchor for the Vehicles tab tour: the FIRST row only.
                     data-tour={index === 0 ? 'vehicle-row' : undefined}
-                    data-unavailable={unavailable || undefined}
                     onOpen={() => handleRowClick(vehicle.id)}
                   >
-                    <ListCell className={dim}>
-                      <div className="flex min-w-0 items-center">
-                        {/* A real link, so the record stays reachable by keyboard. */}
-                        <VehicleRegLink
-                          vehicleId={vehicle.id}
-                          reg={vehicle.reg}
-                          photoUrl={vehicle.vehicle_photos?.[0]?.photo_url || vehicle.photo_url}
-                          className={cn(
-                            LIST_CLASSES.identifier,
-                            'min-w-0 truncate',
-                            unavailable ? struck : 'hover:underline',
+                    <ListCell>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <CarThumb url={vehicle.vehicle_photos?.[0]?.photo_url || vehicle.photo_url} />
+                        <div className="min-w-0 flex-1">
+                          {/* A real link, so the car stays reachable by keyboard. */}
+                          <Link
+                            href={`/vehicles/${vehicle.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="line-clamp-2 whitespace-normal text-sm font-medium text-foreground hover:underline"
+                          >
+                            {name || vehicle.reg}
+                          </Link>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {[name && vehicle.reg, vehicle.colour].filter(Boolean).join(' · ')}
+                          </span>
+                          {/* Only for a car that belongs to somebody else. */}
+                          {!ownersHidden && vehicle.owner_id && (
+                            <Link
+                              href={`/vehicle-owners/${vehicle.owner_id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="block truncate text-xs text-muted-foreground hover:underline"
+                            >
+                              Owner: {vehicle.vehicle_owners?.full_name ?? 'not named'}
+                            </Link>
                           )}
-                        />
+                        </div>
                       </div>
                     </ListCell>
-                    {/* One line, like every rentals cell: two-line cells made
-                        these rows a quarter taller than the rentals rows. */}
-                    <ListCell className={dim}>
-                      <span className={cn('block truncate', LIST_CLASSES.text, unavailable && struck)}>
-                        {vehicle.make} <span className="font-normal text-muted-foreground">{vehicle.model}</span>
-                      </span>
+                    <ListCell className="tabular-nums">
+                      {/* A car rented only by the week or the month shows that price. */}
+                      {price(vehicle.daily_rent) ??
+                        price(vehicle.weekly_rent, ' a week') ??
+                        price(vehicle.monthly_rent, ' a month') ?? <span className="text-muted-foreground">—</span>}
                     </ListCell>
-                    <ListCell className={cn('tabular-nums', dim)}>
-                      {vehicle.year ? (
-                        <span className={LIST_CLASSES.text}>{vehicle.year}</span>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
+                    <ListCell className="whitespace-normal">
+                      <ListStatusText tone={status.tone}>{status.label}</ListStatusText>
                     </ListCell>
-                    <ListCell className={dim}>
-                      {vehicle.colour ? (
-                        <span className={`block truncate ${LIST_CLASSES.text}`}>{vehicle.colour}</span>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </ListCell>
-                    {!ownersHidden && (
-                      <ListCell className={dim}>
-                        {vehicle.owner_id ? (
-                          <Link
-                            href={`/vehicle-owners/${vehicle.owner_id}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="block truncate text-sm font-medium text-primary hover:underline"
-                          >
-                            {vehicle.vehicle_owners?.full_name ?? "Owner"}
-                          </Link>
-                        ) : (
-                          <ListMetaChip>Own fleet</ListMetaChip>
-                        )}
-                      </ListCell>
-                    )}
                     {inshurEnabled && (
                       // The whole row navigates; the badge's re-check button must not.
-                      <ListCell className={dim} onClick={(e) => e.stopPropagation()}>
-                        {/* The badge with its re-check button is a flex row, and
-                            a flex row starts at the start edge on its own. */}
+                      <ListCell onClick={(e) => e.stopPropagation()}>
                         <div className="flex">
                           <InshurEligibilityBadge
                             compact
@@ -1194,19 +1119,8 @@ export default function VehiclesListEnhanced() {
                         </div>
                       </ListCell>
                     )}
-                    <ListCell>
-                      {hidden && (status || '').toLowerCase() === 'available' ? (
-                        <span title={`Hidden from your website: ${hidden}`}>
-                          <ListStatusText tone="warning">Not on website</ListStatusText>
-                        </span>
-                      ) : (
-                      <ListStatusText tone={VEHICLE_STATUS_TONE[(status || '').toLowerCase()] ?? 'muted'}>
-                        {status ? status.charAt(0).toUpperCase() + status.slice(1) : '—'}
-                      </ListStatusText>
-                      )}
-                    </ListCell>
                     {fleetHealthEnabled && (
-                      <ListCell className={dim}>
+                      <ListCell>
                         <HealthStatusChip status={healthStatusFor(vehicle.id)} compact />
                       </ListCell>
                     )}

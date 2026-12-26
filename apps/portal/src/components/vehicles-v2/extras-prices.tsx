@@ -26,7 +26,6 @@ import {
   IconButton,
   List,
   NumberInput,
-  Panel,
   Pill,
   Section,
   Select,
@@ -65,7 +64,7 @@ const MODES: { value: Mode; label: string }[] = [
   { value: "fixed_price", label: "Fixed price" },
 ];
 
-export function AddonsTab({
+export function ExtrasPrices({
   vehicleId,
   dailyRate,
   allExtras,
@@ -110,7 +109,7 @@ export function AddonsTab({
     if (dayDraft.date && dayDraft.date < todayISO()) return "That day has already passed, so it can't be priced.";
     if (t !== "" && !/^\d*\.?\d*$/.test(t)) return "Numbers only for the price.";
     if (/\.\d{3,}$/.test(t)) return "Up to 2 decimal places for the price.";
-    if (t !== "" && num(t) <= 0) return "The price must be more than $0. To stop bookings that day, block it in Availability.";
+    if (t !== "" && num(t) <= 0) return "The price must be more than $0. To stop bookings that day, block it in the Bookings tab.";
     if (t !== "" && num(t) > 100_000) return "That is more than $100,000 for one day. Check the figure.";
     return null;
   })();
@@ -143,7 +142,8 @@ export function AddonsTab({
   }, [holidays]);
 
   return (
-    <Panel title="Extras & surcharges" description={pricesNote ?? "Everything charged on top of the base rate."}>
+    <div className="space-y-8">
+      {pricesNote && <p className="text-sm text-muted-foreground">{pricesNote}</p>}
       {/* ── extras ──────────────────────────────────────────────────────── */}
       <Section
         title="Extras"
@@ -363,7 +363,7 @@ export function AddonsTab({
           </p>
         )}
       </Section>
-    </Panel>
+    </div>
   );
 }
 
