@@ -178,10 +178,6 @@ export const inputCls =
 export const textareaCls =
   "flex min-h-16 max-sm:min-h-20 w-full resize-none rounded-2xl border border-transparent bg-input/50 px-3.5 py-3 text-base outline-none transition-[color,box-shadow,background-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60 md:text-sm";
 
-/** A section without its own `tourId` is marked from its title: "Blocked periods" is `vsec-blocked-periods`. */
-const sectionTourId = (title?: string) =>
-  title ? `vsec-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` : undefined;
-
 /** A part of a card, a fold or a window: its heading, then its content. It draws no card of its own. */
 export function Section({
   title,
@@ -200,7 +196,7 @@ export function Section({
   return (
     <section className="min-w-0">
       {(title || action) && (
-        <div data-tour={tourId ?? sectionTourId(title)} className="mb-3 flex min-h-8 items-center justify-between gap-4">
+        <div data-tour={tourId} className="mb-3 flex min-h-8 items-center justify-between gap-4">
           <div className="min-w-0">
             {title && <h3 className="font-heading text-sm font-semibold">{title}</h3>}
             {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}

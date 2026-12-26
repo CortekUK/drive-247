@@ -319,7 +319,7 @@ export interface TourStep {
   detail?: (ctx: TourBuildContext) => string | null;
   /**
    * A route computed from context, for steps that live inside a specific
-   * record — `/vehicles/<uuid>?section=addons`.
+   * record — `/vehicles/<uuid>?tab=money`.
    *
    * Resolved ONCE, by `buildTour`, and written back over `route`, so every
    * consumer downstream (the hook's navigation, `stepIsOnRoute`, the renderer)

@@ -1115,15 +1115,16 @@ Ghulam set vehicles as the next task on 5 December 2026. Every booking, price, i
 ### What happens
 1. **A company adds its first car.** Staff open Vehicles, see "Your fleet lives here" and press add. A short step-by-step form asks for make, model, year and colour; plate, VIN and fuel; how the car was got (bought or financed) and what it cost; the day, week and month rates and the amount held on the card at booking; miles included and the extra-mile rate; then booking-site, upkeep, paperwork and key details; and at least one photo. They press Add vehicle and see "Toyota Corolla added. QA-VEH-1205 is ready to rent". The car's cost is recorded against it straight away, so the portal can show whether it has earned that back.
 2. **The car appears on the booking site.** Within moments a renter opening the company's Fleet and Pricing page sees "Toyota Corolla · 2022 · White · $65 a day · Petrol · Unlimited miles · Choose this car", with its photo. Only cars that are listed, not paused, not retired and have a daily rate are shown.
-3. **Staff change a price.** On the car's page, under Rates and mileage, they change the daily rate from $60 to $65. It saves as they type, and the booking site shows $65 on the next visit.
+3. **Staff change a price.** On the car's page they press Edit beside Price, change the day price from $60 to $65 and press Save. Until they save, nothing changes. The booking site shows $65 on the next visit.
 4. **Staff set special prices.** On the same car they add weekend or holiday prices, a price for single dates on a calendar, extras such as child seats, and an unlimited-miles upgrade. The booking site and the price a renter pays follow these.
 5. **A renter books the car.** The renter picks dates and books. Two bookings for the same car at the same time are refused. The car is marked as on rent from the moment the booking is made, even when the trip starts weeks later, and the portal shows it as "Reserved" until the trip starts.
 6. **The car comes back.** When staff take the keys back, the car is marked available again, the return mileage is recorded and any miles over the allowance are charged. If the car belongs to an owner, the owner's share is worked out.
-7. **Staff pause a car.** On the older car page, staff pause a car (for example while it is repaired). It disappears from the booking site until they resume it. The newer car page shows that a car is paused but has no pause button.
-8. **Staff retire a car they sold.** On the car's page, under Money, staff press "Retire this vehicle", enter the sale date, the price and the buyer, and press Retire. The car leaves the booking site at once ("Showing 0 vehicles") and is marked Retired. Undo puts it back as it was.
+7. **Staff pause a car.** On the car's page, under Bookings, staff press Pause and say why (for example while it is repaired). It disappears from the booking site until they press Resume. Beside it, Block dates stops bookings on chosen days only.
+8. **Staff retire a car they sold.** On the car's page, in the menu at the top, staff press Retire, enter the sale date, the price and the buyer, and press Retire. The car leaves the booking site at once and is marked Retired. Undo, under Money, puts it back as it was.
 9. **Staff delete a car.** On the older car page, staff can delete a car that is not on an active rental. Its photos are removed too. The newer car page has no delete.
 10. **A company with a paused subscription tries to add a car.** The car is refused while the account is paused.
 11. **Two companies own a car with the same plate.** The second company is refused: "duplicate plate". (See the rules: this is not meant to happen.)
+12. **Staff look a car up.** In the list each car shows its photo, name and plate, price per day and status. They press one. At the top is its name and one status; if something is wrong, such as an expired registration, a coloured line says so with a button to put it right. Under it are three tabs: Details (what it is and costs), Bookings (who has it and when) and Money (what it earned and cost).
 
 ### The rules
 What is true today:
@@ -1146,7 +1147,7 @@ Not yet true, found on 5 December 2026, to be decided with Ghulam:
 ### What it does not do
 - It does not check a VIN against any register.
 - It does not stop a company going over its plan's car limit.
-- It does not let staff pause or delete a car from the newer car page.
+- It does not let staff delete a car from the newer car page. They retire it instead.
 - It does not send the renter or the company an email when a car is added, changed or retired.
 
 ### How we know it is working
