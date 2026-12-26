@@ -1,11 +1,11 @@
 # QA report · feat-022 · Vehicles
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 12 of 22 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`), plus spec 06 in Vitest
+**Checked by:** Hamza (Claude helped test) · **Status:** 12 of 23 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`), plus spec 06 in Vitest
 
 | Part | Where | Checked |
 |---|---|---|
 | 1. Full check | https://hamza-qa-three-cars.portal.ray2.drive-247.com and https://hamza-qa-three-cars.ray2.drive-247.com | 12 of 12 |
-| 1b. The simpler car page (27 Dec, spec 06) | https://northwind.portal.ray2.drive-247.com/vehicles | 0 of 8 |
+| 1b. The simpler car page (27 Dec, spec 06) | https://northwind.portal.ray2.drive-247.com/vehicles | 0 of 9 |
 | 2. Staging look | the staging portal, after the merge | 0 of 1 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -232,6 +232,14 @@ On northwind's portal on ray2, with the staging login. Use the Nissan Versa NWD-
 - **Do:** On a test car only: ⋯, Retire, fill it in, press Retire. Then Undo on Money.
 - **You should see:** The status says Retired and the car leaves the website. Undo puts it back.
 - **How to be sure:** On a car with bookings Retire is refused and says why.
+- [ ] Checked
+
+### 23. The last photo
+
+- **Why by hand:** spec 06.17, a screen
+- **Do:** Open a car with one photo. Then add a second photo and remove one of the two.
+- **You should see:** With one photo there is no ✕, and a line says to add a new photo first. With two, both have a ✕. After removing one, the ✕ is gone again.
+- **How to be sure:** Reload the page: one photo is still there, and it is the cover.
 - [ ] Checked
 
 ## Part 2 · Staging look

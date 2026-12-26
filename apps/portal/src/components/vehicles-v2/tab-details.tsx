@@ -10,6 +10,7 @@ import type { PickupLocation } from "@/hooks/use-pickup-locations";
 import { cn } from "@/lib/utils";
 import { EmptyHint, IconButton, useFmt } from "./kit";
 import type { VehiclePhoto, VehicleRecord } from "./use-vehicle-record";
+import { canRemovePhoto, LAST_PHOTO_TEXT } from "./vehicle-rules";
 import type { EditKind, VehicleFold } from "./vehicle-view";
 import { CATEGORIES, FUEL_TYPES, wordFor } from "./words";
 
@@ -201,7 +202,7 @@ function Photos({ photos, onUpload, onRemove, onMakeCover, isUploading, canEdit 
                 {cover && (
                   <span className="absolute top-3 left-3 rounded-full bg-card/90 px-2.5 py-1 text-xs font-medium">Cover</span>
                 )}
-                {canEdit && (
+                {canEdit && canRemovePhoto(photos.length) && (
                   <span className="absolute top-2 right-2 rounded-full bg-card/90">
                     <IconButton title="Remove photo" onClick={() => onRemove(p.id)}>
                       <X className="size-3.5" />
@@ -219,6 +220,7 @@ function Photos({ photos, onUpload, onRemove, onMakeCover, isUploading, canEdit 
           })}
         </div>
       )}
+      {canEdit && photos.length === 1 && <p className="mt-3 text-xs text-muted-foreground">{LAST_PHOTO_TEXT}</p>}
       {photos.length > SHOWN && (
         <Button variant="ghost" size="sm" className="mt-3 w-full" onClick={() => setAll((v) => !v)}>
           {all ? "Show fewer" : `Show all ${photos.length} photos`}

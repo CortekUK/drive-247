@@ -34,7 +34,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useToast } from "@/hooks/use-toast";
 import { looksLikeImage } from "./kit";
-import { cleanForSave, vehicleFieldError } from "./vehicle-rules";
+import { canRemovePhoto, cleanForSave, LAST_PHOTO_TEXT, vehicleFieldError } from "./vehicle-rules";
 
 /** How long to wait after the last keystroke before writing. */
 const WRITE_DEBOUNCE_MS = 700;
@@ -508,9 +508,22 @@ export function useVehiclePhotos(vehicleId: string) {
   });
 
   const remove = useMutation({
+    // One at a time, and counted from what is saved: two quick presses on a car
+    // with two photos would otherwise remove both.
+    scope: { id: `vehicle-photo-remove-${vehicleId}` },
     mutationFn: async (photoId: string) => {
       if (!tenant?.id) throw new Error("No tenant");
-      const doomed = photos.find((p) => p.id === photoId);
+      const { data, error: readErr } = await supabase
+        .from("vehicle_photos")
+        .select("id, photo_url, display_order")
+        .eq("vehicle_id", vehicleId)
+        .eq("tenant_id", tenant.id)
+        .order("display_order", { ascending: true });
+      if (readErr) throw readErr;
+      const saved = (data as VehiclePhoto[]) ?? [];
+      const doomed = saved.find((p) => p.id === photoId);
+      if (!doomed) return; // Already gone.
+      if (!canRemovePhoto(saved.length)) throw new Error(LAST_PHOTO_TEXT);
       const { error } = await supabase
         .from("vehicle_photos")
         .delete()
@@ -521,11 +534,11 @@ export function useVehiclePhotos(vehicleId: string) {
       // Row first, file second. A failed storage delete leaves a stray object;
       // a failed row delete after a successful file delete leaves a gallery
       // entry pointing at a 404, which is the worse of the two.
-      if (doomed?.photo_url) {
+      if (doomed.photo_url) {
         const objectName = doomed.photo_url.split("/").pop();
         if (objectName) await supabase.storage.from("vehicle-photos").remove([objectName]);
       }
-      await persistOrder(photos.filter((p) => p.id !== photoId));
+      await persistOrder(saved.filter((p) => p.id !== photoId));
     },
     onSuccess: refresh,
     onError: (e: Error) =>

@@ -22,6 +22,7 @@ The page of one car in the portal, and the rows of the Vehicles list. Approved b
 - **06.14** The ⋯ menu has Activity, View on website and Retire. Staff who may only look have no Edit buttons and no Retire. Ops may edit the car but not its prices or its cost.
 - **06.15** Every address the page ever had still opens the place its content moved to. One nobody knows opens Details.
 - **06.16** The list shows photo, name with plate and color under it, price per day, and status. On a phone the status is on screen without scrolling sideways. A car rented only by the week or month shows that price. The owner shows only on a car that belongs to somebody else.
+- **06.17** A car always keeps at least one photo. With one photo there is no remove button and a line says to add a new one first. A removal that would leave none is refused when it is saved.
 
 ## Worked examples
 What the "What it cost" card says was paid on a contract (first payment + months × monthly + last payment):
@@ -49,8 +50,8 @@ Retire and Undo do the same as before, in a window of their own. Removing a serv
 ## Proof
 | Statement | Proved by |
 |---|---|
-| 06.2 (the addresses), 06.4, 06.6, 06.8 (the rules), 06.9, 06.11 (the order), 06.12 (the refusals), 06.15, the worked examples | `evals/06-simpler-vehicle-page.test.ts` (Vitest) |
-| 06.1 to 06.16 on screen | QA report items 15 to 22 (a person has to see it) |
+| 06.2 (the addresses), 06.4, 06.6, 06.8 (the rules), 06.9, 06.11 (the order), 06.12 (the refusals), 06.15, 06.17 (the rule), the worked examples | `evals/06-simpler-vehicle-page.test.ts` (Vitest) |
+| 06.1 to 06.17 on screen | QA report items 15 to 23 (a person has to see it) |
 
 ## Not in this spec
 The older car page. The Add Vehicle form (spec 02). Deleting a car: the new page has never had it.

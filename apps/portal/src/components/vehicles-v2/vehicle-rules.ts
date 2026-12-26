@@ -57,6 +57,12 @@ export function changedFields<T extends object>(saved: T, draft: Partial<T>): Pa
   return out;
 }
 
+/* ── photos ────────────────────────────────────────────────────────────── */
+
+/** A car always keeps one photo: the last one can be replaced, never just removed (Hamza, 27 Dec 2026). */
+export const canRemovePhoto = (count: number): boolean => count > 1;
+export const LAST_PHOTO_TEXT = "At least one photo is required. Add a new photo before removing this one.";
+
 /* ── dates ─────────────────────────────────────────────────────────────── */
 
 const FULL_DATE = "Enter the full date, with a four-digit year.";
