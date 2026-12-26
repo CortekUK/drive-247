@@ -593,15 +593,17 @@ export default function AddCustomerDocumentDialog({
               )}
             />
 
-            <DialogFooter>
+            {/* A phone has them side by side, sharing the width (Hamza, 26 Dec 2026). */}
+            <DialogFooter className="max-sm:flex-row max-sm:gap-3 max-sm:pt-2">
               <Button
                 type="button"
                 variant="outline"
+                className="max-sm:flex-1"
                 onClick={() => onOpenChange(false)}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={mutation.isPending}>
+              <Button type="submit" className="max-sm:flex-1" disabled={mutation.isPending}>
                 {mutation.isPending 
                   ? (documentId ? "Updating..." : "Adding...") 
                   : (documentId ? "Update Document" : "Add Document")
