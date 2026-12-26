@@ -24,6 +24,7 @@ What is stored for a rental made the v2 way, how its bill is written, and the da
 - 02.16 Who may: the service role; staff of the rental's company who are not view-only; a super admin. A renter may only bill their own next part early, ask to stay longer, and answer the end question. Anyone else is told the rental does not exist.
 - 02.17 Plans, parts and requests are read by the company's staff and by the renter whose rental it is. They are written only by these functions. The two settings are readable by everyone and written by the company's staff who are not view-only.
 - 02.18 The two triggers do nothing for a rental with no plan, and a failure inside one never fails the write it rides on.
+- 02.19 A rental made before this feature has no row for its booking, so its first row is extra days. Its plan counts as intact (`v2_plan_intact`) and the extra days are billed on their day. Migration `20261219160000_extra_days_on_an_older_rental.sql`.
 
 ## Worked examples
 A 90-day booking on staging (rolled back), invoice: rental 5,400.00, tax 445.50, service fee 25.00, delivery 50.00, collection 50.00.
