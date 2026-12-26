@@ -10,6 +10,7 @@
  */
 
 import { useId, useState } from "react";
+import { Calendar } from "lucide-react";
 import { Button } from "@/components/ui-v2/button";
 import {
   Dialog,
@@ -181,15 +182,25 @@ function EditForm({ kind, c, set, onClose }: { kind: EditKind; c: CustomerRecord
                 />
               </div>
             ) : (
-              <Input
-                id={`${uid}-${f.key}`}
-                type={f.type ?? "text"}
-                autoComplete="off"
-                placeholder={f.placeholder}
-                maxLength={f.state ? 2 : undefined}
-                value={values[f.key]}
-                onChange={(e) => change(f, e.target.value)}
-              />
+              <div className="relative">
+                <Input
+                  id={`${uid}-${f.key}`}
+                  type={f.type ?? "text"}
+                  autoComplete="off"
+                  placeholder={f.placeholder}
+                  maxLength={f.state ? 2 : undefined}
+                  value={values[f.key]}
+                  onChange={(e) => change(f, e.target.value)}
+                  // An iPhone draws no calendar icon, so phones get ours; the browser's own is hidden under it.
+                  className={cn(f.type === "date" && "max-sm:[&::-webkit-calendar-picker-indicator]:opacity-0")}
+                />
+                {f.type === "date" && (
+                  <Calendar
+                    className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground sm:hidden"
+                    aria-hidden
+                  />
+                )}
+              </div>
             )}
           </div>
         ))}
