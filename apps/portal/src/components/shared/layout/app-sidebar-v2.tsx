@@ -153,20 +153,6 @@ import {
   vehicleIdFromPath,
 } from "@/components/vehicles-v2/sections";
 import { useVehicleRecord } from "@/components/vehicles-v2/use-vehicle-record";
-// The customer record's section rail — the fourth scoped rail this sidebar
-// becomes, after Settings, the rental control centre and the vehicle record.
-// Aliased on import because the vehicle rail above already owns the unaliased
-// names, and both records live behind the same `?section=` param with DIFFERENT
-// id sets — so each has to read that param through its own `readSection`, or a
-// vehicle's section name would resolve on a customer and land on the wrong tab.
-// See `isCustomerDetailPage` below.
-import {
-  sectionGroupsFor as customerSectionGroupsFor,
-  customerIdFromPath,
-  readSectionFrom as readCustomerSection,
-  sectionHref as customerSectionHref,
-} from "@/components/customers-v2/customer-detail/sections";
-import { useCustomerRailHeader } from "@/components/customers-v2/customer-detail/use-customer-detail-v2";
 import { useCardForPublish } from "@/hooks/use-card-for-publish";
 
 /** Website nav order — matches the order the pages appear on the live site. */
@@ -574,31 +560,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
   // instance never calls `patch`, so its write path is inert.
   const { vehicle: railVehicle } = useVehicleRecord(isVehicleDetailPage ? vehicleDetailId : "");
 
-  /* ── customer record mode ──────────────────────────────────────────────
-   *
-   * The same move again, for the same reason. Nothing new here except what the
-   * rail is allowed to say: a customer's sections are PLACES on a record that
-   * already exists, so the rail shows a label and an icon and nothing else, and
-   * looks identical on every customer — which is what makes it findable by
-   * position. The verdict an operator actually wants ("can I hand this person
-   * keys, and what is stopping it") is a whole column of its own on the far side
-   * of the screen, and restating a thinner version of it here would give the
-   * screen two summaries that drift apart.
-   */
-  const customerDetailId = customerIdFromPath(pathname);
-  // Gated on the SAME area flag the page reads. Without it a tenant on v2 chrome
-  // but v1 customers would get a rail navigating sections their screen does not
-  // have.
-  const customersV2 = useV2("customers");
   const financesV2 = useV2("finances");
-  const isCustomerDetailPage = !!customerDetailId && customersV2;
-  const activeCustomerSection = readCustomerSection(searchParams.get("section"), searchParams.get("tab"));
-  // Called unconditionally (hooks may not be conditional) but fetches nothing off
-  // a customer page: it is handed null and `useCustomerRow` is `enabled` on a
-  // truthy id. On a customer page it shares that query's key with the screen, so
-  // the two read one request — and it reads the ROW, not the assembled record,
-  // because a rail needs a name and a line of contact, not twelve subscriptions.
-  const customerRail = useCustomerRailHeader(isCustomerDetailPage ? customerDetailId : null);
 
   const isActive = (path: string) => {
     if (path === "/") return pathname === "/";
@@ -1240,136 +1202,6 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
               ) : (
                 <HeroChip tone="warning">Paused</HeroChip>
               )}
-            </div>
-          )}
-        </SidebarFooter>
-        <SidebarRail />
-      </Sidebar>
-    );
-  }
-
-  // --- Customer Record Mode ---
-  //
-  // The fourth scoped rail, and built from the same markup as the three above —
-  // h-16 back-link header, title block, grouped nav, collapsed popover-free icon
-  // list — so all four read as one piece of furniture wearing different
-  // contents.
-  if (isCustomerDetailPage && customerDetailId && !isMobile) {
-    return (
-      <Sidebar collapsible="icon" className="transition-all duration-300 ease-in-out">
-        <SidebarHeader className="h-16">
-          <div className="flex items-center w-full h-full px-2 transition-all duration-300 ease-in-out">
-            {collapsed ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Link href="/customers" className="flex items-center justify-center w-full h-8 rounded-full hover:bg-primary/10 hover:text-primary dark:hover:bg-[hsl(var(--v2-hover,var(--muted)))] dark:hover:text-[hsl(var(--v2-link,var(--primary)))] transition-colors">
-                    <ArrowLeft className="h-4 w-4 shrink-0" />
-                  </Link>
-                </TooltipTrigger>
-                <TooltipContent side="right">Back to customers</TooltipContent>
-              </Tooltip>
-            ) : (
-              <Link href="/customers" className="flex items-center gap-2 h-8 px-1 rounded-xl hover:bg-primary/10 transition-colors text-muted-foreground hover:text-primary dark:hover:bg-[hsl(var(--v2-hover,var(--muted)))] dark:hover:text-[hsl(var(--v2-link,var(--primary)))]">
-                <ArrowLeft className="h-4 w-4 shrink-0" />
-                <span className="text-[15px] md:text-[13px]">All customers</span>
-              </Link>
-            )}
-          </div>
-        </SidebarHeader>
-
-        {/* Who this record is — the identity of it, in the same slot Settings
-            puts its own title. A name and a line of contact, never a status:
-            the status has a column of its own on the far side of the screen. */}
-        {!collapsed && (
-          <div className="px-4 pt-4 pb-1">
-            <h2 className="truncate text-sm font-semibold text-foreground">{customerRail.title}</h2>
-            {customerRail.subtitle && (
-              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{customerRail.subtitle}</p>
-            )}
-          </div>
-        )}
-
-        <SidebarContent className="transition-all duration-300 ease-in-out gap-0">
-          {collapsed ? (
-            // Collapsed there is no room for group headings, so the eleven
-            // sections flatten into one icon list with labels in tooltips —
-            // what the rest of this sidebar does at this width.
-            <SidebarGroup className="p-1.5">
-              <SidebarMenu>
-                {customerSectionGroupsFor(canSeePayments).flatMap((g) => g.items).map((s) => (
-                  <SidebarMenuItem key={s.id}>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={activeCustomerSection === s.id}
-                          className="h-8 transition-all duration-200 ease-in-out"
-                        >
-                          <Link
-                            href={customerSectionHref(customerDetailId, s.id)}
-                            replace
-                            scroll={false}
-                            prefetch={false}
-                            onClick={closeMobileOnNav}
-                          >
-                            <s.icon className="h-4 w-4 shrink-0" />
-                          </Link>
-                        </SidebarMenuButton>
-                      </TooltipTrigger>
-                      <TooltipContent side="right">{s.label}</TooltipContent>
-                    </Tooltip>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroup>
-          ) : (
-            customerSectionGroupsFor(canSeePayments).map((group, groupIndex) => (
-              <SidebarGroup key={group.label} className="p-1.5 pb-0">
-                <SidebarGroupContent>
-                  {groupIndex > 0 && <div className="mx-2.5 mb-1.5 border-t" />}
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/50 px-2.5 pt-0.5 pb-1">
-                    {group.label}
-                  </p>
-                  <SidebarMenu>
-                    {group.items.map((s) => (
-                      <SidebarMenuItem key={s.id}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={activeCustomerSection === s.id}
-                          className="h-8 transition-all duration-200 ease-in-out"
-                        >
-                          <Link
-                            href={customerSectionHref(customerDetailId, s.id)}
-                            replace
-                            scroll={false}
-                            prefetch={false}
-                            onClick={closeMobileOnNav}
-                            className="flex items-center gap-2.5"
-                          >
-                            <s.icon className="h-4 w-4 shrink-0" />
-                            <span className="text-[15px] md:text-[13px]">{s.label}</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </SidebarGroup>
-            ))
-          )}
-        </SidebarContent>
-
-        {/* The footer carries only what stops this person renting, and only when
-            it is true — `customers.is_blocked`, a column on the row itself, so
-            it asserts nothing about any other record. Everything richer (the
-            global blocklist, an expired licence, an unpaid balance) is computed
-            on the screen and belongs in its overview column, not in 280px an
-            operator reads at a glance. Nothing shows on a customer in good
-            standing, which is the point. */}
-        <SidebarFooter className="p-3">
-          {!collapsed && customerRail.blocked && (
-            <div className="flex flex-wrap gap-1.5">
-              <HeroChip tone="destructive">Blocked</HeroChip>
             </div>
           )}
         </SidebarFooter>

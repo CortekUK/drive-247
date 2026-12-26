@@ -1,13 +1,13 @@
 # QA report · feat-024 · Customers
 
-**Checked by:** Hamza · **Status:** 2 of 55 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
+**Checked by:** Hamza · **Status:** 2 of 63 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
 
 Every item below was run between 7 and 12 Dec 2026, by Hamza with Claude driving the browser.
 "Seen" says what happened. **A box is ticked only when Hamza confirms it in his own words.**
 
 | Part | Where | Ticked |
 |---|---|---|
-| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 2 of 51 |
+| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 2 of 59 |
 | 2. Staging look | `northwind.portal.staging.drive-247.com`, `northwind.staging.drive-247.com` | 0 of 2 |
 | 3. Production check | northwind, live | not started (after the relay) |
 
@@ -38,13 +38,13 @@ Not fixed in this pull request, and why: `left-for-later.md`.
 - [ ] Checked
 
 #### C3. A birth date in year 2, or in the future, is refused
-- **Do:** customer page → Identity, birth date 0002-01-01, then tomorrow. Also import a CSV row born in 2030.
+- **Do:** customer page → Contact → Edit, birth date 0002-01-01, then tomorrow. Also import a CSV row born in 2030.
 - **You should see:** each refused.
 - **Seen:** refused on ray2. On staging the database refuses both too (rolled-back test).
 - [ ] Checked
 
 #### C4. Invite and Verify links open the site they were made on
-- **Do:** on staging, customer → Verification → Verify, free standard check only → Email the link. Open the email.
+- **Do:** on staging, customer page → the status beside the name → Verify, free standard check only → Email the link. Open the email.
 - **You should see:** the link goes to `northwind.staging.drive-247.com` and opens the ID check.
 - **Seen:** 12 Dec, Verify email to …+renter25: link `northwind.staging.drive-247.com/id/…`, opened "Open this on your phone" with a QR code. The invite link half passed eval 06.1.
 - [ ] Checked
@@ -69,11 +69,11 @@ Not fixed in this pull request, and why: `left-for-later.md`.
 - **Do:** the same customer on Money, the export and the list.
 - **You should see:** the same figure in all three.
 - **Seen:** same figure, on ray2.
-- [x] Checked · Hamza · 23 Dec 2026 · on https://northwind.ray2.drive-247.com/portal
-- **They said:** "Looks right"
+- [ ] Checked
+- **Corrected 26 Dec:** this was ticked by mistake on 23 Dec. The words were about "The logo while it loads", which has the same number.
 
 #### C9. "Driver's License" saves as a document type
-- **Do:** Documents → upload, type Driver's License.
+- **Do:** customer page → Files → Add a file, type Driver's License.
 - **You should see:** saved.
 - **Seen:** saves on staging after the migration (eval 02.7).
 - [ ] Checked
@@ -293,7 +293,7 @@ On ray2: `northwind.portal.ray2.drive-247.com/customers` and `northwind.ray2.dri
 - [ ] Checked
 
 #### C6. Send sign-in details to someone already in the list
-- **Do:** open a test customer added before today and press **Send sign-in details**.
+- **Do:** open a test customer added before today, press **⋯** at the top and then **Send sign-in details**.
 - **You should see:** a message with the address it went to, and the same email as C1.
 - [ ] Checked
 
@@ -305,7 +305,8 @@ On ray2: `northwind.portal.ray2.drive-247.com/customers` and `northwind.ray2.dri
 #### C8. The logo while it loads
 - **Do:** open the customer portal in a private window, sign in, then refresh. Open an invite link too.
 - **You should see:** the Drive247 logo with a purple ring turning round it on each loading screen, never a plain grey line or a small spinner.
-- [ ] Checked
+- [x] Checked · Hamza · 23 Dec 2026 · on https://northwind.ray2.drive-247.com/portal
+- **They said:** "Looks right"
 
 #### C9. One status in the Customers list
 - **Do:** open Customers. Read the columns, then press **Not verified** on a row. Do it on a phone too, after swiping the table sideways.
@@ -315,6 +316,56 @@ On ray2: `northwind.portal.ray2.drive-247.com/customers` and `northwind.ray2.dri
 #### C10. Import window colours
 - **Do:** press import and choose a file, one with a bad row if you have it.
 - **You should see:** three plain numbers with no boxes: Ready to import in the portal's own colour, the other two in black or grey. No green, red or yellow.
+- [ ] Checked
+
+### The simpler customer page (Ghulam's video, 24 Dec; spec 10)
+
+#### D1. The page is simple
+- **Why by hand:** spec 10.1 to 10.3, 10.7, a screen
+- **Do:** Customers, open any customer, on a computer and on a phone.
+- **You should see:** the normal menu on the left (on a phone, the normal bar at the bottom), the name with one status beside it, a ⋯ button, and three tabs: Details, Rentals, Money. No column on the right.
+- [ ] Checked
+
+#### D2. Edit contact and license
+- **Why by hand:** spec 10.8, a screen
+- **Do:** press Edit on Contact, change the phone, Save. Then Edit again, type 12 as the phone, Save. Then Cancel.
+- **You should see:** the new phone on the page. With 12 the window stays open and says why. After Cancel the page still has the good phone. Refresh: it is still there.
+- [ ] Checked
+
+#### D3. The status is a button
+- **Why by hand:** spec 10.4, a screen
+- **Do:** press the status of someone Not verified, then of someone Verified or Failed.
+- **You should see:** the first opens the Verify window. The second opens the result with their photos.
+- [ ] Checked
+
+#### D4. A line only when something is wrong
+- **Why by hand:** spec 10.5 and 10.6
+- **Do:** open a customer with nothing wrong, then one who owes money, then a blocked one.
+- **You should see:** no line; a yellow line with the amount; a red line with the reason. The amount is the same as in the Money tab.
+- [ ] Checked
+
+#### D5. Files and More details
+- **Why by hand:** spec 10.9 and 10.10
+- **Do:** press Files, add a file and remove it. Press More details, turn Text messages on and off.
+- **You should see:** both start closed. The file shows with where it stands, and removing it asks first. Turned on, it says today as the day they agreed.
+- [ ] Checked
+
+#### D6. Rentals and Money
+- **Why by hand:** spec 10.11 and 10.12
+- **Do:** open Rentals, press a row. Go back, open Money. On a phone, swipe each table sideways.
+- **You should see:** the row opens that rental. Money shows what they owe first, then every charge and payment, newest first, then fines.
+- [ ] Checked
+
+#### D7. The ⋯ menu
+- **Why by hand:** spec 10.13 and 10.15
+- **Do:** press ⋯, then Activity, Change status, and Block customer (cancel it). On a customer with rentals press Delete customer.
+- **You should see:** each opens its own window over the page. Rejected cannot be saved without a reason. Delete says they have rentals and offers Set to Inactive.
+- [ ] Checked
+
+#### D8. The tour of the customer page
+- **Why by hand:** the tour, not covered by an eval
+- **Do:** Customers, Tour, and go through "A customer's page" up to "Blocking, status and deleting", on a computer and on a phone.
+- **You should see:** each step points at the thing it talks about, and none of them talks about eleven sections or At a glance.
 - [ ] Checked
 
 ## Part 2 · Staging look

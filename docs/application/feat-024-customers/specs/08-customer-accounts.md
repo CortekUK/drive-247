@@ -41,7 +41,7 @@ No table changes. Two marks live on the login: `user_metadata.temporary_password
 - Booking site `POST /api/booking/account` with `email-checked`: clears the email check, only for a session that proved the inbox.
 
 ## Screens
-- Portal: `customers-v2/customer-form-dialog-v2.tsx`, `blocked-ids-dialog.tsx` (All and Blocked), `customer-detail/section-account.tsx`.
+- Portal: `customers-v2/customer-form-dialog-v2.tsx`, `blocked-ids-dialog.tsx` (All and Blocked), `customer-detail/customer-menu.tsx`.
 - Booking: `components/logo-loader.tsx`, `portal-v2/email-check.tsx`, `portal-v2/password-banner.tsx`, `auth-v2/login-v2.tsx`, `site-v2/register/invite-registration.tsx`.
 
 ## Money and safety

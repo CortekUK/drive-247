@@ -1,25 +1,22 @@
 /**
- * The Customers tab tour: ten topics, in the order an operator meets them.
+ * The Customers tab tour: eight topics, in the order an operator meets them.
  *
  *   1 list          the list page: graph, card, search, filters, rows, columns, export
  *   2 add           the Add Customer form, opened by the tour itself
  *   3 arrive        other ways in: the booking site, the invite link, CSV import
- *   4 record        opening a customer: sections, saving, At a glance, back
- *   5 details       identity, address, account holder, next of kin, licence, gig proof
- *   6 verification  the licence and face check, its statuses, running it again
- *   7 rentals       their bookings, the cars they had, fines
- *   8 money         totals, collecting a payment, ledger, statement, payment links
- *   9 standing      status, blocking with you, the blocklist, deleting
- *  10 more          documents, consent, reviews, activity, messages
+ *   4 record        opening a customer: the top, the three tabs, messages, back
+ *   5 details       contact, license, files, more details, and the ID check
+ *   6 rentals       their bookings and what staff thought of them
+ *   7 money         what they owe, collecting, every charge, statement, fines
+ *   8 standing      blocking from the list, and the menu on their page
  *
- * Topics 4 to 10 open a real customer: the first one the list has drawn (see
+ * Topics 4 to 8 open a real customer: the first one the list has drawn (see
  * `readSampleIds`). With no customer yet they show as locked in the menu.
  *
- * Record anchors are section titles in `components/customers-v2/customer-detail`.
- * `Panel` marks its title `cpanel-<title>` and `Section` marks its heading
- * `csec-<title>` (`kit.tsx`), so renaming a heading means updating it here too.
- * Each one exists only on its own section, so a step never lands on the
- * section the tour is leaving.
+ * Record anchors are `data-tour` markers in `components/customers-v2/customer-detail`.
+ * Each one exists only on its own tab, so a step never lands on the tab the
+ * tour is leaving. The tour never opens the page's windows or its ⋯ menu: it
+ * points at the button and says what is in there.
  */
 
 import type { TourStep } from '@/lib/first-rental-tour';
@@ -29,15 +26,14 @@ import { recordRoute, type TabTour, type TabTourTopic } from './index';
 const LIST_HEADING = ['[data-slot="sidebar-inset"] h1', 'main h1'] as const;
 const CHART = '[data-tour="customers-chart"]';
 const ROW = '[data-tour="customer-row"]';
-/** A record section's title, by its marker. */
-const panel = (title: string) => `[data-tour="cpanel-${title}"]`;
-/** A heading inside a record section, by its marker. */
-const sec = (title: string) => `[data-tour="csec-${title}"]`;
-/** The box a section draws when it holds nothing yet: "No rentals yet". */
-const empty = (title: string) => `[data-tour="cpanel-${title}"] + div [data-tour="customer-empty"]`;
-const at = (section: string): Pick<TourStep, 'route' | 'routeFor' | 'requires'> => ({
+/** The box a tab draws when it holds nothing yet: "No rentals yet". */
+const EMPTY = '[data-tour="customer-empty"]';
+/** The top of a customer's page, on every tab: the last resort under its steps. */
+const HEAD = '[data-tour="customer-head"]';
+/** A step on a customer's page. `section` opens a folded part of the Details tab. */
+const at = (tab: 'details' | 'rentals' | 'money', section?: 'files' | 'more'): Pick<TourStep, 'route' | 'routeFor' | 'requires'> => ({
   route: '/customers',
-  routeFor: (ctx) => recordRoute(ctx.sampleIds?.customerId, '/customers', `section=${section}`),
+  routeFor: (ctx) => recordRoute(ctx.sampleIds?.customerId, '/customers', `tab=${tab}${section ? `&section=${section}` : ''}`),
   requires: { record: 'customerId' },
 });
 
@@ -108,7 +104,7 @@ const list: TabTourTopic = {
       id: 'customers.list.row',
       label: 'A customer',
       title: 'Each row is one person',
-      body: 'Newest customers come first. Click anywhere on a row to open their record.',
+      body: 'Newest customers come first. Click anywhere on a row to open their page.',
       route: '/customers',
       anchors: [ROW],
       side: 'bottom',
@@ -126,7 +122,7 @@ const list: TabTourTopic = {
       mobileAnchors: ['[data-tour="customers-verified-column"]', ROW],
       side: 'bottom',
       requires: { record: 'customerId' },
-      notes: [{ text: 'Verification has its own topic, with what each word means.' }],
+      notes: [{ text: 'What each word means is in the topic about their details.' }],
     },
     {
       id: 'customers.list.export',
@@ -297,8 +293,8 @@ const arrive: TabTourTopic = {
 
 const record: TabTourTopic = {
   id: 'customers.record',
-  title: "A customer's record",
-  summary: 'Opening a customer: its sections, how it saves, and At a glance.',
+  title: "A customer's page",
+  summary: 'Opening a customer: the top, the three tabs, and getting back.',
   requires: NEEDS_CUSTOMER,
   unavailableText: NEEDS_CUSTOMER_TEXT,
   steps: [
@@ -306,61 +302,56 @@ const record: TabTourTopic = {
       id: 'customers.record.open',
       label: 'Open one',
       title: 'One person, one page',
-      body: 'Click any customer to open their record. Everything about them is there, split into sections.',
+      body: 'Click any customer to open their page. Everything about them is there.',
       route: '/customers',
       anchors: [ROW],
       side: 'bottom',
       requires: { record: 'customerId' },
     },
     {
-      id: 'customers.record.sections',
-      label: 'Sections',
-      title: 'Eleven sections, three groups',
-      body: 'Inside a record the menu becomes its sections: the person, their standing with you, and their history.',
-      ...at('identity'),
-      anchors: ['[data-sidebar="sidebar"] [data-sidebar="content"]', '[data-sidebar="sidebar"]'],
-      mobileAnchors: ['[data-record-dock]'],
-      mobileBody: 'A record has eleven sections. The middle button of this bar lists them all and shows which one you are on.',
-      side: 'right',
-    },
-    {
-      id: 'customers.record.saves',
-      label: 'Saving',
-      title: 'There is no Save button',
-      body: 'What you type is saved as you go. Each section says what it is for right under its name.',
-      ...at('identity'),
-      anchors: [panel('identity')],
+      id: 'customers.record.top',
+      label: 'The top',
+      title: 'Their name, and what is wrong',
+      body: 'Beside the name is their ID check. If they are blocked, owe you money or their license has run out, a coloured line says so right under it. No line means nothing is wrong.',
+      ...at('details'),
+      anchors: ['[data-tour="customer-problems"]', HEAD],
       side: 'bottom',
-      notes: [{ text: 'If they are blocked, rejected or their license has run out, a red line says so at the top of every section.' }],
     },
     {
-      id: 'customers.record.glance',
-      label: 'At a glance',
-      title: 'Can they have the keys?',
-      body: 'At a glance adds everything up and says Ready to rent, Not ready or Cannot rent, and what is in the way. Each line takes you to the section that owns it.',
-      ...at('identity'),
-      // A wide screen shows it as a column; narrower ones put it on the bar at the bottom.
-      anchors: ['aside[aria-label="At a glance"]', '[data-record-dock] button[aria-label="At a glance"]'],
-      side: 'left',
+      id: 'customers.record.sections',
+      label: 'Three tabs',
+      title: 'Details, Rentals, Money',
+      body: 'Details is who they are, Rentals is what they booked, and Money is what they owe and paid.',
+      ...at('details'),
+      anchors: ['[data-tour="customer-tabs"]', HEAD],
+      side: 'bottom',
     },
     {
       id: 'customers.record.back',
       label: 'Back',
       title: 'Back to the list',
-      body: 'All customers takes you back to the list. The address keeps the section you are on, so a saved link opens it right here.',
-      ...at('identity'),
-      anchors: ['[data-sidebar="sidebar"] a[href="/customers"]', '[data-record-dock] a[aria-label="All customers"]'],
-      mobileAnchors: ['[data-record-dock] a[aria-label="All customers"]'],
-      mobileBody: 'The arrow on the left of this bar takes you back to all your customers. The address keeps the section you are on, so a saved link opens it right here.',
-      side: 'right',
+      body: 'This arrow takes you back to all your customers.',
+      ...at('details'),
+      anchors: ['[data-tour="customer-back"]', HEAD],
+      side: 'bottom',
+    },
+    {
+      id: 'customers.more.messages',
+      label: 'Messages',
+      title: 'Talking to them',
+      body: 'Messages to a customer are not kept on their page. They live here: texts, emails and calls in one place.',
+      route: '/customers',
+      anchors: ['[aria-label^="Multi Chat"]'],
+      side: 'bottom',
+      requires: { record: 'customerId' },
     },
   ],
 };
 
 const details: TabTourTopic = {
   id: 'customers.details',
-  title: 'Their details and license',
-  summary: 'Contact, address, account holder, emergency contact, license and gig proof.',
+  title: 'Their details and ID check',
+  summary: 'Contact, license, files, the smaller details, and checking their ID.',
   requires: NEEDS_CUSTOMER,
   unavailableText: NEEDS_CUSTOMER_TEXT,
   steps: [
@@ -368,114 +359,53 @@ const details: TabTourTopic = {
       id: 'customers.details.contact',
       label: 'Contact',
       title: 'Who they are',
-      body: 'Name, email, phone, date of birth and timezone. Their timezone decides when their reminders and lockbox codes are sent.',
-      ...at('identity'),
-      anchors: [sec('contact'), panel('identity')],
+      body: 'Their email, phone, date of birth and address. Press Edit to change them, then Save.',
+      ...at('details'),
+      anchors: ['[data-tour="customer-contact"]', HEAD],
       side: 'bottom',
-    },
-    {
-      id: 'customers.details.address',
-      label: 'Address',
-      title: 'Where they live',
-      body: 'When their ID is checked, the address read off their license is compared with this one.',
-      ...at('identity'),
-      anchors: [sec('address'), panel('identity')],
-      side: 'top',
-    },
-    {
-      id: 'customers.details.holder',
-      label: 'Account holder',
-      title: 'A person or a company',
-      body: 'A company account bills and signs under the business, not the driver. Pick Company to add the business name and registration.',
-      ...at('identity'),
-      anchors: [sec('account-holder'), panel('identity')],
-      side: 'top',
-    },
-    {
-      id: 'customers.details.kin',
-      label: 'Next of kin',
-      title: 'Who to call',
-      body: 'The person to call if something happens to the driver while the vehicle is out.',
-      ...at('identity'),
-      anchors: [sec('next-of-kin'), panel('identity')],
-      side: 'top',
     },
     {
       id: 'customers.details.licence',
       label: 'License',
       title: 'Their driver’s license',
-      body: 'The license number, issuing state and one more ID. The issue and expiry dates are read off the document by the ID check, not typed in.',
-      ...at('licence'),
-      // "Driver’s license", with "· Verified" or "· Typed, not verified" after it.
-      anchors: ['[data-tour^="csec-driver-s-license"]', panel('license-driving')],
+      body: 'The number, the state and when it runs out. The line under it says whether your team typed it or the ID check read it.',
+      ...at('details'),
+      anchors: ['[data-tour="customer-license"]', HEAD],
       side: 'bottom',
-      notes: [{ text: 'An expired license shows in red on every section, because a vehicle cannot go out against it.' }],
     },
     {
-      id: 'customers.details.gig',
-      label: 'Gig driver',
-      title: 'Gig drivers and their proof',
-      body: 'Switch this on for Uber, Lyft or DoorDash drivers and keep their proof here. Proof they send from their own portal shows up too.',
-      ...at('licence'),
-      anchors: [sec('gig-driver'), panel('license-driving')],
-      side: 'top',
-    },
-  ],
-};
-
-/** The driver check's own box on the record. */
-const CHECK_BOX = '[data-tour="customer-verification-v2"]';
-
-const verification: TabTourTopic = {
-  id: 'customers.verification',
-  title: 'License and face check',
-  summary: 'How a customer is verified, what each status means, and running it again.',
-  requires: NEEDS_CUSTOMER,
-  unavailableText: NEEDS_CUSTOMER_TEXT,
-  steps: [
-    {
-      id: 'customers.verification.verdict',
-      label: 'The check',
-      title: 'Are they who they say?',
-      body: 'They photograph their license and take a selfie on their own phone. When they finish, each check shows in this box as passed or failed, with their photos.',
-      ...at('verification'),
-      anchors: [CHECK_BOX, panel('verification')],
+      id: 'customers.verification.status',
+      label: 'ID check',
+      title: 'Check their ID',
+      body: 'This is the button for their ID check. Not verified starts one: email or text them the link, or show a code to scan. Once they have done it, press it to see the result and their photos.',
+      ...at('details'),
+      anchors: ['[data-tour="customer-status"]', HEAD],
       side: 'bottom',
       notes: [{ text: 'Nobody can type a result in, which is what makes it evidence.' }],
     },
     {
-      id: 'customers.verification.status',
-      label: 'What it says',
-      title: 'What each word means',
-      body: 'Not verified means no check yet. Link sent and In progress are waiting on them, Verified passed and Failed did not. Needs a look is for you to decide, and Expired means the link ran out after 24 hours.',
-      ...at('verification'),
-      anchors: [`${CHECK_BOX} [data-tour="verification-status"]`, panel('verification')],
-      side: 'bottom',
+      id: 'customers.more.documents',
+      label: 'Files',
+      title: 'Files you keep on them',
+      body: 'Press Files to open it. Add a file, download one, or mark it verified. Each file is scanned, and one that needs a look says why.',
+      ...at('details', 'files'),
+      anchors: ['[data-tour="customer-files"]', HEAD],
+      side: 'top',
     },
     {
-      id: 'customers.verification.send',
-      label: 'Start a check',
-      title: 'Start a check',
-      body: 'Verify starts one: pick what to check, then email or text the link, show a code to scan, or copy it. While you wait on them the button says Remind, and it goes once they pass.',
-      ...at('verification'),
-      anchors: [`${CHECK_BOX} [data-tour="verification-action"]`, panel('verification')],
-      side: 'bottom',
-      requires: { record: 'customerId', tab: 'customers', edit: true },
-    },
-    {
-      id: 'customers.verification.against',
-      label: 'Their details',
-      title: 'The details behind it',
-      body: 'The check is about the person typed under Identity and License & driving. Press either one to open it.',
-      ...at('verification'),
-      anchors: ['[data-tour="customer-verification-against"]', panel('verification')],
-      side: 'bottom',
+      id: 'customers.details.more',
+      label: 'More details',
+      title: 'The smaller things',
+      body: 'Press More details for their emergency contact, a company account, gig driver proof, and whether they agreed to text messages.',
+      ...at('details', 'more'),
+      anchors: ['[data-tour="customer-more"]', HEAD],
+      side: 'top',
     },
     {
       id: 'customers.verification.list',
       label: 'On the list',
-      title: 'The same words on the list',
-      body: 'This column says it for every customer. Press the status to check someone or send a reminder.',
+      title: 'What each word means',
+      body: 'The list says it for every customer. Link sent and In progress are waiting on them, Verified passed and Failed did not. Needs a look is for you to decide, and Expired means the link ran out after 24 hours.',
       route: '/customers',
       anchors: ['[data-tour="customers-verified-column"]', ROW],
       side: 'bottom',
@@ -486,50 +416,37 @@ const verification: TabTourTopic = {
 
 const rentals: TabTourTopic = {
   id: 'customers.rentals',
-  title: 'Their rentals and fines',
-  summary: 'Every booking they have held, the vehicles they had, and fines.',
+  title: 'Their rentals',
+  summary: 'Every booking they have held, and what your staff thought of them.',
   requires: NEEDS_CUSTOMER,
   unavailableText: NEEDS_CUSTOMER_TEXT,
   steps: [
     {
-      id: 'customers.rentals.stats',
+      id: 'customers.rentals.list',
       label: 'Rentals',
       title: 'What they have booked',
-      body: 'How many bookings they have held, what they were worth and how long they usually keep a vehicle. Cancelled ones are left out of the value.',
+      body: 'Every rental they book shows here with its vehicle, dates, status and total, newest first.',
       ...at('rentals'),
-      anchors: ['[data-tour="customer-rentals"]', empty('rentals'), panel('rentals')],
-      whenEmpty: {
-        title: 'Their rentals show here',
-        body: 'Once they book, you see how many rentals they have had, what they were worth, and each one with its dates, total and what is owed.',
-      },
-      side: 'bottom',
-    },
-    {
-      id: 'customers.rentals.list',
-      label: 'By booking or vehicle',
-      title: 'Each booking, or each vehicle',
-      body: 'By booking lists every rental. By car groups them by the vehicle they drove, which helps before you hand the same vehicle over again.',
-      ...at('rentals'),
-      anchors: ['[data-tour="customer-rentals-view"]', empty('rentals'), panel('rentals')],
+      anchors: ['[data-tour="customer-rentals"]', EMPTY, HEAD],
       side: 'bottom',
     },
     {
       id: 'customers.rentals.row',
       label: 'A rental',
-      title: 'One booking',
-      body: 'The vehicle, the dates, the total, what is still owed and its status. Open takes you straight to the rental.',
+      title: 'Open one',
+      body: 'Click a row to go straight to that rental. Anything still owed on it shows under the total.',
       ...at('rentals'),
-      anchors: ['[data-tour="customer-rental-row"]', empty('rentals'), panel('rentals')],
-      side: 'top',
+      anchors: ['[data-tour="customer-rental-row"]'],
+      side: 'bottom',
     },
     {
-      id: 'customers.rentals.fines',
-      label: 'Fines',
-      title: 'Fines and tolls',
-      body: 'Citations and tolls that came in against a vehicle while they had it, with what is unpaid and what is settled.',
-      ...at('fines'),
-      anchors: ['[data-tour="customer-fines"]', empty('fines'), panel('fines')],
-      side: 'bottom',
+      id: 'customers.more.reviews',
+      label: 'Staff rating',
+      title: 'What your staff thought',
+      body: 'Your staff rate the customer out of 10 after a rental. The customer never sees it.',
+      ...at('rentals'),
+      anchors: ['[data-tour="customer-reviews"]'],
+      side: 'top',
     },
   ],
 };
@@ -537,67 +454,55 @@ const rentals: TabTourTopic = {
 const money: TabTourTopic = {
   id: 'customers.money',
   title: 'What they owe and have paid',
-  summary: 'Totals, collecting a payment, the ledger and their statement.',
+  summary: 'What is owed, collecting a payment, every charge, the statement and fines.',
   requires: NEEDS_CUSTOMER,
   unavailableText: NEEDS_CUSTOMER_TEXT,
   steps: [
     {
       id: 'customers.money.totals',
-      label: 'Totals',
-      title: 'Four numbers',
-      body: 'Charged, Received, Outstanding and Credit on account. I work them out from the ledger below, nobody types them in.',
+      label: 'What they owe',
+      title: 'One number first',
+      body: 'What they owe you right now, with what was charged and received under it. I work it out from the list below, nobody types it in.',
       ...at('money'),
-      anchors: ['[data-tour="customer-money-totals"]', empty('money'), panel('money')],
-      whenEmpty: {
-        title: 'Their money shows here',
-        body: 'After the first charge you see what was charged, received and still owed, with a button to collect a payment and a statement to send.',
-      },
+      anchors: ['[data-tour="customer-money-net"]', EMPTY, HEAD],
       side: 'bottom',
     },
     {
       id: 'customers.money.collect',
       label: 'Collect',
       title: 'Collect a payment',
-      body: 'When they owe you, this records cash, card, bank transfer and more, charges a card, or emails them a link to pay. The money lands as credit on their account.',
+      body: 'When they owe you, this records cash, card, bank transfer and more, charges a card, or emails them a link to pay.',
       ...at('money'),
-      anchors: ['[data-tour="customer-money-collect"]', '[data-tour="customer-money-net"]', empty('money'), panel('money')],
-      side: 'right',
+      // Only there when something is owed; without it the step is left out.
+      anchors: ['[data-tour="customer-money-collect"]'],
+      side: 'bottom',
       requires: { record: 'customerId', tab: 'customers', edit: true },
     },
     {
-      id: 'customers.money.billing',
-      label: 'Billing',
-      title: 'How they pay',
-      body: 'How they have paid before, and whether there is a saved card on file that can be charged without asking.',
-      ...at('money'),
-      anchors: ['[data-tour="customer-money-billing"]', empty('money'), panel('money')],
-      side: 'left',
-    },
-    {
       id: 'customers.money.ledger',
-      label: 'Ledger',
+      label: 'Charges and payments',
       title: 'Every charge and payment',
-      body: 'Oldest first, with the balance after every row, so you can see where each number came from.',
+      body: 'Newest first, with the balance after every row, so you can see where each number came from.',
       ...at('money'),
-      anchors: [sec('ledger'), empty('money'), panel('money')],
+      anchors: ['[data-tour="customer-money-ledger"]', HEAD],
       side: 'top',
     },
     {
       id: 'customers.money.statement',
       label: 'Statement',
       title: 'A statement to send',
-      body: 'Statement of account makes a printable statement of their whole history with you, under your company name and logo.',
+      body: 'Statement makes a printable page of their whole history with you, under your company name and logo.',
       ...at('money'),
-      anchors: ['[data-tour="customer-money-statement"]', sec('ledger'), empty('money'), panel('money')],
-      side: 'top',
+      anchors: ['[data-tour="customer-money-statement"]'],
+      side: 'bottom',
     },
     {
-      id: 'customers.money.requests',
-      label: 'Payment requests',
-      title: 'Links you sent them',
-      body: 'Payment links sent to this customer, each marked when it is paid. Open one to see what they see.',
+      id: 'customers.rentals.fines',
+      label: 'Fines',
+      title: 'Fines and tolls',
+      body: 'Tickets and tolls that came in against a vehicle while they had it. Click one to open it.',
       ...at('money'),
-      anchors: [sec('payment-requests'), empty('money'), panel('money')],
+      anchors: ['[data-tour="customer-fines"]', HEAD],
       side: 'top',
     },
   ],
@@ -605,8 +510,8 @@ const money: TabTourTopic = {
 
 const standing: TabTourTopic = {
   id: 'customers.standing',
-  title: 'Status and blocking',
-  summary: 'Active, Inactive or Rejected, the two kinds of block, and deleting.',
+  title: 'Blocking, status and deleting',
+  summary: 'Blocking someone from the list, and the menu on their page.',
   requires: NEEDS_CUSTOMER,
   unavailableText: NEEDS_CUSTOMER_TEXT,
   steps: [
@@ -621,97 +526,14 @@ const standing: TabTourTopic = {
       requires: { record: 'customerId' },
     },
     {
-      id: 'customers.standing.status',
-      label: 'Status',
-      title: 'Active, Inactive or Rejected',
-      body: 'Active can book and rent. Inactive keeps their history but stops the account being used, and Rejected is a decision with a reason written down.',
-      ...at('account'),
-      anchors: [sec('status'), panel('account')],
-      side: 'bottom',
-    },
-    {
-      id: 'customers.standing.block',
+      id: 'customers.standing.menu',
       label: 'On their page',
-      title: 'Block them with you',
-      body: 'This refuses new bookings on your account. Rentals already out carry on, and you can lift it any time.',
-      ...at('account'),
-      anchors: ['[data-tour="customer-block"]', panel('account')],
-      side: 'top',
-    },
-    {
-      id: 'customers.standing.blocklist',
-      label: 'Blocklist',
-      title: 'The blocklist',
-      body: 'An entry is kept against their license, other ID or email, so it still catches them under a new account. Keep it for fraud, a stolen vehicle and the like.',
-      ...at('account'),
-      anchors: [sec('blocklist'), panel('account')],
-      side: 'top',
-    },
-    {
-      id: 'customers.standing.delete',
-      label: 'Delete',
-      title: 'Deleting a customer',
-      body: 'This removes them for good. Someone with rentals cannot be deleted, so set them to Inactive instead and keep the history.',
-      ...at('account'),
-      anchors: ['[data-tour="customer-delete"]'],
-      side: 'top',
-      requires: { record: 'customerId', tab: 'customers', edit: true },
-    },
-  ],
-};
-
-const more: TabTourTopic = {
-  id: 'customers.more',
-  title: 'The rest of the record',
-  summary: 'Documents, consent, staff reviews, activity, and messaging them.',
-  requires: NEEDS_CUSTOMER,
-  unavailableText: NEEDS_CUSTOMER_TEXT,
-  steps: [
-    {
-      id: 'customers.more.documents',
-      label: 'Documents',
-      title: 'Files you keep on them',
-      body: 'Files you upload about them, each with its type and the dates it is valid for. Each one is scanned, and I count what is expiring and what the scanner flagged.',
-      ...at('documents'),
-      anchors: [sec('files'), panel('documents')],
+      title: 'Everything else is in this menu',
+      body: 'Send their sign-in details, see everything that happened, change their status, block them or delete them.',
+      ...at('details'),
+      anchors: ['[data-tour="customer-menu"]', HEAD],
       side: 'bottom',
-    },
-    {
-      id: 'customers.more.consent',
-      label: 'Consent',
-      title: 'May I text them?',
-      body: 'Whether they agreed to text messages, and the date they did. WhatsApp is a separate permission.',
-      ...at('consent'),
-      anchors: [sec('text-messages'), panel('consent')],
-      side: 'bottom',
-    },
-    {
-      id: 'customers.more.reviews',
-      label: 'Reviews',
-      title: 'What your staff thought',
-      body: 'Your staff rate the customer out of 10 after a rental. They never see it, and it is never on your booking site.',
-      ...at('reviews'),
-      anchors: ['[data-tour="customer-reviews"]', empty('reviews'), panel('reviews')],
-      side: 'bottom',
-    },
-    {
-      id: 'customers.more.activity',
-      label: 'Activity',
-      title: 'Everything that happened',
-      body: 'Everything that has happened on this record, oldest first.',
-      ...at('activity'),
-      anchors: [panel('activity')],
-      side: 'bottom',
-    },
-    {
-      id: 'customers.more.messages',
-      label: 'Messages',
-      title: 'Talking to them',
-      body: 'Messages to a customer are not kept on the record. They live here: texts, emails and calls in one place.',
-      route: '/customers',
-      anchors: ['[aria-label^="Multi Chat"]'],
-      side: 'bottom',
-      requires: { record: 'customerId' },
+      notes: [{ text: 'Someone with rentals cannot be deleted. Set them to Inactive instead, and the history stays.' }],
     },
   ],
 };
@@ -722,5 +544,5 @@ export const CUSTOMERS_TAB_TOUR: TabTour = {
   homeRoute: '/customers',
   emptyMessage:
     'There is not enough of this tab open to you to walk through. A head admin can widen your access to Customers.',
-  topics: [list, add, arrive, record, details, verification, rentals, money, standing, more],
+  topics: [list, add, arrive, record, details, rentals, money, standing],
 };

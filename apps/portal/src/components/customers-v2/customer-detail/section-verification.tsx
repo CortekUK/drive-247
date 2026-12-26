@@ -22,7 +22,6 @@ import {
   MessageSquare,
   Minus,
   ScanFace,
-  ShieldCheck,
   Smartphone,
   X,
 } from "lucide-react";
@@ -41,7 +40,6 @@ import { currentBaseline } from "./derive";
 import {
   EmptyHint,
   OutOfDateBanner,
-  Panel,
   Pill,
   Row,
   Section,
@@ -52,7 +50,7 @@ import {
   listCls,
 } from "./kit";
 import type { Drift } from "./kit";
-import type { SectionProps } from "./sections";
+import type { CustomerRecord } from "./types";
 
 const CMD_TONE = {
   none: "neutral",
@@ -76,7 +74,18 @@ const CHANNEL_ICON: Record<string, ComponentType<{ className?: string }>> = {
   whatsapp: Smartphone,
 };
 
-export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps & { drift: Drift[] }) {
+/** The inside of the Verification window (customer-windows.tsx). */
+export function SectionVerification({
+  c,
+  canEdit,
+  drift,
+  onTextPermission,
+}: {
+  c: CustomerRecord;
+  canEdit: boolean;
+  drift: Drift[];
+  onTextPermission: () => void;
+}) {
   const [provider, setProvider] = useState<"ai" | "cmd">(c.cmd.present && !c.ai.extracted ? "cmd" : "ai");
   const [startOpen, setStartOpen] = useState(false);
   // feat-003: Northwind sends checks through the new module (spec 03.7).
@@ -136,30 +145,7 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
   const photoCount = Object.values(c.ai.photos).filter(Boolean).length;
 
   return (
-    <Panel
-      title="Verification"
-      description="Whether this person is who they say they are. Produced from the record — never typed in here."
-    >
-      <p data-tour="customer-verification-against" className="flex w-fit flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
-        <ShieldCheck className="size-3.5" />
-        Checked against
-        <button
-          type="button"
-          onClick={() => onJump("identity")}
-          className="cursor-pointer font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))] underline-offset-2 hover:underline"
-        >
-          Identity
-        </button>
-        <span>and</span>
-        <button
-          type="button"
-          onClick={() => onJump("licence")}
-          className="cursor-pointer font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))] underline-offset-2 hover:underline"
-        >
-          License &amp; driving
-        </button>
-      </p>
-
+    <>
       {verificationV2 && (
         <VerificationPanel
           customerId={c.id}
@@ -274,7 +260,7 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
         <>
           <Section
             title="What the provider captured"
-            description="Its own evidence, at the moment it decided. These cannot be replaced from the Documents panel."
+            description="Its own evidence, at the moment it decided. These cannot be replaced from Files."
           >
             {photoCount === 0 ? (
               <EmptyHint>No images were captured for this customer.</EmptyHint>
@@ -318,7 +304,7 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
           {c.ai.extracted && Object.values(c.ai.extracted).some((v) => !!v) && (
             <Section
               title="What it read, against what the record says now"
-              description="Any of these moving is what turns this panel amber."
+              description="Any of these moving shows the warning above."
             >
               <div className={listCls}>
                 <ComparisonRow label="License number" was={c.ai.extracted.documentNumber} now={c.licence.number} />
@@ -368,7 +354,7 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
               </div>
               <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
                 The customer opens the link themselves and photographs their license and their face.
-                Nothing on this panel can be typed in — that is what makes it evidence.
+                Nothing here can be typed in — that is what makes it evidence.
               </p>
             </Section>
           )}
@@ -433,10 +419,10 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
                   under{" "}
                   <button
                     type="button"
-                    onClick={() => onJump("consent")}
+                    onClick={onTextPermission}
                     className="cursor-pointer font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))] underline-offset-2 hover:underline"
                   >
-                    Consent
+                    Text messages
                   </button>{" "}
                   or the message will not send.
                 </p>
@@ -479,7 +465,7 @@ export function SectionVerification({ c, onJump, canEdit, drift }: SectionProps 
           customerName={c.identity.name}
         />
       )}
-    </Panel>
+    </>
   );
 }
 
