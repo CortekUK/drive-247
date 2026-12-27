@@ -74,8 +74,12 @@ create index if not exists growth_messages_lead on public.growth_messages (lead_
 -- ---------------------------------------------------------------------------
 -- Editing a column's steps (head admin / admin, own tenant).
 -- ---------------------------------------------------------------------------
+-- SECURITY DEFINER: the function does its own authorization (growth_can_edit +
+-- tenant check) and then writes growth_stage_steps, whose RLS has no write
+-- policy. As security invoker the INSERT was always refused ("new row violates
+-- row-level security policy"), so saving steps could never work.
 create or replace function public.growth_save_steps(p_stage uuid, p_steps jsonb)
-returns void language plpgsql security invoker set search_path to 'public' as $$
+returns void language plpgsql security definer set search_path to 'public' as $$
 declare
   v_tenant uuid := public.get_user_tenant_id();
   v_step jsonb;

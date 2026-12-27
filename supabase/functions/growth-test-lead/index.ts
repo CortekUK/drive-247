@@ -6,7 +6,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts';
-import { saveGrowthLead } from '../_shared/growth-intake.ts';
+import { saveGrowthLead, sendNewLeadAlert } from '../_shared/growth-intake.ts';
 
 Deno.serve(async (req) => {
   const cors = handleCors(req);
@@ -40,7 +40,15 @@ Deno.serve(async (req) => {
         ...(phone ? [{ key: 'phone_number', value: phone }] : []),
       ],
     });
-    return jsonResponse({ ok: true, id: res.id, outcome: res.outcome });
+    // Fire the real new-lead alert so the operator sees exactly what a live
+    // Meta/Google lead sends, even though this lead is marked Test. Mirrors the
+    // webhook: anything that produced a card (created / asked_again) alerts.
+    let alerted = false;
+    if (res.id && res.outcome !== 'duplicate_ignored') {
+      await sendNewLeadAlert(supabase, me.tenant_id, res.id, { allowTest: true });
+      alerted = true;
+    }
+    return jsonResponse({ ok: true, id: res.id, outcome: res.outcome, alerted });
   } catch (e) {
     console.error('[GROWTH-TEST-LEAD]', e instanceof Error ? e.message : e);
     return errorResponse(e instanceof Error ? e.message : 'Something went wrong', 500);
