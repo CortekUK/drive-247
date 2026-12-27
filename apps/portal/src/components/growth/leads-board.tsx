@@ -419,7 +419,7 @@ function StageColumn({
         )}
       </div>
 
-      <div className={cn("mt-1 flex min-h-[48px] flex-col gap-1.5", fill && "-mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-px")}>
+      <div className={cn("mt-1 flex min-h-[48px] flex-col gap-1.5", fill && "-mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden")}>
         {leads.map((lead) => (
           <DraggableLead key={lead.id} lead={lead} stageRole={stage.role} canEdit={canEdit} onOpen={() => onOpenLead(lead.id)} />
         ))}
