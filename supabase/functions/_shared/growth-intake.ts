@@ -106,12 +106,19 @@ export async function flipSourceConnected(supabase: Supabase, tenantId: string, 
 /**
  * The new-lead alert (story 20). Email always (when the tenant has an address and
  * alerts are on); SMS is wired in Part 3 with the tenant's Telnyx connection.
- * A test lead never raises an alert.
+ * A test lead never raises an alert, unless opts.allowTest is set — the "Send a
+ * test lead" button passes it so the operator sees the real alert email.
  */
-export async function sendNewLeadAlert(supabase: Supabase, tenantId: string, leadId: string) {
+export async function sendNewLeadAlert(
+  supabase: Supabase,
+  tenantId: string,
+  leadId: string,
+  opts?: { allowTest?: boolean },
+) {
   const { data: lead } = await supabase.from('growth_leads')
     .select('id, name, phone, email, source, is_test').eq('id', leadId).maybeSingle();
-  if (!lead || lead.is_test) return;
+  if (!lead) return;
+  if (lead.is_test && !opts?.allowTest) return;
 
   const { data: settings } = await supabase.from('growth_alert_settings')
     .select('email_enabled').eq('tenant_id', tenantId).maybeSingle();
