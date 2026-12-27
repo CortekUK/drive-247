@@ -179,6 +179,7 @@ export interface GrowthBoard {
   markLost: (leadId: string, reason: LostReason, note?: string | null) => Promise<void>;
   editLead: (leadId: string, patch: { name: string | null; phone: string | null; email: string | null }) => Promise<void>;
   addNote: (leadId: string, body: string) => Promise<void>;
+  deleteLead: (leadId: string) => Promise<void>;
 }
 
 export function useGrowthBoard(): GrowthBoard {
@@ -398,6 +399,20 @@ export function useGrowthBoard(): GrowthBoard {
     },
   });
 
+  const deleteLeadM = useMutation({
+    mutationFn: async (leadId: string) => {
+      // The table's own RLS delete policy restricts this to editors (growth_can_edit).
+      // Child rows cascade (events/messages/report); a booking made from the lead
+      // stays, only its growth_lead_id is set null.
+      const { error } = await db.from("growth_leads").delete().eq("id", leadId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["growth-events"] });
+      refreshLeads();
+    },
+  });
+
   const ready = !!tenantId && stagesQ.isSuccess;
   const loading = stagesQ.isLoading || leadsQ.isLoading;
 
@@ -439,6 +454,9 @@ export function useGrowthBoard(): GrowthBoard {
       addNote: async (leadId, body) => {
         await addNoteM.mutateAsync({ leadId, body });
       },
+      deleteLead: async (leadId) => {
+        await deleteLeadM.mutateAsync(leadId);
+      },
     }),
     [
       ready,
@@ -457,6 +475,7 @@ export function useGrowthBoard(): GrowthBoard {
       markLostM,
       editLeadM,
       addNoteM,
+      deleteLeadM,
     ],
   );
 }

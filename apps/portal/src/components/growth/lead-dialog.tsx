@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { format, formatDistanceToNowStrict } from "date-fns";
-import { Check, ChevronDown, Mail, Phone, CalendarPlus, XCircle } from "lucide-react";
+import { Check, ChevronDown, Mail, Phone, CalendarPlus, XCircle, Trash2 } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui-v2/dialog";
 import { Button } from "@/components/ui-v2/button";
@@ -12,6 +12,16 @@ import { Label } from "@/components/ui-v2/label";
 import { Textarea } from "@/components/ui-v2/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui-v2/tabs";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui-v2/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui-v2/alert-dialog";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/stores/auth-store";
 import { SOURCE_LABEL, SourceMark } from "./brand-marks";
@@ -77,6 +87,7 @@ export function LeadDialog({
   const canEdit = board.canEdit;
 
   const [lostOpen, setLostOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const eventsQ = useLeadEvents(live ? leadId : null);
   const events = eventsQ.data ?? [];
   const notes = useMemo(() => events.filter((e) => e.kind === "note"), [events]);
@@ -195,6 +206,16 @@ export function LeadDialog({
                   <XCircle /> Mark lost
                 </Button>
               )}
+              {canEdit && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="ml-auto text-muted-foreground hover:text-destructive"
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  <Trash2 /> Delete
+                </Button>
+              )}
             </div>
           </DialogHeader>
 
@@ -308,6 +329,31 @@ export function LeadDialog({
       </Dialog>
 
       <LostReasonDialog open={lostOpen} onOpenChange={setLostOpen} onConfirm={confirmLost} />
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this lead?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {leadDisplayName(lead)} and all its activity and notes will be removed for good.
+              Any booking already made from this lead is kept. This can’t be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              onClick={() => {
+                board.deleteLead(lead.id);
+                setDeleteOpen(false);
+                onOpenChange(false);
+              }}
+            >
+              Delete lead
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
