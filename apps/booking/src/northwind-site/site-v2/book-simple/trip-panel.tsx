@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { CalendarDays, Clock } from "lucide-react-nw";
 
 import { hoursOn, slotsOn } from "@nw/components/booking/booking-rules";
 import { formatClockLabel } from "@nw/components/booking/time-utils";
@@ -30,8 +31,21 @@ export function TripPanel({ flow, onClear, onClose, done }: {
       aria-label="Dates and times"
       className="mb-4 grid w-full grid-cols-1 gap-4 border-b border-pv-fg/[0.08] pb-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-[21rem_minmax(0,1fr)] lg:gap-8"
     >
-      <TripCalendar flow={flow} onPicked={setEnd} notice={flow.tripNote} compact />
+      {done ? (
+        <div className="min-w-0">
+          <PhoneHeading icon={CalendarDays} title="Dates" />
+          <TripCalendar flow={flow} onPicked={setEnd} notice={flow.tripNote} compact />
+        </div>
+      ) : (
+        <TripCalendar flow={flow} onPicked={setEnd} notice={flow.tripNote} compact />
+      )}
       <div className="flex min-w-0 flex-col gap-3">
+        {done ? <PhoneHeading icon={Clock} title="Times" note={flow.viewerDiffers ? `${flow.operatorZone.city} time` : undefined} flush /> : null}
+        {/* On a phone everything about the times sits in one card, as the days do in theirs. */}
+        <div
+          className={done ? "flex min-w-0 flex-col gap-3 max-sm:rounded-[22px] max-sm:border max-sm:border-pv-border max-sm:bg-pv-card max-sm:p-3" : undefined}
+          style={done ? undefined : { display: "contents" }}
+        >
         <div className="grid grid-cols-2 gap-2 sm:hidden">
           <EndButton label="Pickup" time={trip.pickupTime} on={end === "pickup"} onClick={() => setEnd("pickup")} />
           <EndButton label="Return" time={trip.dropoffTime} on={end === "return"} onClick={() => setEnd("return")} />
@@ -60,16 +74,34 @@ export function TripPanel({ flow, onClear, onClose, done }: {
             />
           </div>
         </div>
-        <div className="mt-auto flex items-center gap-4">
+        </div>
+        <div className={cn("mt-auto flex items-center gap-4", done && "max-sm:order-last max-sm:justify-center")}>
           {flow.viewerDiffers ? (
-            <span className="min-w-0 truncate text-[12.5px] text-pv-muted-fg">Times are in {flow.operatorZone.city} time.</span>
+            <span className={cn("min-w-0 truncate text-[12.5px] text-pv-muted-fg", done && "max-sm:hidden")}>Times are in {flow.operatorZone.city} time.</span>
           ) : null}
-          <button type="button" onClick={onClear} className={cn(QUIET, "ml-auto")}>Clear dates</button>
+          <button type="button" onClick={onClear} className={cn(QUIET, "ml-auto", done && "max-sm:ml-0")}>Clear dates</button>
           <button type="button" onClick={onClose} className={cn(QUIET, "font-medium text-pv-primary hover:text-pv-primary-hover", done && "max-lg:hidden")}>Hide calendar</button>
         </div>
         {done ? <button type="button" onClick={onClose} className={cn(PRIMARY_BUTTON, "lg:hidden")}>{done}</button> : null}
       </div>
     </section>
+  );
+}
+
+/** Names a block of the filters on a phone, where they stand one under another. */
+export function PhoneHeading({ icon: Icon, title, note, flush = false }: {
+  icon: ComponentType<{ className?: string }>;
+  title: string;
+  note?: ReactNode;
+  /** The parent already spaces it. */
+  flush?: boolean;
+}) {
+  return (
+    <div className={cn("flex items-center gap-2 sm:hidden", !flush && "mb-2.5")}>
+      <Icon aria-hidden className="size-4 shrink-0 text-pv-primary" />
+      <h2 className="text-[15px] font-semibold text-pv-fg">{title}</h2>
+      {note ? <span className="ml-auto text-[12.5px] text-pv-muted-fg">{note}</span> : null}
+    </div>
   );
 }
 
