@@ -50,7 +50,7 @@ export function NeedsBar({
     <section
       aria-label="What this rental needs"
       className={cn(
-        "mb-4 flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-3xl bg-card px-5 py-3 ring-1",
+        "mb-4 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-3 rounded-3xl bg-card px-4 py-3 ring-1 ring-inset",
         late > 0 ? "ring-destructive/30" : "ring-foreground/5 dark:ring-foreground/10",
       )}
     >
@@ -71,13 +71,15 @@ export function NeedsBar({
       {(take || back) && (
         <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
           {take && (
-            <Button variant={back ? "outline" : "default"} className="h-9 rounded-full px-4" onClick={() => onStage("payments")}>
+            <Button variant={back ? "outline" : "default"} className="h-9 rounded-full px-3.5" onClick={() => onStage("payments")}>
               Take a payment
             </Button>
           )}
           {back && (
-            <Button className="h-9 rounded-full px-4" onClick={() => onStage("handover")}>
-              Mark as returned
+            <Button className="h-9 rounded-full px-3.5" onClick={() => onStage("handover")}>
+              {/* With no pickup written down, Handover asks for that first, so
+                  "Mark as returned" would open a page that cannot do it yet. */}
+              {answers.pickupRecorded ? "Mark as returned" : "Go to Handover"}
             </Button>
           )}
         </div>

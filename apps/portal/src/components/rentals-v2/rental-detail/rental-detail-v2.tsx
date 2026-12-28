@@ -275,7 +275,9 @@ export function RentalDetailV2() {
           <NeedsBar detail={detail} answers={answers} stage={stage} onStage={onStage} readOnly={readOnly} />
         )}
         {!isLoading && <CancelRequestedBar rental={detail.rental} stage={stage} onStage={onStage} />}
-        {!isLoading && !extension && !periodView && !overview && (
+        {/* Only before pickup: the list is empty after it, and its loading
+            placeholder drew a blank box on every rental that was out or over. */}
+        {!isLoading && !extension && !periodView && !overview && !/^(active|closed|completed)$/i.test(detail.rental.status ?? "") && (
           <StepsLeft rentalId={detail.rental.id} stage={stage} onStage={onStage} />
         )}
         <fieldset disabled={readOnly} className="contents">

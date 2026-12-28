@@ -44,7 +44,7 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 ### 6. The bar at the top
 
 - **Why by hand:** PRD story 5, spec 02.5 to 02.7.
-- **Do:** Go through all eight parts of R-NW17. Press "Take a payment", then "Mark as returned". Do not confirm anything there.
+- **Do:** Go through all eight parts of R-NW17. Press "Take a payment", then "Go to Handover" (it says "Mark as returned" on a rental whose pickup was recorded). Do not confirm anything there.
 - **You should see:** The bar on every part. The first button opens Payments, the second opens Handover.
 - [ ] Checked
 

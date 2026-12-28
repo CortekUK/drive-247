@@ -11,7 +11,7 @@ What one rental's page says without opening a part, on a computer and on a phone
 - **02.3** Handover says "Not picked up yet", "Car is out", "Not back yet" (late, in red), "Returned", or "Not needed" on a cancelled rental. Before pickup, how the keys are handed over is under it.
 - **02.4** The rental's status is under its number in the left list, in the Rentals list's words. There is no "All rentals" link there, as Ghulam asked on 2 Oct 2026.
 - **02.5** One bar is above every part when the car is late or money is owed: "27 days late · due back Dec 1 · $124.30 owed". With neither, there is no bar. Drafts, cancelled and rejected rentals have none.
-- **02.6** The bar's buttons are "Take a payment" and "Mark as returned". They open Payments and Handover; they take no money and close nothing. A button is not shown on the part it opens, or to staff who may only look.
+- **02.6** The bar's buttons are "Take a payment" and "Mark as returned". When nobody recorded the pickup, the second one says "Go to Handover", because that part asks for the pickup first. They open Payments and Handover; they take no money and close nothing. A button is not shown on the part it opens, or to staff who may only look.
 - **02.7** Payments no longer repeats how late the car is. When late days are not on the bill yet it still says how many, with the button that adds them.
 - **02.8** On a phone the top of the page shows the rental's number, the customer and the status.
 - **02.9** A manager without Payments sees no amount in the bar or the left list.

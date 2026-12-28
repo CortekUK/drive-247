@@ -33,6 +33,8 @@ export interface RentalAnswers {
   money: { state: OwedState; cents: number; text: string } | null;
   /** Null while it loads. */
   handover: ReturnType<typeof handoverAnswer> | null;
+  /** The pickup was written down, so the return is the next thing to record. */
+  pickupRecorded: boolean;
 }
 
 const TONES: Record<string, StatusTone> = {
@@ -107,6 +109,7 @@ export function useRentalAnswers(detail: RentalDetailV2 | null | undefined): Ren
       status,
       money,
       handover: keys ? handoverAnswer(rental.status, keys.given, keys.received, daysLate) : null,
+      pickupRecorded: keys?.given ?? false,
     };
   }, [detail, rental, tenant?.timezone, v2Link, now, ledger, keys]);
 }
