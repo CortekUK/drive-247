@@ -748,14 +748,22 @@ export function StageCustomer({ detail, refetch }: StageProps) {
               height left in the card, and never less than 7rem, so the tiles
               track the ratio closely rather than exactly and the photos are
               cropped to cover. Blurred until clicked — these are somebody's
-              licence and face. */}
+              licence and face.
+              On a phone each has its own full-width row at its real shape, and
+              an empty one stays short (Hamza, 28 Dec 2026). */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="mt-4 grid min-h-28 flex-1 cursor-default grid-cols-[1.586fr_1.586fr_1fr] gap-3 max-lg:min-h-36"
+            className="mt-4 grid min-h-28 flex-1 cursor-default grid-cols-[1.586fr_1.586fr_1fr] gap-3 max-lg:min-h-36 max-sm:flex-none max-sm:grid-cols-1"
           >
             {docSlots.map((d) => (
               <div key={d.label} className="flex min-h-0 min-w-0 flex-col">
-                <div className={cn(insetCls, "relative min-h-0 flex-1 overflow-hidden")}>
+                <div
+                  className={cn(
+                    insetCls,
+                    "relative min-h-0 flex-1 overflow-hidden max-sm:flex-none",
+                    !d.url ? "max-sm:h-24" : d.label === "Selfie" ? "max-sm:aspect-square" : "max-sm:aspect-[1.586/1]"
+                  )}
+                >
                   {d.url ? (
                     <BlurredImage
                       src={d.url}
@@ -833,14 +841,15 @@ export function StageCustomer({ detail, refetch }: StageProps) {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid grid-cols-[1.586fr_1.586fr_1fr] gap-3">
+          <div className="grid grid-cols-[1.586fr_1.586fr_1fr] gap-3 max-sm:grid-cols-1">
             {docSlots.map((d) => (
               <div key={d.label} className="min-w-0">
                 <div
                   className={cn(
                     insetCls,
                     "relative overflow-hidden",
-                    d.label === "Selfie" ? "aspect-square" : "aspect-[1.586/1]"
+                    d.label === "Selfie" ? "aspect-square" : "aspect-[1.586/1]",
+                    !d.url && "max-sm:aspect-auto max-sm:h-24"
                   )}
                 >
                   {d.url ? (
