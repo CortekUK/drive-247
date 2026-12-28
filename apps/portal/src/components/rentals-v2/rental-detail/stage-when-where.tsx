@@ -468,7 +468,7 @@ export function StageWhenWhere({ detail, refetch }: StageProps) {
         ) : null
       }
     >
-      <div className="flex h-full min-h-0 flex-col gap-4 max-lg:h-auto">
+      <div className="flex min-h-full flex-col gap-4 max-lg:min-h-0">
         {/* ── picker one: the dates — the whole bar is the button ──────────── */}
         <DateBar
           editable={canEdit}
@@ -496,7 +496,7 @@ export function StageWhenWhere({ detail, refetch }: StageProps) {
         />
 
         {/* ── picker two: pickup and drop-off places, over their map ──────── */}
-        <Surface className="relative flex min-h-0 flex-1 flex-col overflow-hidden p-0">
+        <Surface className="relative flex flex-1 flex-col overflow-hidden p-0">
           <div data-tour="rental-places" className="shrink-0 space-y-3 px-5 py-4">
             <PlaceRow
               side="out"
@@ -546,7 +546,9 @@ export function StageWhenWhere({ detail, refetch }: StageProps) {
           </div>
 
           <div data-tour="rental-map" className="relative min-h-40 flex-1 border-t border-foreground/5 max-lg:h-72 max-lg:flex-none">
-            <WhereMap places={mapPlaces} area={area} />
+            <div className="absolute inset-0">
+              <WhereMap places={mapPlaces} area={area} />
+            </div>
             <div className={cn("pointer-events-none absolute bottom-4 left-4 flex flex-wrap gap-1.5", canEdit && dirty && "hidden")}>
               <Legend dot="bg-primary" label="P pickup · R drop-off" />
               <Legend dot="bg-[#9a9aa6]" label="Your places" />

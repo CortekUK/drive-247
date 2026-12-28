@@ -313,7 +313,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
       title="Payments"
       description="What is owed, what arrived, and what stands behind it."
       action={
-        <span data-tour="rental-payment-actions" className="inline-flex items-center gap-4">
+        <span data-tour="rental-payment-actions" className="inline-flex flex-wrap items-center gap-x-4 gap-y-2">
           <StageAction
             icon={CreditCard}
             label="Take a payment"

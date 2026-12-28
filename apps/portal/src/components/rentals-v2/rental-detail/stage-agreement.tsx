@@ -743,7 +743,7 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
       {/* Island layout, the Customer stage's grammar: full-width cards stacked
           down the pane — the document, the template, then the terms filling
           what is left. Earlier versions open in a dialog. */}
-      <div className="flex h-full min-h-0 flex-col gap-4 max-lg:h-auto">
+      <div className="flex min-h-full flex-col gap-4 max-lg:min-h-0">
         {/* ── out of date ─────────────────────────────────────────────────── */}
         {showBanner && (
           <div className="shrink-0">
@@ -842,7 +842,7 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
         {/* ── the template the next send uses (Agreements v2) ─────────────── */}
         {agreementsV2 && (
           /* Fills the rest of the pane — no dead space under it. */
-          <div data-tour="rental-agreement-template" className="flex min-h-0 flex-1 flex-col [&>*]:flex-1">
+          <div data-tour="rental-agreement-template" className="flex flex-1 flex-col [&>*]:flex-1">
             <AgreementTemplateRowV2
               rental={rental}
               choice={templateChoice}

@@ -568,7 +568,9 @@ export function StageCustomer({ detail, refetch }: StageProps) {
           }}
         />
       ) : (
-      <div className="flex h-full min-h-0 flex-col gap-4 max-lg:h-auto">
+      /* Fills the pane on a tall screen. On a short one the cards keep their full
+          height and the pane scrolls, so nothing sticks out of a card. */
+      <div className="flex min-h-full flex-col gap-4 max-lg:min-h-0">
         {/* ── who — brief; the full file is one click away ───────────────── */}
         <Surface className="shrink-0 px-5 py-4">
           <div data-tour="rental-customer-who" className="flex items-center gap-3.5 max-sm:flex-wrap max-sm:gap-y-3">
@@ -688,7 +690,7 @@ export function StageCustomer({ detail, refetch }: StageProps) {
           }
           className={cn(
             cardCls,
-            "group flex min-h-0 flex-1 flex-col p-5 outline-none",
+            "group flex flex-1 flex-col p-5 outline-none",
             verification &&
               "cursor-pointer transition-shadow duration-200 ease-out hover:ring-primary/25 focus-visible:ring-2 focus-visible:ring-ring/40 motion-reduce:transition-none"
           )}
@@ -742,8 +744,8 @@ export function StageCustomer({ detail, refetch }: StageProps) {
 
           {/* The documents ARE the card. Real proportions: a licence is an
               ID-1 card (85.6 × 54mm, so 1.586:1) and a selfie is square; the
-              column fractions follow that ratio. The row takes exactly the
-              height left in the card (the pane never scrolls), so the tiles
+              column fractions follow that ratio. The row takes the
+              height left in the card, and never less than 7rem, so the tiles
               track the ratio closely rather than exactly and the photos are
               cropped to cover. Blurred until clicked — these are somebody's
               licence and face. */}

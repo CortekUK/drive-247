@@ -121,6 +121,20 @@ const shortDate = (iso: string | null | undefined) =>
     ? shortDay(new Date(`${String(iso).slice(0, 10)}T00:00:00`))
     : null;
 
+/**
+ * "Jan 21 → Jan 22" for the left list, which has no room for a year: with one,
+ * the return date was cut off. The part itself shows the years. A rental of
+ * about a year or more keeps them, because "Jan 5 → Jan 5" would mislead.
+ */
+const listRange = (start: string | null | undefined, end: string | null | undefined) => {
+  if (!start) return null;
+  if (!end) return `${shortDate(start)} → open`;
+  const at = (iso: string) => new Date(`${String(iso).slice(0, 10)}T00:00:00`);
+  if (at(end).getTime() - at(start).getTime() > 330 * 86_400_000) return `${shortDate(start)} → ${shortDate(end)}`;
+  const day = (iso: string) => at(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return `${day(start)} → ${day(end)}`;
+};
+
 const longDate = (iso: string | null | undefined) =>
   iso
     ? new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString("en-US", {
@@ -174,15 +188,13 @@ export function deriveRentalDetail(rental: RentalRow): RentalDetailV2 {
       : vehicle.reg
     : null;
 
-  const from = shortDate(rental.start_date);
-  const to = shortDate(rental.end_date);
   const fromLong = longDate(rental.start_date);
   const toLong = longDate(rental.end_date);
 
   // A rental with no return date recorded has a start and no end. It gets an
   // arrow with nothing after it rather than falling back to the start date
   // twice, which would read as a same-day hire.
-  const dateRangeShort = from ? (to ? `${from} → ${to}` : `${from} → open`) : null;
+  const dateRangeShort = listRange(rental.start_date, rental.end_date);
   const dateRangeLong = fromLong ? (toLong ? `${fromLong} → ${toLong}` : `${fromLong} → open-ended`) : null;
 
   let days: number | null = null;

@@ -18,6 +18,8 @@ What one rental's page says without opening a part, on a computer and on a phone
 - **02.10** The bottom bar of New Rental is close to solid on a computer, as it already was on a phone, so its words are readable over a car's photo. The booking site shares it.
 - **02.11** When the car is out but nobody recorded the pickup, Handover says "The pickup was never recorded" and what to do, instead of "The car can't go out yet".
 - **02.12** A cancelled rental nobody paid for says "The $69.50 bill was never paid." When part was paid or given back it says "$23.33 of the bill was not paid." It never says the money was charged.
+- **02.13** Nothing sticks out of a card or is cut inside one, on a computer or a phone. On a tall screen the cards fill the page as before. On a short one they keep their height and the part scrolls: the three ID photos, the car's photos, the map, the agreement and the insurance upload box all show in full.
+- **02.14** The left list writes When & where without the year ("Jan 21 → Jan 22"), so the return date is never cut. A rental of about a year or more keeps the years.
 
 ## Worked examples
 None. The sums are spec 01's.
@@ -38,7 +40,7 @@ No button here charges anything. Adding late days to the bill works as before an
 | Statement | Proved by |
 |---|---|
 | 02.3 (the words) | `evals/01-late-owed-and-status.test.ts` (Vitest) |
-| 02.1 to 02.12 on screen | QA report items 5 to 10 (a person has to see it) |
+| 02.1 to 02.14 on screen | QA report items 5 to 10 and 19 (a person has to see it) |
 
 ## Not in this spec
 Taking a payment and handing over a car, which are unchanged.

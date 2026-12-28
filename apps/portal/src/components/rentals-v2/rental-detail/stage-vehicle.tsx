@@ -331,7 +331,7 @@ export function StageVehicle({ detail, refetch }: StageProps) {
       ) : (
         /* Island layout, the Customer stage's three cards: a slim identity
            strip, a compact summary, and the visual card filling the rest. */
-        <div className="flex h-full min-h-0 flex-col gap-4 max-lg:h-auto">
+        <div className="flex min-h-full flex-col gap-4 max-lg:min-h-0">
           {/* ── which car — brief; its full file is one click away ──────── */}
           <Surface className="shrink-0 px-5 py-4">
             <div data-tour="rental-car" className="flex items-center gap-3.5 max-sm:flex-wrap max-sm:gap-y-3">
@@ -470,7 +470,7 @@ export function StageVehicle({ detail, refetch }: StageProps) {
               </div>
 
             {/* ── photos — the car, filling what is left ───────────────────── */}
-            <Surface className="flex min-h-0 flex-1 flex-col p-5">
+            <Surface className="flex flex-1 flex-col p-5">
               <div className="flex items-center gap-2.5">
                 <h3 className="font-heading text-sm font-semibold">Photos</h3>
                 <span className="flex-1 text-xs text-muted-foreground">

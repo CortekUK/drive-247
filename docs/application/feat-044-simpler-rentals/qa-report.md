@@ -1,6 +1,6 @@
 # QA report · feat-044 · Simpler rentals
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 18 checked
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 19 checked
 
 Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
 
@@ -130,4 +130,11 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - **Why by hand:** spec 04.9.
 - **Do:** Portal → open a Pending test rental that was fully refunded → Cancel rental. Close it without cancelling.
 - **You should see:** "Everything paid on this rental has already been refunded", and "The customer sees this" under the reason.
+- [ ] Checked
+
+### 19. Every part of the rental page fits its cards
+
+- **Why by hand:** spec 02.13, 02.14, a layout.
+- **Do:** Open a rental on your computer and press each part in the left list, from Customer to Handover. Scroll down inside each one. Do the same on your phone.
+- **You should see:** On Customer, the License front, License back and Selfie boxes inside the white Verification card. On Vehicle, the photos inside the Photos card. The map, the agreement and the insurance upload box whole. Nothing hanging out of a card.
 - [ ] Checked
