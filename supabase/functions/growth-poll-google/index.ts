@@ -9,7 +9,8 @@
 // and a webhook lead are identical, and the same id twice is one card.
 //
 // Called on a schedule (e.g. every 5 min). verify_jwt = false; guarded by the
-// service key or the x-cron-key header (same as growth-messages-run).
+// x-platform-secret header (same as the other Growth/leads crons) or a
+// service-role bearer for a manual run.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { refreshAccessToken, gaqlSearch, googleAdsOAuthConfigured } from '../_shared/google-ads-oauth.ts';
@@ -35,16 +36,22 @@ interface Submission {
 
 Deno.serve(async (req) => {
   const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, service);
+
+  // Auth: pg_cron sends x-platform-secret (same as the other Growth/leads crons);
+  // a service-role bearer also works for a manual run.
   const bearer = (req.headers.get('Authorization') ?? '').replace('Bearer ', '');
-  if (bearer !== service && req.headers.get('x-cron-key') !== Deno.env.get('CRON_SECRET')) {
-    return json({ error: 'Unauthorized' }, 401);
+  let authed = bearer === service;
+  if (!authed) {
+    const secret = req.headers.get('x-platform-secret');
+    if (secret) { const { data } = await supabase.rpc('platform_verify_secret', { p_secret: secret }); authed = data === true; }
   }
+  if (!authed) return json({ error: 'Unauthorized' }, 401);
+
   if (!googleAdsOAuthConfigured()) {
     // Expected on staging / until the OAuth client secrets are set: not an error.
     return json({ ok: true, skipped: 'google oauth not configured' });
   }
-
-  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, service);
   const { data: accounts, error } = await supabase.from('growth_google_accounts')
     .select('id, tenant_id, customer_id, login_customer_id, refresh_token').eq('selected', true);
   if (error) return json({ error: error.message }, 500);
