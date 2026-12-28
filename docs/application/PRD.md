@@ -41,7 +41,6 @@ feature's folder.
 | 033 | Split payments, one kind of rental, and v2 links | Being built | On v2 a rental always has an end date and a long one can be paid in parts; every company still on v1 also gets a v2 address of its own. |
 | 034 | Final invoice | Being built | When a trip is over, staff see a correct final invoice and send it to the customer in one email with the company's own wording. |
 | 042 | Tables on a phone | Being built | On a phone, a table stays a table and swipes sideways. |
-
 | 043 | Date boxes on a phone | Being built | On a phone, an empty date box says "Select date" and shows a calendar. |
 
 ## feat-001 · Account creation and the account
