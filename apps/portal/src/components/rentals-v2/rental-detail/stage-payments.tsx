@@ -360,7 +360,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
                 {usd(closed ? 0 : t.outstanding)}
               </p>
               {closed && t.outstanding > 0 && (
-                <p className="mt-1.5 text-xs text-muted-foreground">Nothing is collected on a cancelled rental. {usd(t.outstanding)} was charged and not paid.</p>
+                <p className="mt-1.5 text-xs text-muted-foreground">Nothing is collected on a cancelled rental. {t.received === 0 && t.outstanding === t.charged ? `The ${usd(t.outstanding)} bill was never paid.` : `${usd(t.outstanding)} of the bill was not paid.`}</p>
               )}
             </div>
             {/* Total − Paid = Remaining: the equation the Finances table reads in. */}

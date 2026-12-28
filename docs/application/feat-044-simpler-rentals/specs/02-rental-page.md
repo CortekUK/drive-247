@@ -17,6 +17,7 @@ What one rental's page says without opening a part, on a computer and on a phone
 - **02.9** A manager without Payments sees no amount in the bar or the left list.
 - **02.10** The bottom bar of New Rental is close to solid on a computer, as it already was on a phone, so its words are readable over a car's photo. The booking site shares it.
 - **02.11** When the car is out but nobody recorded the pickup, Handover says "The pickup was never recorded" and what to do, instead of "The car can't go out yet".
+- **02.12** A cancelled rental nobody paid for says "The $69.50 bill was never paid." When part was paid or given back it says "$23.33 of the bill was not paid." It never says the money was charged.
 
 ## Worked examples
 None. The sums are spec 01's.
@@ -37,7 +38,7 @@ No button here charges anything. Adding late days to the bill works as before an
 | Statement | Proved by |
 |---|---|
 | 02.3 (the words) | `evals/01-late-owed-and-status.test.ts` (Vitest) |
-| 02.1 to 02.11 on screen | QA report items 5 to 10 (a person has to see it) |
+| 02.1 to 02.12 on screen | QA report items 5 to 10 (a person has to see it) |
 
 ## Not in this spec
 Taking a payment and handing over a car, which are unchanged.
