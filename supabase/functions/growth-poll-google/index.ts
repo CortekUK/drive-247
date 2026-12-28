@@ -8,9 +8,9 @@
 // the board through the SAME intake helpers the webhook uses — so a polled lead
 // and a webhook lead are identical, and the same id twice is one card.
 //
-// Called on a schedule (e.g. every 5 min). verify_jwt = false; guarded by the
-// x-platform-secret header (same as the other Growth/leads crons) or a
-// service-role bearer for a manual run.
+// Called on a schedule (every ~5 min). verify_jwt = false; the cron sends a
+// service-role bearer read from Vault (growth_run_service_key, same as
+// growth-messages-run); an x-platform-secret header is also accepted.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { refreshAccessToken, gaqlSearch, googleAdsOAuthConfigured } from '../_shared/google-ads-oauth.ts';
@@ -38,8 +38,8 @@ Deno.serve(async (req) => {
   const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const supabase = createClient(Deno.env.get('SUPABASE_URL')!, service);
 
-  // Auth: pg_cron sends x-platform-secret (same as the other Growth/leads crons);
-  // a service-role bearer also works for a manual run.
+  // Auth: pg_cron sends a service-role bearer (Vault secret growth_run_service_key,
+  // same as growth-messages-run); an x-platform-secret header is also accepted.
   const bearer = (req.headers.get('Authorization') ?? '').replace('Bearer ', '');
   let authed = bearer === service;
   if (!authed) {
