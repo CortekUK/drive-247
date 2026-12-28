@@ -33,6 +33,7 @@ The page of one car in the portal, and the rows of the Vehicles list. Approved b
 - **06.25** A receipt that is not a JPG, PNG, WebP or PDF, or is over 10 MB, is refused when it is picked. An amount with more than 2 decimals, or of $10 million or more, is refused with a message under the box.
 - **06.26** A sold car is called "Retired" everywhere: the message, the filter and the export. The money lists its price as "Sale". A removed service says "Removed service" in Activity.
 - **06.27** Activity is read again each time it opens and lists the newest first, by the moment each thing happened.
+- **06.28** Activity includes retiring the car, undoing that, and each expense added or removed.
 
 ## Worked examples
 What the "What it cost" card says was paid on a contract (first payment + months × monthly + last payment):
@@ -46,7 +47,7 @@ What the "What it cost" card says was paid on a contract (first payment + months
 | 5 | $500 | $400 | 24 | $0 | 2026-11-28 | 2026-12-27 | $10,100 | a day short of a month: $500 |
 
 ## Database
-None.
+`20261228130000_vehicle_events_company.sql`: a trigger puts the car's company on every Activity line, and fills in the lines that had none (06.28). Without it a retire, its undo and expenses never show in Activity.
 
 ## Functions
 None. `vehicle-view.ts` knows the page's addresses; `vehicle-rules.ts` holds what may be saved, the reasons, the status, the order of bookings and `carCost`.
@@ -61,7 +62,7 @@ Retire and Undo do the same as before, in a window of their own. Removing a serv
 | Statement | Proved by |
 |---|---|
 | 06.2 (the addresses), 06.4, 06.6, 06.8 (the rules), 06.9, 06.11 (the order), 06.12 (the refusals), 06.15, 06.17 (the rule), 06.20 (the words), 06.23, 06.24, 06.25 (the refusals), 06.26 (Activity's words), the worked examples | `evals/06-simpler-vehicle-page.test.ts` (Vitest) |
-| 06.1 to 06.27 on screen | QA report items 15 to 26 (a person has to see it) |
+| 06.1 to 06.28 on screen | QA report items 15 to 26 (a person has to see it) |
 
 ## Not in this spec
 The older car page. The Add Vehicle form (spec 02). Deleting a car: the new page has never had it.
