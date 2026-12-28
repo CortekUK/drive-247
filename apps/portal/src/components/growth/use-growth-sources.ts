@@ -38,12 +38,20 @@ export interface GrowthMetaPage {
   name: string;
 }
 
+export interface GrowthGoogleAccount {
+  id: string;
+  name: string;
+}
+
 export function useGrowthSources() {
   const { tenant } = useTenant();
   const qc = useQueryClient();
   // After the Facebook popup returns, these are the Pages the account manages.
   // The operator ticks which belong to THIS tenant before anything is subscribed.
   const [pendingMetaPages, setPendingMetaPages] = useState<GrowthMetaPage[] | null>(null);
+  // After the Google popup returns, the Ads accounts the login can reach. The
+  // operator ticks which belong to THIS tenant before any are polled.
+  const [pendingGoogleAccounts, setPendingGoogleAccounts] = useState<GrowthGoogleAccount[] | null>(null);
 
   useEffect(() => {
     if (!tenant?.id) return;
@@ -92,7 +100,7 @@ export function useGrowthSources() {
       // One fixed callback per environment (not per tenant), so Meta only ever
       // needs a single whitelisted redirect URI. The tenant's own origin and a
       // CSRF nonce ride along in `state`; the callback forwards the code home.
-      const redirectUri = brokerCallback();
+      const redirectUri = brokerCallback("meta");
       const nonce = crypto.randomUUID();
       const state = encodeOAuthState({ o: window.location.origin, n: nonce });
       const { url } = await call<{ url: string }>("meta_oauth_url", { redirect_uri: redirectUri, state });
@@ -116,7 +124,35 @@ export function useGrowthSources() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  // One-click: Google sign-in popup → pick the Ads account(s) → the poller pulls
+  // leads onto the board (like Facebook). Nothing is polled until attachGoogle.
   const connectGoogle = useMutation({
+    mutationFn: async () => {
+      const redirectUri = brokerCallback("google");
+      const nonce = crypto.randomUUID();
+      const state = encodeOAuthState({ o: window.location.origin, n: nonce });
+      const { url } = await call<{ url: string }>("google_oauth_url", { redirect_uri: redirectUri, state });
+      const code = await openOAuthPopup(url, "google", nonce);
+      if (!code) throw new Error("Google sign-in was cancelled");
+      return call<{ accounts: GrowthGoogleAccount[] }>("google_oauth_connect", { code, redirect_uri: redirectUri });
+    },
+    onSuccess: (r) => { setPendingGoogleAccounts(r.accounts); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const attachGoogle = useMutation({
+    mutationFn: (customerIds: string[]) => call<{ accounts: GrowthGoogleAccount[] }>("google_attach", { customer_ids: customerIds }),
+    onSuccess: (r) => {
+      setPendingGoogleAccounts(null);
+      invalidate();
+      toast.success(`Connected ${r.accounts.length} account${r.accounts.length === 1 ? "" : "s"}`);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  // Fallback: the paste-a-webhook path (mints a URL + key), for anyone who
+  // prefers it or before the Google sign-in app is set up.
+  const connectGoogleWebhook = useMutation({
     mutationFn: () => call<{ webhook_url: string; key: string }>("google_connect"),
     onSuccess: invalidate,
     onError: (e: Error) => toast.error(e.message),
@@ -166,10 +202,12 @@ export function useGrowthSources() {
     meta: byProvider("meta"),
     google: byProvider("google"),
     alerts: alerts.data ?? { email_enabled: true, sms_enabled: false },
-    connectMeta, connectGoogle, rotateGoogle, disconnect, setDemo, setAlert, sendTestLead,
-    attachMeta,
+    connectMeta, connectGoogle, connectGoogleWebhook, rotateGoogle, disconnect, setDemo, setAlert, sendTestLead,
+    attachMeta, attachGoogle,
     pendingMetaPages,
     cancelMetaPicker: () => setPendingMetaPages(null),
+    pendingGoogleAccounts,
+    cancelGooglePicker: () => setPendingGoogleAccounts(null),
   };
 }
 
@@ -182,15 +220,15 @@ const OAUTH_BROKER_SLUG = "northwind";
  * `https://northwind.portal.ray1.drive-247.com/growth/oauth/meta`; only that one
  * URI needs whitelisting in the Meta app, no matter how many customers connect.
  */
-function brokerCallback(): string {
+function brokerCallback(provider: string): string {
   const { origin, host } = window.location;
   const marker = ".portal.";
   const i = host.indexOf(marker);
   if (i > 0) {
     const envRoot = host.slice(i + marker.length); // e.g. ray1.drive-247.com
-    return `https://${OAUTH_BROKER_SLUG}.portal.${envRoot}/growth/oauth/meta`;
+    return `https://${OAUTH_BROKER_SLUG}.portal.${envRoot}/growth/oauth/${provider}`;
   }
-  return `${origin}/growth/oauth/meta`; // localhost / non-standard host
+  return `${origin}/growth/oauth/${provider}`; // localhost / non-standard host
 }
 
 /** URL-safe base64 of the OAuth state (tenant origin + CSRF nonce). */

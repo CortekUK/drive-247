@@ -12,6 +12,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse, errorResponse } from '../_shared/cors.ts';
 import { GRAPH, metaAppCredentials, metaVerifyToken } from '../_shared/lead-intake.ts';
+import { googleAdsOAuthConfigured, googleOAuthUrl, exchangeCode, listAccessibleCustomers, gaqlSearch } from '../_shared/google-ads-oauth.ts';
 
 const META_SCOPES = ['pages_show_list', 'pages_manage_metadata', 'pages_read_engagement', 'leads_retrieval', 'business_management'];
 
@@ -179,6 +180,67 @@ Deno.serve(async (req) => {
         return jsonResponse({ ok: true, webhook_url: `${functionsBase}/growth-webhook-google?c=${src.id}`, key });
       }
 
+      // --- One-click Google sign-in (mirrors the Meta flow) ----------------
+      case 'google_oauth_url': {
+        const redirectUri = body.redirect_uri as string;
+        const state = (body.state as string) || '';
+        if (!redirectUri) return errorResponse('Missing redirect_uri', 400);
+        if (!googleAdsOAuthConfigured()) return errorResponse('Google sign-in is not set up yet', 400);
+        return jsonResponse({ ok: true, url: googleOAuthUrl(redirectUri, state) });
+      }
+
+      case 'google_oauth_connect': {
+        if (!googleAdsOAuthConfigured()) return errorResponse('Google sign-in is not set up yet', 400);
+        const code = body.code as string;
+        const redirectUri = body.redirect_uri as string;
+        if (!code || !redirectUri) return errorResponse('Missing code or redirect_uri', 400);
+
+        const { accessToken, refreshToken } = await exchangeCode(code, redirectUri);
+        const customerIds = await listAccessibleCustomers(accessToken);
+        if (!customerIds.length) return errorResponse('No Google Ads accounts came back for this sign-in. Sign in with the Google account that can open your Ads account.', 400);
+
+        // Hold the accounts (not polling yet) so the operator picks which is theirs
+        // — a login can reach many accounts. Nothing is pulled until google_attach.
+        const srcId = (await supabase.from('growth_sources').upsert({
+          tenant_id: tenantId, provider: 'google', status: 'waiting', account_label: null,
+          last_error: null, connected_by: me.id, updated_at: new Date().toISOString(),
+        }, { onConflict: 'tenant_id,provider' }).select('id').single()).data!.id;
+
+        const accounts: { id: string; name: string }[] = [];
+        for (const cid of customerIds) {
+          let name = cid;
+          try {
+            const rows = await gaqlSearch(cid, accessToken, 'SELECT customer.descriptive_name FROM customer LIMIT 1');
+            name = rows[0]?.customer?.descriptiveName || cid;
+          } catch (e) { console.warn('[GROWTH-SOURCES] descriptive_name', cid, e instanceof Error ? e.message : e); }
+          await supabase.from('growth_google_accounts').upsert({
+            tenant_id: tenantId, source_id: srcId, customer_id: cid, descriptive_name: name,
+            refresh_token: refreshToken, selected: false, updated_at: new Date().toISOString(),
+          }, { onConflict: 'tenant_id,customer_id' });
+          accounts.push({ id: cid, name });
+        }
+        return jsonResponse({ ok: true, needs_selection: true, accounts });
+      }
+
+      case 'google_attach': {
+        const ids = (body.customer_ids as string[] | undefined)?.map((x) => String(x).replace(/\D/g, '')).filter(Boolean) ?? [];
+        if (!ids.length) return errorResponse('Pick at least one account', 400);
+        const { data: rows } = await supabase.from('growth_google_accounts').select('*').eq('tenant_id', tenantId);
+        const chosen = (rows ?? []).filter((r) => ids.includes(r.customer_id));
+        if (!chosen.length) return errorResponse('Those accounts are no longer available — connect again', 400);
+        // Tick the chosen; drop the rest so their refresh token is not kept.
+        await supabase.from('growth_google_accounts').update({ selected: true, updated_at: new Date().toISOString() })
+          .eq('tenant_id', tenantId).in('customer_id', ids);
+        const drop = (rows ?? []).filter((r) => !ids.includes(r.customer_id)).map((r) => r.customer_id);
+        if (drop.length) await supabase.from('growth_google_accounts').delete().eq('tenant_id', tenantId).in('customer_id', drop);
+        // Stays 'waiting' until the first polled lead flips it to 'connected'.
+        await supabase.from('growth_sources').update({
+          status: 'waiting', account_label: chosen.map((c) => c.descriptive_name || c.customer_id).join(', '),
+          last_error: null, updated_at: new Date().toISOString(),
+        }).eq('tenant_id', tenantId).eq('provider', 'google');
+        return jsonResponse({ ok: true, accounts: chosen.map((c) => ({ id: c.customer_id, name: c.descriptive_name })) });
+      }
+
       case 'disconnect': {
         const provider = body.provider as string;
         if (provider === 'meta') {
@@ -190,6 +252,7 @@ Deno.serve(async (req) => {
         } else if (provider === 'google') {
           const { data: src } = await supabase.from('growth_sources').select('id').eq('tenant_id', tenantId).eq('provider', 'google').maybeSingle();
           if (src) await supabase.from('growth_webhook_keys').delete().eq('source_id', src.id);
+          await supabase.from('growth_google_accounts').delete().eq('tenant_id', tenantId);
         }
         await upsertSource(provider, 'disconnected', null);
         return jsonResponse({ ok: true });
