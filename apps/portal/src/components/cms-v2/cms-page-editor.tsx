@@ -38,6 +38,7 @@
  */
 
 import { useCardForPublish } from "@/hooks/use-card-for-publish";
+import { DateInput } from "@/components/ui/date-input";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Award, Baby, Car, CarFront, Check, CheckCircle, ChevronRight, Clock, Crown,
@@ -785,8 +786,7 @@ function FieldControl({
 
     case "date":
       return (
-        <input
-          type="date"
+        <DateInput
           disabled={readOnly}
           value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}

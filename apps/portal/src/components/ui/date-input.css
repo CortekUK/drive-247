@@ -1,0 +1,73 @@
+/* See date-input.tsx. Plain CSS: the booking site's Northwind stylesheet is not rebuilt on deploy. */
+.date-input {
+  position: relative;
+  display: block;
+}
+/* block puts a computer's own calendar icon at the right edge. */
+.date-input > input:not([hidden]) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.date-input > .date-input-hint,
+.date-input > .date-input-icon {
+  display: none;
+}
+
+@media (max-width: 639.98px), (pointer: coarse) {
+  .date-input > input {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .date-input > input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  .date-input > input::-webkit-calendar-picker-indicator {
+    opacity: 0;
+  }
+  .date-input[data-empty] > input {
+    color: transparent !important;
+  }
+
+  /* It carries the input's own classes, so its words sit exactly where the date will. */
+  .date-input > .date-input-hint {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+    pointer-events: none;
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    opacity: 0.55;
+  }
+  .date-input > .date-input-icon {
+    position: absolute;
+    top: 50%;
+    right: 0.75rem;
+    display: block;
+    width: 1rem;
+    height: 1rem;
+    transform: translateY(-50%);
+    pointer-events: none;
+    opacity: 0.55;
+  }
+}
+
+/* A narrow window on a computer: someone typing the date must see the digits. */
+@media (max-width: 639.98px) and (hover: hover) {
+  .date-input[data-empty] > input:focus {
+    color: inherit !important;
+  }
+  .date-input > input:focus ~ .date-input-hint {
+    display: none;
+  }
+}
+
+/* The Bonzah application hides the browser's box and puts its own calendar there. */
+.date-input > input[hidden] ~ .date-input-hint,
+.date-input > input[hidden] ~ .date-input-icon {
+  display: none;
+}

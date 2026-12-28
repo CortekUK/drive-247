@@ -15,6 +15,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { DateInput } from "@/components/ui/date-input";
 import { useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -202,8 +203,7 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
                 </p>
                 {refusal ? <p className="text-sm text-pv-muted-fg">{refusal}</p> : null}
                 <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="date"
+                  <DateInput
                     aria-label="New return day"
                     value={day}
                     min={addDays(end, 1)}

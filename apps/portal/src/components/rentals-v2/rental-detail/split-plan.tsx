@@ -19,6 +19,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
+import { DateInput } from "@/components/ui/date-input";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -467,7 +468,7 @@ function ExtendDialog({ rental, endDate, plan, invoice, lastSeq, timeZone, reque
         <div className="mt-1 space-y-4">
           <label className="block text-sm">
             <span className="mb-1.5 block font-medium">New return day</span>
-            <input type="date" value={newEnd} min={addDays(endDate, 1)} onChange={(event) => { setNewEnd(event.target.value); setTyped(null); }} className={inputCls} />
+            <DateInput value={newEnd} min={addDays(endDate, 1)} onChange={(event) => { setNewEnd(event.target.value); setTyped(null); }} className={inputCls} />
           </label>
           <label className="block text-sm">
             <span className="mb-1.5 block font-medium">Price of the {days > 0 ? plural(days, "new day") : "new days"}, before tax</span>

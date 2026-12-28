@@ -42,6 +42,8 @@ feature's folder.
 | 034 | Final invoice | Being built | When a trip is over, staff see a correct final invoice and send it to the customer in one email with the company's own wording. |
 | 042 | Tables on a phone | Being built | On a phone, a table stays a table and swipes sideways. |
 
+| 043 | Date boxes on a phone | Being built | On a phone, an empty date box says "Select date" and shows a calendar. |
+
 ## feat-001 · Account creation and the account
 
 **Status:** Being built · **Built by:** Hamza · **Folder:** `feat-001-account-creation`
@@ -1759,3 +1761,31 @@ It does not change tables on a computer, or the customer's own portal.
 
 ### How we know it is working
 Open any list on a phone and swipe it.
+
+## feat-043 · Date boxes on a phone
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-043-date-boxes-on-a-phone`
+
+### In one line
+On a phone, an empty date box says "Select date" instead of looking blank.
+
+### Why we have it
+An iPhone shows an empty date box as a blank box, so people could not tell what it was for (Hamza, 28 Dec 2026).
+
+### Who it is for
+Anyone running a rental company from a phone, and renters filling in a form on the booking site.
+
+### What happens
+1. An operator opens a form with a date in it. The empty box says "Select date" and has a calendar on the right.
+2. They tap it, pick a day, and the box shows that day.
+3. They clear it, and the words come back.
+
+### The rules
+- Every date box in the portal and on the booking site says the same words.
+- A date somebody has already filled in is shown as before.
+
+### What it does not do
+It does not change computers, which already show mm/dd/yyyy. It does not cover our own super admin site.
+
+### How we know it is working
+Open any form with a date on a phone.
