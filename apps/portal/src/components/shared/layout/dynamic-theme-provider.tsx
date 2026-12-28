@@ -6,6 +6,7 @@ import { useTenantBranding } from '@/hooks/use-tenant-branding';
 import { useTenant } from '@/contexts/TenantContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TenantNotFound } from '@/components/shared/layout/tenant-not-found';
+import { TenantLoadFailed } from '@/components/shared/layout/tenant-load-failed';
 import { usePortalExperience, useV2 } from '@/lib/v2-context';
 
 export function DynamicThemeProvider({
@@ -27,6 +28,8 @@ export function DynamicThemeProvider({
     tenant,
     error: tenantError,
     tenantSlug,
+    loadFailed,
+    refetchTenant,
   } = useTenant();
   const [isReady, setIsReady] = useState(false);
 
@@ -55,6 +58,7 @@ export function DynamicThemeProvider({
   // `true` in TenantContext, so `!tenantLoading && !tenant` is unreachable until a
   // real lookup has completed and failed.
   if (!tenantLoading && !tenant) {
+    if (loadFailed) return <TenantLoadFailed onRetry={refetchTenant} />;
     return <TenantNotFound slug={tenantSlug} message={tenantError} />;
   }
 

@@ -277,12 +277,19 @@ export function useKeyHandover(rentalId: string | undefined) {
 
       // Update handover record with handed_at timestamp
       if (handover) {
-        await supabase
+        const { data: saved, error: saveError } = await supabase
           .from("rental_key_handovers")
           // QA R13.1: say WHO handed the keys over. handed_by (FK app_users.id) was
           // never written, so the rental's Activity showed every handover nameless.
           .update({ handed_at: handedAt, ...(await currentAppUserId().then((id) => (id ? { handed_by: id } : {}))) })
-          .eq("id", handover.id);
+          .eq("id", handover.id)
+          .select("id");
+        // Not saved: stop here, before the rental's status, the deposit and the emails
+        // (feat-046, 03.4). A refused write comes back as no rows, not as an error.
+        if (saveError || !saved?.length) {
+          console.error("Handover time not saved:", saveError);
+          throw new Error("We could not save the handover, so nothing was changed. Please try again.");
+        }
       }
 
       // If giving key, check if rental is approved before setting to Active
@@ -571,10 +578,16 @@ export function useKeyHandover(rentalId: string | undefined) {
 
       // Update handover record to clear handed_at timestamp
       if (handover) {
-        await supabase
+        const { data: undone, error: undoError } = await supabase
           .from("rental_key_handovers")
           .update({ handed_at: null })
-          .eq("id", handover.id);
+          .eq("id", handover.id)
+          .select("id");
+        // Same rule as recording one (feat-046, 03.4).
+        if (undoError || !undone?.length) {
+          console.error("Handover not undone:", undoError);
+          throw new Error("We could not undo the handover, so nothing was changed. Please try again.");
+        }
       }
 
       // If undoing giving key, revert rental status from Active to Pending

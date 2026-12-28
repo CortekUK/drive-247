@@ -3196,7 +3196,13 @@ export function OnboardingProvider({
     });
   }, []);
 
+  // Set once the trial has gone on by itself; only a press on "Try again" clears it,
+  // so a refusal that keeps coming back can never go round by itself.
+  const autoSkippedRef = useRef(false);
+
+  /** "Try again" when the trial could not start (feat-046, 01.1). Safe to repeat: the server reuses the same trial. */
   const startPayment = useCallback(async () => {
+    autoSkippedRef.current = false;
     await startPaymentInternal(stateRef.current.planId);
   }, [startPaymentInternal]);
 
@@ -3498,7 +3504,6 @@ export function OnboardingProvider({
 
   // No payment page at signup (Neema, 20 Dec, item 6): as soon as the trial is
   // set up, go straight on to building the workspace with no card.
-  const autoSkippedRef = useRef(false);
   useEffect(() => {
     if (state.step !== "payment" || isMockSignup()) return;
     if (!state.payment.clientSecret || state.payment.paid || autoSkippedRef.current) return;

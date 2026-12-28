@@ -1960,3 +1960,40 @@ A car is held as soon as a customer presses Pay. If their phone died on the bank
 ### How we know it is working
 - A car with an unfinished booking can be chosen again after 30 minutes.
 - The QA report for feat-045 is ticked.
+
+## feat-046 · When a step fails
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-046-when-a-step-fails`
+
+### In one line
+When something goes wrong between signup and handover, the person is told, can try again, and nothing is left half done.
+
+### Why we have it
+A check of the whole path, from signup to handover, found five places where a failed step was hidden or left something behind (Hamza, 28 Dec).
+
+### Who it is for
+- New operators signing up.
+- Staff working in the Portal.
+- Renters booking on a company's website.
+
+### What happens
+1. **The trial cannot start.** Sara signs up and the free trial fails to start. She sees why, and a "Try again" button that carries on from there.
+2. **A wrong email at signup.** Sara typed her email wrong and corrects it in the Portal. Her login, her company's contact email and her billing emails all use the right one.
+3. **The internet drops.** Omar is typing in the Portal when his internet drops. His page stays as it is. If the Portal was only just opening, it says it could not load and offers "Try again", and it carries on by itself when the internet is back.
+4. **A booking fails halfway.** A renter presses Pay and the booking cannot be saved. She is told nothing was charged, and the car is free for everybody straight away.
+5. **A handover is not saved.** Omar records a pickup and it cannot be saved. He is told so, and the rental does not start.
+
+### The rules
+- "Try again" at signup never makes a second trial.
+- Correcting the email changes only an address that is still the wrong one.
+- "We couldn't find a portal at this address" is shown only when the address really is wrong.
+- A handover that is not saved changes nothing: not the rental, not the deposit, and no email goes out.
+
+### What it does not do
+- It does not correct company emails changed before this was built.
+- It does not keep working without internet. It keeps the page open.
+- It does not change any price or charge.
+
+### How we know it is working
+- No website booking stays Pending without a bill.
+- The QA report for feat-046 is ticked.
