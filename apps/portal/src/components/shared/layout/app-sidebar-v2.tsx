@@ -131,12 +131,14 @@ import { SupportRail } from "@/components/support/support-rail";
 import { useV2 } from "@/lib/v2-context";
 import { useRentalDetailV2 } from "@/components/rentals-v2/rental-detail/use-rental-detail-v2";
 import { useExtrasOverview } from "@/components/rentals-v2/rental-detail/use-extras-overview";
+import { useRentalAnswers } from "@/components/rentals-v2/rental-detail/use-rental-answers";
+import { statusToneClass } from "@/components/rentals-v2/rental-detail/needs-bar";
+import { cn } from "@/lib/utils";
 import {
   stagesFor,
   readStage,
   stageHref,
-  stageValues,
-  stageNotes,
+  stageLines,
 } from "@/components/rentals-v2/rental-detail/stages";
 import { StageItem } from "@/components/rentals-v2/rental-detail/_kit";
 import { EXTENSION_STEPS, EXTENSION_TITLE, extensionHref, extensionValues, periodHref, readExtension, readPeriod } from "@/components/rentals-v2/rental-detail/extension-flow";
@@ -514,10 +516,11 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
   // off a rental page: `enabled` is false without an id. On a rental page it
   // shares a query key with the screen itself, so the two read one request.
   const { detail: rentalDetail } = useRentalDetailV2(isRentalDetailPage ? rentalDetailId : null);
-  const rentalStageValues = stageValues(rentalDetail);
-  const rentalStageNotes = stageNotes(rentalDetail);
   // Extras' answer lives in two tables the shared read does not join.
   const extrasOverview = useExtrasOverview(isRentalDetailPage ? rentalDetailId : null);
+  // Late, owed and where the car is (feat-044): the same read as the page's bar.
+  const rentalAnswers = useRentalAnswers(rentalDetail);
+  const rentalLines = stageLines(rentalDetail, rentalAnswers, extrasOverview);
 
   const financesV2 = useV2("finances");
 
@@ -923,9 +926,8 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
           href: extensionHref(rentalDetailId, { ...railExtension, step: s.id }),
         }))
       : stagesFor(canSeePayments).map((s) => ({
-          id: s.id, label: s.label, icon: s.icon, prompt: s.prompt,
-          value: s.id === "extras" ? extrasOverview.value : rentalStageValues[s.id],
-          note: s.id === "extras" ? extrasOverview.note : (rentalStageNotes[s.id] ?? null),
+          id: s.id, label: s.label, icon: s.icon,
+          ...rentalLines[s.id],
           active: activeStage === s.id,
           href: stageHref(rentalDetailId, s.id),
         }));
@@ -940,6 +942,10 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
         {!collapsed && rentalDetail?.rentalNumber && (
           <div className="px-4 pt-4 pb-1">
             <CopyableRef value={rentalDetail.rentalNumber} />
+            {/* Late, Active, Completed: the list's own word (feat-044). */}
+            {rentalAnswers && !railExtension && !railPeriod && (
+              <p className={cn("mt-0.5 text-[13px] font-medium", statusToneClass(rentalAnswers.status.tone))}>{rentalAnswers.status.text}</p>
+            )}
             {(railExtension || railPeriod) && (
               <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">
                 {EXTENSION_TITLE[(railExtension?.kind ?? railPeriod?.kind)!]}
@@ -976,7 +982,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
                         </SidebarMenuButton>
                       </TooltipTrigger>
                       <TooltipContent side="right">
-                        {s.value ? `${s.label} — ${s.value}` : s.label}
+                        {s.value || s.prompt ? `${s.label} — ${s.value ?? s.prompt}` : s.label}
                       </TooltipContent>
                     </Tooltip>
                   </SidebarMenuItem>
@@ -994,6 +1000,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
                   note={"note" in s ? (s.note as any) : null}
                   prompt={s.prompt}
                   active={s.active}
+                  alert={"alert" in s ? (s.alert as boolean) : false}
                   href={s.href}
                   onClick={closeMobileOnNav}
                 />

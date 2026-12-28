@@ -6,8 +6,8 @@
  * Everything here sits above the balance and shows only when it has something
  * to say:
  *
- *   late            the car is past its return time: how many days, in red,
- *                   and the button that adds them to the bill
+ *   late            late days not on the bill yet, and the button that adds
+ *                   them (how late the car is stands above every part)
  *   asked to stay   the customer asked to keep the car longer: yes or no
  *   link hold       a new rental waiting on a payment link, and when it lets go
  *   payment plan    a rental paid in parts: each payment, its day, where it
@@ -213,27 +213,27 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
 
   return (
     <>
-      {late ? (
+      {/* How late the car is stands above every part (needs-bar.tsx). Here it is
+          only about money: late days that are not on the bill yet. */}
+      {late && mayEdit && late.toAdd > 0 && late.rate > 0 ? (
         <Surface className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-destructive/30 bg-destructive/[0.06] px-5 py-3">
           <p className="text-sm text-destructive">
-            <span className="font-semibold">{plural(late.days, "day")} late</span> · due back {rental.end_date ? dayWords(rental.end_date) : ""}
+            <span className="font-semibold">{plural(late.toAdd, "late day")}</span> not on the bill yet
             {late.charged > 0 ? ` · ${plural(late.charged, "late day")} already on the bill` : ""}
           </p>
-          {mayEdit && late.toAdd > 0 && late.rate > 0 ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy !== null}
-              onClick={() => setConfirm({
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy !== null}
+            onClick={() => setConfirm({
                 title: `Add ${plural(late.toAdd, "late day")} to the bill?`,
                 body: `${usd(late.total)} at the rental's daily price of ${usd(late.rate)}, tax included. We try the card on file. If it can't be charged, it stays on the bill for you to take another way.`,
                 yes: `Add ${usd(late.total)}`,
                 run: () => act("late", { action: "late", rental_id: rental.id, days: late.days }, "Late days added"),
-              })}
-            >
-              Add {plural(late.toAdd, "late day")} · {usd(late.total)}
-            </Button>
-          ) : null}
+            })}
+          >
+            Add {plural(late.toAdd, "late day")} · {usd(late.total)}
+          </Button>
         </Surface>
       ) : null}
 

@@ -260,6 +260,7 @@ export function StageItem({
   note,
   prompt,
   active,
+  alert = false,
   href,
   onClick,
 }: {
@@ -273,6 +274,8 @@ export function StageItem({
   /** What the stage wants, shown until it has an answer. */
   prompt: string;
   active: boolean;
+  /** The answer needs somebody: money owed, a car not back. Drawn in red. */
+  alert?: boolean;
   /** Where the stage lives. Given, it renders as a link; omitted, a button. */
   href?: string;
   onClick?: () => void;
@@ -298,7 +301,9 @@ export function StageItem({
       <span
         className={cn(
           "min-w-0 flex-1 truncate text-right text-[13px]",
-          filled ? "font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]" : "text-muted-foreground"
+          alert
+            ? "font-medium text-destructive"
+            : filled ? "font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]" : "text-muted-foreground"
         )}
       >
         {value ?? prompt}

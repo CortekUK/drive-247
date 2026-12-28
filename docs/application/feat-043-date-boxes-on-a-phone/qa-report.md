@@ -28,6 +28,6 @@ Where: https://northwind.portal.ray2.drive-247.com, on a phone.
 
 ### 4. The booking site
 
-- **Do:** Start a booking on https://northwind.ray2.drive-247.com and go to the driver's details.
+- **Do:** Open https://northwind.ray2.drive-247.com/apply. (The booking form itself asks for no date of birth.)
 - **You should see:** Date of birth says "Select date" while it is empty, and can still be filled in.
 - [ ] Checked

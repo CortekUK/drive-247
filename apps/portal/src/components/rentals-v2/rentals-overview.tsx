@@ -82,7 +82,7 @@ export function RentalsOverview({ stats, rentals, currencyCode, filtered, onOpen
 
   return (
     <HeroRow
-      chart={<HeroChart metrics={metrics} anchor="rentals-chart" note={filtered ? "Filtered" : undefined} />}
+      chart={<HeroChart metrics={metrics} anchor="rentals-chart" compact note={filtered ? "Filtered" : undefined} />}
       card={
         <FeaturedDeck
           tab="rentals"
