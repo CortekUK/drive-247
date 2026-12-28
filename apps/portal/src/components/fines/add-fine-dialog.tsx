@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -20,7 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { PHONE_FORM_DIALOG } from "@/components/ui-v2/dialog";
-import { AlertTriangle, Save } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Save } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuditLog } from "@/hooks/use-audit-log";
@@ -29,6 +29,7 @@ import { CurrencyInput } from "@/components/shared/forms/currency-input";
 import { EnhancedFileUpload } from "@/components/fines/enhanced-file-upload";
 import { getCurrencySymbol } from "@/lib/format-utils";
 import { formatLocalDate } from "@/lib/date-utils";
+import { cn } from "@/lib/utils";
 
 const fineSchema = z.object({
   type: z.string().min(1, "Fine type is required"),
@@ -38,7 +39,7 @@ const fineSchema = z.object({
   reference_no: z.string().optional(),
   issue_date: z.date(),
   due_date: z.date(),
-  amount: z.number().min(1, "Amount must be at least 1"),
+  amount: z.number({ required_error: "Enter the fine amount", invalid_type_error: "Enter the fine amount" }).min(1, "Amount must be at least 1"),
   notes: z.string().optional(),
 }).refine((data) => data.due_date >= data.issue_date, {
   message: "Due date must be on or after issue date",
@@ -46,6 +47,13 @@ const fineSchema = z.object({
 });
 
 type FineFormData = z.infer<typeof fineSchema>;
+
+/** One short screen at a time (Hamza, 28 Dec 2026). Next checks the fields of its own screen. */
+const STEPS: { name: string; fields: (keyof FineFormData)[] }[] = [
+  { name: "Who and what", fields: ["type", "customer_id", "rental_id"] },
+  { name: "Amount and dates", fields: ["amount", "issue_date", "due_date", "reference_no"] },
+  { name: "Notes and files", fields: ["notes"] },
+];
 
 interface FileWithPreview extends File {
   id: string;
@@ -67,6 +75,14 @@ export const AddFineDialog = ({ open, onOpenChange, preselectedCustomerId, prese
   const { tenant } = useTenant();
   const { logAction } = useAuditLog();
   const [loading, setLoading] = useState(false);
+  const [step, setStep] = useState(0);
+  const lastStep = step === STEPS.length - 1;
+  // A double tap on Next must not press Create on the screen that has just appeared.
+  const stepShownAt = useRef(0);
+  const goTo = (n: number) => {
+    stepShownAt.current = Date.now();
+    setStep(n);
+  };
   const [evidenceFiles, setEvidenceFiles] = useState<FileWithPreview[]>([]);
   const [showOtherTypeDialog, setShowOtherTypeDialog] = useState(false);
   const [otherTypeValue, setOtherTypeValue] = useState("");
@@ -75,6 +91,7 @@ export const AddFineDialog = ({ open, onOpenChange, preselectedCustomerId, prese
   const currencySymbol = getCurrencySymbol(tenant?.currency_code || 'USD');
 
   const form = useForm<FineFormData>({
+    mode: "onChange",
     resolver: zodResolver(fineSchema),
     defaultValues: {
       type: "PCN",
@@ -105,6 +122,7 @@ export const AddFineDialog = ({ open, onOpenChange, preselectedCustomerId, prese
         amount: undefined,
         notes: "",
       });
+      setStep(0);
       setEvidenceFiles([]);
       setSelectedTypeOption("PCN");
       setOtherTypeValue("");
@@ -289,13 +307,27 @@ export const AddFineDialog = ({ open, onOpenChange, preselectedCustomerId, prese
     }
   };
 
+  /** The main button and the Enter key: the next screen, or on the last one the fine itself. */
+  const onMainButton = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading || Date.now() - stepShownAt.current < 500) return;
+    if (!lastStep) {
+      if (await form.trigger(STEPS[step].fields)) goTo(step + 1);
+      return;
+    }
+    await form.handleSubmit(onSubmit, (errors) => {
+      const wrong = STEPS.findIndex((s) => s.fields.some((name) => errors[name]));
+      if (wrong >= 0) goTo(wrong);
+    })();
+  };
+
   const selectedCustomer = customers?.find(c => c.id === form.watch("customer_id"));
 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className={`sm:max-w-[600px] max-h-[90vh] overflow-y-auto ${PHONE_FORM_DIALOG}`}>
-          <DialogHeader>
+          <DialogHeader className="text-left">
             <DialogTitle className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-primary" />
               Add New Fine
@@ -305,273 +337,297 @@ export const AddFineDialog = ({ open, onOpenChange, preselectedCustomerId, prese
             </DialogDescription>
           </DialogHeader>
 
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="font-medium">{STEPS[step].name}</span>
+            <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1.5" aria-hidden>
+                {STEPS.map((s, i) => (
+                  <span key={s.name} className={cn("size-1.5 rounded-full", i === step ? "bg-primary" : i < step ? "bg-primary/40" : "bg-foreground/15")} />
+                ))}
+              </span>
+              Step {step + 1} of {STEPS.length}
+            </span>
+          </div>
+
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              {/* Fine Type */}
-              <FormField
-                control={form.control}
-                name="type"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Fine Type <span className="text-red-500">*</span></FormLabel>
-                    <Select
-                      value={selectedTypeOption}
-                      onValueChange={(value) => {
-                        if (value === "Other") {
-                          setShowOtherTypeDialog(true);
-                        } else {
-                          setSelectedTypeOption(value);
-                          field.onChange(value);
-                        }
-                      }}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select fine type">
-                            {field.value && !["PCN", "Speeding"].includes(field.value)
-                              ? field.value
-                              : field.value === "PCN"
-                                ? "Parking Citation"
-                                : field.value === "Speeding"
-                                  ? "Speeding Violation"
-                                  : "Select fine type"}
-                          </SelectValue>
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="PCN">Parking Citation</SelectItem>
-                        <SelectItem value="Speeding">Speeding Violation</SelectItem>
-                        <SelectItem value="Other">Other</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <form onSubmit={onMainButton} noValidate className="space-y-4">
+              {step === 0 && (
+                <>
+                  {/* Fine Type */}
+                  <FormField
+                    control={form.control}
+                    name="type"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Fine Type <span className="text-red-500">*</span></FormLabel>
+                        <Select
+                          value={selectedTypeOption}
+                          onValueChange={(value) => {
+                            if (value === "Other") {
+                              setShowOtherTypeDialog(true);
+                            } else {
+                              setSelectedTypeOption(value);
+                              field.onChange(value);
+                            }
+                          }}
+                        >
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select fine type">
+                                {field.value && !["PCN", "Speeding"].includes(field.value)
+                                  ? field.value
+                                  : field.value === "PCN"
+                                    ? "Parking Citation"
+                                    : field.value === "Speeding"
+                                      ? "Speeding Violation"
+                                      : "Select fine type"}
+                              </SelectValue>
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="PCN">Parking Citation</SelectItem>
+                            <SelectItem value="Speeding">Speeding Violation</SelectItem>
+                            <SelectItem value="Other">Other</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-              {/* Customer */}
-              <FormField
-                control={form.control}
-                name="customer_id"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Customer <span className="text-red-500">*</span></FormLabel>
-                    <Select onValueChange={(val) => {
-                          field.onChange(val);
-                          setSelectedCustomerId(val);
-                          form.setValue("rental_id", "");
-                          form.setValue("vehicle_id", "");
-                          form.setValue("reference_no", "");
-                        }} value={field.value} disabled={!!preselectedCustomerId}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select customer">
-                            {selectedCustomer ? selectedCustomer.name : "Select customer"}
-                          </SelectValue>
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent className="max-h-[300px]">
-                        {customers?.map((customer) => (
-                          <SelectItem key={customer.id} value={customer.id} className="py-2">
-                            <div className="flex flex-col items-start w-[200px]">
-                              <span className="font-medium truncate w-full">{customer.name}</span>
-                              <span className="text-xs text-muted-foreground truncate w-full">
-                                {customer.email || customer.phone}
-                              </span>
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Rental */}
-              <FormField
-                control={form.control}
-                name="rental_id"
-                render={({ field }) => {
-                  const selectedRental = customerRentals?.find((r: any) => r.id === field.value);
-                  return (
-                    <FormItem>
-                      <FormLabel>Rental <span className="text-red-500">*</span></FormLabel>
-                      <Select
-                        onValueChange={(rentalId) => {
-                          field.onChange(rentalId);
-                          const rental = customerRentals?.find((r: any) => r.id === rentalId);
-                          if (rental) {
-                            form.setValue("vehicle_id", rental.vehicle_id);
-                            form.setValue("reference_no", rental.vehicles?.reg || "");
-                          }
-                        }}
-                        value={field.value}
-                        disabled={!selectedCustomerId || !!preselectedRentalId}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder={!selectedCustomerId ? "Select customer first" : "Select rental"}>
-                              {selectedRental
-                                ? `${(selectedRental as any).rental_number || selectedRental.id.slice(0, 8)} — ${formatLocalDate((selectedRental as any).start_date)} to ${formatLocalDate((selectedRental as any).end_date)}`
-                                : (!selectedCustomerId ? "Select customer first" : "Select rental")}
-                            </SelectValue>
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent className="max-h-[300px]">
-                          {customerRentals && customerRentals.length > 0 ? (
-                            customerRentals.map((rental: any) => (
-                              <SelectItem key={rental.id} value={rental.id} className="py-2">
-                                <span className="truncate">
-                                  {rental.rental_number || rental.id.slice(0, 8)} — {formatLocalDate(rental.start_date)} to {formatLocalDate(rental.end_date)}
-                                </span>
+                  {/* Customer */}
+                  <FormField
+                    control={form.control}
+                    name="customer_id"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Customer <span className="text-red-500">*</span></FormLabel>
+                        <Select onValueChange={(val) => {
+                              field.onChange(val);
+                              setSelectedCustomerId(val);
+                              form.setValue("rental_id", "");
+                              form.setValue("vehicle_id", "");
+                              form.setValue("reference_no", "");
+                            }} value={field.value} disabled={!!preselectedCustomerId}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select customer">
+                                {selectedCustomer ? selectedCustomer.name : "Select customer"}
+                              </SelectValue>
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent className="max-h-[300px]">
+                            {customers?.map((customer) => (
+                              <SelectItem key={customer.id} value={customer.id} className="py-2">
+                                <div className="flex flex-col items-start w-[200px]">
+                                  <span className="font-medium truncate w-full">{customer.name}</span>
+                                  <span className="text-xs text-muted-foreground truncate w-full">
+                                    {customer.email || customer.phone}
+                                  </span>
+                                </div>
                               </SelectItem>
-                            ))
-                          ) : (
-                            <div className="px-2 py-4 text-sm text-muted-foreground text-center">
-                              No rentals found for this customer
-                            </div>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Rental */}
+                  <FormField
+                    control={form.control}
+                    name="rental_id"
+                    render={({ field }) => {
+                      const selectedRental = customerRentals?.find((r: any) => r.id === field.value);
+                      return (
+                        <FormItem>
+                          <FormLabel>Rental <span className="text-red-500">*</span></FormLabel>
+                          <Select
+                            onValueChange={(rentalId) => {
+                              field.onChange(rentalId);
+                              const rental = customerRentals?.find((r: any) => r.id === rentalId);
+                              if (rental) {
+                                form.setValue("vehicle_id", rental.vehicle_id);
+                                form.setValue("reference_no", rental.vehicles?.reg || "");
+                              }
+                            }}
+                            value={field.value}
+                            disabled={!selectedCustomerId || !!preselectedRentalId}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder={!selectedCustomerId ? "Select customer first" : "Select rental"}>
+                                  {selectedRental
+                                    ? `${(selectedRental as any).rental_number || selectedRental.id.slice(0, 8)} — ${formatLocalDate((selectedRental as any).start_date)} to ${formatLocalDate((selectedRental as any).end_date)}`
+                                    : (!selectedCustomerId ? "Select customer first" : "Select rental")}
+                                </SelectValue>
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent className="max-h-[300px]">
+                              {customerRentals && customerRentals.length > 0 ? (
+                                customerRentals.map((rental: any) => (
+                                  <SelectItem key={rental.id} value={rental.id} className="py-2">
+                                    <span className="truncate">
+                                      {rental.rental_number || rental.id.slice(0, 8)} — {formatLocalDate(rental.start_date)} to {formatLocalDate(rental.end_date)}
+                                    </span>
+                                  </SelectItem>
+                                ))
+                              ) : (
+                                <div className="px-2 py-4 text-sm text-muted-foreground text-center">
+                                  No rentals found for this customer
+                                </div>
+                              )}
+                            </SelectContent>
+                          </Select>
+                          {!selectedCustomerId && (
+                            <p className="text-xs text-muted-foreground">Select a customer first to see their rentals</p>
                           )}
-                        </SelectContent>
-                      </Select>
-                      {!selectedCustomerId && (
-                        <p className="text-xs text-muted-foreground">Select a customer first to see their rentals</p>
+                          <FormMessage />
+                        </FormItem>
+                      );
+                    }}
+                  />
+                </>
+              )}
+
+              {step === 1 && (
+                <>
+                  {/* Amount */}
+                  <FormField
+                    control={form.control}
+                    name="amount"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-col">
+                        <FormLabel>Amount ({currencySymbol}) <span className="text-red-500">*</span></FormLabel>
+                        <FormControl>
+                          <CurrencyInput
+                            value={field.value}
+                            onChange={field.onChange}
+                            placeholder="Enter fine amount"
+                            min={1}
+                            step={1}
+                            currencySymbol={currencySymbol}
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          Charging the customer is an explicit action after creation.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Dates */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="issue_date"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>Issue Date <span className="text-red-500">*</span></FormLabel>
+                          <FormControl>
+                            <DatePickerInput
+                              date={field.value}
+                              onSelect={handleIssueDateChange}
+                              placeholder="Select issue date"
+                              disabled={(date) => date > new Date()}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
                       )}
-                      <FormMessage />
-                    </FormItem>
-                  );
-                }}
-              />
+                    />
 
-              {/* Reference Number */}
-              <FormField
-                control={form.control}
-                name="reference_no"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Reference Number</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g., CITE-123456" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                    <FormField
+                      control={form.control}
+                      name="due_date"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>Due Date <span className="text-red-500">*</span></FormLabel>
+                          <FormControl>
+                            <DatePickerInput
+                              date={field.value}
+                              onSelect={field.onChange}
+                              placeholder="Select due date"
+                              disabled={(date) => date < watchedIssueDate}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
 
-              {/* Dates */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="issue_date"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>Issue Date <span className="text-red-500">*</span></FormLabel>
-                      <FormControl>
-                        <DatePickerInput
-                          date={field.value}
-                          onSelect={handleIssueDateChange}
-                          placeholder="Select issue date"
-                          disabled={(date) => date > new Date()}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  {/* Reference Number */}
+                  <FormField
+                    control={form.control}
+                    name="reference_no"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Reference Number</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g., CITE-123456" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </>
+              )}
 
-                <FormField
-                  control={form.control}
-                  name="due_date"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>Due Date <span className="text-red-500">*</span></FormLabel>
-                      <FormControl>
-                        <DatePickerInput
-                          date={field.value}
-                          onSelect={field.onChange}
-                          placeholder="Select due date"
-                          disabled={(date) => date < watchedIssueDate}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+              {step === 2 && (
+                <>
+                  {/* Notes */}
+                  <FormField
+                    control={form.control}
+                    name="notes"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Notes</FormLabel>
+                        <FormControl>
+                          <Textarea
+                            placeholder="Additional notes about this fine..."
+                            className="min-h-[80px]"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-              {/* Amount */}
-              <FormField
-                control={form.control}
-                name="amount"
-                render={({ field }) => (
-                  <FormItem className="flex flex-col">
-                    <FormLabel>Amount ({currencySymbol}) <span className="text-red-500">*</span></FormLabel>
-                    <FormControl>
-                      <CurrencyInput
-                        value={field.value}
-                        onChange={field.onChange}
-                        placeholder="Enter fine amount"
-                        min={1}
-                        step={1}
-                        currencySymbol={currencySymbol}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      Charging the customer is an explicit action after creation.
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Notes */}
-              <FormField
-                control={form.control}
-                name="notes"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Notes</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        placeholder="Additional notes about this fine..."
-                        className="min-h-[80px]"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Evidence Upload */}
-              <div>
-                <FormLabel>Evidence Files</FormLabel>
-                <EnhancedFileUpload
-                  files={evidenceFiles}
-                  onFilesChange={setEvidenceFiles}
-                  acceptedTypes={['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.doc', '.docx']}
-                  maxFiles={10}
-                  maxFileSize={20}
-                  className="mt-2"
-                />
-              </div>
+                  {/* Evidence Upload */}
+                  <div>
+                    <FormLabel>Evidence Files</FormLabel>
+                    <EnhancedFileUpload
+                      files={evidenceFiles}
+                      onFilesChange={setEvidenceFiles}
+                      acceptedTypes={['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.doc', '.docx']}
+                      maxFiles={10}
+                      maxFileSize={20}
+                      className="mt-2"
+                    />
+                  </div>
+                </>
+              )}
 
               {/* Footer */}
-              <DialogFooter className="pt-4">
+              <DialogFooter className="gap-3 pt-2 sm:space-x-0">
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => onOpenChange(false)}
+                  disabled={loading}
+                  onClick={() => (step === 0 ? onOpenChange(false) : goTo(step - 1))}
                 >
-                  Cancel
+                  {step === 0 ? "Cancel" : <><ArrowLeft className="h-4 w-4 mr-2" />Back</>}
                 </Button>
-                <Button
-                  type="submit"
-                  disabled={loading || !form.formState.isValid}
-                  className="bg-gradient-primary"
-                >
-                  <Save className="h-4 w-4 mr-2" />
-                  {loading ? "Creating..." : "Create Fine"}
+                <Button type="submit" disabled={loading} className="bg-gradient-primary">
+                  {lastStep ? (
+                    <><Save className="h-4 w-4 mr-2" />{loading ? "Creating..." : "Create Fine"}</>
+                  ) : (
+                    <>Next<ArrowRight className="h-4 w-4 ml-2" /></>
+                  )}
                 </Button>
               </DialogFooter>
             </form>
@@ -582,7 +638,7 @@ export const AddFineDialog = ({ open, onOpenChange, preselectedCustomerId, prese
       {/* Other Type Dialog */}
       <Dialog open={showOtherTypeDialog} onOpenChange={setShowOtherTypeDialog}>
         <DialogContent className="sm:max-w-[400px]">
-          <DialogHeader>
+          <DialogHeader className="text-left">
             <DialogTitle>Custom Fine Type</DialogTitle>
             <DialogDescription>
               Enter a custom name for this fine type
@@ -596,7 +652,7 @@ export const AddFineDialog = ({ open, onOpenChange, preselectedCustomerId, prese
               autoFocus
             />
           </div>
-          <DialogFooter>
+          <DialogFooter className="gap-3 sm:space-x-0">
             <Button
               variant="outline"
               onClick={() => {
