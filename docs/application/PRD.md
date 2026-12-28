@@ -42,6 +42,7 @@ feature's folder.
 | 034 | Final invoice | Being built | When a trip is over, staff see a correct final invoice and send it to the customer in one email with the company's own wording. |
 | 042 | Tables on a phone | Being built | On a phone, a table stays a table and swipes sideways. |
 | 043 | Date boxes on a phone | Being built | On a phone, an empty date box says "Select date" and shows a calendar. |
+| 044 | Simpler rentals | Being built | The Rentals list shows which cars are late and what is owed, and each rental says what it needs at the top. |
 
 ## feat-001 · Account creation and the account
 
@@ -1788,3 +1789,38 @@ It does not change computers, which already show mm/dd/yyyy. It does not cover o
 
 ### How we know it is working
 Open any form with a date on a phone.
+
+## feat-044 · Simpler rentals
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-044-simpler-rentals`
+
+### In one line
+Staff see at once which cars are late, what is owed, and what to do next.
+
+### Why we have it
+A car that had not come back was called "Completed", so nobody looking at the list knew it was missing. What a customer owed was only visible after opening the rental (Hamza, 28 Dec 2026).
+
+### Who it is for
+Anyone who runs rentals in the portal.
+
+### What happens
+1. An operator opens Rentals. A car that is not back says "27 days late" in red. It is only called Completed when someone has marked it as returned.
+2. They press Late above the list and see only those cars. The other buttons do the same for Active, Upcoming, Pending, Completed and Cancelled, and each says how many there are.
+3. They read down the Owed column: "$124.30" in red, or "Paid".
+4. They open a rental. The list on the left says where each part stands: "$124.30 owed", "Not back yet", "Not sent".
+5. If something needs doing, a bar at the top of every part says so, with a button to take a payment or mark the car as returned. When nothing is wrong there is no bar.
+6. On a phone, the rental's number, the customer and the status are at the top.
+7. They start a new rental on a computer, and the words in the bottom bar can be read over a car's photo.
+
+### The rules
+- A car is late one hour after its return time, on the company's own clock. The bill counts late days the same way.
+- A rental that renews by itself is never late.
+- The refundable deposit is not part of what is owed.
+- Nothing is owed on a cancelled rental.
+- A manager without Payments sees no amounts.
+
+### What it does not do
+It does not charge for late days or close a rental by itself. It does not change what the renter sees.
+
+### How we know it is working
+Press Late on the Rentals list and compare it with the cars that are really missing.

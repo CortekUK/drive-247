@@ -112,6 +112,8 @@ type ChartPoint = HeroPoint & { secondary?: number };
  * measures this face, so it must not depend on its width.
  */
 export const HERO_CHART_HEIGHT = "h-[140px]";
+/** A shorter chart, for a page whose list matters more than its graph (Rentals). */
+const HERO_CHART_HEIGHT_COMPACT = "h-[72px]";
 
 /** A line's colour in light and in dark, written to the frame as `--color-<key>`. */
 type ChartConfig = Record<string, { light: string; dark: string }>;
@@ -169,6 +171,7 @@ export function HeroChart({
   note,
   anchor,
   today,
+  compact = false,
 }: {
   metrics: readonly HeroMetric[];
   defaultMetric?: string;
@@ -183,6 +186,8 @@ export function HeroChart({
    * useDayRollover re-renders a page left open with no data change.
    */
   today?: Date;
+  /** A shorter chart, so the list under it starts higher on the page. */
+  compact?: boolean;
 }) {
   const [metricKey, setMetricKey] = useState(defaultMetric ?? metrics[0]?.key);
   const [chosenRange, setRange] = useState<HeroRange>(defaultRange);
@@ -353,7 +358,7 @@ export function HeroChart({
         </div>
       </div>
 
-      <ChartFrame config={chartConfig} className={cn("aspect-auto w-full", HERO_CHART_HEIGHT)}>
+      <ChartFrame config={chartConfig} className={cn("aspect-auto w-full", compact ? HERO_CHART_HEIGHT_COMPACT : HERO_CHART_HEIGHT)}>
         <LineChart data={series.points} margin={{ top: 6, right: 4, bottom: 2, left: 4 }}>
           {/* Never a zero-height scale: an empty period draws a flat baseline. */}
           <YAxis hide domain={[0, (dataMax: number) => Math.max(1, dataMax)]} />

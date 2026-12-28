@@ -1,0 +1,42 @@
+# Spec 02 · The rental page and the New Rental bar
+
+**Feature:** feat-044 · Simpler rentals · **PRD stories:** 4, 5, 6, 7 · **Status:** Built
+
+## What this covers
+What one rental's page says without opening a part, on a computer and on a phone, and the bottom bar of New Rental.
+
+## Behaviour
+- **02.1** Payments in the left list says "$124.30 owed" in red, "Paid", or "Nothing to pay". The amount is the Payments part's own.
+- **02.2** Extras says "None", Agreement "Not sent" and Insurance "Not added" when there is nothing. While an answer is still being read the line is blank, never a guess. A draft with no customer keeps its questions.
+- **02.3** Handover says "Not picked up yet", "Car is out", "Not back yet" (late, in red), "Returned", or "Not needed" on a cancelled rental. Before pickup, how the keys are handed over is under it.
+- **02.4** The rental's status is under its number in the left list, in the Rentals list's words. There is no "All rentals" link there, as Ghulam asked on 2 Oct 2026.
+- **02.5** One bar is above every part when the car is late or money is owed: "27 days late · due back Dec 1 · $124.30 owed". With neither, there is no bar. Drafts, cancelled and rejected rentals have none.
+- **02.6** The bar's buttons are "Take a payment" and "Mark as returned". They open Payments and Handover; they take no money and close nothing. A button is not shown on the part it opens, or to staff who may only look.
+- **02.7** Payments no longer repeats how late the car is. When late days are not on the bill yet it still says how many, with the button that adds them.
+- **02.8** On a phone the top of the page shows the rental's number, the customer and the status.
+- **02.9** A manager without Payments sees no amount in the bar or the left list.
+- **02.10** The bottom bar of New Rental is close to solid on a computer, as it already was on a phone, so its words are readable over a car's photo. The booking site shares it.
+
+## Worked examples
+None. The sums are spec 01's.
+
+## Database
+None.
+
+## Functions
+None.
+
+## Screens
+Portal, `/rentals/[id]`: `use-rental-answers.ts` (the one read), `needs-bar.tsx` (the bar and the phone heading), `stages.ts` (`stageLines`), `app-sidebar-v2.tsx`, `split-plan.tsx`. New Rental: the booking site's `book-simple/choose-screen.tsx`.
+
+## Money and safety
+No button here charges anything. Adding late days to the bill works as before and still asks first.
+
+## Proof
+| Statement | Proved by |
+|---|---|
+| 02.3 (the words) | `evals/01-late-owed-and-status.test.ts` (Vitest) |
+| 02.1 to 02.10 on screen | QA report items 5 to 10 (a person has to see it) |
+
+## Not in this spec
+Taking a payment and handing over a car, which are unchanged.

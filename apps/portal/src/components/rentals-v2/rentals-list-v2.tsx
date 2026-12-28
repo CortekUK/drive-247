@@ -42,6 +42,9 @@ import { usePageSearch } from "@/components/shared/layout/page-search-slot";
 import { countActiveRentalFilters } from "@/components/rentals-v2/rentals-filter-panel";
 import { RentalsFilterPanel } from "@/components/rentals-v2/rentals-filter-panel";
 import { RentalsOverview } from "@/components/rentals-v2/rentals-overview";
+import { RentalStatusButtons } from "@/components/rentals-v2/rental-status-buttons";
+import { lateWords, neverRan, owedState } from "@/components/rentals-v2/rental-late";
+import { usePortalExperience } from "@/lib/v2-context";
 import { RentalsOverviewFlip } from "@/components/rentals-v2/rentals-overview-flip";
 import { ConnectedTimeline } from "@/components/timeline-v2/connected-timeline";
 import { useTenant } from "@/contexts/TenantContext";
@@ -137,6 +140,7 @@ const SKELETON_DATA = {
   allRentals: SKELETON_RENTALS,
   stats: { total: 8, active: 3, closed: 3, pending: 2, avgDuration: 7 },
   totalCount: SKELETON_RENTALS.length,
+  statusCounts: {} as Record<string, number>,
 };
 
 export function RentalsListV2() {
@@ -217,7 +221,10 @@ export function RentalsListV2() {
     [searchParams]
   );
 
-  const { data, isLoading: rentalsLoading } = useEnhancedRentals(filters);
+  // A company that worked in v1 and is only looking at v2 has old rentals nobody
+  // closed: those keep the words they had (the same rule as the Payments stage).
+  const { v2Link } = usePortalExperience();
+  const { data, isLoading: rentalsLoading } = useEnhancedRentals(filters, { showLate: !v2Link });
   const isLoading = useSkeletonLoading(rentalsLoading);
 
   // `rentals` (the hook's own page slice) and `totalPages` are deliberately not
@@ -226,10 +233,11 @@ export function RentalsListV2() {
   //
   // While loading, the page renders placeholder rentals through its real
   // overview and table, and <AutoSkeleton> turns that into the skeleton.
-  const { allRentals, stats, totalCount } = isLoading ? SKELETON_DATA : data || {
+  const { allRentals, stats, totalCount, statusCounts } = isLoading ? SKELETON_DATA : data || {
     allRentals: [],
     stats: null,
     totalCount: 0,
+    statusCounts: {} as Record<string, number>,
   };
 
   /**
@@ -424,18 +432,30 @@ export function RentalsListV2() {
     const currency = tenant?.currency_code || "USD";
     downloadCsv(
       csvFilename("rentals"),
-      ["Rental #", "Customer", "Vehicle", "Pickup", "Return", "Status", ...(canSeePayments ? ["Total", "Currency"] : []), "Booked on"],
+      ["Rental #", "Customer", "Vehicle", "Pickup", "Return", "Status", ...(canSeePayments ? ["Total", "Owed", "Currency"] : []), "Booked on"],
       allRentals.map((r) => [
         r.rental_number,
         r.customer?.name ?? "",
         r.vehicle ? `${r.vehicle.reg} (${r.vehicle.make} ${r.vehicle.model})` : "",
         csvDate(r.start_date),
         csvDate(r.end_date),
-        r.computed_status,
-        ...(canSeePayments ? [Number(r.billed_total ?? r.total_amount) || 0, currency] : []),
+        r.days_late ? lateWords(r.days_late) : r.computed_status,
+        ...(canSeePayments
+          ? [Number(r.billed_total ?? r.total_amount) || 0, neverRan(r.status) ? 0 : (r.owed_total ?? ""), currency]
+          : []),
         csvDate(r.created_at),
       ]),
     );
+  };
+
+  /** What a rental still owes, as the Owed column says it. */
+  const owedCell = (rental: EnhancedRental): RentalsTableRow["owed"] => {
+    const owed = Math.round((rental.owed_total ?? 0) * 100);
+    const state = rental.owed_total == null ? "none" : owedState(rental.status, Math.round((rental.billed_total ?? 0) * 100), owed);
+    return {
+      state,
+      text: state === "owed" ? formatCurrency(owed / 100, tenant?.currency_code || "USD") : state === "paid" ? "Paid" : "—",
+    };
   };
 
   /**
@@ -476,6 +496,8 @@ export function RentalsListV2() {
       start: rental.start_date,
       end: rental.end_date,
       status: rental.computed_status,
+      statusText: rental.days_late ? lateWords(rental.days_late) : null,
+      owed: owedCell(rental),
       tint:
         flag === "cancelling"
           ? "bg-red-500/5 border-l-2 border-l-red-500"
@@ -614,7 +636,7 @@ export function RentalsListV2() {
               stats={stats}
               rentals={allRentals}
               currencyCode={tenant?.currency_code || "USD"}
-              filtered={countActiveRentalFilters(filters) > 0 || !!filters.search}
+              filtered={countActiveRentalFilters(filters) > 0 || filters.status !== "all" || !!filters.search}
               onOpenCalendar={() => handleViewChange("calendar")}
             />
           }
@@ -636,6 +658,14 @@ export function RentalsListV2() {
       {currentView !== "calendar" && canEdit('rentals') && <RentalDrafts />}
       {currentView !== "calendar" && canEdit('rentals') && <CloseFinishedRentals />}
 
+      {currentView !== "calendar" && !teachEmptyRentals && (
+        <RentalStatusButtons
+          value={filters.status || "all"}
+          counts={statusCounts}
+          onChange={(status) => handleFiltersChange({ ...filters, status })}
+        />
+      )}
+
       {/* Calendar View */}
       {currentView === "calendar" ? (
             <ConnectedTimeline scope={{ kind: "all" }} fill onExit={() => handleViewChange("list")} />
@@ -650,6 +680,7 @@ export function RentalsListV2() {
           <RentalsTable
             partyLabel="Customer"
             showAmount={canSeePayments}
+            showOwed
             rows={visibleRentals.map(toTableRow)}
             onOpen={(id) => router.push(`/rentals/${id}`)}
             scrollRootRef={scrollRootRef}
@@ -698,7 +729,7 @@ export function RentalsListV2() {
       ) : (
         <div className="text-center py-8">
           <FileText className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-          <h3 className="text-lg font-medium mb-2">No rentals found</h3>
+          <h3 className="text-lg font-medium mb-2">{filters.status === "late" ? "Nothing is late" : "No rentals found"}</h3>
           <p className="text-muted-foreground mb-4">
             No rentals match your current filters
           </p>

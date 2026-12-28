@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { calculateDuration, getRentalStatus } from "@/lib/rental-utils";
 import { useTenant } from "@/contexts/TenantContext";
+import { countStatuses, openRentalStatus, owedCents, rentalDaysLate } from "@/components/rentals-v2/rental-late";
 
 export interface RentalFilters {
   captureStatus?: string;
@@ -54,6 +55,10 @@ export interface EnhancedRental {
    * where tax, fees and extras are separate charges (QA R2.12).
    */
   billed_total: number | null;
+  /** What is still to pay on those charges, in dollars. Null before any charge exists. */
+  owed_total?: number | null;
+  /** Whole days past its return and not back (0 when it is not late). Only with `showLate`. */
+  days_late?: number;
   status: string;
   computed_status: string;
   approval_status?: string;
@@ -92,7 +97,32 @@ export interface RentalStats {
 
 const ITEMS_PER_PAGE = 25;
 
-export const useEnhancedRentals = (filters: RentalFilters = {}) => {
+/** The API stops at 1,000 rows, so a long list of charges is read in pages. */
+async function readAllCharges(tenantId: string, rentalIds: string[]) {
+  const size = 1000;
+  const all: { rental_id: string; amount: number; remaining_amount: number | null }[] = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await (supabase as any)
+      .from("ledger_entries")
+      .select("rental_id, amount, remaining_amount")
+      .eq("tenant_id", tenantId)
+      .eq("type", "Charge")
+      .neq("category", "Security Deposit")
+      .in("rental_id", rentalIds)
+      .order("id", { ascending: true })
+      .range(from, from + size - 1);
+    // Money we could not read is shown as a dash, never as "Paid".
+    if (error) return null;
+    all.push(...(data ?? []));
+    if ((data ?? []).length < size) return all;
+  }
+}
+
+/**
+ * `showLate` (the v2 list, feat-044): a car past its return and not closed is
+ * "Late", not "Completed". Everyone else keeps the words they had.
+ */
+export const useEnhancedRentals = (filters: RentalFilters = {}, { showLate = false }: { showLate?: boolean } = {}) => {
   const { tenant } = useTenant();
   const {
     search = "",
@@ -136,7 +166,8 @@ export const useEnhancedRentals = (filters: RentalFilters = {}) => {
     bonzahStatus,
     depositHold,
     extensionRequested,
-    cancellationRequested
+    cancellationRequested,
+    showLate
   ];
 
   return useQuery({
@@ -201,7 +232,7 @@ export const useEnhancedRentals = (filters: RentalFilters = {}) => {
       // Get initial payments and bonzah policies for these rentals
       const rentalIds = rentalsData?.map((r: any) => r.id) || [];
 
-      const [{ data: initialPayments }, { data: bonzahPolicies }, { data: rentalReviews }, { data: charges }] = await Promise.all([
+      const [{ data: initialPayments }, { data: bonzahPolicies }, { data: rentalReviews }, charges] = await Promise.all([
         supabase
           .from("payments")
           .select("rental_id, amount, capture_status")
@@ -218,17 +249,13 @@ export const useEnhancedRentals = (filters: RentalFilters = {}) => {
           .select("rental_id, rating, is_skipped")
           .eq("tenant_id", tenant.id)
           .in("rental_id", rentalIds),
-        (supabase as any)
-          .from("ledger_entries")
-          .select("rental_id, amount")
-          .eq("tenant_id", tenant.id)
-          .eq("type", "Charge")
-          .neq("category", "Security Deposit")
-          .in("rental_id", rentalIds),
+        readAllCharges(tenant.id, rentalIds),
       ]);
 
       const billedMap = new Map<string, number>();
-      for (const c of (charges ?? []) as { rental_id: string; amount: number }[]) {
+      const remainingMap = new Map<string, (number | null)[]>();
+      for (const c of charges ?? []) {
+        remainingMap.set(c.rental_id, [...(remainingMap.get(c.rental_id) ?? []), c.remaining_amount]);
         billedMap.set(c.rental_id, Math.round(((billedMap.get(c.rental_id) ?? 0) + Number(c.amount || 0)) * 100) / 100);
       }
 
@@ -245,16 +272,19 @@ export const useEnhancedRentals = (filters: RentalFilters = {}) => {
       );
 
       // Transform and filter data - skip rentals with missing customer or vehicle
-      const enhancedRentals: EnhancedRental[] = (rentalsData || [])
+      const everyStatus: EnhancedRental[] = (rentalsData || [])
         .filter((rental: any) => rental.customers && rental.vehicles)
         .map((rental: any) => {
           const periodType = 'Monthly';
           const durationMonths = calculateDuration(rental.start_date, rental.end_date, periodType);
-          const computedStatus = getRentalStatus(rental.start_date, rental.end_date, rental.status, {
+          const clockStatus = getRentalStatus(rental.start_date, rental.end_date, rental.status, {
             returnTime: rental.return_time,
             autoExtendEnabled: rental.auto_extend_enabled,
             autoExtendStatus: rental.auto_extend_status,
           });
+          const daysLate = showLate ? rentalDaysLate(rental, tenant.timezone) : 0;
+          const computedStatus = showLate ? openRentalStatus(clockStatus, rental.status, daysLate) : clockStatus;
+          const remaining = remainingMap.get(rental.id);
           const initialPaymentData = initialPaymentMap.get(rental.id);
           const initialPaymentAmount = initialPaymentData?.amount || null;
           const paymentCaptureStatus = initialPaymentData?.capture_status || null;
@@ -275,6 +305,8 @@ export const useEnhancedRentals = (filters: RentalFilters = {}) => {
             protection_cost: protectionCost,
             total_amount: totalAmount,
             billed_total: billedMap.get(rental.id) ?? null,
+            owed_total: remaining ? owedCents(remaining) / 100 : null,
+            days_late: daysLate,
             status: rental.status,
             computed_status: computedStatus,
             approval_status: rental.approval_status,
@@ -313,13 +345,6 @@ export const useEnhancedRentals = (filters: RentalFilters = {}) => {
             const matchesCustomer = rental.customer?.name?.toLowerCase().includes(searchLower);
             const matchesVehicle = rental.vehicle?.reg?.toLowerCase().includes(searchLower);
             if (!matchesRentalNumber && !matchesCustomer && !matchesVehicle) return false;
-          }
-
-          // Apply status filter (handle both 'active' and 'Active' formats)
-          if (status !== "all") {
-            const normalizedFilter = status.toLowerCase();
-            const normalizedStatus = rental.computed_status.toLowerCase();
-            if (normalizedFilter !== normalizedStatus) return false;
           }
 
           // Apply duration filter (custom range takes precedence)
@@ -413,6 +438,12 @@ export const useEnhancedRentals = (filters: RentalFilters = {}) => {
           return true;
         });
 
+      // The status filter comes last, so the counts say how many each status
+      // button would show ('active' and 'Active' are both used).
+      const statusCounts = countStatuses(everyStatus.map((r) => r.computed_status));
+      const enhancedRentals =
+        status === "all" ? everyStatus : everyStatus.filter((r) => r.computed_status.toLowerCase() === status.toLowerCase());
+
       // Paginate filtered results
       const startIndex = (page - 1) * pageSize;
       const paginatedRentals = enhancedRentals.slice(startIndex, startIndex + pageSize);
@@ -433,6 +464,7 @@ export const useEnhancedRentals = (filters: RentalFilters = {}) => {
         allRentals: enhancedRentals,
         stats,
         totalCount: enhancedRentals.length,
+        statusCounts,
         totalPages: Math.ceil(enhancedRentals.length / pageSize)
       };
     },

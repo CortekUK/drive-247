@@ -49,8 +49,9 @@ export function useExtrasOverview(rentalId: string | null | undefined) {
 
   const e = extras.data ?? [];
   const d = drivers.data ?? [];
-  if (!extras.data && !drivers.data) return { value: null, note: null };
-  if (e.length === 0 && d.length === 0) return { value: null, note: null };
+  // Both read: only then is "None" true.
+  const loaded = !!extras.data && !!drivers.data;
+  if (e.length === 0 && d.length === 0) return { value: null, note: null, loaded };
 
   const value = [
     e.length ? `${e.length} add-on${e.length === 1 ? "" : "s"}` : null,
@@ -64,5 +65,5 @@ export function useExtrasOverview(rentalId: string | null | undefined) {
   ]
     .filter(Boolean)
     .join(" · ");
-  return { value, note: note || null };
+  return { value, note: note || null, loaded };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
-import { Activity, CalendarIcon, Inbox, ShieldCheck } from "lucide-react";
+import { CalendarIcon, Inbox, ShieldCheck } from "lucide-react";
 import { RentalFilters } from "@/hooks/use-enhanced-rentals";
 import { Button } from "@/components/ui-v2/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui-v2/popover";
@@ -15,20 +15,6 @@ interface Props {
   onClear: () => void;
   onClose: () => void;
 }
-
-/**
- * Status colours are the design-system set, and deliberately the same values
- * the table's own status badges use — a chip should look like the thing it
- * selects.
- */
-const STATUS_OPTIONS = [
-  { value: "all", label: "All", color: null },
-  { value: "active", label: "Active", color: "#16a34a" },
-  { value: "upcoming", label: "Upcoming", color: "#2563eb" },
-  { value: "pending", label: "Pending", color: "#d97706" },
-  { value: "completed", label: "Completed", color: "#64748b" },
-  { value: "cancelled", label: "Cancelled", color: "#dc2626" },
-];
 
 /**
  * These three are every value `bonzah_insurance_policies.status` actually
@@ -51,11 +37,11 @@ const normalizeDate = (date: Date | undefined) =>
  * Filters button with this, because once the panel is closed there is otherwise
  * nothing on screen to say the list is filtered at all.
  *
- * Search is excluded on purpose — the term stays visible in the search box.
+ * Status is not counted: its buttons are above the list, always in sight
+ * (feat-044). Search is excluded on purpose — the term stays visible in the search box.
  */
 export function countActiveRentalFilters(filters: RentalFilters): number {
   return [
-    filters.status && filters.status !== "all",
     filters.bonzahStatus,
     filters.startDateFrom,
     filters.startDateTo,
@@ -87,7 +73,6 @@ export function RentalsFilterPanel({ filters, onChange, onClear, onClose }: Prop
   const toggle = (key: keyof RentalFilters) =>
     onChange({ ...filters, [key]: filters[key] ? undefined : true, page: 1 });
 
-  const statusValue = filters.status || "all";
   const insuranceValue = filters.bonzahStatus || "all";
   const hasDates = !!(filters.startDateFrom || filters.startDateTo);
 
@@ -121,26 +106,6 @@ export function RentalsFilterPanel({ filters, onChange, onClear, onClose }: Prop
       onClose={onClose}
       activeCount={countActiveRentalFilters(filters)}
     >
-      <FilterSection
-        icon={<Activity className="size-3.5 text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]" />}
-        tint="bg-primary/10"
-        title="Status"
-        className="lg:col-span-2"
-      >
-        <div className="flex flex-wrap gap-2">
-          {STATUS_OPTIONS.map((o) => (
-            <FilterChip
-              key={o.value}
-              active={statusValue === o.value}
-              color={o.color}
-              onClick={() => set("status", o.value === "all" ? undefined : o.value)}
-            >
-              {o.label}
-            </FilterChip>
-          ))}
-        </div>
-      </FilterSection>
-
       <FilterSection
         icon={<ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" />}
         tint="bg-emerald-500/10"

@@ -71,6 +71,8 @@ import { RightRail, rentalRailTabs } from "./right-rail";
 import { ContextColumn, DOCK_CLEARANCE, RecordDock, RecordDockNav, contextTabPanels, useWiderThan } from "@/components/ui-v2/record-dock";
 import { EmptyHint, Panel } from "./_kit";
 import { CancelRequestedBar } from "./cancel-requested-bar";
+import { NeedsBar, PhoneHeading } from "./needs-bar";
+import { useRentalAnswers } from "./use-rental-answers";
 import { useDiscardUntouchedDraftOnLeave } from "../rental-drafts";
 import { StepsLeft } from "../new-rental/steps-left";
 
@@ -175,6 +177,7 @@ export function RentalDetailV2() {
 
   const { detail: loadedDetail, isLoading: detailLoading, notFound, error, refetch } = useRentalDetailV2(id);
   useRentalAgreementLive(id);
+  const answers = useRentalAnswers(loadedDetail);
   const isLoading = useSkeletonLoading(detailLoading);
   // An untouched draft is thrown away when the operator leaves it (QA P8.12).
   useDiscardUntouchedDraftOnLeave(loadedDetail?.rental as never, !readOnly);
@@ -266,6 +269,10 @@ export function RentalDetailV2() {
           <p className="mb-2 shrink-0 rounded-2xl bg-muted px-4 py-2 text-xs text-muted-foreground">
             View only. Your role can see this rental but not change it.
           </p>
+        )}
+        <PhoneHeading detail={detail} answers={answers} />
+        {!isLoading && !extension && !periodView && !overview && (
+          <NeedsBar detail={detail} answers={answers} stage={stage} onStage={onStage} readOnly={readOnly} />
         )}
         {!isLoading && <CancelRequestedBar rental={detail.rental} stage={stage} onStage={onStage} />}
         {!isLoading && !extension && !periodView && !overview && (
