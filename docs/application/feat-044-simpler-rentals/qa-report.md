@@ -1,6 +1,6 @@
 # QA report · feat-044 · Simpler rentals
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 23 checked
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 24 checked
 
 Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
 
@@ -170,4 +170,12 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - **Do:** 1. On your phone open a rental whose customer finished the ID check, on Customer. 2. Open a rental whose customer did not.
 - **You should see:** licence front, licence back and selfie one under the other, each the full width of the card. For the customer who did not finish, three short boxes saying Not on file.
 - **How to be sure:** tap a licence to unblur it. The whole card fits and can be read.
+- [ ] Checked
+
+### 24. Small text lines up on a phone
+
+- **Why by hand:** spec 02.19, a screen
+- **Do:** 1. On your phone open a rental. 2. Look at Mileage and Pricing on Vehicle. 3. Look at the fees on When & where.
+- **You should see:** "Excess", "This rental", "Delivery fee" and "Collection fee" all start on the left, under the heading of their card.
+- **How to be sure:** no small text sits alone on the right.
 - [ ] Checked

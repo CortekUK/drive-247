@@ -870,7 +870,7 @@ function PlaceRow({
             {loc ? `At ${loc.name}` : HOW_LABEL[end.how][side]}
           </span>
         )}
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ml-auto text-xs text-muted-foreground max-md:ml-0 max-md:basis-full">
           {feeName} <span className="font-semibold text-foreground">{feeText}</span>
         </span>
       </div>
