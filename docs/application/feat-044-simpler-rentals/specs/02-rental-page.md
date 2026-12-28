@@ -21,6 +21,7 @@ What one rental's page says without opening a part, on a computer and on a phone
 - **02.13** Nothing sticks out of a card or is cut inside one, on a computer or a phone. On a tall screen the cards fill the page as before. On a short one they keep their height and the part scrolls: the three ID photos, the car's photos, the map, the agreement and the insurance upload box all show in full.
 - **02.14** The left list writes When & where without the year ("Jan 21 → Jan 22"), so the return date is never cut. A rental of about a year or more keeps the years.
 - **02.15** On a phone every window opened from the rental page fits inside it. Its buttons are at the bottom, one to a row, the main one first. Add a charge shows its step there too, as Add customer does. Charges and Payments have a × beside the title. Payment plan gives each payment's name and days a line of their own. The agreement shows long values, such as an email, over two lines instead of cutting them. Titles and the text under them start at the left, and two buttons one above the other have a gap between them. In Add a charge, the due date's quick choices are above its calendar, so all seven days show.
+- **02.16** On a phone the rental page has one scroll, the page's own. The heading and the steps move away with the page, the last card stops clear of the bottom menu, and moving to another part starts at its top. A computer keeps its own scroll in each column.
 
 ## Worked examples
 None. The sums are spec 01's.
@@ -41,7 +42,7 @@ No button here charges anything. Adding late days to the bill works as before an
 | Statement | Proved by |
 |---|---|
 | 02.3 (the words) | `evals/01-late-owed-and-status.test.ts` (Vitest) |
-| 02.1 to 02.15 on screen | QA report items 5 to 10, 19 and 20 (a person has to see it) |
+| 02.1 to 02.16 on screen | QA report items 5 to 10, 19, 20 and 21 (a person has to see it) |
 
 ## Not in this spec
 Taking a payment and handing over a car, which are unchanged.

@@ -1,6 +1,6 @@
 # QA report · feat-044 · Simpler rentals
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 20 checked
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 21 checked
 
 Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
 
@@ -147,3 +147,11 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - [ ] Checked
 - [ ] **Failed** · Hamza · 28 Dec 2026, before the fix
 - **They said:** a screenshot of the Charges window on a phone, with Close over the title and "Take a payment" off the edge.
+
+### 21. One scroll on a phone
+
+- **Why by hand:** spec 02.16, a screen
+- **Do:** 1. On your phone open any rental. 2. Swipe up slowly on Customer. 3. Tap the round menu and go to Payments. 4. Swipe to the end.
+- **You should see:** everything moves together in one swipe, the heading and the steps included. Payments opens at its top. The last card stops above the bottom menu.
+- **How to be sure:** nothing on the page scrolls on its own inside a small window.
+- [ ] Checked

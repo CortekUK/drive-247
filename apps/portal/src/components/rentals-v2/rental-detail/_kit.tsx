@@ -412,7 +412,8 @@ export function Panel({
           `pr-6` gutter to spend, so it can be pulled out there. */}
       <div
         className={cn(
-          "mt-7 min-h-0 flex-1 space-y-6 overflow-y-auto no-scrollbar",
+          // On a phone the page is the one scroll, so the body shows at full height.
+          "mt-7 min-h-0 flex-1 space-y-6 overflow-y-auto no-scrollbar max-md:flex-none max-md:overflow-visible",
           fill ? "mt-5 -mr-3 pt-1.5 pb-3 pl-1.5 pr-3 max-md:mr-0 max-md:pr-1.5" : "pt-1.5 pb-3 pl-1.5 pr-1.5"
         )}
       >
