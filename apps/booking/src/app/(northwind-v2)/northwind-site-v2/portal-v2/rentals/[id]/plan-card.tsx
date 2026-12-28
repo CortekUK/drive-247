@@ -44,6 +44,9 @@ interface RequestRow { id: string; requested_end_date: string; current_end_date:
 
 const PLAN_KEY = 'nw-rental-plan';
 
+/** "Oct 1": the charged extra days beside these are written without the year too. */
+const dayOnly = (iso: string) => formatDate(iso).replace(/, \d{4}$/, '');
+
 function useRentalPlan(rentalId: string) {
   return useQuery({
     queryKey: [PLAN_KEY, rentalId],
@@ -95,7 +98,7 @@ export function useExtraDays(rentalId: string): { toCome: Array<{ id: string; la
   return {
     toCome: data?.plan?.status === 'void' ? [] : extra
       .filter((r) => r.state === 'scheduled')
-      .map((r) => ({ id: r.id, label: `Extra days · ${formatDate(r.period_start)} to ${formatDate(r.period_end)}`, amount: amountToCents(r.total_amount) / 100 })),
+      .map((r) => ({ id: r.id, label: `Extra days · ${dayOnly(r.period_start)} to ${dayOnly(r.period_end)}`, amount: amountToCents(r.total_amount) / 100 })),
     bookedUntil: extra.reduce<string | null>((first, r) => (first === null || r.period_start < first ? r.period_start : first), null),
     // Parts of the booking itself that will never be taken, because the rental ended first.
     dropped: (data?.rows ?? []).filter((r) => r.kind !== 'extension' && r.state === 'cancelled').reduce((sum, r) => sum + amountToCents(r.total_amount), 0) / 100,
