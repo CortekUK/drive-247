@@ -779,7 +779,7 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
               </Badge>
             )}
             {state === "not_sent" ? (
-              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground max-lg:basis-full max-lg:whitespace-normal">
                 {firstName} has not been asked to sign anything yet
               </span>
             ) : (
