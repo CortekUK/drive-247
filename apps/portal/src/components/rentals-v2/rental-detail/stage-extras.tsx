@@ -602,7 +602,7 @@ export function StageExtras({ detail }: StageProps) {
           {/* Add one, right here. */}
           {canEdit && (
             <form
-              className="mt-3 grid shrink-0 grid-cols-[1.3fr_1.3fr_1fr_auto] items-center gap-2"
+              className="mt-3 grid shrink-0 grid-cols-[1.3fr_1.3fr_1fr_auto] items-center gap-2 max-sm:grid-cols-1"
               onSubmit={(ev) => {
                 ev.preventDefault();
                 addDriver.mutate();
