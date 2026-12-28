@@ -106,7 +106,7 @@ export function VehicleSeoSection({ vehicleId, make, model, year, daily, canEdit
         </Button>
       ) : undefined}
     >
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <Field label="Title" hint={`${title.length || auto.title.length} characters · about 60 show on Google`}>
           <input className={inputCls} disabled={!canEdit} value={title} placeholder={auto.title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
         </Field>

@@ -358,7 +358,7 @@ export function GrowingTextarea({
 }) {
   const id = useContext(FieldId);
   return (
-    <div className="grid">
+    <div className="grid grid-cols-1">
       <div aria-hidden className={cn(textareaCls, "invisible col-start-1 row-start-1 block pr-5 break-words whitespace-pre-wrap")}>
         {(value || placeholder || "") + " "}
       </div>
