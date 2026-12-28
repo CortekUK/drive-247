@@ -1,6 +1,6 @@
 # QA report · feat-044 · Simpler rentals
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 22 checked
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 23 checked
 
 Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
 
@@ -162,4 +162,12 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - **Do:** 1. On your phone open a cancelled rental (R-946201) and look under the heading of each part. 2. Open the same rental on a computer.
 - **You should see:** on the phone, no grey "Clear customer", "Clear vehicle", "Locked" or "Send the agreement". On the computer they are there, grey, and hovering one says why.
 - **How to be sure:** every action left under a heading on the phone does something when you tap it.
+- [ ] Checked
+
+### 23. ID pictures on a phone
+
+- **Why by hand:** spec 02.18, a screen
+- **Do:** 1. On your phone open a rental whose customer finished the ID check, on Customer. 2. Open a rental whose customer did not.
+- **You should see:** licence front, licence back and selfie one under the other, each the full width of the card. For the customer who did not finish, three short boxes saying Not on file.
+- **How to be sure:** tap a licence to unblur it. The whole card fits and can be read.
 - [ ] Checked
