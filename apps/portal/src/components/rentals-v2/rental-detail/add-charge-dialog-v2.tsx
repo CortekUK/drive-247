@@ -417,7 +417,7 @@ function DueDatePicker({
                   setMonth(d);
                 }}
                 className={cn(
-                  "flex items-center justify-between rounded-md px-2.5 py-2 text-left text-sm transition-colors duration-200 ease-out motion-reduce:transition-none",
+                  "flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-sm max-sm:whitespace-nowrap max-sm:px-1.5 max-sm:text-[13px] transition-colors duration-200 ease-out motion-reduce:transition-none",
                   on ? "bg-primary/[0.08] font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]" : "text-foreground hover:bg-muted/60"
                 )}
               >
