@@ -12,7 +12,7 @@ import { CarWindow, WindowBody, WindowForm } from "./car-window";
 import { AffixInput, Aside, Field, NumberInput, TextInput, fmtDate, fmtDateTime, textareaCls, todayISO, useFmt } from "./kit";
 import type { VehicleRecord } from "./use-vehicle-record";
 import { FixButton } from "./vehicle-head";
-import { blockDraftProblem, type Fix, type OffSiteReason } from "./vehicle-rules";
+import { blockDraftProblem, eventText, type Fix, type OffSiteReason } from "./vehicle-rules";
 import type { VehicleWindow } from "./vehicle-view";
 
 export type Retirement = {
@@ -179,6 +179,7 @@ const EVENT_ICON: Record<string, React.ComponentType<{ className?: string }>> = 
 };
 
 function Activity({ events, loading }: { events: VehicleEvent[]; loading: boolean }) {
+  const fmt = useFmt();
   if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (events.length === 0) return <p className="text-sm text-muted-foreground">Nothing has happened yet.</p>;
   return (
@@ -190,8 +191,8 @@ function Activity({ events, loading }: { events: VehicleEvent[]; loading: boolea
             <span className="absolute top-0.5 -left-[34px] flex size-5 items-center justify-center rounded-full bg-popover ring-1 ring-foreground/10">
               <Icon className="size-3 text-muted-foreground" />
             </span>
-            <p className="text-sm font-medium [overflow-wrap:anywhere]">{e.event_type === "service_removed" ? `Removed service: ${e.summary}` : e.summary}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{fmtDateTime(e.event_date)}</p>
+            <p className="text-sm font-medium [overflow-wrap:anywhere]">{eventText(e, fmt.money)}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{fmtDateTime(e.created_at)}</p>
           </li>
         );
       })}

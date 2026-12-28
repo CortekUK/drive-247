@@ -68,6 +68,15 @@ export function carMatchesSearch(
 
 export const plateTakenText = (plate: string) => `You already have a car with plate ${plate.trim().toUpperCase()}.`;
 
+/** What Activity says for an event. The database writes a sale and a removed service in words of its own. */
+export function eventText(event: { event_type: string; summary: string }, money: (amount: number) => string): string {
+  if (event.event_type === "service_removed") return `Removed service: ${event.summary}`;
+  if (event.event_type !== "disposal") return event.summary;
+  const sold = event.summary.match(/^Vehicle sold for (\d+(?:\.\d+)?)/);
+  if (sold) return Number(sold[1]) > 0 ? `Retired, sold for ${money(Number(sold[1]))}` : "Retired";
+  return /^Disposal reversed/.test(event.summary) ? "Retire undone, back in the fleet" : event.summary;
+}
+
 /** The reminders a new inspection or registration date replaces, by the start of their rule code. */
 export const REMINDER_OF: Record<string, string> = { mot_due_date: "MOT_", tax_due_date: "TAX_" };
 
