@@ -109,23 +109,6 @@ export async function middleware(request: NextRequest) {
   // 'original' and continues exactly as before.
   // Still read on a v2 link: it also learns whether the site is on hold.
   const rowSaysV2 = tenantSlug ? await readTenantGetsV2Site(tenantSlug) : false;
-
-  // The `v2-<slug>` early-access booking link is only safe for a company whose
-  // row is genuinely on v2 (portal_experience = 'v2'). A company still on v1
-  // reached through its v2 link would get the v2 booking flow, which is only
-  // finished for v2 companies: for a v1 company it took a booking with no price
-  // ($0 to pay), no insurance and no agreement, then auto-cancelled it
-  // (R-dbafb2, East Peak Rentals, 28 Dec 2026). Send those visitors to the
-  // company's normal v1 booking site at its own address instead, which prices,
-  // insures and makes the agreement correctly. Genuine v2 companies never use
-  // the `v2-` prefix (their own address is v2), so they are untouched.
-  if (onV2Link && !rowSaysV2 && tenantSlug) {
-    const proto =
-      request.headers.get('x-forwarded-proto') || request.nextUrl.protocol.replace(':', '') || 'https';
-    const target = hostname.replace(/^v2-/i, '');
-    return NextResponse.redirect(`${proto}://${target}${pathname}${request.nextUrl.search}`, 307);
-  }
-
   const onV2Portal = onV2Link || rowSaysV2;
 
   // feat-021: a company that skipped the card at signup has its booking site on
