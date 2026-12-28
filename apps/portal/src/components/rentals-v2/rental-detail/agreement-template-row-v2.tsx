@@ -464,7 +464,7 @@ export function AgreementTemplateRowV2({ rental, choice, mileage, canEdit, busy,
 
       {/* ── the document itself, filling the card (inline mode) ─────────── */}
       {inlinePreview && (
-        <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-3xl bg-muted p-5 no-scrollbar">
+        <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-3xl bg-muted p-5 no-scrollbar lg:min-h-72 lg:basis-0">
           {!selected ? (
             <p className="flex h-full items-center justify-center text-sm text-muted-foreground">
               The built-in agreement is filled in when it is sent — pick a template to see it here.
@@ -545,7 +545,7 @@ export default AgreementTemplateRowV2;
 /** Section's look, as a column that fills its parent — for the inline preview. */
 function InlineShell({ title, description, children }: { title?: string; description?: string; children: React.ReactNode }) {
   return (
-    <div className={`${cardCls} flex h-full min-h-0 flex-col p-6`}>
+    <div className={`${cardCls} flex h-full flex-col p-6`}>
       <div className="mb-5 shrink-0">
         <h3 className="font-heading text-sm font-semibold">{title}</h3>
         {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}

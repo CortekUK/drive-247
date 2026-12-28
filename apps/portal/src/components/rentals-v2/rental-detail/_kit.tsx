@@ -394,7 +394,7 @@ export function Panel({
         <h2 className="font-heading text-2xl font-medium tracking-tight">{title}</h2>
         {(description || action) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-            {description && <p className="text-sm text-muted-foreground">{description}</p>}
+            {description && <p className="text-pretty text-sm text-muted-foreground">{description}</p>}
             {action}
           </div>
         )}
@@ -758,7 +758,7 @@ export function StageAction({
       disabled={disabled}
       className={cn(
         // disabled: variants also catch a disabled <fieldset> (a view-only role, feat-031 R10)
-        "disabled:cursor-not-allowed disabled:!text-muted-foreground/50 inline-flex items-center gap-1.5 rounded-md text-sm font-medium outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-ring/40 motion-reduce:transition-none",
+        "disabled:cursor-not-allowed disabled:!text-muted-foreground/50 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md text-sm font-medium outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-ring/40 motion-reduce:transition-none",
         disabled
           ? "cursor-not-allowed text-muted-foreground/50"
           : "text-primary hover:text-primary/80 dark:text-[hsl(var(--v2-link,var(--primary)))]"

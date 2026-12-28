@@ -415,7 +415,7 @@ export function StageExtras({ detail }: StageProps) {
           still change, both are edited right here — no dialog. */}
       <div className="flex h-full min-h-0 flex-col gap-4 max-lg:h-auto">
         {/* ── add-ons ──────────────────────────────────────────────────────── */}
-        <Surface className="relative flex min-h-0 flex-1 flex-col p-5">
+        <Surface className="relative flex min-h-36 flex-1 flex-col p-5">
           <div data-tour="rental-addons" className="flex items-center gap-2.5">
             <h3 className="font-heading text-sm font-semibold">Add-ons</h3>
             <span className="flex-1 text-xs text-muted-foreground">
@@ -533,7 +533,7 @@ export function StageExtras({ detail }: StageProps) {
         </Surface>
 
         {/* ── additional drivers ───────────────────────────────────────────── */}
-        <Surface className="flex min-h-0 flex-1 flex-col p-5">
+        <Surface className="flex min-h-36 flex-1 flex-col p-5">
           <div data-tour="rental-drivers" className="flex items-center gap-2.5">
             <h3 className="font-heading text-sm font-semibold">Additional drivers</h3>
             <span className="flex-1 text-xs text-muted-foreground">Each needs their own ID check and signature</span>
