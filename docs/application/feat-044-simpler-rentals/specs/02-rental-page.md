@@ -24,7 +24,7 @@ What one rental's page says without opening a part, on a computer and on a phone
 - **02.16** On a phone the rental page has one scroll, the page's own. The heading and the steps move away with the page, the last card stops clear of the bottom menu, and moving to another part starts at its top. A computer keeps its own scroll in each column.
 - **02.17** On a phone an action in a part's heading that cannot be used (Clear customer, Clear vehicle, Locked, Send the agreement, the insurance button, Take a payment, Cancel rental) is not shown. When it can be used it is. A computer still shows it grey, with the reason on hover.
 - **02.18** On a phone the licence front, licence back and selfie are one under the other, each the full width of the card, on Customer and in the ID check window. One with no picture is a short box that says Not on file. A computer keeps the three side by side.
-- **02.19** On a phone the small line under Mileage, under Pricing, and the delivery and collection fees in When & where start on the left, in line with the rest of their card.
+- **02.19** The small line of Mileage, of Pricing, and the delivery and collection fees in When & where start on the left whenever they are on a line of their own, on a phone and on a computer. Where they fit beside what comes before, they sit on the right of that row.
 
 ## Worked examples
 None. The sums are spec 01's.

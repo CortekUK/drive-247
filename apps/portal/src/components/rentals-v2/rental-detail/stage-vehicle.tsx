@@ -392,7 +392,7 @@ export function StageVehicle({ detail, refetch }: StageProps) {
                     };
                   })}
                 />
-                <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground max-md:ml-0">
+                <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   {overridden && (
                     <span title="These figures were set for this rental. The car's own defaults are on its page.">
                       <Pill tone="neutral">Set for this rental</Pill>
@@ -459,7 +459,7 @@ export function StageVehicle({ detail, refetch }: StageProps) {
                     value: rate != null && Number(rate) > 0 ? `${formatCurrency(Number(rate), currency)}/${TIER_SHORT[tier]}` : "—",
                   }))}
                 />
-                <span hidden={!canSeePayments} className="ml-auto text-xs text-muted-foreground max-md:ml-0">
+                <span hidden={!canSeePayments} className="text-xs text-muted-foreground">
                   This rental{" "}
                   <span className="font-semibold text-foreground">
                     {rental.monthly_amount != null ? formatCurrency(Number(rental.monthly_amount), currency) : "—"}
@@ -502,6 +502,9 @@ export function StageVehicle({ detail, refetch }: StageProps) {
 /**
  * Three tiers in one line — daily, weekly, monthly — the one this hire runs
  * on filled in. Mileage and Pricing both use it, so the two read the same.
+ * It takes the spare room after it, so the words that follow sit on the right
+ * while they fit beside it, and start on the left once they drop to a line of
+ * their own (Hamza, 28 Dec 2026).
  */
 function TierRow({
   tiers,
@@ -511,7 +514,7 @@ function TierRow({
   activeTier: "daily" | "weekly" | "monthly" | null;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="mr-auto flex flex-wrap items-center gap-1.5">
       {tiers.map((t) => {
         const active = t.tier === activeTier;
         return (

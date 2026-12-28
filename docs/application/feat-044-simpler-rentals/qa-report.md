@@ -172,10 +172,10 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - **How to be sure:** tap a licence to unblur it. The whole card fits and can be read.
 - [ ] Checked
 
-### 24. Small text lines up on a phone
+### 24. Small text lines up
 
 - **Why by hand:** spec 02.19, a screen
-- **Do:** 1. On your phone open a rental. 2. Look at Mileage and Pricing on Vehicle. 3. Look at the fees on When & where.
+- **Do:** 1. On your phone open a rental. 2. Look at Mileage and Pricing on Vehicle. 3. Look at the fees on When & where. 4. Do the same on a computer.
 - **You should see:** "Excess", "This rental", "Delivery fee" and "Collection fee" all start on the left, under the heading of their card.
-- **How to be sure:** no small text sits alone on the right.
+- **How to be sure:** no small text sits alone on the right. On a wide screen it may share the row with the prices, and then it is on the right.
 - [ ] Checked
