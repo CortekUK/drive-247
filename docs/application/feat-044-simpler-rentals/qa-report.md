@@ -1,6 +1,6 @@
 # QA report · feat-044 · Simpler rentals
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 28 checked
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 29 checked
 
 Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
 
@@ -210,4 +210,12 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - **Do:** 1. On your phone open a rental. 2. In the bottom menu tap the bell, then the clock, then the sparkle. 3. On a rental that is not paid yet, open When & where and find Promo code.
 - **You should see:** each notification in its own card; Activity in one white card per day; Trax with four questions, one per row; the promo code box under its title.
 - **How to be sure:** nothing is cut off on the right, and the last row can be scrolled fully into view.
+- [ ] Checked
+
+### 29. Picking dates for a new rental on a phone
+
+- **Why by hand:** spec 05, a screen
+- **Do:** 1. On your phone tap the plus (Rental). 2. Tap Dates and times. 3. Scroll through the calendar and the times. 4. Tap "See … free cars". 5. Pick a car.
+- **You should see:** the whole calendar and the times with nothing over them; the place and dates scroll away; after the button, the cars; "Continue to payment" at the bottom again.
+- **How to be sure:** you can tap a day in the last week of the month without anything in the way.
 - [ ] Checked
