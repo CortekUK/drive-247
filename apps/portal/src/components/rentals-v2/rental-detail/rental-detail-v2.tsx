@@ -341,10 +341,9 @@ export function RentalDetailV2() {
               its context. The column reaches into main's 16px right padding
               (`md:-mr-4`) so the tab divider meets the window edge, and the
               tint reaches the top and bottom edges the same way. Its left edge
-              is not a line: the tint starts at the stage cards' edge, 24px out in
-              the gutter, and fades in over 56px (a mask), so the page wash
-              melts into it without washing over the cards. Light only —
-              dark mode stays one tone.
+              IS a line, and the tint starts at it: faded in, the column read as
+              part of the stage beside it (Hamza, 28 Dec 2026). The line is there
+              in dark mode too; the tint is light only.
 
               The override is for this screen only, so the shared
               `timeline.css` is untouched: even 16px padding either side (the
@@ -353,7 +352,7 @@ export function RentalDetailV2() {
           <div className="relative flex min-h-0 flex-1 flex-col md:-mr-4 [&_.tl-context-body]:!px-4">
             <div
               aria-hidden
-              className="pointer-events-none absolute -bottom-4 -left-6 -top-4 right-0 [mask-image:linear-gradient(to_right,transparent,black_3.5rem)] [background:linear-gradient(hsl(var(--chart-3)/0.09),hsl(var(--chart-3)/0.09)),hsl(var(--card))] dark:hidden"
+              className="pointer-events-none absolute -bottom-4 -top-4 left-0 right-0 border-l border-foreground/15 [background:linear-gradient(hsl(var(--chart-3)/0.09),hsl(var(--chart-3)/0.09)),hsl(var(--card))] dark:[background:none]"
             />
             <div className="relative flex min-h-0 flex-1 flex-col">
               <RightRail key={phase} detail={detail} refetch={onRefetch} />

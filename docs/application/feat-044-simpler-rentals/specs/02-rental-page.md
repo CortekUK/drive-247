@@ -28,6 +28,9 @@ What one rental's page says without opening a part, on a computer and on a phone
 - **02.20** On a phone the small text of a card is under its title, not beside it: Add-ons (its note, then the days and total), Additional drivers, Photos, Payment plan and Payments. A status chip stays beside the title. A computer keeps them on one row.
 - **02.21** On a phone each add-on that can still be changed shows its picture and full name on one line, and its count and price on the next.
 - **02.22** When & where names its fees with a colon ("Delivery fee: Free", "Collection fee: Free"). On a phone each of Pickup and Drop-off reads down in this order: title, place, address, fee. The labels on the map do not cover its + and − buttons.
+- **02.23** On a phone the promo code box and its Apply button are under the words "Promo code", across the card.
+- **02.24** On a computer the right side (Management, Messages, Notifications, Activity, Trax) has a line down its left edge, from top to bottom, and its light tint starts at that line.
+- **02.25** On a phone Notifications, Activity and Trax open on a light tinted ground. Each notification is its own card (a critical one has a red edge) with a button to mark it read; Activity is one card per day with a line between rows; Trax shows its questions one per row.
 
 ## Worked examples
 None. The sums are spec 01's.
@@ -48,7 +51,7 @@ No button here charges anything. Adding late days to the bill works as before an
 | Statement | Proved by |
 |---|---|
 | 02.3 (the words) | `evals/01-late-owed-and-status.test.ts` (Vitest) |
-| 02.1 to 02.22 on screen | QA report items 5 to 10 and 19 to 26 (a person has to see it) |
+| 02.1 to 02.25 on screen | QA report items 5 to 10 and 19 to 28 (a person has to see it) |
 
 ## Not in this spec
 Taking a payment and handing over a car, which are unchanged.

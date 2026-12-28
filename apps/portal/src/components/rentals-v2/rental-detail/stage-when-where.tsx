@@ -659,10 +659,11 @@ function PromoRow({
   }
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-3">
+      {/* On a phone the box goes under its title (Hamza, 28 Dec 2026). */}
+      <div className="flex items-center justify-between gap-3 max-md:flex-col max-md:items-stretch max-md:gap-2">
         <span className="text-sm font-medium">Promo code</span>
         {typed ? (
-          <span className="flex items-center gap-2 text-sm">
+          <span className="flex items-center gap-2 text-sm max-md:justify-between">
             <span className="font-medium text-[#16a34a]">
               {typed.code} applied — {describe(typed)}
             </span>
@@ -683,7 +684,7 @@ function PromoRow({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Code"
-              className="h-8 w-36 rounded-full border border-foreground/10 bg-background px-3 text-sm uppercase outline-none focus:ring-2 focus:ring-primary/30"
+              className="h-8 w-36 max-md:w-auto max-md:min-w-0 max-md:flex-1 rounded-full border border-foreground/10 bg-background px-3 text-sm uppercase outline-none focus:ring-2 focus:ring-primary/30"
             />
             <Button size="sm" variant="outline" type="submit" disabled={checking || !input.trim()}>
               {checking ? "Checking…" : "Apply"}
