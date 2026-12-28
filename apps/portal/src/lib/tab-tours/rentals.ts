@@ -118,7 +118,7 @@ const list: TabTourTopic = {
       label: 'A rental',
       title: 'One entry per rental',
       body: 'Its number, the customer and vehicle, pickup and return, the total and the status. Click anywhere on the row to open it. Newest come first.',
-      mobileBody: 'Each card is one rental: its number, the customer and vehicle, pickup and return, the total and the status. Tap a card to open it.',
+      mobileBody: 'Its number, the customer and vehicle, pickup and return, the total and the status. Swipe the table sideways to see it all, and tap a row to open it.',
       route: '/rentals',
       anchors: ['[data-tour="rental-row"]'],
       // Set so the phone wording is used (it only applies with phone anchors).

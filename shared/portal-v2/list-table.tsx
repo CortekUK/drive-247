@@ -139,7 +139,7 @@ export function useProgressiveRows<T>(rows: readonly T[], resetKey: string): Pro
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) showMore();
       },
-      // A box that does not scroll (a phone-cards list, which scrolls with the
+      // A box that does not scroll (a phone list, which scrolls down with the
       // page) is no root at all: the sentinel would always sit inside it and
       // every row would load at once. The viewport is the root then.
       { root: scrollsItself(scrollRootRef.current) ? scrollRootRef.current : null, rootMargin: "300px 0px", threshold: 0 },
@@ -174,9 +174,12 @@ export function useProgressiveRows<T>(rows: readonly T[], resetKey: string): Pro
   };
 }
 
-function scrollsItself(el: HTMLElement | null): boolean {
+/** Whether a list's box scrolls down by itself, or its rows scroll with the page (a phone). */
+export function scrollsItself(el: HTMLElement | null): boolean {
   if (!el || typeof getComputedStyle !== "function") return false;
-  return getComputedStyle(el).overflowY !== "visible";
+  // The height cap, not `overflowY`: a box that only scrolls sideways reports
+  // `auto` for both.
+  return getComputedStyle(el).maxHeight !== "none";
 }
 
 /** Tailwind's `md`. Below it a list keeps the fixed 520px box. */
@@ -353,6 +356,7 @@ export function ListTable({
   fillViewport = false,
   surface = "card",
   phoneCards = false,
+  phoneScroll = false,
   children,
 }: {
   rows: RowsShell;
@@ -376,6 +380,13 @@ export function ListTable({
    * so an app that does not style it keeps the table.
    */
   phoneCards?: boolean;
+  /**
+   * Below `md` the table stays a table that scrolls sideways, and its rows
+   * scroll down with the page instead of inside a 520px box. The rule is the
+   * host app's CSS, keyed on `data-phone-scroll` (the operator portal's; the
+   * customer portal uses `phoneCards`). Off by default.
+   */
+  phoneScroll?: boolean;
   children: ReactNode;
 }) {
   // ListTable only renders with its table, so the scroll root is mounted by
@@ -386,6 +397,7 @@ export function ListTable({
     <CardContent
       ref={rows.scrollRootRef}
       data-phone-cards={phoneCards ? "" : undefined}
+      data-phone-scroll={phoneScroll ? "" : undefined}
       className={cn(V2_LIST_CLASSES.scrollRoot, fillViewport && V2_LIST_CLASSES.fillViewport)}
       style={fillCap !== undefined ? { maxHeight: fillCap } : undefined}
     >
@@ -395,11 +407,13 @@ export function ListTable({
 
       {/* The sentinel, inside the scroll container after the last row. The
           bars read as "more coming" on a slow frame; `aria-hidden` because
-          the footer line says the same thing in words. */}
+          the footer line says the same thing in words. With `phoneScroll` it
+          is as wide as the table: at the box's own width it left the view once
+          the table was swiped sideways, and no more rows arrived. */}
       {rows.hasMore && (
-        <div ref={rows.sentinelRef} aria-hidden="true" className="space-y-3 px-4 py-4">
+        <div ref={rows.sentinelRef} aria-hidden="true" className={cn("space-y-3 px-4 py-4", phoneScroll && minWidth)}>
           {[0, 1].map((row) => (
-            <div key={row} className="flex items-center gap-4">
+            <div key={row} className={cn("flex items-center gap-4", phoneScroll && "sticky left-4 w-fit")}>
               <div className="h-3 w-20 animate-pulse rounded-full bg-v2-muted" />
               <div className="h-3 w-28 animate-pulse rounded-full bg-v2-muted" />
               <div className="h-3 w-16 animate-pulse rounded-full bg-v2-muted" />

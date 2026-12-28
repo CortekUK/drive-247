@@ -52,6 +52,7 @@ import {
   Sparkles,
   TicketPercent,
   TrendingUp,
+  BarChart3,
   Users,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
@@ -199,7 +200,10 @@ function useBuildNav(): AdminNav {
           {
             label: 'Internal',
             icon: Inbox,
-            items: [{ name: 'Team Board', href: '/admin/team-board', icon: ClipboardList }],
+            items: [
+              { name: 'Team Board', href: '/admin/team-board', icon: ClipboardList },
+              { name: 'Ads', href: '/admin/ads', icon: BarChart3 },
+            ],
           },
         ]
       : [];

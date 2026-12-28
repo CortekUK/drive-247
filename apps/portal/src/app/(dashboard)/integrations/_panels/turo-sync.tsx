@@ -15,6 +15,13 @@
 // the "Drive247 Turo Bridge" extension (now on the Chrome Web Store, Oct 2
 // 2026), paste a pairing code, run a sync. If that flow changes, change both.
 //
+// FREE FOR EVERY V2 COMPANY (23 Dec 2026). The catalog row is no longer
+// premium, so no price, pitch or confirm step shows, and the last setup step
+// switches Turo Sync on (tenants.turo_bridge_enabled, the same column the
+// Settings switch writes) before opening it. The add-on screens below stay
+// for the day it is priced again: they show only while the catalog says
+// premium.
+//
 // AN ADD-ON (Ghulam, Oct 2 2026: "we are using the word add-on instead of
 // premium"). Where integration billing is on (northwind), the education is
 // followed by what it costs — $10 a month on the Drive247 bill — a confirm
@@ -38,7 +45,10 @@ import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ExternalLink, Loader2 } from "lucide-react";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
-import { useIntegrationBilling, useIntegrationSubscriptions } from "@/lib/integration-billing/hooks";
+import { useIntegrationBilling, useIntegrationCatalog, useIntegrationSubscriptions } from "@/lib/integration-billing/hooks";
+import { useTenant } from "@/contexts/TenantContext";
+import { supabaseUntyped } from "@/integrations/supabase/client";
+import { toast } from "@/hooks/use-toast";
 import { formatBillDate } from "@/lib/integration-billing/catalog";
 import { nextBillAt } from "@/lib/integration-billing/plan";
 import { InvoicesEmptyArt } from "@/components/illustrations-v2/scenes/invoices";
@@ -93,10 +103,17 @@ export function TuroSyncStatus({ tenant }: { tenant: PanelTenant }) {
   // chip follows the add-on: "Not set up" until it is added, so the dialog
   // opens on the education, then the add-on, then setup. northwind's own
   // switch happens to be on, which would otherwise skip all three.
-  const billingOn = useIntegrationBilling();
+  const addOn = useTuroAddOn();
   const demoHeld = useSyncExternalStore(addOnDemo.subscribe, addOnDemo.get, addOnDemo.get);
-  const on = billingOn ? demoHeld : tenant.turo_bridge_enabled === true;
+  const on = addOn ? demoHeld : tenant.turo_bridge_enabled === true;
   return on ? <StatusChip state="connected" label="On" /> : <StatusChip state="disconnected" label="Not set up" />;
+}
+
+/** Is Turo Sync being SOLD here? Only where add-ons are billed AND the catalog still marks it premium. */
+function useTuroAddOn(): boolean {
+  const billingOn = useIntegrationBilling();
+  const { catalog } = useIntegrationCatalog();
+  return billingOn && catalog["turo_sync"]?.isPremium === true;
 }
 
 export default function TuroSyncPanel({ tenant, onClose, onBack }: IntegrationPanelProps) {
@@ -108,7 +125,7 @@ export default function TuroSyncPanel({ tenant, onClose, onBack }: IntegrationPa
 
   // The add-on step: only where integration billing is on, and only until
   // the add-on is held (for real, or in the demo).
-  const billingOn = useIntegrationBilling();
+  const billingOn = useTuroAddOn();
   const { byKey } = useIntegrationSubscriptions();
   const demoHeld = useSyncExternalStore(addOnDemo.subscribe, addOnDemo.get, addOnDemo.get);
   const held = demoHeld || !!byKey["turo_sync"];
@@ -124,7 +141,34 @@ export default function TuroSyncPanel({ tenant, onClose, onBack }: IntegrationPa
   const on = billingOn ? held : tenant.turo_bridge_enabled === true;
   const [home, setHome] = useState(on);
 
-  const openTuroSync = () => {
+  // Free: switch Turo Sync on for the company on the way in, as the Settings
+  // switch does (the sidebar entry and the /turo-bridge route both read it).
+  const { refetchTenant } = useTenant();
+  const [opening, setOpening] = useState(false);
+  const openTuroSync = async () => {
+    if (!billingOn && onCanary && tenant.turo_bridge_enabled !== true) {
+      setOpening(true);
+      try {
+        // .select() so an RLS-blocked zero-row write is not read as success.
+        const { data, error } = await supabaseUntyped
+          .from("tenants")
+          .update({ turo_bridge_enabled: true })
+          .eq("id", tenant.id)
+          .select("turo_bridge_enabled");
+        if (error) throw error;
+        if (!data || data.length === 0) throw new Error("no permission");
+        await refetchTenant();
+      } catch {
+        setOpening(false);
+        toast({
+          title: "Couldn't turn on Turo Sync",
+          description: "Ask an admin on your account to switch it on in Settings, then try again.",
+          variant: "destructive",
+        });
+        return;
+      }
+      setOpening(false);
+    }
     onClose();
     router.push("/turo-bridge");
   };
@@ -261,9 +305,10 @@ export default function TuroSyncPanel({ tenant, onClose, onBack }: IntegrationPa
       title: "Run your first sync.",
       body: "Click Sync in the extension. Your Turo trips land in Turo Sync within a few seconds — match each Turo car to one of yours, then import the trips you want as bookings.",
       action: (
-        <Button className="h-10 rounded-2xl px-6" onClick={openTuroSync}>
+        <Button className="h-10 rounded-2xl px-6" disabled={opening} onClick={openTuroSync}>
+          {opening ? <Loader2 className="animate-spin" /> : null}
           Open Turo Sync
-          <ArrowRight className="ml-1.5 size-4" />
+          {opening ? null : <ArrowRight className="ml-1.5 size-4" />}
         </Button>
       ),
     },

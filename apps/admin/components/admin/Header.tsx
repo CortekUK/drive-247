@@ -30,6 +30,7 @@ function useBreadcrumbs() {
     '/admin/requests': 'Mode Requests',
     '/admin/announcements': 'Announcements',
     '/admin/team-board': 'Team Board',
+    '/admin/ads': 'Ads',
   };
 
   const segments = pathname.split('/').filter(Boolean);

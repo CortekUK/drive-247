@@ -80,7 +80,8 @@ export interface CatalogEntry {
  * see PREVIEW_ONLY_KEYS). A saved catalog row always wins over this default.
  * Mirrored in apps/admin/lib/integration-pricing.ts; a test pins the two equal.
  */
-export const DEFAULT_PREMIUM_KEYS: readonly string[] = ['turo_sync', 'inshur', 'checkmydriver'];
+// Turo Sync left this list on 23 Dec 2026: free for every v2 company.
+export const DEFAULT_PREMIUM_KEYS: readonly string[] = ['inshur', 'checkmydriver'];
 
 export const freeEntry = (key: string): CatalogEntry => ({
   key,
