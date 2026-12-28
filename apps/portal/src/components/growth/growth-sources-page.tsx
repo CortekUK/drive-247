@@ -17,6 +17,7 @@ import { useAuth } from "@/stores/auth-store";
 import { GoogleAdsMark, MetaMark } from "./brand-marks";
 import {
   useGrowthSources,
+  type GrowthGoogleAccount,
   type GrowthMetaPage,
   type GrowthProvider,
   type GrowthSourceRow,
@@ -70,18 +71,19 @@ export function GrowthSourcesPage() {
         <SourceShell mark={<GoogleAdsMark className="size-6" />} name="Google Ads" source={s.google}>
           {s.google && s.google.status !== "disconnected" ? (
             <div className="mt-3 space-y-3">
-              {(googleDetails || s.google.status === "waiting") && (
-                <GoogleInstructions
-                  details={googleDetails}
-                  waiting={s.google.status === "waiting"}
-                  connected={s.google.status === "connected"}
-                />
+              {s.google.account_label && <p className="text-sm">{s.google.account_label}</p>}
+              {/* Webhook instructions only when a key was just minted (the fallback path). */}
+              {googleDetails && (
+                <GoogleInstructions details={googleDetails} waiting={s.google.status === "waiting"} connected={s.google.status === "connected"} />
+              )}
+              {!googleDetails && s.google.status === "waiting" && (
+                <p className="text-[11px] text-amber-700">Waiting for the first enquiry — it turns Connected when one comes through.</p>
               )}
               {canConnect && (
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" disabled={s.rotateGoogle.isPending}
                     onClick={() => s.rotateGoogle.mutate(undefined, { onSuccess: (d) => setGoogleDetails(d as { webhook_url: string; key: string }) })}>
-                    New key
+                    {googleDetails ? "New key" : "Use a webhook instead"}
                   </Button>
                   <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { setGoogleDetails(null); s.disconnect.mutate("google"); }}>
                     Disconnect
@@ -93,14 +95,21 @@ export function GrowthSourcesPage() {
           ) : (
             <div className="mt-3 space-y-3">
               <p className="text-sm text-muted-foreground">
-                Connect to get a link and a key to paste into your Google lead form. Enquiries then land on the board.
+                Sign in with Google and choose your Ads account — enquiries from your lead forms land on the board. No key to paste.
               </p>
               {canConnect && (
-                <Button size="sm" className="gap-2" disabled={s.connectGoogle.isPending}
-                  onClick={() => s.connectGoogle.mutate(undefined, { onSuccess: (d) => setGoogleDetails(d as { webhook_url: string; key: string }) })}>
-                  {s.connectGoogle.isPending && <Loader2 className="size-4 animate-spin" />}
-                  Connect Google Ads
-                </Button>
+                <div className="space-y-2">
+                  <Button size="sm" className="gap-2" disabled={s.connectGoogle.isPending}
+                    onClick={() => s.connectGoogle.mutate()}>
+                    {s.connectGoogle.isPending && <Loader2 className="size-4 animate-spin" />}
+                    Connect Google Ads
+                  </Button>
+                  <button type="button" className="block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                    disabled={s.connectGoogleWebhook.isPending}
+                    onClick={() => s.connectGoogleWebhook.mutate(undefined, { onSuccess: (d) => setGoogleDetails(d as { webhook_url: string; key: string }) })}>
+                    Prefer to paste a webhook? Get a key instead
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -132,7 +141,66 @@ export function GrowthSourcesPage() {
         onCancel={s.cancelMetaPicker}
         onAttach={(ids) => s.attachMeta.mutate(ids)}
       />
+
+      <GoogleAccountPicker
+        accounts={s.pendingGoogleAccounts}
+        pending={s.attachGoogle.isPending}
+        onCancel={s.cancelGooglePicker}
+        onAttach={(ids) => s.attachGoogle.mutate(ids)}
+      />
     </div>
+  );
+}
+
+/**
+ * After the Google popup returns, the operator picks which Ads account(s) belong
+ * to THIS tenant. Only the ticked accounts are polled for leads — a Google login
+ * can reach many accounts, and each tenant must only receive its own.
+ */
+function GoogleAccountPicker({
+  accounts, pending, onCancel, onAttach,
+}: {
+  accounts: GrowthGoogleAccount[] | null;
+  pending: boolean;
+  onCancel: () => void;
+  onAttach: (ids: string[]) => void;
+}) {
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const ids = Object.keys(selected).filter((id) => selected[id]);
+
+  return (
+    <Dialog open={!!accounts} onOpenChange={(open) => { if (!open) { onCancel(); setSelected({}); } }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Which account is this?</DialogTitle>
+          <DialogDescription>
+            Choose the Google Ads account whose lead-form enquiries should arrive on this board. Only the accounts you tick are connected.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="max-h-72 space-y-1 overflow-y-auto">
+          {(accounts ?? []).map((a) => (
+            <label key={a.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted/50">
+              <Checkbox
+                checked={!!selected[a.id]}
+                onCheckedChange={(v) => setSelected((s) => ({ ...s, [a.id]: !!v }))}
+              />
+              <span className="text-sm">{a.name}{a.name !== a.id && <span className="ml-1 text-xs text-muted-foreground">({a.id})</span>}</span>
+            </label>
+          ))}
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => { onCancel(); setSelected({}); }}>Cancel</Button>
+          <Button
+            className="gap-2"
+            disabled={!ids.length || pending}
+            onClick={() => onAttach(ids)}
+          >
+            {pending && <Loader2 className="size-4 animate-spin" />}
+            Connect {ids.length ? `${ids.length} account${ids.length === 1 ? "" : "s"}` : "account"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
