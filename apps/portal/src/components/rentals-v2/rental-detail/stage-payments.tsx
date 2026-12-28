@@ -488,7 +488,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
           openLabel="Open all payments"
           onOpen={() => setListOpen("payments")}
           aside={
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground max-sm:order-last max-sm:basis-full">
               {ledger.payments.filter(counts).length} received · {usd(t.received)}
             </span>
           }
@@ -899,7 +899,7 @@ function SummaryCard({
         className
       )}
     >
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2.5 max-sm:flex-wrap max-sm:gap-y-0.5">
         <h3 className="flex-1 font-heading text-sm font-semibold">{title}</h3>
         {aside}
         <ExternalLink

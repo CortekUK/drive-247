@@ -471,9 +471,9 @@ export function StageVehicle({ detail, refetch }: StageProps) {
 
             {/* ── photos — the car, filling what is left ───────────────────── */}
             <Surface className="flex flex-1 flex-col p-5">
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2.5 max-sm:flex-col max-sm:items-start max-sm:gap-1">
                 <h3 className="font-heading text-sm font-semibold">Photos</h3>
-                <span className="flex-1 text-xs text-muted-foreground">
+                <span className="flex-1 text-xs text-muted-foreground max-sm:flex-none max-sm:empty:hidden">
                   {photos?.length ? `${photos.length} on file` : ""}
                 </span>
               </div>
