@@ -91,19 +91,21 @@ function Row({ row, onOpen, onMarkRead }: { row: NotificationRow; onOpen: () => 
       }}
       className={cn(
         "group relative w-full cursor-pointer overflow-hidden rounded-2xl px-3.5 py-3 text-left transition-colors duration-200 hover:bg-card/70",
-        critical ? "bg-destructive/[0.04]" : unread ? "bg-card/60" : ""
+        // On a phone every one is a card of its own.
+        "max-md:border max-md:bg-card",
+        critical ? "bg-destructive/[0.04] max-md:border-destructive/30" : unread ? "bg-card/60 max-md:border-foreground/10" : "max-md:border-foreground/10"
       )}
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <p className={cn("line-clamp-2 text-[12.5px] leading-snug", unread || critical ? "font-semibold text-foreground" : "font-medium text-foreground/80")}>
+            <p className={cn("line-clamp-2 text-[12.5px] leading-snug max-md:text-sm", unread || critical ? "font-semibold text-foreground" : "font-medium text-foreground/80")}>
               {n.title || "Notification"}
             </p>
             {unread && <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />}
           </div>
           {n.message && (
-            <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-relaxed text-muted-foreground">{n.message}</p>
+            <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-relaxed text-muted-foreground max-md:text-[13px]">{n.message}</p>
           )}
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <span className={`inline-flex h-[18px] items-center rounded-full px-2 text-[10px] font-medium ${CATEGORY_TONE[category]}`}>
@@ -129,7 +131,7 @@ function Row({ row, onOpen, onMarkRead }: { row: NotificationRow; onOpen: () => 
             size="icon"
             title="Mark as read"
             aria-label="Mark as read"
-            className="h-7 w-7 shrink-0 rounded-full opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-visible:opacity-100"
+            className="h-7 w-7 shrink-0 rounded-full opacity-0 transition-opacity duration-200 max-md:text-muted-foreground max-md:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
             onClick={(e) => { e.stopPropagation(); onMarkRead(); }}
           >
             <CheckCheck className="h-3.5 w-3.5" />
@@ -246,8 +248,8 @@ export function RailNotifications({ detail }: { detail: RentalDetailV2 }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center justify-between pb-2">
-        <div className="flex gap-1">
+      <div className="flex shrink-0 items-center justify-between pb-2 max-md:pb-3">
+        <div className="flex gap-1 max-md:gap-1.5">
           {([
             [false, "All", rows.length],
             [true, "Critical", criticalCount],
@@ -257,10 +259,10 @@ export function RailNotifications({ detail }: { detail: RentalDetailV2 }) {
               type="button"
               onClick={() => setOnlyCritical(critical)}
               className={cn(
-                "flex cursor-pointer items-center gap-1 rounded-3xl px-2.5 py-0.5 text-[12px] transition-colors duration-200",
+                "flex cursor-pointer items-center gap-1 rounded-3xl px-2.5 py-0.5 text-[12px] transition-colors duration-200 max-md:h-9 max-md:border max-md:px-3 max-md:text-[13px]",
                 onlyCritical === critical
-                  ? "bg-primary/10 font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]"
-                  : "text-muted-foreground hover:text-primary dark:hover:text-[hsl(var(--v2-link,var(--primary)))]"
+                  ? "bg-primary/10 font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))] max-md:border-primary max-md:bg-primary max-md:text-primary-foreground max-md:dark:text-primary-foreground"
+                  : "text-muted-foreground hover:text-primary dark:hover:text-[hsl(var(--v2-link,var(--primary)))] max-md:border-foreground/10 max-md:bg-card"
               )}
             >
               {label}
@@ -291,10 +293,10 @@ export function RailNotifications({ detail }: { detail: RentalDetailV2 }) {
           {(["today", "yesterday", "earlier"] as const).map((bucket) =>
             grouped[bucket].length ? (
               <section key={bucket} className="mb-3">
-                <p className="mb-1 px-1 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                <p className="mb-1 px-1 text-[10.5px] max-md:mb-1.5 font-semibold uppercase tracking-wider text-muted-foreground/70">
                   {BUCKET_LABEL[bucket]}
                 </p>
-                <div className="space-y-1">
+                <div className="space-y-1 max-md:space-y-2">
                   {grouped[bucket].map((row) => (
                     <Row
                       key={row.notification.id}

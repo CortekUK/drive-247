@@ -480,17 +480,17 @@ export function RailActivity({ detail }: { detail: RentalDetailV2 }) {
     <>
       {/* A long list is a long way to scroll back to change your mind, so the
           filter is pinned above it rather than riding inside it. */}
-      <div className="flex shrink-0 gap-1 pb-1.5">
+      <div className="flex shrink-0 gap-1 pb-1.5 max-md:flex-wrap max-md:gap-1.5 max-md:pb-3">
         {FILTERS.filter((f) => canSeePayments || f.id !== "money").map((f) => (
           <button
             key={f.id}
             type="button"
             onClick={() => setFilter(f.id)}
             className={cn(
-              "flex shrink-0 cursor-pointer items-center gap-1.5 rounded-3xl px-2 py-0.5 text-[11px] transition-colors",
+              "flex shrink-0 cursor-pointer items-center gap-1.5 rounded-3xl px-2 py-0.5 text-[11px] transition-colors max-md:h-9 max-md:border max-md:px-3 max-md:text-[13px]",
               filter === f.id
-                ? "bg-primary/10 font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]"
-                : "text-muted-foreground hover:text-primary dark:hover:text-[hsl(var(--v2-link,var(--primary)))]"
+                ? "bg-primary/10 font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))] max-md:border-primary max-md:bg-primary max-md:text-primary-foreground max-md:dark:text-primary-foreground"
+                : "text-muted-foreground hover:text-primary dark:hover:text-[hsl(var(--v2-link,var(--primary)))] max-md:border-foreground/10 max-md:bg-card"
             )}
           >
             {f.label}
@@ -498,11 +498,11 @@ export function RailActivity({ detail }: { detail: RentalDetailV2 }) {
         ))}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto no-scrollbar">
+      <div className="min-h-0 flex-1 overflow-y-auto no-scrollbar max-md:pb-4">
         {isLoading ? (
-          <p className="px-0.5 pt-2 text-[11px] text-muted-foreground">Reading what happened…</p>
+          <p className="px-0.5 pt-2 text-[11px] text-muted-foreground max-md:rounded-2xl max-md:border max-md:border-foreground/10 max-md:bg-card max-md:p-4 max-md:text-[13px]">Reading what happened…</p>
         ) : events.length === 0 ? (
-          <p className="px-0.5 pt-2 text-[11px] leading-relaxed text-muted-foreground">
+          <p className="px-0.5 pt-2 text-[11px] leading-relaxed text-muted-foreground max-md:rounded-2xl max-md:border max-md:border-foreground/10 max-md:bg-card max-md:p-4 max-md:text-[13px]">
             {all.length === 0
               ? "Nothing has been recorded against this rental yet. Events land here as the car goes out, money moves and paperwork is signed."
               : "Nothing of that kind on this rental."}
@@ -511,10 +511,11 @@ export function RailActivity({ detail }: { detail: RentalDetailV2 }) {
           events.map((e, i) => {
             const day = dayLabel(e.at);
             const newDay = i === 0 || dayLabel(events[i - 1].at) !== day;
+            const lastOfDay = i === events.length - 1 || dayLabel(events[i + 1].at) !== day;
             return (
               <div key={e.id}>
                 {newDay && (
-                  <p className="px-0.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/50">
+                  <p className="px-0.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/50 max-md:pb-1.5 max-md:text-[10.5px] max-md:tracking-wider max-md:text-muted-foreground/70">
                     {day}
                   </p>
                 )}
@@ -522,15 +523,22 @@ export function RailActivity({ detail }: { detail: RentalDetailV2 }) {
                 {/* Icon, what, who · when, and money in its own column. The
                     icon is coloured by kind, and that is the only colour on a
                     healthy row; a failure turns the icon and the figure
-                    destructive. */}
-                <div className="flex gap-2.5 py-1.5">
+                    destructive. On a phone a day's rows are one card, a line
+                    between them and the icon in a round of its own. */}
+                <div
+                  className={cn(
+                    "flex gap-2.5 py-1.5 max-md:items-center max-md:border-x max-md:border-b max-md:border-foreground/10 max-md:bg-card max-md:px-3.5 max-md:py-3",
+                    newDay && "max-md:rounded-t-2xl max-md:border-t",
+                    lastOfDay && "max-md:mb-3 max-md:rounded-b-2xl"
+                  )}
+                >
                   <e.icon
-                    className={cn("mt-0.5 size-3.5 shrink-0", e.bad ? "text-destructive" : KIND_TONE[e.kind])}
+                    className={cn("mt-0.5 size-3.5 shrink-0 max-md:mt-0 max-md:box-content max-md:rounded-full max-md:bg-primary/[0.07] max-md:p-2", e.bad ? "text-destructive" : KIND_TONE[e.kind])}
                   />
 
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13px] leading-snug">{e.text}</p>
-                    <p className="mt-0.5 text-[11px] leading-none text-muted-foreground/60">
+                    <p className="text-[13px] leading-snug max-md:text-sm max-md:leading-snug">{e.text}</p>
+                    <p className="mt-0.5 text-[11px] leading-none text-muted-foreground/60 max-md:mt-1 max-md:text-xs max-md:leading-snug max-md:text-muted-foreground">
                       {e.by && <span className="font-medium text-foreground/70">{e.by} · </span>}
                       {timeLabel(e.at)}
                     </p>

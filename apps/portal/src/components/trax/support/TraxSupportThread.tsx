@@ -100,7 +100,10 @@ export function TraxSupportThread({ density = "page", autoFocus = false, onOpenS
         <div className={cn("flex min-h-0 flex-1 flex-col", empty && "no-scrollbar overflow-y-auto")}>
           {/* 1 — the greeting, or the conversation. */}
           {empty && compact ? (
-            <div className="min-h-0 flex-1 px-3.5 pt-4">
+            /* On a phone the greeting is a card and each question a row of its
+               own, wide enough for a thumb (Hamza, 28 Dec 2026). */
+            <div className="min-h-0 flex-1 px-3.5 pt-4 max-md:px-0 max-md:pt-0">
+              <div className="max-md:rounded-2xl max-md:border max-md:border-foreground/10 max-md:bg-card max-md:p-4">
               <div className="flex items-center gap-2">
                 <TraxMark size="xs" />
                 <p className="text-[13px] font-semibold tracking-tight">Trax</p>
@@ -110,15 +113,17 @@ export function TraxSupportThread({ density = "page", autoFocus = false, onOpenS
                   ? intro ?? "Ask about your fleet, rentals and bookings."
                   : "Prepared application guidance. TRAX is not connected to an AI model in this environment."}
               </p>
-              <div className="mt-4 flex flex-wrap gap-1.5">
-                {suggestions.map(({ label, prompt }) => (
+              </div>
+              <div className="mt-4 flex flex-wrap gap-1.5 max-md:mt-3 max-md:flex-col max-md:gap-2">
+                {suggestions.map(({ icon: Icon, label, prompt }) => (
                   <button
                     key={label}
                     type="button"
                     disabled={isLoading}
                     onClick={() => send(prompt)}
-                    className="rounded-full bg-primary/[0.07] px-2.5 py-1 text-[12px] text-primary transition-colors duration-200 hover:bg-primary/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 dark:text-[hsl(var(--v2-link,var(--primary)))]"
+                    className="rounded-full bg-primary/[0.07] px-2.5 py-1 text-[12px] text-primary max-md:flex max-md:w-full max-md:items-center max-md:gap-2.5 max-md:rounded-2xl max-md:border max-md:border-foreground/10 max-md:bg-card max-md:px-3.5 max-md:py-3 max-md:text-left max-md:text-sm max-md:text-foreground max-md:dark:text-foreground transition-colors duration-200 hover:bg-primary/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 dark:text-[hsl(var(--v2-link,var(--primary)))]"
                   >
+                    <Icon className="size-4 shrink-0 text-primary dark:text-[hsl(var(--chart-2))] md:hidden" aria-hidden />
                     {label}
                   </button>
                 ))}
@@ -146,7 +151,7 @@ export function TraxSupportThread({ density = "page", autoFocus = false, onOpenS
             </div>
           ) : (
             <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]">
-              <div className={cn("mx-auto flex w-full min-w-0 flex-col gap-1", page ? "max-w-[768px] px-4 py-6" : "px-3.5 py-4")}>
+              <div className={cn("mx-auto flex w-full min-w-0 flex-col gap-1", page ? "max-w-[768px] px-4 py-6" : "px-3.5 py-4", compact && "max-md:px-0 max-md:pt-0")}>
                 {messages.map((m) => (
                   <ChatMessage
                     key={m.id}
@@ -169,7 +174,7 @@ export function TraxSupportThread({ density = "page", autoFocus = false, onOpenS
             "relative shrink-0", page ? "px-4" : "px-3.5",
             compact ? "pb-4 pt-1" : empty ? (page ? "pt-7" : "pt-6") : page ? "pb-6 pt-1" : "pb-4 pt-1",
             /* Flat in compact: no halo, no lift — a thin accent rim instead. */
-            compact && "[&_[data-slot=trax-composer]_.blur-xl]:hidden [&_.rounded-3xl.bg-card]:!shadow-none [&_.rounded-3xl.bg-card]:ring-1 [&_.rounded-3xl.bg-card]:ring-primary/20",
+            compact && "max-md:px-0 [&_[data-slot=trax-composer]_.blur-xl]:hidden [&_.rounded-3xl.bg-card]:!shadow-none [&_.rounded-3xl.bg-card]:ring-1 [&_.rounded-3xl.bg-card]:ring-primary/20",
           )}>
             <div className={cn("mx-auto w-full", page && "max-w-[768px]")}>
               <TraxComposer

@@ -1,6 +1,6 @@
 # QA report · feat-044 · Simpler rentals
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 26 checked
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 28 checked
 
 Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
 
@@ -194,4 +194,20 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - **Do:** 1. On your phone open a rental, on When & where. 2. Read Pickup and Drop-off. 3. Tap the map's + and −.
 - **You should see:** for each one the title, "At Northwind Downtown Depot", the address, then "Delivery fee: Free" (or "Collection fee: Free"), all starting on the left.
 - **How to be sure:** both map buttons can be seen and tapped.
+- [ ] Checked
+
+### 27. The right side of the rental page on a computer
+
+- **Why by hand:** spec 02.24, a screen
+- **Do:** 1. On a computer open a rental. 2. On the right, click Management, Messages, Notifications, Activity and Trax.
+- **You should see:** a line between the rental and the right side, from the top to the bottom, and a light tint to the right of it.
+- **How to be sure:** the line does not move or go away when you change between the five.
+- [ ] Checked
+
+### 28. Notifications, Activity, Trax and the promo code on a phone
+
+- **Why by hand:** spec 02.23 and 02.25, a screen
+- **Do:** 1. On your phone open a rental. 2. In the bottom menu tap the bell, then the clock, then the sparkle. 3. On a rental that is not paid yet, open When & where and find Promo code.
+- **You should see:** each notification in its own card; Activity in one white card per day; Trax with four questions, one per row; the promo code box under its title.
+- **How to be sure:** nothing is cut off on the right, and the last row can be scrolled fully into view.
 - [ ] Checked
