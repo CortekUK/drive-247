@@ -10,7 +10,7 @@ The Rentals list in the portal, for companies on the new Rentals: which word a r
 - **01.2** Days late are counted as the bill counts them: an hour of grace at the return time and at each day after it, on the company's own clock. No return time means the end of the return day. A rental that renews by itself, or has no return day, is never late.
 - **01.3** A Pending, Closed, Cancelled or Rejected rental is never late.
 - **01.4** Only a closed rental is "Completed". An Active one inside the hour of grace is still "Active".
-- **01.5** Above the list are buttons: All, Late, Active, Upcoming, Pending, Completed, Cancelled, each with how many it would show. Rejected appears only when there is one. The counts follow the search and the other filters.
+- **01.5** Above the list are buttons: All, Late, Active, Upcoming, Pending, Completed, Cancelled, each with how many it would show. Rejected appears only when there is one. The counts follow the search and the other filters. Pressing a button switches the list at once, without loading it again.
 - **01.6** Status is no longer in the filter panel, and does not count in the number on the filter button.
 - **01.7** Owed is what is still to pay on the rental's charges, the refundable deposit left out: an amount in red, "Paid" when it is all paid, or a dash when nothing was charged or the rental was cancelled or rejected. If the money could not be read it is a dash, never "Paid".
 - **01.8** A manager without Payments sees neither Total nor Owed, on screen or in the CSV file.

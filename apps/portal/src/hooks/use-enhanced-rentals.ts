@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { calculateDuration, getRentalStatus } from "@/lib/rental-utils";
@@ -145,12 +146,13 @@ export const useEnhancedRentals = (filters: RentalFilters = {}, { showLate = fal
     cancellationRequested
   } = filters;
 
-  // Create a stable query key by serializing Date objects to strings
+  // Create a stable query key by serializing Date objects to strings. Status and
+  // page are not in it: they only pick from the rentals already read (below), so
+  // changing them is instant and the status counts never blink out.
   const stableQueryKey = [
     "enhanced-rentals",
     tenant?.id,
     search,
-    status,
     paymentMode,
     duration,
     durationMin,
@@ -160,8 +162,6 @@ export const useEnhancedRentals = (filters: RentalFilters = {}, { showLate = fal
     startDateTo?.toISOString(),
     sortBy,
     sortOrder,
-    page,
-    pageSize,
     captureStatus,
     bonzahStatus,
     depositHold,
@@ -170,7 +170,43 @@ export const useEnhancedRentals = (filters: RentalFilters = {}, { showLate = fal
     showLate
   ];
 
+  const pick = useCallback(
+    (everyStatus: EnhancedRental[]) => {
+      // The status filter comes last, so the counts say how many each status
+      // button would show ('active' and 'Active' are both used).
+      const statusCounts = countStatuses(everyStatus.map((r) => r.computed_status));
+      const enhancedRentals =
+        status === "all" ? everyStatus : everyStatus.filter((r) => r.computed_status.toLowerCase() === status.toLowerCase());
+
+      // Paginate filtered results
+      const startIndex = (page - 1) * pageSize;
+      const paginatedRentals = enhancedRentals.slice(startIndex, startIndex + pageSize);
+
+      // Calculate stats from ALL filtered data (not just current page)
+      const stats: RentalStats = {
+        total: enhancedRentals.length,
+        active: enhancedRentals.filter(r => r.computed_status === "Active").length,
+        closed: enhancedRentals.filter(r => r.computed_status === "Completed").length,
+        pending: enhancedRentals.filter(r => r.computed_status === "Pending").length,
+        avgDuration: enhancedRentals.length > 0
+          ? Math.round(enhancedRentals.reduce((sum, r) => sum + r.duration_months, 0) / enhancedRentals.length)
+          : 0
+      };
+
+      return {
+        rentals: paginatedRentals,
+        allRentals: enhancedRentals,
+        stats,
+        totalCount: enhancedRentals.length,
+        statusCounts,
+        totalPages: Math.ceil(enhancedRentals.length / pageSize)
+      };
+    },
+    [status, page, pageSize],
+  );
+
   return useQuery({
+    select: pick,
     queryKey: stableQueryKey,
     queryFn: async () => {
       if (!tenant) throw new Error("No tenant context available");
@@ -438,35 +474,7 @@ export const useEnhancedRentals = (filters: RentalFilters = {}, { showLate = fal
           return true;
         });
 
-      // The status filter comes last, so the counts say how many each status
-      // button would show ('active' and 'Active' are both used).
-      const statusCounts = countStatuses(everyStatus.map((r) => r.computed_status));
-      const enhancedRentals =
-        status === "all" ? everyStatus : everyStatus.filter((r) => r.computed_status.toLowerCase() === status.toLowerCase());
-
-      // Paginate filtered results
-      const startIndex = (page - 1) * pageSize;
-      const paginatedRentals = enhancedRentals.slice(startIndex, startIndex + pageSize);
-
-      // Calculate stats from ALL filtered data (not just current page)
-      const stats: RentalStats = {
-        total: enhancedRentals.length,
-        active: enhancedRentals.filter(r => r.computed_status === "Active").length,
-        closed: enhancedRentals.filter(r => r.computed_status === "Completed").length,
-        pending: enhancedRentals.filter(r => r.computed_status === "Pending").length,
-        avgDuration: enhancedRentals.length > 0
-          ? Math.round(enhancedRentals.reduce((sum, r) => sum + r.duration_months, 0) / enhancedRentals.length)
-          : 0
-      };
-
-      return {
-        rentals: paginatedRentals,
-        allRentals: enhancedRentals,
-        stats,
-        totalCount: enhancedRentals.length,
-        statusCounts,
-        totalPages: Math.ceil(enhancedRentals.length / pageSize)
-      };
+      return everyStatus as EnhancedRental[];
     },
     enabled: !!tenant,
     staleTime: 30000, // Consider data fresh for 30 seconds to prevent excessive refetches
