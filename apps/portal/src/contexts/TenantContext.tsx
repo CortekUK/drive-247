@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { readSiteLabel } from '@/lib/v2-link';
+import { askAgain, isConnectionProblem, isNoSuchCompany } from '@/lib/company-load';
 import { supabase } from '@/integrations/supabase/client';
 
 interface Tenant {
@@ -111,6 +112,8 @@ interface TenantContextType {
   loading: boolean;
   error: string | null;
   tenantSlug: string | null;
+  /** The last read failed for a reason that is not the address (feat-046). `tenant` keeps its last value. */
+  loadFailed: boolean;
   refetchTenant: () => Promise<void>;
 }
 
@@ -251,15 +254,27 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tenantSlug, setTenantSlug] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     loadTenant();
   }, []);
 
+  /**
+   * It could not be read, which says nothing about the address (feat-046, spec 02).
+   * A company already on the screen stays there: clearing it took the whole page
+   * away, with whatever was being typed.
+   */
+  const couldNotRead = (cause: unknown) => {
+    console.error('[TenantContext] Could not read the company:', cause);
+    setLoadFailed(true);
+  };
+
   const loadTenant = async () => {
     try {
       setLoading(true);
       setError(null);
+      setLoadFailed(false);
 
       // Only run on client side
       if (typeof window === 'undefined') {
@@ -279,14 +294,19 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         }
 
         console.log(`[TenantContext] No subdomain detected, trying custom portal domain lookup: ${host}`);
-        const { data: customDomainTenant } = await supabase
+        const { data: customDomainTenant, error: domainError } = await askAgain(() => supabase
           .from('tenants')
           .select('slug')
           .eq('custom_portal_domain', host)
           // Include suspended so a suspended custom-domain tenant still resolves
           // to its slug and the dashboard can show the suspended block screen.
           .in('status', ['active', 'suspended'])
-          .single();
+          .single());
+
+        if (domainError && !isNoSuchCompany(domainError)) {
+          couldNotRead(domainError);
+          return;
+        }
 
         if (customDomainTenant) {
           slug = customDomainTenant.slug;
@@ -325,9 +345,16 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
           .in('status', ['active', 'suspended'])
           .single();
 
-      let { data, error: queryError } = await queryTenant(
+      let { data, error: queryError } = await askAgain(() => queryTenant(
         `${TENANT_MINIMAL_COLUMNS}, ${TENANT_OPTIONAL_COLUMNS}, ${TENANT_INSHUR_COLUMNS}`
-      );
+      ));
+
+      // Still no answer: asking for fewer columns cannot help, and would leave an open
+      // portal with half its settings if that one happened to get through.
+      if (isConnectionProblem(queryError)) {
+        couldNotRead(queryError);
+        return;
+      }
 
       // Rung 2: drop the INSHUR tier. anon has no grant on those columns, so
       // this is the EXPECTED path on the login page — not an error condition.
@@ -363,12 +390,10 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         if (queryError.code === 'PGRST116') {
           console.warn(`[TenantContext] No active tenant found for slug: ${slug}`);
           setError(`Tenant "${slug}" not found or inactive`);
+          setTenant(null);
         } else {
-          console.error('[TenantContext] Error loading tenant:', queryError);
-          setError(queryError.message);
+          couldNotRead(queryError);
         }
-        setTenant(null);
-        setLoading(false);
         return;
       }
 
@@ -377,9 +402,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
       setTenant(data as Tenant);
       setError(null);
     } catch (err: any) {
-      console.error('[TenantContext] Unexpected error:', err);
-      setError('Failed to load tenant configuration');
-      setTenant(null);
+      couldNotRead(err);
     } finally {
       setLoading(false);
     }
@@ -390,7 +413,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <TenantContext.Provider value={{ tenant, loading, error, tenantSlug, refetchTenant }}>
+    <TenantContext.Provider value={{ tenant, loading, error, tenantSlug, loadFailed, refetchTenant }}>
       {children}
     </TenantContext.Provider>
   );
@@ -406,6 +429,7 @@ export function useTenant() {
       loading: false,
       error: null,
       tenantSlug: null,
+      loadFailed: false,
       refetchTenant: async () => {}
     };
   }

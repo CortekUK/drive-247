@@ -71,6 +71,7 @@ import { VEHICLE_BOOKABLE_COLUMNS, isVehicleBookable } from "@/lib/vehicle-booka
 import { todayDateString } from "@nw/lib/domain";
 import type { PricingTier } from "@nw/lib/domain";
 import { cleanEveryDays, planForBilling, scheduleFromQuote } from "@nw/lib/split/split-rules";
+import { releaseUnfinishedRental } from "@nw/lib/booking/release-unfinished";
 
 import type {
   CreateBookingFailure,
@@ -551,6 +552,12 @@ export async function createBooking(
   const rentalId = inserted.data.id;
   const rentalNumber = inserted.data.rental_number;
 
+  // From here the car is held. Any step that fails lets go of it before answering.
+  const unfinished = async (failure: CreateBookingResult): Promise<CreateBookingResult> => {
+    await releaseUnfinishedRental(db, rentalId);
+    return failure;
+  };
+
   /* ── 6. Extras ─────────────────────────────────────────────────────────── */
 
   // Taken from `quote.extraLines` rather than from the raw extras list, so the
@@ -572,7 +579,7 @@ export async function createBooking(
       // Fatal, unlike v1: `invoices.extras_total` is already in the amount the
       // customer will be charged, so a booking that takes the money without a
       // record of what was bought is worse than one that fails loudly.
-      return writeFailed("extras insert", describe(extrasWrite.error));
+      return unfinished(writeFailed("extras insert", describe(extrasWrite.error)));
     }
   }
 
@@ -612,7 +619,7 @@ export async function createBooking(
     // survive: without a DB invoice the charge RPC bills `monthly_amount` as one
     // undifferentiated "Rental" line, so the portal loses the tax/fee split it
     // needs to reconcile and refund. Fail instead.
-    return writeFailed("invoice insert", describe(invoiceWrite.error));
+    return unfinished(writeFailed("invoice insert", describe(invoiceWrite.error)));
   }
 
   /* ── 8. The ledger — this is what the customer is actually charged ─────── */
@@ -625,8 +632,8 @@ export async function createBooking(
     p_rental_id: rentalId,
     p_plan: planForBilling(schedule, { payWay }),
   });
-  if (charges.error) return writeFailed("charge generation", describe(charges.error));
-  if (!charges.data?.ok) return writeFailed("charge generation", charges.data?.reason ?? "the payment plan was refused");
+  if (charges.error) return unfinished(writeFailed("charge generation", describe(charges.error)));
+  if (!charges.data?.ok) return unfinished(writeFailed("charge generation", charges.data?.reason ?? "the payment plan was refused"));
 
   const topUps = await writeLedgerTopUps(db, {
     rentalId,
@@ -638,7 +645,7 @@ export async function createBooking(
     unlimitedTier: quote.unlimitedMileage.tier,
     deposit: depositCharged,
   });
-  if (topUps !== null) return topUps;
+  if (topUps !== null) return unfinished(topUps);
 
   return {
     ok: true,

@@ -35,7 +35,9 @@ import {
 } from "../_shared/signup-otp.ts";
 import { sendResendEmail } from "../_shared/resend-service.ts";
 import { DRIVE247_SENDER } from "../_shared/drive247-email.ts";
-import { isEmailPending, normaliseEmail, PENDING_EMAIL } from "../_shared/signup-account-rules.ts";
+import { isEmailPending, normaliseEmail, ownerEmailPatch, PENDING_EMAIL } from "../_shared/signup-account-rules.ts";
+
+import { getSignupStripeClient } from "../_shared/signup-stripe.ts";
 
 const LOG = "[signup-verify-email]";
 
@@ -65,6 +67,41 @@ async function emailBelongsToSomeoneElse(email: string, selfId: string): Promise
 function cooldownLeft(otp: { sentAt?: string } | undefined | null): number {
   if (!otp?.sentAt) return 0;
   return Math.max(0, Math.ceil((Date.parse(otp.sentAt) + OTP_RESEND_COOLDOWN_MS - Date.now()) / 1000));
+}
+
+/**
+ * The company record and the billing customer were made with the wrong address too
+ * (feat-046, 01.4 and 01.5). The login is already right by now, so a failure here is
+ * logged and never shown.
+ */
+async function correctCompanyEmail(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  userId: string,
+  meta: Record<string, any>,
+  oldEmail: string,
+  newEmail: string,
+): Promise<void> {
+  try {
+    const { data: staff } = await supabase.from("app_users").select("tenant_id").eq("auth_user_id", userId).maybeSingle();
+    if (staff?.tenant_id) {
+      const { data: company } = await supabase.from("tenants").select("contact_email, admin_email").eq("id", staff.tenant_id).maybeSingle();
+      const patch = ownerEmailPatch(company ?? {}, oldEmail, newEmail);
+      if (Object.keys(patch).length > 0) {
+        const { error } = await supabase.from("tenants").update(patch).eq("id", staff.tenant_id);
+        if (error) console.error(`${LOG} company email not updated for ${userId}: ${error.message}`);
+      }
+    }
+  } catch (e) {
+    console.error(`${LOG} company email not updated for ${userId}`, e);
+  }
+  try {
+    if (meta.stripeCustomerId && (meta.mode === "test" || meta.mode === "live")) {
+      await getSignupStripeClient(meta.mode).customers.update(meta.stripeCustomerId, { email: newEmail });
+    }
+  } catch (e) {
+    console.error(`${LOG} billing email not updated for ${userId}`, e);
+  }
 }
 
 Deno.serve(async (req) => {
@@ -154,6 +191,7 @@ Deno.serve(async (req) => {
       if (await emailBelongsToSomeoneElse(newEmail, user.id)) {
         return answer(400, "EMAIL_TAKEN", "That email already has a Drive247 account.");
       }
+      const oldEmail = String(user.email);
       const r = await sendCode(newEmail, { email: newEmail, emailCorrectedAt: new Date().toISOString() }, newEmail);
       if (r.error) {
         const msg = String((r.error as { message?: string }).message ?? "");
@@ -171,6 +209,7 @@ Deno.serve(async (req) => {
         .update({ email: newEmail })
         .eq("auth_user_id", user.id);
       if (staffError) console.error(`${LOG} app_users email not updated for ${user.id}: ${staffError.message}`);
+      await correctCompanyEmail(supabase, user.id, meta, oldEmail, newEmail);
       console.log(`${LOG} ${user.id} corrected their email`);
       return jsonResponse({ ok: true, email: newEmail, delivered: r.delivered });
     }

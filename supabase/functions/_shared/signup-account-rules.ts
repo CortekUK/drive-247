@@ -35,6 +35,22 @@ export function passwordProblem(password: unknown): string | null {
   return null;
 }
 
+/**
+ * "Wrong email?" (feat-046, 01.4): which of the company's own email fields still
+ * hold the address that was wrong. One the owner has since changed is left alone.
+ */
+export function ownerEmailPatch(
+  company: { contact_email?: string | null; admin_email?: string | null },
+  oldEmail: string,
+  newEmail: string,
+): { contact_email?: string; admin_email?: string } {
+  const wasWrong = (v?: string | null) => (v ?? "").trim().toLowerCase() === oldEmail.trim().toLowerCase();
+  return {
+    ...(wasWrong(company.contact_email) ? { contact_email: newEmail } : {}),
+    ...(wasWrong(company.admin_email) ? { admin_email: newEmail } : {}),
+  };
+}
+
 /** Same pattern as tenant-provisioning's EMAIL_RE, plus a length cap. */
 export function normaliseEmail(input: unknown): string | null {
   if (typeof input !== "string") return null;

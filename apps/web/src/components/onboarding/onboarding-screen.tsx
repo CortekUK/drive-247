@@ -16,6 +16,7 @@ import {
   type SignupErrorCode,
   type SignupStep,
 } from "./onboarding-types";
+import { Button } from "@/components/ui/button";
 import { AccountStep, type ResetShellState } from "./steps/account-step";
 import { EXIT_OFFER_CODE, EXIT_OFFER_EARLY_STEPS, isPhoneLike, shouldShowExitOffer } from "./exit-offer";
 import { readReferralCodeFromDocument, writeReferralCodeInDocument } from "@/lib/referral-cookie";
@@ -30,6 +31,7 @@ import {
   FooterSlotProvider,
   StepLines,
   SIGNUP_ENTER,
+  SIGNUP_PRIMARY,
   PhoneHeadingRoomContext,
   SignupLogoLoader,
   SignupWaitScreen,
@@ -492,7 +494,8 @@ export function OnboardingScreen() {
     state.error && !INLINE_ONLY_CODES.has(state.error.code)
       ? // CONFIG_MISSING on the payment step is rendered by PaymentStep as a
         // full replacement for the card form, with its own support link.
-        state.error.code === "CONFIG_MISSING" && step === "payment"
+        // Only the rehearsal still has that form (feat-046, 01.3).
+        state.error.code === "CONFIG_MISSING" && step === "payment" && isMockSignup()
         ? null
         : state.error
       : null;
@@ -749,7 +752,8 @@ export function OnboardingScreen() {
                       ) : null}
 
                       {dialogStep === "payment" && !isMockSignup() ? (
-                        <SignupWaitScreen label="Starting your free trial…" />
+                        // When it fails the message and "Try again" below take its place.
+                        state.error ? null : <SignupWaitScreen label="Starting your free trial…" />
                       ) : dialogStep === "payment" ? (
                         <PaymentStep
                           plan={plan}
@@ -814,6 +818,14 @@ export function OnboardingScreen() {
                           ) : null}
                         </AlertDescription>
                       </Alert>
+                    ) : null}
+
+                    {startingTrial && state.error ? (
+                      <div className="mt-6 flex justify-center">
+                        <Button type="button" className={SIGNUP_PRIMARY} disabled={state.busy} onClick={() => void startPayment()} data-testid="retry-trial">
+                          Try again
+                        </Button>
+                      </div>
                     ) : null}
                   </div>
                 </div>
