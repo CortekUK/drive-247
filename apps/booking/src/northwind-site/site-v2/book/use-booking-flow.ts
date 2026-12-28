@@ -305,7 +305,7 @@ export function useBookingFlow(options: BookingFlowOptions = {}) {
    */
   const [moved, setMoved] = useState<MovedReturn | null>(null);
 
-  const minPickupIso = addDaysIso(todayIso(), Math.max(0, Math.ceil(rules.leadTimeHours / 24)));
+  const minPickupIso = pickupFloor(rules);
   /** A pickup slot is open when it clears the lead time, judged in the operator's zone. */
   const isPickupSlotOpen = useCallback(
     (date: string, slot: string) => {

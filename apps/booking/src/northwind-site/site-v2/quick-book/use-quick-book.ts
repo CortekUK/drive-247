@@ -10,13 +10,13 @@ import {
   formatIsoDateLabel,
   isIsoDate,
   localDateToIso,
-  todayIso,
 } from "@nw/components/booking/time-utils";
 import {
   firstLegalPickup,
   firstLegalReturnDay,
   firstLegalReturnSlot,
   isReturnSlotLegal,
+  pickupFloor,
 } from "@nw/components/booking/trip-window";
 import { useTenant } from "@nw/contexts/TenantContext";
 import {
@@ -132,7 +132,7 @@ export function useQuickBook() {
   /** The last return the calendar pulled inside the rules, said in the status line. */
   const [moved, setMoved] = useState<{ rule: "minimum" | "maximum"; to: string } | null>(null);
 
-  const minPickupIso = addDaysIso(todayIso(), Math.max(0, Math.ceil(rules.leadTimeHours / 24)));
+  const minPickupIso = pickupFloor(rules);
   const isPickupDateDisabled = useCallback(
     (date: Date) => localDateToIso(date) < minPickupIso,
     [minPickupIso],
