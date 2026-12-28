@@ -303,7 +303,7 @@ export default function BonzahInsuranceSelector({
   if (!showInsurance) {
     return (
       <div className="p-4 rounded-lg border border-dashed border-[#CC004A]/25 hover:border-[#CC004A]/40 transition-colors">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4 max-sm:flex-wrap">
           <div className="flex items-center gap-3">
             <img src="/bonzah-logo.svg" alt="Bonzah" className="h-6 w-auto flex-shrink-0 dark:hidden" />
             <img src="/bonzah-logo-dark.svg" alt="Bonzah" className="h-6 w-auto flex-shrink-0 hidden dark:block" />
@@ -312,7 +312,7 @@ export default function BonzahInsuranceSelector({
               <p className="text-xs text-muted-foreground">No coverage selected (optional)</p>
             </div>
           </div>
-          <Button type="button" size="sm" className="bg-[#CC004A] hover:bg-[#CC004A]/90 text-white" onClick={handleAddInsurance}>
+          <Button type="button" size="sm" className="bg-[#CC004A] hover:bg-[#CC004A]/90 text-white max-sm:w-full" onClick={handleAddInsurance}>
             Add Insurance
           </Button>
         </div>
@@ -325,8 +325,8 @@ export default function BonzahInsuranceSelector({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <img src="/bonzah-logo.svg" alt="Bonzah" className="h-4 w-auto flex-shrink-0 dark:hidden" />
-          <img src="/bonzah-logo-dark.svg" alt="Bonzah" className="h-4 w-auto flex-shrink-0 hidden dark:block" />
+          <img src="/bonzah-logo.svg" alt="Bonzah" className="h-4 w-auto flex-shrink-0 dark:hidden max-sm:!hidden" />
+          <img src="/bonzah-logo-dark.svg" alt="Bonzah" className="h-4 w-auto flex-shrink-0 hidden dark:block max-sm:!hidden" />
           <span className="text-sm text-muted-foreground">Select coverage for this rental</span>
           <Badge variant="outline" className={cn(
             "text-[10px] px-1.5 py-0 uppercase font-medium",
@@ -664,7 +664,7 @@ export default function BonzahInsuranceSelector({
                       {isBundled ? (
                         <div className="mt-0.5 text-[11px] text-[#CC004A]">Included in the CDW + RCLI bundle</div>
                       ) : (
-                        <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-x-1.5 mt-0.5 text-[11px] text-muted-foreground">
                           <span>{info.deductibleLabel}</span>
                           <span>·</span>
                           <span>{info.maxCoverage.startsWith('$') ? `Up to ${info.maxCoverage}` : info.maxCoverage}</span>

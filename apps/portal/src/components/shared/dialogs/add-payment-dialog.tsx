@@ -1324,7 +1324,7 @@ export const AddPaymentDialog = ({
       <DialogContent className="max-w-[calc(100vw-16px)] sm:max-w-[460px] p-0 gap-0 overflow-hidden max-h-[calc(100dvh-16px)] sm:max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="px-4 sm:px-6 pt-5 sm:pt-6 pb-3 sm:pb-4">
-          <DialogHeader>
+          <DialogHeader className="text-left">
             <DialogTitle className="text-base sm:text-lg">Record Payment</DialogTitle>
             <DialogDescription className="text-xs sm:text-sm text-muted-foreground">
               {targetCategories && targetCategories.length > 0

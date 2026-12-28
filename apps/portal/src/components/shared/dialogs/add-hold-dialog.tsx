@@ -273,7 +273,7 @@ export const AddHoldDialog = ({
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!busy) onOpenChange(v); }}>
       <DialogContent className="sm:max-w-[460px]">
-        <DialogHeader>
+        <DialogHeader className="text-left">
           <div className="flex items-center gap-2">
             <div className="h-8 w-8 rounded-full bg-amber-500/10 flex items-center justify-center">
               <Shield className="h-4 w-4 text-amber-500" />

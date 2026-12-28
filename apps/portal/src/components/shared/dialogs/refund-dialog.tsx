@@ -341,7 +341,7 @@ export const RefundDialog = ({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="sm:max-w-[600px]">
-        <DialogHeader>
+        <DialogHeader className="text-left">
           <DialogTitle>Refund {byParts ? "this payment" : category}</DialogTitle>
           <DialogDescription>
             {recordOnly
@@ -407,7 +407,7 @@ export const RefundDialog = ({
             )}
 
             {/* Refund Type & Partial Options */}
-            <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+            <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="refundType"

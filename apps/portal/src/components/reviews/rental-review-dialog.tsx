@@ -113,7 +113,7 @@ export function RentalReviewDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+        <DialogHeader className="text-left">
           <DialogTitle>{isEditing ? "Edit Review" : "Leave a Review"}</DialogTitle>
           <DialogDescription>
             {customerName && rentalNumber

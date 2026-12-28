@@ -289,7 +289,8 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
               </button>
             ) : null}
           </div>
-          <ol className="mt-2 divide-y divide-foreground/5">
+          {/* On a phone the name and its days take a line of their own, the amount and state the next. */}
+          <ol className="mt-2 divide-y divide-foreground/5 max-sm:[&>li>span:first-child]:basis-full">
             {rows.map((row) => {
               const state: SplitState = calledOff && row.state !== "paid" ? "cancelled" : row.state;
               const words = STATE_WORDS[state];
@@ -303,7 +304,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
                     <span className="ml-2 text-muted-foreground">{dayWords(row.period_start)} to {dayWords(row.period_end)}</span>
                   </span>
                   <span className="tabular-nums">{usd(amountToCents(row.total_amount))}</span>
-                  <span className={cn("w-40 text-right text-xs", words.tone)}>
+                  <span className={cn("w-40 text-right text-xs max-sm:w-auto max-sm:flex-1", words.tone)}>
                     {state === "scheduled"
                       ? `${cardUnsure ? "Due" : "Taken"} ${dayWords(row.charge_on)}`
                       : state === "failed"
@@ -328,7 +329,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
                       {busy === key ? <Loader2 className="size-3.5 animate-spin" /> : row.state === "scheduled" ? "Take now" : "Try the card"}
                     </Button>
                   ) : (
-                    <span className="w-[4.75rem]" aria-hidden />
+                    <span className="w-[4.75rem] max-sm:hidden" aria-hidden />
                   )}
                   {state === "failed" && row.last_error ? (
                     <p className="basis-full text-xs text-destructive">The bank said: {row.last_error}</p>
@@ -347,7 +348,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
       ) : null}
 
       <Dialog open={confirm !== null} onOpenChange={(next) => { if (!next && busy === null) setConfirm(null); }}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{confirm?.title}</DialogTitle>
             <DialogDescription>{confirm?.body}</DialogDescription>
@@ -364,7 +365,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
 
       {extending && rental.end_date && !canExtend ? (
         <Dialog open onOpenChange={() => setExtending(false)}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>This rental can't be made longer here</DialogTitle>
               <DialogDescription>
@@ -458,7 +459,7 @@ function ExtendDialog({ rental, endDate, plan, invoice, lastSeq, timeZone, reque
 
   return (
     <Dialog open onOpenChange={(next) => { if (!next && !saving) onClose(); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Keep the car longer</DialogTitle>
           <DialogDescription>
