@@ -392,7 +392,7 @@ export function StageVehicle({ detail, refetch }: StageProps) {
                     };
                   })}
                 />
-                <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground max-md:ml-0">
                   {overridden && (
                     <span title="These figures were set for this rental. The car's own defaults are on its page.">
                       <Pill tone="neutral">Set for this rental</Pill>
@@ -459,7 +459,7 @@ export function StageVehicle({ detail, refetch }: StageProps) {
                     value: rate != null && Number(rate) > 0 ? `${formatCurrency(Number(rate), currency)}/${TIER_SHORT[tier]}` : "—",
                   }))}
                 />
-                <span hidden={!canSeePayments} className="ml-auto text-xs text-muted-foreground">
+                <span hidden={!canSeePayments} className="ml-auto text-xs text-muted-foreground max-md:ml-0">
                   This rental{" "}
                   <span className="font-semibold text-foreground">
                     {rental.monthly_amount != null ? formatCurrency(Number(rental.monthly_amount), currency) : "—"}
