@@ -246,6 +246,8 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
       return sum > 0 ? Math.round(sum * 100) / 100 : null;
     },
   });
+  /* A finished or cancelled rental cannot be made longer. */
+  const over = /^(closed|completed|cancelled|rejected)$/i.test(String(detail.rental.status ?? ""));
   const router = useRouter();
   const searchParams = useSearchParams();
   const open = readExtension(searchParams);
@@ -350,7 +352,7 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
 
       {/* The one place a new period is added: a later return day. Not a plan,
           so it never counts toward Overview; hidden while one is being set up. */}
-      {!draft && canWrite && canSeePayments && (
+      {!draft && canWrite && canSeePayments && !over && (
         <div className="flex shrink-0 flex-col items-center pb-1">
           <button
             type="button"

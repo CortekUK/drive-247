@@ -50,6 +50,7 @@ import { CreditCard, Plus, Undo2, ShieldCheck, Lock, Loader2 } from "lucide-reac
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
+import { refundableParts } from "@/lib/refund-parts";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui-v2/button";
 import { Checkbox } from "@/components/ui-v2/checkbox";
@@ -406,11 +407,14 @@ export function PaymentActions({
   const refundTarget: Payment | null =
     active?.kind === "refund" ? (ledger.payments.find((p) => p.id === active.paymentId) ?? null) : null;
 
-  /**
-   * `RefundDialog` refunds ONE category. The payment's largest allocation is
-   * the honest default — it is where most of this money went — and the dialog
-   * itself lets the operator change the amount.
-   */
+  /* The whole payment, or one charge of it: `process-refund` never gives back
+     more for a charge than was paid for it, so a payment is refunded in parts. */
+  const refundParts = useMemo(
+    () => (refundTarget ? refundableParts(refundTarget, ledger.payments, ledger.charges, ledger.untiedRefunds, deposit.refunded) : []),
+    [refundTarget, ledger, deposit.refunded]
+  );
+
+  /** Only used when the payment settled no charge on this rental. */
   const refundCategory = useMemo(() => {
     if (!refundTarget) return "Rental";
     const byCategory = new Map<string, number>();
@@ -498,6 +502,8 @@ export function PaymentActions({
           category={refundCategory}
           totalAmount={dollars(refundTarget.amountCents)}
           paidAmount={dollars(refundTarget.amountCents - refundTarget.refundedCents)}
+          parts={refundParts}
+          recordOnly={refundTarget.proof.source === "manual"}
           onSuccess={() => done()}
         />
       )}

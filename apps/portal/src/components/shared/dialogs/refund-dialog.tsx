@@ -18,6 +18,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { formatCurrency, getCurrencySymbol } from "@/lib/format-utils";
 import { useAuditLogOnOpen } from "@/hooks/use-audit-log-on-open";
 import { useAuditLog } from "@/hooks/use-audit-log";
+import { splitRefund, type RefundPart } from "@/lib/refund-parts";
+import { sendRefund } from "@/lib/send-refund";
 
 const refundSchema = z.object({
   refundType: z.enum(["full", "partial"]),
@@ -46,6 +48,13 @@ interface RefundDialogProps {
   category: string; // Tax, Service Fee, Pre-Authorization, Rental
   totalAmount: number;
   paidAmount: number;
+  /**
+   * What this payment can still give back, charge by charge. With it the window
+   * refunds the whole payment or one charge of it; without it, `category` alone.
+   */
+  parts?: RefundPart[];
+  /** Recorded by hand (cash, transfer): nothing is sent, staff give it back themselves. */
+  recordOnly?: boolean;
   onSuccess?: (refundAmount: number) => void;
 }
 
@@ -55,11 +64,22 @@ export const RefundDialog = ({
   rentalId,
   paymentId,
   extensionId,
-  category,
-  totalAmount,
-  paidAmount,
+  category: categoryProp,
+  totalAmount: totalProp,
+  paidAmount: paidProp,
+  parts,
+  recordOnly = false,
   onSuccess,
 }: RefundDialogProps) => {
+  /* A payment settles several charges, and each is refunded on its own. */
+  const choices = (parts ?? []).filter((p) => p.cents > 0);
+  const [chosenKey, setChosenKey] = useState("all");
+  const chosen = chosenKey === "all" ? choices : choices.filter((p) => p.key === chosenKey);
+  const byParts = choices.length > 0;
+  const chosenCents = chosen.reduce((sum, p) => sum + p.cents, 0);
+  const category = byParts ? (chosen.length === 1 ? chosen[0].category : "Payment") : categoryProp;
+  const totalAmount = byParts ? chosenCents / 100 : totalProp;
+  const paidAmount = byParts ? chosenCents / 100 : paidProp;
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
   const { tenant } = useTenant();
@@ -102,6 +122,7 @@ export const RefundDialog = ({
   // Reset form when dialog closes
   useEffect(() => {
     if (!open) {
+      setChosenKey("all");
       form.reset({
         refundType: "full",
         amountType: "fixed",
@@ -142,7 +163,23 @@ export const RefundDialog = ({
         throw new Error(`Refund amount cannot exceed ${formatCurrency(maxRefundAmount, tenant?.currency_code || 'USD')}`);
       }
 
-      if (category === 'Fine') {
+      if (byParts) {
+        const outcome = await sendRefund({
+          rentalId,
+          paymentId: paymentId!,
+          tenantId: tenant?.id,
+          parts: splitRefund(chosen, Math.round(finalRefundAmount * 100)),
+          full: data.refundType === "full",
+          reason: data.reason,
+        });
+        if (outcome.refundedCents === 0 && outcome.stopped) throw new Error(outcome.stopped);
+        requiresReconciliation = !!outcome.reconcile;
+        reconciliationWarning = outcome.reconcile;
+        if (outcome.stopped) {
+          actuallyRefunded = outcome.refundedCents / 100;
+          shortfallWarning = `${formatCurrency(actuallyRefunded, tenant?.currency_code || 'USD')} of ${formatCurrency(finalRefundAmount, tenant?.currency_code || 'USD')} was refunded, then it stopped. ${outcome.stopped}`;
+        }
+      } else if (category === 'Fine') {
         // Fine refunds are handled client-side since fine ledger entries
         // may not have rental_id (the edge function filters by rental_id)
         const { data: rental } = await supabase
@@ -252,12 +289,16 @@ export const RefundDialog = ({
         toast({
           title: shortfallWarning ? "Partly refunded" : "Refund Processed",
           description: shortfallWarning
-            || `${formatCurrency(finalRefundAmount, tenant?.currency_code || 'USD')} has been refunded for ${category}.`,
+            || (recordOnly
+              ? `${formatCurrency(finalRefundAmount, tenant?.currency_code || 'USD')} is recorded as refunded. Give the money back to the customer yourself.`
+              : byParts && chosen.length > 1
+                ? `${formatCurrency(finalRefundAmount, tenant?.currency_code || 'USD')} has been refunded.`
+                : `${formatCurrency(finalRefundAmount, tenant?.currency_code || 'USD')} has been refunded for ${category}.`),
           ...(shortfallWarning ? { variant: "destructive" as const } : {}),
         });
       }
 
-      logAction({ action: "payment_refunded", entityType: "payment", entityId: rentalId, details: { category, refund_amount: finalRefundAmount, reason: data.reason } });
+      logAction({ action: "payment_refunded", entityType: "payment", entityId: rentalId, details: { category, refund_amount: actuallyRefunded ?? finalRefundAmount, reason: data.reason } });
 
       // Invalidate queries to refresh data
       const invalidateOptions = { refetchType: 'all' as const };
@@ -274,7 +315,7 @@ export const RefundDialog = ({
         queryClient.invalidateQueries({ queryKey: ['rental', rentalId], ...invalidateOptions }),
       ]);
 
-      onSuccess?.(finalRefundAmount);
+      onSuccess?.(actuallyRefunded ?? finalRefundAmount);
       form.reset();
       onOpenChange(false);
     } catch (error: any) {
@@ -293,9 +334,13 @@ export const RefundDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
-          <DialogTitle>Refund {category}</DialogTitle>
+          <DialogTitle>Refund {byParts ? "this payment" : category}</DialogTitle>
           <DialogDescription>
-            Process a refund for the {category.toLowerCase()} charge.
+            {recordOnly
+              ? "This payment was recorded by hand, so no money is sent. This records the refund, and you give the money back yourself."
+              : byParts
+                ? "The money goes back the way the customer paid."
+                : `Process a refund for the ${category.toLowerCase()} charge.`}
           </DialogDescription>
         </DialogHeader>
 
@@ -310,7 +355,31 @@ export const RefundDialog = ({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+            {/* Which charges: the whole payment, or one part of it */}
+            {byParts && choices.length > 1 && (
+              <div className="space-y-2">
+                <Label>What to refund</Label>
+                <RadioGroup value={chosenKey} onValueChange={setChosenKey} className="gap-0 overflow-hidden rounded-lg border">
+                  {[
+                    { key: "all", name: "Everything", cents: choices.reduce((sum, p) => sum + p.cents, 0) },
+                    ...choices.map((p) => ({ key: p.key, name: p.category, cents: p.cents })),
+                  ].map((row) => (
+                    <Label
+                      key={row.key}
+                      htmlFor={`refund-${row.key}`}
+                      className="flex cursor-pointer items-center gap-3 border-b px-3 py-2.5 text-sm font-normal last:border-b-0 hover:bg-muted/50"
+                    >
+                      <RadioGroupItem value={row.key} id={`refund-${row.key}`} />
+                      <span className="flex-1">{row.name}</span>
+                      <span className="tabular-nums">{formatCurrency(row.cents / 100, tenant?.currency_code || 'USD')}</span>
+                    </Label>
+                  ))}
+                </RadioGroup>
+              </div>
+            )}
+
             {/* Summary Row */}
+            {!byParts && (
             <div className="bg-muted/50 rounded-lg p-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
                 <div>
@@ -327,6 +396,7 @@ export const RefundDialog = ({
                 </div>
               </div>
             </div>
+            )}
 
             {/* Refund Type & Partial Options */}
             <div className="grid grid-cols-2 gap-x-6 gap-y-4">
@@ -504,7 +574,7 @@ export const RefundDialog = ({
                 disabled={loading || maxRefundAmount <= 0}
                 variant="destructive"
               >
-                {loading ? "Processing..." : "Process Refund"}
+                {loading ? "Processing..." : recordOnly ? "Record Refund" : "Process Refund"}
               </Button>
             </div>
           </form>

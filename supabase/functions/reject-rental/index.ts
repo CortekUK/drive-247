@@ -424,20 +424,9 @@ Deno.serve(async (req) => {
       console.error("[finance-sync] void-rental-accounting call failed (non-fatal):", voidErr);
     }
 
-    // 7. Release vehicle
-    if (rental.vehicles?.id || rental.vehicle_id) {
-      const vehicleId = rental.vehicles?.id || rental.vehicle_id;
-      const { error: vehicleError } = await supabase
-        .from("vehicles")
-        .update({ status: "Available", updated_at: new Date().toISOString() })
-        .eq("id", vehicleId);
-
-      if (vehicleError) {
-        console.error("Error releasing vehicle:", vehicleError);
-      } else {
-        console.log("Vehicle released:", vehicleId);
-      }
-    }
+    // 7. The car's status is left alone: a booking waiting for approval never held
+    // the car, and writing "Available" offered one another customer still had. The
+    // trigger update_vehicle_status_on_rental_change frees cars, and checks for that.
 
     // 8. Cancel any unpaid charges for this rental
     const { error: chargesError } = await supabase

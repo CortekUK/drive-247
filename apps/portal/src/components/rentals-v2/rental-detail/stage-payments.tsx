@@ -55,6 +55,7 @@
  */
 
 import { shortDay as shortDayOf } from "@/lib/short-day";
+import { refundableParts } from "@/lib/refund-parts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Ban, ChevronRight, CornerDownRight, CreditCard, ExternalLink, Loader2, Lock, Plus, ReceiptText, ShieldAlert, Trash2, Undo2 } from "lucide-react";
@@ -291,6 +292,19 @@ export function StagePayments({ detail, refetch }: StageProps) {
     // Only money that arrived: a link still waiting, or closed, refunds nothing.
     .filter((p) => (p.status === "paid" || p.status === "partly_refunded") && p.amountCents - p.refundedCents > 0)
     .sort((a, b) => (a.at < b.at ? 1 : -1))[0];
+  /* Recorded by hand: no card to send money to, so cancelling records the refund. */
+  const newestByHand = newestPaid?.proof.source === "manual";
+  const newestParts = newestPaid
+    ? refundableParts(newestPaid, ledger.payments, ledger.charges, ledger.untiedRefunds, deposit.refunded)
+    : [];
+  const newestLeftCents = !newestPaid
+    ? 0
+    : newestByHand
+      ? newestParts.reduce((sum, p) => sum + p.cents, 0)
+      : newestPaid.amountCents - newestPaid.refundedCents;
+  const otherPaidCents = ledger.payments
+    .filter((p) => p.id !== newestPaid?.id && (p.status === "paid" || p.status === "partly_refunded"))
+    .reduce((sum, p) => sum + Math.max(0, p.amountCents - p.refundedCents), 0);
 
   return (
     <AccountingSyncMarks paymentIds={syncPaymentIds}>
@@ -385,7 +399,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
                     </Button>
                   </>
                 )}
-                {deposit.status === "not_held" && deposit.charged === 0 && (
+                {!closed && !/^(closed|completed)$/.test(statusLc) && deposit.status === "not_held" && deposit.charged === 0 && (
                   <Button size="xs" variant="outline" onClick={() => setRequest({ kind: "deposit-take" })}>
                     Take one
                   </Button>
@@ -663,12 +677,10 @@ export function StagePayments({ detail, refetch }: StageProps) {
           vehicle: { make: detail.vehicle?.make ?? undefined, model: detail.vehicle?.model ?? undefined },
           monthly_amount: Number(detail.rental.monthly_amount) || 0,
         }}
-        nothingPaid={!newestPaid}
-        payment={
-          newestPaid
-            ? { id: newestPaid.id, amount: Math.round(newestPaid.amountCents - newestPaid.refundedCents) / 100 }
-            : undefined
-        }
+        nothingPaid={newestLeftCents === 0}
+        payment={newestPaid ? { id: newestPaid.id, amount: newestLeftCents / 100 } : undefined}
+        recordParts={newestByHand ? newestParts : undefined}
+        otherPaid={otherPaidCents / 100}
       />
       </div>
     </Panel>
@@ -1028,7 +1040,7 @@ function ChargesTree({
                   variant="ghost"
                   aria-label="Remove this charge"
                   title="Remove this charge (added by mistake, nothing paid)"
-                  className="rounded-full text-destructive opacity-0 transition-opacity duration-200 ease-out group-hover/charge:opacity-100 focus-visible:opacity-100 motion-reduce:transition-none"
+                  className="rounded-full text-destructive opacity-0 transition-opacity duration-200 ease-out group-hover/charge:opacity-100 focus-visible:opacity-100 motion-reduce:transition-none max-lg:opacity-100"
                   onClick={(e) => (e.stopPropagation(), onRemove(c))}
                 >
                   <Trash2 />

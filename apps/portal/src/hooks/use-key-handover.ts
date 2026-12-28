@@ -432,13 +432,9 @@ export function useKeyHandover(rentalId: string | undefined) {
 
         if (error) throw error;
 
-        // Update vehicle status to Available
-        if (rental?.vehicle_id) {
-          await supabase
-            .from("vehicles")
-            .update({ status: "Available" })
-            .eq("id", rental.vehicle_id);
-        }
+        // The car's own status is the database's job (update_vehicle_status_on_rental_change):
+        // it frees the car only when no other Active rental still has it. Writing
+        // "Available" here overwrote that and offered a car another customer had.
 
         // Release deposit hold (if one exists)
         try {
@@ -699,6 +695,8 @@ export function useKeyHandover(rentalId: string | undefined) {
       queryClient.invalidateQueries({ queryKey: ["rental-totals"] });
       queryClient.invalidateQueries({ queryKey: ["rental-invoice"] });
       queryClient.invalidateQueries({ queryKey: ["excess-mileage-charge", rentalId] });
+      // A return reading can add or remove a charge: Paid / owed must follow at once.
+      queryClient.invalidateQueries({ queryKey: ["rental-payments-ledger-v2", rentalId], refetchType: "all" });
       toast({
         title: "Mileage Updated",
         description: "Odometer reading has been recorded.",

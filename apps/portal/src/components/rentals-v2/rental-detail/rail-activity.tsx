@@ -340,7 +340,9 @@ function useRentalActivity(rental: Record<string, any>, tenantId: string | null 
         const failed = ["failed", "cancelled", "canceled"].includes(String(p.status ?? "").toLowerCase());
         /* A card link nobody has paid yet is a request, not money received. */
         const waiting = !p.paid_at && String(p.status ?? "").toLowerCase() === "pending";
-        const refunded = !!p.refund_status && String(p.refund_status).toLowerCase() !== "none";
+        /* A link that was closed before anyone paid it: no money ever came. */
+        const closedUnpaid = !p.paid_at && String(p.status ?? "").toLowerCase() === "reversed";
+        const refunded = !closedUnpaid && !!p.refund_status && String(p.refund_status).toLowerCase() !== "none";
         push({
           id: `p-${p.id}`,
           at: when,
@@ -350,7 +352,9 @@ function useRentalActivity(rental: Record<string, any>, tenantId: string | null 
             ? `Payment refunded${p.method ? ` · ${p.method}` : ""}`
             : failed
               ? `Payment failed${p.method ? ` · ${p.method}` : ""}`
-              : waiting
+              : closedUnpaid
+                ? "Payment link closed · not paid"
+                : waiting
                 ? `Payment requested${p.method ? ` · ${p.method}` : ""} · not paid`
                 : `Payment received${p.method ? ` · ${p.method}` : ""}`,
           amount: money(num(p.amount)),

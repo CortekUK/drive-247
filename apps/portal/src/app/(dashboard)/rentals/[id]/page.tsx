@@ -7187,15 +7187,10 @@ const RentalDetail = () => {
                     .eq("id", id)
                     .eq("tenant_id", tenant?.id);
 
-                  await supabase
-                    .from("vehicles")
-                    .update({ status: "Available" })
-                    .eq("id", rental?.vehicles?.id)
-                    .eq("tenant_id", tenant?.id);
-
+                  // The database frees the car, unless another Active rental still has it.
                   toast({
                     title: "Rental Closed",
-                    description: "Rental has been closed and vehicle is now available.",
+                    description: "Rental has been closed.",
                   });
 
                   // Prompt review after a short delay

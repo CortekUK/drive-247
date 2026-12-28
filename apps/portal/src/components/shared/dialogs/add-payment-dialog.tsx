@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { formatInTimeZone, toZonedTime } from "date-fns-tz";
+import { format } from "date-fns";
+import { todayAt } from "@/lib/payment-day";
 import { CalendarIcon, DollarSign, Loader2, Banknote, CreditCard, Building2, Smartphone, FileText, MoreHorizontal, ExternalLink, Mail, ChevronDown, Info, ShieldAlert, AlertTriangle } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -285,7 +286,7 @@ export const AddPaymentDialog = ({
       customer_id: customer_id || "",
       vehicle_id: vehicle_id || "",
       amount: undefined,
-      payment_date: toZonedTime(new Date(), 'America/New_York'),
+      payment_date: todayAt(tenant?.timezone),
       method: "",
       notes: "",
     },
@@ -325,7 +326,7 @@ export const AddPaymentDialog = ({
         customer_id: "",
         vehicle_id: "",
         amount: undefined,
-        payment_date: toZonedTime(new Date(), 'America/New_York'),
+        payment_date: todayAt(tenant?.timezone),
         method: "",
         notes: "",
       });
@@ -782,7 +783,7 @@ export const AddPaymentDialog = ({
           vehicle_id: finalVehicleId,
           rental_id: rentalId,
           amount: data.amount,
-          payment_date: formatInTimeZone(data.payment_date, 'America/New_York', 'yyyy-MM-dd'),
+          payment_date: format(data.payment_date, 'yyyy-MM-dd'),
           method: data.method,
           payment_type: 'Payment',
           status: 'Completed',
@@ -1527,12 +1528,12 @@ export const AddPaymentDialog = ({
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button variant="outline" className={cn("w-full pl-3 text-left font-normal h-9", !field.value && "text-muted-foreground")}>
-                              {field.value ? formatInTimeZone(field.value, 'America/New_York', "MM/dd/yyyy") : <span>Pick date</span>}
+                              {field.value ? format(field.value, "MM/dd/yyyy") : <span>Pick date</span>}
                               <CalendarIcon className="ml-auto h-3.5 w-3.5 opacity-50" />
                             </Button>
                           </FormControl>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0 z-[60]" align="start">
+                        <PopoverContent className="w-auto p-0 z-[200]" align="start">
                           <Calendar
                             mode="single" selected={field.value}
                             onSelect={(date) => { if (date) { field.onChange(new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0)); } }}

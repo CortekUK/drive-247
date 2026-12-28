@@ -1813,12 +1813,18 @@ Anyone who runs rentals in the portal.
 5. If something needs doing, a bar at the top of every part says so, with a button to take a payment or mark the car as returned. When nothing is wrong there is no bar.
 6. On a phone, the rental's number, the customer and the status are at the top.
 7. They start a new rental on a computer, and the words in the bottom bar can be read over a car's photo.
+8. They refund a payment. They pick everything, or one charge of it such as the service fee, and the customer gets one message for the whole amount.
+9. They cancel a rental that was paid in cash. The refund is written down and staff are told to give the money back themselves. When the customer made more than one payment, the window says the older ones are not refunded.
+10. They type a mileage lower than the car's own. The car cannot go out until it is corrected.
 
 ### The rules
 - A car is late one hour after its return time, on the company's own clock. The bill counts late days the same way.
 - A rental that renews by itself is never late.
 - The refundable deposit is not part of what is owed.
 - Nothing is owed on a cancelled rental.
+- A refund is never more than was paid for that charge. A part refund of a whole payment is spread over its charges in the proportion they were paid.
+- A car stays Rented while any customer still has it, whatever happens to other bookings of it.
+- A payment's date is today on the company's own clock.
 - A manager without Payments sees no amounts.
 
 ### What it does not do
