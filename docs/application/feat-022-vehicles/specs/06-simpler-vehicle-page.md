@@ -34,6 +34,7 @@ The page of one car in the portal, and the rows of the Vehicles list. Approved b
 - **06.26** A sold car is called "Retired" everywhere: the message, the filter and the export. The money lists its price as "Sale". A removed service says "Removed service" in Activity.
 - **06.27** Activity is read again each time it opens and lists the newest first, by the moment each thing happened.
 - **06.28** Activity includes retiring the car, undoing that, and each expense added or removed.
+- **06.29** On a phone the main button beside a page's title (Add Vehicle, Add Customer, New Rental and the like) is as wide as its words on every page.
 
 ## Worked examples
 What the "What it cost" card says was paid on a contract (first payment + months × monthly + last payment):

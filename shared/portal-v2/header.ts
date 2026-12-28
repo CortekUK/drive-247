@@ -15,6 +15,7 @@ export const HEADER_ACTIONS_V2 = "sm:self-end sm:h-6 sm:items-center";
 /**
  * The header's one labelled button (Add Vehicle, Book a car) at the smaller
  * size: a 32px pill, 13px text, 14px icon. `!mr-0` drops the `mr-2` the v1
- * buttons put on their icon, since `gap-1.5` now spaces it.
+ * buttons put on their icon, since `gap-1.5` now spaces it. On a phone it is as
+ * wide as its words on every page, never stretched over the space left in the row.
  */
-export const HEADER_PRIMARY_V2 = "v2-phone-hit h-8 gap-1.5 rounded-full px-3.5 text-[13px] [&_svg]:!size-3.5 [&_svg]:!mr-0";
+export const HEADER_PRIMARY_V2 = "v2-phone-hit h-8 max-sm:w-auto max-sm:flex-none gap-1.5 rounded-full px-3.5 text-[13px] [&_svg]:!size-3.5 [&_svg]:!mr-0";

@@ -1,11 +1,11 @@
 # QA report · feat-022 · Vehicles
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 12 of 26 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`), plus spec 06 in Vitest
+**Checked by:** Hamza (Claude helped test) · **Status:** 12 of 27 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`), plus spec 06 in Vitest
 
 | Part | Where | Checked |
 |---|---|---|
 | 1. Full check | https://hamza-qa-three-cars.portal.ray2.drive-247.com and https://hamza-qa-three-cars.ray2.drive-247.com | 12 of 12 |
-| 1b. The simpler car page (27 Dec, spec 06) | https://northwind.portal.ray2.drive-247.com/vehicles | 0 of 12 |
+| 1b. The simpler car page (27 Dec, spec 06) | https://northwind.portal.ray2.drive-247.com/vehicles | 0 of 13 |
 | 2. Staging look | the staging portal, after the merge | 0 of 1 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -264,6 +264,12 @@ On northwind's portal on ray2, with the staging login. Use the Nissan Versa NWD-
 - **Do:** Open a car → Money → add an expense. Type 10.999, pick a Word file as the receipt, press save. Then type 25.50, pick a photo, choose today at 8 PM and save.
 - **You should see:** First: "Use at most 2 decimal places" under the amount, and "A receipt has to be a JPG, PNG, WebP or PDF." Then it saves, and the list shows today's date and $25.50.
 - **How to be sure:** The car's cost at the top of Money went up by exactly $25.50.
+- [ ] Checked
+
+### 27. The Add Vehicle button on a phone
+- **Why by hand:** spec 06.29, a screen
+- **Do:** on your phone open Vehicles, then Customers, then Rentals.
+- **You should see:** the purple button beside the small round ones is only as wide as its words on all three.
 - [ ] Checked
 
 ## Part 2 · Staging look
