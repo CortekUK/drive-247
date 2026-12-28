@@ -365,7 +365,7 @@ export function GrowingTextarea({
       <textarea
         id={id}
         rows={1}
-        className={cn(textareaCls, "col-start-1 row-start-1 h-full break-words")}
+        className={cn(textareaCls, "col-start-1 row-start-1 h-full overflow-hidden break-words")}
         value={value}
         placeholder={placeholder}
         maxLength={maxLength}
