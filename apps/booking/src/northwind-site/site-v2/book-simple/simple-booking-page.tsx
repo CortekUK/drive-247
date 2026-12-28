@@ -290,16 +290,9 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
 
   // Leaving the card screen with an unpaid booking made by a failed try: let
   // the car go, so it is free again for them and for everybody else.
-  const released = useRef(false);
-  useEffect(() => {
-    if (step === "pay") {
-      released.current = false;
-      return;
-    }
-    if (!loaded || paid || released.current) return;
-    released.current = true;
+  const letGo = useCallback(() => {
     const draft = readDraft();
-    if (!draft) return;
+    if (!draft || draft.unsure) return;
     const done = () => {
       writeDraft(null);
       void queryClient.invalidateQueries();
@@ -321,13 +314,42 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
     void fetch("/api/booking/result", {
       method: "POST",
       headers: { "content-type": "application/json" },
+      // Still sent when the page itself is going away.
+      keepalive: true,
       body: JSON.stringify({ action: "release", rentalId: draft.rentalId }),
     })
       .then((res) => {
         if (res.ok) done();
       })
       .catch(() => {});
-  }, [step, loaded, paid, queryClient, staff]);
+  }, [queryClient, staff]);
+
+  const released = useRef(false);
+  useEffect(() => {
+    if (step === "pay") {
+      released.current = false;
+      return;
+    }
+    if (!loaded || paid || released.current) return;
+    released.current = true;
+    letGo();
+  }, [step, loaded, paid, letGo]);
+
+  // The same when they leave the page itself: the cross, a link, or closing the
+  // tab. Never while a card may be being charged, nor back from the bank's page,
+  // where the money can have moved before we know it.
+  const onLeave = useRef(() => {});
+  onLeave.current = () => {
+    if (!paying && !paid && !arrivedToPay) letGo();
+  };
+  useEffect(() => {
+    const leave = () => onLeave.current();
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      leave();
+    };
+  }, []);
 
   /* ── after the payment ───────────────────────────────────────────────── */
 

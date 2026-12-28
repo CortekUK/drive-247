@@ -17,6 +17,8 @@ The wording and the phone layout of a rental in the customer's own portal. No pr
 - **04.9** The staff Cancel Rental window says the customer sees the reason, and says so when everything paid was already refunded.
 - **04.10** Booking a car with the optional phone left blank keeps the phone number already saved for that customer.
 - **04.11** Once a booking is paid, the next booking starts empty: the car and days just booked are not kept.
+- **04.12** When a payment fails and the customer leaves the page (the cross, a link, or closing the tab), the unpaid try is cancelled and the car is free again. It is not shown in their rentals.
+- **04.13** Leaving while a payment is still running, or on the way back from the bank's own page, or after the connection dropped mid-payment, cancels nothing.
 
 ## Worked examples
 None.
@@ -37,7 +39,7 @@ Only words change, and a saved phone number is no longer erased. No amount is wo
 | Statement | Proved by |
 |---|---|
 | 04.1, 04.2 | `evals/04-customer-words.test.ts` (Vitest) |
-| 04.3 to 04.11 | QA report (a person has to see it) |
+| 04.3 to 04.13 | QA report (a person has to see it) |
 
 ## Not in this spec
 Letting the customer extend or cancel by themselves: both stay requests the company answers.
