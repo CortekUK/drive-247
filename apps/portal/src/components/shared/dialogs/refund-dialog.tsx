@@ -81,6 +81,12 @@ export const RefundDialog = ({
   const totalAmount = byParts ? chosenCents / 100 : totalProp;
   const paidAmount = byParts ? chosenCents / 100 : paidProp;
   const [loading, setLoading] = useState(false);
+  /* Which charge is being refunded now, when there are several. */
+  const [step, setStep] = useState<{ n: number; of: number } | null>(null);
+  /* Money is moving charge by charge: the window stays until it is done. */
+  const setOpen = (next: boolean) => {
+    if (!loading) onOpenChange(next);
+  };
   const { toast } = useToast();
   const { tenant } = useTenant();
   const queryClient = useQueryClient();
@@ -171,6 +177,7 @@ export const RefundDialog = ({
           parts: splitRefund(chosen, Math.round(finalRefundAmount * 100)),
           full: data.refundType === "full",
           reason: data.reason,
+          onStep: (n, of) => setStep(of > 1 ? { n, of } : null),
         });
         if (outcome.refundedCents === 0 && outcome.stopped) throw new Error(outcome.stopped);
         requiresReconciliation = !!outcome.reconcile;
@@ -327,11 +334,12 @@ export const RefundDialog = ({
       });
     } finally {
       setLoading(false);
+      setStep(null);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
           <DialogTitle>Refund {byParts ? "this payment" : category}</DialogTitle>
@@ -565,8 +573,14 @@ export const RefundDialog = ({
               </div>
             )}
 
+            {loading && step && (
+              <p role="status" className="text-sm text-muted-foreground">
+                Each charge is refunded on its own. Keep this page open until it is done.
+              </p>
+            )}
+
             <div className="flex justify-end gap-2 pt-2 border-t">
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              <Button type="button" variant="outline" disabled={loading} onClick={() => setOpen(false)}>
                 Cancel
               </Button>
               <Button
@@ -574,7 +588,7 @@ export const RefundDialog = ({
                 disabled={loading || maxRefundAmount <= 0}
                 variant="destructive"
               >
-                {loading ? "Processing..." : recordOnly ? "Record Refund" : "Process Refund"}
+                {loading ? (step ? `Refunding ${step.n} of ${step.of}...` : "Processing...") : recordOnly ? "Record Refund" : "Process Refund"}
               </Button>
             </div>
           </form>
