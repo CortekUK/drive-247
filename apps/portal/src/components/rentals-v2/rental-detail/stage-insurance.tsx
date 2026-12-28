@@ -474,7 +474,7 @@ export function StageInsurance({ detail, onStage, refetch }: StageProps) {
               onClick={() => fileRef.current?.click()}
               className={cn(
                 insetCls,
-                "mt-4 flex min-h-16 flex-1 flex-col items-center justify-center gap-2 border border-dashed border-foreground/10 px-6 text-center transition-colors duration-200 ease-out hover:bg-primary/[0.04] motion-reduce:transition-none"
+                "mt-4 flex min-h-16 flex-1 flex-col items-center justify-center gap-2 border border-dashed border-foreground/10 px-6 py-4 text-center transition-colors duration-200 ease-out hover:bg-primary/[0.04] motion-reduce:transition-none"
               )}
             >
               <Upload className="size-5 text-muted-foreground" />
