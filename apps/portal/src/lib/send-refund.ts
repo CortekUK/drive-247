@@ -24,14 +24,17 @@ export async function sendRefund(opts: {
   full: boolean;
   reason: string;
   tellCustomer?: boolean;
+  /** Called before each charge: which one, out of how many. A card takes about 8 seconds each. */
+  onStep?: (step: number, of: number) => void;
 }): Promise<RefundOutcome> {
-  const { rentalId, paymentId, tenantId, parts, full, reason, tellCustomer = true } = opts;
+  const { rentalId, paymentId, tenantId, parts, full, reason, tellCustomer = true, onStep } = opts;
   const total = parts.reduce((sum, p) => sum + p.cents, 0);
   let refundedCents = 0;
   let reconcile: string | null = null;
 
   for (const [i, part] of parts.entries()) {
     const last = i === parts.length - 1;
+    onStep?.(i + 1, parts.length);
     const { data, error } = await supabase.functions.invoke("process-refund", {
       body: {
         rentalId,

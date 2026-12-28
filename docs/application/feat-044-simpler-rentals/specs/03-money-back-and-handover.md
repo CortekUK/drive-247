@@ -21,6 +21,7 @@ Refunding a payment, cancelling a rental, recording a payment's date, and the ch
 - **03.13** Activity says "Payment link closed · not paid" for a link nobody paid.
 - **03.14** No window is taller than the screen, and messages show in front of windows.
 - **03.15** On a cancelled or rejected rental that never went out, Handover says there is no car to hand over, and Agreement neither warns that it is out of date nor offers to send a new one.
+- **03.16** While a refund of several charges is running, the button says which one it is on ("Refunding 2 of 5..."), and the window cannot be closed until it is done.
 
 ## Worked examples
 A payment of $74.50: Rental $45.00, Service Fee $20.00, Extras $5.00, Tax $4.50.
@@ -51,7 +52,7 @@ Every refund still goes through `process-refund`, which checks the role and neve
 | Statement | Proved by |
 |---|---|
 | 03.1, 03.2, 03.7 (the day) | `evals/03-refunds.test.ts` (Vitest, every worked example) |
-| 03.3 to 03.15 on screen | QA report items 11 to 15 (a person has to see it) |
+| 03.3 to 03.16 on screen | QA report items 11 to 15 (a person has to see it) |
 
 ## Not in this spec
 Stopping a new booking of a car that is late and not back: not decided.
