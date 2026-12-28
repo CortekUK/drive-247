@@ -200,6 +200,7 @@ serve(async (req) => {
       .from('app_users')
       .select('id, email, name, tenant_id')
       .in('role', ['admin', 'head_admin'])
+      .eq('is_active', true)
       .not('tenant_id', 'is', null);
 
     type AdminUser = { id: string; email: string | null; name: string | null; tenant_id: string };

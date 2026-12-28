@@ -34,8 +34,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/stores/auth-store";
 import { Button } from "@/components/ui-v2/button";
-import { collapse, type Notification, type NotificationRow } from "@/hooks/use-notifications";
-import { applyScope } from "@/components/notifications/notification-filters";
+import { collapse, readable, useNoticeAccess, type Notification, type NotificationRow } from "@/hooks/use-notifications";
+import { applyAccess, applyScope } from "@/components/notifications/notification-filters";
 import {
   BUCKET_LABEL, CATEGORY_LABEL, CATEGORY_TONE, SEVERITY_LABEL, SEVERITY_TONE,
   categoryOf, dayBucket, parseDate, severityOf,
@@ -150,22 +150,24 @@ export function RailNotifications({ detail }: { detail: RentalDetailV2 }) {
   const rentalId = detail.rental.id;
   const valid = UUID.test(rentalId ?? "");
 
-  const key = ["notifications", tenantId, userId, "rental", rentalId] as const;
+  const { can, ready, key: accessKey } = useNoticeAccess();
+  const key = ["notifications", tenantId, userId, "rental", rentalId, accessKey] as const;
   const query = useQuery({
     queryKey: key,
-    enabled: !!tenantId && !!userId && valid,
+    enabled: !!tenantId && !!userId && valid && ready,
     refetchInterval: 30_000,
     staleTime: 10_000,
     queryFn: async () => {
       let q = supabase.from("notifications").select("*");
       q = applyScope(q, tenantId!, userId!);
+      q = applyAccess(q, can);
       const { data, error } = await q
         .or(`metadata->>rental_id.eq.${rentalId},link.like.*${rentalId}*`)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .limit(100);
       if (error) throw new Error(error.message || "Failed to fetch notifications");
-      return (data ?? []) as Notification[];
+      return ((data ?? []) as Notification[]).map((n) => readable(n, can));
     },
   });
 
@@ -179,9 +181,9 @@ export function RailNotifications({ detail }: { detail: RentalDetailV2 }) {
   const source = useMemo<Notification[]>(() => {
     if (loading) return SKELETON;
     const real = query.data ?? [];
-    if (!preview || real.length || query.error) return real;
+    if (!preview || !can.payments || real.length || query.error) return real;
     return previewNotifications(detail).map((n) => (previewRead.has(n.id) ? { ...n, is_read: true } : n));
-  }, [loading, query.data, query.error, preview, detail, previewRead]);
+  }, [loading, query.data, query.error, preview, can, detail, previewRead]);
   const rows = useMemo(() => collapse(source), [source]);
   const unread = rows.filter((r) => !r.notification.is_read).map((r) => r.notification.id);
 

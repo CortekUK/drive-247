@@ -36,6 +36,8 @@ import {
   RENTAL_TYPES,
 } from "@/components/notifications/taxonomy";
 
+import { FINE_TYPE, PAYMENT_TYPE_WORDS } from "@/lib/payment-notices";
+
 /** The pills, and the only values the panel may filter by. */
 export type NotificationFilter =
   | "all"
@@ -53,6 +55,9 @@ export const NOTIFICATION_FILTERS: { key: NotificationFilter; label: string }[] 
   { key: "system", label: "System" },
   { key: "critical", label: "Critical" },
 ];
+
+/** What the reader may be told about. See `lib/payment-notices.ts`. */
+export type NoticeAccess = { payments: boolean; fines: boolean };
 
 /* `any` on the builder generic: this file composes filters for one table and
    never reads a row, and the fully-typed PostgrestFilterBuilder generics would
@@ -124,4 +129,16 @@ export function applyFilter<T extends Q>(query: T, filter: NotificationFilter): 
  */
 export function applyUnread<T extends Q>(query: T): T {
   return query.or("is_read.is.null,is_read.eq.false") as T;
+}
+
+/**
+ * Leaves out payment notices for a manager without Payments: the query side of
+ * `noticeHiddenFrom`, so counts and lists agree. Also goes on "mark all" and
+ * "clear all", which must not touch a notice the person cannot see.
+ */
+export function applyAccess<T extends Q>(query: T, can: NoticeAccess): T {
+  if (can.payments) return query;
+  const allowed = PAYMENT_TYPE_WORDS.map((word) => `type.not.ilike.*${word}*`);
+  if (!can.fines) allowed.push(`type.neq.${FINE_TYPE}`);
+  return query.or(`type.is.null,and(${allowed.join(",")})`) as T;
 }

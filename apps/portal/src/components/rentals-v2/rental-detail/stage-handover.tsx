@@ -44,7 +44,7 @@
  * thing to do rather than a rule nobody explained.
  */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { excessMileageState, expectedHoldCents, unlikelyMiles } from "@/lib/handover-money";
 import {
@@ -93,8 +93,12 @@ import {
   useReviewDamageReport,
   type DamageSeverity,
 } from "@/hooks/use-damage-detection";
+import { useManagerPermissions } from "@/hooks/use-manager-permissions";
+import { resolveAgreementTimeZone } from "@/lib/agreement-datetime";
+import { tenantClock } from "./rental-dates-dialog";
 import type { StageProps } from "./stages";
 import {
+  fmtDate,
   fmtDateTime,
   inputCls,
   insetCls,
@@ -125,12 +129,13 @@ import {
  * `stage-agreement.tsx`; duplicated rather than shared for the reason given
  * there.
  */
-/** Now, as a `datetime-local` value in the browser's own time zone. */
-function localNow(): string {
-  const d = new Date();
+/** A time as a `datetime-local` value in the browser's own time zone. */
+function toLocalInput(at: Date): string {
+  const d = new Date(at);
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 16);
 }
+const localNow = () => toLocalInput(new Date());
 
 function useDriftAcknowledgement(scope: string, fingerprint: string) {
   const key = `d247.v2.drift.${scope}.${fingerprint}`;
@@ -212,16 +217,35 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
   const review = useReviewDamageReport(rental.id);
 
   const [confirming, setConfirming] = useState<HandoverType | null>(null);
+  /* The confirm stays up until the rental itself has changed. It used to close at once, and
+     leaving the page then saved the keys but left the rental open and the car Rented. */
+  const [saving, setSaving] = useState(false);
+  /* Closed from this page: the rental read earlier still says Active for a moment. */
+  const [closedHere, setClosedHere] = useState(false);
+  /* The deposit and the email follow after that, so leaving is warned about until they are done too. */
+  const working = saving || markKeyHanded.isPending;
+  useEffect(() => {
+    if (!working) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [working]);
   /**
    * When the keys really changed hands, as a datetime-local value. Empty means
    * "just now", the old behaviour. Staff often record the handover days later
    * (RevTek, 22 Dec 2026), and the agreement and the rental record print this
    * time as the collection or return. It only sets `handed_at`: the booked
    * dates and the billing are not moved.
+   *
+   * `savedAt`: finishing a return that stopped half way starts from the time
+   * already saved for it, so closing does not replace that time with now.
    */
   const [handedWhen, setHandedWhen] = useState("");
-  const openConfirm = (type: HandoverType) => {
-    setHandedWhen("");
+  const openConfirm = (type: HandoverType, savedAt?: string | null) => {
+    setHandedWhen(savedAt ? toLocalInput(new Date(savedAt)) : "");
     setConfirming(type);
   };
   const whenProblem =
@@ -236,6 +260,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
      The agreement signed and nothing owed. Before this the stage offered
      "Confirm collection" on any rental, recorded it, and left an unsigned or
      unpaid rental quietly Pending without saying why. */
+  const { canSeePayments } = useManagerPermissions();
   const { data: owedCents, refetch: refetchOwed } = useQuery({
     queryKey: ["handover-owed-v2", rental.id, tenant?.id],
     queryFn: async () => {
@@ -249,6 +274,21 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
       return (data ?? [])
         .filter((r: any) => r.category !== "Security Deposit")
         .reduce((sum: number, r: any) => sum + Math.round(Number(r.remaining_amount || 0) * 100), 0);
+    },
+    enabled: !!tenant?.id,
+  });
+  /* A rental paid in parts: closing it cancels the payments not taken yet (feat-033). */
+  const { data: toCome, refetch: refetchToCome } = useQuery({
+    queryKey: ["handover-to-come-v2", rental.id],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("rental_split_payments_view")
+        .select("total_amount")
+        .eq("rental_id", rental.id)
+        .eq("state", "scheduled");
+      if (error) throw error;
+      const rows = (data ?? []) as { total_amount: number | string }[];
+      return { count: rows.length, cents: rows.reduce((sum, r) => sum + Math.round(Number(r.total_amount || 0) * 100), 0) };
     },
     enabled: !!tenant?.id,
   });
@@ -266,13 +306,19 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
     });
   if (owedCents === undefined) missing.push({ text: "Checking what is owed..." });
   else if (owedCents > 0)
-    missing.push({ text: `${toCents(owedCents / 100)} is still owed on this rental.`, stage: "payments" });
+    missing.push(
+      canSeePayments
+        ? { text: `${toCents(owedCents / 100)} is still owed on this rental.`, stage: "payments" }
+        : { text: "This rental is not fully paid yet." }
+    );
 
   const giving = inOrder(givingHandover?.photos ?? []);
   const receiving = inOrder(receivingHandover?.photos ?? []);
 
   const wentOut = !!givingHandover?.handed_at;
   const cameBack = !!receivingHandover?.handed_at;
+  /* The keys are recorded as back but the rental never closed: offer to finish it. */
+  const halfClosed = cameBack && !closedHere && !saving && !markKeyHanded.isPending && String(rental.status ?? "").toLowerCase() === "active";
 
   /**
    * The mileage reckoning, which only exists once BOTH readings are in.
@@ -434,7 +480,37 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
         .eq("id", rental.id)
         .eq("tenant_id", tenant.id);
     }
-    markKeyHanded.mutate({ type: "giving", at: handedAtIso() }, { onSuccess: () => refetch() });
+    await markKeyHanded.mutateAsync({ type: "giving", at: handedAtIso() });
+    void refetch();
+  };
+
+  const runConfirm = async () => {
+    if (saving || !confirming || whenProblem) return;
+    setSaving(true);
+    const target = confirming === "giving" ? "active" : "closed";
+    let finished = false;
+    const work = (confirming === "giving"
+      ? confirmCollection()
+      : markKeyHanded.mutateAsync({ type: confirming, at: handedAtIso() }).then(() => {
+          setClosedHere(true);
+          void refetch();
+        })
+    )
+      .catch(() => {
+        // The hook has already said what went wrong.
+      })
+      .then(() => {
+        finished = true;
+      });
+    // Done waiting as soon as the rental has changed: the deposit and the email can take 20 seconds more.
+    while (!finished) {
+      await Promise.race([work, new Promise((resolve) => setTimeout(resolve, 700))]);
+      if (finished) break;
+      const { data } = await supabase.from("rentals").select("status").eq("id", rental.id).maybeSingle();
+      if (String(data?.status ?? "").toLowerCase() === target) break;
+    }
+    setSaving(false);
+    setConfirming(null);
   };
 
   /* ── the panel ──────────────────────────────────────────────────────── */
@@ -451,16 +527,27 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
      Closing used to say the same thing whatever the money and the dates were.
      Money still owed is now named, with the way to take it; and a return
      before the booked date says what that does and does not change. */
-  const todayIso = (() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  })();
+  // The company's own day: the person pressing the button may be in another timezone.
+  // With an earlier time picked, it is that day: "early" is about when the car really moved.
+  const handedDayIso = tenantClock(
+    resolveAgreementTimeZone(rental as never, tenant as never),
+    handedWhen ? new Date(handedWhen) : undefined,
+  ).slice(0, 10);
   const bookedEnd = rental.end_date ? String(rental.end_date).slice(0, 10) : null;
   const daysEarly =
-    bookedEnd && bookedEnd > todayIso
-      ? Math.round((Date.parse(bookedEnd + "T00:00:00Z") - Date.parse(todayIso + "T00:00:00Z")) / 86_400_000)
+    bookedEnd && bookedEnd > handedDayIso
+      ? Math.round((Date.parse(bookedEnd + "T00:00:00Z") - Date.parse(handedDayIso + "T00:00:00Z")) / 86_400_000)
       : 0;
   const owedOnReturn = owedCents ?? 0;
+
+  /* Giving the car out early, or to someone whose ID is not verified, is allowed:
+     the operator is told, never stopped (Ghulam, 19 Dec 2026). */
+  const bookedStart = rental.start_date ? String(rental.start_date).slice(0, 10) : null;
+  const daysBeforePickup =
+    bookedStart && bookedStart > handedDayIso
+      ? Math.round((Date.parse(bookedStart + "T00:00:00Z") - Date.parse(handedDayIso + "T00:00:00Z")) / 86_400_000)
+      : 0;
+  const idVerified = ["verified", "manually_verified"].includes(String(detail.customer?.identity_verification_status ?? ""));
 
   /* Only promise a hold that will really be tried (feat-034). */
   const holdCents = expectedHoldCents(settings, rental as any);
@@ -501,11 +588,12 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
             )}
             Confirm collection
           </ActionButton>
-        ) : !cameBack ? (
+        ) : !cameBack || halfClosed ? (
           <ActionButton
             onClick={() => {
               void refetchOwed();
-              openConfirm("receiving");
+              void refetchToCome();
+              openConfirm("receiving", halfClosed ? receivingHandover?.handed_at : null);
             }}
             disabled={markKeyHanded.isPending}
           >
@@ -514,7 +602,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
             ) : (
               <KeyRound className="size-4" />
             )}
-            Confirm return
+            {markKeyHanded.isPending ? "Finishing up" : halfClosed ? "Finish closing the rental" : "Confirm return"}
           </ActionButton>
         ) : (
           <ActionButton
@@ -592,7 +680,10 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
         doubtful={(reading) => unlikelyMiles(givingHandover?.mileage, reading, rental.start_date, new Date().toISOString())}
         onMileage={(m) => updateMileage.mutate({ type: "receiving", mileage: m })}
         onNotes={(notes) => updateNotes.mutate({ type: "receiving", notes })}
-        onUndo={() => unmarkKeyHanded.mutate("receiving")}
+        onUndo={() => {
+          setClosedHere(false);
+          unmarkKeyHanded.mutate("receiving");
+        }}
         uploading={isUploading}
         undoing={unmarkKeyHanded.isPending}
       />
@@ -632,7 +723,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
             />
           </div>
 
-          {mileage.chargeAmount != null && mileage.chargeAmount > 0 && (
+          {canSeePayments && mileage.chargeAmount != null && mileage.chargeAmount > 0 && (
             <div className="mt-5 rounded-3xl bg-destructive-light px-5 py-4 ring-1 ring-destructive/20">
               <p className="text-sm font-medium text-destructive">
                 {toCents(mileage.chargeAmount)} of excess mileage{excessState === "paid" ? ", paid." : " to collect."}
@@ -661,7 +752,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
           {/* Tesla Supercharger is a lean-hidden area, so this block only ever
               appears for a tenant that has the integration; the hook returns
               undefined otherwise rather than an empty summary. */}
-          {mileage.supercharger && mileage.supercharger.chargeCount > 0 && (
+          {canSeePayments && mileage.supercharger && mileage.supercharger.chargeCount > 0 && (
             <p className="mt-4 text-xs text-muted-foreground">
               {mileage.supercharger.chargeCount} Supercharger session
               {mileage.supercharger.chargeCount === 1 ? "" : "s"} totalling{" "}
@@ -887,7 +978,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
       )}
 
       {/* ── the confirm ─────────────────────────────────────────────────── */}
-      <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
+      <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && !saving && setConfirming(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{confirmCopy.title}</AlertDialogTitle>
@@ -898,13 +989,15 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
           </AlertDialogHeader>
           {confirming === "receiving" && owedOnReturn > 0 && (
             <div role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
-              <p className="font-medium text-destructive">{toCents(owedOnReturn / 100)} is still owed on this rental.</p>
+              <p className="font-medium text-destructive">{canSeePayments ? `${toCents(owedOnReturn / 100)} is still owed on this rental.` : "This rental is not fully paid."}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Closing now leaves it outstanding on the customer. Take it on Payments first, or close anyway and
-                chase it later.
+                {canSeePayments
+                  ? "Closing now leaves it outstanding on the customer. Take it on Payments first, or close anyway and chase it later."
+                  : "Closing now leaves it outstanding on the customer. Tell someone who handles payments, or close anyway."}
               </p>
               <button
                 type="button"
+                hidden={!canSeePayments}
                 onClick={() => {
                   setConfirming(null);
                   onStage("payments");
@@ -915,14 +1008,46 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
               </button>
             </div>
           )}
+          {confirming === "receiving" && (toCome?.count ?? 0) > 0 && (
+            <div role="note" className="rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+              <p className="font-medium">
+                {canSeePayments
+                  ? `${toCome!.count} later ${toCome!.count === 1 ? "payment" : "payments"}, ${toCents(toCome!.cents / 100)} in all, will be cancelled.`
+                  : "Later payments on this rental will be cancelled."}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {canSeePayments
+                  ? "They have not been taken yet. If the customer still owes any of them, take them on Payments before you close."
+                  : "They have not been taken yet. If any should still be paid, tell someone who handles payments before you close."}
+              </p>
+            </div>
+          )}
           {confirming === "receiving" && daysEarly > 0 && (
             <div role="note" className="rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
               <p className="font-medium">
-                Back {daysEarly} {daysEarly === 1 ? "day" : "days"} early: it was booked until {bookedEnd}.
+                Back {daysEarly} {daysEarly === 1 ? "day" : "days"} early: it was booked until {fmtDate(bookedEnd)}.
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 The rental closes today and the car is free from now. The price is not changed and nothing is refunded
                 automatically: refund a payment on Payments if you choose to.
+              </p>
+            </div>
+          )}
+          {confirming === "giving" && daysBeforePickup > 0 && (
+            <div role="note" className="rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+              <p className="font-medium">
+                {daysBeforePickup} {daysBeforePickup === 1 ? "day" : "days"} early: pickup is booked for {fmtDate(bookedStart)}.
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                You can still hand it over. The dates and the price are not changed, so the extra time is not charged.
+              </p>
+            </div>
+          )}
+          {confirming === "giving" && !!detail.customer && !idVerified && (
+            <div role="note" className="rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+              <p className="font-medium">{detail.customerName ?? "This customer"}'s ID is not verified.</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                You can still hand it over. Check their licence yourself first.
               </p>
             </div>
           )}
@@ -956,10 +1081,11 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
                   type="datetime-local"
                   value={handedWhen || localNow()}
                   max={localNow()}
+                  disabled={saving}
                   onChange={(e) => setHandedWhen(e.target.value)}
                   className="h-9 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm"
                 />
-                <Button type="button" size="sm" variant={handedWhen ? "outline" : "secondary"} onClick={() => setHandedWhen("")}>
+                <Button type="button" size="sm" variant={handedWhen ? "outline" : "secondary"} disabled={saving} onClick={() => setHandedWhen("")}>
                   Just now
                 </Button>
               </div>
@@ -974,19 +1100,21 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
             </div>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Not yet</AlertDialogCancel>
+            {saving && <p role="status" className="mr-auto self-center text-xs text-muted-foreground">Saving. Keep this page open.</p>}
+            <AlertDialogCancel disabled={saving}>Not yet</AlertDialogCancel>
             <AlertDialogAction
-              disabled={!!whenProblem}
-              onClick={() => {
-                if (confirming === "giving") void confirmCollection();
-                else if (confirming) markKeyHanded.mutate({ type: confirming, at: handedAtIso() }, { onSuccess: () => refetch() });
-                setConfirming(null);
+              disabled={saving || !!whenProblem}
+              onClick={(event) => {
+                // Keep the dialog up until it is saved.
+                event.preventDefault();
+                void runConfirm();
               }}
             >
+              {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
               {confirming === "giving"
                 ? "The car has gone out"
                 : owedOnReturn > 0
-                  ? `Close with ${toCents(owedOnReturn / 100)} owed`
+                  ? canSeePayments ? `Close with ${toCents(owedOnReturn / 100)} owed` : "Close anyway"
                   : "The car is back"}
             </AlertDialogAction>
           </AlertDialogFooter>

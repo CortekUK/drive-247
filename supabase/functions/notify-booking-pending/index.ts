@@ -360,6 +360,7 @@ serve(async (req) => {
             .from('app_users')
             .select('id')
             .eq('tenant_id', data.tenantId)
+            .eq('is_active', true)
             .in('role', ['admin', 'head_admin', 'manager', 'ops']);
 
           if (adminUsersError) {

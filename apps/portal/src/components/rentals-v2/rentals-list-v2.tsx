@@ -143,7 +143,7 @@ export function RentalsListV2() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { tenant } = useTenant();
-  const { canEdit } = useManagerPermissions();
+  const { canEdit, canSeePayments } = useManagerPermissions();
   const createDraft = useCreateDraftRental();
   // The /dev preview switch for the teaching state (lib/dev-overrides.ts).
   // Inert outside development, and — although only northwind reaches this
@@ -424,7 +424,7 @@ export function RentalsListV2() {
     const currency = tenant?.currency_code || "USD";
     downloadCsv(
       csvFilename("rentals"),
-      ["Rental #", "Customer", "Vehicle", "Pickup", "Return", "Status", "Total", "Currency", "Booked on"],
+      ["Rental #", "Customer", "Vehicle", "Pickup", "Return", "Status", ...(canSeePayments ? ["Total", "Currency"] : []), "Booked on"],
       allRentals.map((r) => [
         r.rental_number,
         r.customer?.name ?? "",
@@ -432,8 +432,7 @@ export function RentalsListV2() {
         csvDate(r.start_date),
         csvDate(r.end_date),
         r.computed_status,
-        Number(r.billed_total ?? r.total_amount) || 0,
-        currency,
+        ...(canSeePayments ? [Number(r.billed_total ?? r.total_amount) || 0, currency] : []),
         csvDate(r.created_at),
       ]),
     );
@@ -650,7 +649,7 @@ export function RentalsListV2() {
               replaces the 520px from md up. */}
           <RentalsTable
             partyLabel="Customer"
-            showAmount
+            showAmount={canSeePayments}
             rows={visibleRentals.map(toTableRow)}
             onOpen={(id) => router.push(`/rentals/${id}`)}
             scrollRootRef={scrollRootRef}

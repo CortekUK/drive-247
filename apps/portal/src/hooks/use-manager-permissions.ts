@@ -88,6 +88,9 @@ export function useManagerPermissions() {
     return permissions.some(p => p.tab_key === tabKey && p.access_level === 'editor');
   };
 
+  /** Managers without Payments see no payment anywhere: not its amount, not what is owed (Ghulam, 19 Dec 2026). */
+  const canSeePayments = canView('payments');
+
   /**
    * Who may set a car's prices: anyone who can edit vehicles, except ops
    * (feat-022, 11 Dec). The database refuses the rest (can_price_vehicle).
@@ -152,6 +155,7 @@ export function useManagerPermissions() {
     canView,
     canEdit,
     canEditPrices,
+    canSeePayments,
     isOps,
     canAccessRoute,
     canViewSettings,

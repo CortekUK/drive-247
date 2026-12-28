@@ -132,7 +132,7 @@ import { useV2 } from "@/lib/v2-context";
 import { useRentalDetailV2 } from "@/components/rentals-v2/rental-detail/use-rental-detail-v2";
 import { useExtrasOverview } from "@/components/rentals-v2/rental-detail/use-extras-overview";
 import {
-  STAGES,
+  stagesFor,
   readStage,
   stageHref,
   stageValues,
@@ -351,7 +351,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
     isGraceExpired,
     graceSeverity,
   } = useTenantSubscription();
-  const { isManager, canView, canViewSettings } = useManagerPermissions();
+  const { isManager, canView, canViewSettings, canSeePayments } = useManagerPermissions();
 
   // A failed payment outranks everything else in the footer badge: it is the
   // one state that needs the operator to DO something, and it escalates
@@ -922,7 +922,7 @@ export function AppSidebarV2({ onAskAI }: { onAskAI?: () => void } = {}) {
           active: railExtension.step === s.id,
           href: extensionHref(rentalDetailId, { ...railExtension, step: s.id }),
         }))
-      : STAGES.map((s) => ({
+      : stagesFor(canSeePayments).map((s) => ({
           id: s.id, label: s.label, icon: s.icon, prompt: s.prompt,
           value: s.id === "extras" ? extrasOverview.value : rentalStageValues[s.id],
           note: s.id === "extras" ? extrasOverview.note : (rentalStageNotes[s.id] ?? null),

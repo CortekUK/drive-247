@@ -51,7 +51,7 @@ import { deriveRentalDetail, useRentalAgreementLive, useRentalDetailV2, type Ren
 import { AutoSkeleton } from "@/components/skeleton-v2/auto-skeleton";
 import { skeletonFaker } from "@/lib/skeleton-data";
 import { useSkeletonLoading } from "@/hooks/use-skeleton-loading";
-import { STAGES, readStage, stageHref, type StageId, type StageProps } from "./stages";
+import { STAGES, stagesFor, readStage, stageHref, type StageId, type StageProps } from "./stages";
 import { StageCustomer } from "./stage-customer";
 import { StageVehicle } from "./stage-vehicle";
 import { StageWhenWhere } from "./stage-when-where";
@@ -154,7 +154,7 @@ export function RentalDetailV2() {
   // and picker in it is off at once, without each stage having to remember
   // (QA R2.14). Links still work. The stage RPCs refuse viewers on their own,
   // but let any manager through, so the screen is where read-only holds.
-  const { canEdit: canEditTab } = useManagerPermissions();
+  const { canEdit: canEditTab, canSeePayments } = useManagerPermissions();
   const readOnly = !canEditTab("rentals");
   const params = useParams();
   const router = useRouter();
@@ -162,14 +162,15 @@ export function RentalDetailV2() {
 
   const id = (params?.id as string) ?? null;
   const stage = readStage(searchParams.get("stage"));
+  const hidden = stage === "payments" && !canSeePayments;
   /* An open extension (Management → Add period) takes the stage panel's place;
      the left rail swaps to its steps from the same URL. See extension-flow.ts. */
-  const extension = readExtension(searchParams);
+  const extension = canSeePayments ? readExtension(searchParams) : null;
   /* A period opened from its Management card (`?period=`). Periods are the
      northwind preview for now (rail-preview.ts), so only the v2 chrome has any. */
-  const periodView = extension ? null : readPeriod(searchParams);
+  const periodView = extension || !canSeePayments ? null : readPeriod(searchParams);
   /* The whole rental at a glance (`?overview=1`, Management's Overview card). */
-  const overview = !extension && !periodView && readOverview(searchParams);
+  const overview = canSeePayments && !extension && !periodView && readOverview(searchParams);
   const previewOn = useV2("chrome") && railPreviewEnabled();
 
   const { detail: loadedDetail, isLoading: detailLoading, notFound, error, refetch } = useRentalDetailV2(id);
@@ -281,6 +282,10 @@ export function RentalDetailV2() {
             state={periodView}
             period={previewOn ? previewPeriods(detail).find((p) => p.id === periodView.period) ?? null : null}
           />
+        ) : hidden ? (
+          <Panel title={meta.label}>
+            <EmptyHint>You do not have access to payments. Ask an admin if you need it.</EmptyHint>
+          </Panel>
         ) : View ? (
           <View detail={detail} onStage={onStage} refetch={onRefetch} />
         ) : (
@@ -341,7 +346,7 @@ export function RentalDetailV2() {
                 description: "Every stage of this rental. You are on " + meta.label + ".",
                 content: (close: () => void) => (
                   <RecordDockNav
-                    groups={[{ items: STAGES }]}
+                    groups={[{ items: stagesFor(canSeePayments) }]}
                     current={stage}
                     hrefFor={(next: StageId) => stageHref(id!, next)}
                     close={close}

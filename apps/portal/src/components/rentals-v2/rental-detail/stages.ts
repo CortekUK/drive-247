@@ -86,6 +86,10 @@ export const STAGES: readonly Stage[] = [
   { id: "handover", label: "Handover", icon: KeyRound, prompt: "Where is the car?" },
 ] as const;
 
+/** The stages this person may open: no Payments for a manager without it. */
+export const stagesFor = (canSeePayments: boolean): readonly Stage[] =>
+  canSeePayments ? STAGES : STAGES.filter((s) => s.id !== "payments");
+
 /** The stage a rental opens on when the URL says nothing. */
 export const DEFAULT_STAGE: StageId = "customer";
 
