@@ -39,7 +39,8 @@ It can only stop a charge, never make one. The charge is closed before the booki
 | Statement | Proved by |
 |---|---|
 | 01.1 to 01.7 | `evals/01-letting-go.test.ts` (the rule itself, Vitest) |
-| 01.1, 01.4, 01.8 to 01.10 end to end | QA report: needs a real card form and 30 minutes |
+| 01.1, 01.8, 01.9, 01.10 | Walked on staging on 28 Dec 2026: R-946201, card form opened 10:56:18 UTC and no card typed, let go at 11:27:02. The car was free again, the renter no longer saw it, no refund alert, no email, and a paid booking of the same renter was untouched. R-7e4676 refused with 01.10. |
+| 01.4 with a bank window left open | QA report, item 1 |
 | 01.11 | Read in the code: its own `try`, after the payment steps |
 
 ## Not in this spec
