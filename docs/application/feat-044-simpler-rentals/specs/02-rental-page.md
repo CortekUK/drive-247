@@ -31,6 +31,7 @@ What one rental's page says without opening a part, on a computer and on a phone
 - **02.23** On a phone the promo code box and its Apply button are under the words "Promo code", across the card.
 - **02.24** On a computer the right side (Management, Messages, Notifications, Activity, Trax) has a line down its left edge, from top to bottom, and its light tint starts at that line.
 - **02.25** On a phone Notifications, Activity and Trax open on a light tinted ground. Each notification is its own card (a critical one has a red edge) with a button to mark it read; Activity is one card per day with a line between rows; Trax shows its questions one per row.
+- **02.26** On a phone the first card in Management has space above it, so the outline round the open card shows on all four sides.
 
 ## Worked examples
 None. The sums are spec 01's.
@@ -51,7 +52,7 @@ No button here charges anything. Adding late days to the bill works as before an
 | Statement | Proved by |
 |---|---|
 | 02.3 (the words) | `evals/01-late-owed-and-status.test.ts` (Vitest) |
-| 02.1 to 02.25 on screen | QA report items 5 to 10 and 19 to 28 (a person has to see it) |
+| 02.1 to 02.26 on screen | QA report items 5 to 10, 19 to 28 and 32 (a person has to see it) |
 
 ## Not in this spec
 Taking a payment and handing over a car, which are unchanged.

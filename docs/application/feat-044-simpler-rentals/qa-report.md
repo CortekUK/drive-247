@@ -1,6 +1,6 @@
 # QA report · feat-044 · Simpler rentals
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 31 checked
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 32 checked
 
 Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
 
@@ -234,4 +234,12 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - **Do:** 1. On a computer open the booking site, Book a car, and pick dates. 2. Do the same in the portal with New rental.
 - **You should see:** white space on the left of "4 cars are free here…" and on the right of "Continue to payment".
 - **How to be sure:** the words start in line with the first car, and the button ends in line with the last one.
+- [ ] Checked
+
+### 32. The top card in Management on a phone
+
+- **Why by hand:** spec 02.26, a screen
+- **Do:** open a rental on your phone and tap the first icon after the arrow (Management).
+- **You should see:** a small space under the title, and the thin line round the "Original booking" card on all four sides.
+- **How to be sure:** the line at the top looks the same as the one at the bottom.
 - [ ] Checked
