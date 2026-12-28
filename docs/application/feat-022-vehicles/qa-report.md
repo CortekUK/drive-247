@@ -1,11 +1,11 @@
 # QA report · feat-022 · Vehicles
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 12 of 23 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`), plus spec 06 in Vitest
+**Checked by:** Hamza (Claude helped test) · **Status:** 12 of 24 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`), plus spec 06 in Vitest
 
 | Part | Where | Checked |
 |---|---|---|
 | 1. Full check | https://hamza-qa-three-cars.portal.ray2.drive-247.com and https://hamza-qa-three-cars.ray2.drive-247.com | 12 of 12 |
-| 1b. The simpler car page (27 Dec, spec 06) | https://northwind.portal.ray2.drive-247.com/vehicles | 0 of 9 |
+| 1b. The simpler car page (27 Dec, spec 06) | https://northwind.portal.ray2.drive-247.com/vehicles | 0 of 10 |
 | 2. Staging look | the staging portal, after the merge | 0 of 1 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -240,6 +240,14 @@ On northwind's portal on ray2, with the staging login. Use the Nissan Versa NWD-
 - **Do:** Open a car with one photo. Then add a second photo and remove one of the two.
 - **You should see:** With one photo there is no ✕, and a line says to add a new photo first. With two, both have a ✕. After removing one, the ✕ is gone again.
 - **How to be sure:** Reload the page: one photo is still there, and it is the cover.
+- [ ] Checked
+
+### 24. Date boxes and the Google description on a phone
+
+- **Why by hand:** spec 06.18 and 06.19, a screen
+- **Do:** On a phone, open a car → Details → Extras, weekend and holiday prices → Individual days. Then open Google text and type a long description.
+- **You should see:** The empty date box says "Choose a day"; after picking one it shows the date. The Description box gets taller as you type, with no scrolling inside it, and shorter when you delete.
+- **How to be sure:** Every word you typed can be read without scrolling inside the box.
 - [ ] Checked
 
 ## Part 2 · Staging look

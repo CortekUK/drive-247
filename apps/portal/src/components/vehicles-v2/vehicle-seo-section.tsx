@@ -18,7 +18,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui-v2/button";
 import { vehicleSeoDefaults } from "@/lib/seo-text";
-import { Field, Section, inputCls } from "./kit";
+import { Field, GrowingTextarea, Section, inputCls } from "./kit";
 
 function symbolFor(code: string): string {
   try {
@@ -111,7 +111,7 @@ export function VehicleSeoSection({ vehicleId, make, model, year, daily, canEdit
           <input className={inputCls} disabled={!canEdit} value={title} placeholder={auto.title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
         </Field>
         <Field label="Description" hint={`${description.length || auto.description.length} characters · about 155 show on Google`}>
-          <textarea className={`${inputCls} h-20 py-2`} disabled={!canEdit} value={description} placeholder={auto.description} onChange={(e) => setDescription(e.target.value)} maxLength={300} />
+          <GrowingTextarea disabled={!canEdit} value={description} placeholder={auto.description} onChange={setDescription} maxLength={300} />
         </Field>
         <Field label="Keywords" hint="Put a comma between them.">
           <input className={inputCls} disabled={!canEdit} value={keywords} placeholder={auto.keywords} onChange={(e) => setKeywords(e.target.value)} maxLength={300} />
