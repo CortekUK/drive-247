@@ -1735,6 +1735,41 @@ RevTek Rentals asked for it. The invoice made when a car is booked covers only t
 - The company's history shows "Final Invoice Sent" with the total and the balance.
 - `npm run eval -- feat-034` proves the sums and the sending.
 
+## feat-045 · Unpaid bookings let go of the car
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-045-unpaid-bookings`
+
+### In one line
+A car is free again 30 minutes after a customer starts paying on the website and never finishes.
+
+### Why we have it
+A car is held as soon as a customer presses Pay. If their phone died on the bank's page, the car stayed blocked on those days for everyone, and nobody was told.
+
+### Who it is for
+- Companies, who want their cars bookable.
+- Customers looking for a car on those days.
+
+### What happens
+1. **A customer never finishes.** Sara presses Pay, her bank asks a question, and her phone dies. 30 minutes later the booking is cancelled by itself and the car can be booked again. Nothing was charged.
+2. **A customer keeps trying.** Her card is refused, so she tries another one. The 30 minutes start again.
+3. **A customer pays.** Nothing changes: a paid booking is never touched.
+4. **A customer comes back to an old page.** She is told the car was released, that nothing was charged, and to book again.
+
+### The rules
+- 30 minutes, counted from the last try to pay.
+- Only bookings a customer made on the website and was paying by card.
+- If the payment service says the money is in, or on its way, or does not answer, the booking stays.
+- Bookings older than a day are left for staff.
+
+### What it does not do
+- It does not touch bookings made by staff, paid in person, or waiting on an emailed link. A link keeps its 24 hours.
+- It does not cover companies on Square, or the older booking site.
+- It does not send an email or an alert.
+
+### How we know it is working
+- A car with an unfinished booking can be chosen again after 30 minutes.
+- The QA report for feat-045 is ticked.
+
 ## feat-042 · Tables on a phone
 
 **Status:** Being built · **Built by:** Hamza · **Folder:** `feat-042-phone-tables`
@@ -1832,5 +1867,3 @@ It does not charge for late days or close a rental by itself. It does not change
 
 ### How we know it is working
 Press Late on the Rentals list and compare it with the cars that are really missing.
-
-

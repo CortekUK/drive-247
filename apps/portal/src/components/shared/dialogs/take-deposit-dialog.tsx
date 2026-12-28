@@ -4,10 +4,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { PHONE_FORM_DIALOG } from "@/components/ui-v2/dialog";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import { CurrencyInput } from "@/components/shared/forms/currency-input";
@@ -62,7 +58,10 @@ export function TakeDepositDialog({
 
   const [amount, setAmount] = useState<number | undefined>(defaultAmount > 0 ? defaultAmount : undefined);
   const [unlocked, setUnlocked] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  // Inline "are you sure you want to change it" confirm. Deliberately NOT a
+  // nested Radix AlertDialog: stacking a second modal over this Dialog left
+  // `pointer-events: none` on <body> after it closed, freezing the whole page.
+  const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Re-arm every time the dialog opens: a previous session's unlock must not
@@ -71,7 +70,7 @@ export function TakeDepositDialog({
     if (open) {
       setAmount(defaultAmount > 0 ? defaultAmount : undefined);
       setUnlocked(defaultAmount <= 0); // nothing to protect when there is no default
-      setConfirmOpen(false);
+      setConfirming(false);
       setSaving(false);
     }
   }, [open, defaultAmount]);
@@ -187,14 +186,14 @@ export function TakeDepositDialog({
                 disabled={saving}
                 className={!unlocked ? "bg-muted cursor-not-allowed" : undefined}
               />
-              {!unlocked && (
+              {!unlocked && !confirming && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   className="shrink-0"
                   disabled={saving}
-                  onClick={() => setConfirmOpen(true)}
+                  onClick={() => setConfirming(true)}
                 >
                   <Pencil className="h-3.5 w-3.5 mr-1.5" />
                   Edit
@@ -202,7 +201,34 @@ export function TakeDepositDialog({
               )}
             </div>
 
-            {defaultAmount > 0 && !unlocked && (
+            {/* Inline confirm — replaces the old nested AlertDialog that froze
+                the page. Keeps the deliberate-edit friction, no second modal. */}
+            {confirming && !unlocked && (
+              <div className="rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-500/40 dark:bg-amber-500/10">
+                <p className="text-xs text-amber-800 dark:text-amber-300">
+                  Change the deposit amount? It's pre-filled from your deposit settings
+                  {defaultAmount > 0 ? ` (${formatCurrency(defaultAmount, currencyCode)})` : ""}. Only change it if this
+                  rental genuinely needs a different deposit — the customer is charged whatever you enter.
+                </p>
+                <div className="mt-2 flex justify-end gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setConfirming(false)}>
+                    Keep it
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setUnlocked(true);
+                      setConfirming(false);
+                    }}
+                  >
+                    Yes, change it
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {defaultAmount > 0 && !unlocked && !confirming && (
               <p className="text-xs text-muted-foreground">
                 Pre-filled from your deposit settings ({formatCurrency(defaultAmount, currencyCode)}).
               </p>
@@ -234,23 +260,6 @@ export function TakeDepositDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Change the deposit amount?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The amount is pre-filled from your deposit settings
-              {defaultAmount > 0 ? ` (${formatCurrency(defaultAmount, currencyCode)})` : ""}. Only change it if this
-              rental genuinely needs a different deposit — the customer is charged whatever you enter.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
-            <AlertDialogAction onClick={() => setUnlocked(true)}>Yes, edit it</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }
