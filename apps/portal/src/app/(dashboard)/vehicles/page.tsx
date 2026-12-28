@@ -794,7 +794,7 @@ export default function VehiclesListEnhanced() {
                 teachEmptyFleet ? " hidden" : ""
               }${
                 v2Chrome
-                  ? " [&>button]:h-8 [&>button]:gap-1.5 [&>button]:rounded-full [&>button]:px-3.5 [&>button]:text-[13px] [&>button_svg]:!size-3.5 [&>button_svg]:!mr-0"
+                  ? " max-sm:flex-none max-sm:[&>button]:w-auto [&>button]:h-8 [&>button]:gap-1.5 [&>button]:rounded-full [&>button]:px-3.5 [&>button]:text-[13px] [&>button_svg]:!size-3.5 [&>button_svg]:!mr-0"
                   : ""
               }`}
             >
