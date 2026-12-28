@@ -19,7 +19,7 @@ import { PRIMARY_BUTTON, QUIET_LINK } from "../book/steps/step-shell";
 import { prettyDate } from "../book/trip-calendar";
 import { emailProved } from "./email-proof";
 import { suggestEmail } from "./email-typo";
-import { writeDraft, type PaidBooking } from "./paid-stash";
+import { readDraft, writeDraft, type PaidBooking } from "./paid-stash";
 import { PayAllLink, PlanLines, StaffSplitControl, type PayPlan } from "./pay-plan";
 import { StaffExtras, StaffPayChoice, takeStaffPayment, type PaidWith, type PayWay } from "./staff-pay-choice";
 
@@ -209,6 +209,8 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
       }
     } catch (cause) {
       console.error("[simple-booking] payment", cause instanceof Error ? cause.message : "failed");
+      const draft = readDraft();
+      if (draft) writeDraft({ ...draft, unsure: true });
       setError("We lost the connection while paying. Check your email for a receipt before you try again.");
     } finally {
       setRunning(false);
