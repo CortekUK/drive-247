@@ -113,6 +113,13 @@ export interface ServerTourRow {
 }
 
 /**
+ * Is `a` a later moment than `b`? By the clock, never as text: the browser writes
+ * "…03.452Z" and the database answers "…03.452+00:00", so the same moment looked
+ * newer here and every page load saved every tour again (feat-047, 01.8).
+ */
+const isLater = (a: string, b: string): boolean => Date.parse(a) > Date.parse(b);
+
+/**
  * Lay the database rows over this browser. Per key, the later write wins.
  * Returns the browser keys that are newer here (or missing there), which the
  * caller pushes up.
@@ -126,7 +133,7 @@ export function mergeServerRows(rows: readonly ServerTourRow[], appUserId: strin
     const key = localKeyFor(row.tour_key, appUserId);
     seen.add(key);
     const mine = times[key];
-    if (mine && mine >= row.updated_at) continue;
+    if (mine && !isLater(row.updated_at, mine)) continue;
     try {
       if (row.value === null) store.removeItem(key);
       else store.setItem(key, row.value);
@@ -140,13 +147,13 @@ export function mergeServerRows(rows: readonly ServerTourRow[], appUserId: strin
   for (const key of localTourKeys(appUserId)) {
     const t = times[key];
     const row = rows.find((r) => localKeyFor(r.tour_key, appUserId) === key);
-    if (!row || (t && t > row.updated_at)) push.push(key);
+    if (!row || (t && isLater(t, row.updated_at))) push.push(key);
   }
   // Removed here after the last pull (the key is gone but has a newer time).
   for (const [key, t] of Object.entries(times)) {
     if (!serverKeyFor(key, appUserId) || push.includes(key)) continue;
     const row = rows.find((r) => localKeyFor(r.tour_key, appUserId) === key);
-    if (row && row.value !== null && t > row.updated_at && store.getItem(key) === null) push.push(key);
+    if (row && row.value !== null && isLater(t, row.updated_at) && store.getItem(key) === null) push.push(key);
   }
   return push;
 }

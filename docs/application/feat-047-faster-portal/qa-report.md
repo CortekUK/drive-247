@@ -1,10 +1,10 @@
 # QA report · feat-047 · A faster Portal
 
-**Checked by:** Hamza · **Status:** 0 of 5 checked · **Evals:** Vitest (01.2 to 01.4)
+**Checked by:** Hamza · **Status:** 0 of 6 checked · **Evals:** Vitest (01.2 to 01.4, 01.8)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | the ray2 Portal | 0 of 5 |
+| 1. Full check | the ray2 Portal | 0 of 6 |
 
 ## Part 1 · Full check
 
@@ -41,4 +41,11 @@
 - **Do:** open a rental and New Rental in the Portal of a company still on the old design.
 - **You should see:** the old pages, working.
 - **How to be sure:** the page has the old layout, with its own New Rental form.
+- [ ] Checked
+
+### 6. Notifications
+- **Why by hand:** spec 01.9
+- **Do:** press the bell. Go through the filters, then mark one notification as read.
+- **You should see:** a number beside each filter, and the number on the bell go down by one.
+- **How to be sure:** close and open the panel again: the numbers stay the same.
 - [ ] Checked
