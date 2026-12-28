@@ -8,7 +8,7 @@ The edge function `split-payments-run`, run every hour: taking later payments, t
 ## Behaviour
 - 03.1 A caller without the platform secret, the service role key or a super admin login is refused with 401.
 - 03.2 A waiting part is billed once its day has come where the company is: the day itself from 9:00, or any later day. Not before.
-- 03.3 After billing, everything a rental's parts owe and whose day has come is taken in ONE charge from the card on file. Part 1 is never taken by the job.
+- 03.3 After billing, everything a rental's parts owe and whose day has come is taken in ONE charge from the card on file. The booking's own first part is never taken by the job. Extra days are taken even when they are the only row (a rental made before plans existed).
 - 03.4 The card is the one on the platform account the rental's last card payment went through, not `rentals.platform_account`, which the v2 booking never fills in.
 - 03.5 Paid: the renter is emailed what was taken and when the next payment is; an emailed pay page is closed once nothing is owed; history `split_payment_taken`.
 - 03.6 No card on file, or a company on Square: the renter is emailed a page to pay on, once per part, and the company is told. A Stripe page keeps the card for the payments after it. This is not counted as a try.
