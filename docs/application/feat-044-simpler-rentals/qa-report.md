@@ -1,6 +1,6 @@
 # QA report · feat-044 · Simpler rentals
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 21 checked
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 22 checked
 
 Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
 
@@ -154,4 +154,12 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - **Do:** 1. On your phone open any rental. 2. Swipe up slowly on Customer. 3. Tap the round menu and go to Payments. 4. Swipe to the end.
 - **You should see:** everything moves together in one swipe, the heading and the steps included. Payments opens at its top. The last card stops above the bottom menu.
 - **How to be sure:** nothing on the page scrolls on its own inside a small window.
+- [ ] Checked
+
+### 22. No dead buttons on a phone
+
+- **Why by hand:** spec 02.17, a screen
+- **Do:** 1. On your phone open a cancelled rental (R-946201) and look under the heading of each part. 2. Open the same rental on a computer.
+- **You should see:** on the phone, no grey "Clear customer", "Clear vehicle", "Locked" or "Send the agreement". On the computer they are there, grey, and hovering one says why.
+- **How to be sure:** every action left under a heading on the phone does something when you tap it.
 - [ ] Checked

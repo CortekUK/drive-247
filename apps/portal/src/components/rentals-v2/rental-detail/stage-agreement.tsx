@@ -725,6 +725,7 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
         <span data-tour="rental-agreement-send" className="inline-flex">
         <StageAction
           icon={sending ? Loader2 : Send}
+          busy={sending}
           label={rank === 0 ? "Send the agreement" : "Send an updated agreement"}
           onClick={rank === 0 ? send : () => setConfirmResend(true)}
           disabledReason={
