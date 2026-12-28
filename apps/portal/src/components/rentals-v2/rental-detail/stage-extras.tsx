@@ -441,16 +441,18 @@ export function StageExtras({ detail }: StageProps) {
                     const perDay = e.billing_type === "per_day";
                     const toggle = e.max_quantity === 1;
                     return (
-                      <div key={e.id} className={cn("flex items-center gap-4 px-5 py-3 transition-colors duration-200 ease-out", q > 0 && "bg-primary/[0.05]")}>
+                      // On a phone the picture and the name take the first line, the count
+                      // and the price the next: side by side the name had no room at all.
+                      <div key={e.id} className={cn("flex items-center gap-4 px-5 py-3 max-sm:flex-wrap max-sm:gap-y-2 max-sm:px-4 transition-colors duration-200 ease-out", q > 0 && "bg-primary/[0.05]")}>
                         <Thumb src={e.image_urls?.[0]} />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">{e.name}</p>
+                        <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-5rem)]">
+                          <p className="truncate text-sm font-medium max-sm:whitespace-normal">{e.name}</p>
                           {e.noPrice ? (
-                            <p className="truncate text-xs text-muted-foreground">
+                            <p className="truncate text-xs text-muted-foreground max-sm:whitespace-normal">
                               No price for this car — set one in Settings, Extras
                             </p>
                           ) : (
-                            <p className="truncate text-xs text-muted-foreground">
+                            <p className="truncate text-xs text-muted-foreground max-sm:whitespace-normal">
                               {formatCurrency(Number(e.price), currency)} {perDay ? "a day" : "one-off"}
                               {e.description ? ` · ${e.description}` : ""}
                             </p>
@@ -477,7 +479,7 @@ export function StageExtras({ detail }: StageProps) {
                             </Button>
                           </div>
                         )}
-                        <span className={cn("w-20 shrink-0 text-right text-sm", q > 0 ? "font-semibold" : "text-muted-foreground")}>
+                        <span className={cn("w-20 shrink-0 text-right text-sm max-sm:ml-auto", q > 0 ? "font-semibold" : "text-muted-foreground")}>
                           {q > 0 ? formatCurrency(q * Number(e.price) * (perDay ? days : 1), currency) : "—"}
                         </span>
                       </div>
@@ -518,12 +520,12 @@ export function StageExtras({ detail }: StageProps) {
           )}
 
           {canEdit && dirty && (
-            <div className="mt-3 flex shrink-0 items-center gap-3 rounded-3xl bg-muted/50 px-5 py-2.5">
+            <div className="mt-3 flex shrink-0 items-center gap-3 rounded-3xl bg-muted/50 px-5 py-2.5 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:p-4">
               <span className="flex-1 text-xs text-muted-foreground">
                 Extras <span className="font-semibold text-foreground">{formatCurrency(extrasTotal, currency)} → {formatCurrency(draftTotal, currency)}</span>
                 {" "}· raised as a charge on this rental
               </span>
-              <Button size="sm" variant="ghost" onClick={() => setDraft(saved)}>
+              <Button size="sm" variant="ghost" className="max-sm:order-last" onClick={() => setDraft(saved)}>
                 Undo
               </Button>
               <Button size="sm" disabled={saveExtras.isPending} onClick={() => saveExtras.mutate()}>
