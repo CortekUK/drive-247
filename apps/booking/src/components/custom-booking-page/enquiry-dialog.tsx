@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { DateInput } from "@/components/ui/date-input";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
@@ -195,14 +196,14 @@ export function CbpEnquiryDialog({
 
           <div className="grid gap-3.5 sm:grid-cols-2">
             <Row label="Start date" error={errors.startDate} required>
-              <input
-                className="cbp-input" type="date" value={form.startDate}
+              <DateInput
+                className="cbp-input" value={form.startDate}
                 onChange={e => set("startDate", e.target.value)} aria-invalid={!!errors.startDate}
               />
             </Row>
             <Row label="End date" error={errors.endDate} required>
-              <input
-                className="cbp-input" type="date" value={form.endDate}
+              <DateInput
+                className="cbp-input" value={form.endDate}
                 onChange={e => set("endDate", e.target.value)} aria-invalid={!!errors.endDate}
               />
             </Row>

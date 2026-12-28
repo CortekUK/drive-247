@@ -246,7 +246,7 @@ On northwind's portal on ray2, with the staging login. Use the Nissan Versa NWD-
 
 - **Why by hand:** spec 06.18 and 06.19, a screen
 - **Do:** On a phone, open a car → Details → Extras, weekend and holiday prices → Individual days. Then open Google text and type a long description.
-- **You should see:** The empty date box says "Choose a day"; after picking one it shows the date. Nothing in Google text runs past the right edge of the screen. The Description box gets taller as you type, with no scrolling inside it, and shorter when you delete.
+- **You should see:** The empty date box says "Select date"; after picking one it shows the date. Nothing in Google text runs past the right edge of the screen. The Description box gets taller as you type, with no scrolling inside it, and shorter when you delete.
 - **How to be sure:** Every word you typed can be read without scrolling inside the box.
 - [ ] Checked
 

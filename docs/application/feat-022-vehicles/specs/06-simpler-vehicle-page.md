@@ -23,7 +23,7 @@ The page of one car in the portal, and the rows of the Vehicles list. Approved b
 - **06.15** Every address the page ever had still opens the place its content moved to. One nobody knows opens Details.
 - **06.16** The list shows photo, name with plate and color under it, price per day, and status. On a phone the status is on screen without scrolling sideways. A car rented only by the week or month shows that price. The owner shows only on a car that belongs to somebody else.
 - **06.17** A car always keeps at least one photo. With one photo there is no remove button and a line says to add a new one first. A removal that would leave none is refused when it is saved.
-- **06.18** On a phone an empty date box on the car page says "Choose a date" ("Choose a day" under Individual days) instead of being blank.
+- **06.18** On a phone an empty date box on the car page says "Select date" instead of being blank (the shared date box, feat-043).
 - **06.19** The Description box under Google text is as tall as its text: it grows as text is added and shrinks as it is removed.
 
 ## Worked examples

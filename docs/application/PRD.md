@@ -40,6 +40,7 @@ feature's folder.
 | 032 | Notifications and emails QA | Being built | Staff, renters and our team are told once, in the right place, when something happens on a rental; a QA pass and its fixes. |
 | 033 | Split payments, one kind of rental, and v2 links | Being built | On v2 a rental always has an end date and a long one can be paid in parts; every company still on v1 also gets a v2 address of its own. |
 | 034 | Final invoice | Being built | When a trip is over, staff see a correct final invoice and send it to the customer in one email with the company's own wording. |
+| 043 | Date boxes on a phone | Being built | On a phone, an empty date box says "Select date" and shows a calendar. |
 
 ## feat-001 · Account creation and the account
 
@@ -1729,3 +1730,31 @@ RevTek Rentals asked for it. The invoice made when a car is booked covers only t
 ### How we know it is working
 - The company's history shows "Final Invoice Sent" with the total and the balance.
 - `npm run eval -- feat-034` proves the sums and the sending.
+
+## feat-043 · Date boxes on a phone
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-043-date-boxes-on-a-phone`
+
+### In one line
+On a phone, an empty date box says "Select date" instead of looking blank.
+
+### Why we have it
+An iPhone shows an empty date box as a blank box, so people could not tell what it was for (Hamza, 28 Dec 2026).
+
+### Who it is for
+Anyone running a rental company from a phone, and renters filling in a form on the booking site.
+
+### What happens
+1. An operator opens a form with a date in it. The empty box says "Select date" and has a calendar on the right.
+2. They tap it, pick a day, and the box shows that day.
+3. They clear it, and the words come back.
+
+### The rules
+- Every date box in the portal and on the booking site says the same words.
+- A date somebody has already filled in is shown as before.
+
+### What it does not do
+It does not change computers, which already show mm/dd/yyyy. It does not cover our own super admin site.
+
+### How we know it is working
+Open any form with a date on a phone.

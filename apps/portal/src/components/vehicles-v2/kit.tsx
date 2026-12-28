@@ -8,10 +8,11 @@
  */
 
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
-import { Calendar, Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui-v2/button";
 import { Badge } from "@/components/ui-v2/badge";
+import { DateInput } from "@/components/ui/date-input";
 import {
   formatCurrency,
   getCurrencySymbol,
@@ -326,19 +327,6 @@ export function Field({
 }
 
 /**
- * `block` puts the browser's calendar icon at the right edge. An iPhone draws a date box at its own
- * width, over the form's edge, and without an icon: there we draw ours.
- */
-const DATE_BOX =
-  "block max-sm:appearance-none [&::-webkit-date-and-time-value]:text-left max-sm:[&::-webkit-calendar-picker-indicator]:opacity-0";
-
-/**
- * An iPhone shows an empty date box as a blank box. On a phone the box's own text is hidden while it
- * is empty and ours shows instead. Typing with a keyboard in a narrow window still shows the digits.
- */
-const DATE_EMPTY = "peer max-sm:text-transparent [@media(hover:hover)]:focus:text-foreground";
-
-/**
  * A text box as tall as its words: an invisible copy of the text sets the height. Plain CSS sizing
  * (field-sizing) is missing on older iPhones. The copy is a little narrower than the box, because an
  * iPhone wraps a text box slightly earlier than normal text.
@@ -399,7 +387,19 @@ export function AffixInput({
   onBlur?: () => void;
 }) {
   const id = useContext(FieldId);
-  const emptyDate = type === "date" && !value;
+  if (type === "date") {
+    return (
+      <DateInput
+        id={id}
+        autoComplete="off"
+        value={value ?? ""}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+        className={cn(inputCls, className)}
+      />
+    );
+  }
   return (
     <div className="relative">
       {prefix && (
@@ -418,22 +418,8 @@ export function AffixInput({
         onBlur={onBlur}
         // 80px is reserved for the longest unit ("/month"). On a phone a short
         // one ("km", "mi") keeps 44px, or "Unlimited" read "Unlimite".
-        className={cn(inputCls, prefix && "pl-7", suffix && "pr-20 max-sm:pr-14", suffix && suffix.length <= 3 && "max-sm:pr-11", type === "date" && DATE_BOX, emptyDate && DATE_EMPTY, className)}
+        className={cn(inputCls, prefix && "pl-7", suffix && "pr-20 max-sm:pr-14", suffix && suffix.length <= 3 && "max-sm:pr-11", className)}
       />
-      {emptyDate && (
-        <span
-          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-base text-muted-foreground sm:hidden [@media(hover:hover)]:peer-focus:hidden"
-          aria-hidden
-        >
-          {placeholder ?? "Choose a date"}
-        </span>
-      )}
-      {type === "date" && (
-        <Calendar
-          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground sm:hidden"
-          aria-hidden
-        />
-      )}
       {suffix && (
         <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
           {suffix}
