@@ -31,8 +31,14 @@ export function firstLegalPickup(rules: BookingRules): {
     return instant !== null && instant.getTime() >= earliestLegal;
   };
 
+  // Start the search today, never a whole day ahead. A sub-day notice ("1 hour")
+  // rounded up with ceil() used to force the earliest pickup to tomorrow, so no
+  // same-day booking was possible whatever the operator set. leadDays only bounds
+  // the loop now; the per-slot clearsLeadTime check, judged in the operator's
+  // zone, actually enforces the notice, so the first slot that clears it wins
+  // whether it falls today or later.
   const leadDays = Math.max(0, Math.ceil(rules.leadTimeHours / 24));
-  const firstDay = rules.fromToday ? todayIso() : addDaysIso(todayIso(), Math.max(1, leadDays));
+  const firstDay = todayIso();
   let firstPickup = firstDay;
   let firstSlot = preferredSlot;
   // Bounded: leadDays+1 candidate days is always enough, since a whole day
