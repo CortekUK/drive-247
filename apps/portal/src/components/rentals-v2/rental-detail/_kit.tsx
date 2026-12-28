@@ -744,12 +744,18 @@ export function StageAction({
   label,
   onClick,
   disabledReason,
+  busy,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   onClick: () => void;
-  /** Set when the action is not available; shown on hover. */
+  /**
+   * Set when the action is not available; shown on hover. A phone has no hover,
+   * so there an action that cannot be used is not drawn (Hamza, 28 Dec 2026).
+   */
   disabledReason?: string | null;
+  /** Off only while its own work runs, so it stays on a phone. */
+  busy?: boolean;
 }) {
   const disabled = !!disabledReason;
   const button = (
@@ -760,6 +766,7 @@ export function StageAction({
       className={cn(
         // disabled: variants also catch a disabled <fieldset> (a view-only role, feat-031 R10)
         "disabled:cursor-not-allowed disabled:!text-muted-foreground/50 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md text-sm font-medium outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-ring/40 motion-reduce:transition-none",
+        !busy && "max-md:disabled:hidden",
         disabled
           ? "cursor-not-allowed text-muted-foreground/50"
           : "text-primary hover:text-primary/80 dark:text-[hsl(var(--v2-link,var(--primary)))]"
