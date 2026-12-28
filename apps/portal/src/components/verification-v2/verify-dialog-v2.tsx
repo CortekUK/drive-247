@@ -223,7 +223,7 @@ export function VerifyDialogV2({ open, onOpenChange, customerId, customerName }:
               ))}
             </ol>
             {finished && <ResultLines checks={status?.checks ?? []} />}
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2 max-sm:flex-col-reverse max-sm:flex-nowrap">
               {!finished && session && (
                 <>
                   <Button variant="outline" disabled={resend.isPending}

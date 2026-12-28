@@ -345,7 +345,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
             <DialogTitle>{confirm?.title}</DialogTitle>
             <DialogDescription>{confirm?.body}</DialogDescription>
           </DialogHeader>
-          <div className="mt-2 flex justify-end gap-2">
+          <div className="mt-2 flex justify-end gap-2 max-sm:flex-col-reverse">
             <Button variant="outline" disabled={busy !== null} onClick={() => setConfirm(null)}>Cancel</Button>
             <Button disabled={busy !== null} onClick={() => void confirm?.run()}>
               {busy !== null ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
@@ -482,7 +482,7 @@ function ExtendDialog({ rental, endDate, plan, invoice, lastSeq, timeZone, reque
           )}
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         </div>
-        <div className="mt-2 flex justify-end gap-2">
+        <div className="mt-2 flex justify-end gap-2 max-sm:flex-col-reverse">
           <Button variant="outline" disabled={saving} onClick={onClose}>Cancel</Button>
           <Button disabled={saving || !valid || periods.length === 0} onClick={() => void save()}>
             {saving ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}

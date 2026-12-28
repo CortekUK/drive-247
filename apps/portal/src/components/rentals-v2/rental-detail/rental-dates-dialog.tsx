@@ -337,7 +337,7 @@ export function RentalDatesDialog({
           <End label="Return" day={end} time={endTime} setTime={setEndTime} active={!!start && !end} />
         </div>
 
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-2 max-sm:flex-col-reverse max-sm:items-stretch">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

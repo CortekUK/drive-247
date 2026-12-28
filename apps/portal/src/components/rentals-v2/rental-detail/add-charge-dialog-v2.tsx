@@ -23,7 +23,7 @@
  *             charge row shows as its note.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { addDays, format } from "date-fns";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -35,6 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui-v2/popover";
 import { Calendar } from "@/components/ui-v2/calendar";
 import { DateField } from "@/components/finances-v2/date-field";
+import { StepFooter } from "@/components/shared/form-grid-v2";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useToast } from "@/hooks/use-toast";
@@ -87,6 +88,12 @@ export function AddChargeDialogV2({
   const [what, setWhat] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  // A double tap on Next must not press Add charge on the screen that has just appeared.
+  const detailsShownAt = useRef(0);
+  const toDetails = () => {
+    detailsShownAt.current = Date.now();
+    setScreen(2);
+  };
 
   const close = (v: boolean) => {
     if (!v) {
@@ -121,7 +128,7 @@ export function AddChargeDialogV2({
   const canSave = canNext && (kind === "fine" || what.trim().length > 0);
 
   const save = async () => {
-    if (!tenant?.id) return;
+    if (!tenant?.id || Date.now() - detailsShownAt.current < 600) return;
     setSaving(true);
     try {
       const base = {
@@ -187,21 +194,23 @@ export function AddChargeDialogV2({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent showCloseButton={false} className={cn("flex flex-col gap-0 bg-white p-0 sm:max-w-2xl dark:bg-card", PHONE_SCREEN_DIALOG, "max-sm:overflow-y-auto")}>
-        {/* Header: title, step, and the buttons — no footer band. */}
-        <div className="flex items-start justify-between gap-4 px-9 pb-5 pt-8 max-sm:px-4 max-sm:pt-6">
+      <DialogContent showCloseButton={false} className={cn("flex flex-col gap-0 bg-white p-0 sm:max-w-2xl dark:bg-card", PHONE_SCREEN_DIALOG)}>
+        {/* Header: title, step, and the buttons — no footer band. On a phone the
+            step and the buttons are at the bottom instead, like Add customer. */}
+        <div className="flex shrink-0 items-start justify-between gap-4 px-9 pb-5 pt-8 max-sm:px-4 max-sm:pt-6">
           <div className="min-w-0">
             <DialogTitle className="text-lg font-semibold">Add a charge</DialogTitle>
             <DialogDescription className="mt-0.5">
-              {screen} of 2 · {STEP_NAMES[screen - 1]}
+              <span className="max-sm:hidden">{screen} of 2 · </span>
+              {STEP_NAMES[screen - 1]}
             </DialogDescription>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 max-sm:hidden">
             <Button variant="ghost" size="sm" onClick={() => (screen === 1 ? close(false) : setScreen(1))}>
               {screen === 1 ? "Cancel" : "Back"}
             </Button>
             {screen === 1 ? (
-              <Button size="sm" onClick={() => setScreen(2)} disabled={!canNext}>
+              <Button size="sm" onClick={toDetails} disabled={!canNext}>
                 Next
               </Button>
             ) : (
@@ -213,7 +222,7 @@ export function AddChargeDialogV2({
           </div>
         </div>
 
-        <div className="px-9 pb-9 max-sm:px-4 max-sm:pb-6">
+        <div className="px-9 pb-9 max-sm:min-h-0 max-sm:flex-1 max-sm:overflow-y-auto max-sm:px-4 max-sm:pb-4">
           {/* ── 1 · Basics ─────────────────────────────────────────────── */}
           {screen === 1 && (
             <div className="space-y-7">
@@ -342,6 +351,20 @@ export function AddChargeDialogV2({
             </div>
           )}
         </div>
+
+        <StepFooter
+          compact
+          className="sm:hidden"
+          steps={STEP_NAMES}
+          step={screen - 1}
+          loading={saving}
+          onCancel={() => close(false)}
+          onBack={() => setScreen(1)}
+          onNext={screen === 1 ? toDetails : () => void save()}
+          nextDisabled={screen === 1 ? !canNext : !canSave}
+          finishLabel="Add charge"
+          busyLabel="Adding…"
+        />
       </DialogContent>
     </Dialog>
   );
