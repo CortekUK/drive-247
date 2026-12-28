@@ -1,6 +1,6 @@
 # QA report · feat-044 · Simpler rentals
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 25 checked
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 26 checked
 
 Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
 
@@ -186,4 +186,12 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - **Do:** 1. On your phone open a rental, on Extras. 2. Look at Photos on Vehicle, and at Payments. 3. Open a new rental that is not paid yet, on Extras.
 - **You should see:** Add-ons on its own row, its note under it, then the days and total. Additional drivers with its note under it. The same on Photos and Payments. On the new rental every add-on shows its full name, with the count and price under it.
 - **How to be sure:** no small text sits beside a card's title, except a status like "Not verified".
+- [ ] Checked
+
+### 26. Pickup and drop-off on a phone
+
+- **Why by hand:** spec 02.22, a screen
+- **Do:** 1. On your phone open a rental, on When & where. 2. Read Pickup and Drop-off. 3. Tap the map's + and −.
+- **You should see:** for each one the title, "At Northwind Downtown Depot", the address, then "Delivery fee: Free" (or "Collection fee: Free"), all starting on the left.
+- **How to be sure:** both map buttons can be seen and tapped.
 - [ ] Checked

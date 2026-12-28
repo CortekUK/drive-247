@@ -27,6 +27,7 @@ What one rental's page says without opening a part, on a computer and on a phone
 - **02.19** The small line of Mileage, of Pricing, and the delivery and collection fees in When & where start on the left whenever they are on a line of their own, on a phone and on a computer. Where they fit beside what comes before, they sit on the right of that row.
 - **02.20** On a phone the small text of a card is under its title, not beside it: Add-ons (its note, then the days and total), Additional drivers, Photos, Payment plan and Payments. A status chip stays beside the title. A computer keeps them on one row.
 - **02.21** On a phone each add-on that can still be changed shows its picture and full name on one line, and its count and price on the next.
+- **02.22** When & where names its fees with a colon ("Delivery fee: Free", "Collection fee: Free"). On a phone each of Pickup and Drop-off reads down in this order: title, place, address, fee. The labels on the map do not cover its + and − buttons.
 
 ## Worked examples
 None. The sums are spec 01's.
@@ -47,7 +48,7 @@ No button here charges anything. Adding late days to the bill works as before an
 | Statement | Proved by |
 |---|---|
 | 02.3 (the words) | `evals/01-late-owed-and-status.test.ts` (Vitest) |
-| 02.1 to 02.21 on screen | QA report items 5 to 10 and 19 to 25 (a person has to see it) |
+| 02.1 to 02.22 on screen | QA report items 5 to 10 and 19 to 26 (a person has to see it) |
 
 ## Not in this spec
 Taking a payment and handing over a car, which are unchanged.

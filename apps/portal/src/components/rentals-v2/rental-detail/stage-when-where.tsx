@@ -521,7 +521,8 @@ export function StageWhenWhere({ detail, refetch }: StageProps) {
               currency={currency}
               unit={unit}
             />
-            <div className="h-px bg-foreground/5" />
+            {/* With no discount under it, the line would sit alone over the map. */}
+            <div className="h-px bg-foreground/5 max-md:last:hidden" />
             {/* A promo code, and the long-rental discount, as on the booking page (QA P8.4, P8.8). */}
             <PromoRow
               editable={canEdit}
@@ -549,7 +550,8 @@ export function StageWhenWhere({ detail, refetch }: StageProps) {
             <div className="absolute inset-0">
               <WhereMap places={mapPlaces} area={area} />
             </div>
-            <div className={cn("pointer-events-none absolute bottom-4 left-4 flex flex-wrap gap-1.5", canEdit && dirty && "hidden")}>
+            <div className={cn(// On a phone the labels stop short of the map's + and − and of the Google mark.
+              "pointer-events-none absolute bottom-4 left-4 flex flex-wrap gap-1.5 max-md:bottom-9 max-md:left-3 max-md:right-16", canEdit && dirty && "hidden")}>
               <Legend dot="bg-primary" label="P pickup · R drop-off" />
               <Legend dot="bg-[#9a9aa6]" label="Your places" />
               {area && <Legend dot="bg-primary/30 ring-1 ring-primary/50" label="Delivery area" />}
@@ -837,9 +839,11 @@ function PlaceRow({
   const loc = end.locationId ? choices.locations.find((l) => l.id === end.locationId) : null;
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h3 className="w-16 shrink-0 font-heading text-sm font-semibold">{title}</h3>
+    // On a phone it reads straight down: the title, the place, its address, the
+    // fee (Hamza, 28 Dec 2026). A computer keeps the first row, address under it.
+    <div className={cn("space-y-2 max-md:flex max-md:flex-col max-md:space-y-0", editable ? "max-md:gap-2" : "max-md:gap-1")}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-md:contents">
+        <h3 className="w-16 shrink-0 max-md:w-auto font-heading text-sm font-semibold">{title}</h3>
         {editable ? (
           <div role="radiogroup" aria-label={`${title}: how`} className="mr-auto flex flex-wrap gap-1 rounded-full bg-muted/60 p-1">
             {(["fixed", "location", "area"] as How[]).map((how) => {
@@ -870,12 +874,12 @@ function PlaceRow({
             {loc ? `At ${loc.name}` : HOW_LABEL[end.how][side]}
           </span>
         )}
-        <span className="text-xs text-muted-foreground max-md:basis-full">
-          {feeName} <span className="font-semibold text-foreground">{feeText}</span>
+        <span className="text-xs text-muted-foreground max-md:order-last">
+          {feeName}: <span className="font-semibold text-foreground">{feeText}</span>
         </span>
       </div>
 
-      <div className="min-w-0 sm:pl-20">
+      <div className="min-w-0 md:pl-20">
         {!editable ? (
           <p className="truncate text-sm font-medium max-lg:whitespace-normal max-lg:[overflow-wrap:anywhere]">
             {end.address || <span className="font-normal text-muted-foreground">Not recorded</span>}
