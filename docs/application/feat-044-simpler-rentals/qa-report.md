@@ -215,7 +215,7 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 ### 29. Picking dates for a new rental on a phone
 
 - **Why by hand:** spec 05, a screen
-- **Do:** 1. On your phone tap the plus (Rental). 2. Tap Dates and times. 3. Scroll through the calendar and the times. 4. Tap "See … free cars". 5. Pick a car.
-- **You should see:** the whole calendar and the times with nothing over them; the place and dates scroll away; after the button, the cars; "Continue to payment" at the bottom again.
+- **Do:** 1. On your phone tap the plus (Rental). 2. Tap Dates and times. 3. Scroll through the calendar and the times. 4. Tap "See … free cars". 5. Pick a car. 6. Tap "Continue to payment" and scroll to the end. Do not pay.
+- **You should see:** the whole calendar and the times with nothing over them; the place and dates scroll away; after the button, the cars; "Continue to payment" at the bottom again. On the payment step, "Back" is fully visible under the small print.
 - **How to be sure:** you can tap a day in the last week of the month without anything in the way.
 - [ ] Checked

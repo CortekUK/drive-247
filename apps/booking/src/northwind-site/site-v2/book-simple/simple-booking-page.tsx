@@ -401,7 +401,9 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
   const ready = hydrated && loaded && restored && placesReady;
 
   return (
-    <div className={cn("relative flex flex-col", staff ? "min-h-full flex-1" : "min-h-dvh")}>
+    // On a phone the portal's page keeps room at its end for the bottom menu. This
+    // box must grow with its content, or the last button lies behind that menu.
+    <div className={cn("relative flex flex-col", staff ? "min-h-full flex-1 max-md:flex-[1_0_auto]" : "min-h-dvh")}>
       {staff ? (
         <button type="button" onClick={staff.onClose} aria-label="Close and go to rentals" title="Close" className={cn(CLOSE, step === "choose" && "max-sm:top-2")}>
           <X aria-hidden className="size-5" strokeWidth={1.75} />
