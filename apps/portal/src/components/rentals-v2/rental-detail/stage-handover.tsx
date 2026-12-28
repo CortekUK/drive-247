@@ -580,6 +580,15 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
           body: "This closes the rental, returns the car to Available, releases any deposit hold, and emails the customer to say the hire is complete.",
         };
 
+  /* Cancelled or rejected before the car went out: nothing to hand over. */
+  if (!wentOut && /^(cancelled|rejected)$/i.test(detail.rental.status ?? "")) {
+    return (
+      <Panel title="Handover & condition" description="What the car looked like when it left, and when it came back.">
+        <EmptyHint>This rental was {/^rejected$/i.test(detail.rental.status ?? "") ? "rejected" : "cancelled"}, so there is no car to hand over.</EmptyHint>
+      </Panel>
+    );
+  }
+
   return (
     <Panel
       title="Handover & condition"
