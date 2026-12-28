@@ -359,12 +359,20 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
     [keepPaid, staff, replaceTrip, chooseCar],
   );
 
+  // The trip is booked: forget it however they leave this screen, or the next
+  // booking opens on the same car and days and says that car is not free.
+  const paidRental = paid?.rentalId ?? null;
+  useEffect(() => {
+    if (!paidRental || !restored) return;
+    replaceTrip(null);
+    chooseCar(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paidRental, restored]);
+
   const openRental = () => {
     if (!paid) return;
     setOpening(true);
     writeBooking("paid", null);
-    flow.replaceTrip(null);
-    flow.chooseCar(null);
     router.push(`/portal/rentals/${paid.rentalId}`);
   };
 

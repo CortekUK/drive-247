@@ -16,6 +16,7 @@ The wording and the phone layout of a rental in the customer's own portal. No pr
 - **04.8** On a phone, the car's name in the Rentals list runs up to the status and is not split by the width of the dates.
 - **04.9** The staff Cancel Rental window says the customer sees the reason, and says so when everything paid was already refunded.
 - **04.10** Booking a car with the optional phone left blank keeps the phone number already saved for that customer.
+- **04.11** Once a booking is paid, the next booking starts empty: the car and days just booked are not kept.
 
 ## Worked examples
 None.
@@ -36,7 +37,7 @@ Only words change, and a saved phone number is no longer erased. No amount is wo
 | Statement | Proved by |
 |---|---|
 | 04.1, 04.2 | `evals/04-customer-words.test.ts` (Vitest) |
-| 04.3 to 04.10 | QA report (a person has to see it) |
+| 04.3 to 04.11 | QA report (a person has to see it) |
 
 ## Not in this spec
 Letting the customer extend or cancel by themselves: both stay requests the company answers.
