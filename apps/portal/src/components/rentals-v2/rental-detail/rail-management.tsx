@@ -307,8 +307,9 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
   return (
     /* Three bands (Oct 2 2026): Overview and the original booking pinned at
        the top, Add period pinned at the bottom — always in view — and only
-       the extensions between them scroll. */
-    <div className="flex min-h-0 flex-1 flex-col">
+       the extensions between them scroll. On a phone the sheet cuts at its
+       title bar, so the first card needs room above for its outline. */
+    <div className="flex min-h-0 flex-1 flex-col max-md:pt-3">
       <div className="shrink-0 space-y-3">
         {plans.length >= 2 && canSeePayments && (
           <OverviewCard
