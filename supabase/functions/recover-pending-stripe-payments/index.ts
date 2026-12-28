@@ -28,6 +28,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import Stripe from "https://esm.sh/stripe@14.21.0?target=deno";
 import { getConnectAccountId, getStripeClientForRecord } from "../_shared/stripe-client.ts";
 import { recordKlarnaCheckout } from "../_shared/klarna.ts";
+import { letGoOfUnpaidBookings } from "../_shared/unpaid-bookings.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -262,6 +263,20 @@ Deno.serve(async (req) => {
       }
     }
 
+    // ----------------------------------------------------------------------
+    // PASS 3 (2026-12-28, feat-045) — website bookings nobody finished paying
+    // for let go of their car after 30 minutes. Last on purpose: every card that
+    // was paid has just been settled above. By itself: a failure here never
+    // touches the money passes.
+    // ----------------------------------------------------------------------
+    let unpaid = { released: 0, errors: 0 };
+    try {
+      unpaid = await letGoOfUnpaidBookings(supabase, Date.now());
+    } catch (err: any) {
+      unpaid.errors++;
+      console.error('[recover] Pass-3 failed:', err?.message);
+    }
+
     return new Response(JSON.stringify({
       ok: true,
       scanned,
@@ -274,6 +289,8 @@ Deno.serve(async (req) => {
       creditScanned,
       creditHealed,
       creditErrors,
+      unpaidReleased: unpaid.released,
+      unpaidErrors: unpaid.errors,
       elapsedMs: Date.now() - startedAt,
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
