@@ -6,6 +6,7 @@ import { hoursOn, slotsOn } from "@nw/components/booking/booking-rules";
 import { formatClockLabel } from "@nw/components/booking/time-utils";
 import { cn } from "@nw/lib/utils";
 
+import { PRIMARY_BUTTON } from "../book/steps/step-shell";
 import { TripCalendar, prettyDate, type TripEnd } from "../book/trip-calendar";
 import type { BookingFlow } from "../book/use-booking-flow";
 
@@ -14,10 +15,12 @@ import type { BookingFlow } from "../book/use-booking-flow";
  * tap changes the trip at once, so the cars underneath are always the ones
  * free for what is on screen: there is nothing to confirm.
  */
-export function TripPanel({ flow, onClear, onClose }: {
+export function TripPanel({ flow, onClear, onClose, done }: {
   flow: BookingFlow;
   onClear: () => void;
   onClose: () => void;
+  /** Words for a full-width button that closes the calendar on a phone, in place of "Hide calendar". */
+  done?: string;
 }) {
   const { trip, rules } = flow;
   // A phone shows one set of times at a time, so the cars stay close.
@@ -62,8 +65,9 @@ export function TripPanel({ flow, onClear, onClose }: {
             <span className="min-w-0 truncate text-[12.5px] text-pv-muted-fg">Times are in {flow.operatorZone.city} time.</span>
           ) : null}
           <button type="button" onClick={onClear} className={cn(QUIET, "ml-auto")}>Clear dates</button>
-          <button type="button" onClick={onClose} className={cn(QUIET, "font-medium text-pv-primary hover:text-pv-primary-hover")}>Hide calendar</button>
+          <button type="button" onClick={onClose} className={cn(QUIET, "font-medium text-pv-primary hover:text-pv-primary-hover", done && "max-lg:hidden")}>Hide calendar</button>
         </div>
+        {done ? <button type="button" onClick={onClose} className={cn(PRIMARY_BUTTON, "lg:hidden")}>{done}</button> : null}
       </div>
     </section>
   );

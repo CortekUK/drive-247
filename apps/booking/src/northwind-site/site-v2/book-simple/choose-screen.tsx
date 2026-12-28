@@ -5,6 +5,7 @@ import { CalendarDays, Check, ChevronDown, Search } from "lucide-react-nw";
 
 import { formatClockLabel } from "@nw/components/booking/time-utils";
 import { EMPTY_FILTERS, filterVehicles } from "@nw/components/fleet/fleet-filters";
+import { useStaffBooking } from "@nw/components/booking/staff-booking";
 import { openingRate, RATE_PERIOD_EACH, toFleetVehicle, type FleetVehicle } from "@nw/components/fleet/fleet-vehicle";
 import { Skeleton } from "@nw/components/ui/skeleton";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
@@ -69,6 +70,9 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
 }) {
   const { formatCurrency } = useTenantBranding();
   const hasDates = flow.tripTouched && flow.tripValid;
+  // The portal's New Rental. On a phone it also has a top bar and a bottom menu,
+  // so nothing here may hold on to the little room between them.
+  const staff = useStaffBooking() !== null;
 
   // The dates open above the cars, and the cars follow every change at once:
   // what the calendar shows is always what the list is filtered by.
@@ -77,6 +81,31 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
     if (!hasDates) flow.updateTrip({});
     setOpen(true);
   };
+
+  // While the calendar is on screen the foot steps out of its way (staff, phone).
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [panelSeen, setPanelSeen] = useState(false);
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!staff || !open || !panel) return;
+    setPanelSeen(true);
+    const watch = new IntersectionObserver(([entry]) => setPanelSeen(entry.isIntersecting));
+    watch.observe(panel);
+    return () => {
+      watch.disconnect();
+      setPanelSeen(false);
+    };
+  }, [staff, open]);
+
+  // Opening the dates from the foot, or closing them from below, would leave the
+  // person somewhere down the cars: bring the place and the dates back into view.
+  const barRef = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current === open) return;
+    wasOpen.current = open;
+    if (staff && window.innerWidth < 1024) barRef.current?.scrollIntoView({ block: "nearest" });
+  }, [staff, open]);
 
   // Before dates: everything the company has online, priced by the day.
   const fleet = useVehicles({ enabled: !hasDates });
@@ -202,7 +231,14 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
     <div className="mx-auto flex w-full max-w-[64rem] flex-1 flex-col px-5 sm:px-8">
       <h1 className="mb-3 pr-12 text-[24px] font-medium tracking-[-0.03em] text-pv-fg sm:text-[28px]">Choose your car</h1>
 
-      <div className="sticky top-0 z-20 -mx-5 grid gap-2 bg-pv-bg/20 px-5 pb-3 pt-2 backdrop-blur-2xl sm:-mx-8 sm:grid-cols-2 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:backdrop-blur-none">
+      <div
+        ref={barRef}
+        className={
+          staff
+            ? "grid gap-2 pb-3 pt-2 sm:grid-cols-2 lg:pt-0"
+            : "sticky top-0 z-20 -mx-5 grid gap-2 bg-pv-bg/20 px-5 pb-3 pt-2 backdrop-blur-2xl sm:-mx-8 sm:grid-cols-2 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:backdrop-blur-none"
+        }
+      >
         <PlacePicker places={places} placeId={placeId} onPlace={onPlace} />
         <button
           type="button"
@@ -232,14 +268,17 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
 
       {toMe ? <DeliveryAddress {...delivery} /> : null}
       {open ? (
-        <TripPanel
-          flow={flow}
-          onClear={() => {
-            flow.replaceTrip(null);
-            setOpen(false);
-          }}
-          onClose={() => setOpen(false)}
-        />
+        <div ref={panelRef}>
+          <TripPanel
+            flow={flow}
+            onClear={() => {
+              flow.replaceTrip(null);
+              setOpen(false);
+            }}
+            onClose={() => setOpen(false)}
+            done={staff ? (hasDates && !loading && here.length > 0 ? `See ${here.length} free ${here.length === 1 ? "car" : "cars"}` : "Done") : undefined}
+          />
+        </div>
       ) : null}
       <div className="flex items-center gap-2 overflow-x-auto pb-2.5 pt-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <label className="flex h-9 w-[10.5rem] shrink-0 items-center gap-2 rounded-full border border-pv-fg/[0.09] bg-pv-card/70 px-3.5 focus-within:border-pv-primary">
@@ -315,7 +354,14 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
         </p>
       ) : null}
 
-      <div className="sticky bottom-0 z-20 -mx-5 flex flex-col gap-3 border-t border-pv-fg/[0.08] bg-pv-bg/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 backdrop-blur-md sm:-mx-8 sm:px-8 lg:mx-0 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-0 lg:pb-3 lg:pt-3">
+      <div
+        className={cn(
+          "sticky bottom-0 z-20 -mx-5 flex flex-col gap-3 border-t border-pv-fg/[0.08] bg-pv-bg/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 backdrop-blur-md sm:-mx-8 sm:px-8 lg:mx-0 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-0 lg:pb-3 lg:pt-3",
+          // Edge to edge, and down onto the portal's bottom menu (61px of the 72px the page leaves for it).
+          staff && "max-md:-bottom-[11px] max-md:-mx-9 max-md:-mb-[11px] max-md:gap-2.5 max-md:px-9 max-md:pb-3 max-md:pt-3 max-md:sm:-mx-12 max-md:sm:px-12",
+          staff && open && panelSeen && "max-lg:static",
+        )}
+      >
         <p aria-live="polite" className={cn("text-pretty text-[14px] leading-snug text-pv-muted-fg lg:max-w-[42rem]", notFree && "text-pv-danger")}>
           {overview}
         </p>
