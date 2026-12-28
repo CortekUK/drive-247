@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useSettings } from "@/stores/settings-store";
 
 export interface DashboardKPIs {
   overdue: { count: number; amount: number };
@@ -25,16 +24,14 @@ interface UseDashboardKPIsParams {
 }
 
 export const useDashboardKPIs = ({ from, to }: UseDashboardKPIsParams = {}) => {
-  const { settings } = useSettings();
-  const timezone = settings?.timezone || 'America/New_York';
-  
   return useQuery({
-    queryKey: ['dashboard-kpis', from, to, timezone],
+    // No timezone here: the function goes by the company's own clock, and a key that
+    // changed when the settings loaded asked for these slow numbers twice (feat-047, 01.10).
+    queryKey: ['dashboard-kpis', from, to],
     queryFn: async (): Promise<DashboardKPIs> => {
       const params = new URLSearchParams();
       if (from) params.append('from', from);
       if (to) params.append('to', to);
-      params.append('tz', timezone);
 
       const { data, error } = await supabase.functions.invoke('dashboard-kpis', {
         method: 'GET',
