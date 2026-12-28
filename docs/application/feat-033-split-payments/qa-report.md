@@ -266,3 +266,12 @@ Every company on v1 sees it (Ghulam, 19 Dec). `V2_INVITE_FOR` in `apps/portal/sr
 - [ ] Checked
 63. The dialog is four slides in Drive's indigo, each with its picture: Next, Back, the dots and the arrow keys move, "Skip to my links" goes to the last one, and nothing scrolls on a laptop or a phone. Both links on the last slide open that company's own v2 portal and website, and Copy copies them. The v2 portal shows neither the strip nor the dialog, and a company locked out for payment sees the payment screen, not the dialog.
 - [ ] Checked
+
+## An older rental made longer, 19 December 2026
+
+64. Take a rental made before 18 December 2026 (paid, one day, $45.00 a day, 10% tax) and press "Keep the car longer" by one day. The staff Payments page shows "Extra days", $49.50 ($45.00 + $4.50) and the day it is taken.
+- [ ] Checked
+65. The same rental on the renter's page: the same "Extra days" payment, $49.50 and its day.
+- [ ] Checked
+66. With `split-payments-run` deployed and the migration `20261219160000` applied, run the job on the day that payment is due (staging takes a test clock, `now`): the $49.50 goes on the bill and is taken from the card on file, and the renter gets a "Payment received" email. The day before, nothing is taken. Run twice on the same day, it is taken once. Before the fix the payment was cancelled and the extra days were free.
+- [ ] Checked

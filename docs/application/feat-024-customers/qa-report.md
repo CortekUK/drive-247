@@ -1,13 +1,13 @@
 # QA report · feat-024 · Customers
 
-**Checked by:** Hamza · **Status:** 4 of 66 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
+**Checked by:** Hamza · **Status:** 5 of 66 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
 
 Every item below was run between 7 and 12 Dec 2026, by Hamza with Claude driving the browser.
 "Seen" says what happened. **A box is ticked only when Hamza confirms it in his own words.**
 
 | Part | Where | Ticked |
 |---|---|---|
-| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 4 of 62 |
+| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 5 of 64 |
 | 2. Staging look | `northwind.portal.staging.drive-247.com`, `northwind.staging.drive-247.com` | 0 of 2 |
 | 3. Production check | northwind, live | not started (after the relay) |
 
@@ -387,7 +387,8 @@ On ray2: `northwind.portal.ray2.drive-247.com/customers` and `northwind.ray2.dri
 - **Why by hand:** a screen
 - **Do:** on a phone open a customer with a rental, Money, Add a fine. Press Next without choosing a rental, then choose one and go through all three steps. Press Back once.
 - **You should see:** "Record a new traffic fine or penalty" on the left under the title. Three steps: Who and what, Amount and dates, Notes and files. Next says what is missing and does not move on. Back keeps what was typed. The two buttons are in separate rows with a space between them.
-- [ ] Checked
+- [x] Checked · Hamza · 28 Dec 2026 · on https://northwind.portal.ray2.drive-247.com/customers
+- **They said:** "Looks right"
 
 ## Part 2 · Staging look
 

@@ -210,7 +210,7 @@ export function TakeDepositDialog({
                   {defaultAmount > 0 ? ` (${formatCurrency(defaultAmount, currencyCode)})` : ""}. Only change it if this
                   rental genuinely needs a different deposit — the customer is charged whatever you enter.
                 </p>
-                <div className="mt-2 flex justify-end gap-2">
+                <div className="mt-2 flex justify-end gap-2 max-sm:flex-col-reverse max-sm:[&>button]:w-full">
                   <Button type="button" variant="outline" size="sm" onClick={() => setConfirming(false)}>
                     Keep it
                   </Button>
