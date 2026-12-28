@@ -1,6 +1,6 @@
 # QA report · feat-044 · Simpler rentals
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 32 checked
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 33 checked
 
 Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
 
@@ -242,4 +242,12 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - **Do:** open a rental on your phone and tap the first icon after the arrow (Management).
 - **You should see:** a small space under the title, and the thin line round the "Original booking" card on all four sides.
 - **How to be sure:** the line at the top looks the same as the one at the bottom.
+- [ ] Checked
+
+### 33. New Rental's sides on a phone
+
+- **Why by hand:** spec 02.27, a screen
+- **Do:** on your phone open Rentals, then press New Rental. Pick dates and go on to the payment step.
+- **You should see:** the title, the boxes and the button start at the same distance from the edge as on the Rentals page, and the cross is above the right end of the boxes.
+- **How to be sure:** go back and forth between Rentals and New Rental: the left edge does not move.
 - [ ] Checked
