@@ -39,6 +39,8 @@ interface CancelRentalDialogProps {
   };
   /** True when the rental has no money in at all: there is then nothing to refund. */
   nothingPaid?: boolean;
+  /** True when money came in and all of it has already gone back. */
+  alreadyRefunded?: boolean;
   /** Set when the payment was recorded by hand: its refund is recorded, never sent. */
   recordParts?: RefundPart[];
   /** Money from the rental's other payments. Cancelling never refunds these. */
@@ -51,6 +53,7 @@ export function CancelRentalDialog({
   rental,
   payment,
   nothingPaid = false,
+  alreadyRefunded = false,
   recordParts,
   otherPaid = 0,
 }: CancelRentalDialogProps) {
@@ -157,7 +160,11 @@ export function CancelRentalDialog({
             <Label>Refund Option</Label>
             {nothingPaid ? (
               <div className="rounded-lg border bg-muted/40 p-3">
-                <p className="text-sm text-muted-foreground">Nothing has been paid on this rental, so there is nothing to refund.</p>
+                <p className="text-sm text-muted-foreground">
+                  {alreadyRefunded
+                    ? "Everything paid on this rental has already been refunded, so there is nothing left to refund."
+                    : "Nothing has been paid on this rental, so there is nothing to refund."}
+                </p>
               </div>
             ) : isPreAuth ? (
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
@@ -245,11 +252,7 @@ export function CancelRentalDialog({
               placeholder="Please provide a reason for this cancellation..."
               rows={3}
             />
-            {!reason.trim() && (
-              <p className="text-sm text-muted-foreground">
-                A reason is required for cancellation
-              </p>
-            )}
+            <p className="text-sm text-muted-foreground">Required. The customer sees this.</p>
           </div>
 
           {/* Insurance Info */}

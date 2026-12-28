@@ -21,6 +21,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { formatDate } from '@nw/components/portal/format';
+import { formatBookingDates } from '@nw/portal-v2/rentals/format';
 import { formatClockLabel } from '@nw/components/booking/time-utils';
 import { useCustomerPayments } from '@nw/hooks/use-customer-payments';
 import type { CustomerRentalDetail } from '@nw/hooks/use-customer-rental';
@@ -267,12 +268,14 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
               const words = WORDS[row.state];
               return (
                 <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm">
-                  <span className={cn('min-w-0 flex-1 text-pv-fg', row.state === 'cancelled' && 'text-pv-muted-fg line-through')}>
+                  {/* On a phone the days go under the name, and what does not fit wraps below as one piece. */}
+                  <span style={{ minWidth: '9.5rem' }} className={cn('flex-1 text-pv-fg', row.state === 'cancelled' && 'text-pv-muted-fg line-through')}>
                     {row.kind === 'extension' ? 'Extra days' : `Payment ${row.seq}`}
-                    <span className="ml-2 text-pv-muted-fg">{formatDate(row.period_start)} to {formatDate(row.period_end)}</span>
+                    {' '}
+                    <span className="block text-pv-muted-fg sm:inline">{formatBookingDates(row.period_start.slice(0, 10), row.period_end.slice(0, 10))}</span>
                   </span>
                   <span className="font-medium tabular-nums text-pv-fg">{formatCurrency(amountToCents(row.total_amount) / 100)}</span>
-                  <span className={cn('w-36 text-right text-[13px]', words.tone)}>
+                  <span className={cn('text-right text-[13px] sm:w-36', words.tone)}>
                     {row.state === 'scheduled' ? `${cardUnsure ? 'Due' : 'Taken'} ${formatDate(row.charge_on)}` : words.word}
                   </span>
                   {live && next?.id === row.id ? (

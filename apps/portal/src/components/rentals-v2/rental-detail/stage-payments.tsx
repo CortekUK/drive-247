@@ -678,6 +678,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
           monthly_amount: Number(detail.rental.monthly_amount) || 0,
         }}
         nothingPaid={newestLeftCents === 0}
+        alreadyRefunded={ledger.payments.some((p) => p.refundedCents > 0)}
         payment={newestPaid ? { id: newestPaid.id, amount: newestLeftCents / 100 } : undefined}
         recordParts={newestByHand ? newestParts : undefined}
         otherPaid={otherPaidCents / 100}

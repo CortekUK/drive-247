@@ -31,6 +31,7 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft, CircleAlert, Receipt } from 'lucide-react-nw';
 
 import { formatDate, formatDateTime, formatTimestamp } from '@nw/components/portal/format';
+import { cancelWords, chargeWords } from '@nw/portal-v2/rentals/charge-words';
 import { formatBookingDates, formatNights } from '@nw/portal-v2/rentals/format';
 import { EmptyState, LoadError, PageHeader, Panel } from '@nw/portal-v2/primitives';
 import { PaymentStatusChip, RentalStatusChip, StatusChip } from '@nw/portal-v2/status-chip';
@@ -70,8 +71,9 @@ const BOOKING_CATEGORIES = new Set([
   'rental', 'tax', 'service fee', 'delivery fee', 'collection fee', 'extras', 'insurance', 'security deposit', 'protection',
 ]);
 function useAfterRentalCharges(rentalId: string) {
+  const { distanceLabel } = useTenantBranding();
   return useQuery({
-    queryKey: ['nw-after-rental-charges', rentalId],
+    queryKey: ['nw-after-rental-charges', rentalId, distanceLabel],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('ledger_entries')
@@ -83,9 +85,9 @@ function useAfterRentalCharges(rentalId: string) {
         .filter((c) => !BOOKING_CATEGORIES.has(String(c.category ?? '').toLowerCase()) && Number(c.amount) > 0)
         .map((c) => ({
           id: c.id,
-          // "Damage · Scratch on the rear bumper - see return photo 1" -> keep the operator's words
-          // Extra days are charged as two lines with the same words: say which one is the tax.
-          label: ((c.reference && c.reference.trim()) || String(c.category ?? 'Charge')) + (c.category === 'Extension Tax' && c.reference ? ' · tax' : ''),
+          // "Damage · Scratch on the rear bumper - see return photo 1" -> keep the operator's words;
+          // our own codes become words (charge-words.ts).
+          label: chargeWords(c.category, c.reference, distanceLabel),
           category: String(c.category ?? 'Charge'),
           amount: Math.round(Number(c.amount) * 100) / 100,
         }));
@@ -206,6 +208,8 @@ function BackLink() {
  */
 function RentalHeader({ rental }: { rental: CustomerRentalDetail }) {
   const money = useRentalMoney(rental);
+  // Paid in parts, with parts still to come: "Paid" would read as all of it.
+  const toCome = useUpcomingPayments(rental.id);
   return (
     <div className="flex flex-col gap-0.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -221,7 +225,11 @@ function RentalHeader({ rental }: { rental: CustomerRentalDetail }) {
           {/* Not on a cancelled rental: "Paid" there read as money kept (QA R12.8);
               the cancelled stripe below says what was refunded. */}
           {money === null && rental.paymentState !== 'unpaid' && rental.lifecycle !== 'cancelled' ? (
-            <PaymentStatusChip state={rental.paymentState} />
+            toCome > 0 && rental.paymentState === 'paid' ? (
+              <StatusChip tone="info">Paid so far</StatusChip>
+            ) : (
+              <PaymentStatusChip state={rental.paymentState} />
+            )
           ) : null}
           {rental.isExtended ? <StatusChip tone="info">Extended</StatusChip> : null}
         </span>
@@ -330,7 +338,9 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
     rental.vehicle?.colour,
     rental.vehicle?.fuelType,
     rental.vehicle?.category,
-  ].filter((value): value is string => typeof value === 'string' && value !== '');
+  ]
+    .filter((value): value is string => typeof value === 'string' && value !== '')
+    .map((value) => value.charAt(0).toUpperCase() + value.slice(1));
 
   // Derived from the allowance THIS booking was sold (override-aware), not from
   // the vehicle's current listing. `null` back from the engine means the tier is
@@ -351,9 +361,10 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
   // What came back on a cancelled rental (QA R12.8): the page said "cancelled"
   // and still showed the rental as Paid, with no word of the refund.
   const { payments: customerPayments } = useCustomerPayments();
-  const refundedHere = customerPayments
-    .filter((p) => p.rentalId === rental.id)
-    .reduce((sum, p) => sum + (Number(p.refunded) || 0), 0);
+  const refunds = customerPayments.filter((p) => p.rentalId === rental.id && (Number(p.refunded) || 0) > 0);
+  const refundedHere = refunds.reduce((sum, p) => sum + (Number(p.refunded) || 0), 0);
+  // Cash given back by hand never reaches a card.
+  const refundedToCard = refunds.length > 0 && refunds.every((p) => (p.method ?? 'Card') === 'Card');
   const delivered = rental.deliveryMethod === 'delivery' || !!rental.deliveryAddress;
   const pickupPlace = rental.deliveryAddress ?? rental.pickupLocation;
   const returnPlace = rental.collectionAddress ?? rental.returnLocation;
@@ -369,11 +380,11 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
             variant: 'red',
             title:
               refundedHere > 0
-                ? `This rental was cancelled · ${formatCurrency(refundedHere)} refunded to your card`
+                ? `This rental was cancelled · ${formatCurrency(refundedHere)} refunded${refundedToCard ? ' to your card' : ''}`
                 : 'This rental was cancelled',
             description:
-              rental.cancellationReason ??
-              (refundedHere > 0
+              cancelWords(rental.cancellationReason) ??
+              (refundedToCard
                 ? 'Refunds usually reach your account in 5 to 10 working days. If you did not expect this, contact us.'
                 : 'If you did not expect this, contact us and we will look into it'),
           }}
@@ -671,6 +682,7 @@ function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetai
  * repeated: it is the header chip or the alert above.
  */
 function PaymentCard({ rental }: { rental: CustomerRentalDetail }) {
+  const { formatCurrency } = useTenantBranding();
   const { payments, isLoading } = useCustomerPayments();
   const { data: after = [] } = useAfterRentalCharges(rental.id);
   const { data: charged } = useRentalChargedCents(rental.id);
@@ -700,6 +712,8 @@ function PaymentCard({ rental }: { rental: CustomerRentalDetail }) {
       ),
     ) / 100;
 
+  const refunded = payments.filter((p) => p.rentalId === rental.id).reduce((sum, p) => sum + (Number(p.refunded) || 0), 0);
+
   // Klarna only ever pays the whole bill, so this is the one line about it.
   const withKlarna = paid > 0 && paid >= total && payments.some((p) => p.rentalId === rental.id && p.method === 'Klarna' && p.state === 'received');
 
@@ -714,6 +728,8 @@ function PaymentCard({ rental }: { rental: CustomerRentalDetail }) {
     <DetailCard title="Payment">
       <div className="grid gap-6 px-6 py-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0"><PaidBar paid={paid} total={total} />
+          {/* Paid is counted after refunds, so a refund on a settled rental must not read as money owed. */}
+          {refunded > 0 ? <p className="mt-3 text-sm text-pv-muted-fg">{formatCurrency(refunded)} was refunded to you</p> : null}
           {withKlarna ? <p className="mt-3 text-sm text-pv-muted-fg">Paid in full with Klarna</p> : null}
         </div>
         {facts.length > 0 ? (

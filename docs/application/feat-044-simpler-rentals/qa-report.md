@@ -1,6 +1,6 @@
 # QA report · feat-044 · Simpler rentals
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 15 checked
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 18 checked
 
 Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
 
@@ -109,4 +109,25 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - **Why by hand:** spec 03.7.
 - **Do:** Take a payment → look at Date, then press it.
 - **You should see:** Today's date, and a calendar in front of the window that you can use.
+- [ ] Checked
+
+### 16. The customer's rental, in plain words
+
+- **Why by hand:** spec 04.1, 04.3, 04.5, 04.6.
+- **Do:** Sign in at https://northwind.ray2.drive-247.com/portal/rentals as Sara Test. Open R-89dcb2, then R-53f872.
+- **You should see:** R-89dcb2: "Extra mileage · 26 km over" $9.10, "Fine" $10.00, "Gas", and "$5.00 was refunded to you" under the payment bar. R-53f872: "Paid so far", because $294.07 is still to come.
+- [ ] Checked
+
+### 17. The payment plan on a phone
+
+- **Why by hand:** spec 04.7, 04.8, a layout.
+- **Do:** On your phone, open Rentals, then R-53f872, and scroll to Payment plan.
+- **You should see:** In the list, "Nissan Versa" on one line. In the plan, "Payment 1" with its days under it, the amount and "Paid" beside it.
+- [ ] Checked
+
+### 18. The staff cancel window
+
+- **Why by hand:** spec 04.9.
+- **Do:** Portal → open a Pending test rental that was fully refunded → Cancel rental. Close it without cancelling.
+- **You should see:** "Everything paid on this rental has already been refunded", and "The customer sees this" under the reason.
 - [ ] Checked
