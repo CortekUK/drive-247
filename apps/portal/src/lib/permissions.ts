@@ -31,6 +31,9 @@ export const TAB_KEYS = [
   'enquiries',
   'leads',
   'automations',
+  // feat-035 Growth > Leads. A NEW key for the new Growth area (/growth/*). It
+  // is NOT the old 'leads' key (that stays on /leads). Grantable viewer/editor.
+  'growth',
   'messages',
   'payments',
   'invoices',
@@ -95,6 +98,7 @@ export const TAB_GROUPS: TabGroup[] = [
     tabs: [
       { key: 'leads', label: 'Leads', group: 'Pipeline' },
       { key: 'automations', label: 'Automations', group: 'Pipeline' },
+      { key: 'growth', label: 'Growth', group: 'Pipeline' },
     ],
   },
   {
@@ -178,6 +182,11 @@ export const ROUTE_TO_TAB: Record<string, string> = {
   '/enquiries': 'enquiries',
   '/leads': 'leads',
   '/automations': 'automations',
+  // feat-035 Growth. getTabKeyForRoute matches by prefix, so '/growth' covers
+  // /growth/leads and /growth/leads/sources. REQUIRED (not cosmetic): an
+  // unlisted route is treated as ALLOWED for every manager, so omitting this
+  // would open Growth to every manager regardless of grants.
+  '/growth': 'growth',
   '/messages': 'messages',
   '/payments': 'payments',
   '/invoices': 'invoices',

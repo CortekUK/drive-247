@@ -1,5 +1,5 @@
 import { cache } from 'react';
-import { isV2, V2_AREA_LIST, type V2Area } from '@/lib/v2';
+import { isV2, isGrowthEnabled, V2_AREA_LIST, type V2Area } from '@/lib/v2';
 import { isLeanTenant } from '@/lib/lean-areas';
 import { readPortalOnV2 } from '@/lib/portal-tenant';
 import { tenantSlugFromHeaders, v2LinkFromHeaders } from '@/lib/tenant-server';
@@ -83,4 +83,17 @@ export const resolvePortalGates = cache(async (): Promise<PortalGates> => {
 export async function serverIsV2(area: V2Area): Promise<boolean> {
   const { flags } = await resolvePortalGates();
   return flags[area] ?? false;
+}
+
+/**
+ * Is this request's tenant allowed Growth > Leads (feat-035)?
+ *
+ * v2 AND on the Growth slug list — northwind only for now (see `isGrowthEnabled`
+ * in lib/v2.ts for why this is not a V2Area). Used by `/growth`, `/growth/leads`
+ * and `/growth/leads/sources` to 404 everyone else, exactly as `serverIsV2`
+ * guards `/integrations` and `/insights`.
+ */
+export async function serverGrowthEnabled(): Promise<boolean> {
+  const { tenantSlug, onV2 } = await resolvePortalGates();
+  return onV2 && isGrowthEnabled(tenantSlug);
 }

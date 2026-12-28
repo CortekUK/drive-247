@@ -168,6 +168,11 @@ export const NavInsights = makeIcon("NavInsights", () => (
   </>
 ));
 
+/** A funnel: leads poured in at the top, a few out at the bottom (Growth, Dec 2026). */
+export const NavLeads = makeIcon("NavLeads", () => (
+  <path d="M3.5 4.5h17l-6.5 8v6l-4 2v-8z" />
+));
+
 /** A shield. Hover: it pulses and the tick draws itself. */
 export const NavInsurances = makeIcon("NavInsurances", () => (
   <g data-m="shield">
