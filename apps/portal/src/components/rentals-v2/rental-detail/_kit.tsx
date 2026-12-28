@@ -780,7 +780,8 @@ export function StageAction({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="inline-flex">{button}</span>
+        {/* The wrapper goes with it on a phone, or its empty box leaves a gap. */}
+        <span className={cn("inline-flex", !busy && "max-md:hidden")}>{button}</span>
       </TooltipTrigger>
       <TooltipContent className="max-w-64">{disabledReason}</TooltipContent>
     </Tooltip>

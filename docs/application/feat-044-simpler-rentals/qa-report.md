@@ -183,7 +183,7 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 ### 25. Card titles on a phone
 
 - **Why by hand:** spec 02.20, a screen
-- **Do:** 1. On your phone open a rental, on Extras. 2. Look at Photos on Vehicle, and at Payments.
-- **You should see:** Add-ons on its own row, its note under it, then the days and total. Additional drivers with its note under it. The same on Photos and Payments.
+- **Do:** 1. On your phone open a rental, on Extras. 2. Look at Photos on Vehicle, and at Payments. 3. Open a new rental that is not paid yet, on Extras.
+- **You should see:** Add-ons on its own row, its note under it, then the days and total. Additional drivers with its note under it. The same on Photos and Payments. On the new rental every add-on shows its full name, with the count and price under it.
 - **How to be sure:** no small text sits beside a card's title, except a status like "Not verified".
 - [ ] Checked
