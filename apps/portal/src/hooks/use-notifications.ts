@@ -140,15 +140,15 @@ function useNotificationsRealtime(tenantId?: string, userId?: string) {
    ──────────────────────────────────────────────────────────────────────────── */
 
 /**
- * One `count: "exact"` HEAD request per pill, plus unread. Seven small requests
- * that transfer no rows, against filters built by the same two functions the
- * list uses.
+ * One `count: "exact"` HEAD request per pill, plus unread, that transfer no rows,
+ * against filters built by the same two functions the list uses. The bell needs
+ * unread alone, so the pills are only counted for the open panel (feat-047, 01.9).
  *
  * Why not count what is loaded? Because PostgREST caps a response at 1000 rows
  * and the panel pages 30 at a time, so "what is loaded" answers a different
  * question than "how many are there" — which is the question a pill is asking.
  */
-export function useNotificationCounts() {
+export function useNotificationCounts({ pills = false, enabled = true }: { pills?: boolean; enabled?: boolean } = {}) {
   const { appUser } = useAuth();
   const { tenant } = useTenant();
   const tenantId = tenant?.id;
@@ -159,7 +159,7 @@ export function useNotificationCounts() {
   useNotificationsRealtime(tenantId, userId);
 
   return useQuery({
-    queryKey: [...countsKey(tenantId, userId), accessKey],
+    queryKey: [...countsKey(tenantId, userId), accessKey, pills ? "pills" : "unread"],
     queryFn: async (): Promise<NotificationCounts> => {
       if (!tenantId || !userId) {
         return { all: 0, payments: 0, rentals: 0, customers: 0, system: 0, critical: 0, unread: 0 };
@@ -177,7 +177,7 @@ export function useNotificationCounts() {
       };
 
       const [counts, unread] = await Promise.all([
-        Promise.all(NOTIFICATION_FILTERS.map(({ key }) => countOf(key))),
+        Promise.all(NOTIFICATION_FILTERS.map(({ key }) => (pills ? countOf(key) : 0))),
         countOf("all", true),
       ]);
 
@@ -187,7 +187,7 @@ export function useNotificationCounts() {
       });
       return out;
     },
-    enabled: !!tenantId && !!userId && ready,
+    enabled: enabled && !!tenantId && !!userId && ready,
     refetchInterval: 30000,
     staleTime: 10000,
     retry: 1,

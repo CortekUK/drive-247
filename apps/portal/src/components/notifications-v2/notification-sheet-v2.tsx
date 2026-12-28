@@ -248,11 +248,10 @@ export function NotificationSheetV2({ trigger }: { trigger: React.ReactNode }) {
   const [filter, setFilter] = useState<Filter>("all");
   const router = useRouter();
 
-  /* Counts are always live — the bell outside this panel reads the same query,
-     so opening the sheet costs no extra request. The LIST is fetched only while
-     the panel is open: there is no reason to page through rows nobody is
-     looking at, and the realtime channel keeps the counts current regardless. */
-  const { data: counts, error: countsError } = useNotificationCounts();
+  /* The counts and the list are fetched only while the panel is open: there is no
+     reason to count or page through rows nobody is looking at. The bell outside
+     keeps its own live unread count. */
+  const { data: counts, error: countsError } = useNotificationCounts({ pills: true, enabled: open });
   const {
     rows, isLoading, error, refetch, markAsRead, markAllAsRead,
     hasNextPage, fetchNextPage, isFetchingNextPage,
