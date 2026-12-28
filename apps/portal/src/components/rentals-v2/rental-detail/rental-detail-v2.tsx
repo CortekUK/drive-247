@@ -42,7 +42,7 @@
  * refresh. Settings already works this way (`?tab=`).
  */
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -69,6 +69,7 @@ import { useV2 } from "@/lib/v2-context";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { RightRail, rentalRailTabs } from "./right-rail";
 import { ContextColumn, DOCK_CLEARANCE, RecordDock, RecordDockNav, contextTabPanels, useWiderThan } from "@/components/ui-v2/record-dock";
+import { scrollPortOf } from "@/lib/scrollport";
 import { EmptyHint, Panel } from "./_kit";
 import { CancelRequestedBar } from "./cancel-requested-bar";
 import { NeedsBar, PhoneHeading } from "./needs-bar";
@@ -219,6 +220,24 @@ export function RentalDetailV2() {
   const railFits = useWiderThan(768);
   const contextFits = useWiderThan(1280);
   const docked = !railFits || !contextFits;
+  const inChrome = useV2("chrome");
+
+  /* On a phone the page is the one scroll (see Frame), and it outlives a stage,
+     so moving to another stage has to go back to the top itself. */
+  const screenKey = extension
+    ? `ext-${extension.step}`
+    : periodView
+      ? `period-${periodView.period}-${periodView.step}`
+      : overview
+        ? "overview"
+        : stage;
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (railFits) return;
+    const port = scrollPortOf(panelRef.current);
+    if (port) port.scrollTop = 0;
+    else window.scrollTo(0, 0);
+  }, [screenKey, railFits]);
 
   /* ── the states before a stage can mount ────────────────────────────── */
 
@@ -264,10 +283,11 @@ export function RentalDetailV2() {
           The right padding is the gutter to the context column, so it only
           applies where that column is drawn. The bottom padding is the dock's
           own height, so the last row of a stage clears the pill instead of
-          sitting under it. */}
+          sitting under it; on a phone <main> already leaves that room. */}
       <div
-        key={`${extension ? `ext-${extension.step}` : periodView ? `period-${periodView.period}-${periodView.step}` : overview ? "overview" : stage}:${phase}`}
-        className={`flex min-w-0 flex-1 flex-col overflow-hidden md:pr-6${docked ? " " + DOCK_CLEARANCE : ""}`}
+        ref={panelRef}
+        key={`${screenKey}:${phase}`}
+        className={`flex min-w-0 flex-1 flex-col overflow-hidden max-md:overflow-visible md:pr-6${docked ? " " + DOCK_CLEARANCE : ""}${inChrome ? " max-md:pb-6" : ""}`}
       >
         {readOnly && (
           <p className="mb-2 shrink-0 rounded-2xl bg-muted px-4 py-2 text-xs text-muted-foreground">
@@ -408,10 +428,15 @@ export function RentalDetailV2() {
  * so <main> starts at its own 16px padding and the frame fills the viewport
  * less main's 16px top and bottom — the same `100svh - 2rem` as a phone. The
  * 32px panel title then centres at 16 + 16 = 32.
+ *
+ * Phone (below md): ONE scroll, the page's own (Hamza, 28 Dec 2026). The fixed
+ * height ignored the top bar, so the page scrolled a little and the stage then
+ * scrolled again inside a window half a screen tall. Here the frame grows with
+ * its content, and `Panel` gives up its own scroll at the same width.
  */
 function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-[calc(100svh-2rem)] min-h-0 w-full overflow-hidden md:overflow-visible">
+    <div className="flex h-[calc(100svh-2rem)] min-h-0 w-full overflow-visible max-md:h-auto max-md:shrink-0">
       {children}
     </div>
   );

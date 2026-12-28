@@ -187,8 +187,8 @@ export function CustomerPicker({
       ) : (
         /* ── typed: the list, with enough on each row to decide ───────────
            Scrolls inside its own card — the pane itself never does. */
-        <div className={cn(cardCls, "min-h-0 flex-1 overflow-hidden p-0")}>
-          <div className="h-full overflow-y-auto no-scrollbar p-2">
+        <div className={cn(cardCls, "min-h-0 flex-1 overflow-hidden p-0 max-md:flex-none")}>
+          <div className="h-full overflow-y-auto no-scrollbar p-2 max-md:h-auto max-md:overflow-visible">
             {results.isLoading ? (
               <p className="px-4 py-3 text-sm text-muted-foreground">Looking…</p>
             ) : rows.length === 0 ? (
