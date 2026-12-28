@@ -403,8 +403,8 @@ function DueDatePicker({
           <ChevronDown className="h-4 w-4 text-muted-foreground" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto flex-row gap-0 overflow-hidden rounded-xl bg-white p-0 dark:bg-card">
-        <div className="flex w-44 flex-col gap-1 border-r p-2">
+      <PopoverContent align="start" className="w-auto flex-row gap-0 overflow-hidden rounded-xl bg-white p-0 dark:bg-card max-sm:max-h-[var(--radix-popover-content-available-height)] max-sm:flex-col max-sm:overflow-y-auto">
+        <div className="flex w-44 flex-col gap-1 border-r p-2 max-sm:grid max-sm:w-full max-sm:shrink-0 max-sm:grid-cols-2 max-sm:border-b max-sm:border-r-0">
           {DUE_PRESETS.map(([key, text, days]) => {
             const on = preset === key;
             return (
