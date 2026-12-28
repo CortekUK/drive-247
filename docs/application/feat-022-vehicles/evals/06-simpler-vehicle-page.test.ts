@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { expenseAmountProblem, expenseDay, groupSpendByMonth, receiptProblem } from "../../../../apps/portal/src/lib/expense-utils";
 import {
   blockDraftProblem,
   canRemovePhoto,
   carCost,
+  carMatchesSearch,
   changedFields,
   costProblem,
   datesProblem,
+  eventText,
   offSiteReasons,
+  plateTakenText,
   shownCarStatus,
   sortBookings,
   vehicleFieldError,
@@ -32,6 +36,73 @@ describe("06 photos", () => {
   it.each([[0, false], [1, false], [2, true], [9, true]])("06.17 a car with %i photos: one may be removed %s", (count, may) => {
     expect(canRemovePhoto(count)).toBe(may);
   });
+});
+
+describe("06 finding a car", () => {
+  const car = { year: 2023, make: "Ford", model: "Fusion", reg: "QA-VT-01", colour: "Blue" };
+  it.each([
+    ["ford fusion", true],
+    ["2023 Ford", true],
+    ["fusion blue", true],
+    ["qa-vt", true],
+    ["  ", true],
+    ["ford civic", false],
+    ["2022 ford", false],
+  ])("06.23 '%s' finds the 2023 Ford Fusion: %s", (typed, found) => expect(carMatchesSearch(car, typed)).toBe(found));
+  it("06.23 a car with nothing filled in is not a crash", () => {
+    expect(carMatchesSearch({ reg: null, make: null, model: null, year: null, colour: null }, "ford")).toBe(false);
+  });
+  it("06.20 the words for a taken plate", () => {
+    expect(plateTakenText(" nwd-1042 ")).toBe("You already have a car with plate NWD-1042.");
+  });
+});
+
+describe("06 activity", () => {
+  const money = (n: number) => `$${n.toLocaleString("en-US")}`;
+  it.each([
+    ["disposal", "Vehicle sold for 9000 (gain 700)", "Retired, sold for $9,000"],
+    ["disposal", "Vehicle sold for 0 (loss 8300)", "Retired"],
+    ["disposal", "Disposal reversed - vehicle returned to available", "Retire undone, back in the fleet"],
+    ["service_removed", "New tires @ 31000", "Removed service: New tires @ 31000"],
+    ["service_added", "New tires @ 31000", "New tires @ 31000"],
+  ])("06.26 %s '%s'", (event_type, summary, says) => expect(eventText({ event_type, summary }, money)).toBe(says));
+});
+
+describe("06 expenses", () => {
+  // Built from the local clock, so it holds in whatever timezone this runs in.
+  it.each([[0, 5], [12, 0], [20, 0], [23, 59]])("06.24 the 28th at %i:%i is the 28th", (hour, minute) => {
+    const at = new Date(2026, 11, 28, hour, minute).toISOString();
+    expect(expenseDay(at)).toBe("2026-12-28");
+  });
+  it("06.24 the last evening of a month stays in that month", () => {
+    const at = new Date(2026, 10, 30, 23, 30).toISOString();
+    expect(groupSpendByMonth([{ amount: 25.5, expense_at: at }])).toEqual([{ key: "2026-11", month: "Nov 2026", total: 25.5 }]);
+  });
+  it("06.24 a plain day is that day, and nothing is nothing", () => {
+    expect(expenseDay("2026-12-28")).toBe("2026-12-28");
+    expect(expenseDay(null)).toBe("");
+    expect(expenseDay("not a date")).toBe("");
+  });
+  it.each([
+    ["image/jpeg", 1000, null],
+    ["application/pdf", 10 * 1024 * 1024, null],
+    ["application/pdf", 10 * 1024 * 1024 + 1, /10MB/],
+    ["application/x-msdownload", 1000, /JPG, PNG, WebP or PDF/],
+    ["", 1000, /JPG, PNG, WebP or PDF/],
+  ])("06.25 a receipt of type '%s', %i bytes", (type, size, why) => {
+    const problem = receiptProblem({ type, size });
+    if (why) expect(problem).toMatch(why as RegExp);
+    else expect(problem).toBeNull();
+  });
+  it.each([[0.01], [0.29], [25.5], [1.1], [9_999_999.99]])("06.25 an amount of %s is allowed", (amount) =>
+    expect(expenseAmountProblem(amount)).toBeNull(),
+  );
+  it.each([
+    [0, /greater than 0/],
+    [-5, /greater than 0/],
+    [10.999, /2 decimal/],
+    [10_000_000, /too much/],
+  ])("06.25 an amount of %s is refused", (amount, why) => expect(expenseAmountProblem(amount)).toMatch(why));
 });
 
 describe("06 the page's addresses", () => {

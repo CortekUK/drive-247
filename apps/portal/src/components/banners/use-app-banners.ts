@@ -63,7 +63,10 @@ export function useAppBanners(): AppBanner[] {
   const onV2 = useV2("chrome");
 
   return useMemo(() => {
-    const all: AppBanner[] = [...noCard, ...prepaid, ...deposit, ...accounting, ...(onV2 ? [] : connectStripe), ...(noCard.length ? [] : trial)];
+    // On v2 the two trial notices are the strip at the very top of the page
+    // (trial-top-strip.tsx), not part of this row.
+    const trialNotice = onV2 ? [] : noCard.length ? noCard : trial;
+    const all: AppBanner[] = [...trialNotice, ...prepaid, ...deposit, ...accounting, ...(onV2 ? [] : connectStripe)];
 
     return all.filter((b) => (b.requiresTab ? canView(b.requiresTab) : true));
     // `canView` is rebuilt on every render of the permissions hook, so it is

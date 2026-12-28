@@ -25,6 +25,7 @@ import {
   getSystemAnnouncementPriority,
   useSystemAnnouncementPriority,
 } from '@/lib/announcements/system-priority';
+import { isOnboardingCallOpen, useOnboardingCallOpen } from '@/lib/onboarding-call-open';
 import {
   AUTOSTART_DELAY_MS,
   REPLAY_TOUR_EVENT,
@@ -37,6 +38,9 @@ import {
   markTourSeen,
   readTourProgress,
   resolveStep,
+  withoutHeading,
+  ownThings,
+  EMPTY_BOX,
   routePathname,
   routeSearch,
   safeStorage,
@@ -150,6 +154,9 @@ export const ANCHOR_WAIT_SHORT_MS = 1_500;
 export const ANCHOR_POLL_MS = 100;
 /** A tab tour step's wait: records load their sections after the page itself. */
 export const TAB_ANCHOR_WAIT_MS = 12_000;
+
+/** How long a tab tour waits for a step's own thing before it settles for the page's heading. */
+export const HEADING_WAIT_MS = 2_500;
 /** How long a `router.push` may take before we assume it did not happen. */
 export const NAV_TIMEOUT_MS = 10_000;
 /**
@@ -195,7 +202,11 @@ export interface FirstRentalTourState {
   body?: string;
   /** Buttons on the card that do something (Connect Stripe, Book a call, Next topic). */
   actions: readonly TourAction[];
+  /** The card's title for this company (`titleFor`), else the step's own. */
+  title: string;
   runAction: (id: TourAction['id']) => void;
+  /** Opens Bryan's calendar over the tour, which stays where it is. Null unless this stop offers it. */
+  bookCall: (() => void) | null;
   /** The tab tour topic on screen, for the card's heading. Null on the quick tour. */
   tabTopic: { tourLabel: string; topicTitle: string } | null;
   /**
@@ -307,7 +318,9 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
   const [current, setCurrent] = useState<ResolvedStep | null>(null);
 
   // A system announcement dialog is due or on screen: it goes first.
-  const systemBusy = useSystemAnnouncementPriority() !== 'idle';
+  // Bryan's calendar open counts as busy too: the tour waits for it to close.
+  const callOpen = useOnboardingCallOpen();
+  const systemBusy = useSystemAnnouncementPriority() !== 'idle' || callOpen;
   /** Set while the run on screen launched by itself and is still untouched. */
   const [autoRun, setAutoRunState] = useState<AutoRun | null>(null);
   const autoRunRef = useRef<AutoRun | null>(null);
@@ -459,8 +472,9 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
     clearAll();
   }, [appUserId, clearAll]);
 
-  /** Close, Esc, Skip, Later. Every run can be closed, the required one too. */
+  /** Close, Esc, Skip, Later. A required run only ends from its last card. */
   const end = useCallback(() => {
+    if (requiredRef.current && indexRef.current < stepsRef.current.length - 1) return;
     finish();
   }, [finish]);
 
@@ -712,7 +726,10 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
       // before Trax): close it first, or it eats the next Escape and covers
       // what opens next.
       const previous = openedDialogRef.current;
-      if (previous && previous !== dialog && document.querySelector(previous)) {
+      // Unless the button that opens the next one is inside it: an invoice's
+      // pencil is on the invoice, so closing the invoice lost the button.
+      const insidePrevious = !!previous && !!findVisible([triggers[0]])?.closest(previous);
+      if (previous && previous !== dialog && !insidePrevious && document.querySelector(previous)) {
         closeDialog(previous);
         openTimer = setTimeout(openIt, 350);
       } else {
@@ -724,9 +741,37 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
       openedDialogRef.current = null;
     }
 
+    const tabRun = !!activeTabTourRef.current;
+    const wantSearch = step.route ? routeSearch(step.route) : '';
+    /** Time spent on the step's own section, not the one the tour is leaving. */
+    let settled = 0;
+
     const attempt = () => {
       if (cancelled) return;
-      const resolved = resolveStep(step, document);
+      let resolved = resolveStep(tabRun ? withoutHeading(step) : step, document);
+      if (tabRun && !resolved) {
+        if (!wantSearch || window.location.search === wantSearch) settled += ANCHOR_POLL_MS;
+        if (settled >= HEADING_WAIT_MS || elapsed >= HEADING_WAIT_MS * 2) {
+          resolved = resolveStep(step, document);
+          // Only the heading is there. One card on it is enough: a step in the
+          // middle of the topic is left out rather than piled onto it.
+          if (resolved && index > 0 && index < steps.length - 1) {
+            goTo(index, steps.filter((s) => s !== step));
+            setSteps(steps.filter((s) => s !== step));
+            return;
+          }
+        }
+      }
+      if (resolved?.element?.matches(EMPTY_BOX)) {
+        // Nothing on this page yet: this card says so, and the rest of the
+        // page's steps have nothing to point at.
+        const rest = steps.slice(index + 1);
+        const other = rest.findIndex((s) => s.route !== step.route);
+        const samePage = other < 0 ? rest : rest.slice(0, other);
+        const gone = samePage.filter((s) => !s.opens && !resolveStep(ownThings(s), document));
+        if (gone.length > 0) setSteps(steps.filter((s) => !gone.includes(s)));
+        if (step.whenEmpty) resolved = { ...resolved, step: { ...step, ...step.whenEmpty } };
+      }
       if (resolved) {
         setCurrent(resolved);
         setPhase('showing');
@@ -753,7 +798,7 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
       if (timer) clearTimeout(timer);
       if (openTimer) clearTimeout(openTimer);
     };
-  }, [phase, index, steps, pathname, router, finish, pause, skipForward, suppressed]);
+  }, [phase, index, steps, pathname, router, finish, pause, skipForward, suppressed, goTo]);
 
   // --- Autostart ---------------------------------------------------------
   //
@@ -797,7 +842,7 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
     const wait = AUTOSTART_DELAY_MS + arrivalHoldMs();
     const timer = setTimeout(() => {
       if (autostartDone.current || phaseRef.current !== 'idle') return;
-      if (getSystemAnnouncementPriority() !== 'idle') return;
+      if (getSystemAnnouncementPriority() !== 'idle' || isOnboardingCallOpen()) return;
       if (launch({ markSeen: true, auto: 'autostart', required: isNewCompany })) autostartDone.current = true;
     }, wait);
     return () => clearTimeout(timer);
@@ -962,6 +1007,7 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
   const detail = current?.step.detail ? current.step.detail(ctxRef.current) : null;
   // Worked out at draw time, like `detail`, so state that lands mid-tour is used.
   const body = current ? (current.step.bodyFor ? current.step.bodyFor(ctxRef.current) : current.step.body) : '';
+  const title = current ? (current.step.titleFor ? current.step.titleFor(ctxRef.current) : current.step.title) : '';
   const tabNow = activeTabTourRef.current;
   const isLastTabStep = !!tabNow && index === steps.length - 1;
   const upNext =
@@ -975,6 +1021,13 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
     : current?.step.actionsFor
       ? current.step.actionsFor(ctxRef.current)
       : [];
+
+  const callOnOffer = current?.step.id === 'onboarding-call' && ctxRef.current.firstSteps?.call === 'offer';
+  const openCall = useCallback(() => {
+    // Touched now, so the calendar opening does not take the tour away.
+    setAutoRun(null);
+    openOnboardingCall();
+  }, [setAutoRun]);
 
   /** A button on the card: the tour ends, then the thing happens. */
   const runAction = useCallback(
@@ -1007,7 +1060,9 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
     detail,
     body,
     actions,
+    title,
     runAction,
+    bookCall: callOnOffer ? openCall : null,
     next,
     back,
     end,

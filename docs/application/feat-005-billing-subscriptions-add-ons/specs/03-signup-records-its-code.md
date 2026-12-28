@@ -8,7 +8,7 @@ A defect found on 30 Nov 2026: right after signing up with a code (BF30, or a re
 
 ## Behaviour
 
-- **03.1** When `signup-provision` has saved the company's subscription, it records the code the subscription was created with (`promo_code_redemptions`) before it answers.
+- **03.1** When `signup-provision` has saved the company's subscription, it records the code the subscription was created with (`promo_code_redemptions`) within seconds, straight after it answers (24 Dec 2026: the person no longer waits for it).
 - **03.2** It marks that subscription as scanned (`referral_subscription_scans`), so the engine does not look at it again.
 - **03.3** A signup that came through a referral link during a campaign has its referral (`referrals`, `self_serve_checkout`) created at the same moment.
 - **03.4** If recording fails, the signup still succeeds; the engine records it on its next run.

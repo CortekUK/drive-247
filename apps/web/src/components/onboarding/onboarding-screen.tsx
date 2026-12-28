@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isMockSignup } from "./mock-signup";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { ChevronLeft, Info, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { ChevronLeft, Info, RotateCcw, TriangleAlert, X } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import { phonePlatform } from "@/lib/open-in-browser";
 
-import { useOnboarding, useOnboardingShell } from "./onboarding-provider";
+import { isStartingTrial, useOnboarding, useOnboardingShell } from "./onboarding-provider";
 import { prewarmStripeJs } from "./stripe-prewarm";
 import {
   SIGNUP_ERROR_COPY,
@@ -27,9 +28,12 @@ import { OpenInBrowserPanel } from "./open-in-browser-panel";
 import { VerifyStep } from "./steps/verify-step";
 import {
   FooterSlotProvider,
-  SignupWash,
   StepLines,
   SIGNUP_ENTER,
+  PhoneHeadingRoomContext,
+  SignupLogoLoader,
+  SignupWaitScreen,
+  SignupWash,
 } from "./signup-ui";
 
 /**
@@ -61,7 +65,9 @@ import {
  * Google skips the code and the password.
  */
 // feat-001: three steps. The email code and the password moved into the portal.
-const PROGRESS_LABELS = ["You", "Your business", "Card"] as const;
+// Two since the card left signup (Neema, 20 Dec, item 6; Hamza, 22 Dec): the
+// trial starts with no card, so a third line was a step nobody ever reaches.
+const PROGRESS_LABELS = ["You", "Your business"] as const;
 
 type DialogStep = "account" | "payment";
 
@@ -164,12 +170,77 @@ export function OnboardingScreen() {
   const clearStepError = useCallback(() => setError(null), [setError]);
 
   const step = state.step;
+  // Starting the trial belongs to the loading screen (provisioning-screen.tsx)
+  // too, unless it fails: then this screen comes back with what went wrong.
+  const waiting = !resolving && isStartingTrial(state);
   const dialogStep: DialogStep | null =
-    step === "verify" ? "account" : isDialogStep(step) ? step : null;
+    waiting ? null : step === "verify" ? "account" : isDialogStep(step) ? step : null;
 
   // The provisioning and done steps are owned by the full-screen boot overlay,
   // so this screen closes itself the moment the flow reaches them.
   const open = isOpen && dialogStep !== null && plan !== null;
+  // The page behind is locked by CSS while the signup is open (globals.css);
+  // remember where it was so closing the signup puts it back there.
+  // Read before the lock lands: once the page is pinned, scrollY reads 0.
+  // Phone keyboard up: the form moves to the top instead of the middle, so it
+  // sits right above the keyboard. Nothing is resized; it only marks the
+  // overlay with data-keyboard and the CSS does the rest.
+  useEffect(() => {
+    if (!open) return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const overlay = () => document.querySelector<HTMLElement>("[data-signup-overlay]");
+    const typing = () => {
+      const el = document.activeElement as HTMLElement | null;
+      return !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+    };
+    let full = Math.max(window.innerHeight, document.documentElement.clientHeight, vv.height);
+    const mark = () => {
+      const el = overlay();
+      if (!el) return;
+      if (!typing()) full = Math.max(full, vv.height);
+      if (typing() && full - vv.height > 150) el.setAttribute("data-keyboard", "");
+      else el.removeAttribute("data-keyboard");
+    };
+    const left = () => window.setTimeout(mark, 0);
+    vv.addEventListener("resize", mark);
+    document.addEventListener("focusout", left);
+    return () => {
+      vv.removeEventListener("resize", mark);
+      document.removeEventListener("focusout", left);
+      overlay()?.removeAttribute("data-keyboard");
+    };
+  }, [open]);
+  const pageScrollRef = useRef(0);
+  useEffect(() => {
+    if (open) return;
+    const keep = () => {
+      // Once the lock lands the page reads 0; that is not where the person was.
+      if (document.querySelector("[data-signup-overlay]")) return;
+      pageScrollRef.current = window.scrollY;
+    };
+    keep();
+    window.addEventListener("scroll", keep, { passive: true });
+    return () => window.removeEventListener("scroll", keep);
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const y = pageScrollRef.current;
+    document.documentElement.style.setProperty("--signup-scroll-y", y + "px");
+    return () => {
+      document.documentElement.style.removeProperty("--signup-scroll-y");
+      // Put the page back once the signup has finished closing and the lock is off.
+      let tries = 0;
+      const back = () => {
+        if (document.querySelector("[data-signup-overlay]") && tries++ < 120) {
+          window.setTimeout(back, 20);
+          return;
+        }
+        window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior });
+      };
+      window.setTimeout(back, 20);
+    };
+  }, [open]);
 
   // A fresh start is always page one: closing, or a sign-in panel arriving or
   // leaving ("Use a different email" lands back on the first page).
@@ -253,7 +324,7 @@ export function OnboardingScreen() {
     seenLocally: exitOfferSeen,
     seenOnAccount: false,
     // feat-021: someone who pressed "Skip for now" is going in, not leaving.
-    covered: exitOffer !== null || !isOpen || planPickerOpen || cardSkipping,
+    covered: exitOffer !== null || !isOpen || planPickerOpen || cardSkipping || waiting,
   });
   const offerAllowedRef = useRef(offerAllowed);
   useEffect(() => {
@@ -402,7 +473,8 @@ export function OnboardingScreen() {
    * download, so `loadStripe` resolves at once when payment arrives.
    */
   useEffect(() => {
-    if (open) prewarmStripeJs();
+    // Only the localhost rehearsal still has a card page at signup.
+    if (open && isMockSignup()) prewarmStripeJs();
   }, [open]);
 
   /**
@@ -461,6 +533,20 @@ export function OnboardingScreen() {
   if (!plan || !dialogStep) return null;
 
   const paging = dialogStep === "account" && step !== "verify" && !state.signInPrompt && accountMode === "create";
+  // The step lines belong to the two sign-up screens only (You, Your business),
+  // never to Sign in, password reset, code entry or a loader (Hamza, 22 Dec).
+  const onSignupScreen =
+    dialogStep === "account" &&
+    !resolving &&
+    !state.signInPrompt &&
+    !accountReset.open &&
+    step !== "verify" &&
+    (accountMode === "create" || accountMode === "tenant");
+  // The last question is answered and the build screen is about to open.
+  const startingTrial = dialogStep === "payment" && !isMockSignup() && !resolving && !exitOffer;
+  // The logo loaders have no cross: they move on by themselves (Hamza, 22 Dec).
+  // If starting the trial fails it comes back, as the only way out.
+  const loaderOnly = (startingTrial && !state.error) || (resolving && !exitOffer);
   const onPasswordScreen =
     dialogStep === "account" && step !== "verify" && !state.signInPrompt && accountMode === "password";
 
@@ -468,7 +554,7 @@ export function OnboardingScreen() {
   // 3-step change; they sit between the business and the card (index 1).
   const progressIndex =
     dialogStep === "payment"
-      ? 2
+      ? 1
       : onPasswordScreen || step === "verify" || accountMode === "tenant"
         ? 1
         : paging
@@ -510,10 +596,11 @@ export function OnboardingScreen() {
             if (!dismissible) e.preventDefault();
           }}
           onInteractOutside={(e) => e.preventDefault()}
+          data-signup-overlay=""
           className={cn(
             // The questions' screen: the whole viewport, scrolling as one page
             // when a screen is taller than the window (a phone, the card form).
-            "fixed inset-0 z-[200] overflow-y-auto overscroll-contain bg-white text-foreground outline-none dark:bg-[#0e0e14]",
+            "fixed inset-0 z-[200] overflow-y-auto overscroll-contain bg-[#FAFAFC] text-foreground outline-none dark:bg-[#0e0e14]",
             "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-200 data-[state=open]:ease-out",
             "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-200 data-[state=closed]:ease-in",
             "motion-reduce:animate-none!",
@@ -521,8 +608,10 @@ export function OnboardingScreen() {
             "[&_button:not(:disabled)]:cursor-pointer [&_a[href]]:cursor-pointer [&_[role=checkbox]:not(:disabled)]:cursor-pointer",
           )}
         >
-          {/* The portal's page wash: the one under the onboarding questions. */}
-          <SignupWash />
+          {/* The form screens are plain off-white; the lavender wash is kept for the
+              workspace build screen (Neema, 20 Dec, item 10) and the logo loaders
+              (Ghulam, 22 Dec). */}
+          {startingTrial || (resolving && exitOffer === null) ? <SignupWash /> : null}
 
           {/* The title a screen reader announces for the whole takeover. */}
           <DialogPrimitive.Title className="sr-only">Set up your Drive247 portal</DialogPrimitive.Title>
@@ -534,15 +623,19 @@ export function OnboardingScreen() {
                 : `${PROGRESS_LABELS[progressIndex]}.${state.busy ? " Working, please wait." : ""}`}
           </p>
 
-          <button
-            type="button"
-            onClick={onCloseButton}
-            disabled={state.busy || resolving || accountReset.busy || offerApplying}
-            aria-label={dialogStep === "account" ? "Close" : "Finish later"}
-            className="absolute top-4 right-4 z-10 flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 ease-out max-sm:top-2 max-sm:right-2 max-sm:size-11 hover:bg-foreground/[0.05] hover:text-foreground disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none sm:top-6 sm:right-8"
-          >
-            <X className="h-[18px] w-[18px]" />
-          </button>
+          {loaderOnly ? null : (
+            <button
+              type="button"
+              onClick={onCloseButton}
+              disabled={state.busy || resolving || accountReset.busy || offerApplying}
+              aria-label={dialogStep === "account" ? "Close" : "Finish later"}
+              className={cn(
+                "absolute top-4 right-4 z-10 flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 ease-out max-sm:top-2 max-sm:right-2 max-sm:size-11 hover:bg-foreground/[0.05] hover:text-foreground disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none sm:top-6 sm:right-8",
+              )}
+            >
+              <X className="h-[18px] w-[18px]" />
+            </button>
+          )}
 
           {/* Card step redesign (Haris brief, 4 Dec): the progress sits top left,
               fixed in place, opposite the close button, never over the form. */}
@@ -558,7 +651,9 @@ export function OnboardingScreen() {
               <ChevronLeft className="size-5" aria-hidden />
               Back
             </button>
-          ) : dialogStep === "payment" && !exitOffer ? (
+          ) : dialogStep === "payment" && !exitOffer && isMockSignup() ? (
+            // Only the localhost rehearsal still has a card page; everywhere else
+            // this step is the "Starting your free trial" loader (Hamza, 22 Dec).
             <div className="absolute top-6 left-6 z-10 max-sm:top-[18px] max-sm:left-5 sm:left-10">
               <StepLines
                 total={PROGRESS_LABELS.length}
@@ -571,10 +666,11 @@ export function OnboardingScreen() {
           {/* ── the screen ────────────────────────────────────────────────── */}
           {/* The questions' frame: the same width, gutters and top air, the
               content ranged left, and the footer row at the bottom. */}
-          <div className="relative flex min-h-full w-full flex-col px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(min-height:701px)_and_(max-height:880px)]:pt-10 [@media(max-height:700px)]:pt-6">
+          <div data-signup-frame="" className="relative flex min-h-full w-full flex-col max-sm:justify-center max-sm:pt-6 px-6 pt-14 sm:px-10 sm:pt-16 lg:px-12 [@media(min-height:701px)_and_(max-height:880px)]:pt-10 [@media(max-height:700px)]:pt-6">
             {/* Centred (Ghulam, 2026-11-23): each screen sits in the middle of
                 the window, both ways. */}
-            <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 [@media(max-height:880px)]:pb-3">
+            <div ref={contentRef} className="flex flex-1 flex-col justify-center pb-6 max-sm:flex-none max-sm:pb-0 [@media(max-height:880px)]:pb-3">
+              <PhoneHeadingRoomContext.Provider value={dialogStep === "account"}>
               <FooterSlotProvider value={footerSlot}>
                 {exitOffer ? (
                   <div key="offer">
@@ -601,10 +697,7 @@ export function OnboardingScreen() {
                 */}
                 <div hidden={exitOffer !== null}>
                   {resolving ? (
-                    <div className="flex items-center justify-center gap-3 py-24" aria-live="polite">
-                      <Loader2 className="h-5 w-5 animate-spin text-indigo-600 dark:text-indigo-400" />
-                      <p className="text-sm text-muted-foreground">Checking your setup…</p>
-                    </div>
+                    <SignupLogoLoader label="Checking your setup…" />
                   ) : (
                     // Keyed per screen so each one rises in on entry (its heading
                     // and fields carry the rise). Within a screen the key is
@@ -655,7 +748,9 @@ export function OnboardingScreen() {
                         />
                       ) : null}
 
-                      {dialogStep === "payment" ? (
+                      {dialogStep === "payment" && !isMockSignup() ? (
+                        <SignupWaitScreen label="Starting your free trial…" />
+                      ) : dialogStep === "payment" ? (
                         <PaymentStep
                           plan={plan}
                           clientSecret={state.payment.clientSecret}
@@ -723,6 +818,7 @@ export function OnboardingScreen() {
                   </div>
                 </div>
               </FooterSlotProvider>
+              </PhoneHeadingRoomContext.Provider>
             </div>
 
             {/*
@@ -731,13 +827,20 @@ export function OnboardingScreen() {
               the window; a fade keeps a long screen (a phone, Stripe's card
               form) readable as it scrolls under it.
             */}
-            <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-8 sm:grid sm:grid-cols-[1fr_auto_1fr] pb-[max(20px,env(safe-area-inset-bottom))] sm:pb-7 [@media(max-height:880px)]:pt-3 [@media(max-height:880px)]:pb-[max(12px,env(safe-area-inset-bottom))]">
+            <footer
+              className={cn(
+                "sticky bottom-0 max-sm:static max-sm:pt-6 max-sm:pb-4 z-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-8 sm:grid sm:grid-cols-[1fr_auto_1fr] pb-[max(20px,env(safe-area-inset-bottom))] sm:pb-7 [@media(max-height:880px)]:pt-3 [@media(max-height:880px)]:pb-[max(12px,env(safe-area-inset-bottom))]",
+              )}
+              // Hamza, 22 Dec: step lines on the two sign-up screens only. An inline
+              // style, because the class 'hidden' lost to sm:grid above a phone.
+              style={dialogStep === "account" && !onSignupScreen ? { display: "none" } : undefined}
+            >
               {/* The fade, edge to edge: it spans the frame's own padding. It was
                   w-screen, which counts the scrollbar too and gave the card step
                   a sideways scrollbar. */}
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-y-0 -inset-x-6 -z-10 bg-linear-to-t from-white/90 from-50% to-transparent sm:-inset-x-10 lg:-inset-x-12 dark:from-[#0e0e14]/90"
+                className={cn("pointer-events-none absolute inset-y-0 -inset-x-6 -z-10 max-sm:hidden bg-linear-to-t from-white/90 from-50% to-transparent sm:-inset-x-10 lg:-inset-x-12 dark:from-[#0e0e14]/90", startingTrial && "opacity-0")}
               />
               {/* Centred: the progress in the middle, the arrows still in the corner. */}
               <div aria-hidden className="max-sm:hidden" />

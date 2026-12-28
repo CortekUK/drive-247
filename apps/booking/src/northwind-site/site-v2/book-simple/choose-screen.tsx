@@ -209,14 +209,21 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
           aria-expanded={open}
           onClick={open ? () => setOpen(false) : openDates}
           className={cn(BAR_FIELD, "cursor-pointer text-left", open && "border-pv-primary")}
+          // Grows for the return date, which takes a second line on a phone.
+          style={{ height: "auto", minHeight: 54, paddingBlock: 6 }}
         >
           <CalendarDays aria-hidden className="size-[18px] shrink-0 text-pv-primary" />
           <span className="min-w-0 flex-1">
             <span className="block text-[12px] font-medium text-pv-muted-fg">Dates and times</span>
-            <span className="block truncate text-[15px] font-semibold text-pv-fg">
-              {open || hasDates
-                ? `${prettyDate(trip.pickupDate)}, ${formatClockLabel(trip.pickupTime)} to ${prettyDate(trip.dropoffDate)}, ${formatClockLabel(trip.dropoffTime)}`
-                : "Pick your dates"}
+            <span className="block text-[15px] font-semibold text-pv-fg">
+              {open || hasDates ? (
+                <>
+                  <span style={{ whiteSpace: "nowrap" }}>{prettyDate(trip.pickupDate)}, {formatClockLabel(trip.pickupTime)} to</span>{" "}
+                  <span style={{ whiteSpace: "nowrap" }}>{prettyDate(trip.dropoffDate)}, {formatClockLabel(trip.dropoffTime)}</span>
+                </>
+              ) : (
+                "Pick your dates"
+              )}
             </span>
           </span>
           <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-pv-muted-fg transition-transform duration-200", open && "rotate-180")} />

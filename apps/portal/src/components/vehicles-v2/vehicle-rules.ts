@@ -57,6 +57,29 @@ export function changedFields<T extends object>(saved: T, draft: Partial<T>): Pa
   return out;
 }
 
+/** The list's search box: every word typed has to be somewhere in the car's name, plate or color. */
+export function carMatchesSearch(
+  car: { reg?: string | null; make?: string | null; model?: string | null; year?: number | string | null; colour?: string | null },
+  typed: string,
+): boolean {
+  const text = [car.year, car.make, car.model, car.reg, car.colour].filter(Boolean).join(" ").toLowerCase();
+  return typed.toLowerCase().split(/\s+/).filter(Boolean).every((word) => text.includes(word));
+}
+
+export const plateTakenText = (plate: string) => `You already have a car with plate ${plate.trim().toUpperCase()}.`;
+
+/** What Activity says for an event. The database writes a sale and a removed service in words of its own. */
+export function eventText(event: { event_type: string; summary: string }, money: (amount: number) => string): string {
+  if (event.event_type === "service_removed") return `Removed service: ${event.summary}`;
+  if (event.event_type !== "disposal") return event.summary;
+  const sold = event.summary.match(/^Vehicle sold for (\d+(?:\.\d+)?)/);
+  if (sold) return Number(sold[1]) > 0 ? `Retired, sold for ${money(Number(sold[1]))}` : "Retired";
+  return /^Disposal reversed/.test(event.summary) ? "Retire undone, back in the fleet" : event.summary;
+}
+
+/** The reminders a new inspection or registration date replaces, by the start of their rule code. */
+export const REMINDER_OF: Record<string, string> = { mot_due_date: "MOT_", tax_due_date: "TAX_" };
+
 /* ── photos ────────────────────────────────────────────────────────────── */
 
 /** A car always keeps one photo: the last one can be replaced, never just removed (Hamza, 27 Dec 2026). */

@@ -14,6 +14,10 @@
  * Shown to the owner while `useFirstSteps` says Stripe is not usable, and it
  * CANNOT be closed (Ghulam, 23 Nov): it goes away when Stripe is connected,
  * not before. On a /fake-quick-tour run it shows the pretend company.
+ *
+ * On a phone the link sits under the sentence, on a purple tint, the way
+ * Stripe's own notices do (Ghulam, 23 Dec 2026: one thin line was too small to
+ * notice), and close under the top bar. It still has no cross.
  */
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/stores/auth-store";
@@ -37,19 +41,23 @@ export function StripeConnectBanner() {
       // first band up with the sidebar switch): without it the banner's top
       // 14px sat above main's scroll edge and was cut off. md:mb-[39px] keeps
       // a 24px gap, since the first band pulls itself up 15px too.
-      className="mb-6 flex shrink-0 items-start gap-3 rounded-xl md:mb-[39px] md:mt-3.5 bg-foreground/[0.04] px-5 py-3.5 text-[14px] text-[var(--pv-ink-2)] dark:bg-foreground/[0.07] sm:items-center"
+      className="mb-6 flex shrink-0 items-center gap-3 rounded-xl md:mb-[39px] md:mt-3.5 bg-foreground/[0.04] px-5 py-3.5 text-[14px] text-[var(--pv-ink-2)] dark:bg-foreground/[0.07] max-sm:-mt-3 max-sm:mb-4 max-sm:items-start max-sm:bg-primary/10 max-sm:px-4 max-sm:pb-1.5 dark:max-sm:bg-primary/20"
     >
-      <StripeMark className="mt-px sm:mt-0" />
-      <p className="min-w-0 flex-1 leading-snug">
-        Connect your Stripe account to receive payments from your customers directly. Setup takes about 30 seconds.
-      </p>
-      <button
-        type="button"
-        onClick={() => router.push(CONNECT_STRIPE_HREF)}
-        className="shrink-0 font-medium text-[var(--pv-accent-ink)] underline-offset-4 hover:underline"
-      >
-        Connect Stripe
-      </button>
+      <StripeMark />
+      {/* One column on a phone; from sm up the wrapper is not there and the
+          sentence and the link are in the row. */}
+      <div className="min-w-0 flex-1 sm:contents">
+        <p className="min-w-0 flex-1 leading-snug">
+          Connect your Stripe account to receive payments from your customers directly. Setup takes about 30 seconds.
+        </p>
+        <button
+          type="button"
+          onClick={() => router.push(CONNECT_STRIPE_HREF)}
+          className="shrink-0 font-medium text-[var(--pv-accent-ink)] underline-offset-4 hover:underline max-sm:min-h-10 max-sm:pr-4 max-sm:text-left"
+        >
+          Connect Stripe
+        </button>
+      </div>
     </div>
   );
 }

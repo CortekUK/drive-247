@@ -48,10 +48,10 @@ export function CodeInput({
       pasteTransformer={(pasted) => pasted.replace(/\D/g, "").slice(0, length)}
       inputMode="numeric"
       autoComplete="one-time-code"
-      // Up to 6 × 44px + gaps (304px), but the boxes shrink to share a narrower
+      // Up to 6 × 52px + gaps (352px), but the boxes shrink to share a narrower
       // space: on a 360px phone a dialog has ~280px inside, and fixed boxes ran
       // past its edge (feat-001 step 5, found at 360 wide).
-      containerClassName={cn("flex w-full max-w-[304px] items-center gap-2 max-[400px]:gap-1.5 has-[:disabled]:opacity-50", className)}
+      containerClassName={cn("flex w-full max-w-[352px] items-center gap-2 max-[400px]:gap-1.5 has-[:disabled]:opacity-50", className)}
       render={({ slots }) => (
         <>
           {slots.map((slot, index) => (
@@ -67,15 +67,18 @@ function CodeSlot({ char, isActive, hasFakeCaret }: SlotProps) {
   return (
     <div
       className={cn(
-        "relative flex h-12 min-w-0 max-w-11 flex-1 items-center justify-center rounded-2xl border border-transparent bg-input/50 text-lg font-medium tabular-nums text-foreground",
+        // White, outlined boxes that read as boxes to type in; the flat grey
+        // ones looked like placeholders (Ghulam, 21 Dec 2026).
+        "relative flex h-14 min-w-0 max-w-[52px] flex-1 items-center justify-center rounded-xl border bg-background text-2xl font-semibold tabular-nums text-foreground max-[400px]:h-12 max-[400px]:text-xl",
         "[transition:border-color_200ms_ease-out,box-shadow_200ms_ease-out] motion-reduce:transition-none",
-        isActive && "border-ring ring-3 ring-ring/30",
+        char ? "border-primary/60" : "border-foreground/20",
+        isActive && "border-primary ring-3 ring-primary/20",
       )}
     >
       {char}
       {hasFakeCaret && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="h-5 w-px animate-pulse bg-foreground" />
+          <div className="h-6 w-px animate-pulse bg-foreground motion-reduce:animate-none" />
         </div>
       )}
     </div>

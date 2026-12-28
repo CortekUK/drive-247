@@ -57,6 +57,7 @@ import {
   SIGNUP_LEAD,
   SIGNUP_QUIET,
   SIGNUP_TITLE,
+  PhoneHeadingRow,
 } from "@/components/onboarding/signup-ui";
 import {
   signupResetComplete,
@@ -64,15 +65,7 @@ import {
   toOnboardingError,
 } from "@/components/onboarding/onboarding-api";
 import type { SignupErrorCode } from "@/components/onboarding/onboarding-types";
-import {
-  PasswordToggle,
-  STRENGTH_BAR_CLASS,
-} from "@/components/onboarding/password-toggle";
-import {
-  isPasswordAcceptable,
-  passwordRuleState,
-  passwordStrength,
-} from "@/lib/signup-validation";
+import { PasswordToggle } from "@/components/onboarding/password-toggle";
 
 /**
  * Any thrown value -> the server's code plus a sentence to show.
@@ -103,11 +96,23 @@ const RESEND_COOLDOWN_MS = 60_000;
  */
 const PASSWORD_MAX_LENGTH = 72;
 
+// The portal's rule for a new password (its Forgot password and Change password,
+// and the landing site's reset page): this is the password they sign in to the
+// portal with (Hamza, 22 Dec). Signup itself keeps its own rule.
+const RESET_PASSWORD_RULES: ReadonlyArray<{ id: string; label: string; test: (p: string) => boolean }> = [
+  { id: "length", label: "12 characters or more", test: (p) => p.length >= 12 },
+  { id: "upper", label: "An uppercase letter", test: (p) => /[A-Z]/.test(p) },
+  { id: "lower", label: "A lowercase letter", test: (p) => /[a-z]/.test(p) },
+  { id: "number", label: "A number", test: (p) => /\d/.test(p) },
+];
+
 export type PasswordResetView = "request" | "verify";
 
 interface PasswordResetPanelProps {
-  /** The address the sign-in branch was already showing. Never editable here. */
+  /** The address typed on Sign in, if any. Editable on the first reset screen. */
   email: string;
+  /** The address the code was sent to, so Sign in shows it too. */
+  onEmailChange?: (email: string) => void;
   /** Which half of the detour to show. Owned by the parent so it survives a cancel. */
   view: PasswordResetView;
   onViewChange(view: PasswordResetView): void;
@@ -140,7 +145,8 @@ interface PasswordResetPanelProps {
 }
 
 export function PasswordResetPanel({
-  email,
+  email: initialEmail,
+  onEmailChange,
   view,
   onViewChange,
   cooldownUntil,
@@ -153,6 +159,14 @@ export function PasswordResetPanel({
 }: PasswordResetPanelProps) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // Hamza, 22 Dec: "Forgot password?" always opens this screen; the email is
+  // typed here when Sign in had none.
+  const [email, setEmail] = React.useState(initialEmail);
+  const [emailError, setEmailError] = React.useState<string | null>(null);
+  // A finished account is emailed a reset link (Hamza, 22 Dec), not a code. So
+  // after sending, the screen says so, and the code fields only open for
+  // someone who got a code (an unfinished signup).
+  const [codeOpen, setCodeOpen] = React.useState(welcome);
 
   const [code, setCode] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -256,17 +270,25 @@ export function PasswordResetPanel({
     } else {
       headingRef.current?.focus();
     }
-  }, [view]);
+  }, [view, codeOpen]);
 
   const requestCode = React.useCallback(
     async (isResend: boolean) => {
       if (busy || cooling) return;
+      const address = email.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+        setEmailError(address ? "Please enter a valid email address." : "Please enter your email address.");
+        return;
+      }
+      setEmailError(null);
+      if (address !== email) setEmail(address);
+      onEmailChange?.(address);
       setBusy(true);
       setError(null);
       setResent(false);
       setStatus(isResend ? "Requesting a new code." : "Requesting your reset code.");
       try {
-        await signupResetRequest(email);
+        await signupResetRequest(address);
         if (gone()) return;
         onCooldownUntilChange(Date.now() + RESEND_COOLDOWN_MS);
         onViewChange("verify");
@@ -277,11 +299,13 @@ export function PasswordResetPanel({
           setCode("");
           setResent(true);
           setStatus(
-            "A new code is on its way if this address can be reset. The code box has been cleared — enter the most recent code.",
+            "Sent again, if this address has an account. Use the newest email.",
           );
         } else {
           setStatus(
-            "Enter the 6-digit code we emailed, then choose your new password.",
+            welcome
+              ? "Enter the 6-digit code we emailed, then choose your new password."
+              : "Check your email. If this address has an account, we have emailed it a link to reset your password.",
           );
         }
       } catch (e) {
@@ -293,14 +317,14 @@ export function PasswordResetPanel({
         if (!gone()) setBusy(false);
       }
     },
-    [busy, cooling, email, gone, onCooldownUntilChange, onViewChange],
+    [busy, cooling, email, gone, onCooldownUntilChange, onEmailChange, onViewChange],
   );
 
   // Neema, 7 Dec: the code goes out as the panel opens. Once per panel; inside
   // the resend window the code already sent is the one to type.
   const autoSentRef = React.useRef(false);
   React.useEffect(() => {
-    if (!autoSend || autoSentRef.current || view !== "request") return;
+    if (!autoSend || !email || autoSentRef.current || view !== "request") return;
     autoSentRef.current = true;
     if (cooldownUntil > Date.now()) {
       onViewChange("verify");
@@ -310,10 +334,9 @@ export function PasswordResetPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSend]);
 
-  const rules = passwordRuleState(password);
-  const strength = passwordStrength(password);
+  const rules = RESET_PASSWORD_RULES.map((rule) => ({ rule, met: rule.test(password) }));
   const tooLong = password.length > PASSWORD_MAX_LENGTH;
-  const passwordOk = isPasswordAcceptable(password) && !tooLong;
+  const passwordOk = rules.every((r) => r.met) && !tooLong;
   const confirmOk = confirm.length > 0 && confirm === password;
   const showMismatch = touched.confirm && confirm.length > 0 && !confirmOk;
   const canSubmit = !busy && code.length === 6 && passwordOk && confirmOk;
@@ -390,53 +413,143 @@ export function PasswordResetPanel({
           <div className="mb-4 text-center">
             <AudienceLabel />
           </div>
+          <PhoneHeadingRow>
           <h3
-            ref={headingRef}
-            tabIndex={-1}
-            // No `outline-none`: this heading is focused programmatically, and
-            // suppressing the indicator on the one element focus lands on leaves
-            // a keyboard user with no idea where they are.
-            className={cn(SIGNUP_TITLE, "rounded-sm text-center focus-visible:ring-[3px] focus-visible:ring-ring/50")}
-          >
-            {welcome ? "Welcome back" : "Reset your password"}
-          </h3>
+              ref={headingRef}
+              tabIndex={-1}
+              // No `outline-none`: this heading is focused programmatically, and
+              // suppressing the indicator on the one element focus lands on leaves
+              // a keyboard user with no idea where they are.
+              className={cn(SIGNUP_TITLE, "rounded-sm text-center focus-visible:ring-[3px] focus-visible:ring-ring/50")}
+            >
+              {welcome ? "Welcome back" : "Reset your password"}
+            </h3>
+          </PhoneHeadingRow>
           <p className={cn(SIGNUP_LEAD, "mx-auto mt-4 text-center")}>
-            We&apos;ll email a 6-digit code to{" "}
-            {/* break-all: a long address must not push the dialog sideways at 375px. */}
-            <span className="font-medium break-all text-foreground max-sm:[word-break:normal] max-sm:[overflow-wrap:break-word]">{email}</span>
-            {welcome ? " so you can pick up where you left off. " : ". "}
-            It expires in 15 minutes.
+            {welcome
+              ? "Enter your email and we'll send you a 6-digit code so you can pick up where you left off. It expires in 15 minutes."
+              : "Enter your email and we'll send you a link to reset your password."}
           </p>
+
+          <form
+            noValidate
+            className="mx-auto mt-8 w-full max-w-md"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void requestCode(false);
+            }}
+          >
+            <Label htmlFor="signup-reset-request-email" className={SIGNUP_LABEL}>
+              Email
+            </Label>
+            <Input
+              id="signup-reset-request-email"
+              name="email"
+              type="email"
+              autoComplete="username"
+              placeholder="you@yourcompany.com"
+              value={email}
+              disabled={busy}
+              autoFocus={!email}
+              aria-invalid={emailError ? true : undefined}
+              aria-describedby={emailError ? "signup-reset-request-email-error" : undefined}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setEmailError(null);
+              }}
+              className={cn(SIGNUP_INPUT, "mt-1", emailError && "border-destructive")}
+            />
+            {emailError ? (
+              <p id="signup-reset-request-email-error" role="alert" className="mt-1.5 text-sm text-destructive">
+                {emailError}
+              </p>
+            ) : null}
+            <button type="submit" hidden aria-hidden tabIndex={-1} />
+          </form>
 
           {errorBanner}
 
           {/* One column like every signup screen (Ghulam, 2026-11-23). */}
           <ColumnActions>
             <ColumnButton type="button" busy={busy} onClick={() => void requestCode(false)}>
-              {busy ? "Sending…" : welcome ? "Email me a code" : "Send reset code"}
+              {busy ? "Sending…" : welcome ? "Email me a code" : "Send email"}
             </ColumnButton>
             <ColumnLinks>
             {/*
-              Without this, a user holding a code from an email they already have
-              is forced to request another one to reach the box they need — and
-              inside the server's 60 s window that request sends nothing at all.
+              No "I have a 6-digit code" here any more (Hamza, 22 Dec): before
+              anything is sent, it invited the portal's "verification code" (an
+              email-confirmation code), which a reset can never accept. A code
+              from an earlier reset email is still usable: Send email always
+              lands on the sent screen, which has the code button, even when the
+              60 s cooldown means nothing new was sent.
             */}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setStatus("Enter the code you already have, then choose your new password.");
-                onViewChange("verify");
-              }}
-              className={cn(SIGNUP_HIT, "text-sm font-medium text-indigo-600 underline-offset-4 hover:underline disabled:opacity-50 dark:text-indigo-400")}
-            >
-              I already have a code
-            </button>
             <button type="button" disabled={busy} onClick={onCancel} className={cn(SIGNUP_QUIET, SIGNUP_HIT)}>
               {welcome ? "Sign in with my password" : "Back to sign in"}
             </button>
             </ColumnLinks>
           </ColumnActions>
+        </div>
+      ) : !codeOpen ? (
+        // View 2a — sent. Most people get a dashboard button, so no fields here.
+        <div
+          key="sent"
+          className="animate-in fade-in-0 slide-in-from-bottom-3 duration-200 ease-out motion-reduce:animate-none"
+        >
+          <PhoneHeadingRow>
+            <h3
+              ref={headingRef}
+              tabIndex={-1}
+              className={cn(SIGNUP_TITLE, "rounded-sm text-center focus-visible:ring-[3px] focus-visible:ring-ring/50")}
+            >
+              Check your email
+            </h3>
+          </PhoneHeadingRow>
+          <p className={cn(SIGNUP_LEAD, "mx-auto mt-4 text-center")}>
+            If{" "}
+            <span className="font-medium break-all text-foreground max-sm:[word-break:normal] max-sm:[overflow-wrap:break-word]">{email}</span>{" "}
+            has an account, we&apos;ve emailed it a link to reset your password. Open it, choose a new password, and your dashboard opens.
+          </p>
+          <p className="mx-auto mt-3 max-w-[28rem] text-center text-sm text-muted-foreground">
+            Got a 6-digit code instead? Your signup isn&apos;t finished yet: tap &quot;I have a 6-digit code&quot;.
+          </p>
+          {resent && !error && (
+            <p className="mx-auto mt-4 flex max-w-[28rem] items-start gap-2 rounded-md bg-indigo-50 px-3 py-2 text-sm text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">
+              <MailCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              Sent again, if this address has an account. Use the newest email.
+            </p>
+          )}
+          {errorBanner}
+          <ColumnActions>
+            <ColumnButton type="button" onClick={() => { setStatus("Enter the 6-digit code from your email, then choose your new password."); setCodeOpen(true); }}>
+              I have a 6-digit code
+            </ColumnButton>
+            <ColumnLinks>
+              <button
+                type="button"
+                aria-disabled={busy || cooling}
+                onClick={() => {
+                  if (busy || cooling) {
+                    setStatus(`You can ask for another email in ${remaining} seconds.`);
+                    return;
+                  }
+                  void requestCode(true);
+                }}
+                className={cn(
+                  SIGNUP_HIT,
+                  "text-sm font-medium text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400",
+                  (busy || cooling) && "opacity-60 hover:no-underline",
+                )}
+              >
+                {cooling ? `Resend email in ${remaining}s` : "Resend email"}
+              </button>
+              <button type="button" disabled={busy} onClick={onCancel} className={cn(SIGNUP_QUIET, SIGNUP_HIT)}>
+                Back to sign in
+              </button>
+            </ColumnLinks>
+          </ColumnActions>
+          <p className="mx-auto mt-2 max-w-[28rem] text-center text-xs text-muted-foreground">
+            Emails take a moment to arrive. Check your spam folder first.
+          </p>
         </div>
       ) : (
         // ---------------------------------------------------------------------
@@ -456,9 +569,11 @@ export function PasswordResetPanel({
           <div className="mb-4 text-center">
             <AudienceLabel />
           </div>
+          <PhoneHeadingRow>
           <h3 className={cn(SIGNUP_TITLE, "text-center")}>
-            {welcome ? "Welcome back" : "Check your email"}
-          </h3>
+              {welcome ? "Welcome back" : "Check your email"}
+            </h3>
+          </PhoneHeadingRow>
           {/*
             Carefully worded. The server responds identically for an unknown or
             ineligible address, so promising "we sent you a code" would be a lie in
@@ -469,7 +584,7 @@ export function PasswordResetPanel({
             <span className="font-medium break-all text-foreground max-sm:[word-break:normal] max-sm:[overflow-wrap:break-word]">{email}</span>{" "}
             {welcome
               ? "has a signup, a 6-digit code is on its way. Enter it and choose a password to carry on. If your account is already set up, the email has a button to your dashboard instead."
-              : "can be reset from here, a 6-digit code is on its way. Enter it below with your new password."}
+              : "has a signup that isn't finished, we've emailed it a 6-digit code. Enter it below with a new password."}
           </p>
 
           {resent && !error && (
@@ -599,22 +714,6 @@ export function PasswordResetPanel({
                   </p>
                 ))}
 
-                {password.length > 0 && (
-                  <div className="col-span-2 flex items-center gap-2 pt-0.5">
-                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-                      <div
-                        className={cn(
-                          "h-full rounded-full transition-all duration-300",
-                          STRENGTH_BAR_CLASS[strength.score],
-                        )}
-                        style={{ width: `${strength.percent}%` }}
-                      />
-                    </div>
-                    <span className="text-xs text-muted-foreground">
-                      {strength.label}
-                    </span>
-                  </div>
-                )}
               </div>
 
               {/*

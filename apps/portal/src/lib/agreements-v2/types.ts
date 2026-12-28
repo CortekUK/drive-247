@@ -19,7 +19,7 @@
 export type AgreementKindV2 = 'rental' | 'individual';
 
 /** What the list shows. `toStatusV2` (./status.ts) maps the raw column to it. */
-export type AgreementStatusV2 = 'signed' | 'pending' | 'failed';
+export type AgreementStatusV2 = 'signed' | 'pending' | 'failed' | 'voided';
 
 export type AgreementTemplateCategoryV2 = 'standard' | 'extension';
 

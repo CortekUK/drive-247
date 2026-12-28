@@ -49,8 +49,13 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setError("");
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
+    // The same rule as the portal's Forgot password and Change password.
+    if (password.length < 12) {
+      setError("Password must be at least 12 characters long.");
+      return;
+    }
+    if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
+      setError("Password must contain an uppercase letter, a lowercase letter and a number.");
       return;
     }
     if (password !== confirm) {
@@ -68,10 +73,11 @@ export default function ResetPasswordPage() {
 
       toast({
         title: "Password updated",
-        description: "You can now sign in with your new password.",
+        description: "Use your new password next time you sign in.",
       });
-      await supabase.auth.signOut({ scope: "local" });
-      router.replace("/login");
+      // Hamza, 22 Dec: straight on to the dashboard, still signed in, rather
+      // than back to the login to type the password just chosen.
+      router.replace("/");
     } catch (err: any) {
       setError(err?.message || "Could not update your password. Please request a new link.");
     } finally {
@@ -123,7 +129,11 @@ export default function ResetPasswordPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             disabled={submitting}
+            aria-describedby="new-password-rule"
           />
+          <p id="new-password-rule" className="text-xs text-muted-foreground">
+            At least 12 characters, with an uppercase letter, a lowercase letter and a number.
+          </p>
         </div>
 
         <div className="space-y-2">

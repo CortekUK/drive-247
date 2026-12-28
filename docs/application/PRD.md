@@ -40,9 +40,12 @@ feature's folder.
 | 032 | Notifications and emails QA | Being built | Staff, renters and our team are told once, in the right place, when something happens on a rental; a QA pass and its fixes. |
 | 033 | Split payments, one kind of rental, and v2 links | Being built | On v2 a rental always has an end date and a long one can be paid in parts; every company still on v1 also gets a v2 address of its own. |
 | 034 | Final invoice | Being built | When a trip is over, staff see a correct final invoice and send it to the customer in one email with the company's own wording. |
+| 035 | Growth: Leads | Being built | A company connects its Facebook, Instagram or Google ad forms and works every enquiry on a board from first contact to booked, with emails and texts that can send themselves at each step. |
 | 042 | Tables on a phone | Being built | On a phone, a table stays a table and swipes sideways. |
 | 043 | Date boxes on a phone | Being built | On a phone, an empty date box says "Select date" and shows a calendar. |
 | 044 | Simpler rentals | Being built | The Rentals list shows which cars are late and what is owed, and each rental says what it needs at the top. |
+
+
 
 ## feat-001 · Account creation and the account
 
@@ -50,7 +53,7 @@ feature's folder.
 
 ### In one line
 
-A new rental operator signs up for Drive247 in three short steps on their phone, lands in their own portal straight away, and then confirms their email and picks a password from inside the portal.
+A new rental operator signs up for Drive247 in three short steps on their phone, lands in their own portal straight away, and confirms their email and picks a password when they add their first vehicle or customer.
 
 ### Why we have it
 
@@ -77,12 +80,12 @@ The same work also makes sure everything a person does with their account afterw
 
 **Confirming the email and choosing a password in the portal**
 
-7. **The new operator arrives in their portal for the first time.** The quick tour shows first. Straight after it, one window asks them to enter the 6-digit code we emailed them, then choose a password. When they finish, they can sign in from any device.
+7. **The new operator adds their first vehicle or customer.** Nothing about codes or passwords is asked when they arrive: they see the quick tour and can look around. When they press the last button on their first vehicle or customer, one window opens: "Verify and secure your account". We email them a 6-digit code at that moment. They enter it, choose a password in the same window, and their vehicle or customer is saved. After that they can sign in from any device.
 8. **They type the wrong code.** They are told it is wrong and how many tries are left. After 5 wrong tries the code stops working and they ask for a new one.
 9. **The code has expired or never arrived.** They tap "Send a new code". The new code replaces the old one.
 10. **They typed their email wrong at signup.** The code went nowhere. In the same window they tap "Wrong email?", correct the address, and a new code goes to the right one. The account now uses the corrected email.
-11. **They try to close the window without finishing.** The email code can't be skipped: until they enter it, the window has no "Not now" and no close button (Haris, 2 December 2026). Once the email is proved they can put off choosing a password and use the portal; every time they come back, a reminder asks them to finish. Three days after signing up, the portal asks for the password before letting them do anything else.
-12. **They closed the browser before choosing a password.** They come back on another day, or on another device, and have no password. On the sign-in page they tap "Email me a sign-in code", enter the code from their email, and are in. The window from story 7 then asks them to choose a password.
+11. **They close the window without finishing.** Nothing is saved, and what they typed is still in the form. Pressing the button again brings the window back. Three days after signing up, if they still have not done it, the window opens by itself and the portal waits until it is done.
+12. **They closed the browser before choosing a password.** They come back on another day, or on another device, and have no password. On the sign-in page they tap "Email me a sign-in code", enter the code from their email, and are in. They choose a password in the window from story 7.
 
 **Their profile**
 
@@ -97,7 +100,7 @@ The same work also makes sure everything a person does with their account afterw
 18. **An operator who signed up with Google adds a password.** From their profile they set a password. From then on they can sign in either with Google or with their email and password.
 19. **An operator who signed up with Google stops using Google.** From their profile they tap "Disconnect Google". This only works once they have a password; until then they are told to set one first.
 20. **An operator who signed up with their email adds Google.** From their profile they tap "Connect Google" and pick a Google account with the same email. From then on they can sign in either way.
-21. **They pick a Google account with a different email.** It is refused: "This Google account uses a different email from your Drive247 account." Nothing is connected. This keeps two people from ending up in the same account.
+21. **They pick a Google account with a different email.** It is refused, and the message names both emails: the one they chose and the one to choose instead. Nothing is connected. This keeps two people from ending up in the same account.
 22. **They try to remove their only way of signing in.** It is refused with a message saying they need another way in first.
 23. **An operator with Google connected changes their email.** Google is disconnected, because it no longer matches, and they are told so. They sign in with the new email and their password, and can connect a Google account with the new email if they want.
 
@@ -108,9 +111,9 @@ The same work also makes sure everything a person does with their account afterw
 ### The rules
 
 - Signup has three steps: about you, business, card. The about you, business and card screens look the same as before.
-- A password has at least 8 characters, with at least one letter and one number.
+- A password has at least 12 characters, with an uppercase letter, a lowercase letter and a number.
 - An email code has 6 digits, lasts 30 minutes, and allows 5 tries. A new one can be sent; it replaces the old one.
-- Confirming the email and choosing a password are required for everyone who signs up with an email. The reminder shows on every visit. Three days after signup, the portal is blocked until it is done.
+- Confirming the email and choosing a password are required for everyone who signs up with an email. It is asked for when they save their first vehicle or customer. Three days after signup, the portal is blocked until it is done.
 - Someone who signed up with Google never needs a code or a password, unless they choose to add one.
 - An account always keeps at least one way to sign in.
 - A Google account can only be connected if its email is the same as the account's email.
@@ -402,7 +405,7 @@ A new company that talks to a person in its first days gets set up faster and is
 **The company's side**
 
 1. **A new company owner sees the offer.** At the bottom of the portal's sidebar is a small card with Bryan's photo: "Free onboarding call, with Bryan, 30 minutes". It is shown in the company's first 30 days or while it is on a free trial. A team member who is not an owner never sees it.
-2. **The owner opens the calendar.** From the card, from the quick tour's "Book onboarding call" button, or from a link in one of our emails. They see a month with the free days marked. Every time is shown in their own time, with the name of the zone written beside it, for example "7:00 PM, Karachi time".
+2. **The owner opens the calendar.** From the card, from the last stop of the quick tour (booking there is optional), or from a link in one of our emails. They see a month with the free days marked. Every time is shown in their own time, with the name of the zone written beside it, for example "7:00 PM, Karachi time".
 3. **The owner is travelling.** They tap "change" beside the time zone and pick another one. Every time on the page changes to match.
 4. **The owner picks a time.** They choose a day, then a time, then fill in their name, email, phone and a note for Bryan. They press Book.
 5. **The call is booked.** They see the time in their zone, the link to join the call, and "Add to calendar", which works for Google, Apple and Outlook calendars on an iPhone, an Android phone and a laptop. If Bryan has not set a call link yet, the screen says the link will follow by email.
@@ -1071,9 +1074,9 @@ Many people make an account and stop at the card page. Letting them in first let
 1. **The card page.** The main button still says "Start my free trial" with the card form. Under it, a smaller link: "Skip for now, I'll add it later". Above the form: "No charge today. Your trial is free until [trial end date]." The New Year price shows exactly as now. Apple Pay and Google Pay show where the device supports them.
 2. **They press Skip.** Their portal is built, they are signed in and land on the portal home with the welcome state. The leave popup is not shown to someone who pressed Skip.
 3. **A banner on every portal page** while there is no card: "Your free trial ends on [date] ([n] days left). Add a card to keep your account and booking site." with an "Add card" button. It can't be dismissed. In the last 3 days it turns amber and says "Your account closes on [date]".
-4. **Add card** opens the same card form as the signup (with Apple Pay and Google Pay). The card becomes the default for their Drive247 subscription. The trial end date stays the same; the trial never restarts.
+4. **Add card** first asks how they want to pay: Google Pay, Apple Pay or a card. Only what their device can use is shown. A wallet opens its own sheet; a card opens the card form. The card becomes the default for their Drive247 subscription. The trial end date stays the same; the trial never restarts.
 5. **Their discount.** If they signed up while NEWYEAR20 was running, they get NEWYEAR20 when they add the card, even after 31 December. If they already have BF30, they keep BF30. Never both.
-6. **Publishing needs a card.** They can set up everything (cars, Stripe connection, branding) and preview their booking site, but publishing it to take real bookings needs a card. On "Publish" they see the card form: "Add a card to go live. No charge until [date]." After the card is added, publishing goes ahead in the same click.
+6. **Publishing needs a card.** They can set up everything (cars, Stripe connection, branding) and preview their booking site, but publishing it to take real bookings needs a card. On "Publish" they see the same choice: "Save a way to pay and your booking site goes live. No charge until [date]." After the card is added, publishing goes ahead in the same click.
 7. **Four emails** while there is still no card, each with one button "Add card" that signs them in to the portal with the card form open. Day 1 "Welcome to Drive247: 3 things to set up first", day 7 "You're halfway through your free trial", day 12 "Your free trial ends in 2 days", day 13 "Your Drive247 account closes tomorrow". They stop the moment a card is added. When NEWYEAR20 or BF30 applies, each email says so.
 8. **The trial ends with no card.** The account closes, exactly as today.
 
@@ -1733,6 +1736,98 @@ RevTek Rentals asked for it. The invoice made when a car is booked covers only t
 - The company's history shows "Final Invoice Sent" with the total and the balance.
 - `npm run eval -- feat-034` proves the sums and the sending.
 
+## feat-035 · Growth: Leads
+
+**Status:** Being built · **Built by:** Haris · **Folder:** `feat-035-growth-leads`
+
+### In one line
+
+A rental company connects its Facebook, Instagram or Google ad forms, and every person who fills one in lands on a board of cards the company works through from first contact to booked, with emails and texts that can go out by themselves at each step.
+
+### Why we have it
+
+Rental companies pay for ads, but the people who fill in those ad forms often sit in a spreadsheet or an inbox and go cold. Ghulam asked for a place inside the portal where those enquiries arrive the moment they are made, sit on a simple board the company moves them along, and get followed up without anyone remembering to. It is the first piece of a new part of the portal called Growth.
+
+### Who it is for
+
+- **A rental company's staff**: the owner and their team, who want every enquiry in one place and followed up.
+- **A person who enquired**: someone who filled in a car-rental ad form on Facebook, Instagram or Google, or who phoned or walked in.
+- **Our team**: who want to see companies use their ad spend better and keep renting through Drive247.
+
+### What happens
+
+**Connecting the ads**
+
+1. **The company opens Growth.** A third choice, Growth, sits next to Portal and Website at the top of the sidebar. Inside it there is one group, Leads, with two tabs: Board and Sources.
+2. **They connect Facebook and Instagram.** On Sources they press Continue with Facebook, sign in with their own Facebook account, and choose which of their Pages Drive may use. The card turns to Connected and names each Page.
+3. **They connect Google Ads.** They press Connect Google Ads and see a link and a key, each with a Copy button, and three short lines telling them where these go inside Google Ads. Until the first enquiry arrives the card says it is waiting; it turns to Connected when a test enquiry comes through.
+4. **Their ads send people to their website, not a form.** The board stays empty, and one quiet line on Sources explains that only ad forms feed the board.
+
+**The board**
+
+5. **An enquiry arrives.** Within seconds a card appears in the first column, New, on every open board, and the company gets an alert. The card shows the person's name, a small mark for where they came from, and when they arrived.
+6. **The company works the board.** They drag a card from one column to the next as they deal with the person. The columns are their own: New, Contacted, Interested, Booked and Lost to begin with, and they can add, rename, reorder and remove columns in between.
+7. **They open a card.** They see the person's name, phone, email and every answer from the form; a history of everything that happened, newest first; and a place to add notes. From the top of the card they can call, email, turn it into a booking, or mark it lost.
+8. **They mark a card lost.** Dragging it to Lost, or pressing Mark lost, asks why: price, no car free, no answer, went elsewhere, or other. The reason shows on the card.
+9. **The same person enquires again.** No second card is made. Their existing card is marked "Asked again", moves to the top of its column, and the company is alerted. If that card was in Lost it comes back to New.
+10. **A card goes quiet.** When nobody has touched a card for two days, and it is not yet booked or lost, it shows a small amber "Quiet for 2 days" mark, which clears the moment a person does something with it.
+
+**Following up by itself**
+
+11. **The company sets up follow-ups on a column.** A small mail icon on each column opens its messages: an on/off switch and up to five steps. A step is a wait, a choice of email or text, and the words. When a card enters that column the steps go out on their own in order.
+12. **A step is sent.** The card shows where it is, such as "Step 1 of 3 sent, next in 1 day", and the history records each send.
+13. **The follow-ups stop on their own.** They stop when the card moves to another column, when the person replies by email or text, or when the column is switched off. Each column's steps go to a person only once.
+14. **The person replies.** Their reply shows on the card and is also passed to the company's own inbox or phone, so staff can carry on the conversation where they already work.
+15. **The person opts out.** An Unsubscribe link in every email, and replying STOP to a text, stops that kind of message to them; the other kind still goes.
+
+**Writing a message**
+
+16. **Staff write a follow-up.** They see the words on the left and a live preview on the right that changes as they type. For an email they set a subject and a message; for a text, just a message, with a counter showing how many texts it will cost. They drop in fill-ins such as the person's first name or the booking link from a menu.
+17. **Every step starts with ready words** in the company's own voice, which staff keep or change. One button sends a test of the message to the staff member's own email or phone.
+
+**Turning a lead into a booking, and the extras**
+
+18. **They turn a lead into a booking.** One button on the card opens the normal New Rental screen with the person's name, phone and email already filled in. When the rental is made the card moves to Booked by itself and links to the rental.
+19. **They add a lead by hand.** For a phone call or a walk-in, an Add lead button takes a name, phone, email and how they came in, and the card lands in New.
+20. **They get a new-lead alert.** The moment a lead arrives, the company is emailed (and texted, if they turn that on) the person's details with a button to call them and a button to open their card.
+21. **They read the numbers.** A quiet row above the board shows new leads in the last 7 days, how many are booked, the booked rate, and how many are lost, with a breakdown by source when hovered.
+22. **They tell Meta and Google which leads booked.** A switch on each source, marked Demo, records that a booked lead would be reported back to the ad platform. For now this is only recorded, not sent, because the ad platforms have not approved it yet.
+
+**Who can do what**
+
+23. **A viewer opens the board.** They can open cards and read everything, but nothing they press changes anything.
+24. **A company that does not have the feature.** Growth does not appear, and typing the address shows the normal not-found page.
+
+### The rules
+
+- Only enquiries from ad **forms** feed the board. An ad that sends people to the company's website does not.
+- Every company starts with five columns: New, Contacted, Interested, Booked and Lost. New, Booked and Lost each have a job and cannot be removed or moved, but can be renamed. A company may have up to ten columns.
+- Two people are the same person when their phone numbers match (compared as digits) or their emails match (ignoring capitals). The same ad enquiry delivered twice is one card.
+- A column can hold up to five follow-up steps. A wait is counted from when the card entered the column, and the steps are ordered shortest wait first.
+- Texts go out only between 9:00 and 20:00 in the company's own time zone. Emails go at any hour. A text due outside those hours waits until 9:00.
+- A text is sent only to a person who agreed to texts, through the company's own Telnyx connection, which the company pays for. The first text ends with "Reply STOP to opt out". A company with no Telnyx connection cannot choose text.
+- An email is sent with the company's name and brand, and every email carries an Unsubscribe link.
+- New leads, booked and the booked rate count the last 7 days in the company's time zone. The booked rate shows a dash, never 0%, when there are no new leads. Test leads are never counted.
+- A test lead carries the signed-in person's own name, email and phone, is marked Test, and is left out of the numbers and of any report back to the ad platforms.
+- Only a head admin and an admin may connect a source or change a column's follow-ups. The feature is on for companies on the new portal only, and for Northwind only, until Ghulam widens it.
+
+### What it does not do
+
+- It does not read ad spend, campaigns or cost per lead. Only the enquiries.
+- It does not take enquiries from the company's own website. That is a later step.
+- It does not let staff write a one-off message to a person from inside a card; the card's Call and Email buttons open the phone and the mail app instead.
+- It has no search, filters, bulk actions, lead scores, or assigning a lead to a staff member.
+- It has no "if this then that" rules; a message is sent only because a card entered a column.
+- It does not change any price or take any payment when a lead becomes a booking; it only fills in the customer.
+- It does not actually report booked leads back to Meta or Google yet; that part is a marked demo.
+
+### How we know it is working
+
+- A real enquiry from a Google ad form, and one from Meta's testing tool, appear on the board within seconds of being sent.
+- The company's numbers row shows new leads, booked and the booked rate moving as cards are worked.
+- A follow-up email arrives in a real inbox and a follow-up text on a real phone, and both stop the moment the person replies.
+- `npm run eval -- feat-035` proves the follow-up timing, the counting and the two webhooks.
+
 ## feat-042 · Tables on a phone
 
 **Status:** Being built · **Built by:** Hamza · **Folder:** `feat-042-phone-tables`
@@ -1830,3 +1925,38 @@ It does not charge for late days or close a rental by itself. It does not change
 
 ### How we know it is working
 Press Late on the Rentals list and compare it with the cars that are really missing.
+
+## feat-045 · Unpaid bookings let go of the car
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-045-unpaid-bookings`
+
+### In one line
+A car is free again 30 minutes after a customer starts paying on the website and never finishes.
+
+### Why we have it
+A car is held as soon as a customer presses Pay. If their phone died on the bank's page, the car stayed blocked on those days for everyone, and nobody was told.
+
+### Who it is for
+- Companies, who want their cars bookable.
+- Customers looking for a car on those days.
+
+### What happens
+1. **A customer never finishes.** Sara presses Pay, her bank asks a question, and her phone dies. 30 minutes later the booking is cancelled by itself and the car can be booked again. Nothing was charged.
+2. **A customer keeps trying.** Her card is refused, so she tries another one. The 30 minutes start again.
+3. **A customer pays.** Nothing changes: a paid booking is never touched.
+4. **A customer comes back to an old page.** She is told the car was released, that nothing was charged, and to book again.
+
+### The rules
+- 30 minutes, counted from the last try to pay.
+- Only bookings a customer made on the website and was paying by card.
+- If the payment service says the money is in, or on its way, or does not answer, the booking stays.
+- Bookings older than a day are left for staff.
+
+### What it does not do
+- It does not touch bookings made by staff, paid in person, or waiting on an emailed link. A link keeps its 24 hours.
+- It does not cover companies on Square, or the older booking site.
+- It does not send an email or an alert.
+
+### How we know it is working
+- A car with an unfinished booking can be chosen again after 30 minutes.
+- The QA report for feat-045 is ticked.

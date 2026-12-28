@@ -389,7 +389,7 @@ const customer: TabTourTopic = {
       title: 'Check them again',
       body: 'The link button beside Verification sends them a new verification link. When photos are on file, the arrow next to it runs my check again.',
       ...atEdit('customer'),
-      anchors: [sec('rental-customer-verification'), PANEL_TITLE],
+      anchors: ['[aria-label="Send a new verification link"]', sec('rental-customer-verification'), PANEL_TITLE],
       side: 'top',
     },
   ],

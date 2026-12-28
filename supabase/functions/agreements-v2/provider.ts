@@ -209,6 +209,13 @@ export function downloadDocument(documentId: string, apiKey: string, deps: Provi
   });
 }
 
+/** The signing record: who opened and signed the document, when and from where. A PDF, for a completed document only. */
+export function downloadSigningRecord(documentId: string, apiKey: string, deps: ProviderDeps): Promise<Response> {
+  return deps.fetch(`${boldSignBaseUrl(deps.env)}/v1/document/downloadAuditLog?documentId=${encodeURIComponent(documentId)}`, {
+    headers: { 'X-API-KEY': apiKey },
+  });
+}
+
 /**
  * Why the provider refused, fit for the agreement's details: the HTTP status,
  * plus the provider's own short reason when it gave one. Never the API key,

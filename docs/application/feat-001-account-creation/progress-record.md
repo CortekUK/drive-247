@@ -154,7 +154,7 @@ first and proves their email and picks a password there:
 | Function | Does |
 |---|---|
 | `signup-verify-email` (sign-in required) | **Check the code**: right = email proved; wrong = tries left; 5 wrong = locked; older than 30 min = expired. **Send a new code**: once per 60 s, old code stops working. **"Wrong email?"**: refuses a broken, same or taken address; changes the email; sends the code only to the new address |
-| `signup-set-password` (sign-in required) | Saves the first password (8+ characters, a letter and a number), only **after** the code, only once |
+| `signup-set-password` (sign-in required) | Saves the first password (12+ characters, an uppercase letter, a lowercase letter and a number), only **after** the code, only once |
 | `_shared/signup-account-rules.ts` | The two "still to do" flags, the password rule, the email check |
 
 **How it works now.** Nothing visible yet: the window that calls these is step 5. The old

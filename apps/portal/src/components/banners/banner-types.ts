@@ -157,6 +157,18 @@ export interface AppBanner {
   /** Second sentence: the consequence, then who has to act. */
   description?: ReactNode;
 
+  /**
+   * Phones only (under 640px): the whole notice as ONE short line, with
+   * `action` as a small text link after it and no icon (Ghulam, 22 Dec 2026:
+   * the full sentence with a button took three lines). Computers keep the
+   * title and the button. A notice that can be closed keeps its cross at the
+   * right end of the line.
+   */
+  phoneLine?: string;
+
+  /** A shorter word for `action` in `phoneLine`, so the line fits a small phone. */
+  phoneActionLabel?: string;
+
   /** Defaults to the severity icon. */
   icon?: LucideIcon;
 

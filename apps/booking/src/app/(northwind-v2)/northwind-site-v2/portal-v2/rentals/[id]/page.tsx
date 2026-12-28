@@ -54,7 +54,8 @@ import { PaidBar } from '@nw/portal-v2/paid-bar';
 
 
 import { BookingStepsCard } from './booking-steps-card';
-import { RentalPlanCard, useUpcomingPayments } from './plan-card';
+import { RentalPlanCard, useExtraDays, useUpcomingPayments } from './plan-card';
+import { daysBetween } from '@nw/lib/split/split-rules';
 import { SecondaryDriverCard } from './secondary-driver-card';
 import { receivedCents, toCents } from '@/lib/customer-rules';
 import { useQuery } from '@tanstack/react-query';
@@ -572,8 +573,19 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
 /** The price, itemised, with the total — the right column on a desktop, the dock's sheet on a phone. */
 function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetail; className?: string }) {
   const { formatCurrency } = useTenantBranding();
-  const { data: after = [] } = useAfterRentalCharges(rental.id);
+  const { data: charges = [] } = useAfterRentalCharges(rental.id);
+  // feat-033: extra days agreed but not charged yet. Once charged they are in the ledger charges above.
+  const { toCome, bookedUntil, dropped } = useExtraDays(rental.id);
+  const after = [...charges, ...toCome];
+  const extended = toCome.length > 0 || charges.some((c) => c.category.startsWith('Extension'));
   const afterTotal = Math.round(after.reduce((s, c) => s + c.amount, 0) * 100) / 100;
+  // The booking was priced for the days it was booked for, not for the days it has now.
+  const bookedDays = bookedUntil && rental.startDate ? Math.max(daysBetween(rental.startDate, bookedUntil), 1) : null;
+  const lines = bookedDays === null ? rental.breakdown.lines : rental.breakdown.lines.map((line) => {
+    if (line.key === 'vehicle') return { ...line, caption: `${bookedDays} day${bookedDays === 1 ? '' : 's'}` };
+    const extra = rental.extras.find((e) => e.perDay && line.key === `extra-${e.id}`);
+    return extra ? { ...line, amount: extra.unitPrice * extra.quantity * bookedDays } : line;
+  });
   // feat-024 (QA R13): with no itemised invoice, show what the
   // ledger has charged so far, so this card and the Payment bar agree.
   const { data: charged } = useRentalChargedCents(rental.id);
@@ -601,7 +613,7 @@ function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetai
   return (
     <DetailCard title="Price breakdown" className={className}>
       <div className="px-6 py-2">
-        {rental.breakdown.lines.map((line) => (
+        {lines.map((line) => (
           <div key={line.key} className="flex items-baseline justify-between gap-3 py-2">
             <span className="min-w-0 text-[13px] text-pv-muted-fg">
               {line.label}
@@ -619,24 +631,30 @@ function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetai
 
       <div className="mt-auto border-t border-pv-border px-6 py-4">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="text-[14px] font-semibold text-pv-fg">{afterTotal > 0 ? 'Booking total' : 'Total'}</span>
+          <span className="text-[14px] font-semibold text-pv-fg">{afterTotal > 0 || dropped > 0 ? 'Booking total' : 'Total'}</span>
           <span className="text-[22px] font-bold tracking-[-0.02em] tabular-nums text-pv-fg">
             {formatCurrency(rental.breakdown.total)}
           </span>
         </div>
-        {afterTotal > 0 ? (
+        {afterTotal > 0 || dropped > 0 ? (
           <div className="mt-3 border-t border-pv-border pt-3">
-            <p className="text-[12px] font-medium uppercase tracking-wider text-pv-muted-fg">After the rental</p>
+            <p className="text-[12px] font-medium uppercase tracking-wider text-pv-muted-fg">{dropped > 0 ? 'Changed after booking' : extended ? 'Added after booking' : 'After the rental'}</p>
             {after.map((c) => (
               <div key={c.id} className="flex items-baseline justify-between gap-3 py-1.5">
                 <span className="min-w-0 text-[13px] text-pv-muted-fg">{c.label}</span>
                 <span className="shrink-0 text-[13px] font-medium tabular-nums text-pv-fg">{formatCurrency(c.amount)}</span>
               </div>
             ))}
+            {dropped > 0 ? (
+              <div className="flex items-baseline justify-between gap-3 py-1.5">
+                <span className="min-w-0 text-[13px] text-pv-muted-fg">Later payments, cancelled when the rental ended</span>
+                <span className="shrink-0 text-[13px] font-medium tabular-nums text-pv-success">−{formatCurrency(dropped)}</span>
+              </div>
+            ) : null}
             <div className="mt-2 flex items-baseline justify-between gap-3">
-              <span className="text-[14px] font-semibold text-pv-fg">Total with charges after the rental</span>
+              <span className="text-[14px] font-semibold text-pv-fg">{extended || dropped > 0 ? 'Total now' : 'Total with charges after the rental'}</span>
               <span className="text-[18px] font-bold tabular-nums text-pv-fg">
-                {formatCurrency(Math.round((rental.breakdown.total + afterTotal) * 100) / 100)}
+                {formatCurrency(Math.round((rental.breakdown.total + afterTotal - dropped) * 100) / 100)}
               </span>
             </div>
           </div>

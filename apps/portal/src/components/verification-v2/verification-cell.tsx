@@ -38,7 +38,7 @@ export function VerificationCell({ customerId, customerName, status, warning, si
 
   return (
     <span className={cn("inline-flex items-center gap-2", className)} onClick={(e) => e.stopPropagation()}>
-      <span className={cn("font-medium", STATUS_TONE[s])}>{action && statusOpens ? (
+      <span data-tour="verification-status" className={cn("font-medium", STATUS_TONE[s])}>{action && statusOpens ? (
         <button
           type="button"
           data-tour="verification-action"
@@ -56,7 +56,7 @@ export function VerificationCell({ customerId, customerName, status, warning, si
         <span title={warning} aria-label={warning} className="text-[#dc2626]"><AlertTriangle className="size-3.5" /></span>
       )}
       {action && !statusOpens && (
-        <Button size={size} variant="outline" onClick={() => setOpen(true)}>{action}</Button>
+        <Button data-tour="verification-action" size={size} variant="outline" onClick={() => setOpen(true)}>{action}</Button>
       )}
       {open && <VerifyDialogV2 open={open} onOpenChange={setOpen} customerId={customerId} customerName={customerName} />}
     </span>

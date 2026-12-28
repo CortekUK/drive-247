@@ -54,7 +54,7 @@ import { HEADER_ACTIONS_V2, HEADER_PRIMARY_V2 } from "@/components/shared/header
 import { AgreementsTeachingEmptyState } from "@/components/empty-states/lean-empty-states";
 import { SettingsLoadError, SettingsNoMatch } from "@/components/settings-v2/section-states";
 import { useAgreementsListV2 } from "@/hooks/use-agreements-list-v2";
-import { resendAgreementV2, syncAgreementsV2 } from "@/lib/agreements-v2/api-client";
+import { resendAgreementV2, syncAgreementsV2, voidAgreementV2 } from "@/lib/agreements-v2/api-client";
 import { toStatusV2 } from "@/lib/agreements-v2/status";
 import type { AgreementRowV2 } from "@/lib/agreements-v2/types";
 import {
@@ -141,6 +141,8 @@ export function AgreementsPageV2() {
   const [sendOpen, setSendOpen] = useState(false);
   const [viewRow, setViewRow] = useState<AgreementRowV2 | null>(null);
   const [confirmRow, setConfirmRow] = useState<AgreementRowV2 | null>(null);
+  const [voidRow, setVoidRow] = useState<AgreementRowV2 | null>(null);
+  const [voiding, setVoiding] = useState(false);
   const [resendingId, setResendingId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
@@ -348,6 +350,38 @@ export function AgreementsPageV2() {
     }
   };
 
+  /** Void: the signing service withdraws the document, then the list says Voided. A signed one is refused. */
+  const voidAgreement = async (row: AgreementRowV2) => {
+    setVoiding(true);
+    try {
+      if (row.kind === "individual") {
+        await voidAgreementV2(row.id);
+      } else {
+        const response = await fetch("/api/esign/void", {
+          method: "POST",
+          headers: await esignHeaders(),
+          body: JSON.stringify({ agreementId: row.id, rentalId: row.rentalId }),
+        });
+        const data = await response.json().catch(() => ({}) as Record<string, any>);
+        if (!response.ok || !data?.ok) {
+          throw new Error(data?.error || "The agreement could not be voided.");
+        }
+      }
+      toast({ title: "Agreement voided", description: `${row.customerName || "The customer"} can no longer sign it.` });
+    } catch (e: any) {
+      toast({ title: "Not voided", description: e?.message ?? "The agreement could not be voided.", variant: "destructive" });
+    } finally {
+      setVoiding(false);
+      setVoidRow(null);
+      await refetch();
+    }
+  };
+
+  const requestVoid = (row: AgreementRowV2) => {
+    setViewRow(null);
+    setVoidRow(row);
+  };
+
   const requestResend = (row: AgreementRowV2) => {
     setViewRow(null);
     setConfirmRow(row);
@@ -388,7 +422,7 @@ export function AgreementsPageV2() {
           onFlipBack={() => setFiltersOpen(false)}
           front={
             <AgreementsOverviewV2
-              rows={visibleRows}
+              rows={visibleRows.filter((r) => r.status !== "voided")}
               filtered={filtered}
               onCreateTemplate={() => setTemplatesOpen(true)}
               canCreateTemplate
@@ -460,6 +494,7 @@ export function AgreementsPageV2() {
         onDownload={download}
         downloading={!!viewRow && downloadingId === viewRow.id}
         onResend={canSend ? requestResend : undefined}
+        onVoid={canSend ? requestVoid : undefined}
       />
 
       {/* A resend is a new, legally binding document and spends e-sign credits, so it asks first. */}
@@ -487,6 +522,30 @@ export function AgreementsPageV2() {
               }}
             >
               Resend
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!voidRow} onOpenChange={(open) => !open && !voiding && setVoidRow(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Void this agreement?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {voidRow?.customerName || "The customer"} will no longer be able to sign it. It stays in the list as Voided. This can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={voiding}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={voiding}
+              onClick={(e) => {
+                e.preventDefault();
+                if (voidRow) void voidAgreement(voidRow);
+              }}
+            >
+              {voiding ? "Voiding…" : "Void agreement"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

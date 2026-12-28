@@ -4,6 +4,7 @@ import { useTenant } from '@/contexts/TenantContext';
 import { useIsLean } from '@/lib/lean-context';
 import {
   FIRST_RUN_QUESTIONS,
+  FIRST_RUN_QUESTIONS_ON,
   type FirstRunOption,
   type FirstRunQuestion,
 } from '@/lib/first-run-questions';
@@ -153,7 +154,7 @@ export function useFirstRunQuestions(): FirstRunQuestionsState {
    * Fails CLOSED — an unresolved tenant reads nothing and takes the compiled
    * list, which is the same set the table is seeded with.
    */
-  const isCanary = useIsLean();
+  const isCanary = useIsLean() && FIRST_RUN_QUESTIONS_ON;
 
   const { data, isLoading } = useQuery({
     // No tenant in the key: the set is platform-wide, so one cache entry serves
@@ -199,7 +200,7 @@ export function useFirstRunQuestions(): FirstRunQuestionsState {
   // existing yet, means "nothing known": every question is asked, as before.
   const { data: known } = useQuery({
     queryKey: ['my-signup-answers', tenant?.id],
-    enabled: !!tenant,
+    enabled: !!tenant && FIRST_RUN_QUESTIONS_ON,
     queryFn: async (): Promise<SignupAnswers> => {
       const { data: rows, error } = await (supabase as any).rpc('my_signup_answers');
       if (error || !Array.isArray(rows) || rows.length === 0) return {};

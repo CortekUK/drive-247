@@ -13,7 +13,7 @@
  * and the next visit records the new shape.
  *
  * Per browser (localStorage), per route pattern (ids folded to `:id`), per
- * theme; a window of a different width falls back to the generic skeleton.
+ * theme; a window of a different width falls back to the logo loader.
  */
 
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
@@ -187,7 +187,7 @@ function save(pattern: string, shape: Shape) {
     for (const stale of index.splice(MAX_ROUTES)) localStorage.removeItem(PREFIX + stale);
     localStorage.setItem(INDEX_KEY, JSON.stringify(index));
   } catch {
-    // Storage full or blocked: the generic skeleton still works.
+    // Storage full or blocked: the logo loader shows instead.
   }
 }
 
@@ -272,10 +272,12 @@ const CHART_SVG =
  * JavaScript has loaded: without it a hard refresh showed only the page wash
  * until hydration. It mirrors `load()` and <ShapeSkeleton> below, draws into
  * its own element on <body> (outside React), and <ShapeSkeleton> removes that
- * element as soon as it takes over. Every value is checked before it is
+ * element as soon as it takes over. With nothing remembered it marks <html>, and
+ * the fallback in the same HTML shows at once (logo-loader.css), so someone
+ * arriving from signup never sees an empty page first. Every value is checked before it is
  * written, since it comes back out of localStorage.
  */
-const BOOT_SCRIPT = `(function(){try{
+const BOOT_SCRIPT = `(function(){function draw(){
 var p=location.pathname.split('/').map(function(s){return /^[0-9a-f-]{16,}$/i.test(s)||/^\\d+$/.test(s)?':id':s}).join('/')||'/';
 var raw=localStorage.getItem('${PREFIX}'+p);if(!raw)return;
 var s=JSON.parse(raw);if(s.v!==${VERSION})return;
@@ -287,8 +289,8 @@ var h='';
 (s.bones||[]).forEach(function(b){var st='left:'+n(b.x)+'px;top:'+n(b.y)+'px;width:'+n(b.w)+'px;height:'+n(b.h)+'px;border-radius:'+c(b.r);
 h+=b.k==='c'?'<span class="auto-skeleton-chart" style="'+st+'">'+${JSON.stringify(CHART_SVG)}+'</span>':'<span class="auto-skeleton-bone'+(b.k==='l'?' auto-skeleton-bone-soft':'')+'" style="'+st+'"></span>'});
 var d=document.createElement('div');d.id='d247-shape-boot';d.setAttribute('aria-hidden','true');
-d.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:40';d.innerHTML=h;document.body.appendChild(d);
-}catch(e){}})();`;
+d.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:40';d.innerHTML=h;document.body.appendChild(d);return 1;
+}var drawn;try{drawn=draw()}catch(e){}if(!drawn){var r=document.documentElement;r.style.setProperty('--loader-at',-(Date.now()%19800)+'ms');r.classList.add('d247-no-shape')}})();`;
 
 function removeBoot() {
   document.getElementById("d247-shape-boot")?.remove();
@@ -322,6 +324,7 @@ export function ShapeSkeleton({ fallback, className }: { fallback: ReactNode; cl
     return (
       <div aria-hidden className={`fixed inset-0 ${className ?? ""}`}>
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
+        <div className="logo-loader-first">{fallback}</div>
       </div>
     );
   }
@@ -350,55 +353,6 @@ export function ShapeSkeleton({ fallback, className }: { fallback: ReactNode; cl
       {shape.bones.map((b, i) => (
         <BoneView key={`b${i}`} bone={b} />
       ))}
-    </div>
-  );
-}
-
-/** A bone in normal flow, for the generic frame below. */
-function Bar({ w, h = 10, r = "999px", className }: { w: number | string; h?: number; r?: string; className?: string }) {
-  return <span className={`auto-skeleton-bone auto-skeleton-bone-soft block ${className ?? ""}`} style={{ position: "relative", width: w, height: h, borderRadius: r }} />;
-}
-
-/** An empty card, the same container the recorded layout draws. */
-function Container({ className }: { className?: string }) {
-  return (
-    <div className={`relative overflow-hidden rounded-2xl border border-border/60 bg-card/70 ${className ?? ""}`}>
-      <span className="auto-skeleton-sheen" />
-    </div>
-  );
-}
-
-/**
- * The v2 frame's layout, drawn generically, for the one load that has no
- * remembered shape yet (first visit to a route, other theme, other window
- * width): sidebar groups, the top bar, a title, an overview and cards. Only
- * big blocks and empty containers, like the recorded layout.
- */
-export function GenericFrameSkeleton({ className }: { className?: string }) {
-  return (
-    <div role="status" aria-label="Loading" className={`fixed inset-0 flex overflow-hidden ${className ?? ""}`}>
-      <div className="hidden w-64 shrink-0 flex-col gap-6 px-4 py-5 md:flex">
-        <Bar w="70%" h={32} />
-        <Bar w="100%" h={40} />
-        <Bar w="80%" h={110} r="14px" />
-        <Bar w="75%" h={200} r="14px" />
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-6 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <Bar w={340} h={40} />
-          <Bar w={120} h={40} />
-        </div>
-        <Bar w={320} h={52} r="14px" className="mt-4" />
-        <div className="flex gap-6">
-          <Container className="h-56 flex-1" />
-          <Container className="hidden h-56 w-80 lg:block" />
-        </div>
-        <div className="grid flex-1 gap-6 lg:grid-cols-3">
-          <Container className="min-h-72" />
-          <Container className="hidden min-h-72 lg:block" />
-          <Container className="hidden min-h-72 lg:block" />
-        </div>
-      </div>
     </div>
   );
 }

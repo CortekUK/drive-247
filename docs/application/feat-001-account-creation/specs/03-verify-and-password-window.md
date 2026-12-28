@@ -12,7 +12,9 @@ spec 04.
 
 - 03.1 The window shows only for a signed-in person whose `d247_signup_email_pending` or
   `d247_signup_password_pending` is true.
-- 03.2 It has two parts in order: the code, then the password. Someone whose email is confirmed
+- 03.2 It is one window, "Verify and secure your account", with two parts in order, both always in
+  view and numbered 1 and 2. A finished part shows a green tick, and only the part to do now is open
+  (Ghulam, 24 Dec 2026: two parts on one screen, not two screens): the code, then the password. Someone whose email is confirmed
   but who has no password yet starts at the password part.
 - 03.3 The code is 6 digits. The field opens the number keyboard, accepts a pasted code, and offers
   the phone's one-time-code autofill (`autocomplete="one-time-code"`).
@@ -27,7 +29,8 @@ spec 04.
   already belongs to another account, or is not a valid email. Otherwise the account's email is
   changed, a new code goes to the new address, and the old address gets nothing more.
 - 03.9 The email can only be corrected this way while `d247_signup_email_pending` is true.
-- 03.10 The password must be at least 8 characters with a letter and a number. A password that
+- 03.10 The password must be at least 12 characters with an uppercase letter, a lowercase letter and
+  a number, the same rule as the portal's profile and reset screens. A password that
   breaks the rule is refused with the rule shown.
 - 03.11 Saving the password clears `d247_signup_password_pending`. The stand-in password stops
   working at that moment.
@@ -42,8 +45,16 @@ spec 04.
   *(Found testing step 5.)*
 - 03.17 A taken address is recognised by looking it up before the change, not from Supabase's
   error, which for this kind of update is a bare "Error updating user". *(Found testing step 5.)*
-- 03.18 The password part uses the signup rule (8+ characters, a letter and a number), not the
-  portal's own 12-character rule for changing a password from the profile.
+- 03.18 ~~The password part uses the signup rule (8+ characters, a letter and a number), not the
+  portal's own 12-character rule for changing a password from the profile.~~ Replaced by 03.10 on
+  22 Dec 2026: one rule everywhere in the portal.
+- 03.19 When the code part opens, "Send a new code" counts down from 60 seconds before it can be pressed.
+  (Ghulam, 23 Dec 2026; `codeWaitOnOpen`.)
+- 03.21 The window sends the code itself when it opens, unless one was sent in the last 10 minutes.
+  Then it asks for that one and sends nothing. If a code was sent less than 60 seconds ago from
+  another tab, it counts down instead of showing an error.
+- 03.20 "Send a new code" sits under the left end of the Verify button and "Wrong email?" under the
+  right end.
 
 ## Worked examples
 
@@ -88,6 +99,8 @@ so it cannot be used to take over a confirmed account.
 |---|---|
 | 03.1, 03.2, 03.4 – 03.11 | `evals/03-verify-and-password-window.mjs` (staging, once deployed) and, before that, `supabase/functions/_tests/signup-verify-window_test.ts` (the real functions in Deno, no network) |
 | 03.13 | `evals/03-verify-and-password-window.mjs` (reads the source) |
+| 03.19 | `evals/03-verify-and-password-window.test.ts` |
+| 03.20, 03.21 | QA report (how it looks, and an email as received); 03.21's age rule in `evals/03-verify-and-password-window.test.ts` |
 | 03.3, 03.12, 03.14 | QA report (keyboard, autofill and password managers are on the phone) |
 
 ## Not in this spec

@@ -32,7 +32,7 @@ const CENTS_MSG = "Use at most 2 decimal places";
 
 export const addVehicleDialogSchema = z.object({
   // Trimmed first: a plate or name of only spaces is empty, not filled in.
-  reg: z.string().trim().min(1, "Registration number is required"),
+  reg: z.string().trim().min(1, "License plate is required"),
   // A modern VIN is exactly 17 letters and digits, never I, O or Q. Blank is allowed.
   vin: z
     .string()

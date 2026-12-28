@@ -307,8 +307,9 @@ function renderEmail(day: ReminderDay, words: ReturnType<typeof reminderWords>, 
     preheader: words.paragraphs[0].slice(0, 120),
     eyebrow: day === 13 ? "Last day tomorrow" : "Your free trial",
     title: escapeHtml(words.subject),
-    intro: [first, ...(steps ? [steps] : []), ...rest, "The Drive247 team"],
+    intro: [first, ...(steps ? [steps] : []), ...rest],
     cta: { label: "Add card", href: link },
+    outro: ["The Drive247 team"],
   });
 }
 

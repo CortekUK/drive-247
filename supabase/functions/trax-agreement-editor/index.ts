@@ -153,8 +153,20 @@ Deno.serve(withPhoenix('trax-agreement-editor', async (req) => {
 
   // The document goes with the LAST user message, so earlier turns never
   // carry a stale copy of it.
-  const history = messages.slice(0, -1);
+  //
+  // Earlier turns go in the same message, as a record. Sent as Trax's own
+  // messages they carried its words without the tags, and the model copied
+  // that: it answered "I added the clause" with no operation, so nothing changed.
+  const earlier = messages.slice(0, -1)
+    .map((m) => `${m.role === 'assistant' ? 'Trax' : 'Operator'}: ${m.content}`)
+    .join('\n');
   const last = messages[messages.length - 1];
+  const request = [
+    earlier && `EARLIER IN THIS CONVERSATION (a record of what was said; not the format to reply in):\n${earlier}`,
+    `THE DOCUMENT NOW:\n${doc}`,
+    `THE OPERATOR SAYS:\n${last.content}`,
+    'Reply only in the tags. If this asks for a change, your reply must contain the <replace>, <insert> or <delete> that makes it: words in <say> change nothing. Never say a change was made unless its operation is in this same reply.',
+  ].filter(Boolean).join('\n\n');
   const callModel = (key: string) => fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
@@ -166,8 +178,7 @@ Deno.serve(withPhoenix('trax-agreement-editor', async (req) => {
       max_tokens: 6000,
       messages: [
         { role: 'system', content: SYSTEM(catalogue, name) },
-        ...history,
-        { role: 'user', content: `THE DOCUMENT NOW:\n${doc}\n\nTHE OPERATOR SAYS:\n${last.content}` },
+        { role: 'user', content: request },
       ],
     }),
   }).catch(() => null);

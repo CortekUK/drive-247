@@ -19,7 +19,7 @@ from an email, on the v2 portal. The functions behind them are spec 04.
 
 **The calendar** (`components/onboarding/onboarding-call-booking.tsx`)
 
-- 09.6 It opens from the card, from the quick tour's `Book onboarding call`, from `?book-call=1`, and from the booked-call dialog's `Move the call`.
+- 09.6 It opens from the card, from the quick tour's call stop (09.25), from `?book-call=1`, and from the booked-call dialog's `Move the call`.
 - 09.7 It shows the free times that spec 04.7 returns. It does not work them out itself.
 - 09.8 Above the month: `Times are in <zone label>` and a `change` link. `change` opens a searchable list of zones; picking one redraws the month and the times, and is remembered on the device (spec 03.4).
 - 09.9 The day's list is headed with the day and the zone (spec 03.7).
@@ -41,9 +41,18 @@ from an email, on the v2 portal. The functions behind them are spec 04.
 - 09.19 `/?call=open` opens the booked-call dialog when a call is booked or waiting, and the calendar when not. The flag is removed from the address so a refresh does not reopen it.
 - 09.20 Signed out, the sign-in keeps the whole address (path and query), so after signing in the owner lands on 09.19.
 
+**In the quick tour**
+
+- 09.25 The tour's last stop is Bryan's card. While the state is `offer` the tour card has `Pick a time with Bryan`, and both that button and Bryan's card open the calendar (Ghulam, 24 Dec 2026).
+- 09.26 The tour is off screen while the calendar is open. Closed or booked, the tour comes back to the same stop. It does not end, and Escape closes only the calendar.
+- 09.27 Booking is optional: `Next` goes on without it. Once booked, the stop is titled `Your onboarding call is booked`, says when it is and has no button.
+
 **On a phone**
 
 - 09.21 At 360 and 430 pixels wide, in light and dark, every step fits with no sideways scroll, and the keyboard never hides the Book button.
+- 09.22 After a first booking the booked screen says `You are booked with Bryan` and keeps saying it; `Your call has moved` shows only when a booked call was moved. (Until 23 Dec 2026 it changed to `Your call has moved` a second after a first booking.)
+- 09.23 On a computer the window is never taller than 92% of the screen, so there is always space above and below it. Under 700 pixels of height Bryan's panel is tighter and the list of times shorter; under 590 the text about the setup is hidden. (Until 23 Dec 2026 the window was at least 640 pixels tall and ran off a short screen.)
+- 09.24 On a phone (under 768 pixels wide) Bryan is one slim row, and picking is two screens: the day with **Next**, then that day's times in three columns with "Change the day". Neither scrolls, and the window is about 70% of the screen, in the middle (Ghulam, 23 Dec 2026). A changed time zone goes back to the day. Computers keep both side by side.
 
 ## Worked examples
 
@@ -71,8 +80,8 @@ None.
 | Statement | Proved by |
 |---|---|
 | 09.7 | `evals/04-company-actions.mjs` (the times come from the server) and the QA report |
-| 09.1 to 09.6, 09.8 to 09.21 | QA report (what a person sees on a phone and a laptop) |
+| 09.1 to 09.6, 09.8 to 09.27 | QA report (what a person sees on a phone and a laptop) |
 
 ## Not in this spec
 
-Bryan's page (spec 10). The signup call step on drive-247.com, which is not part of this feature.
+Bryan's page (spec 10). The signup call step on drive-247.com, which shows a copy of this calendar (feat-001 spec 02.10 to 02.13): change both together.

@@ -22,6 +22,7 @@ The page of one customer in the portal. Asked for by Ghulam on 24 Dec 2026 ("it 
 - **10.14** Every address the page ever had still opens the place its content moved to. One nobody knows opens Details.
 - **10.15** Someone with rentals cannot be deleted. The window says so and offers Set to Inactive.
 - **10.16** Timezone, WhatsApp permission and "Other ID" are no longer on the page. What was saved stays saved.
+- **10.17** Add New Fine is three steps: who and what, amount and dates, notes and files. Next checks its own step and says what is missing. The fine is saved only by Create Fine on the last step.
 
 ## Worked examples
 None. The sums are spec 04's.
@@ -36,14 +37,14 @@ None. `customer-view.ts` (`readCustomerView`, `customerHref`) is the one place t
 Portal, `/customers/[id]`, for companies on the new Customers. In `components/customers-v2/customer-detail/`: `customer-detail-v2.tsx` (the page), `customer-head.tsx`, `customer-menu.tsx`, `customer-windows.tsx`, `edit-window.tsx`, `tab-details.tsx`, `customer-files.tsx`, `tab-rentals.tsx`, `tab-money.tsx`.
 
 ## Money and safety
-Collect a payment, Statement and Add a fine are the same windows as before. Removing a file and deleting a customer still ask first.
+Collect a payment and Statement are the same windows as before. Add a fine saves the same fine as before. Removing a file and deleting a customer still ask first.
 
 ## Proof
 | Statement | Proved by |
 |---|---|
 | 10.2 (the addresses), 10.13 (a window over its tab), 10.14 | `evals/10-simpler-customer-page.test.ts` (Vitest) |
 | 10.8 (the rules themselves) | `evals/02-customer-details.test.ts` |
-| 10.1 to 10.13, 10.15, 10.16 | QA report D1 to D8 (a person has to see it) |
+| 10.1 to 10.13, 10.15 to 10.17 | QA report D1 to D8, D11 (a person has to see it) |
 
 ## Not in this spec
 The renter's own account on the booking site. The list (spec 07). Whether real companies use timezone, WhatsApp or "Other ID": on staging none of 340 customers has one; Ghulam to say.

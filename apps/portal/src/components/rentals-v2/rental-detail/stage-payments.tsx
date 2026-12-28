@@ -94,6 +94,7 @@ import {
   type Payment,
 } from "./payments-model";
 import { PaymentActions, type ActionRequest } from "./payments-actions";
+import { useQueryClient } from "@tanstack/react-query";
 import { SplitPlan } from "./split-plan";
 
 /* Stable identities, so the ledger is not rebuilt on every render. */
@@ -108,6 +109,7 @@ const when = (iso: string | null | undefined) => (iso ? fmtDateTime(parseAt(Stri
 
 export function StagePayments({ detail, refetch }: StageProps) {
   const rentalId = detail.rental.id;
+  const queryClient = useQueryClient();
   const [cancelOpen, setCancelOpen] = useState(false);
 
   /* Reused v1 reads. The links query is only asked for the STATE it resolves —
@@ -156,6 +158,13 @@ export function StagePayments({ detail, refetch }: StageProps) {
   const onChanged = () => {
     void refetchLedger();
     refetch();
+    // The payment plan and the booking card beside this page read their own rows.
+    void queryClient.invalidateQueries({ queryKey: ["split-plan", rentalId] });
+    void queryClient.invalidateQueries({ queryKey: ["rail-booking-total-v2", rentalId] });
+    // Finances own figures: left stale, the page said "Finances counts $0.00 owed" right after late days were added.
+    void queryClient.invalidateQueries({ queryKey: ["rental-totals"] });
+    void queryClient.invalidateQueries({ queryKey: ["rental-charges"] });
+    void queryClient.invalidateQueries({ queryKey: ["rental-payments"] });
   };
 
   /* A link is out with the customer: they pay on Stripe's page, and the money arrives
@@ -886,7 +895,7 @@ function SummaryCard({
       }}
       className={cn(
         cardCls,
-        "group flex min-h-0 cursor-pointer flex-col p-5 text-left outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+        "group flex min-h-48 cursor-pointer flex-col p-5 pb-2 text-left max-lg:pb-5 outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
         className
       )}
     >
@@ -898,7 +907,10 @@ function SummaryCard({
           className="size-4 shrink-0 text-muted-foreground transition-colors duration-200 ease-out group-hover:text-foreground motion-reduce:transition-none"
         />
       </div>
-      <div className="mt-2 min-h-0 flex-1 overflow-hidden">{children}</div>
+      {/* More rows than fit: they scroll, and fade at the edge instead of being sliced. */}
+      <div className="mt-2 min-h-0 flex-1 overflow-y-auto pb-5 pr-1 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.25rem),transparent)] [scrollbar-width:thin] max-lg:overflow-visible max-lg:pb-0 max-lg:[mask-image:none]">
+        {children}
+      </div>
     </div>
   );
 }
@@ -1125,9 +1137,13 @@ function PaymentsList({
   onReceipt?: (paymentId: string) => void;
   onRefund?: (paymentId: string) => void;
 }) {
+  // On the card, a link still waiting to be paid reads first: it is the one to act on.
+  const rows = detailed
+    ? ledger.payments
+    : [...ledger.payments].sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending"));
   return (
     <ul className={cn(detailed && "divide-y divide-foreground/5")}>
-      {ledger.payments.map((p) => {
+      {rows.map((p) => {
         const fp = asFinancePayment(p);
         const refund = refundOf(fp);
         const went = p.allocations

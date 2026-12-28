@@ -362,7 +362,9 @@ export function FirstRunWizard({ suppressed = false }: { suppressed?: boolean })
          replaced the portal. A heavy blur behind a near-opaque scrim keeps the
          operator's sense of place — they can tell their portal is still there —
          while nothing behind resolves sharply enough to compete for attention. */
-      className="fixed inset-0 z-[70] overflow-y-auto bg-background/85 outline-none supports-[backdrop-filter]:bg-background/75 supports-[backdrop-filter]:backdrop-blur-2xl supports-[backdrop-filter]:backdrop-saturate-150"
+      // Its own full-height app wash: the see-through scrim let a white strip show at the
+      // bottom wherever the dashboard behind it was shorter than the screen.
+      className="fixed inset-0 z-[70] overflow-y-auto bg-background bg-app-gradient outline-none"
     >
       <LiquidWash step={step} reduced={reduced} />
 

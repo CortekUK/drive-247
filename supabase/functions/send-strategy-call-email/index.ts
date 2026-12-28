@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { sendResendEmail } from "../_shared/resend-service.ts";
+import { renderDrive247Email } from "../_shared/drive247-email.ts";
 
 const EMAIL_TYPES = new Set([
   "confirmation",
@@ -118,8 +119,7 @@ function button(label: string, url: string | null): string {
 }
 
 function wrapper(content: string): string {
-  const logo = safeConfiguredUrl(Deno.env.get("STRATEGY_CALL_EMAIL_LOGO_URL"));
-  return `<!doctype html><html><body style="margin:0;background:#f5f5f5;font-family:Arial,sans-serif;color:#111"><table role="presentation" style="width:100%;border-collapse:collapse"><tr><td align="center" style="padding:32px 16px"><table role="presentation" style="width:600px;max-width:100%;background:#fff;border-radius:12px;border-collapse:collapse"><tr><td style="padding:24px 30px;border-bottom:1px solid #eee">${logo ? `<img src="${escapeHtml(logo)}" alt="Drive247" style="height:28px">` : '<strong style="font-size:20px">Drive247</strong>'}</td></tr><tr><td style="padding:30px;line-height:1.6">${content}</td></tr><tr><td style="padding:20px 30px;background:#f8f9fa;color:#777;font-size:12px">Drive247 · Questions? Reply to this email.</td></tr></table></td></tr></table></body></html>`;
+  return renderDrive247Email({ preheader: "", bodyHtml: `<div class="d-body" style="font-size:15px;line-height:1.6;color:#2b2b38">${content}</div>`, note: "Questions? Reply to this email." });
 }
 
 type TemplateInput = {
@@ -147,35 +147,35 @@ function buildEmail(input: TemplateInput): {
   if (input.emailType === "confirmation") {
     return {
       subject: "You're booked — watch these before we meet",
-      html: wrapper(`<h2 style="margin:0 0 16px">Your call is booked, ${firstName}.</h2><p><strong>${callTime}</strong></p><p>Before we meet, watch four short videos explaining marketplace dependency, the Drive247 system, common questions, and who the system fits.</p>${button("Watch before the call", input.confirmationUrl)}<p>Bring your fleet details, current process, biggest blocker, and launch goal.</p>`),
+      html: wrapper(`<h2 class="d-ink" style="margin:0 0 16px;font-size:20px;line-height:1.35;font-weight:600;color:#0b0b1a">Your call is booked, ${firstName}.</h2><p><strong>${callTime}</strong></p><p>Before we meet, watch four short videos explaining marketplace dependency, the Drive247 system, common questions, and who the system fits.</p>${button("Watch before the call", input.confirmationUrl)}<p>Bring your fleet details, current process, biggest blocker, and launch goal.</p>`),
       text: `Your call is booked, ${input.contactName.split(/\s+/)[0] || "there"}.\n\n${input.callTime}\n\nBefore we meet, watch the four short preparation videos${input.confirmationUrl ? `: ${input.confirmationUrl}` : "."}\n\nBring your fleet details, current process, biggest blocker, and launch goal.`,
     };
   }
   if (input.emailType === "reminder_24h") {
     return {
       subject: "Tomorrow's strategy call — quick preparation",
-      html: wrapper(`<h2 style="margin:0 0 16px">See you tomorrow, ${firstName}.</h2><p><strong>${callTime}</strong></p><p>Have your fleet details, current process, biggest blocker, and launch goal ready.</p>${button("Join the call", input.meetingUrl)}<p>${escapeHtml(meetingFallback)}</p>${button("Reschedule", input.rescheduleUrl)}`),
+      html: wrapper(`<h2 class="d-ink" style="margin:0 0 16px;font-size:20px;line-height:1.35;font-weight:600;color:#0b0b1a">See you tomorrow, ${firstName}.</h2><p><strong>${callTime}</strong></p><p>Have your fleet details, current process, biggest blocker, and launch goal ready.</p>${button("Join the call", input.meetingUrl)}<p>${escapeHtml(meetingFallback)}</p>${button("Reschedule", input.rescheduleUrl)}`),
       text: `See you tomorrow, ${input.contactName.split(/\s+/)[0] || "there"}.\n\n${input.callTime}\n${input.meetingUrl ? `Join: ${input.meetingUrl}` : meetingFallback}${input.rescheduleUrl ? `\nReschedule: ${input.rescheduleUrl}` : ""}`,
     };
   }
   if (input.emailType === "reminder_1h") {
     return {
       subject: "Your Drive247 strategy call starts in one hour",
-      html: wrapper(`<h2 style="margin:0 0 16px">See you in an hour, ${firstName}.</h2><p><strong>${callTime}</strong></p>${button("Join the call", input.meetingUrl)}<p>${escapeHtml(meetingFallback)}</p>`),
+      html: wrapper(`<h2 class="d-ink" style="margin:0 0 16px;font-size:20px;line-height:1.35;font-weight:600;color:#0b0b1a">See you in an hour, ${firstName}.</h2><p><strong>${callTime}</strong></p>${button("Join the call", input.meetingUrl)}<p>${escapeHtml(meetingFallback)}</p>`),
       text: `See you in an hour, ${input.contactName.split(/\s+/)[0] || "there"}.\n\n${input.callTime}\n${input.meetingUrl ? `Join: ${input.meetingUrl}` : meetingFallback}`,
     };
   }
   if (input.emailType === "followup_attended") {
     return {
       subject: "Your Drive247 launch plan — as discussed",
-      html: wrapper(`<h2 style="margin:0 0 16px">Great speaking with you, ${firstName}.</h2><p>We discussed your ${escapeHtml(input.fleetSize)} fleet and current ${escapeHtml(input.currentPlatform)} setup. Reply to this email with any follow-up questions and the team will help with the next steps.</p>`),
+      html: wrapper(`<h2 class="d-ink" style="margin:0 0 16px;font-size:20px;line-height:1.35;font-weight:600;color:#0b0b1a">Great speaking with you, ${firstName}.</h2><p>We discussed your ${escapeHtml(input.fleetSize)} fleet and current ${escapeHtml(input.currentPlatform)} setup. Reply to this email with any follow-up questions and the team will help with the next steps.</p>`),
       text: `Great speaking with you, ${input.contactName.split(/\s+/)[0] || "there"}.\n\nWe discussed your ${input.fleetSize} fleet and current ${input.currentPlatform} setup. Reply with any follow-up questions.`,
     };
   }
   if (input.emailType === "followup_noshow") {
     return {
       subject: "We missed you — would you like to reschedule?",
-      html: wrapper(`<h2 style="margin:0 0 16px">We missed you, ${firstName}.</h2><p>No worries — things come up. Use the verified link below if you would like to pick another time.</p>${button("Pick a new time", input.rescheduleUrl)}${input.rescheduleUrl ? "" : "<p>Reply to this email and our team will help you rebook.</p>"}`),
+      html: wrapper(`<h2 class="d-ink" style="margin:0 0 16px;font-size:20px;line-height:1.35;font-weight:600;color:#0b0b1a">We missed you, ${firstName}.</h2><p>No worries — things come up. Use the verified link below if you would like to pick another time.</p>${button("Pick a new time", input.rescheduleUrl)}${input.rescheduleUrl ? "" : "<p>Reply to this email and our team will help you rebook.</p>"}`),
       text: `We missed you, ${input.contactName.split(/\s+/)[0] || "there"}.${input.rescheduleUrl ? `\n\nReschedule: ${input.rescheduleUrl}` : "\n\nReply to this email and our team will help you rebook."}`,
     };
   }

@@ -17,7 +17,7 @@
 import { useEffect, useState } from 'react';
 import { DateInput } from "@/components/ui/date-input";
 import { useSearchParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { formatDate } from '@nw/components/portal/format';
@@ -38,20 +38,23 @@ import { Card, CardHeader, CardTitle } from '@portal-v2-shared/card';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as unknown as { from: (table: string) => any };
 
-interface PlanRow { status: string; split_every_days: number | null; daily_rate: number | string; end_answer: 'keep' | 'return' | null; end_asked_week_at: string | null; end_asked_day_at: string | null }
-interface SplitRow { id: string; seq: number; kind: string; period_start: string; period_end: string; charge_on: string; total_amount: number | string; remaining_amount: number | string; state: SplitState }
-interface RequestRow { id: string; requested_end_date: string; status: string; note: string | null }
+interface PlanRow { status: string; pay_way: string | null; split_every_days: number | null; daily_rate: number | string; end_answer: 'keep' | 'return' | null; end_asked_week_at: string | null; end_asked_day_at: string | null }
+interface SplitRow { id: string; seq: number; kind: string; period_start: string; period_end: string; charge_on: string; total_amount: number | string; remaining_amount: number | string; state: SplitState; link_sent_at: string | null }
+interface RequestRow { id: string; requested_end_date: string; current_end_date: string; status: string; note: string | null }
 
 const PLAN_KEY = 'nw-rental-plan';
+
+/** "Oct 1": the charged extra days beside these are written without the year too. */
+const dayOnly = (iso: string) => formatDate(iso).replace(/, \d{4}$/, '');
 
 function useRentalPlan(rentalId: string) {
   return useQuery({
     queryKey: [PLAN_KEY, rentalId],
     queryFn: async () => {
       const [plan, rows, requests] = await Promise.all([
-        db.from('rental_payment_plans').select('status, split_every_days, daily_rate, end_answer, end_asked_week_at, end_asked_day_at').eq('rental_id', rentalId).maybeSingle(),
-        db.from('rental_split_payments_view').select('id, seq, kind, period_start, period_end, charge_on, total_amount, remaining_amount, state').eq('rental_id', rentalId).order('seq'),
-        db.from('rental_extension_requests').select('id, requested_end_date, status, note').eq('rental_id', rentalId).order('created_at', { ascending: false }).limit(1),
+        db.from('rental_payment_plans').select('status, pay_way, split_every_days, daily_rate, end_answer, end_asked_week_at, end_asked_day_at').eq('rental_id', rentalId).maybeSingle(),
+        db.from('rental_split_payments_view').select('id, seq, kind, period_start, period_end, charge_on, total_amount, remaining_amount, state, link_sent_at').eq('rental_id', rentalId).order('seq'),
+        db.from('rental_extension_requests').select('id, requested_end_date, current_end_date, status, note').eq('rental_id', rentalId).order('created_at', { ascending: false }).limit(1),
       ]);
       if (plan.error) throw plan.error;
       if (rows.error) throw rows.error;
@@ -84,6 +87,24 @@ export function useUpcomingPayments(rentalId: string): number {
   return data.rows.filter((r) => r.state === 'scheduled').reduce((sum, r) => sum + amountToCents(r.total_amount), 0) / 100;
 }
 
+/**
+ * The extra days agreed after booking: the ones not on the bill yet (a charged
+ * one is already in the rental's ledger), and the return day the booking was
+ * priced to, which is the day the first extra days start.
+ */
+export function useExtraDays(rentalId: string): { toCome: Array<{ id: string; label: string; amount: number }>; bookedUntil: string | null; dropped: number } {
+  const { data } = useRentalPlan(rentalId);
+  const extra = (data?.rows ?? []).filter((r) => r.kind === 'extension');
+  return {
+    toCome: data?.plan?.status === 'void' ? [] : extra
+      .filter((r) => r.state === 'scheduled')
+      .map((r) => ({ id: r.id, label: `Extra days · ${dayOnly(r.period_start)} to ${dayOnly(r.period_end)}`, amount: amountToCents(r.total_amount) / 100 })),
+    bookedUntil: extra.reduce<string | null>((first, r) => (first === null || r.period_start < first ? r.period_start : first), null),
+    // Parts of the booking itself that will never be taken, because the rental ended first.
+    dropped: (data?.rows ?? []).filter((r) => r.kind !== 'extension' && r.state === 'cancelled').reduce((sum, r) => sum + amountToCents(r.total_amount), 0) / 100,
+  };
+}
+
 const WORDS: Record<SplitState, { word: string; tone: string }> = {
   paid: { word: 'Paid', tone: 'text-pv-success' },
   due: { word: 'Due now', tone: 'text-pv-warning' },
@@ -97,20 +118,30 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
   const { tenant } = useTenant();
   const query = useRentalPlan(rental.id);
   const { refetch: refetchMoney } = useCustomerPayments();
+  const queryClient = useQueryClient();
   const { payableFor, pay } = usePay();
   const params = useSearchParams();
   const fromEmail = params?.get('end');
+  // Paid in person, or emailed a link because no card was found: never promise a card will be charged.
+  const cardUnsure = query.data?.plan?.pay_way === 'person' || (query.data?.rows ?? []).some((r) => r.link_sent_at && r.state === 'due');
   const [busy, setBusy] = useState<string | null>(null);
   const [picking, setPicking] = useState(fromEmail === 'keep');
   const [day, setDay] = useState('');
   // A payment was just brought forward: open the card form as soon as it shows as owed.
-  const [payNext, setPayNext] = useState(false);
+  const [payNext, setPayNext] = useState<string | null>(null);
   const owed = payableFor(rental.id);
   useEffect(() => {
     if (!payNext || !owed) return;
-    setPayNext(false);
-    pay(rental.id);
-  }, [payNext, owed, pay, rental.id]);
+    const splitId = payNext;
+    setPayNext(null);
+    pay(rental.id, () => {
+      // Closed without paying: it is not owed early after all, so it goes back to its own day.
+      setBusy('back');
+      void ask({ action: 'put-back', split_id: splitId })
+        .then(() => Promise.all([query.refetch(), refetchMoney(), queryClient.invalidateQueries({ queryKey: ['nw-rental-charged-cents', rental.id] })]))
+        .finally(() => setBusy(null));
+    });
+  }, [payNext, owed, pay, rental.id, query, queryClient, refetchMoney]);
 
   const data = query.data;
   const live = rental.lifecycle === 'on_rent' || rental.lifecycle === 'upcoming' || rental.lifecycle === 'pending';
@@ -118,8 +149,11 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
   const { plan, rows, request } = data;
   const end = rental.endDate;
   const pending = request?.status === 'pending' ? request : null;
-  const declined = request?.status === 'declined' && request.requested_end_date > end ? request : null;
-  const isSplit = rows.length > 1 && plan?.status !== 'void';
+  // A "no" is about the return day it was asked against: once that day has moved, it is old news.
+  const declined = request?.status === 'declined' && request.requested_end_date > end
+    && request.current_end_date.slice(0, 10) === end.slice(0, 10) ? request : null;
+  // Extra days are always a payment of their own, even when they are the only row (a rental made before plans existed).
+  const isSplit = (rows.length > 1 || rows.some((r) => r.kind === 'extension')) && plan?.status !== 'void';
   const next = plan?.status === 'active' ? rows.find((r) => r.state === 'scheduled') ?? null : null;
   const today = new Date().toISOString().slice(0, 10);
   const daysLeft = daysBetween(today, end);
@@ -136,7 +170,8 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
       const answer = await ask(body);
       if (!answer.ok) return void toast.error(answer.error);
       toast.success(done);
-      await query.refetch();
+      // The bill moves with the plan: read one without the other and the total adds up wrong.
+      await Promise.all([query.refetch(), queryClient.invalidateQueries({ queryKey: ['nw-rental-charged-cents', rental.id] })]);
       after?.();
     } finally {
       setBusy(null);
@@ -144,7 +179,9 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
   };
 
   const showEnd = live && (asking || pending !== null || plan?.end_answer === 'return' || picking);
-  if (!showEnd && !isSplit && !(live && plan)) return null;
+  // A "no" is said here too, not only by email, whether or not the end question is showing.
+  const refusal = declined ? `Your last request, to ${formatDate(declined.requested_end_date)}, could not be agreed.${declined.note ? ` ${declined.note}` : ''}` : null;
+  if (!showEnd && !isSplit && !(live && (plan || refusal))) return null;
 
   return (
     <>
@@ -168,6 +205,7 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
                 <p className="text-sm text-pv-muted-fg">
                   It is due back {when}. {company} will say yes or no.{rate > 0 ? ` Extra days are ${formatCurrency(rate)} a day, the price of this rental.` : ''}
                 </p>
+                {refusal ? <p className="text-sm text-pv-muted-fg">{refusal}</p> : null}
                 <div className="flex flex-wrap items-center gap-2">
                   <DateInput
                     aria-label="New return day"
@@ -197,7 +235,7 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
                   {daysLeft < 0 ? `Your car was due back ${when}` : `Your rental ends ${when}`}
                 </p>
                 <p className="text-sm text-pv-muted-fg">Keep it longer, or return it? Let {company} know, so the car is ready for whoever has it next.</p>
-                {declined ? <p className="text-sm text-pv-muted-fg">Your last request, to {formatDate(declined.requested_end_date)}, could not be agreed.{declined.note ? ` ${declined.note}` : ''}</p> : null}
+                {refusal ? <p className="text-sm text-pv-muted-fg">{refusal}</p> : null}
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={busy !== null} className={V2_BUTTON_DEFAULT_SM} onClick={() => setPicking(true)}>Keep it longer</button>
                   <button type="button" disabled={busy !== null} className={V2_BUTTON_OUTLINE_SM}
@@ -209,6 +247,13 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
             )}
           </div>
         </Card>
+      ) : live && refusal ? (
+        <Card className="gap-0 py-0">
+          <div className="flex flex-col gap-1 px-6 py-5">
+            <p className="font-heading text-base font-semibold text-pv-fg">Your car is still due back {when}</p>
+            <p className="text-sm text-pv-muted-fg">{refusal}</p>
+          </div>
+        </Card>
       ) : null}
 
       {isSplit ? (
@@ -217,7 +262,7 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
             <CardTitle className="text-base">
               Payment plan
               <span className="ml-2 text-sm font-normal text-pv-muted-fg">
-                {plan?.split_every_days ? `a payment every ${plan.split_every_days} ${plan.split_every_days === 1 ? 'day' : 'days'}` : 'paid in parts'}
+                {rows.length === 1 ? 'for the extra days' : plan?.split_every_days ? `a payment every ${plan.split_every_days} ${plan.split_every_days === 1 ? 'day' : 'days'}` : 'paid in parts'}
               </span>
             </CardTitle>
           </CardHeader>
@@ -234,11 +279,11 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
                   </span>
                   <span className="font-medium tabular-nums text-pv-fg">{formatCurrency(amountToCents(row.total_amount) / 100)}</span>
                   <span className={cn('text-right text-[13px] sm:w-36', words.tone)}>
-                    {row.state === 'scheduled' ? `Taken ${formatDate(row.charge_on)}` : words.word}
+                    {row.state === 'scheduled' ? `${cardUnsure ? 'Due' : 'Taken'} ${formatDate(row.charge_on)}` : words.word}
                   </span>
                   {live && next?.id === row.id ? (
                     <button type="button" disabled={busy !== null} className={V2_BUTTON_OUTLINE_SM}
-                      onClick={() => void run(`early:${row.id}`, { action: 'pay-early', split_id: row.id }, 'Ready to pay', () => { void refetchMoney().then(() => setPayNext(true)); })}>
+                      onClick={() => void run(`early:${row.id}`, { action: 'pay-early', split_id: row.id }, 'Ready to pay', () => { void refetchMoney().then(() => setPayNext(row.id)); })}>
                       {busy === `early:${row.id}` ? 'One moment…' : 'Pay now'}
                     </button>
                   ) : null}
@@ -246,9 +291,11 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
               );
             })}
           </ol>
-          <p className="border-t border-pv-border px-6 py-3 text-[13px] text-pv-muted-fg">
-            Each payment is taken from your card the day before the days it covers. No card on file? We email you a link to pay.
-          </p>
+          {rows.some((r) => r.state === 'scheduled') ? (
+            <p className="border-t border-pv-border px-6 py-3 text-[13px] text-pv-muted-fg">
+              Each payment is taken from your card the day before the days it covers. No card on file? We email you a link to pay.
+            </p>
+          ) : null}
         </Card>
       ) : null}
 

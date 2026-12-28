@@ -63,7 +63,7 @@ import { OverviewFlip } from "@/components/shared/layout/overview-flip";
 import { VehiclesFilterPanel, countActiveVehicleFilters } from "@/components/vehicles-v2/vehicles-filter-panel";
 import { VehiclesOverview } from "@/components/vehicles-v2/vehicles-overview";
 import { HiddenFromWebsite } from "@/components/vehicles-v2/hidden-from-website";
-import { shownCarStatus } from "@/components/vehicles-v2/vehicle-rules";
+import { carMatchesSearch, shownCarStatus } from "@/components/vehicles-v2/vehicle-rules";
 import { tenantToday } from "@/components/timeline-v2/model";
 import { useVehiclesOnRentV2 } from "@/hooks/use-vehicles-on-rent-v2";
 import { AutoSkeleton } from "@/components/skeleton-v2/auto-skeleton";
@@ -462,13 +462,7 @@ export default function VehiclesListEnhanced() {
 
     // Search filter
     if (filters.search) {
-      const search = filters.search.toLowerCase();
-      filtered = filtered.filter(vehicle =>
-        vehicle.reg.toLowerCase().includes(search) ||
-        vehicle.make?.toLowerCase().includes(search) ||
-        vehicle.model?.toLowerCase().includes(search) ||
-        vehicle.colour?.toLowerCase().includes(search)
-      );
+      filtered = filtered.filter(vehicle => carMatchesSearch(vehicle, filters.search));
     }
 
     // Status filter. `paused` is a separate boolean column rather than a
@@ -731,7 +725,7 @@ export default function VehiclesListEnhanced() {
         vehicle.model,
         vehicle.year ?? '',
         vehicle.colour,
-        resolveVehicleStatus(withRentalSignal(vehicle)),
+        shownCarStatus(resolveVehicleStatus(withRentalSignal(vehicle)), vehicle, tenantToday(tenant?.timezone)).label,
         vehicle.vehicle_owners?.full_name ?? '',
         vehicle.vin ?? '',
         csvDate((vehicle as { created_at?: string | null }).created_at),
@@ -855,7 +849,7 @@ export default function VehiclesListEnhanced() {
           { value: 'rented', label: 'Rented' },
           { value: 'paused', label: 'Paused' },
           { value: 'unavailable', label: 'Unavailable' },
-          { value: 'disposed', label: 'Disposed' },
+          { value: 'disposed', label: 'Retired' },
         ];
         const performanceOptions = [
           { value: 'all', label: 'All' },

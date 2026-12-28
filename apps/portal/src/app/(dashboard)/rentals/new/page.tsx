@@ -209,6 +209,9 @@ const CreateRental = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const renewFromId = searchParams?.get("renew_from");
+  // feat-035 Growth: when a rental is opened from a lead card, the card moves to
+  // Booked by itself once the rental is created (DB trigger on growth_lead_id).
+  const growthLeadId = searchParams?.get("growth_lead") || null;
   const { toast } = useToast();
   const { tenant } = useTenant();
   // Charged-deposit tenants bill the deposit with the booking; hold tenants
@@ -224,7 +227,7 @@ const CreateRental = () => {
   // Lean tenants cannot open this form without a usable Stripe Connect account.
   const { blocked: rentalCreationBlocked, dismiss: dismissRentalCreationGate } =
     useRentalCreationGate();
-  const { isManager, canEdit } = useManagerPermissions();
+  const { isManager, canEdit, isLoading: permissionsLoading } = useManagerPermissions();
   const { appUser, isAdmin } = useAuth();
   const { logAction } = useAuditLog();
 
@@ -1771,6 +1774,8 @@ const CreateRental = () => {
       const rentalInsertPayload: any = {
         customer_id: data.customer_id,
         vehicle_id: data.vehicle_id,
+        // feat-035 Growth: carries the lead so the DB links the card to Booked.
+        ...(growthLeadId ? { growth_lead_id: growthLeadId } : {}),
         ...(waiverApplied
           ? {
               id_verification_waived: true,
@@ -2562,14 +2567,13 @@ const CreateRental = () => {
     return null;
   })();
 
-  // Redirect managers without edit permission
+  // Nobody who may not change rentals can make one: view-only staff, and
+  // managers without the edit permission. Waits for a manager's permissions,
+  // so one who does have it is not sent away while they load.
+  const mayCreate = canEdit('rentals');
   useEffect(() => {
-    if (isManager && !canEdit('rentals')) {
-      router.push('/rentals');
-    }
-  }, [isManager, canEdit, router]);
-
-  if (isManager && !canEdit('rentals')) return null;
+    if (!permissionsLoading && !mayCreate) router.replace('/rentals');
+  }, [permissionsLoading, mayCreate, router]);
 
   // Dev-only: auto-fill form with test data for quick manual testing
   const handleDevAutoFill = () => {
@@ -2722,6 +2726,7 @@ const CreateRental = () => {
   // these two lines, the two imports, and the entry in V2_AREAS.
   const v2 = useV2('rentals');
   const staffFlow = useStaffFlow();
+  if (!mayCreate) return null; // after every hook, so none becomes conditional
   if (v2 && staffFlow) return <StaffNewRental />;
   if (v2) return <StartDraftRental />;
 

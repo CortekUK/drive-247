@@ -34,6 +34,7 @@ const STATUS_OPTIONS: { value: AgreementStatusFilterV2; label: string; color: st
   { value: "signed", label: "Signed", color: "#16a34a" },
   { value: "pending", label: "Pending signature", color: "#d97706" },
   { value: "failed", label: "Failed", color: "#dc2626" },
+  { value: "voided", label: "Voided", color: "#737373" },
 ];
 
 const KIND_OPTIONS: { value: AgreementKindFilterV2; label: string }[] = [

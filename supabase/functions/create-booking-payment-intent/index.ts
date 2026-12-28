@@ -198,10 +198,16 @@ async function mint(supabase: SupabaseClient, body: Record<string, any>, req: Re
 
   const { data: rentalRow } = await supabase
     .from('rentals')
-    .select('id, rental_number, customer_id, vehicle_id, tenant_id, deposit_amount_override, auto_extend_enabled')
+    .select('id, rental_number, customer_id, vehicle_id, tenant_id, deposit_amount_override, auto_extend_enabled, status, payment_status, cancellation_reason')
     .eq('id', rentalId)
     .maybeSingle()
   if (!rentalRow) return jsonError('Rental not found.', 404)
+
+  // An unpaid booking that was let go (feat-045): the car may be someone else's
+  // by now. A page left open must not take money for it.
+  if (rentalRow.status === 'Cancelled' && rentalRow.payment_status === 'pending' && rentalRow.cancellation_reason === 'customer_requested') {
+    return jsonError('This booking was not paid in time, so the car was released. Nothing has been charged. Please book again.', 409, { code: 'booking_released' })
+  }
 
   // The rental decides the tenant. A caller-supplied slug/id is only accepted
   // when it agrees, so a request can never charge tenant A's rental on tenant

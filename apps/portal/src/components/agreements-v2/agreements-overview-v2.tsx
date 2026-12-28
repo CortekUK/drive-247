@@ -87,6 +87,7 @@ export function agreementWeeksV2(
   const windowStart = firstDay.getTime();
   const windowEnd = addLocalDays(lastDay, 1).getTime();
   for (const row of rows) {
+    if (row.status === "voided") continue;
     const ms = sentAtMs(row);
     if (ms === null || ms < windowStart || ms >= windowEnd) continue;
     // Whole local days from the first day, so a DST change inside the window
@@ -102,8 +103,12 @@ export function agreementWeeksV2(
 
 /** Total · Signed · Pending signature · Failed across the rows given. */
 export function agreementHeadlineV2(rows: readonly Pick<AgreementRowV2, "status">[]) {
-  const counts = { total: rows.length, signed: 0, pending: 0, failed: 0 };
-  for (const row of rows) counts[row.status] += 1;
+  const counts = { total: 0, signed: 0, pending: 0, failed: 0 };
+  for (const row of rows) {
+    if (row.status === "voided") continue;
+    counts[row.status] += 1;
+    counts.total += 1;
+  }
   return counts;
 }
 

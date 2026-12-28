@@ -20,7 +20,15 @@ import { handleCors, jsonResponse } from "../_shared/cors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import postgres from "https://deno.land/x/postgresjs@v3.4.5/mod.js";
 import { decide, PASSWORD_SET, type IdentityState } from "../_shared/account-identity-rules.ts";
-import { PENDING_PASSWORD } from "../_shared/signup-account-rules.ts";
+import { PENDING_EMAIL, PENDING_PASSWORD } from "../_shared/signup-account-rules.ts";
+
+/** A reset link's proof is good for an hour after the email was sent. */
+const RESET_PROOF_MS = 60 * 60 * 1000;
+
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 const LOG = "[account-identity-check]";
 
@@ -91,11 +99,39 @@ Deno.serve(async (req) => {
     // 3-step signup who chose a password in the profile rather than in the
     // verify window still read as "no password": Disconnect Google and email
     // changes were refused, and the window kept asking (review finding 1).
-    // The email flag is left alone: only the window's own code clears it.
+    // The email flag is left alone, unless the page passes the one-time proof
+    // from an emailed reset link (signup-password-reset): that link reached
+    // this inbox, so it proves the address just as the window's code does
+    // (Hamza, 22 Dec). The proof is spent here.
     if (action === "password_set") {
-      const { error } = await supabase.auth.admin.updateUserById(userId, {
-        app_metadata: { [PASSWORD_SET]: true, [PENDING_PASSWORD]: false },
-      });
+      const appMeta = (who.user.app_metadata ?? {}) as Record<string, any>;
+      const pw = appMeta.d247_pwreset && typeof appMeta.d247_pwreset === "object" ? appMeta.d247_pwreset : {};
+      const proof = typeof body.resetProof === "string" ? body.resetProof : "";
+      const proofAt = pw.proofAt ? Date.parse(pw.proofAt) : NaN;
+      const fromResetLink = !!proof && !!pw.proofHash &&
+        Number.isFinite(proofAt) && Date.now() - proofAt < RESET_PROOF_MS &&
+        (await sha256Hex(proof)) === pw.proofHash;
+      const signup = appMeta.d247_signup && typeof appMeta.d247_signup === "object" ? appMeta.d247_signup : null;
+      const emailProof = fromResetLink && appMeta[PENDING_EMAIL] === true
+        ? (() => {
+          const { otp: _spent, ...rest } = signup ?? {};
+          const now = new Date().toISOString();
+          return {
+            email_confirm: true,
+            app_metadata: {
+              [PASSWORD_SET]: true,
+              [PENDING_PASSWORD]: false,
+              [PENDING_EMAIL]: false,
+              d247_pwreset: { ...pw, proofHash: null, proofAt: null },
+              ...(signup ? { d247_signup: { ...rest, emailVerifiedAt: now, updatedAt: now } } : {}),
+            },
+          };
+        })()
+        : null;
+      const { error } = await supabase.auth.admin.updateUserById(
+        userId,
+        emailProof ?? { app_metadata: { [PASSWORD_SET]: true, [PENDING_PASSWORD]: false } },
+      );
       if (error) return answer(500, "UNAVAILABLE", "Something went wrong. Please try again.");
       return jsonResponse({ ok: true, password: true });
     }

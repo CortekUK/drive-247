@@ -1,8 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { formatCurrency } from "@/lib/format-utils";
-import { useTenant } from "@/contexts/TenantContext";
 
 export interface DisposalData {
   disposal_date: string;
@@ -14,7 +12,6 @@ export interface DisposalData {
 export function useVehicleDisposal(vehicleId: string) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { tenant } = useTenant();
 
   const disposeMutation = useMutation({
     mutationFn: async (disposalData: DisposalData) => {
@@ -29,29 +26,21 @@ export function useVehicleDisposal(vehicleId: string) {
       if (error) throw error;
       return data;
     },
-    onSuccess: (data: any) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vehicle', vehicleId] });
       queryClient.invalidateQueries({ queryKey: ['vehicles'] });
       queryClient.invalidateQueries({ queryKey: ['vehicleEvents', vehicleId] });
       queryClient.invalidateQueries({ queryKey: ['pnlEntries'] });
-      
-      const gainLoss = data?.gain_loss || 0;
-      const currencyCode = tenant?.currency_code || 'USD';
-      const message = gainLoss > 0
-        ? `Vehicle disposed with gain of ${formatCurrency(gainLoss, currencyCode)}`
-        : gainLoss < 0
-        ? `Vehicle disposed with loss of ${formatCurrency(Math.abs(gainLoss), currencyCode)}`
-        : 'Vehicle disposed at break-even';
-      
+
       toast({
-        title: "Vehicle Disposed",
-        description: message,
+        title: "Car retired",
+        description: "It has left your fleet and your website. You can undo this on the car's page.",
       });
     },
     onError: (error) => {
       toast({
         title: "Error",
-        description: "Failed to dispose vehicle",
+        description: "The car wasn't retired. Please try again.",
         variant: "destructive",
       });
       console.error('Disposal error:', error);
@@ -79,28 +68,28 @@ export function useVehicleDisposal(vehicleId: string) {
       // The RPC un-disposes the vehicle even when it cannot put back the
       // maintenance jobs / blocked dates / reminders that disposal removed
       // (e.g. a newly-added block now overlaps one being restored). Saying
-      // "Disposal Undone" in that case would be a lie, and the operator would
+      // "Car is back" in that case would be a lie, and the operator would
       // never know to retry — the journal is deliberately kept so a second
       // Undo replays it once the conflict is cleared.
       if (data?.restore_failed) {
         toast({
-          title: "Vehicle restored — but not its maintenance records",
+          title: "Car is back, but not everything with it",
           description:
-            "The vehicle is Available again, but its maintenance jobs, blocked dates or reminders could not be put back. Clear any conflicting blocked dates and press Undo Disposal again.",
+            "Its maintenance jobs, blocked dates or reminders could not be put back. Clear any blocked dates that clash, then press Undo again.",
           variant: "destructive",
         });
         return;
       }
 
       toast({
-        title: "Disposal Undone",
-        description: "Vehicle has been returned to available status",
+        title: "Car is back",
+        description: "It is in your fleet again.",
       });
     },
     onError: (error) => {
       toast({
         title: "Error",
-        description: "Failed to undo disposal",
+        description: "The car wasn't brought back. Please try again.",
         variant: "destructive",
       });
       console.error('Undo disposal error:', error);

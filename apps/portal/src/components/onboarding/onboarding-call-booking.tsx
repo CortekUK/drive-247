@@ -33,6 +33,7 @@ import {
   Video,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui-v2/dialog";
+import { Drive247Panel } from "@/components/shared/drive247-panel";
 import { Button } from "@/components/ui-v2/button";
 import { Input } from "@/components/ui-v2/input";
 import { Label } from "@/components/ui-v2/label";
@@ -91,6 +92,9 @@ export function OnboardingCallBooking({
   const [zonePicker, setZonePicker] = useState(false);
 
   const [step, setStep] = useState<Step>("pick");
+  // On a phone "pick" is two screens, the day and then its times, so nothing
+  // scrolls (Ghulam, 23 Dec). A computer shows both side by side.
+  const [phonePick, setPhonePick] = useState<"day" | "time">("day");
   const [month, setMonth] = useState<string | null>(null); // "yyyy-MM"
   const [day, setDay] = useState<string | null>(null); // "yyyy-MM-dd"
   const [slot, setSlot] = useState<Date | null>(null);
@@ -103,7 +107,9 @@ export function OnboardingCallBooking({
 
   const slots = useMemo(() => (cal?.slots ?? []).map((s) => new Date(s)), [cal]);
   const byDay = useMemo(() => slotsByDay(slots, tz), [slots, tz]);
-  const moving = !!cal?.mine;
+  // Once booked, the answer says which it was: reading the calendar again right
+  // after a first booking finds that booking, which is not a move.
+  const moving = booked ? booked.moved : !!cal?.mine;
   // The first free day, and the month and day actually shown. Worked out
   // here rather than only in the effect below: the effect runs AFTER the
   // first render with data, and a null month there was an "Invalid time
@@ -116,6 +122,7 @@ export function OnboardingCallBooking({
   useEffect(() => {
     if (!open) return;
     setStep("pick");
+    setPhonePick("day");
     setSlot(null);
     setError(null);
     setBooked(null);
@@ -126,6 +133,7 @@ export function OnboardingCallBooking({
   useEffect(() => {
     setDay(null);
     setMonth(null);
+    setPhonePick("day");
   }, [tz]);
 
   useEffect(() => {
@@ -163,22 +171,49 @@ export function OnboardingCallBooking({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[94vh] flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-[1080px] md:min-h-[640px]">
-        <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[340px_minmax(0,1fr)] md:overflow-hidden">
+      <DialogContent className="flex max-h-[94vh] flex-col gap-0 overflow-hidden rounded-3xl p-0 max-md:max-h-[92dvh] max-md:min-h-[min(460px,70dvh)] sm:max-w-[1080px] md:min-h-[min(640px,92dvh)]">
+        <div className="grid min-h-0 flex-1 overflow-y-auto max-md:auto-rows-max md:grid-cols-[340px_minmax(0,1fr)] md:overflow-hidden">
           <HostPanel cal={cal} tz={tz} slot={step === "pick" ? null : slot} moving={moving} />
 
-          <div className="min-h-0 p-6 md:overflow-y-auto md:p-10">
+          <div className="min-h-0 p-5 md:overflow-y-auto md:p-10">
             {step === "pick" && (
               <>
-                <DialogTitle className="text-[24px] font-semibold tracking-tight">
-                  {moving ? "Pick a new time" : "Pick a day and time"}
+                {phonePick === "time" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setZonePicker(false);
+                      setPhonePick("day");
+                    }}
+                    className="-ml-1 mb-2 flex w-fit items-center gap-1.5 rounded-md px-1 py-0.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground md:hidden"
+                  >
+                    <ArrowLeft className="size-3.5" aria-hidden="true" />
+                    Change the day
+                  </button>
+                )}
+                <DialogTitle className="text-[24px] font-semibold tracking-tight max-md:text-[19px]">
+                  <span className="max-md:hidden">{moving ? "Pick a new time" : "Pick a day and time"}</span>
+                  <span className="md:hidden">
+                    {phonePick === "day" ? (moving ? "Pick a new day" : "Pick a day") : moving ? "Pick a new time" : "Pick a time"}
+                  </span>
                 </DialogTitle>
-                <DialogDescription className="mt-1.5 text-[14px]">
+                <DialogDescription
+                  className={cn(
+                    "mt-1.5 text-[14px] max-md:mt-1 max-md:text-[13px]",
+                    // A phone says it only when it matters: which call is being moved.
+                    (!moving || phonePick === "time") && "max-md:sr-only",
+                  )}
+                >
                   {moving && cal?.mine
                     ? `Your call is on ${formatCallFull(cal.mine.starts_at, tz)}. Pick a new time to move it.`
                     : "Days with a free time are marked."}
                 </DialogDescription>
-                <p className="mt-3 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground">
+                <p
+                  className={cn(
+                    "mt-3 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground max-md:mt-1.5",
+                    phonePick === "day" && "max-md:hidden",
+                  )}
+                >
                   <Globe className="size-3.5" aria-hidden="true" />
                   Times are in <span className="font-medium text-foreground">{zoneLabel(tz)}</span>
                   <button
@@ -216,8 +251,10 @@ export function OnboardingCallBooking({
                     Bryan has no free times in the next {cal.max_days_ahead} days. Please check back soon.
                   </p>
                 ) : (
-                  <div className="mt-8 grid gap-8 md:grid-cols-[minmax(0,1fr)_210px]">
+                  <div className="mt-8 grid gap-8 max-md:mt-3 md:grid-cols-[minmax(0,1fr)_210px]">
                     <MonthGrid
+                      className={cn(phonePick === "time" && "max-md:hidden")}
+                      onNext={() => setPhonePick("time")}
                       month={shownMonth}
                       onMonth={setMonth}
                       day={shownDay}
@@ -231,6 +268,7 @@ export function OnboardingCallBooking({
                       lastSlot={slots[slots.length - 1]}
                     />
                     <SlotList
+                      className={cn(phonePick === "day" && "max-md:hidden")}
                       day={shownDay}
                       slots={shownDay ? byDay.get(shownDay) ?? [] : []}
                       tz={tz}
@@ -246,7 +284,7 @@ export function OnboardingCallBooking({
             )}
 
             {step === "details" && slot && (
-              <div className="flex flex-col gap-5">
+              <div className="flex flex-col gap-5 max-md:gap-2.5">
                 <button
                   type="button"
                   onClick={() => setStep("pick")}
@@ -256,11 +294,11 @@ export function OnboardingCallBooking({
                   Change the time
                 </button>
                 <div>
-                  <DialogTitle className="text-[24px] font-semibold tracking-tight">Your details</DialogTitle>
-                  <DialogDescription className="mt-1 text-[13px]">So Bryan knows who he is talking to.</DialogDescription>
+                  <DialogTitle className="text-[24px] font-semibold tracking-tight max-md:text-[19px]">Your details</DialogTitle>
+                  <DialogDescription className="mt-1 text-[13px] max-md:sr-only">So Bryan knows who he is talking to.</DialogDescription>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 max-md:gap-2 sm:grid-cols-2">
                   <Field label="Your name" id="call-name">
                     <Input id="call-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
                   </Field>
@@ -281,6 +319,7 @@ export function OnboardingCallBooking({
                       <Textarea
                         id="call-notes"
                         rows={3}
+                        className="max-md:h-[58px] max-md:min-h-0 max-md:py-2 max-md:placeholder:text-[13px]"
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         placeholder="How many cars you have, where you rent them today, what you want help with."
@@ -310,10 +349,10 @@ export function OnboardingCallBooking({
             )}
 
             {step === "done" && booked && (
-              <div className="flex flex-col items-center gap-4 py-2 text-center">
-                <CallBookedArt className="max-w-[320px]" />
+              <div className="flex flex-col items-center gap-4 py-2 text-center max-md:gap-3 max-md:py-0">
+                <CallBookedArt className="max-w-[320px] max-md:max-w-[190px]" />
                 <div>
-                  <DialogTitle className="text-[26px] font-semibold tracking-tight">
+                  <DialogTitle className="text-[26px] font-semibold tracking-tight max-md:text-[20px]">
                     {moving ? "Your call has moved" : "You are booked with Bryan"}
                   </DialogTitle>
                   <DialogDescription className="mt-1.5 text-[14px] text-foreground">
@@ -422,7 +461,7 @@ function ZonePicker({ current, onPick }: { current: string; onPick: (tz: string)
           aria-label="Search time zones"
         />
       </div>
-      <ul className="max-h-[320px] overflow-y-auto rounded-xl border [scrollbar-width:thin]">
+      <ul className="max-h-[320px] overflow-y-auto rounded-xl border max-md:max-h-[36dvh] [scrollbar-width:thin]">
         {shown.map((z) => (
           <li key={z}>
             <button
@@ -445,14 +484,9 @@ function ZonePicker({ current, onPick }: { current: string; onPick: (tz: string)
 }
 
 /**
- * The Drive247 side of the dialog: the logo in its own colours, Bryan, the
- * call, and (after the first step) the time picked.
- *
- * A LIGHT panel (review, 23 Nov): on the deep indigo one the "247" of the
- * logo, itself indigo and violet, did not show. Here the black "Drive" and the
- * coloured "247" both read, and the brand colours live in the soft wash and
- * the glows. In dark mode the panel is near-black, which the "247" still
- * stands out on.
+ * The Drive247 side of the dialog: the logo, Bryan, the call, and (after the
+ * first step) the time picked. On a phone it is one slim row, Bryan and one
+ * line about the call, so the calendar has the room (Ghulam, 23 Dec).
  */
 function HostPanel({
   cal,
@@ -466,54 +500,27 @@ function HostPanel({
   moving: boolean;
 }) {
   return (
-    <aside className="relative isolate flex flex-col gap-7 overflow-hidden border-b border-[#4f46e5]/10 bg-[linear-gradient(165deg,#eef2ff_0%,#f5f3ff_55%,#ede9fe_100%)] p-7 text-[#1e1b4b] md:border-b-0 md:border-r md:p-9 dark:border-white/10 dark:bg-[linear-gradient(165deg,#16142c_0%,#110f22_100%)] dark:text-white">
-      {/* The 247 glow: indigo and violet light in the wash. */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-24 -top-24 -z-10 size-72 rounded-full bg-[#6366f1] opacity-20 blur-3xl dark:opacity-25"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-28 -right-20 -z-10 size-72 rounded-full bg-[#8b5cf6] opacity-20 blur-3xl dark:opacity-25"
-      />
-      {/* Lines, very faint (Ghulam, 23 Nov): a fine grid that fades out from
-          the top right. Decoration only. (Diagonal speed lines in the bottom
-          corner were tried and taken out: they did not look good.) */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 [--grid:rgba(79,70,229,0.08)] dark:[--grid:rgba(255,255,255,0.05)]"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, var(--grid) 1px, transparent 1px), linear-gradient(to bottom, var(--grid) 1px, transparent 1px)",
-          backgroundSize: "28px 28px",
-          maskImage: "radial-gradient(130% 75% at 100% 0%, #000 0%, transparent 70%)",
-          WebkitMaskImage: "radial-gradient(130% 75% at 100% 0%, #000 0%, transparent 70%)",
-        }}
-      />
-
-      {/* The logo in its own colours: black "Drive" on the light panel, white
-          on the dark one; the "247" is the same in both. */}
-      {/* eslint-disable-next-line @next/next/no-img-element -- the Drive247 wordmark from /public */}
-      <img src="/drive247-logo-light.png" alt="Drive247" className="h-8 w-auto self-start dark:hidden" />
-      {/* eslint-disable-next-line @next/next/no-img-element -- the Drive247 wordmark from /public */}
-      <img src="/drive247-logo-dark.png" alt="Drive247" className="hidden h-8 w-auto self-start dark:block" />
-
-      <div className="flex items-center gap-4 md:flex-col md:items-start">
+    // On a short laptop screen the panel tightens, so the window fits with space around it (Hamza, 23 Dec).
+    <Drive247Panel className="gap-7 p-7 max-md:px-5 max-md:py-3.5 max-md:[&>img]:hidden md:p-9 md:[@media(max-height:699px)]:gap-3.5 md:[@media(max-height:699px)]:p-7">
+      <div className="flex items-center gap-4 max-md:gap-3 max-md:pr-10 md:flex-col md:items-start">
         {/* eslint-disable-next-line @next/next/no-img-element -- a 200px avatar from /public */}
         <img
           src={cal?.host_photo_url || "/team/bryan.jpg"}
           alt=""
-          className="size-16 shrink-0 rounded-full object-cover shadow-[0_8px_20px_-10px_rgba(30,27,75,0.5)] ring-4 ring-white md:size-20 dark:ring-white/10"
+          className="size-11 shrink-0 rounded-full object-cover shadow-[0_8px_20px_-10px_rgba(30,27,75,0.5)] ring-2 ring-white md:size-20 md:ring-4 md:[@media(max-height:699px)]:size-16 dark:ring-white/10"
         />
         <div className="min-w-0">
-          <p className="text-[18px] font-semibold leading-tight">{cal?.host_name ?? "Bryan Diaz"}</p>
-          <p className="mt-1 text-[13.5px] text-[#1e1b4b]/60 dark:text-white/65">
+          <p className="text-[18px] font-semibold leading-tight max-md:text-[16px]">{cal?.host_name ?? "Bryan Diaz"}</p>
+          <p className="mt-1 text-[13.5px] text-[#1e1b4b]/60 max-md:hidden dark:text-white/65">
             {cal?.host_title ?? "Onboarding specialist"} at Drive247
+          </p>
+          <p className="mt-0.5 truncate text-[13px] text-[#1e1b4b]/70 md:hidden dark:text-white/75">
+            {slot ? formatCallShort(slot, tz) : `Free onboarding call · ${cal?.duration_minutes ?? 30} min`}
           </p>
         </div>
       </div>
 
-      <div>
+      <div className="max-md:hidden">
         <p className="text-[24px] font-semibold leading-tight tracking-tight">Free onboarding call</p>
         <ul className="mt-4 space-y-2.5 text-[14px] text-[#1e1b4b]/75 dark:text-white/80">
           <li className="flex items-center gap-2.5">
@@ -542,7 +549,7 @@ function HostPanel({
         </ul>
       </div>
 
-      <p className="hidden text-[14px] leading-relaxed text-[#1e1b4b]/65 md:block dark:text-white/70">
+      <p className="hidden text-[14px] leading-relaxed text-[#1e1b4b]/65 md:block md:[@media(max-height:589px)]:hidden dark:text-white/70">
         {moving
           ? "Moving the call frees your old time for someone else."
           : "Bryan sets up your account with you: your cars, your prices, your booking site and Stripe, so you are ready to take bookings."}
@@ -552,12 +559,14 @@ function HostPanel({
         <span className="size-1.5 rounded-full bg-[#4f46e5] dark:bg-[#a5b4fc]" aria-hidden="true" />
         Included free with your Drive247 trial
       </p>
-    </aside>
+    </Drive247Panel>
   );
 }
 
 /** The month: days with a free time in the accent, the rest quiet. */
 function MonthGrid({
+  className,
+  onNext,
   month,
   onMonth,
   day,
@@ -567,6 +576,9 @@ function MonthGrid({
   firstSlot,
   lastSlot,
 }: {
+  className?: string;
+  /** A phone's way on to the day's times. */
+  onNext: () => void;
   month: string;
   onMonth: (m: string) => void;
   day: string | null;
@@ -586,8 +598,8 @@ function MonthGrid({
   const shift = (n: number) => format(addMonths(first, n), "yyyy-MM");
 
   return (
-    <div>
-      <div className="mb-3 flex items-center justify-between">
+    <div className={className}>
+      <div className="mb-3 flex items-center justify-between max-md:mb-1.5">
         <p className="text-[17px] font-semibold text-foreground">{format(first, "MMMM yyyy")}</p>
         <div className="flex items-center gap-1">
           <Button
@@ -612,9 +624,9 @@ function MonthGrid({
           </Button>
         </div>
       </div>
-      <div className="grid grid-cols-7 gap-y-1.5 text-center">
+      <div className="grid grid-cols-7 gap-y-1.5 text-center max-md:gap-y-1">
         {WEEKDAYS.map((w) => (
-          <span key={w} className="pb-2 text-[12px] font-medium uppercase tracking-wide text-muted-foreground">
+          <span key={w} className="pb-2 text-[12px] font-medium uppercase tracking-wide text-muted-foreground max-md:pb-0.5 max-md:text-[11px]">
             {w}
           </span>
         ))}
@@ -634,7 +646,7 @@ function MonthGrid({
                 aria-pressed={selected}
                 aria-label={`${format(parseISO(key), "EEEE d MMMM")}${free ? "" : ", no free times"}`}
                 className={cn(
-                  "relative flex size-12 items-center justify-center rounded-full text-[15px] tabular-nums transition-all",
+                  "relative flex size-12 items-center justify-center rounded-full text-[15px] tabular-nums transition-all max-md:size-[clamp(32px,5dvh,40px)]",
                   selected
                     ? "bg-[#4f46e5] font-semibold text-white shadow-[0_8px_18px_-6px_rgba(79,70,229,0.7)]"
                     : free
@@ -662,38 +674,43 @@ function MonthGrid({
           No free times in {format(first, "MMMM")}. {month < maxMonth ? "Try the next month." : "Try the month before."}
         </p>
       )}
+      <Button onClick={onNext} disabled={!day?.startsWith(month)} className={cn("mt-4 h-11 w-full rounded-xl text-[14px] md:hidden", BRAND_BUTTON)}>
+        Next
+      </Button>
     </div>
   );
 }
 
 /** The picked day's free times. */
 function SlotList({
+  className,
   day,
   slots,
   tz,
   onPick,
 }: {
+  className?: string;
   day: string | null;
   slots: Date[];
   tz: string;
   onPick: (s: Date) => void;
 }) {
   if (!day) {
-    return <p className="pt-10 text-[13px] text-muted-foreground">Pick a day to see the times.</p>;
+    return <p className={cn("pt-10 text-[13px] text-muted-foreground", className)}>Pick a day to see the times.</p>;
   }
   return (
-    <div className="flex min-h-0 flex-col">
-      <p className="mb-4 text-[17px] font-semibold text-foreground">
+    <div className={cn("flex min-h-0 flex-col", className)}>
+      <p className="mb-4 text-[17px] font-semibold text-foreground max-md:mb-3 max-md:text-[15px]">
         {slots[0] ? formatDayHeading(slots[0], tz) : format(parseISO(day), "EEE d MMM")}
-        <span className="font-normal text-muted-foreground"> · {zoneLabel(tz)}</span>
+        <span className="font-normal text-muted-foreground max-md:hidden"> · {zoneLabel(tz)}</span>
       </p>
-      <ul className="flex max-h-[400px] flex-col gap-2.5 overflow-y-auto pr-1 [scrollbar-width:thin]">
+      <ul className="flex max-h-[400px] flex-col gap-2.5 overflow-y-auto pr-1 max-md:grid max-md:max-h-[46dvh] max-md:grid-cols-3 max-md:gap-1.5 max-md:pr-0 md:max-h-[clamp(174px,calc(92dvh-242px),400px)] [scrollbar-width:thin]">
         {slots.map((s) => (
           <li key={s.toISOString()}>
             <button
               type="button"
               onClick={() => onPick(s)}
-              className="h-12 w-full rounded-xl border border-[#4f46e5]/30 text-[15px] font-semibold text-[#4338ca] transition-all hover:border-[#4f46e5] hover:bg-[#4f46e5] hover:text-white hover:shadow-[0_8px_18px_-8px_rgba(79,70,229,0.7)] dark:text-[#c7d2fe]"
+              className="h-12 w-full rounded-xl border border-[#4f46e5]/30 text-[15px] max-md:h-[clamp(36px,5.7dvh,42px)] max-md:text-[14px] font-semibold text-[#4338ca] transition-all hover:border-[#4f46e5] hover:bg-[#4f46e5] hover:text-white hover:shadow-[0_8px_18px_-8px_rgba(79,70,229,0.7)] dark:text-[#c7d2fe]"
             >
               {formatSlotTime(s, tz)}
             </button>
@@ -716,7 +733,7 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5 max-md:gap-1">
       <Label htmlFor={id} className="text-[13px]">
         {label}
         {optional && <span className="ml-1 font-normal text-muted-foreground">(optional)</span>}
@@ -728,13 +745,13 @@ function Field({
 
 function PickSkeleton() {
   return (
-    <div className="mt-8 grid animate-pulse gap-8 md:grid-cols-[minmax(0,1fr)_210px]">
-      <div className="grid grid-cols-7 gap-2">
+    <div className="mt-8 grid animate-pulse gap-8 max-md:mt-12 md:grid-cols-[minmax(0,1fr)_210px]">
+      <div className="grid grid-cols-7 gap-2 max-md:gap-y-1">
         {Array.from({ length: 35 }, (_, i) => (
-          <span key={i} className="mx-auto size-12 rounded-full bg-muted" />
+          <span key={i} className="mx-auto size-12 rounded-full bg-muted max-md:size-[clamp(32px,5dvh,40px)]" />
         ))}
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 max-md:hidden">
         {Array.from({ length: 6 }, (_, i) => (
           <span key={i} className="h-12 rounded-xl bg-muted" />
         ))}

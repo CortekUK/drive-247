@@ -123,6 +123,10 @@
 }
 .hg-title { font-size: clamp(2.5rem, min(8.4svh, 10vw), 4.75rem); line-height: 1.06; }
 .hg-sub { max-width: 44rem; margin: clamp(14px, 2.8svh, 28px) auto 0; text-wrap: balance; }
+/* The second trial button, under the headline, with the plain promise beneath it. */
+.hg-cta { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: clamp(16px, 3svh, 30px) auto 0; }
+.hg-cta-btn { height: 48px; padding-inline: 28px; border-radius: 999px; font-size: 1rem; font-weight: 600; }
+.hg-cta-note { margin: 0; color: rgb(255 255 255 / 0.85); font-size: 0.875rem; }
 /* Three small proof points under the line: quiet glass pills on the hero's purple. */
 .hg-proof {
   display: flex;

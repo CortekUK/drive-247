@@ -201,3 +201,58 @@
     @apply bg-background text-foreground;
   }
 }
+/*
+ * While the signup is open, the landing page underneath is hidden and the page
+ * colour matches the signup. iPhone Safari shows whatever is under the signup
+ * through its see-through address bar and keyboard bar; now that is plain
+ * off-white. Pure CSS, nothing to run (Hamza, 22 Dec).
+ */
+html:has([data-signup-overlay]),
+html:has([data-signup-overlay]) body {
+  background: #fafafc !important;
+}
+/* Only the page: dropdowns (the location list) and windows opened from the signup
+   are also placed straight in <body>, and must stay visible. */
+body:has([data-signup-overlay])
+  > :not([data-signup-overlay], [data-radix-popper-content-wrapper], [role="dialog"]):not(:has([data-signup-overlay])),
+body:has([data-signup-build])
+  > :not([data-signup-build], [data-radix-popper-content-wrapper], [role="dialog"]):not(:has([data-signup-build])) {
+  visibility: hidden;
+}
+/* The purple screens (the loader and the workspace build): on a phone the page
+   colour is the purple's own bottom colour, for the space under Safari's address
+   bar (Ghulam, 22 Dec). */
+@media (max-width: 639px) {
+  html:has(:is([data-signup-overlay], [data-signup-build]) [data-signup-wash]),
+  html:has(:is([data-signup-overlay], [data-signup-build]) [data-signup-wash]) body {
+    background: #e6e3fa !important;
+  }
+  html.dark:has(:is([data-signup-overlay], [data-signup-build]) [data-signup-wash]),
+  html.dark:has(:is([data-signup-overlay], [data-signup-build]) [data-signup-wash]) body {
+    background: #1f1b38 !important;
+  }
+}
+
+/* The page behind the signup cannot scroll at all, also on iPhone Safari,
+   where overflow alone is ignored. Its place is kept in --signup-scroll-y. */
+html:has([data-signup-overlay]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html:has([data-signup-overlay]) body {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--signup-scroll-y, 0px));
+  width: 100%;
+  overflow: hidden;
+}
+
+/* Phone keyboard up: Safari lets you scroll to the bottom of the screen behind the
+   keyboard, so the form sits at the bottom and scrolling ends at its last line.
+   The spacer, not justify-content:flex-end, so a form taller than the screen
+   still starts at the top instead of being cut off. */
+@media (max-width: 639px) {
+  [data-signup-overlay][data-keyboard] [data-signup-frame] { justify-content: flex-start; padding-bottom: 16px; }
+  [data-signup-overlay][data-keyboard] [data-signup-frame]::before { content: ""; flex: 1 1 0; }
+}

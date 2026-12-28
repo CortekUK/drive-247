@@ -13,6 +13,7 @@ import { Plus } from "lucide-react";
 import { useExpenses, type Expense } from "@/hooks/use-expenses";
 import { ExpenseDialog } from "@/components/expenses/expense-dialog";
 import { Button } from "@/components/ui-v2/button";
+import { expenseDay } from "@/lib/expense-utils";
 import { DataRow, EmptyHint, List, Section, fmtDate, useFmt } from "./kit";
 
 export function VehicleExpensesSection({ vehicleId, readOnly }: { vehicleId: string; readOnly: boolean }) {
@@ -70,7 +71,7 @@ export function VehicleExpensesSection({ vehicleId, readOnly }: { vehicleId: str
             <DataRow
               key={e.id}
               label={e.category}
-              sub={fmtDate(String(e.expense_at ?? "").slice(0, 10))}
+              sub={fmtDate(expenseDay(e.expense_at))}
               stackRight
               right={
                 <div className="flex items-center gap-3 max-sm:justify-between">

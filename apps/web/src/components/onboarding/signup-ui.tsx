@@ -16,6 +16,7 @@
 
 import { createContext, forwardRef, useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import Image from "next/image";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Loader2 } from "lucide-react";
 
@@ -61,11 +62,11 @@ export const SIGNUP_LEAD = "max-w-[52ch] text-[15px] leading-relaxed text-pretty
  * phones, or iOS zooms the page into the field).
  */
 export const SIGNUP_INPUT =
-  "h-12 [@media(max-height:880px)]:h-10 [@media(max-height:700px)]:mt-0 rounded-none border-0 border-b border-foreground/15 bg-transparent px-0 text-[18px] shadow-none md:text-[18px] max-sm:text-[17px] caret-indigo-600 placeholder:text-foreground/25 focus-visible:border-indigo-600 focus-visible:ring-0 focus-visible:shadow-[inset_0_-1px_0_0_var(--color-indigo-600)] aria-invalid:border-red-500 aria-invalid:ring-0 dark:bg-transparent dark:border-white/15 dark:caret-indigo-400 dark:placeholder:text-white/25 dark:focus-visible:border-indigo-400 dark:focus-visible:shadow-[inset_0_-1px_0_0_var(--color-indigo-400)] dark:aria-invalid:ring-0";
+  "h-12 [@media(max-height:880px)]:h-11 [@media(max-height:700px)]:mt-0 rounded-xl border border-zinc-300 bg-white px-3.5 text-[18px] shadow-none md:text-[18px] max-sm:text-[17px] caret-indigo-600 placeholder:text-foreground/25 focus-visible:border-indigo-600 focus-visible:ring-[3px] focus-visible:ring-indigo-600/15 focus-visible:shadow-none aria-invalid:border-red-500 aria-invalid:ring-0 dark:bg-white/[0.04] dark:border-white/20 dark:caret-indigo-400 dark:placeholder:text-white/25 dark:focus-visible:border-indigo-400 dark:focus-visible:shadow-none dark:aria-invalid:ring-0";
 
 /** The one forward action per screen: the questions' accent pill. */
 export const SIGNUP_PRIMARY =
-  "h-11 rounded-full bg-indigo-600 px-7 text-[15px] font-medium text-white shadow-none transition-[background-color,transform] duration-200 ease-out hover:bg-indigo-700 active:translate-y-px focus-visible:ring-[3px] focus-visible:ring-indigo-500/30 disabled:pointer-events-none disabled:bg-indigo-600/25 disabled:text-white/80 disabled:opacity-100 motion-reduce:transition-none dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:disabled:bg-indigo-500/25";
+  "h-11 rounded-full bg-[#4F2FE8] px-7 text-[15px] font-semibold text-white shadow-none transition-[background-color,transform] duration-200 ease-out hover:bg-[#3F22CC] active:translate-y-px focus-visible:ring-[3px] focus-visible:ring-indigo-500/30 disabled:pointer-events-none disabled:bg-[#4F2FE8]/40 disabled:text-white/90 disabled:opacity-100 motion-reduce:transition-none dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:disabled:bg-indigo-500/25";
 
 /**
  * The footer's two angle brackets (Ghulam, 2026-11-23: "just the angle
@@ -186,9 +187,11 @@ const audienceFont = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["800"], di
  * written, in capitals; one line on phones (10px below 360px wide, where 11px
  * no longer fits). No question, field or step is added.
  */
-export const AUDIENCE_LABEL = "For car rental businesses & Turo hosts";
+export const AUDIENCE_LABEL = "Built for independent rental operators";
 
 export function AudienceLabel({ className }: { className?: string }) {
+  // Ghulam, 21 Dec: the pill had no purpose; it is no longer shown.
+  if (AUDIENCE_LABEL) return null;
   return (
     <p
       data-testid="signup-audience-label"
@@ -201,6 +204,66 @@ export function AudienceLabel({ className }: { className?: string }) {
     >
       {AUDIENCE_LABEL}
     </p>
+  );
+}
+
+/**
+ * On for the account screens: their headings keep some room at each side on a
+ * phone. The close button is in the screen's top right corner on every size
+ * (Ghulam, 22 Dec), not in the heading's row.
+ */
+export const PhoneHeadingRoomContext = createContext(false);
+
+export function PhoneHeadingRow({ children }: { children: ReactNode }) {
+  if (!useContext(PhoneHeadingRoomContext)) return <>{children}</>;
+  return <div className="relative w-full max-sm:px-9">{children}</div>;
+}
+
+/**
+ * The wait between the last question and the build screen: the Drive247 mark
+ * with a ring turning round it. Shown on `SignupWash`, the build screen's own
+ * background, so the two read as one screen (Ghulam, 22 Dec).
+ */
+export function SignupLogoLoader({ label }: { label: string }) {
+  return (
+    <div role="status" className="flex min-h-[40vh] flex-col items-center justify-center gap-5 text-center">
+      <SignupLogoMark />
+      {/* Keyed: a new line fades in while the logo above it keeps turning. */}
+      <p key={label} className="animate-in fade-in-0 text-[15px] text-muted-foreground duration-500 motion-reduce:animate-none">{label}</p>
+    </div>
+  );
+}
+
+/** The logo turns by the clock, here and in the portal (logo-loader.tsx), so it
+ *  does not jump back to its start when one page hands over to the next. 19.8 s
+ *  is the shortest time that is a whole number of both its turns. */
+function turnByTheClock(el: HTMLDivElement | null) {
+  el?.getAnimations?.({ subtree: true }).forEach((a) => {
+    a.startTime = -(performance.timeOrigin % 19_800);
+  });
+}
+
+/**
+ * The free trial wait: the logo in the exact middle of the window. The trial step
+ * and the build both use it, so only the line under the logo changes between them.
+ */
+export function SignupWaitScreen({ label }: { label: string }) {
+  return (
+    <div className="pointer-events-none fixed inset-0 flex items-center justify-center px-6">
+      <SignupLogoLoader label={label} />
+    </div>
+  );
+}
+
+/** The mark and its ring alone, for a wait inside a smaller box. */
+export function SignupLogoMark() {
+  return (
+    <div aria-hidden ref={turnByTheClock} className="signup-logo-loader">
+      <span className="signup-logo-loader-ring" />
+      <span className="signup-logo-loader-mark">
+        <Image src="/apple-touch-icon.png" alt="" width={180} height={180} priority />
+      </span>
+    </div>
   );
 }
 
@@ -223,9 +286,11 @@ export function ScreenHead({
   return (
     <div className="flex flex-col items-center gap-4 text-center">
       {audience ? <AudienceLabel className={cn(SIGNUP_RISE, "-mb-1")} /> : null}
-      <h2 id={titleId} className={cn(SIGNUP_TITLE, SIGNUP_RISE, "max-w-[22ch]")}>
-        {title}
-      </h2>
+      <PhoneHeadingRow>
+        <h2 id={titleId} className={cn(SIGNUP_TITLE, SIGNUP_RISE, "mx-auto max-w-[22ch] max-sm:text-[23px] max-sm:leading-tight")}>
+          {title}
+        </h2>
+      </PhoneHeadingRow>
       {lead ? <p className={cn(SIGNUP_LEAD, SIGNUP_RISE, "signup-rise-2 mx-auto", leadClassName)}>{lead}</p> : null}
     </div>
   );
@@ -331,7 +396,7 @@ export function StepLines({
  */
 export function SignupWash() {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+    <div aria-hidden data-signup-wash="" className="pointer-events-none fixed inset-0 overflow-hidden">
       <div className="absolute inset-0 bg-[radial-gradient(70rem_50rem_at_105%_-10%,hsl(249_69%_51%/0.20),transparent_55%),radial-gradient(60rem_48rem_at_-8%_-6%,hsl(247_92%_60%/0.16),transparent_52%),radial-gradient(55rem_45rem_at_50%_115%,hsl(249_69%_51%/0.12),transparent_55%),linear-gradient(180deg,hsl(249_69%_51%/0.07)_0%,transparent_45%)] dark:bg-[radial-gradient(70rem_50rem_at_105%_-10%,hsl(249_69%_60%/0.24),transparent_55%),radial-gradient(60rem_48rem_at_-8%_-6%,hsl(247_92%_66%/0.18),transparent_52%),radial-gradient(55rem_45rem_at_50%_115%,hsl(249_69%_60%/0.14),transparent_55%),linear-gradient(180deg,hsl(249_69%_60%/0.08)_0%,transparent_45%)]" />
       <div className="absolute -top-48 -right-48 size-[44rem] rounded-full bg-[hsl(249_69%_51%/0.08)] blur-[130px] motion-reduce:hidden dark:bg-[hsl(249_69%_60%/0.12)]" />
       <div className="absolute -bottom-48 -left-48 size-[44rem] rounded-full bg-[hsl(247_92%_60%/0.07)] blur-[130px] motion-reduce:hidden dark:bg-[hsl(247_92%_66%/0.10)]" />

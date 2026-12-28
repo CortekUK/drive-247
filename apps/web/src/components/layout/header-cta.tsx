@@ -33,6 +33,28 @@ import { getBrowserSupabase } from "@/lib/supabase/browser";
 const BUTTON_CLASS =
   "bg-indigo-600 px-5 text-sm font-normal text-white shadow-lg shadow-indigo-600/25 transition-all hover:bg-indigo-700 hover:shadow-xl hover:shadow-indigo-600/30 dark:bg-indigo-500 dark:hover:bg-indigo-600";
 
+// Staging and the ray sites share one database, so the address saved at signup
+// is always the live form ({slug}.portal.drive-247.com). On those sites the
+// button goes to this site's own portal instead (Hamza, 22 Dec), the same fixed
+// list as supabase/functions/_shared/drive247-sites.ts.
+const SITE_PORTAL_ROOTS: Record<string, string> = {
+  "staging.drive-247.com": "portal.staging.drive-247.com",
+  "ray1.drive-247.com": "portal.ray1.drive-247.com",
+  "ray2.drive-247.com": "portal.ray2.drive-247.com",
+  "ray3.drive-247.com": "portal.ray3.drive-247.com",
+};
+
+function portalForThisSite(saved: string): string {
+  const root = SITE_PORTAL_ROOTS[window.location.host];
+  if (!root) return saved;
+  try {
+    const slug = new URL(saved).hostname.split(".")[0];
+    return slug ? `https://${slug}.${root}` : saved;
+  } catch {
+    return saved;
+  }
+}
+
 interface PortalAccess {
   portal_url: string | null;
   company_name: string | null;
@@ -78,7 +100,7 @@ export function HeaderCta({
         }
 
         const row = (Array.isArray(data) ? data[0] : data) as PortalAccess | undefined;
-        setPortalUrl(row?.is_active && row.portal_url ? row.portal_url : null);
+        setPortalUrl(row?.is_active && row.portal_url ? portalForThisSite(row.portal_url) : null);
       } catch (e) {
         if (alive) {
           console.warn("[header] portal access check threw:", e);
