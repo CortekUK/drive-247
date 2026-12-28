@@ -8,6 +8,7 @@ import {
   changedFields,
   costProblem,
   datesProblem,
+  eventText,
   offSiteReasons,
   plateTakenText,
   shownCarStatus,
@@ -54,6 +55,17 @@ describe("06 finding a car", () => {
   it("06.20 the words for a taken plate", () => {
     expect(plateTakenText(" nwd-1042 ")).toBe("You already have a car with plate NWD-1042.");
   });
+});
+
+describe("06 activity", () => {
+  const money = (n: number) => `$${n.toLocaleString("en-US")}`;
+  it.each([
+    ["disposal", "Vehicle sold for 9000 (gain 700)", "Retired, sold for $9,000"],
+    ["disposal", "Vehicle sold for 0 (loss 8300)", "Retired"],
+    ["disposal", "Disposal reversed - vehicle returned to available", "Retire undone, back in the fleet"],
+    ["service_removed", "New tires @ 31000", "Removed service: New tires @ 31000"],
+    ["service_added", "New tires @ 31000", "New tires @ 31000"],
+  ])("06.26 %s '%s'", (event_type, summary, says) => expect(eventText({ event_type, summary }, money)).toBe(says));
 });
 
 describe("06 expenses", () => {

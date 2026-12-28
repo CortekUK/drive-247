@@ -13,7 +13,8 @@ export interface VehicleEvent {
   created_at: string;
 }
 
-export function useVehicleEvents(vehicleId: string) {
+/** A car's activity, newest first. Read again each time `open` turns true, so it always has the last change. */
+export function useVehicleEvents(vehicleId: string, open: boolean) {
   const { tenant } = useTenant();
 
   // Fetch events for a vehicle
@@ -27,12 +28,15 @@ export function useVehicleEvents(vehicleId: string) {
         .select('*')
         .eq('tenant_id', tenant.id)
         .eq('vehicle_id', vehicleId)
-        .order('event_date', { ascending: false });
+        // When it happened. `event_date` is midnight UTC for a sale, which put it below that day's
+        // other events and, in the US, on the evening before.
+        .order('created_at', { ascending: false });
 
       if (error) throw error;
       return data as VehicleEvent[];
     },
-    enabled: !!tenant && !!vehicleId,
+    enabled: !!tenant && !!vehicleId && open,
+    staleTime: 0,
   });
 
   return {

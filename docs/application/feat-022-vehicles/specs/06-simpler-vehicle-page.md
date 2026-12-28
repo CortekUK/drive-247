@@ -32,6 +32,7 @@ The page of one car in the portal, and the rows of the Vehicles list. Approved b
 - **06.24** An expense belongs to the day it is on where the person is: 8 PM on the 28th in New York is the 28th on the car page, in the money and in the monthly chart.
 - **06.25** A receipt that is not a JPG, PNG, WebP or PDF, or is over 10 MB, is refused when it is picked. An amount with more than 2 decimals, or of $10 million or more, is refused with a message under the box.
 - **06.26** A sold car is called "Retired" everywhere: the message, the filter and the export. The money lists its price as "Sale". A removed service says "Removed service" in Activity.
+- **06.27** Activity is read again each time it opens and lists the newest first, by the moment each thing happened.
 
 ## Worked examples
 What the "What it cost" card says was paid on a contract (first payment + months × monthly + last payment):
@@ -59,8 +60,8 @@ Retire and Undo do the same as before, in a window of their own. Removing a serv
 ## Proof
 | Statement | Proved by |
 |---|---|
-| 06.2 (the addresses), 06.4, 06.6, 06.8 (the rules), 06.9, 06.11 (the order), 06.12 (the refusals), 06.15, 06.17 (the rule), 06.20 (the words), 06.23, 06.24, 06.25 (the refusals), the worked examples | `evals/06-simpler-vehicle-page.test.ts` (Vitest) |
-| 06.1 to 06.26 on screen | QA report items 15 to 26 (a person has to see it) |
+| 06.2 (the addresses), 06.4, 06.6, 06.8 (the rules), 06.9, 06.11 (the order), 06.12 (the refusals), 06.15, 06.17 (the rule), 06.20 (the words), 06.23, 06.24, 06.25 (the refusals), 06.26 (Activity's words), the worked examples | `evals/06-simpler-vehicle-page.test.ts` (Vitest) |
+| 06.1 to 06.27 on screen | QA report items 15 to 26 (a person has to see it) |
 
 ## Not in this spec
 The older car page. The Add Vehicle form (spec 02). Deleting a car: the new page has never had it.

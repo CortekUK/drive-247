@@ -171,7 +171,7 @@ export function VehicleDetailV2({ vehicleId }: { vehicleId: string }) {
   const { photos, isLoading: photosLoading, upload, remove, makeCover, isUploading } = useVehiclePhotos(vehicleId);
   const { rentals, isLoading: rentalsLoading } = useVehicleRentals(vehicleId);
   const { pl } = useVehiclePL(vehicleId);
-  const { events, isLoading: eventsLoading } = useVehicleEvents(vehicleId);
+  const { events, isLoading: eventsLoading } = useVehicleEvents(vehicleId, view.window === "activity");
   const { serviceRecords, addService, deleteService } = useVehicleServices(vehicleId);
   const { files, uploadFile, deleteFile, downloadFile, isUploading: isUploadingFile } = useVehicleFiles(vehicleId);
   const { blockedDates, addBlockedDate, deleteBlockedDate } = useBlockedDates(vehicleId);
