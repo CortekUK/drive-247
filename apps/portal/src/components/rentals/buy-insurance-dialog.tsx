@@ -457,8 +457,8 @@ export function BuyInsuranceDialog({
     <>
     <Dialog open={open} onOpenChange={(v) => { if (!purchasing) handleClose(); }}>
       <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+        <DialogHeader className="text-left">
+          <DialogTitle className="flex items-center gap-2 max-sm:flex-wrap max-sm:pr-8">
             <img src="/bonzah-logo.svg" alt="Bonzah" className="h-6 w-auto dark:hidden" />
             <img src="/bonzah-logo-dark.svg" alt="Bonzah" className="h-6 w-auto hidden dark:block" />
             {step === 1

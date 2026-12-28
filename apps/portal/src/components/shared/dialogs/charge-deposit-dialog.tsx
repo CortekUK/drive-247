@@ -227,7 +227,7 @@ export const ChargeDepositDialog = ({
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!busy) onOpenChange(v); }}>
       <DialogContent className="sm:max-w-[440px]">
-        <DialogHeader>
+        <DialogHeader className="text-left">
           <div className="flex items-center gap-2">
             <div className="h-8 w-8 rounded-full bg-amber-500/10 flex items-center justify-center">
               {phase === "refresh" ? (

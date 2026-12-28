@@ -143,7 +143,7 @@ export function CancelRentalDialog({
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+        <DialogHeader className="text-left">
           <DialogTitle className="flex items-center gap-2 text-red-600">
             <AlertTriangle className="h-5 w-5" />
             Cancel Rental
@@ -280,7 +280,7 @@ export function CancelRentalDialog({
           <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
             <p className="text-sm text-yellow-800">
               <strong>Note:</strong> This action will:
-              <ul className="list-disc list-inside mt-1 space-y-1">
+              <ul className="list-disc list-outside pl-4 mt-1 space-y-1">
                 <li>Cancel the rental and free the car for these dates</li>
                 {isPreAuth ? (
                   <li>Release the payment hold on the customer's card</li>

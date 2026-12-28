@@ -1,6 +1,6 @@
 # QA report · feat-044 · Simpler rentals
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 19 checked
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 20 checked
 
 Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
 
@@ -138,3 +138,12 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - **Do:** Open a rental on your computer and press each part in the left list, from Customer to Handover. Scroll down inside each one. Do the same on your phone.
 - **You should see:** On Customer, the License front, License back and Selfie boxes inside the white Verification card. On Vehicle, the photos inside the Photos card. The map, the agreement and the insurance upload box whole. Nothing hanging out of a card.
 - [ ] Checked
+
+### 20. Every window of the rental page on a phone
+
+- **Why by hand:** spec 02.15, a layout.
+- **Do:** On your phone open R-946201 → Payments. Tap the Charges card, then the Payments card. Then on R-53f872 look at Payment plan and tap Keep the car longer. Close each one without saving.
+- **You should see:** "Charges" with Close beside it and "Add a charge" and "Take a payment" side by side under it. "Payment 1" with its days on one line, the amount and "Paid" under it. Every window with a gap on both sides.
+- [ ] Checked
+- [ ] **Failed** · Hamza · 28 Dec 2026, before the fix
+- **They said:** a screenshot of the Charges window on a phone, with Close over the title and "Take a payment" off the edge.

@@ -58,12 +58,12 @@ export function RentalVerificationNotice({ customerId, returnDate, className, wa
   if (!lines.length) return null;
 
   return (
-    <div className={`flex items-start gap-3 rounded-2xl border border-[#dc2626]/30 bg-[#dc2626]/5 p-3 text-sm ${className ?? ""}`} role="alert">
+    <div className={`flex items-start gap-x-3 gap-y-2 max-sm:flex-wrap rounded-2xl border border-[#dc2626]/30 bg-[#dc2626]/5 p-3 text-sm ${className ?? ""}`} role="alert">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[#dc2626]" />
-      <div className="grid flex-1 gap-1">
+      <div className="grid min-w-0 flex-1 gap-1 max-sm:basis-[calc(100%-1.75rem)]">
         {lines.map((l) => <p key={l}>{l}</p>)}
       </div>
-      {status !== "verified" && !warningsOnly && <VerificationCell customerId={c.id} customerName={c.name} status={status} size="xs" className="shrink-0" />}
+      {status !== "verified" && !warningsOnly && <VerificationCell customerId={c.id} customerName={c.name} status={status} size="xs" className="shrink-0 max-sm:ml-7" />}
     </div>
   );
 }

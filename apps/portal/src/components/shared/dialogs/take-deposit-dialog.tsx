@@ -165,7 +165,7 @@ export function TakeDepositDialog({
     <>
       <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
         <DialogContent className={`sm:max-w-md ${PHONE_FORM_DIALOG}`}>
-          <DialogHeader>
+          <DialogHeader className="text-left">
             <DialogTitle className="flex items-center gap-2">
               <Wallet className="h-5 w-5 text-primary shrink-0" />
               Take a deposit

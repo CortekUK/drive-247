@@ -144,7 +144,7 @@ export function VerifyDialogV2({ open, onOpenChange, customerId, customerName }:
                       <span className="block font-medium">{s.name}{s.kind === "free" ? " · Free" : s.availability === "live" ? " · Premium" : ""}</span>
                       <span className="block text-xs text-muted-foreground">{blocked ?? s.description}</span>
                     </span>
-                    <span className="shrink-0 text-right tabular-nums">{price}</span>
+                    <span className="shrink-0 text-right tabular-nums max-sm:max-w-20">{price}</span>
                   </label>
                 );
               })}

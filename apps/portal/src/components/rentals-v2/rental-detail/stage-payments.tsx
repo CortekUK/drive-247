@@ -373,13 +373,13 @@ export function StagePayments({ detail, refetch }: StageProps) {
             </p>
             <span className="flex-1" />
             {/* Apart on purpose: a hold is not money in. */}
-            <div data-tour="rental-deposit" className="flex items-center gap-3 rounded-3xl bg-muted/40 px-4 py-2.5 ring-1 ring-foreground/5">
+            <div data-tour="rental-deposit" className="flex items-center gap-3 max-sm:w-full rounded-3xl bg-muted/40 px-4 py-2.5 ring-1 ring-foreground/5">
               <Lock className="size-4 text-muted-foreground" />
               <div className="min-w-0">
                 <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Deposit</p>
                 <p className="text-sm font-medium tabular-nums">{depositWord}</p>
               </div>
-              <span className="ml-1 flex items-center gap-1">
+              <span className="ml-1 flex items-center gap-1 max-sm:ml-auto">
                 {deposit.status === "held" && (
                   <>
                     <Button size="xs" variant="outline" onClick={() => setRequest({ kind: "deposit-charge" })}>
@@ -843,7 +843,7 @@ function RefundLine({
         {!pending && <SyncMark kind="refund" sourceId={paymentId} />}
         {pending && <span className="ml-1.5 text-xs font-medium text-warning">Processing</span>}
       </span>
-      <span className="w-28 shrink-0 text-right font-medium tabular-nums text-destructive">− {usd(cents)}</span>
+      <span className="w-28 shrink-0 text-right font-medium tabular-nums text-destructive max-lg:w-auto">− {usd(cents)}</span>
     </div>
   );
 }
@@ -899,19 +899,23 @@ function SummaryCard({
   );
 }
 
-/** A full-view dialog's header: title and count, its actions, and Close. No ×. */
+/**
+ * A full-view dialog's header: title and count, its actions, and Close. No ×.
+ * On a phone Close stays beside the title and the actions take their own row:
+ * in one row they ran over the title and off the edge (Hamza, 28 Dec 2026).
+ */
 function ListHeader({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children?: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 px-9 pb-5 pt-8 max-sm:px-4 max-sm:pt-6">
-      <div className="min-w-0">
+    <div className="flex items-start justify-between gap-4 px-9 pb-5 pt-8 max-sm:flex-wrap max-sm:px-4 max-sm:pt-6">
+      <div className="min-w-0 max-sm:flex-1">
         <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>
         <DialogDescription className="mt-0.5">{sub}</DialogDescription>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2 max-sm:contents">
         <Button variant="ghost" size="sm" onClick={onClose}>
           Close
         </Button>
-        {children}
+        <div className="flex items-center gap-2 empty:hidden max-sm:w-full max-sm:[&>*]:flex-1">{children}</div>
       </div>
     </div>
   );
