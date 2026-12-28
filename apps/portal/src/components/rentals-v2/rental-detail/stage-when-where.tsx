@@ -841,7 +841,7 @@ function PlaceRow({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h3 className="w-16 shrink-0 font-heading text-sm font-semibold">{title}</h3>
         {editable ? (
-          <div role="radiogroup" aria-label={`${title}: how`} className="flex flex-wrap gap-1 rounded-full bg-muted/60 p-1">
+          <div role="radiogroup" aria-label={`${title}: how`} className="mr-auto flex flex-wrap gap-1 rounded-full bg-muted/60 p-1">
             {(["fixed", "location", "area"] as How[]).map((how) => {
               const Icon = HOW_LABEL[how].icon;
               const on = end.how === how;
@@ -866,11 +866,11 @@ function PlaceRow({
             })}
           </div>
         ) : (
-          <span className="text-xs font-medium text-muted-foreground">
+          <span className="mr-auto text-xs font-medium text-muted-foreground">
             {loc ? `At ${loc.name}` : HOW_LABEL[end.how][side]}
           </span>
         )}
-        <span className="ml-auto text-xs text-muted-foreground max-md:ml-0 max-md:basis-full">
+        <span className="text-xs text-muted-foreground max-md:basis-full">
           {feeName} <span className="font-semibold text-foreground">{feeText}</span>
         </span>
       </div>
