@@ -228,7 +228,8 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
   else overview = `${here.length} ${here.length === 1 ? "car is" : "cars are"} free here, ${tripLabel}. Choose a car.`;
 
   return (
-    <div className="mx-auto flex w-full max-w-[64rem] flex-1 flex-col px-5 sm:px-8">
+    // In the portal on a phone the page already has its 16px sides (feat-044, 02.27).
+    <div className={cn("mx-auto flex w-full max-w-[64rem] flex-1 flex-col px-5 sm:px-8", staff && "max-md:px-0 max-md:sm:px-0")}>
       <h1 className="mb-3 pr-12 text-[24px] font-medium tracking-[-0.03em] text-pv-fg sm:text-[28px]">Choose your car</h1>
 
       <div
@@ -398,7 +399,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
         className={cn(
           "sticky bottom-0 z-20 -mx-5 flex flex-col gap-3 border-t border-pv-fg/[0.08] bg-pv-bg/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 backdrop-blur-md sm:-mx-8 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:pb-3 lg:pt-3",
           // Edge to edge, and down onto the portal's bottom menu (61px of the 72px the page leaves for it).
-          staff && "max-md:-bottom-[11px] max-md:-mx-9 max-md:-mb-[11px] max-md:gap-2.5 max-md:px-9 max-md:pb-3 max-md:pt-3 max-md:sm:-mx-12 max-md:sm:px-12",
+          staff && "max-md:-bottom-[11px] max-md:-mx-4 max-md:-mb-[11px] max-md:gap-2.5 max-md:px-4 max-md:pb-3 max-md:pt-3 max-md:sm:-mx-4 max-md:sm:px-4",
           staff && open && panelSeen && "max-lg:static",
         )}
       >

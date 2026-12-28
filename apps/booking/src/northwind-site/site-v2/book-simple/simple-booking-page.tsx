@@ -399,13 +399,15 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
   };
 
   const ready = hydrated && loaded && restored && placesReady;
+  // In the portal on a phone the page already has its 16px sides (feat-044, 02.27).
+  const side = staff && "max-md:px-0 max-md:sm:px-0";
 
   return (
     // On a phone the portal's page keeps room at its end for the bottom menu. This
     // box must grow with its content, or the last button lies behind that menu.
     <div className={cn("relative flex flex-col", staff ? "min-h-full flex-1 max-md:flex-[1_0_auto]" : "min-h-dvh")}>
       {staff ? (
-        <button type="button" onClick={staff.onClose} aria-label="Close and go to rentals" title="Close" className={cn(CLOSE, step === "choose" && "max-sm:top-2")}>
+        <button type="button" onClick={staff.onClose} aria-label="Close and go to rentals" title="Close" className={cn(CLOSE, "max-md:-right-2.5", step === "choose" && "max-sm:top-2")}>
           <X aria-hidden className="size-5" strokeWidth={1.75} />
         </button>
       ) : (
@@ -414,11 +416,11 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
         </Link>
       )}
       {!ready || (staff && opening) ? (
-        <main className="flex-1 px-5 pt-16 sm:px-8">
+        <main className={cn("flex-1 px-5 pt-16 sm:px-8", side)}>
           <PaySkeleton />
         </main>
       ) : paid ? (
-        <main className="flex flex-1 flex-col px-5 pb-10 pt-16 sm:px-8 sm:pt-20">
+        <main className={cn("flex flex-1 flex-col px-5 pb-10 pt-16 sm:px-8 sm:pt-20", side)}>
           <div className="my-auto w-full">
             {paid.confirmed ? (
               <StepsScreen paid={paid} onGo={openRental} opening={opening} />
@@ -435,7 +437,7 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
           </div>
         </main>
       ) : step === "pay" && payVehicle ? (
-        <main className="flex-1 px-5 pb-10 pt-6 sm:px-8 sm:pt-8">
+        <main className={cn("flex-1 px-5 pb-10 pt-6 sm:px-8 sm:pt-8", side)}>
           <PayScreen vehicleId={payVehicle} placeLabel={placeLabel} onBack={() => go("choose")} onPaid={handlePaid} onBusyChange={setPaying} />
         </main>
       ) : (
