@@ -24,12 +24,11 @@
  * Tuesday, never an error. Anything destructive is red and never amber.
  * ────────────────────────────────────────────────────────────────────────── */
 
-import { AlertTriangle, Check, ChevronRight, ImageIcon, Sparkles } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDocumentSrc } from "@/components/shared/signed-document-image"; // QA I4.13: signed link (bucket going private)
 import { Button } from "@/components/ui-v2/button";
 import { Badge } from "@/components/ui-v2/badge";
-import type { SectionId } from "./sections";
 
 /* ══════════════════════════════════════════════════════════════════════════
    Dates
@@ -73,11 +72,6 @@ export const daysUntil = (iso: string | null | undefined) => {
   const to = new Date(`${dateOnly(iso)}T00:00:00`).getTime();
   if (Number.isNaN(to)) return null;
   return Math.round((to - from) / 86_400_000);
-};
-
-export const dayCount = (a: string | null, b: string | null) => {
-  if (!a || !b) return 0;
-  return Math.max(1, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86_400_000));
 };
 
 export type Expiry = { state: "none" | "valid" | "soon" | "expired"; label: string; days: number | null };
@@ -128,12 +122,6 @@ export const cardCls =
 export const listCls =
   "overflow-hidden rounded-3xl bg-muted/40 ring-1 ring-foreground/5 divide-y divide-foreground/5";
 
-export const inputCls =
-  "flex h-9 w-full rounded-3xl border border-transparent bg-input/50 px-3.5 py-1 text-sm outline-none transition-[color,box-shadow,background-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60";
-
-export const textareaCls =
-  "flex min-h-16 w-full resize-none rounded-2xl border border-transparent bg-input/50 px-3.5 py-3 text-sm outline-none transition-[color,box-shadow,background-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60";
-
 /** Tour anchor from a title: "Blocked with you" is `csec-blocked-with-you`. */
 const tourSlug = (prefix: string, title?: string) =>
   title ? `${prefix}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` : undefined;
@@ -173,91 +161,9 @@ export function Section({
   );
 }
 
-/**
- * A block that takes something away — blocking, deleting, rejecting.
- *
- * Given its own surface rather than a red button dropped into an ordinary card,
- * so that the moment the reader's eye lands on it they already know what kind
- * of thing lives here.
- */
-export function DangerSection({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-4xl bg-destructive/[0.04] p-6 ring-1 ring-destructive/15" data-tour={tourSlug("csec", title)}>
-      <h3 className="font-heading text-sm font-semibold text-destructive">{title}</h3>
-      {description && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>}
-      <div className="mt-5">{children}</div>
-    </div>
-  );
-}
-
-/**
- * A panel: fixed head, scrolling body.
- *
- * The screen is a fixed frame — nothing scrolls the page itself. Each column is
- * its own viewport-height column and only the CONTENT inside one moves, so a
- * title never scrolls out of view to reach a row below it.
- */
-export function Panel({
-  title,
-  description,
-  right,
-  children,
-}: {
-  title: string;
-  description?: string;
-  right?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    // Phones: the whole record scrolls as one page under the top bar instead.
-    // A fixed title above a scroll box left only ~400px for the card, which
-    // read as a card cut off halfway with dead space under it.
-    <div className="flex h-full min-h-0 w-full max-w-3xl flex-col max-md:h-auto">
-      <div className="flex shrink-0 items-start gap-4" data-tour={tourSlug("cpanel", title)}>
-        <div className="min-w-0 flex-1">
-          {/* The section's own name: the same once loaded, so a skeleton keeps it. */}
-          <h2 className="font-heading text-2xl font-medium tracking-tight" data-skeleton-keep>{title}</h2>
-          {description && <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>}
-        </div>
-        {right && <div className="shrink-0 pt-1">{right}</div>}
-      </div>
-
-      {/* `min-h-0` is load-bearing: without it a flex child refuses to shrink
-          below its content and the column grows the page instead of scrolling. */}
-      <div className="mt-7 min-h-0 flex-1 space-y-6 overflow-y-auto no-scrollbar pb-8 md:pr-1 max-md:mt-5 max-md:flex-none max-md:overflow-visible">{children}</div>
-    </div>
-  );
-}
-
 /* ══════════════════════════════════════════════════════════════════════════
    Controls
    ══════════════════════════════════════════════════════════════════════════ */
-
-export function Field({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <label className="mb-2 block text-sm font-medium">{label}</label>
-      {children}
-      {hint && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
 
 export function Toggle({
   checked,
@@ -439,43 +345,6 @@ export function Row({
   );
 }
 
-export function Stat({
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  tone?: "primary" | "success" | "warning" | "destructive";
-}) {
-  const tones = {
-    primary: "text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]",
-    success: "text-success",
-    warning: "text-warning",
-    destructive: "text-destructive",
-  } as const;
-  return (
-    <div className={cn(cardCls, "px-5 py-4")}>
-      <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 font-heading text-lg font-semibold tracking-tight tabular-nums", tone && tones[tone])}>
-        {value}
-      </p>
-      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
-export function Meta({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
-      <p className="mt-0.5 truncate max-lg:overflow-visible max-lg:whitespace-normal max-lg:[overflow-wrap:anywhere] text-xs font-medium">{value}</p>
-    </div>
-  );
-}
-
 /** Thin wrapper on ui-v2's Badge so the four tones map to one place. */
 export function Pill({
   tone,
@@ -516,7 +385,7 @@ export function Timeline({ steps }: { steps: { label: string; at?: string; done:
 
 export function EmptyHint({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-4xl bg-muted/40 px-6 py-8 text-center ring-1 ring-foreground/5">
+    <div data-tour="customer-empty" className="rounded-4xl bg-muted/40 px-6 py-8 text-center ring-1 ring-foreground/5">
       <p className="text-sm text-muted-foreground">{children}</p>
     </div>
   );
@@ -558,38 +427,6 @@ export function Thumb({
       </div>
       {caption && <p className="mt-2 truncate max-lg:overflow-visible max-lg:whitespace-normal max-lg:[overflow-wrap:anywhere] text-xs text-muted-foreground">{caption}</p>}
     </div>
-  );
-}
-
-/**
- * Names the inputs an output was built from, and lets you walk straight to
- * them. Half the point of the rail's three bands is lost if the reader has to
- * guess which one feeds which.
- */
-export function ProducedFrom({
-  sources,
-  onJump,
-}: {
-  sources: { key: SectionId; label: string }[];
-  onJump: (t: SectionId) => void;
-}) {
-  return (
-    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
-      <Sparkles className="size-3.5" />
-      Produced from
-      {sources.map((s, i) => (
-        <span key={s.key}>
-          <button
-            type="button"
-            onClick={() => onJump(s.key)}
-            className="cursor-pointer font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))] underline-offset-2 hover:underline"
-          >
-            {s.label}
-          </button>
-          {i < sources.length - 1 && <span className="text-muted-foreground"> and</span>}
-        </span>
-      ))}
-    </p>
   );
 }
 

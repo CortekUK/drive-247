@@ -31,6 +31,7 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft, CircleAlert, Receipt } from 'lucide-react-nw';
 
 import { formatDate, formatDateTime, formatTimestamp } from '@nw/components/portal/format';
+import { cancelWords, chargeWords } from '@nw/portal-v2/rentals/charge-words';
 import { formatBookingDates, formatNights } from '@nw/portal-v2/rentals/format';
 import { EmptyState, LoadError, PageHeader, Panel } from '@nw/portal-v2/primitives';
 import { PaymentStatusChip, RentalStatusChip, StatusChip } from '@nw/portal-v2/status-chip';
@@ -53,7 +54,8 @@ import { PaidBar } from '@nw/portal-v2/paid-bar';
 
 
 import { BookingStepsCard } from './booking-steps-card';
-import { RentalPlanCard, useUpcomingPayments } from './plan-card';
+import { RentalPlanCard, useExtraDays, useUpcomingPayments } from './plan-card';
+import { daysBetween } from '@nw/lib/split/split-rules';
 import { SecondaryDriverCard } from './secondary-driver-card';
 import { receivedCents, toCents } from '@/lib/customer-rules';
 import { useQuery } from '@tanstack/react-query';
@@ -69,8 +71,9 @@ const BOOKING_CATEGORIES = new Set([
   'rental', 'tax', 'service fee', 'delivery fee', 'collection fee', 'extras', 'insurance', 'security deposit', 'protection',
 ]);
 function useAfterRentalCharges(rentalId: string) {
+  const { distanceLabel } = useTenantBranding();
   return useQuery({
-    queryKey: ['nw-after-rental-charges', rentalId],
+    queryKey: ['nw-after-rental-charges', rentalId, distanceLabel],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('ledger_entries')
@@ -82,8 +85,9 @@ function useAfterRentalCharges(rentalId: string) {
         .filter((c) => !BOOKING_CATEGORIES.has(String(c.category ?? '').toLowerCase()) && Number(c.amount) > 0)
         .map((c) => ({
           id: c.id,
-          // "Damage · Scratch on the rear bumper - see return photo 1" -> keep the operator's words
-          label: (c.reference && c.reference.trim()) || String(c.category ?? 'Charge'),
+          // "Damage · Scratch on the rear bumper - see return photo 1" -> keep the operator's words;
+          // our own codes become words (charge-words.ts).
+          label: chargeWords(c.category, c.reference, distanceLabel),
           category: String(c.category ?? 'Charge'),
           amount: Math.round(Number(c.amount) * 100) / 100,
         }));
@@ -204,6 +208,8 @@ function BackLink() {
  */
 function RentalHeader({ rental }: { rental: CustomerRentalDetail }) {
   const money = useRentalMoney(rental);
+  // Paid in parts, with parts still to come: "Paid" would read as all of it.
+  const toCome = useUpcomingPayments(rental.id);
   return (
     <div className="flex flex-col gap-0.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -219,7 +225,11 @@ function RentalHeader({ rental }: { rental: CustomerRentalDetail }) {
           {/* Not on a cancelled rental: "Paid" there read as money kept (QA R12.8);
               the cancelled stripe below says what was refunded. */}
           {money === null && rental.paymentState !== 'unpaid' && rental.lifecycle !== 'cancelled' ? (
-            <PaymentStatusChip state={rental.paymentState} />
+            toCome > 0 && rental.paymentState === 'paid' ? (
+              <StatusChip tone="info">Paid so far</StatusChip>
+            ) : (
+              <PaymentStatusChip state={rental.paymentState} />
+            )
           ) : null}
           {rental.isExtended ? <StatusChip tone="info">Extended</StatusChip> : null}
         </span>
@@ -328,7 +338,9 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
     rental.vehicle?.colour,
     rental.vehicle?.fuelType,
     rental.vehicle?.category,
-  ].filter((value): value is string => typeof value === 'string' && value !== '');
+  ]
+    .filter((value): value is string => typeof value === 'string' && value !== '')
+    .map((value) => value.charAt(0).toUpperCase() + value.slice(1));
 
   // Derived from the allowance THIS booking was sold (override-aware), not from
   // the vehicle's current listing. `null` back from the engine means the tier is
@@ -349,9 +361,10 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
   // What came back on a cancelled rental (QA R12.8): the page said "cancelled"
   // and still showed the rental as Paid, with no word of the refund.
   const { payments: customerPayments } = useCustomerPayments();
-  const refundedHere = customerPayments
-    .filter((p) => p.rentalId === rental.id)
-    .reduce((sum, p) => sum + (Number(p.refunded) || 0), 0);
+  const refunds = customerPayments.filter((p) => p.rentalId === rental.id && (Number(p.refunded) || 0) > 0);
+  const refundedHere = refunds.reduce((sum, p) => sum + (Number(p.refunded) || 0), 0);
+  // Cash given back by hand never reaches a card.
+  const refundedToCard = refunds.length > 0 && refunds.every((p) => (p.method ?? 'Card') === 'Card');
   const delivered = rental.deliveryMethod === 'delivery' || !!rental.deliveryAddress;
   const pickupPlace = rental.deliveryAddress ?? rental.pickupLocation;
   const returnPlace = rental.collectionAddress ?? rental.returnLocation;
@@ -367,11 +380,11 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
             variant: 'red',
             title:
               refundedHere > 0
-                ? `This rental was cancelled · ${formatCurrency(refundedHere)} refunded to your card`
+                ? `This rental was cancelled · ${formatCurrency(refundedHere)} refunded${refundedToCard ? ' to your card' : ''}`
                 : 'This rental was cancelled',
             description:
-              rental.cancellationReason ??
-              (refundedHere > 0
+              cancelWords(rental.cancellationReason) ??
+              (refundedToCard
                 ? 'Refunds usually reach your account in 5 to 10 working days. If you did not expect this, contact us.'
                 : 'If you did not expect this, contact us and we will look into it'),
           }}
@@ -560,8 +573,19 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
 /** The price, itemised, with the total — the right column on a desktop, the dock's sheet on a phone. */
 function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetail; className?: string }) {
   const { formatCurrency } = useTenantBranding();
-  const { data: after = [] } = useAfterRentalCharges(rental.id);
+  const { data: charges = [] } = useAfterRentalCharges(rental.id);
+  // feat-033: extra days agreed but not charged yet. Once charged they are in the ledger charges above.
+  const { toCome, bookedUntil, dropped } = useExtraDays(rental.id);
+  const after = [...charges, ...toCome];
+  const extended = toCome.length > 0 || charges.some((c) => c.category.startsWith('Extension'));
   const afterTotal = Math.round(after.reduce((s, c) => s + c.amount, 0) * 100) / 100;
+  // The booking was priced for the days it was booked for, not for the days it has now.
+  const bookedDays = bookedUntil && rental.startDate ? Math.max(daysBetween(rental.startDate, bookedUntil), 1) : null;
+  const lines = bookedDays === null ? rental.breakdown.lines : rental.breakdown.lines.map((line) => {
+    if (line.key === 'vehicle') return { ...line, caption: `${bookedDays} day${bookedDays === 1 ? '' : 's'}` };
+    const extra = rental.extras.find((e) => e.perDay && line.key === `extra-${e.id}`);
+    return extra ? { ...line, amount: extra.unitPrice * extra.quantity * bookedDays } : line;
+  });
   // feat-024 (QA R13): with no itemised invoice, show what the
   // ledger has charged so far, so this card and the Payment bar agree.
   const { data: charged } = useRentalChargedCents(rental.id);
@@ -589,7 +613,7 @@ function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetai
   return (
     <DetailCard title="Price breakdown" className={className}>
       <div className="px-6 py-2">
-        {rental.breakdown.lines.map((line) => (
+        {lines.map((line) => (
           <div key={line.key} className="flex items-baseline justify-between gap-3 py-2">
             <span className="min-w-0 text-[13px] text-pv-muted-fg">
               {line.label}
@@ -607,24 +631,30 @@ function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetai
 
       <div className="mt-auto border-t border-pv-border px-6 py-4">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="text-[14px] font-semibold text-pv-fg">{afterTotal > 0 ? 'Booking total' : 'Total'}</span>
+          <span className="text-[14px] font-semibold text-pv-fg">{afterTotal > 0 || dropped > 0 ? 'Booking total' : 'Total'}</span>
           <span className="text-[22px] font-bold tracking-[-0.02em] tabular-nums text-pv-fg">
             {formatCurrency(rental.breakdown.total)}
           </span>
         </div>
-        {afterTotal > 0 ? (
+        {afterTotal > 0 || dropped > 0 ? (
           <div className="mt-3 border-t border-pv-border pt-3">
-            <p className="text-[12px] font-medium uppercase tracking-wider text-pv-muted-fg">After the rental</p>
+            <p className="text-[12px] font-medium uppercase tracking-wider text-pv-muted-fg">{dropped > 0 ? 'Changed after booking' : extended ? 'Added after booking' : 'After the rental'}</p>
             {after.map((c) => (
               <div key={c.id} className="flex items-baseline justify-between gap-3 py-1.5">
                 <span className="min-w-0 text-[13px] text-pv-muted-fg">{c.label}</span>
                 <span className="shrink-0 text-[13px] font-medium tabular-nums text-pv-fg">{formatCurrency(c.amount)}</span>
               </div>
             ))}
+            {dropped > 0 ? (
+              <div className="flex items-baseline justify-between gap-3 py-1.5">
+                <span className="min-w-0 text-[13px] text-pv-muted-fg">Later payments, cancelled when the rental ended</span>
+                <span className="shrink-0 text-[13px] font-medium tabular-nums text-pv-success">−{formatCurrency(dropped)}</span>
+              </div>
+            ) : null}
             <div className="mt-2 flex items-baseline justify-between gap-3">
-              <span className="text-[14px] font-semibold text-pv-fg">Total with charges after the rental</span>
+              <span className="text-[14px] font-semibold text-pv-fg">{extended || dropped > 0 ? 'Total now' : 'Total with charges after the rental'}</span>
               <span className="text-[18px] font-bold tabular-nums text-pv-fg">
-                {formatCurrency(Math.round((rental.breakdown.total + afterTotal) * 100) / 100)}
+                {formatCurrency(Math.round((rental.breakdown.total + afterTotal - dropped) * 100) / 100)}
               </span>
             </div>
           </div>
@@ -652,6 +682,7 @@ function PriceBreakdownCard({ rental, className }: { rental: CustomerRentalDetai
  * repeated: it is the header chip or the alert above.
  */
 function PaymentCard({ rental }: { rental: CustomerRentalDetail }) {
+  const { formatCurrency } = useTenantBranding();
   const { payments, isLoading } = useCustomerPayments();
   const { data: after = [] } = useAfterRentalCharges(rental.id);
   const { data: charged } = useRentalChargedCents(rental.id);
@@ -681,6 +712,8 @@ function PaymentCard({ rental }: { rental: CustomerRentalDetail }) {
       ),
     ) / 100;
 
+  const refunded = payments.filter((p) => p.rentalId === rental.id).reduce((sum, p) => sum + (Number(p.refunded) || 0), 0);
+
   // Klarna only ever pays the whole bill, so this is the one line about it.
   const withKlarna = paid > 0 && paid >= total && payments.some((p) => p.rentalId === rental.id && p.method === 'Klarna' && p.state === 'received');
 
@@ -695,6 +728,8 @@ function PaymentCard({ rental }: { rental: CustomerRentalDetail }) {
     <DetailCard title="Payment">
       <div className="grid gap-6 px-6 py-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0"><PaidBar paid={paid} total={total} />
+          {/* Paid is counted after refunds, so a refund on a settled rental must not read as money owed. */}
+          {refunded > 0 ? <p className="mt-3 text-sm text-pv-muted-fg">{formatCurrency(refunded)} was refunded to you</p> : null}
           {withKlarna ? <p className="mt-3 text-sm text-pv-muted-fg">Paid in full with Klarna</p> : null}
         </div>
         {facts.length > 0 ? (

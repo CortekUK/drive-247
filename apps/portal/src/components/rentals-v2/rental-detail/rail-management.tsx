@@ -70,8 +70,12 @@ const day = (iso: string | null) =>
     ? shortDay(new Date(`${String(iso).slice(0, 10)}T00:00:00`))
     : "Open-ended";
 
-/** The charges that make up the booking itself (not what was added after it). */
-const BOOKING_CATEGORIES = new Set(["Rental", "Tax", "Service Fee", "Delivery Fee", "Collection Fee", "Insurance", "Extras"]);
+/** The charges that make up the rental for the dates on the card. The dates move when the rental is made
+    longer, so the extra days' charges count too. Fines, mileage and other late charges do not. */
+const BOOKING_CATEGORIES = new Set([
+  "Rental", "Tax", "Service Fee", "Delivery Fee", "Collection Fee", "Insurance", "Extras",
+  "Extension Rental", "Extension Tax", "Extension Service Fee", "Extension Insurance",
+]);
 
 function plansOf(detail: RentalDetailV2, bookingTotal: number | null): Plan[] {
   const r = detail.rental;
@@ -218,10 +222,11 @@ function OverviewCard({ plans, onOpen, active }: { plans: Plan[]; onOpen: () => 
 
 export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
   // Adding a period changes the rental: not for read-only roles (QA R1.11).
-  const { canEdit } = useManagerPermissions();
+  const { canEdit, canSeePayments } = useManagerPermissions();
   const canWrite = canEdit("rentals");
   const { data: bookingTotal } = useQuery({
     queryKey: ["rail-booking-total-v2", detail.rental.id],
+    enabled: canSeePayments,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("ledger_entries")
@@ -229,10 +234,20 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
         .eq("rental_id", detail.rental.id)
         .eq("type", "Charge");
       if (error) throw error;
-      const sum = (data ?? []).filter((c: any) => BOOKING_CATEGORIES.has(c.category)).reduce((s: number, c: any) => s + Number(c.amount || 0), 0);
+      // Split payments: a later part is only billed on its day, so add the parts still to come.
+      const { data: parts, error: partsError } = await (supabase as any)
+        .from("rental_split_payments_view")
+        .select("total_amount")
+        .eq("rental_id", detail.rental.id)
+        .eq("state", "scheduled");
+      if (partsError) throw partsError;
+      const billed = (data ?? []).filter((c: any) => BOOKING_CATEGORIES.has(c.category)).reduce((s: number, c: any) => s + Number(c.amount || 0), 0);
+      const sum = (parts ?? []).reduce((s: number, p: any) => s + Number(p.total_amount || 0), billed);
       return sum > 0 ? Math.round(sum * 100) / 100 : null;
     },
   });
+  /* A finished or cancelled rental cannot be made longer. */
+  const over = /^(closed|completed|cancelled|rejected)$/i.test(String(detail.rental.status ?? ""));
   const router = useRouter();
   const searchParams = useSearchParams();
   const open = readExtension(searchParams);
@@ -285,7 +300,9 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
     const last = borrowed[borrowed.length - 1];
     draft.start = last.end ?? last.next ?? draft.start;
   }
-  const plans = [...plansOf(detail, bookingTotal ?? null), ...borrowed, ...(draft ? [draft] : [])];
+  const plans = [...plansOf(detail, bookingTotal ?? null), ...borrowed, ...(draft ? [draft] : [])].map((p) =>
+    canSeePayments ? p : { ...p, amount: null }
+  );
 
   return (
     /* Three bands (Oct 2 2026): Overview and the original booking pinned at
@@ -293,7 +310,7 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
        the extensions between them scroll. */
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 space-y-3">
-        {plans.length >= 2 && (
+        {plans.length >= 2 && canSeePayments && (
           <OverviewCard
             plans={plans}
             active={overviewOpen}
@@ -316,7 +333,9 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
               plan={p}
               active={p.draft ? !!open : viewing?.period === p.id}
               onOpen={
-                p.draft
+                !canSeePayments
+                  ? undefined
+                  : p.draft
                   ? open ? () => router.replace(extensionHref(detail.rental.id, open), { scroll: false }) : undefined
                   : () => router.replace(periodHref(detail.rental.id, { period: p.id, step: viewing?.step ?? "when" }), { scroll: false })
               }
@@ -329,11 +348,11 @@ export function RailManagement({ detail }: { detail: RentalDetailV2 }) {
         {!draft && <span aria-hidden className="min-h-4 w-px flex-1 shrink-0 self-center bg-primary/25 dark:bg-[hsl(var(--v2-link,var(--primary))/0.35)]" />}
       </div>
 
-      {!draft && <RenewalCard detail={detail} canWrite={canWrite} />}
+      {!draft && canSeePayments && <RenewalCard detail={detail} canWrite={canWrite} />}
 
       {/* The one place a new period is added: a later return day. Not a plan,
           so it never counts toward Overview; hidden while one is being set up. */}
-      {!draft && canWrite && (
+      {!draft && canWrite && canSeePayments && !over && (
         <div className="flex shrink-0 flex-col items-center pb-1">
           <button
             type="button"

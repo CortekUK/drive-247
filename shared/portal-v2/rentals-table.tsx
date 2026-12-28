@@ -58,6 +58,7 @@ export function formatRentalDate(value: string | null | undefined): string {
  */
 export const RENTAL_STATUS_TONE: Record<string, V2ListTone> = {
   Active: "success",
+  Late: "danger",
   Upcoming: "info",
   Pending: "warning",
   Completed: "muted",
@@ -69,6 +70,10 @@ export const RENTAL_STATUS_TONE: Record<string, V2ListTone> = {
 const WIDTHS = ["w-[20%]", "w-[28%]", "w-[16%]", "w-[16%]", "w-[20%]"] as const;
 /** The same columns with Total before Status (`showAmount`). */
 const WIDTHS_WITH_AMOUNT = ["w-[16%]", "w-[28%]", "w-[13%]", "w-[13%]", "w-[12%]", "w-[18%]"] as const;
+/** And with Owed after Total (`showOwed`). */
+const WIDTHS_WITH_OWED = ["w-[16%]", "w-[26%]", "w-[10%]", "w-[10%]", "w-[12%]", "w-[11%]", "w-[15%]"] as const;
+/** What is still to pay: red when there is something, quiet when it is all paid. */
+const OWED_TONE = { owed: V2_LIST_TONES.danger, paid: "text-v2-muted-fg", none: "text-v2-muted-fg" } as const;
 
 export interface RentalsTableRow {
   id: string;
@@ -93,6 +98,10 @@ export interface RentalsTableRow {
   tint?: string;
   /** What the rental was written for, already formatted. Drawn only with `showAmount`. */
   amount?: string | null;
+  /** What is still to pay, already formatted ("$124.30", "Paid"). Drawn only with `showOwed`. */
+  owed?: { text: string; state: keyof typeof OWED_TONE } | null;
+  /** Longer words for the status, in its colour ("27 days late" for Late). */
+  statusText?: string | null;
   /** Quiet chips after the status (the operator's Auto-extend). */
   meta?: readonly string[];
   /** Inert attributes on the row (tour anchors). */
@@ -105,6 +114,8 @@ export interface RentalsTableProps {
   partyLabel: string;
   /** Adds a Total column before Status (the operator list). */
   showAmount?: boolean;
+  /** Adds an Owed column after Total. Needs `showAmount`. */
+  showOwed?: boolean;
   onOpen: (id: string) => void;
   /** The scroll box the page's infinite scroll observes. */
   scrollRootRef?: RefObject<HTMLDivElement>;
@@ -119,18 +130,21 @@ export interface RentalsTableProps {
    * default: only the operator portal ships that CSS.
    */
   phoneCards?: boolean;
+  /** Below `md` the rows scroll with the page and the table sideways; see `ListTable`. */
+  phoneScroll?: boolean;
 }
 
-export function RentalsTable({ rows, partyLabel, showAmount = false, onOpen, scrollRootRef, sentinelRef, hasMore = false, maxHeight, phoneCards = false }: RentalsTableProps) {
+export function RentalsTable({ rows, partyLabel, showAmount = false, showOwed = false, onOpen, scrollRootRef, sentinelRef, hasMore = false, maxHeight, phoneCards = false, phoneScroll = false }: RentalsTableProps) {
   return (
-    <RentalsTableFrame scrollRootRef={scrollRootRef} maxHeight={maxHeight} partyLabel={partyLabel} showAmount={showAmount} phoneCards={phoneCards} footer={
+    <RentalsTableFrame scrollRootRef={scrollRootRef} maxHeight={maxHeight} partyLabel={partyLabel} showAmount={showAmount} showOwed={showOwed} phoneCards={phoneCards} phoneScroll={phoneScroll} footer={
       // The sentinel, inside the scroll container after the last row. The bars
       // read as "more coming" on a slow frame; `aria-hidden` because the count
-      // line under the card says the same thing in words.
+      // line under the card says the same thing in words. With `phoneScroll` it is
+      // as wide as the table, so a table swiped sideways still loads more.
       hasMore && (
-        <div ref={sentinelRef} aria-hidden="true" className="space-y-3 px-4 py-4">
+        <div ref={sentinelRef} aria-hidden="true" className={cn("space-y-3 px-4 py-4", phoneScroll && "min-w-[720px]")}>
           {[0, 1].map((row) => (
-            <div key={row} className="flex items-center gap-4">
+            <div key={row} className={cn("flex items-center gap-4", phoneScroll && "sticky left-4 w-fit")}>
               <div className="h-3 w-20 animate-pulse rounded-full bg-v2-muted" />
               <div className="h-3 w-28 animate-pulse rounded-full bg-v2-muted" />
               <div className="h-3 w-16 animate-pulse rounded-full bg-v2-muted" />
@@ -141,7 +155,7 @@ export function RentalsTable({ rows, partyLabel, showAmount = false, onOpen, scr
       )
     }>
       {rows.map((row) => (
-        <RentalRow key={row.id} row={row} onOpen={onOpen} showAmount={showAmount} partyLabel={partyLabel} />
+        <RentalRow key={row.id} row={row} onOpen={onOpen} showAmount={showAmount} showOwed={showOwed} partyLabel={partyLabel} />
       ))}
     </RentalsTableFrame>
   );
@@ -169,24 +183,31 @@ export function RentalsTableSkeleton({ partyLabel, rows = 4 }: { partyLabel: str
 function RentalsTableFrame({
   partyLabel,
   showAmount = false,
+  showOwed = false,
   scrollRootRef,
   maxHeight,
   phoneCards = false,
+  phoneScroll = false,
   footer,
   children,
 }: {
   partyLabel: string;
   showAmount?: boolean;
+  showOwed?: boolean;
   scrollRootRef?: RefObject<HTMLDivElement>;
   maxHeight?: number;
   phoneCards?: boolean;
+  phoneScroll?: boolean;
   footer?: ReactNode;
   children: ReactNode;
 }) {
-  const headings = showAmount
+  const withOwed = showAmount && showOwed;
+  const headings = withOwed
+    ? ["Rental #", partyLabel, "Pickup", "Return", "Total", "Owed", "Status"]
+    : showAmount
     ? ["Rental #", partyLabel, "Pickup", "Return", "Total", "Status"]
     : ["Rental #", partyLabel, "Pickup", "Return", "Status"];
-  const widths = showAmount ? WIDTHS_WITH_AMOUNT : WIDTHS;
+  const widths = withOwed ? WIDTHS_WITH_OWED : showAmount ? WIDTHS_WITH_AMOUNT : WIDTHS;
   const style: CSSProperties | undefined = maxHeight !== undefined ? { maxHeight } : undefined;
   return (
     <Card>
@@ -199,8 +220,9 @@ function RentalsTableFrame({
         className={cn(V2_LIST_CLASSES.scrollRoot, V2_LIST_CLASSES.fillViewport)}
         style={style}
         data-phone-cards={phoneCards ? "" : undefined}
+        data-phone-scroll={phoneScroll ? "" : undefined}
       >
-        <Table className="min-w-[720px] table-fixed">
+        <Table className={cn("table-fixed", withOwed ? "min-w-[840px]" : "min-w-[720px]")}>
           {/* Sticky while the body scrolls inside the card, nearly opaque with a
               blur behind it, so rows passing underneath stay hidden. */}
           <TableHeader className={V2_LIST_CLASSES.header}>
@@ -220,7 +242,7 @@ function RentalsTableFrame({
   );
 }
 
-function RentalRow({ row, onOpen, showAmount = false, partyLabel }: { row: RentalsTableRow; onOpen: (id: string) => void; showAmount?: boolean; partyLabel: string }) {
+function RentalRow({ row, onOpen, showAmount = false, showOwed = false, partyLabel }: { row: RentalsTableRow; onOpen: (id: string) => void; showAmount?: boolean; showOwed?: boolean; partyLabel: string }) {
   const open = () => {
     // Letting go of a drag-select inside the row fires a click on the row: that
     // is someone copying a reference, not asking to open the rental.
@@ -289,13 +311,18 @@ function RentalRow({ row, onOpen, showAmount = false, partyLabel }: { row: Renta
           <span className={V2_LIST_CLASSES.text}>{row.amount ?? "—"}</span>
         </TableCell>
       )}
+      {showAmount && showOwed && (
+        <TableCell className={cn(V2_LIST_CLASSES.cell, "tabular-nums")} data-label="Owed">
+          <span className={cn("text-sm", row.owed?.state === "owed" && "font-medium", OWED_TONE[row.owed?.state ?? "none"])}>{row.owed?.text ?? "—"}</span>
+        </TableCell>
+      )}
 
       {/* Status — one treatment for every value, hue the only thing that
           changes. The open indicator (row-open.tsx) sits at the row's end, in
           room the cell keeps for it, while the row is hovered or focused. */}
       <TableCell className={cn(V2_LIST_CLASSES.cell, ROW_OPEN_CELL)} data-label="Status">
         <div className="flex flex-wrap items-center justify-start gap-1.5">
-          <span className={cn("text-sm font-medium", V2_LIST_TONES[RENTAL_STATUS_TONE[row.status] ?? "muted"])}>{row.status}</span>
+          <span className={cn("text-sm font-medium", V2_LIST_TONES[RENTAL_STATUS_TONE[row.status] ?? "muted"])}>{row.statusText ?? row.status}</span>
           {row.meta?.map((chip) => (
             <span key={chip} className={V2_LIST_CLASSES.metaChip}>
               {chip}

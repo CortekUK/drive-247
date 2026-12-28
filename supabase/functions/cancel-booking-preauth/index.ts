@@ -235,20 +235,7 @@ serve(async (req) => {
         console.error("Failed to update rental:", rentalUpdateError);
       }
 
-      // 8. Ensure vehicle stays Available (it should already be)
-      if (payment.rental?.vehicle_id) {
-        const { error: vehicleUpdateError } = await supabase
-          .from("vehicles")
-          .update({
-            status: "Available",
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", payment.rental.vehicle_id);
-
-        if (vehicleUpdateError) {
-          console.error("Failed to update vehicle:", vehicleUpdateError);
-        }
-      }
+      // 8. The car's status is left alone, for the same reason as in reject-rental.
     }
 
     // 9. Cancel any unpaid charges for this rental

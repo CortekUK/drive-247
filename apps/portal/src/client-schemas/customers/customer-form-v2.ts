@@ -1,6 +1,6 @@
 // feat-003 (spec 02.5): the v2 add-customer schema. A fork of customer-form-modal.ts, which the v1 modal
-// keeps using unchanged. The one difference: email and phone are both optional, because adding a customer
-// no longer sends anything (D1); the Verify dialog offers "show a code" and "copy the link" without either.
+// keeps using unchanged. The difference: a phone is optional, and an email is required only when adding
+// (`newCustomerSchemaV2` below), because a new customer is emailed how to sign in.
 import { z } from "zod";
 import { cleanName, validBirthDate, validName, validPhone, RULE_MESSAGES } from "@/lib/customer-rules";
 
@@ -46,6 +46,16 @@ export const customerFormSchemaV2 = z.object({
       message: "Company name is required",
       path: ["company_name"],
     });
+  }
+});
+
+/**
+ * A NEW customer needs an email (feat-024 spec 08): it is what they sign in with. Somebody already
+ * on the list without one can still be edited, so this rule is only for adding.
+ */
+export const newCustomerSchemaV2 = customerFormSchemaV2.superRefine((data, ctx) => {
+  if (!data.email?.trim()) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Email is required: they sign in with it", path: ["email"] });
   }
 });
 

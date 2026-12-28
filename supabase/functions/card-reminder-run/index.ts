@@ -229,6 +229,7 @@ async function prepaidTrialEnding(supabase: any, nowMs: number, dryRun: boolean,
         .select("auth_user_id, email, name")
         .eq("tenant_id", t.id)
         .eq("role", "head_admin")
+        .eq("is_active", true)
         .order("created_at", { ascending: true })
         .limit(1)
         .maybeSingle();
@@ -306,8 +307,9 @@ function renderEmail(day: ReminderDay, words: ReturnType<typeof reminderWords>, 
     preheader: words.paragraphs[0].slice(0, 120),
     eyebrow: day === 13 ? "Last day tomorrow" : "Your free trial",
     title: escapeHtml(words.subject),
-    intro: [first, ...(steps ? [steps] : []), ...rest, "The Drive247 team"],
+    intro: [first, ...(steps ? [steps] : []), ...rest],
     cta: { label: "Add card", href: link },
+    outro: ["The Drive247 team"],
   });
 }
 

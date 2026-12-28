@@ -107,6 +107,13 @@ Deno.serve(async (req) => {
       return signupError("UNAUTHENTICATED", "Unauthorized", 401);
     }
 
+    // Hamza, 22 Dec: a one-time portal sign-in is made only when the caller is
+    // about to open the portal. Every new link cancels the last one, so making
+    // one on every resume left the browser holding a cancelled link
+    // ("otp_expired") whenever two resumes ran (page load + sign-in).
+    const body = await req.json().catch(() => ({}));
+    const wantsPortalSignIn = body?.portalSignIn === true;
+
     const meta = readSignupMeta(user);
     // Not an error: a signed-in visitor with no signup blob (e.g. someone who
     // finished months ago on another machine) just has nothing to resume.
@@ -118,7 +125,8 @@ Deno.serve(async (req) => {
       // sign-in link saved at signup expires within a day, so a fresh one is
       // made here, for the person already signed in (getUser above) only.
       const result = provisionedResult(meta, req.headers.get("origin"));
-      if (result) {
+      if (result && !wantsPortalSignIn) result.portalSignInUrl = null;
+      if (result && wantsPortalSignIn) {
         try {
           const { data: link, error: linkError } = await supabase.auth.admin.generateLink({
             type: "magiclink",

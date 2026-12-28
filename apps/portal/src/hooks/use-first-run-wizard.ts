@@ -8,6 +8,7 @@ import { useAuth } from '@/stores/auth-store';
 import { useIsLean } from '@/lib/lean-context';
 import { usePortalExperience } from '@/lib/v2-context';
 import {
+  FIRST_RUN_QUESTIONS_ON,
   FIRST_RUN_QUESTION_SET_VERSION,
   type FirstRunAnswers,
 } from '@/lib/first-run-questions';
@@ -67,7 +68,7 @@ export function useFirstRunWizard() {
   // Never on a v2 link: "How many vehicles are you starting with?" was the first
   // thing a company with years of rentals saw there, over every page (19 Dec 2026).
   const { v2Link } = usePortalExperience();
-  const isCanary = useIsLean() && !v2Link;
+  const isCanary = useIsLean() && !v2Link && FIRST_RUN_QUESTIONS_ON;
   const enabled = isCanary && !!tenant?.id;
 
   const query = useQuery({

@@ -58,6 +58,7 @@ import {
 } from "@/lib/analytics";
 import { readLead, saveLead } from "@/lib/signup-lead";
 import { isMockSignup } from "@/components/onboarding/mock-signup";
+import { signupEmailRefusal } from "@/components/onboarding/onboarding-api";
 import {
   forgetSignupEmail,
   markWelcomeBackShown,
@@ -66,8 +67,8 @@ import {
 } from "@/lib/signup-device";
 import {
   attributionFromDraft,
-  EMPTY_ATTRIBUTION,
   validateAttribution,
+  EMPTY_ATTRIBUTION,
   type AttributionDraft,
   type AttributionField,
 } from "@/lib/signup-attribution";
@@ -122,6 +123,8 @@ const roboto = Roboto({ subsets: ["latin"], weight: ["500"], display: "swap" });
  * B2's shell renders, so a code we do not know about is still shown somewhere.
  */
 const SERVER_FIELD_ERRORS: Partial<Record<string, AccountField>> = {
+  EMAIL_IN_SIGNUP: "email",
+  EMAIL_EXISTS_SIGN_IN: "email",
   EMAIL_INVALID: "email",
   EMAIL_DISPOSABLE: "email",
   EMAIL_IS_CUSTOMER: "email",
@@ -133,6 +136,9 @@ const SERVER_FIELD_ERRORS: Partial<Record<string, AccountField>> = {
   SLUG_TAKEN: "slug",
   TERMS_NOT_ACCEPTED: "acceptedTerms",
 };
+
+/** Under the email on step 1, with "Sign in" beside it (Hamza, 22 Dec). */
+const EMAIL_TAKEN = "This email is already associated with an account.";
 
 /** What the shell needs to know about the password-reset detour. */
 export interface ResetShellState {
@@ -279,7 +285,11 @@ export function AccountStep({
   // Password for the "you already started / already exist" sign-in panel. Kept
   // separate from `password` so switching panels never leaks one into the other.
   const [signInPassword, setSignInPassword] = React.useState("");
+  /** The sign-in screen's email: editable, filled from the prompt. */
+  const [signInEmail, setSignInEmail] = React.useState("");
   const [signInError, setSignInError] = React.useState<string | null>(null);
+  // An email problem is shown under the email, not under the password.
+  const [signInEmailError, setSignInEmailError] = React.useState<string | null>(null);
 
   // Password-recovery detour. Local to this step on purpose — a reset is not a
   // signup step, and adding it to the provider's reducer would put a state in
@@ -358,6 +368,11 @@ export function AccountStep({
     onClearError?.();
   };
 
+  // The sign-in screen's email follows whatever address the prompt carries.
+  React.useEffect(() => {
+    if (signInPrompt) setSignInEmail(normalizeEmail(signInPrompt.email));
+  }, [signInPrompt]);
+
   // An existing email was entered (or remembered): open the code, once per
   // address, so "Sign in with my password" is not reopened behind them.
   React.useEffect(() => {
@@ -370,9 +385,9 @@ export function AccountStep({
     setSignInError(null);
     setResetDoneFor(null);
     setResetView("request");
-    setAutoSend(rememberedRef.current !== promptEmail);
-    setWelcomeCode(true);
-    setResetOpen(true);
+    // Ghulam, 21 Dec: an existing account signs in with email and password.
+    // No code and no "new password" unless they press "Forgot password?".
+    setSignInEmail(promptEmail);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signInPrompt]);
 
@@ -399,18 +414,8 @@ export function AccountStep({
 
   /** "Already started? Sign in": the email typed below, or a nudge to type it. */
   const signInFromForm = () => {
-    const typed = normalizeEmail(email);
-    if (!typed) {
-      // Nothing to sign in AS. Point at the field rather than opening a panel
-      // with an empty, read-only address.
-      setErrors((prev) => ({
-        ...prev,
-        email: "Enter your email address, then press Sign in.",
-      }));
-      emailRef.current?.focus();
-      return;
-    }
-    onSignInInstead(typed);
+    // An empty email is fine: the sign-in screen asks for it.
+    onSignInInstead(normalizeEmail(email));
   };
 
   const honeypotRef = React.useRef<HTMLInputElement>(null);
@@ -441,7 +446,16 @@ export function AccountStep({
    * `slug` overrides the box: an address `repairSlug` rebuilt this submit,
    * which the provider's draft only receives on the next render.
    */
+  // Apple often sends no name, and the server then falls back to the start of
+  // the email ("neemaseifzadeh"). Ask for it instead (Neema, 20 Dec, item 9).
+  const [needsName] = React.useState(() => {
+    const name = initialValues.fullName.trim();
+    const local = (initialValues.email.split("@")[0] ?? "").trim().toLowerCase();
+    return !name || (!/\s/.test(name) && name.toLowerCase() === local);
+  });
+  const [ownerName, setOwnerName] = React.useState("");
   const tenantValues = (slug?: string): TenantFormValues => ({
+    ...(needsName && ownerName.trim().length >= 2 ? { ownerName: ownerName.trim() } : {}),
     companyName: tenant.companyName.trim(),
     slug: normalizeSlugClient(slug ?? tenant.slug),
     acceptedTerms: tenant.acceptedTerms,
@@ -638,7 +652,8 @@ export function AccountStep({
     if (!field) return {};
     // Prefer our own copy for codes we know; fall back to the server message
     // for forward compatibility.
-    const copy = SIGNUP_ERROR_COPY[error.code] ?? error.message;
+    const taken = error.code === "EMAIL_IN_SIGNUP" || error.code === "EMAIL_EXISTS_SIGN_IN";
+    const copy = taken ? EMAIL_TAKEN : (SIGNUP_ERROR_COPY[error.code] ?? error.message);
     return { [field]: copy } as FieldErrors<AccountField>;
   }, [error, staleServerError]);
 
@@ -690,8 +705,12 @@ export function AccountStep({
   // Submit
   // -------------------------------------------------------------------------
 
-  const handleCreateAccount = (event: React.FormEvent<HTMLFormElement>) => {
+  /** Step 1 is asking the server whether the email is free. */
+  const [checkingEmail, setCheckingEmail] = React.useState(false);
+
+  const handleCreateAccount = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (checkingEmail) return;
     // `busy` is set synchronously by the provider before it awaits, so this
     // guard plus the disabled footer button makes a double-submit impossible
     // even on a fast double-click or an Enter key held down.
@@ -706,7 +725,6 @@ export function AccountStep({
     // rule is left out of the check.
     const all: FieldErrors<AccountField> = {
       ...withoutPassword(validateAccount({ fullName, email, password: "", ...tenantValue })),
-      ...validateAttribution(attribution),
       ...(page === BUSINESS_PAGE ? (tenantErrors(repairedSlug) ?? {}) : {}),
     };
     const pageErrors: FieldErrors<AccountField> = {};
@@ -724,6 +742,20 @@ export function AccountStep({
       // A rebuilt address has not been looked at yet; the verdict the field
       // reported was about the old one, so it must not block the last page.
       if (repairedSlug !== undefined) setSlugState({ kind: "idle" });
+      // Before anything else is asked: an email with an account stops here.
+      if (page === 0) {
+        setCheckingEmail(true);
+        const refusal = await signupEmailRefusal(email);
+        setCheckingEmail(false);
+        if (refusal) {
+          const refused: FieldErrors<AccountField> = {
+            email: refusal === "taken" ? EMAIL_TAKEN : SIGNUP_ERROR_COPY[refusal],
+          };
+          setErrors(refused);
+          reportErrors(refused);
+          return;
+        }
+      }
       captureStepCompleted(PAGE_STEP[page]);
       // The lead: saved the moment the first page is done, before any account
       // exists, so Bryan can call someone who stops here (lib/signup-lead.ts).
@@ -748,7 +780,6 @@ export function AccountStep({
     // hold an error the visitor never saw (an answer changed by Back).
     const nextErrors: FieldErrors<AccountField> = {
       ...withoutPassword(validateAccount({ fullName, email, password: "", ...tenantValue })),
-      ...validateAttribution(attribution),
       ...(tenantErrors(repairedSlug) ?? {}),
     };
     setErrors(nextErrors);
@@ -888,7 +919,7 @@ export function AccountStep({
    * skips the second screen entirely.
    */
   const handleOauth = (provider: OauthProvider) => {
-    if (busy) return;
+    if (busy || checkingEmail) return;
     setErrors({});
     // An answer given before pressing the button crosses the redirect, so they
     // are not asked twice. Without one, the question comes straight after sign-in.
@@ -897,9 +928,71 @@ export function AccountStep({
 
   const oauthEnabled = googleEnabled || appleEnabled;
 
+  // Google and Apple, then "or": on the signup screen and, so someone who
+  // signed up with Google or Apple finds it there too, on Sign in (Hamza, 22 Dec).
+  const oauthBlock = oauthEnabled ? (
+            <div className={cn("signup-rise signup-rise-2 mt-12 [@media(min-height:701px)_and_(max-height:880px)]:mt-10 [@media(min-height:620px)_and_(max-height:700px)]:mt-10 [@media(max-height:619px)]:mt-5", ONE_COLUMN_WIDTH)}>
+              {/*
+                Google's sign-in branding: white with a #747775 hairline and
+                #1F1F1F Roboto Medium in light, #131314 / #8E918F / #E3E3E3
+                in dark, the full-colour "G" at 18px. The pill is one of
+                Google's own button shapes.
+              */}
+              {googleEnabled && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => handleOauth("google")}
+                className={cn(
+                  roboto.className,
+                  "h-11 [@media(max-height:700px)]:h-10 w-full gap-2.5 rounded-full border-[#747775] bg-white px-6 text-[15px] font-medium text-[#1F1F1F] shadow-none transition-colors duration-200 ease-out hover:bg-[#f2f2f2] hover:text-[#1F1F1F] motion-reduce:transition-none dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#2a2a2c] dark:hover:text-[#E3E3E3]",
+                )}
+              >
+                <GoogleMark />
+                Continue with Google
+              </Button>
+              )}
+              {/*
+                Apple's sign-in branding: a black button with the white mark
+                (white with the black mark in dark), same shape as Google's.
+                Shown once Apple is switched on in Supabase (lib/apple-sign-in.ts).
+              */}
+              {appleEnabled && (
+                <Button
+                  type="button"
+                  disabled={busy}
+                  data-testid="signup-apple"
+                  onClick={() => handleOauth("apple")}
+                  className={cn(
+                    "h-11 [@media(max-height:700px)]:h-10 w-full gap-2.5 rounded-full bg-black px-6 text-[15px] font-medium text-white shadow-none transition-colors duration-200 ease-out hover:bg-zinc-800 motion-reduce:transition-none dark:bg-white dark:text-black dark:hover:bg-zinc-200",
+                    googleEnabled && "mt-3",
+                  )}
+                >
+                  <AppleMark />
+                  Continue with Apple
+                </Button>
+              )}
+              {/* "OR", clear of the button and easy to see (Ghulam, 2026-11-23). */}
+              <div role="separator" aria-label="or" className="mt-8 [@media(min-height:701px)_and_(max-height:880px)]:mt-6 [@media(min-height:620px)_and_(max-height:700px)]:mt-6 [@media(max-height:619px)]:mt-4 flex items-center gap-4 text-sm leading-none font-semibold tracking-[0.12em] text-foreground/70 uppercase dark:text-white/70">
+                <span aria-hidden className="h-px flex-1 bg-foreground/20 dark:bg-white/20" />
+                <span aria-hidden>or</span>
+                <span aria-hidden className="h-px flex-1 bg-foreground/20 dark:bg-white/20" />
+              </div>
+            </div>
+  ) : null;
+
   const handleSignIn = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
+    const typedEmail = normalizeEmail(signInEmail);
+    if (!typedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typedEmail)) {
+      setSignInError(null);
+      setSignInEmailError(typedEmail ? "Please enter a valid email address." : "Please enter your email address.");
+      document.getElementById("signup-signin-email")?.focus();
+      return;
+    }
+    setSignInEmailError(null);
     if (!signInPassword) {
       setSignInError("Please enter your password.");
       signInPasswordRef.current?.focus();
@@ -907,7 +1000,7 @@ export function AccountStep({
     }
     setSignInError(null);
     onSignIn({
-      email: normalizeEmail(signInPrompt?.email ?? email),
+      email: normalizeEmail(signInEmail),
       password: signInPassword,
     });
   };
@@ -948,7 +1041,7 @@ export function AccountStep({
   // Branch: sign in to continue (§5 rows 3, 4, 5 and 57).
   // -------------------------------------------------------------------------
   if (signInPrompt) {
-    const promptEmail = normalizeEmail(signInPrompt.email);
+    const promptEmail = normalizeEmail(signInEmail || signInPrompt.email);
 
     // The reset detour replaces the sign-in form entirely rather than rendering
     // beneath it: leaving a live password field behind a reset panel invites the
@@ -957,6 +1050,7 @@ export function AccountStep({
       return (
         <PasswordResetPanel
           email={promptEmail}
+          onEmailChange={setSignInEmail}
           view={resetView}
           onViewChange={setResetView}
           cooldownUntil={resetCooldownUntil}
@@ -966,7 +1060,8 @@ export function AccountStep({
           autoSend={autoSend}
           welcome={welcomeCode}
           onDone={(newPassword) => {
-            const signInNow = welcomeCode && Boolean(newPassword);
+            // A new password was just set: sign straight in to their portal.
+            const signInNow = Boolean(newPassword);
             leaveReset();
             // "Welcome back": straight in with the password just chosen, on to
             // the card step (or the dashboard when the signup is finished).
@@ -998,24 +1093,38 @@ export function AccountStep({
 
         {resetDoneFor === promptEmail && <PasswordResetSuccessNote />}
 
-        <div className={cn(SIGNUP_FIELDS, ONE_COLUMN, UNDER_HEAD)}>
+        {oauthBlock}
+
+        <div className={cn(SIGNUP_FIELDS, ONE_COLUMN, oauthEnabled ? "mt-8 [@media(max-height:880px)]:mt-6" : UNDER_HEAD)}>
           <div>
             <Label htmlFor="signup-signin-email" className={SIGNUP_LABEL}>
               Email
             </Label>
             <Input
               id="signup-signin-email"
+              placeholder="you@yourcompany.com"
               name="email"
               type="email"
               autoComplete="username"
-              value={signInPrompt.email}
-              readOnly
-              disabled
+              value={signInEmail}
+              disabled={busy}
+              autoFocus={!signInEmail}
+              aria-invalid={signInEmailError ? true : undefined}
+              aria-describedby={signInEmailError ? "signup-signin-email-error" : undefined}
+              onChange={(e) => {
+                setSignInEmail(e.target.value);
+                setSignInError(null);
+                setSignInEmailError(null);
+                setResetDoneFor(null);
+              }}
               className={cn(SIGNUP_INPUT, "mt-1")}
             />
+            {signInEmailError && (
+              <FieldError id="signup-signin-email-error">{signInEmailError}</FieldError>
+            )}
           </div>
 
-          <div>
+          <div className="relative">
             <Label htmlFor="signup-signin-password" className={SIGNUP_LABEL}>
               Password
             </Label>
@@ -1023,10 +1132,11 @@ export function AccountStep({
               <Input
                 ref={signInPasswordRef}
                 id="signup-signin-password"
+                placeholder="Your password"
                 name="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
-                autoFocus
+                autoFocus={Boolean(signInEmail)}
                 value={signInPassword}
                 disabled={busy}
                 aria-invalid={Boolean(inlineSignInError)}
@@ -1048,17 +1158,30 @@ export function AccountStep({
             {inlineSignInError && (
               <FieldError id="signup-signin-password-error">{inlineSignInError}</FieldError>
             )}
+            {/* On the label's line, at the right (Ghulam, 22 Dec). Last in the
+                markup, so Tab still goes from the email to the password. */}
+            <div className="absolute top-0 right-0 flex">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={openReset}
+                className={cn(
+                  SIGNUP_QUIET,
+                  "relative text-[13px] leading-normal font-medium whitespace-nowrap max-sm:after:absolute max-sm:after:-inset-x-2 max-sm:after:-top-3 max-sm:after:-bottom-1 max-sm:after:content-['']",
+                )}
+              >
+                Forgot password?
+              </button>
+            </div>
           </div>
         </div>
 
         <ColumnActions>
           <ColumnButton busy={busy}>{busy ? "Signing in…" : "Sign in"}</ColumnButton>
           <ColumnLinks>
-            <button type="button" disabled={busy} onClick={openReset} className={cn(SIGNUP_QUIET, SIGNUP_HIT, "max-sm:whitespace-nowrap")}>
-              Forgot password?
-            </button>
             <button type="button" disabled={busy} onClick={useDifferentEmail} className={cn(SIGNUP_QUIET, SIGNUP_HIT, "max-sm:whitespace-nowrap")}>
-              Use a different email
+              New here?{" "}
+              <span className="font-semibold text-indigo-600 dark:text-indigo-400">Create an account</span>
             </button>
           </ColumnLinks>
         </ColumnActions>
@@ -1101,6 +1224,22 @@ export function AccountStep({
         />
 
         <div className={cn(SIGNUP_FIELDS, ONE_COLUMN, UNDER_HEAD)}>
+          {needsName && (
+            <div>
+              <Label htmlFor="signup-owner-name" className={SIGNUP_LABEL}>
+                Your name
+              </Label>
+              <Input
+                id="signup-owner-name"
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                autoComplete="name"
+                placeholder="e.g. Jordan Miller"
+                disabled={busy}
+                className={cn(SIGNUP_INPUT, "mt-1")}
+              />
+            </div>
+          )}
           <TenantIdentityFields
             value={tenant}
             busy={busy}
@@ -1120,12 +1259,13 @@ export function AccountStep({
             autoFocusCompanyName
             askCityState
             cityStateRef={cityStateRef}
+            hideSlug
           />
         </div>
 
         <ColumnActions>
           <ColumnButton busy={busy} disabled={!tenant.acceptedTerms}>
-            {busy ? (paid ? "Setting up…" : "Saving…") : paid ? "Build my portal" : "Continue to payment"}
+            {busy ? (paid ? "Setting up…" : "Saving…") : paid ? "Build my portal" : "Create my workspace"}
           </ColumnButton>
         </ColumnActions>
       </form>
@@ -1325,73 +1465,12 @@ export function AccountStep({
             Neema, 7 Dec: the way back in sits at the top, where a returning
             operator on a phone sees it before scrolling (it was under Sign up).
           */}
-          <p className="signup-rise signup-rise-1 mt-3 text-center text-sm text-muted-foreground [@media(max-height:619px)]:mt-1">
-            Already started?{" "}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={signInFromForm}
-              className="font-semibold text-indigo-600 underline-offset-4 hover:underline disabled:opacity-50 dark:text-indigo-400"
-            >
-              Sign in
-            </button>
-          </p>
 
           {/*
             Google first (Ghulam, 2026-11-23): one click and they are in, so
             it leads, and "or" separates it from the form below.
           */}
-          {oauthEnabled && (
-            <div className={cn("signup-rise signup-rise-2 mt-12 [@media(min-height:701px)_and_(max-height:880px)]:mt-10 [@media(min-height:620px)_and_(max-height:700px)]:mt-10 [@media(max-height:619px)]:mt-5", ONE_COLUMN_WIDTH)}>
-              {/*
-                Google's sign-in branding: white with a #747775 hairline and
-                #1F1F1F Roboto Medium in light, #131314 / #8E918F / #E3E3E3
-                in dark, the full-colour "G" at 18px. The pill is one of
-                Google's own button shapes.
-              */}
-              {googleEnabled && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => handleOauth("google")}
-                className={cn(
-                  roboto.className,
-                  "h-11 [@media(max-height:700px)]:h-10 w-full gap-2.5 rounded-full border-[#747775] bg-white px-6 text-[15px] font-medium text-[#1F1F1F] shadow-none transition-colors duration-200 ease-out hover:bg-[#f2f2f2] hover:text-[#1F1F1F] motion-reduce:transition-none dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#2a2a2c] dark:hover:text-[#E3E3E3]",
-                )}
-              >
-                <GoogleMark />
-                Continue with Google
-              </Button>
-              )}
-              {/*
-                Apple's sign-in branding: a black button with the white mark
-                (white with the black mark in dark), same shape as Google's.
-                Shown once Apple is switched on in Supabase (lib/apple-sign-in.ts).
-              */}
-              {appleEnabled && (
-                <Button
-                  type="button"
-                  disabled={busy}
-                  data-testid="signup-apple"
-                  onClick={() => handleOauth("apple")}
-                  className={cn(
-                    "h-11 [@media(max-height:700px)]:h-10 w-full gap-2.5 rounded-full bg-black px-6 text-[15px] font-medium text-white shadow-none transition-colors duration-200 ease-out hover:bg-zinc-800 motion-reduce:transition-none dark:bg-white dark:text-black dark:hover:bg-zinc-200",
-                    googleEnabled && "mt-3",
-                  )}
-                >
-                  <AppleMark />
-                  Continue with Apple
-                </Button>
-              )}
-              {/* "OR", clear of the button and easy to see (Ghulam, 2026-11-23). */}
-              <div role="separator" aria-label="or" className="mt-8 [@media(min-height:701px)_and_(max-height:880px)]:mt-6 [@media(min-height:620px)_and_(max-height:700px)]:mt-6 [@media(max-height:619px)]:mt-4 flex items-center gap-4 text-sm leading-none font-semibold tracking-[0.12em] text-foreground/70 uppercase dark:text-white/70">
-                <span aria-hidden className="h-px flex-1 bg-foreground/20 dark:bg-white/20" />
-                <span aria-hidden>or</span>
-                <span aria-hidden className="h-px flex-1 bg-foreground/20 dark:bg-white/20" />
-              </div>
-            </div>
-          )}
+          {oauthBlock}
 
           {/* One column (Ghulam, 2026-11-23), with its own Sign up under it. */}
           <div className={cn(SIGNUP_FIELDS, ONE_COLUMN, oauthEnabled ? "mt-8 [@media(min-height:701px)_and_(max-height:880px)]:mt-6 [@media(min-height:620px)_and_(max-height:700px)]:mt-6 [@media(max-height:619px)]:mt-4" : "mt-10 [@media(max-height:880px)]:mt-6")}>
@@ -1409,7 +1488,7 @@ export function AccountStep({
                 autoFocus
                 placeholder="Jordan Miller"
                 value={fullName}
-                disabled={busy}
+                disabled={busy || checkingEmail}
                 maxLength={FIELD_MAX.fullName}
                 aria-invalid={Boolean(nameError)}
                 aria-describedby={nameError ? "signup-full-name-error" : undefined}
@@ -1439,7 +1518,7 @@ export function AccountStep({
                 spellCheck={false}
                 placeholder="you@yourcompany.com"
                 value={email}
-                disabled={busy}
+                disabled={busy || checkingEmail}
                 aria-invalid={Boolean(emailError)}
                 aria-describedby={
                   emailError
@@ -1460,7 +1539,21 @@ export function AccountStep({
                 className={cn(SIGNUP_INPUT, "mt-1")}
               />
               {emailError ? (
-                <FieldError id="signup-email-error">{emailError}</FieldError>
+                <FieldError id="signup-email-error">
+                  {emailError}
+                  {emailError === EMAIL_TAKEN ? (
+                    <>
+                      {" "}
+                      <button
+                        type="button"
+                        onClick={signInFromForm}
+                        className="font-semibold text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400"
+                      >
+                        Sign in
+                      </button>
+                    </>
+                  ) : null}
+                </FieldError>
               ) : emailSuggestion ? (
                 <p
                   id="signup-email-suggestion"
@@ -1484,7 +1577,8 @@ export function AccountStep({
               ) : null}
             </div>
 
-            {attributionFields(false)}
+            {/* "How did you hear about us?" and the phone are no longer asked here:
+                where someone came from is read from the ad link (Neema, 20 Dec, item 2). */}
           </div>
 
           {/*
@@ -1495,9 +1589,20 @@ export function AccountStep({
             already started comes after it.
           */}
           <ColumnActions>
-            <ColumnButton busy={false} disabled={busy}>Sign up</ColumnButton>
-
+            <ColumnButton busy={checkingEmail} disabled={busy}>{checkingEmail ? "Checking…" : "Sign up"}</ColumnButton>
           </ColumnActions>
+          {/* Ghulam, 21 Dec: the way back in sits at the very bottom. */}
+          <p className="mt-5 text-center text-sm text-muted-foreground">
+            Already have an account?{" "}
+            <button
+              type="button"
+              disabled={busy || checkingEmail}
+              onClick={signInFromForm}
+              className="font-semibold text-indigo-600 underline-offset-4 hover:underline disabled:opacity-50 dark:text-indigo-400"
+            >
+              Sign in
+            </button>
+          </p>
         </div>
       )}
 
@@ -1538,6 +1643,7 @@ export function AccountStep({
               autoFocusCompanyName
               askCityState
               cityStateRef={cityStateRef}
+              hideSlug
             />
           </div>
 
@@ -1545,7 +1651,7 @@ export function AccountStep({
             {/* Greyed out until the Terms are ticked, as the arrow was. */}
             <ColumnButton busy={busy} disabled={!tenant.acceptedTerms}>
               {/* Review 1 (V8): no code is sent at signup any more. */}
-              {busy ? "Saving…" : "Continue"}
+              {busy ? "Saving…" : "Create my workspace"}
             </ColumnButton>
             <button
               type="button"

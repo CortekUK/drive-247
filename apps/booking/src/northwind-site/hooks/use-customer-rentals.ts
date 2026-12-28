@@ -39,6 +39,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@nw/integrations/supabase/client';
 import { useCustomer } from '@nw/hooks/use-customer';
 import { useTenant, type Tenant } from '@nw/contexts/TenantContext';
+import { fuelWord } from '@nw/lib/vehicles/fuel-word';
 import {
   VEHICLE_PHOTO_COLUMNS,
   canRevealRegistration,
@@ -582,7 +583,7 @@ export function normalizeCustomerRental(
         year: vehicleRow.year,
         colour: vehicleRow.colour ?? vehicleRow.color,
         category: vehicleRow.category,
-        fuelType: vehicleRow.fuel_type,
+        fuelType: fuelWord(vehicleRow.fuel_type, tenant?.currency_code),
         imageUrl: vehicleImage(vehicleRow, tenant),
         dailyMileage: vehicleRow.daily_mileage,
         weeklyMileage: vehicleRow.weekly_mileage,

@@ -42,6 +42,9 @@ import { usePageSearch } from "@/components/shared/layout/page-search-slot";
 import { countActiveRentalFilters } from "@/components/rentals-v2/rentals-filter-panel";
 import { RentalsFilterPanel } from "@/components/rentals-v2/rentals-filter-panel";
 import { RentalsOverview } from "@/components/rentals-v2/rentals-overview";
+import { RentalStatusButtons } from "@/components/rentals-v2/rental-status-buttons";
+import { lateWords, neverRan, owedState } from "@/components/rentals-v2/rental-late";
+import { usePortalExperience } from "@/lib/v2-context";
 import { RentalsOverviewFlip } from "@/components/rentals-v2/rentals-overview-flip";
 import { ConnectedTimeline } from "@/components/timeline-v2/connected-timeline";
 import { useTenant } from "@/contexts/TenantContext";
@@ -55,7 +58,7 @@ import { useForcedEmptyState } from "@/hooks/use-forced-empty-state";
 import { useIsLean } from "@/lib/lean-context";
 import { TabTourButton } from "@/components/onboarding/tab-tour-button";
 import { HEADER_ACTIONS_V2, HEADER_PRIMARY_V2, HeaderIconButton } from "@/components/shared/header-icon-button-v2";
-import { useViewportFillCap } from "@/components/shared/list-table-v2";
+import { scrollsItself, useViewportFillCap } from "@/components/shared/list-table-v2";
 import { csvDate, csvFilename, downloadCsv } from "@/lib/csv-export";
 import { AutoSkeleton } from "@/components/skeleton-v2/auto-skeleton";
 import { skeletonRows } from "@/lib/skeleton-data";
@@ -135,15 +138,17 @@ const SKELETON_RENTALS: EnhancedRental[] = skeletonRows(8, (f) => ({
 }));
 const SKELETON_DATA = {
   allRentals: SKELETON_RENTALS,
+  everyRentals: SKELETON_RENTALS,
   stats: { total: 8, active: 3, closed: 3, pending: 2, avgDuration: 7 },
   totalCount: SKELETON_RENTALS.length,
+  statusCounts: {} as Record<string, number>,
 };
 
 export function RentalsListV2() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { tenant } = useTenant();
-  const { canEdit } = useManagerPermissions();
+  const { canEdit, canSeePayments } = useManagerPermissions();
   const createDraft = useCreateDraftRental();
   // The /dev preview switch for the teaching state (lib/dev-overrides.ts).
   // Inert outside development, and — although only northwind reaches this
@@ -217,7 +222,10 @@ export function RentalsListV2() {
     [searchParams]
   );
 
-  const { data, isLoading: rentalsLoading } = useEnhancedRentals(filters);
+  // A company that worked in v1 and is only looking at v2 has old rentals nobody
+  // closed: those keep the words they had (the same rule as the Payments stage).
+  const { v2Link } = usePortalExperience();
+  const { data, isLoading: rentalsLoading } = useEnhancedRentals(filters, { showLate: !v2Link });
   const isLoading = useSkeletonLoading(rentalsLoading);
 
   // `rentals` (the hook's own page slice) and `totalPages` are deliberately not
@@ -226,10 +234,12 @@ export function RentalsListV2() {
   //
   // While loading, the page renders placeholder rentals through its real
   // overview and table, and <AutoSkeleton> turns that into the skeleton.
-  const { allRentals, stats, totalCount } = isLoading ? SKELETON_DATA : data || {
+  const { allRentals, everyRentals, stats, totalCount, statusCounts } = isLoading ? SKELETON_DATA : data || {
     allRentals: [],
+    everyRentals: [],
     stats: null,
     totalCount: 0,
+    statusCounts: {} as Record<string, number>,
   };
 
   /**
@@ -313,7 +323,7 @@ export function RentalsListV2() {
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) showMore();
       },
-      { root: scrollRootRef.current, rootMargin: "300px 0px", threshold: 0 }
+      { root: scrollsItself(scrollRootRef.current) ? scrollRootRef.current : null, rootMargin: "300px 0px", threshold: 0 }
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
@@ -366,7 +376,10 @@ export function RentalsListV2() {
         }
       }
     });
-    router.push(`?${params.toString()}`);
+    // Straight into the address bar: `useSearchParams` follows it, Back still
+    // works, and nothing is asked of the server (router.push took 0.8 s).
+    const query = params.toString();
+    window.history.pushState(null, "", query ? `?${query}` : window.location.pathname);
   };
   /**
    * Lend the top bar this page's search and filter button.
@@ -424,19 +437,30 @@ export function RentalsListV2() {
     const currency = tenant?.currency_code || "USD";
     downloadCsv(
       csvFilename("rentals"),
-      ["Rental #", "Customer", "Vehicle", "Pickup", "Return", "Status", "Total", "Currency", "Booked on"],
+      ["Rental #", "Customer", "Vehicle", "Pickup", "Return", "Status", ...(canSeePayments ? ["Total", "Owed", "Currency"] : []), "Booked on"],
       allRentals.map((r) => [
         r.rental_number,
         r.customer?.name ?? "",
         r.vehicle ? `${r.vehicle.reg} (${r.vehicle.make} ${r.vehicle.model})` : "",
         csvDate(r.start_date),
         csvDate(r.end_date),
-        r.computed_status,
-        Number(r.billed_total ?? r.total_amount) || 0,
-        currency,
+        r.days_late ? lateWords(r.days_late) : r.computed_status,
+        ...(canSeePayments
+          ? [Number(r.billed_total ?? r.total_amount) || 0, neverRan(r.status) ? 0 : (r.owed_total ?? ""), currency]
+          : []),
         csvDate(r.created_at),
       ]),
     );
+  };
+
+  /** What a rental still owes, as the Owed column says it. */
+  const owedCell = (rental: EnhancedRental): RentalsTableRow["owed"] => {
+    const owed = Math.round((rental.owed_total ?? 0) * 100);
+    const state = rental.owed_total == null ? "none" : owedState(rental.status, Math.round((rental.billed_total ?? 0) * 100), owed);
+    return {
+      state,
+      text: state === "owed" ? formatCurrency(owed / 100, tenant?.currency_code || "USD") : state === "paid" ? "Paid" : "—",
+    };
   };
 
   /**
@@ -464,27 +488,9 @@ export function RentalsListV2() {
       : !filters.bonzahStatus && rental.bonzah_status === "quoted"
       ? "quoted"
       : null;
-    return {
-      id: rental.id,
-      reference: rental.rental_number,
-      // The FULL name: the first name alone turned every Smith into one row.
-      party: rental.customer.name,
-      // The car, so a row says which one went out without opening it (R1.2).
-      partySub: rental.vehicle
-        ? [[rental.vehicle.make, rental.vehicle.model].filter(Boolean).join(" "), rental.vehicle.reg].filter(Boolean).join(" · ")
-        : null,
-      amount: formatCurrency(Number(rental.billed_total ?? rental.total_amount) || 0, tenant?.currency_code || "USD"),
-      start: rental.start_date,
-      end: rental.end_date,
-      status: rental.computed_status,
-      tint:
-        flag === "cancelling"
-          ? "bg-red-500/5 border-l-2 border-l-red-500"
-          : flag === "balance" || flag === "quoted"
-          ? "bg-[#CC004A]/5 dark:bg-[#CC004A]/15 border-l-2 border-l-[#CC004A]"
-          : undefined,
-      note:
-        flag === "cancelling" ? (
+    const owed = owedCell(rental);
+    const flagNote =
+      flag === "cancelling" ? (
           <span className="flex items-center gap-1 text-[11px] font-medium text-red-600 dark:text-red-400">
             <XCircle className="size-3" />
             Cancellation requested
@@ -500,7 +506,39 @@ export function RentalsListV2() {
             <img src="/bonzah-logo-dark.svg" alt="" className="hidden h-3 w-auto dark:block" />
             Insurance quoted
           </span>
-        ) : undefined,
+        ) : null;
+    return {
+      id: rental.id,
+      reference: rental.rental_number,
+      // The FULL name: the first name alone turned every Smith into one row.
+      party: rental.customer.name,
+      // The car, so a row says which one went out without opening it (R1.2).
+      partySub: rental.vehicle
+        ? [[rental.vehicle.make, rental.vehicle.model].filter(Boolean).join(" "), rental.vehicle.reg].filter(Boolean).join(" · ")
+        : null,
+      amount: formatCurrency(Number(rental.billed_total ?? rental.total_amount) || 0, tenant?.currency_code || "USD"),
+      start: rental.start_date,
+      end: rental.end_date,
+      status: rental.computed_status,
+      statusText: rental.days_late ? lateWords(rental.days_late) : null,
+      owed,
+      tint:
+        flag === "cancelling"
+          ? "bg-red-500/5 border-l-2 border-l-red-500"
+          : flag === "balance" || flag === "quoted"
+          ? "bg-[#CC004A]/5 dark:bg-[#CC004A]/15 border-l-2 border-l-[#CC004A]"
+          : undefined,
+      note: (
+        <>
+          {/* On a phone Owed and Status are a swipe away, so what needs
+              somebody is said here, under the number. */}
+          {!!rental.days_late && <span className="text-xs font-medium text-destructive md:hidden">{lateWords(rental.days_late)}</span>}
+          {canSeePayments && owed?.state === "owed" && (
+            <span className="text-xs font-medium tabular-nums text-destructive md:hidden">{owed.text} owed</span>
+          )}
+          {flagNote}
+        </>
+      ),
       // Auto-extend is a fact about how the rental bills, not a state
       // competing with it: a quiet, uncoloured chip.
       meta: [
@@ -613,7 +651,9 @@ export function RentalsListV2() {
           front={
             <RentalsOverview
               stats={stats}
-              rentals={allRentals}
+              // The status buttons pick rows, not the graph: pressing Late sent
+              // it to "$0.00, down 100%" and moved the buttons under the pointer.
+              rentals={everyRentals}
               currencyCode={tenant?.currency_code || "USD"}
               filtered={countActiveRentalFilters(filters) > 0 || !!filters.search}
               onOpenCalendar={() => handleViewChange("calendar")}
@@ -637,6 +677,14 @@ export function RentalsListV2() {
       {currentView !== "calendar" && canEdit('rentals') && <RentalDrafts />}
       {currentView !== "calendar" && canEdit('rentals') && <CloseFinishedRentals />}
 
+      {currentView !== "calendar" && !teachEmptyRentals && (
+        <RentalStatusButtons
+          value={filters.status || "all"}
+          counts={statusCounts}
+          onChange={(status) => handleFiltersChange({ ...filters, status })}
+        />
+      )}
+
       {/* Calendar View */}
       {currentView === "calendar" ? (
             <ConnectedTimeline scope={{ kind: "all" }} fill onExit={() => handleViewChange("list")} />
@@ -650,14 +698,15 @@ export function RentalsListV2() {
               replaces the 520px from md up. */}
           <RentalsTable
             partyLabel="Customer"
-            showAmount
+            showAmount={canSeePayments}
+            showOwed
             rows={visibleRentals.map(toTableRow)}
             onOpen={(id) => router.push(`/rentals/${id}`)}
             scrollRootRef={scrollRootRef}
             sentinelRef={sentinelRef}
             hasMore={hasMore}
             maxHeight={tableFillCap}
-            phoneCards
+            phoneScroll
           />
 
           {/* No pager — just how much of the set is on screen.
@@ -699,7 +748,7 @@ export function RentalsListV2() {
       ) : (
         <div className="text-center py-8">
           <FileText className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-          <h3 className="text-lg font-medium mb-2">No rentals found</h3>
+          <h3 className="text-lg font-medium mb-2">{filters.status === "late" ? "Nothing is late" : "No rentals found"}</h3>
           <p className="text-muted-foreground mb-4">
             No rentals match your current filters
           </p>

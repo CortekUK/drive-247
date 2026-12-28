@@ -74,6 +74,29 @@ ${message ? `<p style="${P}border-left:3px solid #ddd;padding-left:14px;">${esca
   };
 }
 
+/** To the rental company, once an agreement is signed: the proof of who signed it, when and from where. */
+export function signingRecordEmail(input: {
+  documentId: string;
+  to: string;
+  customerName: string;
+  title: string;
+  pdfBase64: string;
+}): AgreementEmail {
+  const who = input.customerName || 'Your customer';
+  return {
+    to: input.to,
+    subject: oneLine(`Signing record: ${input.title}, ${who}`),
+    idempotencyKey: `signing-record-${input.documentId}`,
+    attachment: { filename: 'Signing record.pdf', base64: input.pdfBase64 },
+    content: `<tr><td style="padding:40px 35px;">
+<h1 style="color:#1a1a1a;margin:0 0 20px;font-size:24px;">Agreement signed</h1>
+<p style="${P}">${escapeHtml(who)} has signed: <strong>${escapeHtml(input.title)}</strong>.</p>
+<p style="${P}">The signing record is attached. It shows who signed, when, and from where. Keep it with the agreement: it is your proof if the signature is ever questioned.</p>
+<p style="${P}">You can also download it in your portal: open Agreements, then the agreement, then Signing record.</p>
+</td></tr>`,
+  };
+}
+
 /** One email per person, so nobody sees who else was copied in. */
 export function signedCopyEmails(input: {
   id: string;

@@ -1922,110 +1922,16 @@ html[data-trax-panel] {
 }
 
 /* ===========================================================================
- * Phone cards for every v2 list (boss, Nov 2026: mobile first). Below `md` a
- * list table is not a 720–880px table scrolled sideways inside a 520px box;
- * each row is a compact block that scrolls with the page:
- *
- *   LWK678                                   ← first cell, the record's name
- *   MAKE / MODEL     YEAR    COLOR   STATUS  ← every other column, its name
- *   toyota corolla   2021    White   Available  as a small label over it
- *
- * Nothing desktop shows is dropped: the same cells, reflowed. Labels come from
- * the header via `data-label` (shared/portal-v2/list-table.tsx). A trailing
- * unlabelled cell (a row's ⋯ menu) goes to the row's top-right corner.
+ * Tables on a phone (Ghulam, 24 Dec 2026): a table stays a table. It keeps its
+ * columns and headings and scrolls sideways; rows never turn into cards. The
+ * page does the scrolling down, not a box inside the page.
  * =========================================================================== */
-@media (max-width: 1023px) {
-  .v2-theme [data-phone-cards] {
-    /* !important: from md up `useViewportFillCap` sets an inline height cap. */
-    max-height: none !important;
-    overflow: visible;
-  }
-  .v2-theme [data-phone-cards] > [data-slot="table-container"],
-  .v2-theme [data-phone-cards] table,
-  .v2-theme [data-phone-cards] tbody {
-    display: block;
-    min-width: 0;
-    width: 100%;
-  }
-  .v2-theme [data-phone-cards] thead {
-    display: none;
-  }
-  /* The card's own top/bottom padding sat above the (hidden) header row. */
-  .v2-theme :has(> [data-phone-cards]) {
-    padding-top: 4px;
-    padding-bottom: 4px;
-  }
-  /* Two equal columns, so a field sits in the same place on every card and
-     the list can be scanned straight down. Half a card is wide enough that
-     whole words fit ("Unavailable" broke mid-word in four narrow columns). */
-  .v2-theme [data-phone-cards] tbody tr {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    column-gap: 16px;
-    row-gap: 8px;
-    padding: 12px 16px;
-  }
-  .v2-theme [data-phone-cards] tbody td {
-    display: block;
-    width: auto;
-    min-width: 0;
-    max-width: 100%;
-    padding: 0;
-    text-align: left;
-    font-size: 13px;
-    line-height: 1.3;
-  }
-  .v2-theme [data-phone-cards] tbody td:first-child {
-    grid-column: 1 / -1;
-    font-size: 15px;
-  }
-  /* Status text and plain values share one size and baseline. */
-  .v2-theme [data-phone-cards] tbody td:not(:first-child) > span,
-  .v2-theme [data-phone-cards] tbody td:not(:first-child) > div > span[class~="text-sm"] {
-    font-size: 13px;
-    line-height: 1.3;
-  }
-  /* A value too long for the row wraps at word gaps instead of being cut off. */
-  .v2-theme [data-phone-cards] tbody td:not(:first-child),
-  .v2-theme [data-phone-cards] tbody td:not(:first-child) .truncate {
-    white-space: normal;
-    overflow-wrap: break-word;
-    text-overflow: clip;
-  }
-  .v2-theme [data-phone-cards] tbody td:not(:first-child)::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 2px;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: hsl(var(--muted-foreground));
-  }
-  .v2-theme [data-phone-cards] tbody td[data-label=""]::before {
-    content: none;
-  }
-  .v2-theme [data-phone-cards] tbody td:not(:first-child):empty {
-    display: none;
-  }
-  /* The ⋯ (or any unlabelled trailing control): top-right of the block. */
-  .v2-theme [data-phone-cards] tbody td[data-label=""]:last-child:not(:first-child) {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-  }
-  .v2-theme [data-phone-cards] tbody td:first-child:has(~ td[data-label=""]:last-child) {
-    padding-right: 36px;
-  }
-}
-
-/* Tablets beside the sidebar: the table's columns ran off the side, so they get
-   the same cards with every field on one line. */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .v2-theme [data-phone-cards] tbody tr {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+@media (max-width: 767px) {
+  .v2-theme [data-phone-scroll] {
+    max-height: none;
+    overflow-x: auto;
+    /* The end of a sideways swipe is not the browser's "go back". */
+    overscroll-behavior-x: contain;
   }
 }
 

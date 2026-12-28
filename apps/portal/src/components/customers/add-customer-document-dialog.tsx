@@ -593,7 +593,8 @@ export default function AddCustomerDocumentDialog({
               )}
             />
 
-            <DialogFooter>
+            {/* A phone has them one under the other, with a gap (Hamza, 26 Dec 2026). */}
+            <DialogFooter className="max-sm:gap-3 max-sm:pt-2">
               <Button
                 type="button"
                 variant="outline"

@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Loader2 } from "lucide-react";
 
 import type { SignupPlan } from "@/lib/plans";
 
 import { OnboardingProvider, useOnboarding } from "./onboarding-provider";
-import { SignupWash } from "./signup-ui";
+import { SignupLogoLoader, SignupWash } from "./signup-ui";
 import { prewarmStripeJs } from "./stripe-prewarm";
 
 /** Opened with nothing to finish (a bookmark, a spent address): how long before the home page. */
@@ -43,9 +42,8 @@ function Waiting() {
   return (
     <main id="main" className="fixed inset-0 bg-white">
       <SignupWash />
-      <div className="relative flex h-full items-center justify-center gap-3" role="status">
-        <Loader2 className="size-5 animate-spin text-indigo-600" aria-hidden />
-        <p className="text-sm text-muted-foreground">Opening your last step…</p>
+      <div className="relative flex h-full items-center justify-center">
+        <SignupLogoLoader label="Opening your last step…" />
       </div>
     </main>
   );

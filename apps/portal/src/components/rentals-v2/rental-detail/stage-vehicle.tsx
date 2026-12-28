@@ -177,7 +177,7 @@ const TIER_SHORT = { daily: "day", weekly: "wk", monthly: "mo" } as const;
 
 export function StageVehicle({ detail, refetch }: StageProps) {
   const { tenant } = useTenant();
-  const { canEdit } = useManagerPermissions();
+  const { canEdit, canSeePayments } = useManagerPermissions();
   /** Cleared: the stage shows the picker instead of the car. Nothing is written until a pick. */
   const [picking, setPicking] = useState(false);
 
@@ -459,7 +459,7 @@ export function StageVehicle({ detail, refetch }: StageProps) {
                     value: rate != null && Number(rate) > 0 ? `${formatCurrency(Number(rate), currency)}/${TIER_SHORT[tier]}` : "—",
                   }))}
                 />
-                <span className="ml-auto text-xs text-muted-foreground">
+                <span hidden={!canSeePayments} className="ml-auto text-xs text-muted-foreground">
                   This rental{" "}
                   <span className="font-semibold text-foreground">
                     {rental.monthly_amount != null ? formatCurrency(Number(rental.monthly_amount), currency) : "—"}

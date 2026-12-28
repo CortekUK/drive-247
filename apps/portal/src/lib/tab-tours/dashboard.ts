@@ -296,10 +296,12 @@ const help: TabTourTopic = {
       id: 'dashboard.help.tours',
       label: 'Tours',
       title: 'A tour on every tab',
-      body: 'Every tab has a Tour button like this one. Its topics teach that tab one at a time, and I remember where you stopped.',
+      body: 'Open a tab, like Customers, and press Tour at the top. Its topics teach that tab one at a time, and I remember where you stopped.',
       route: '/',
-      anchors: ['[data-tour="take-tab-tour"]'],
-      side: 'bottom',
+      // The dashboard has no Tour button of its own to point at.
+      anchors: ['[data-sidebar="sidebar"] [data-tour="nav-customers"]'],
+      centerIfMissing: true,
+      side: 'right',
     },
   ],
 };

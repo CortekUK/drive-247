@@ -24,12 +24,13 @@ export function isPasswordPending(appMeta: Meta): boolean {
   return appMeta?.[PENDING_PASSWORD] === true;
 }
 
-/** The password rule, unchanged from signup-begin: 8+ characters, a letter and a number (spec 03.10). */
+/** The portal's password rule, the same as its profile and reset screens (spec 03.10). Hamza, 22 Dec 2026. */
 export function passwordProblem(password: unknown): string | null {
   if (typeof password !== "string") return "Choose a password.";
-  if (password.length < 8) return "Use at least 8 characters.";
+  if (password.length < 12) return "Use at least 12 characters.";
   if (password.length > 72) return "Use 72 characters or fewer.";
-  if (!/[A-Za-z]/.test(password)) return "Include at least one letter.";
+  if (!/[A-Z]/.test(password)) return "Include an uppercase letter.";
+  if (!/[a-z]/.test(password)) return "Include a lowercase letter.";
   if (!/\d/.test(password)) return "Include at least one number.";
   return null;
 }

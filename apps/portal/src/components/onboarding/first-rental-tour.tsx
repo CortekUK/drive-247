@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, Check, ExternalLink, LayoutDashboard, Loader2, MousePointer2, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ExternalLink, LayoutDashboard, Loader2, MousePointer2, X } from 'lucide-react';
 
 import { Button } from '@/components/ui-v2/button';
 import { cn } from '@/lib/utils';
@@ -17,6 +17,7 @@ import {
 } from '@/components/illustrations-v2/scenes/rental-needs';
 import { MOTION_IN, MOTION_OFFSET, MOTION_OUT } from '@/lib/motion';
 import { endFakeQuickTour } from '@/lib/fake-quick-tour';
+import { useOnboardingCallOpen } from '@/lib/onboarding-call-open';
 import { useFirstRentalTourEligible } from '@/hooks/use-first-rental-tour';
 import { TourSync } from '@/components/onboarding/tour-sync';
 import { TourIcon } from '@/components/onboarding/tour-icon';
@@ -81,16 +82,25 @@ function FirstRentalTourLayer({ suppressed }: { suppressed: boolean }) {
   const systemPriority = useSystemAnnouncementPriority();
   const stepAside = tour.yieldsToSystem && systemPriority !== 'idle';
 
+  // Bryan's calendar, opened from the tour: the tour is off screen while it is up
+  // (it would block the presses and the typing) and comes back to the same stop.
+  const callOpen = useOnboardingCallOpen();
+
   // Portals need a document. Next renders this on the server first.
   useEffect(() => setMounted(true), []);
 
   // The pointed-at thing, as the card layer measured it: the veil leaves it
   // clear. Kept here, not in the card layer, because that layer remounts on
   // every step and the veil must NOT, or the page would flash between steps.
-  const [spot, setSpot] = useState<Rect[] | null>(null);
+  const [spot, setSpot] = useState<Hole[] | null>(null);
   useEffect(() => {
     // A new page (a tab tour moving on) or the end of the run: no hole.
     if (tour.phase === 'navigating' || tour.phase === 'idle') setSpot(null);
+    // The next stop is taking a moment (a dialog opening or closing): the last
+    // stop's hole goes too, or it stays clear over whatever is there now.
+    if (tour.phase !== 'transit' && tour.phase !== 'waiting') return;
+    const timer = setTimeout(() => setSpot(null), WAIT_SHOWS_MS);
+    return () => clearTimeout(timer);
   }, [tour.phase]);
 
   // A /fake-quick-tour run keeps the dashboard's dialogs shut. Once the tour
@@ -107,7 +117,7 @@ function FirstRentalTourLayer({ suppressed }: { suppressed: boolean }) {
     }
   }, [tour.phase]);
 
-  if (!mounted || stepAside) return null;
+  if (!mounted || stepAside || callOpen) return null;
 
   if (tour.phase === 'prompt') {
     return createPortal(
@@ -125,9 +135,9 @@ function FirstRentalTourLayer({ suppressed }: { suppressed: boolean }) {
   // the step change (same element, same place in both branches below, so
   // React keeps it). Off while a tab tour navigates.
   const veil = tour.phase !== 'navigating' ? <TourVeil spot={spot} /> : null;
-  // A required run: the page behind takes no clicks, so the only way on is
-  // the card. Transparent, so the look is the same as any other run.
-  const blocker = tour.required ? <div aria-hidden className="fixed inset-0 z-[64]" data-tour-blocker="" /> : null;
+  // The page behind takes no clicks while a tour is on: the only way on is the
+  // card (Hamza, 23 Dec 2026; before that, only a new company's first run).
+  const blocker = <TourBlocker />;
 
   if (tour.phase === 'transit' || tour.phase === 'navigating' || tour.phase === 'waiting') {
     return createPortal(
@@ -136,7 +146,7 @@ function FirstRentalTourLayer({ suppressed }: { suppressed: boolean }) {
         {blocker}
         <TransitPill
           label={tour.steps[tour.index]?.label}
-          onSkip={tour.end}
+          onSkip={tour.required ? undefined : tour.end}
           yieldsToSystem={tour.yieldsToSystem}
         />
       </>,
@@ -157,9 +167,11 @@ function FirstRentalTourLayer({ suppressed }: { suppressed: boolean }) {
           steps={tour.steps}
           index={tour.index}
           detail={tour.detail}
+          title={tour.title}
           body={tour.body}
           actions={tour.actions}
           onAction={tour.runAction}
+          onBookCall={tour.bookCall}
           onNext={tour.next}
           onBack={tour.back}
           onEnd={tour.end}
@@ -203,17 +215,26 @@ interface Rect {
  * left clear.
  */
 const VEIL = 'hsl(0 0% 4% / 0.28)';
-/** How far the clear hole stands off the pointed-at thing, and its corners. */
+/** The most a clear hole stands off something with no edge of its own (a heading), and its corners. */
 const VEIL_PAD = 6;
 const VEIL_RADIUS = 10;
+/** Corners for a square-edged thing: a table's row or its column titles. */
+const SQUARE_RADIUS = 6;
+/** Holes this close become one: neighbouring sidebar rows read as one block. */
+const MERGE_GAP = 12;
+
+/** A clear hole, exactly as it is drawn. */
+interface Hole extends Rect {
+  radius: number;
+}
 
 /** One rounded hole (a closed sub-path). */
-function holePath(r: Rect, viewportW: number, viewportH: number): string {
-  const x = Math.max(0, r.left - VEIL_PAD);
-  const y = Math.max(0, r.top - VEIL_PAD);
-  const w = Math.min(viewportW, r.left + r.width + VEIL_PAD) - x;
-  const h = Math.min(viewportH, r.top + r.height + VEIL_PAD) - y;
-  const rad = Math.max(0, Math.min(VEIL_RADIUS, w / 2, h / 2));
+function holePath(r: Hole, viewportW: number, viewportH: number): string {
+  const x = Math.max(0, r.left);
+  const y = Math.max(0, r.top);
+  const w = Math.max(0, Math.min(viewportW, r.left + r.width) - x);
+  const h = Math.max(0, Math.min(viewportH, r.top + r.height) - y);
+  const rad = Math.max(0, Math.min(r.radius, w / 2, h / 2));
   return (
     `M${x + rad},${y} H${x + w - rad} A${rad},${rad} 0 0 1 ${x + w},${y + rad} ` +
     `V${y + h - rad} A${rad},${rad} 0 0 1 ${x + w - rad},${y + h} ` +
@@ -223,10 +244,124 @@ function holePath(r: Rect, viewportW: number, viewportH: number): string {
 }
 
 /** The viewport minus rounded holes (even-odd), for `clip-path`. Holes must not overlap. */
-function veilPath(holes: readonly Rect[], viewportW: number, viewportH: number): string {
+function veilPath(holes: readonly Hole[], viewportW: number, viewportH: number): string {
   const cut = holes.map((r) => holePath(r, viewportW, viewportH)).join(' ');
   return `path(evenodd, "M0,0 H${viewportW} V${viewportH} H0 Z ${cut}")`;
 }
+
+/** The phone's bottom bar. Its tabs fill it from edge to edge. */
+const PHONE_BAR = '[data-mobile-tab-bar]';
+/** Space kept between the clear hole and the bar's own edges. */
+const PHONE_BAR_MARGIN = 4;
+
+const TABLE_PART = 'table, thead, tbody, tfoot, tr, th, td';
+
+/** Does it draw an edge of its own: a button, a card, a field, a menu row? */
+function hasOwnEdge(style: CSSStyleDeclaration): boolean {
+  if (parseFloat(style.borderTopLeftRadius) > 0) return true;
+  if (parseFloat(style.borderTopWidth) > 0 && parseFloat(style.borderLeftWidth) > 0) return true;
+  if (style.backgroundImage !== 'none') return true;
+  return style.backgroundColor !== 'transparent' && !/[,/]\s*0\)$/.test(style.backgroundColor);
+}
+
+/**
+ * The thing a person would point at. A wrapper no bigger than what is in it is
+ * that thing, and a bare text box is the field drawn around it.
+ */
+function visibleTarget(el: Element): Element {
+  if (el.closest(PHONE_BAR)) return el;
+  let target = el;
+  while (!hasOwnEdge(getComputedStyle(target)) && !target.matches(TABLE_PART) && target.childElementCount === 1) {
+    const child = target.firstElementChild!;
+    const a = target.getBoundingClientRect();
+    const b = child.getBoundingClientRect();
+    if (Math.abs(a.width - b.width) > 1 || Math.abs(a.height - b.height) > 1) break;
+    target = child;
+  }
+  if (!target.matches('input, textarea') || hasOwnEdge(getComputedStyle(target))) return target;
+  for (let up = target.parentElement; up && up !== document.body; up = up.parentElement) {
+    if (up.getBoundingClientRect().height > 72) break;
+    if (hasOwnEdge(getComputedStyle(up))) return up;
+  }
+  return target;
+}
+
+/** Free space around something, up to VEIL_PAD: to its neighbours and to the edge of the card it is in. */
+function roomAround(el: Element, r: Rect): { x: number; y: number } {
+  let x = Math.min(VEIL_PAD, r.left, window.innerWidth - r.left - r.width);
+  let y = Math.min(VEIL_PAD, r.top, window.innerHeight - r.top - r.height);
+  const right = r.left + r.width;
+  const bottom = r.top + r.height;
+  for (let at: Element = el; at.parentElement && at.parentElement !== document.body; at = at.parentElement) {
+    const parent = at.parentElement;
+    for (const other of Array.from(parent.children)) {
+      if (other === at) continue;
+      const o = other.getBoundingClientRect();
+      if (o.width === 0 || o.height === 0) continue;
+      const besideIt = o.top < bottom && o.bottom > r.top;
+      const inLine = o.left < right && o.right > r.left;
+      if (besideIt && !inLine) x = Math.min(x, o.left >= right ? o.left - right : r.left - o.right);
+      if (inLine && !besideIt) y = Math.min(y, o.top >= bottom ? o.top - bottom : r.top - o.bottom);
+    }
+    if (hasOwnEdge(getComputedStyle(parent))) {
+      const p = parent.getBoundingClientRect();
+      x = Math.min(x, r.left - p.left, p.right - right);
+      y = Math.min(y, r.top - p.top, p.bottom - bottom);
+      break;
+    }
+  }
+  return { x: Math.max(0, x), y: Math.max(0, y) };
+}
+
+/** The part of something that can be seen: a row half scrolled out of its list is half a row. */
+function visiblePart(el: Element): Rect | null {
+  let { top, left, right, bottom } = el.getBoundingClientRect();
+  for (let at: Element | null = el; at && at !== document.body; at = at.parentElement) {
+    const style = getComputedStyle(at);
+    if (at !== el && (style.overflowX !== 'visible' || style.overflowY !== 'visible')) {
+      const c = at.getBoundingClientRect();
+      top = Math.max(top, c.top);
+      left = Math.max(left, c.left);
+      right = Math.min(right, c.right);
+      bottom = Math.min(bottom, c.bottom);
+    }
+    if (style.position === 'fixed') break;
+  }
+  return right > left && bottom > top ? { top, left, width: right - left, height: bottom - top } : null;
+}
+
+/**
+ * What to leave clear for one thing. The hole never runs over what is next to
+ * it (Hamza, 23 Dec 2026: a table row's hole covered half the rows around it):
+ *  - something with its own edge is cut out exactly, corners included;
+ *  - a table row, or the column titles, exactly too;
+ *  - bare words get a little space, as much as their neighbours leave, and the
+ *    same on opposite sides (Ghulam, 22 Dec 2026);
+ *  - a tab of the phone's bottom bar is as tall as the bar, so its hole stays
+ *    inside the bar, with the same space above and below (Ghulam, 22 Dec 2026).
+ */
+function clearBox(el: Element): Hole | null {
+  if (el.closest(PHONE_BAR)) {
+    const b = el.getBoundingClientRect();
+    return { top: b.top + PHONE_BAR_MARGIN, left: b.left, width: b.width, height: b.height - PHONE_BAR_MARGIN * 2, radius: VEIL_RADIUS };
+  }
+  const r = visiblePart(el);
+  if (!r) return null;
+  if (el.matches(TABLE_PART)) return { ...r, radius: SQUARE_RADIUS };
+  const style = getComputedStyle(el);
+  if (hasOwnEdge(style)) {
+    const corner = parseFloat(style.borderTopLeftRadius) || 0;
+    const radius = style.borderTopLeftRadius.includes('%') ? (Math.min(r.width, r.height) * corner) / 100 : corner;
+    return { ...r, radius: radius || SQUARE_RADIUS };
+  }
+  const { x, y } = roomAround(el, r);
+  return { top: r.top - y, left: r.left - x, width: r.width + x * 2, height: r.height + y * 2, radius: VEIL_RADIUS };
+}
+
+const sameRect = (a: Rect | null, b: Rect | null): boolean =>
+  a === b || (!!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height);
+
+const sameHole = (a: Hole, b: Hole): boolean => a.radius === b.radius && sameRect(a, b);
 
 const union = (a: Rect, b: Rect): Rect => {
   const top = Math.min(a.top, b.top);
@@ -240,23 +375,23 @@ const union = (a: Rect, b: Rect): Rect => {
 };
 
 /**
- * Holes for the pointed-at things. Two that would touch once padded become
- * one (even-odd would fill their overlap back in), so neighbouring sidebar
- * rows read as one block while the phone's Vehicles and Customers tabs, with
- * Rental between them, stay two.
+ * Holes for the pointed-at things. Two that nearly touch become one (even-odd
+ * would fill an overlap back in), so neighbouring sidebar rows read as one
+ * block while the phone's Vehicles and Customers tabs, with Rental between
+ * them, stay two.
  */
-function mergeHoles(rects: readonly Rect[]): Rect[] {
-  const out: Rect[] = [];
+function mergeHoles(parts: readonly Hole[]): Hole[] {
+  const out: Hole[] = [];
   const near = (a: Rect, b: Rect) =>
-    a.left - VEIL_PAD * 2 <= b.left + b.width &&
-    b.left - VEIL_PAD * 2 <= a.left + a.width &&
-    a.top - VEIL_PAD * 2 <= b.top + b.height &&
-    b.top - VEIL_PAD * 2 <= a.top + a.height;
-  for (const r of rects) {
-    let merged = r;
+    a.left - MERGE_GAP <= b.left + b.width &&
+    b.left - MERGE_GAP <= a.left + a.width &&
+    a.top - MERGE_GAP <= b.top + b.height &&
+    b.top - MERGE_GAP <= a.top + a.height;
+  for (const part of parts) {
+    let merged = part;
     for (let i = out.length - 1; i >= 0; i -= 1) {
       if (near(out[i], merged)) {
-        merged = union(out[i], merged);
+        merged = { ...union(out[i], merged), radius: Math.max(out[i].radius, merged.radius) };
         out.splice(i, 1);
       }
     }
@@ -265,14 +400,95 @@ function mergeHoles(rects: readonly Rect[]): Rect[] {
   return out;
 }
 
-function TourVeil({ spot }: { spot: Rect[] | null }) {
+const NOT_TYPED_IN = /^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/;
+
+/** Something that brings up a phone's keyboard when it has focus. */
+function isTypedIn(el: Element | null): el is HTMLElement {
+  if (el instanceof HTMLInputElement) return !NOT_TYPED_IN.test(el.type);
+  return el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable);
+}
+
+/** Lets go of a field that has focus, and with it the phone's keyboard. */
+function letGoOfField(): void {
+  if (isTypedIn(document.activeElement)) document.activeElement.blur();
+}
+
+/**
+ * Takes every press meant for the page behind. Its presses stop here: a tour
+ * step can stand beside an open dialog, and Radix closes a dialog on a press
+ * outside it. Focus stays on the card, so the keyboard cannot reach the page.
+ */
+function TourBlocker() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const stop = (e: Event) => e.stopPropagation();
+    const keepFocus = (e: Event) => e.preventDefault();
+    el.addEventListener('pointerdown', stop);
+    el.addEventListener('mousedown', keepFocus);
+    // Nothing is typed during a tour, so no field may take focus: on a phone it
+    // brought up the keyboard on every step (Hamza, 24 Dec 2026). A window the
+    // tour opens does not pick its first field, and any that still does lets go.
+    const noFirstField = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    letGoOfField();
+    window.addEventListener('focusScope.autoFocusOnMount', noFirstField, true);
+    window.addEventListener('focusin', letGoOfField, true);
+    return () => {
+      window.removeEventListener('focusScope.autoFocusOnMount', noFirstField, true);
+      window.removeEventListener('focusin', letGoOfField, true);
+      el.removeEventListener('pointerdown', stop);
+      el.removeEventListener('mousedown', keepFocus);
+    };
+  }, []);
+  // An open dialog switches the whole page's presses off, so this turns its own back on.
+  return <div ref={ref} aria-hidden className="fixed inset-0 z-[64]" style={{ pointerEvents: 'auto' }} data-tour-blocker="" />;
+}
+
+/**
+ * Bryan's card itself, pressable through the tour. The button on the tour card
+ * does the same, so this one is for the pointer only. The press stops here: on a
+ * phone the card is inside the menu, which closes on a press outside it and took
+ * the calendar with it.
+ */
+function CallCardPress({ box, onPress }: { box: Rect; onPress: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const stop = (e: Event) => e.stopPropagation();
+    el.addEventListener('pointerdown', stop);
+    el.addEventListener('focusin', stop);
+    return () => {
+      el.removeEventListener('pointerdown', stop);
+      el.removeEventListener('focusin', stop);
+    };
+  }, []);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-hidden="true"
+      tabIndex={-1}
+      data-tour-press-call=""
+      onClick={onPress}
+      className="absolute cursor-pointer rounded-xl"
+      style={{ ...box, pointerEvents: 'auto' }}
+    />
+  );
+}
+
+function TourVeil({ spot }: { spot: Hole[] | null }) {
   const reduceMotion = useReducedMotion();
   const viewportW = window.innerWidth;
   const viewportH = window.innerHeight;
   return (
     <motion.div
       aria-hidden
-      // Under the card layer (z-65). Takes no clicks: the app stays usable.
+      // Under the card layer (z-65). Only the look: TourBlocker takes the presses.
       className="fixed inset-0 z-[64] transition-[clip-path] duration-300 ease-out"
       initial={reduceMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -300,6 +516,9 @@ const GAP = 16;
  */
 const OVERSIZE = 0.66;
 
+/** Closer than this to the top or bottom of the screen counts as off it. */
+const SCREEN_EDGE = 64;
+
 /**
  * Where the cursor's tip was last, across steps. The card layer remounts on
  * every step (the hook passes through `waiting` in between), so the cursor
@@ -314,7 +533,9 @@ let lastTip: { x: number; y: number } | null = null;
  * tip, so on a wide anchor like the Portal / Website switch the card covered
  * the very thing it was describing.)
  */
-function tipFor(r: Rect, side: TourSide): { x: number; y: number } {
+function tipFor(r: Rect, side: TourSide, onPhoneBar = false): { x: number; y: number } {
+  // A tab of the phone's bottom bar: beside its icon, so its name can be read.
+  if (onPhoneBar) return { x: r.left + r.width * 0.84, y: r.top + r.height * 0.4 };
   // A small control (a menu button, a tab): point at its lower right, so the
   // arrow does not sit on top of the icon it is pointing at.
   if (r.width < 64 && r.height < 64) return { x: r.left + r.width * 0.74, y: r.top + r.height * 0.8 };
@@ -323,6 +544,12 @@ function tipFor(r: Rect, side: TourSide): { x: number; y: number } {
   const inset = Math.min(18, r.width / 3);
   return { x: side === 'left' ? r.left + inset : r.left + r.width - inset, y: r.top + r.height * 0.55 };
 }
+
+/** A wait between two stops shorter than this shows nothing. */
+const WAIT_SHOWS_MS = 350;
+
+/** How often a step checks that its anchor has not moved. */
+const FOLLOW_MS = 250;
 
 /** Space between the anchor's edge and the card: room for the cursor. */
 const CARD_OFFSET = 24;
@@ -586,9 +813,11 @@ function TourLayer({
   steps,
   index,
   detail,
+  title,
   body,
   actions = [],
   onAction,
+  onBookCall = null,
   onNext,
   onBack,
   onEnd,
@@ -602,19 +831,23 @@ function TourLayer({
 }: {
   /** A tab tour topic: its name above the title, and "2 of 6" in the footer. */
   topic?: { tourLabel: string; topicTitle: string } | null;
-  /** A required run: the page behind takes no clicks. It can still be closed (X or Esc). */
+  /** A required run: no close button, and Esc does nothing. The only way through is Back and Next. */
   required?: boolean;
   /** Tells the veil what to leave clear (null: nothing, the card is centred). */
-  onSpot?: (spot: Rect[] | null) => void;
+  onSpot?: (spot: Hole[] | null) => void;
   resolved: ResolvedStep;
   steps: readonly TourStep[];
   index: number;
   detail: string | null;
+  /** The step's title as worked out for this company (`titleFor`), else `step.title`. */
+  title?: string;
   /** The step's words as worked out for this company (`bodyFor`), else `step.body`. */
   body?: string;
   /** Buttons that end the tour and do something (the last card's Connect Stripe, Book a call). */
   actions?: readonly TourAction[];
   onAction?: (id: TourAction['id']) => void;
+  /** The onboarding-call stop: opens Bryan's calendar and keeps the tour here. */
+  onBookCall?: (() => void) | null;
   onNext: () => void;
   onBack: () => void;
   onEnd: () => void;
@@ -628,7 +861,7 @@ function TourLayer({
   const [rect, setRect] = useState<Rect | null>(null);
   /** The anchor alone (the cursor points here), and the clear holes. */
   const [anchorBox, setAnchorBox] = useState<Rect | null>(null);
-  const [holes, setHoles] = useState<Rect[]>([]);
+  const [holes, setHoles] = useState<Hole[]>([]);
   const [cardH, setCardH] = useState(200);
   const cardRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
@@ -649,20 +882,24 @@ function TourLayer({
     }
     // Take in the step's neighbours (`span`): Customers with Vehicles, the
     // money and paperwork rows as one block.
-    const own: Rect = { top: box.top, left: box.left, width: box.width, height: box.height };
-    const parts: Rect[] = [own];
+    const target = visibleTarget(element);
+    const t = target.getBoundingClientRect();
+    const own: Rect = { top: t.top, left: t.left, width: t.width, height: t.height };
+    const parts = [clearBox(target)];
     let all = own;
     for (const selector of step.span ?? []) {
       const other = findAnchor([selector], document);
       if (!other || other === element) continue;
       const o = other.getBoundingClientRect();
       const r = { top: o.top, left: o.left, width: o.width, height: o.height };
-      parts.push(r);
+      parts.push(clearBox(visibleTarget(other)));
       all = union(all, r);
     }
-    setRect(all);
-    setAnchorBox(own);
-    setHoles(mergeHoles(parts));
+    // Unchanged: keep the old values, so checking often draws nothing again.
+    const nextHoles = mergeHoles(parts.filter((p): p is Hole => p !== null));
+    setRect((was) => (sameRect(was, all) ? was : all));
+    setAnchorBox((was) => (sameRect(was, own) ? was : own));
+    setHoles((was) => (was.length === nextHoles.length && was.every((h, i) => sameHole(h, nextHoles[i])) ? was : nextHoles));
   }, [element, onAnchorLost, step.span]);
 
   // Measure before paint so the cursor never lands in the wrong place for a
@@ -680,7 +917,15 @@ function TourLayer({
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     observer?.observe(element);
     observer?.observe(document.body);
+    // Something above can load late and push the anchor down (the trial strip,
+    // a card) with no scroll and no change of size: follow it.
+    const follow = setInterval(() => {
+      if (!document.contains(element)) return;
+      const b = element.getBoundingClientRect();
+      if (b.width > 0 || b.height > 0) measure();
+    }, FOLLOW_MS);
     return () => {
+      clearInterval(follow);
       window.removeEventListener('scroll', measure, true);
       window.removeEventListener('resize', measure);
       observer?.disconnect();
@@ -713,7 +958,7 @@ function TourLayer({
   });
 
   // Bring the anchor into view if it is off screen (a long sidebar, a small
-  // laptop). Only on the step change, never on every measure.
+  // laptop). Only on the step change or when the menu changes size, never on every measure.
   useEffect(() => {
     if (!element) return;
     const behavior = reduceMotion ? 'auto' : 'smooth';
@@ -725,7 +970,24 @@ function TourLayer({
     const small = r.height < vh * 0.35;
     const cramped = r.top < vh * 0.15 || r.bottom > vh * 0.62;
     const fixed = element.closest('[data-mobile-tab-bar], [data-record-dock], header, [data-sidebar="sidebar"]');
-    element.scrollIntoView({ block: phone && small && cramped && !fixed ? 'center' : 'nearest', behavior });
+    // On a computer, one below the fold: the nearest scroll left it flush with the
+    // bottom edge, half cut off, with nothing of what it is about on screen.
+    const offEdge = r.top < SCREEN_EDGE || r.bottom > vh - SCREEN_EDGE;
+    const toMiddle = small && !fixed && (phone ? cramped : offEdge);
+    element.scrollIntoView({ block: toMiddle ? 'center' : 'nearest', behavior });
+    // The sidebar's menu can get shorter mid-step (a smaller window, Bryan's card
+    // arriving late), which hid a low item and left the spotlight on the footer
+    // (22 Dec). The menu's own size is watched, not the window's: it is animated
+    // and still has its old height when the window's resize event fires.
+    const menu = element.closest('[data-sidebar="content"]');
+    if (!menu || typeof ResizeObserver === 'undefined') return;
+    let first = true; // the call every observer makes on starting
+    const observer = new ResizeObserver(() => {
+      if (first) first = false;
+      else element.scrollIntoView({ block: 'nearest' });
+    });
+    observer.observe(menu);
+    return () => observer.disconnect();
   }, [element, reduceMotion]);
 
   // Clicking the thing being pointed at. On a look-at-this step whose next
@@ -750,14 +1012,25 @@ function TourLayer({
   // Keyboard. Escape always ends it — a tour you cannot dismiss with Escape is
   // a tour people resent.
   useEffect(() => {
+    const since = performance.now();
     const onKey = (e: KeyboardEvent) => {
+      // The Escape that closed Bryan's calendar also brought this card back: not meant for it.
+      if (e.timeStamp < since) return;
       if (e.key === 'Escape') {
         // A step that closes a dialog sends its own Escape; that one is not the operator's.
         if ((e as KeyboardEvent & { __tour?: boolean }).__tour) return;
         e.preventDefault();
-        // Every run, the required one too: on a phone the card covers the whole
-        // screen, so a run with no way out traps the operator (QA, 8 Dec 2026).
-        onEnd();
+        // A new company's first tour is required and cannot be skipped (Ghulam,
+        // 21 Dec 2026). Other runs still close on Escape.
+        if (!required) onEnd();
+      } else if (e.key === 'Tab') {
+        // Tab goes round the card's own buttons, never into the page behind.
+        const buttons = Array.from(cardRef.current?.querySelectorAll<HTMLElement>('button, a[href]') ?? []);
+        if (buttons.length === 0) return;
+        const at = buttons.indexOf(document.activeElement as HTMLElement);
+        const by = e.shiftKey ? -1 : 1;
+        e.preventDefault();
+        buttons[at === -1 && e.shiftKey ? buttons.length - 1 : (at + by + buttons.length) % buttons.length].focus();
       } else if (e.key === 'ArrowRight') {
         onNext();
       } else if (e.key === 'ArrowLeft') {
@@ -805,6 +1078,8 @@ function TourLayer({
   // Move focus to the card so the buttons are immediately reachable, and put it
   // back where it was when the layer goes away.
   useEffect(() => {
+    // Never back into a field: that opens a phone's keyboard.
+    letGoOfField();
     const previous = document.activeElement as HTMLElement | null;
     cardRef.current?.focus({ preventScroll: true });
     return () => previous?.focus?.({ preventScroll: true });
@@ -823,7 +1098,7 @@ function TourLayer({
   const oversized = rect !== null && (rect.width * rect.height) / (viewportW * viewportH) > OVERSIZE;
   const centered = !hasAnchor || oversized || step.side === 'center';
   // The cursor points at the anchor itself, even when neighbours are cleared with it.
-  const tip = !centered && rect ? tipFor(anchorBox ?? rect, step.side) : null;
+  const tip = !centered && rect ? tipFor(anchorBox ?? rect, step.side, !!element?.closest(PHONE_BAR)) : null;
 
   const cardW = Math.min(
     centered ? (isWelcome || step.tabTourHint ? WELCOME_WIDTH : CENTERED_WIDTH) : CARD_WIDTH,
@@ -858,12 +1133,13 @@ function TourLayer({
   return (
     <div
       className="fixed inset-0 z-[65]"
-      // The layer itself takes NO clicks. Only the card opts back in, so the
-      // whole app keeps working underneath and nobody is ever trapped.
+      // The layer itself takes no clicks, only the card does. Everything else
+      // lands on the TourBlocker underneath.
       style={{ pointerEvents: 'none' }}
       aria-live="polite"
     >
       <style>{'html[data-tour-dock-off] [data-record-dock] { visibility: hidden; }'}</style>
+      {onBookCall && anchorBox && <CallCardPress box={anchorBox} onPress={onBookCall} />}
       {tip && <TourCursor x={tip.x} y={tip.y} reduceMotion={reduceMotion} />}
 
       <AnimatePresence mode="wait">
@@ -872,7 +1148,7 @@ function TourLayer({
           ref={cardRef}
           role="dialog"
           aria-modal="false"
-          aria-label={`${step.title} — step ${index + 1} of ${steps.length}`}
+          aria-label={`${title || step.title} — step ${index + 1} of ${steps.length}`}
           tabIndex={-1}
           data-first-rental-tour=""
           data-yields-to-system={yieldsToSystem ? '' : undefined}
@@ -906,10 +1182,10 @@ function TourLayer({
                     isWelcome || step.tabTourHint ? 'text-[21px] leading-tight tracking-[-0.01em]' : 'text-[17px] leading-snug',
                   )}
                 >
-                  {step.title}
+                  {title || step.title}
                 </h2>
               </div>
-              {(
+              {!required && (
                 <button
                   type="button"
                   onClick={onEnd}
@@ -927,6 +1203,13 @@ function TourLayer({
             </div>
 
             <p className="text-[14px] leading-relaxed text-muted-foreground">{body || step.body}</p>
+
+            {onBookCall && (
+              <Button type="button" className="mt-1.5 w-full max-sm:h-10" onClick={onBookCall}>
+                <CalendarDays className="size-4" aria-hidden="true" />
+                Pick a time with Bryan
+              </Button>
+            )}
 
             {isWelcome && <RentalNeeds />}
 
@@ -975,8 +1258,8 @@ function TourLayer({
           </div>
 
           {/* Footer: where you are, and the way on. */}
-          <div data-tour-footer="" className="flex shrink-0 items-center justify-between gap-2 border-t border-primary/15 bg-primary/[0.05] px-5 py-3 max-sm:px-4 max-sm:py-2.5 [&_button]:max-sm:h-10 [&_button]:max-sm:min-w-[72px] [&_button]:max-sm:px-4 [&_button]:max-sm:text-[14px]">
-            {counter ? <span className="text-[13px] tabular-nums text-muted-foreground">{counter}</span> : <span />}
+          <div data-tour-footer="" className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-primary/15 bg-primary/[0.05] px-5 py-3 max-sm:px-4 max-sm:py-2.5 [&_button]:max-sm:h-10 [&_button]:max-sm:min-w-[72px] [&_button]:max-sm:px-4 [&_button]:max-sm:text-[14px]">
+            {counter ? <span className="shrink-0 whitespace-nowrap text-[13px] tabular-nums text-muted-foreground">{counter}</span> : <span />}
             <div
               className={cn(
                 'flex items-center gap-1.5',
@@ -1016,7 +1299,8 @@ function TourLayer({
                   </>
                 )
               ) : (
-                <Button type="button" size="sm" onClick={onNext}>
+                // Beside the calendar button, Next is the quieter choice.
+                <Button type="button" size="sm" variant={onBookCall ? 'outline' : 'default'} onClick={onNext}>
                   {isFirst && !topic ? "Let's go" : 'Next'}
                 </Button>
               )}
@@ -1024,6 +1308,7 @@ function TourLayer({
                   then does its thing. "Got it" beside them closes it without. */}
               {isLast &&
                 onAction &&
+                !topic &&
                 actions.map((action, i) => (
                   <Button
                     key={action.id}
@@ -1037,6 +1322,17 @@ function TourLayer({
                   </Button>
                 ))}
             </div>
+            {/* A tab tour's way on to the next topic. It carries that topic's name, too
+                long to sit beside Back and Done, so it has a row of its own. */}
+            {isLast &&
+              onAction &&
+              topic &&
+              actions.map((action) => (
+                <Button key={action.id} type="button" size="sm" className="w-full min-w-0" onClick={() => onAction(action.id)}>
+                  <span className="truncate">{action.label}</span>
+                  <ArrowRight className="size-3.5 shrink-0" />
+                </Button>
+              ))}
           </div>
         </motion.div>
       </AnimatePresence>
@@ -1063,7 +1359,7 @@ function TransitPill({
 }) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setVisible(true), 350);
+    const t = setTimeout(() => setVisible(true), WAIT_SHOWS_MS);
     return () => clearTimeout(t);
   }, []);
   if (!visible) return null;

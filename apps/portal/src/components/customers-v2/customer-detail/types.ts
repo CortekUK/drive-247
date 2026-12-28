@@ -20,10 +20,6 @@
  *      newest review can say so itself.
  * ────────────────────────────────────────────────────────────────────────── */
 
-/* `SectionId` and `SectionProps` used to sit here. They moved to `sections.ts`
- * with the section list itself, so the rail and the screen import one file
- * rather than two that have to be kept in step. */
-
 /* ── the person ─────────────────────────────────────────────────────────── */
 
 export type Identity = {

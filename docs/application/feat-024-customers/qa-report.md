@@ -1,13 +1,13 @@
 # QA report · feat-024 · Customers
 
-**Checked by:** Hamza · **Status:** 0 of 35 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
+**Checked by:** Hamza · **Status:** 4 of 66 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
 
 Every item below was run between 7 and 12 Dec 2026, by Hamza with Claude driving the browser.
 "Seen" says what happened. **A box is ticked only when Hamza confirms it in his own words.**
 
 | Part | Where | Ticked |
 |---|---|---|
-| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 0 of 33 |
+| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 4 of 62 |
 | 2. Staging look | `northwind.portal.staging.drive-247.com`, `northwind.staging.drive-247.com` | 0 of 2 |
 | 3. Production check | northwind, live | not started (after the relay) |
 
@@ -38,13 +38,13 @@ Not fixed in this pull request, and why: `left-for-later.md`.
 - [ ] Checked
 
 #### C3. A birth date in year 2, or in the future, is refused
-- **Do:** customer page → Identity, birth date 0002-01-01, then tomorrow. Also import a CSV row born in 2030.
+- **Do:** customer page → Contact → Edit, birth date 0002-01-01, then tomorrow. Also import a CSV row born in 2030.
 - **You should see:** each refused.
 - **Seen:** refused on ray2. On staging the database refuses both too (rolled-back test).
 - [ ] Checked
 
 #### C4. Invite and Verify links open the site they were made on
-- **Do:** on staging, customer → Verification → Verify, free standard check only → Email the link. Open the email.
+- **Do:** on staging, customer page → the status beside the name → Verify, free standard check only → Email the link. Open the email.
 - **You should see:** the link goes to `northwind.staging.drive-247.com` and opens the ID check.
 - **Seen:** 12 Dec, Verify email to …+renter25: link `northwind.staging.drive-247.com/id/…`, opened "Open this on your phone" with a QR code. The invite link half passed eval 06.1.
 - [ ] Checked
@@ -70,9 +70,10 @@ Not fixed in this pull request, and why: `left-for-later.md`.
 - **You should see:** the same figure in all three.
 - **Seen:** same figure, on ray2.
 - [ ] Checked
+- **Corrected 26 Dec:** this was ticked by mistake on 23 Dec. The words were about "The logo while it loads", which has the same number.
 
 #### C9. "Driver's License" saves as a document type
-- **Do:** Documents → upload, type Driver's License.
+- **Do:** customer page → Files → Add a file, type Driver's License.
 - **You should see:** saved.
 - **Seen:** saves on staging after the migration (eval 02.7).
 - [ ] Checked
@@ -170,6 +171,62 @@ Not fixed in this pull request, and why: `left-for-later.md`.
   - **Found while testing:** when the reader fails, the check is rejected but the customer stays "pending".
 - [ ] Checked
 
+### Blocking from the list (Ghulam's video, 23 Dec)
+
+On ray2, `northwind.portal.ray2.drive-247.com/customers`. Do each on a phone first, then once on a computer.
+
+#### B1. Block a customer from the list
+- **Do:** press **Block** at the end of a test customer's row (on a phone it is in the corner of their card). Type a reason and press Block.
+- **You should see:** Block stays grey until a reason is typed. After it, a message says they are blocked, and they leave the list.
+- [ ] Checked
+
+#### B2. See who is blocked
+- **Do:** press **Blocked** above the table.
+- **You should see:** the button says how many are blocked, for example "Blocked (1)". The list shows only blocked customers, each with the reason under the name and an **Unblock** button.
+- [x] Checked · Hamza · 23 Dec 2026 · on https://northwind.portal.ray2.drive-247.com/customers
+- **They said:** "Looks right"
+
+#### B3. Unblock them
+- **Do:** press **Unblock** on the customer from B1, confirm, then pick **All**.
+- **You should see:** they leave the Blocked list and are back in All.
+- [ ] Checked
+
+#### B4. Blocked IDs
+- **Do:** with Blocked picked, press **Blocked IDs**, then **Block an ID**. Add a made-up number with a reason, then remove it.
+- **You should see:** the number appears in the list, and is gone after Remove.
+- [ ] Checked
+
+#### B5. The Blocked Customers page is gone
+- **Do:** look at the icons at the top of Customers, then open `/blocked-customers` by typing it.
+- **You should see:** no Blocked icon, and the address opens Customers with Blocked picked.
+- [ ] Checked
+
+#### B6. The card beside the graph
+- **Do:** press the card.
+- **You should see:** the card says **Invite link**, and it opens the window that makes the link.
+- [ ] Checked
+
+#### B7. The tour from the Blocked list (found while testing, 24 Dec)
+- **Do:** press **Blocked** while nobody is blocked, press **Tour**, and start any topic about a customer.
+- **You should see:** the same topics are open as on All. The tour goes back to All when it starts.
+- [ ] Checked
+
+#### B8. Import customers from a file (found while testing, 24 Dec)
+- **Do:** on a phone, press the import button on Customers and choose `customers-to-import.csv`.
+- **You should see:** no question about columns. It says 5 ready to import, and imports all 5. The two buttons at the bottom have a gap between them.
+- [ ] Checked
+
+#### B9. Import a file with other column names (Ghulam, 24 Dec; spec 09)
+- **Do:** press import and choose `import-1-other-names.csv`. Pick a column for License number, press **Change** on one that matched, then **Continue**. Do it on a phone too.
+- **You should see:** Name, Email, Phone and City already matched, each with a tick and an example. License number and Date of birth have a menu. What you pick moves down to Matched. "Fav car" is listed as not imported, and the customers are still ready to import.
+- [ ] Checked
+
+#### B10. Import a file with few columns, one like Turo's, and one with no clear name (Ghulam, 24 Dec; spec 09)
+- **Do:** choose `import-2-few-columns.csv`, then `import-3-like-turo.csv`, then `import-4-no-clear-name.csv`. In the last one press **Continue** without choosing anything.
+- **You should see:** the first imports with the missing details empty. The second adds a guest with several trips once and says how many rows were repeats. The third says to choose the column that has your customers' names, and goes no further until you do.
+- **How to be sure:** a real Turo file has not been tried yet. Ask Ghulam for one.
+- [ ] Checked
+
 ### Security (on staging, after the migrations)
 
 #### S2. A signed agreement can't be downloaded without a login
@@ -204,6 +261,132 @@ Not fixed in this pull request, and why: `left-for-later.md`.
 #### M2. A walk through the whole feature
 - **Do:** add a customer, verify them, book for them, take a payment, refund part, block and unblock. Then as the renter: sign up, sign, pay, add a second driver.
 - **Seen:** done in pieces above; not yet as one walk.
+- [ ] Checked
+
+### Customer accounts (the plan with Ghulam, 23 Dec)
+
+On ray2: `northwind.portal.ray2.drive-247.com/customers` and `northwind.ray2.drive-247.com`. Use your own address with a number, such as `hamza.shafique12123+c1@gmail.com`. Sign in as the customer in a private window.
+
+#### C1. Add a customer and sign in as them
+- **Do:** press **Add Customer** and fill the four steps. Open the email it sends, press **Sign in** and use the temporary password.
+- **You should see:** Address is on step 4 and there is no step 5. Contact will not continue without an email. The email says northwind added them. Signing in goes straight into the account, with no code.
+- [ ] Checked
+
+#### C2. Change the temporary password
+- **Do:** in that account, press **Change password** in the line at the top, choose a new one and type the emailed code. Sign out and in again with it.
+- **You should see:** a window opens over the page you are on, without going to Settings, and the code step looks like "Check your email" after signup. Each password box has one eye. The line is on every page until the password is saved, then it is gone. The new password works and the temporary one does not.
+- [ ] Checked
+
+#### C3. Register from the invite link
+- **Do:** open the invite link in a private window and register. Press **Sign in** on the last screen and use the temporary password from the email. Close the browser window without typing the code, then sign in again. Wait a minute and press **Send a new code**, then type the newest code.
+- **You should see:** your dashboard with a "Check your email" window over it, both times. It has six boxes and can't be closed. The email's title starts with the code: "123456 is your one-time account verification code". After the right code the account opens, and it is not asked again.
+- [ ] Checked
+
+#### C4. No Guest
+- **Do:** look through the Customers list, its filters and its export.
+- **You should see:** no Guest or Authenticated anywhere. The buttons above the table are All and Blocked, and the filters offer only Status.
+- [ ] Checked
+
+#### C5. Block them and try to sign in
+- **Do:** block the customer from C1, read the email, then try to sign in as them. Unblock and try again.
+- **You should see:** the email and the sign-in page both say northwind restricted the account and who to write to. Your reason is in neither. After unblocking they can sign in.
+- [ ] Checked
+
+#### C6. Send sign-in details to someone already in the list
+- **Do:** open a test customer added before today, press **⋯** at the top and then **Send sign-in details**.
+- **You should see:** a message with the address it went to, and the same email as C1.
+- [ ] Checked
+
+#### C7. Book on the website without an account
+- **Do:** book and pay as someone new, with the test card. Type the code from the email.
+- **You should see:** you are signed in, with your booking there. A line at the top offers to set a password.
+- [ ] Checked
+
+#### C8. The logo while it loads
+- **Do:** open the customer portal in a private window, sign in, then refresh. Open an invite link too.
+- **You should see:** the Drive247 logo with a purple ring turning round it on each loading screen, never a plain grey line or a small spinner.
+- [x] Checked · Hamza · 23 Dec 2026 · on https://northwind.ray2.drive-247.com/portal
+- **They said:** "Looks right"
+
+#### C9. One status in the Customers list
+- **Do:** open Customers. Read the columns, then press **Not verified** on a row. Do it on a phone too, after swiping the table sideways.
+- **You should see:** only Name, Email, Verification and Block. The status is one coloured word (Verified green, Link sent amber, Not verified red) with no button beside it. Pressing it opens the Verify window, not the customer.
+- [ ] Checked
+
+#### C10. Import window colours
+- **Do:** press import and choose a file, one with a bad row if you have it.
+- **You should see:** three plain numbers with no boxes: Ready to import in the portal's own colour, the other two in black or grey. No green, red or yellow.
+- [ ] Checked
+
+### The simpler customer page (Ghulam's video, 24 Dec; spec 10)
+
+#### D1. The page is simple
+- **Why by hand:** spec 10.1 to 10.3, 10.7, a screen
+- **Do:** Customers, open any customer, on a computer and on a phone.
+- **You should see:** the normal menu on the left (on a phone, the normal bar at the bottom), the name with one status beside it, a ⋯ button, and three tabs: Details, Rentals, Money. No column on the right.
+- [ ] Checked
+
+#### D2. Edit contact and license
+- **Why by hand:** spec 10.8, a screen
+- **Do:** press Edit on Contact, change the phone, Save. Then Edit again, type 12 as the phone, Save. Then Cancel.
+- **You should see:** the new phone on the page. With 12 the window stays open and says why. After Cancel the page still has the good phone. Refresh: it is still there.
+- [ ] Checked
+
+#### D3. The status is a button
+- **Why by hand:** spec 10.4, a screen
+- **Do:** press the status of someone Not verified, then of someone Verified or Failed.
+- **You should see:** the first opens the Verify window. The second opens the result with their photos.
+- [ ] Checked
+
+#### D4. A line only when something is wrong
+- **Why by hand:** spec 10.5 and 10.6
+- **Do:** open a customer with nothing wrong, then one who owes money, then a blocked one.
+- **You should see:** no line; a yellow line with the amount; a red line with the reason. The amount is the same as in the Money tab.
+- [ ] Checked
+
+#### D5. Files and More details
+- **Why by hand:** spec 10.9 and 10.10
+- **Do:** press Files, add a file and remove it. Press More details, turn Text messages on and off.
+- **You should see:** both start closed. The file shows with where it stands, and removing it asks first. Turned on, it says today as the day they agreed.
+- [ ] Checked
+
+#### D6. Rentals and Money
+- **Why by hand:** spec 10.11 and 10.12
+- **Do:** open Rentals, press a row. Go back, open Money. On a phone, swipe each table sideways.
+- **You should see:** the row opens that rental. Money shows what they owe first, then every charge and payment, newest first, then fines.
+- [ ] Checked
+
+#### D7. The ⋯ menu
+- **Why by hand:** spec 10.13 and 10.15
+- **Do:** press ⋯, then Activity, Change status, and Block customer (cancel it). On a customer with rentals press Delete customer.
+- **You should see:** each opens its own window over the page. Rejected cannot be saved without a reason. Delete says they have rentals and offers Set to Inactive.
+- [ ] Checked
+
+#### D8. The tour of the customer page
+- **Why by hand:** the tour, not covered by an eval
+- **Do:** Customers, Tour, and go through "A customer's page" up to "Blocking, status and deleting", on a computer and on a phone.
+- **You should see:** each step points at the thing it talks about, and none of them talks about eleven sections or At a glance.
+- [ ] Checked
+
+#### D9. The Edit form on an iPhone (found while testing)
+- **Why by hand:** an iPhone draws date boxes its own way; no computer shows it
+- **Do:** on an iPhone open a customer and press Edit on Contact.
+- **You should see:** one box per line, only State and ZIP side by side. Date of birth ends where the other boxes end, with a calendar icon on the right.
+- **Note:** the license's Expires box is built the same way; it was seen at phone size on a computer, not asked about on the iPhone.
+- [x] Checked · Hamza · 26 Dec 2026 · on https://northwind.portal.ray2.drive-247.com/customers
+- **They said:** "Looks right" (asked about the Date of birth box)
+
+#### D10. The buttons of the Add file popup on a phone (found while testing)
+- **Why by hand:** a screen
+- **Do:** on a phone open a customer, Files, Add a file, and go to the bottom of the popup.
+- **You should see:** Add Document, and Cancel under it, with a space between them.
+- [x] Checked · Hamza · 26 Dec 2026 · on https://northwind.portal.ray2.drive-247.com/customers
+- **They said:** "Looks right"
+
+#### D11. Add New Fine in three steps (found while testing)
+- **Why by hand:** a screen
+- **Do:** on a phone open a customer with a rental, Money, Add a fine. Press Next without choosing a rental, then choose one and go through all three steps. Press Back once.
+- **You should see:** "Record a new traffic fine or penalty" on the left under the title. Three steps: Who and what, Amount and dates, Notes and files. Next says what is missing and does not move on. Back keeps what was typed. The two buttons are in separate rows with a space between them.
 - [ ] Checked
 
 ## Part 2 · Staging look

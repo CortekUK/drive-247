@@ -10,6 +10,8 @@ export const dynamic = "force-dynamic";
  *   link     connect the signed-in person to their customer record at this company, creating
  *            the record when `create` is set (straight after they proved their email)
  *
+ *   email-checked  this session proved the email, so stop asking for a code (feat-024 spec 08)
+ *
  * `link` takes the person and their email from their session, never from the body, and only a
  * PROVED email counts (a code from the inbox, Google or Apple). A password sign-up marks an
  * address as confirmed without emailing it, so signing up with someone's address would
@@ -79,6 +81,24 @@ export async function POST(req: Request) {
       return json({ linked: !!now });
     }
     return json({ linked: true });
+  }
+
+  if (b?.action === "email-checked") {
+    const header = req.headers.get("authorization") ?? "";
+    const token = /^bearer /i.test(header) ? header.slice(7).trim() : "";
+    const { data: auth } = token ? await db.auth.getUser(token) : { data: null };
+    const user = auth?.user;
+    if (!user) return json({ error: "sign in first" }, 401);
+    if (!sessionProvesEmail(token)) return json({ checked: false });
+    const { error } = await db.auth.admin.updateUserById(user.id, {
+      app_metadata: { ...user.app_metadata, email_check: false },
+    });
+    if (error) return json({ checked: false });
+    await db
+      .from("customer_users")
+      .update({ email_verified: true, email_verified_at: new Date().toISOString() } as never)
+      .eq("auth_user_id", user.id);
+    return json({ checked: true });
   }
 
   return json({ error: "unknown action" }, 400);

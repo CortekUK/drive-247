@@ -180,7 +180,7 @@ export function TemplatePickerV2({
               variant="ghost"
               size="icon-xs"
               aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2"
+              className="absolute inset-y-0 right-2 my-auto"
               onClick={() => search("")}
             >
               <X />

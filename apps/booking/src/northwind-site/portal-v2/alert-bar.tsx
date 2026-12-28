@@ -31,8 +31,8 @@ export interface AlertBarItem {
   variant: AlertBarVariant;
   title: string;
   description?: string;
-  /** A link, or — for a balance — the rental to pay (opens the card dialog in place). */
-  action?: { label: string; href: string } | { label: string; payRentalId: string };
+  /** A link, something to open in place, or — for a balance — the rental to pay (opens the card dialog in place). */
+  action?: { label: string; href: string } | { label: string; onPress: () => void } | { label: string; payRentalId: string };
 }
 
 const BAR: Record<AlertBarVariant, string> = {
@@ -157,6 +157,13 @@ function StripeAction({ item }: { item: AlertBarItem }) {
     return (
       <button type="button" disabled={minting !== null} onClick={() => pay(action.payRentalId)} className={className}>
         {minting === action.payRentalId ? 'Starting…' : action.label}
+      </button>
+    );
+  }
+  if ('onPress' in action) {
+    return (
+      <button type="button" onClick={action.onPress} className={className}>
+        {action.label}
       </button>
     );
   }

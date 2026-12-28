@@ -1,5 +1,6 @@
 "use client";
 
+import { readPortalFiles } from "@/lib/portal-warm";
 import { takeEarlyRedeem } from "@/lib/early-redeem";
 import { DATABASE_REGION } from "@/lib/functions-region";
 import type { SignupPlanId } from "@/lib/plans";
@@ -55,6 +56,8 @@ export interface PaymentIntentRequest {
 }
 export interface ProvisionRequest {
   companyName: string;
+  /** The owner's name typed on the business page, when the provider sent none. */
+  fullName?: string;
   /**
    * The address the operator chose on the account step, and the reason this is
    * sent again.
@@ -507,23 +510,71 @@ export function signupVerifyOtp(b: SignupVerifyOtpRequest): Promise<SignupVerify
   });
 }
 
+/**
+ * Wake the two functions the last step needs while the person is still typing
+ * their business name: the first call to a sleeping function takes seconds
+ * longer. Asks nothing and changes nothing; a failure does not matter.
+ */
+function wakeSignupFunctions(): void {
+  if (isMockSignup()) return;
+  void readPortalFiles();
+  for (const name of ["signup-payment-intent-v2", "signup-provision"]) {
+    void fetch(`${supabaseEnv().url}/functions/v1/${name}?forceFunctionRegion=${DATABASE_REGION}`, { method: "OPTIONS" }).catch(() => undefined);
+  }
+}
+
 export function signupBegin(b: SignupBeginRequest): Promise<SignupBeginResponse> {
   return callFunction<SignupBeginResponse>("signup-begin", b, {
     auth: "anon",
     timeoutMs: 25_000,
     dedupeKey: `signup-begin:${b.email.trim().toLowerCase()}`,
+    nearDatabase: true,
   });
+}
+
+/**
+ * Step 1's question: does this email already have an account? Creates nothing.
+ * Returns the refusal, or null to carry on. A check that cannot be made (no
+ * connection, too many tries) is null too: the last step still checks it.
+ */
+export async function signupEmailRefusal(
+  email: string,
+): Promise<"taken" | "EMAIL_INVALID" | "EMAIL_DISPOSABLE" | null> {
+  const address = email.trim().toLowerCase();
+  wakeSignupFunctions();
+  try {
+    await callFunction<{ success: true }>("signup-begin", { checkOnly: true, email: address }, {
+      auth: "anon",
+      timeoutMs: 8_000,
+      dedupeKey: `signup-begin-check:${address}`,
+      nearDatabase: true,
+    });
+    return null;
+  } catch (e) {
+    const { code } = toOnboardingError(e);
+    if (code === "EMAIL_EXISTS_SIGN_IN" || code === "EMAIL_IN_SIGNUP") return "taken";
+    if (code === "EMAIL_INVALID" || code === "EMAIL_DISPOSABLE") return code;
+    return null;
+  }
 }
 
 /**
  * Authoritative resume state. A pure read that re-verifies money against Stripe,
  * so it is both safe and worth retrying when the network hiccups.
  */
-export function signupResume(): Promise<SignupResumeResponse> {
+export function signupResume(opts: { portalSignIn?: boolean } = {}): Promise<SignupResumeResponse> {
+  // `portalSignIn`: also make a fresh one-time sign-in to the portal. Ask for it
+  // only right before opening the portal: each new one cancels the last.
   return callFunction<SignupResumeResponse>(
     "signup-resume",
-    {},
-    { auth: "session", timeoutMs: 25_000, retries: 2, dedupeKey: "signup-resume", nearDatabase: true },
+    opts.portalSignIn ? { portalSignIn: true } : {},
+    {
+      auth: "session",
+      timeoutMs: 25_000,
+      retries: opts.portalSignIn ? 0 : 2,
+      dedupeKey: opts.portalSignIn ? "signup-resume:portal" : "signup-resume",
+      nearDatabase: true,
+    },
   );
 }
 
@@ -555,10 +606,12 @@ export function signupSlugCheck(b: SlugCheckRequest): Promise<SlugCheckResponse>
 export function signupBeginOauth(
   b: SignupBeginOauthRequest,
 ): Promise<SignupBeginOauthResponse> {
+  wakeSignupFunctions();
   return callFunction<SignupBeginOauthResponse>("signup-begin-oauth", b, {
     auth: "session",
     timeoutMs: 25_000,
     dedupeKey: `signup-begin-oauth:${b.planId}`,
+    nearDatabase: true,
   });
 }
 
@@ -848,6 +901,15 @@ export function signupResetComplete(b: {
   );
 }
 
+/** After a password is set from the emailed reset link: clears the signup's "password still owed" flag. */
+export function accountPasswordSet(resetProof?: string | null): Promise<unknown> {
+  return callFunction<unknown>(
+    "account-identity-check",
+    resetProof ? { action: "password_set", resetProof } : { action: "password_set" },
+    { auth: "session", timeoutMs: 15_000 },
+  );
+}
+
 /**
  * The long one. 3 minutes because it inserts a tenant, calls OpenAI, seeds ~10
  * CMS pages and makes several Stripe round trips; a shorter timeout would abort
@@ -860,6 +922,8 @@ export function signupProvision(b: ProvisionRequest): Promise<ProvisionResponse>
     auth: "session",
     timeoutMs: 180_000,
     dedupeKey: "signup-provision",
+    // Dozens of small queries: near the visitor it took 21 s at the median (24 Dec).
+    nearDatabase: true,
   });
 }
 

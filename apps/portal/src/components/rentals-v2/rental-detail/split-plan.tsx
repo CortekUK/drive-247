@@ -6,8 +6,8 @@
  * Everything here sits above the balance and shows only when it has something
  * to say:
  *
- *   late            the car is past its return time: how many days, in red,
- *                   and the button that adds them to the bill
+ *   late            late days not on the bill yet, and the button that adds
+ *                   them (how late the car is stands above every part)
  *   asked to stay   the customer asked to keep the car longer: yes or no
  *   link hold       a new rental waiting on a payment link, and when it lets go
  *   payment plan    a rental paid in parts: each payment, its day, where it
@@ -19,6 +19,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
+import { DateInput } from "@/components/ui/date-input";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -198,34 +199,41 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
 
   if (!data || rental.auto_extend_enabled) return null;
 
-  const isSplit = rows.length > 1 && plan?.status !== "void";
+  // Extra days are always a payment of their own, even when they are the only row (a rental made before plans existed).
+  const isSplit = (rows.length > 1 || rows.some((r) => r.kind === "extension")) && plan?.status !== "void";
   const nextId = plan?.status === "active" ? rows.find((r) => r.state === "scheduled")?.id ?? null : null;
+  // Nothing is collected on a cancelled rental, so a payment it never made is not "Due".
+  const calledOff = ["cancelled", "canceled", "rejected"].includes(statusLc);
+  // The daily job emails a link only when it finds no card to charge. Paying by that link saves one.
+  const noCard = rows.some((r) => r.link_sent_at && r.state === "due");
+  // Paid in person: there may be no card, so never promise one will be charged.
+  const cardUnsure = noCard || plan?.pay_way === "person";
   const holding = plan?.status === "draft" && plan.pay_way === "link" && plan.hold_expires_at ? new Date(plan.hold_expires_at) : null;
   const canExtend = open && mayEdit && !!rental.end_date && plan?.status !== "draft";
 
   return (
     <>
-      {late ? (
+      {/* How late the car is stands above every part (needs-bar.tsx). Here it is
+          only about money: late days that are not on the bill yet. */}
+      {late && mayEdit && late.toAdd > 0 && late.rate > 0 ? (
         <Surface className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-destructive/30 bg-destructive/[0.06] px-5 py-3">
           <p className="text-sm text-destructive">
-            <span className="font-semibold">{plural(late.days, "day")} late</span> · due back {rental.end_date ? dayWords(rental.end_date) : ""}
+            <span className="font-semibold">{plural(late.toAdd, "late day")}</span> not on the bill yet
             {late.charged > 0 ? ` · ${plural(late.charged, "late day")} already on the bill` : ""}
           </p>
-          {mayEdit && late.toAdd > 0 && late.rate > 0 ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy !== null}
-              onClick={() => setConfirm({
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy !== null}
+            onClick={() => setConfirm({
                 title: `Add ${plural(late.toAdd, "late day")} to the bill?`,
                 body: `${usd(late.total)} at the rental's daily price of ${usd(late.rate)}, tax included. We try the card on file. If it can't be charged, it stays on the bill for you to take another way.`,
                 yes: `Add ${usd(late.total)}`,
                 run: () => act("late", { action: "late", rental_id: rental.id, days: late.days }, "Late days added"),
-              })}
-            >
-              Add {plural(late.toAdd, "late day")} · {usd(late.total)}
-            </Button>
-          ) : null}
+            })}
+          >
+            Add {plural(late.toAdd, "late day")} · {usd(late.total)}
+          </Button>
         </Surface>
       ) : null}
 
@@ -271,7 +279,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
             <p className="text-sm font-semibold">
               Payment plan
               <span className="ml-2 font-normal text-muted-foreground">
-                {plan?.split_every_days ? `a payment every ${plural(plan.split_every_days, "day")}` : "paid in parts"}
+                {rows.length === 1 ? "for the extra days" : plan?.split_every_days ? `a payment every ${plural(plan.split_every_days, "day")}` : "paid in parts"}
                 {plan?.status === "draft" ? " · starts when the first payment is in" : ""}
               </span>
             </p>
@@ -283,23 +291,24 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
           </div>
           <ol className="mt-2 divide-y divide-foreground/5">
             {rows.map((row) => {
-              const words = STATE_WORDS[row.state];
+              const state: SplitState = calledOff && row.state !== "paid" ? "cancelled" : row.state;
+              const words = STATE_WORDS[state];
               const owed = amountToCents(row.remaining_amount);
               const key = `take:${row.id}`;
-              const takeable = mayEdit && open && (row.id === nextId || ((row.state === "due" || row.state === "failed") && row.seq > 1));
+              const takeable = mayEdit && open && (row.id === nextId || (((row.state === "due" && !row.link_sent_at) || row.state === "failed") && (row.seq > 1 || row.kind === "extension")));
               return (
                 <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
-                  <span className={cn("min-w-0 flex-1", row.state === "cancelled" && "text-muted-foreground line-through")}>
+                  <span className={cn("min-w-0 flex-1", state === "cancelled" && "text-muted-foreground line-through")}>
                     {row.kind === "extension" ? "Extra days" : `Payment ${row.seq}`}
                     <span className="ml-2 text-muted-foreground">{dayWords(row.period_start)} to {dayWords(row.period_end)}</span>
                   </span>
                   <span className="tabular-nums">{usd(amountToCents(row.total_amount))}</span>
                   <span className={cn("w-40 text-right text-xs", words.tone)}>
-                    {row.state === "scheduled"
-                      ? `Taken ${dayWords(row.charge_on)}`
-                      : row.state === "failed"
+                    {state === "scheduled"
+                      ? `${cardUnsure ? "Due" : "Taken"} ${dayWords(row.charge_on)}`
+                      : state === "failed"
                         ? row.stopped_at ? "Failed twice · stopped" : "Failed · trying again tomorrow"
-                        : row.state === "due" && row.link_sent_at
+                        : state === "due" && row.link_sent_at
                           ? "Due · link sent"
                           : words.word}
                   </span>
@@ -321,7 +330,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
                   ) : (
                     <span className="w-[4.75rem]" aria-hidden />
                   )}
-                  {row.state === "failed" && row.last_error ? (
+                  {state === "failed" && row.last_error ? (
                     <p className="basis-full text-xs text-destructive">The bank said: {row.last_error}</p>
                   ) : null}
                 </li>
@@ -459,7 +468,7 @@ function ExtendDialog({ rental, endDate, plan, invoice, lastSeq, timeZone, reque
         <div className="mt-1 space-y-4">
           <label className="block text-sm">
             <span className="mb-1.5 block font-medium">New return day</span>
-            <input type="date" value={newEnd} min={addDays(endDate, 1)} onChange={(event) => { setNewEnd(event.target.value); setTyped(null); }} className={inputCls} />
+            <DateInput value={newEnd} min={addDays(endDate, 1)} onChange={(event) => { setNewEnd(event.target.value); setTyped(null); }} className={inputCls} />
           </label>
           <label className="block text-sm">
             <span className="mb-1.5 block font-medium">Price of the {days > 0 ? plural(days, "new day") : "new days"}, before tax</span>
@@ -470,7 +479,7 @@ function ExtendDialog({ rental, endDate, plan, invoice, lastSeq, timeZone, reque
             <ul className="space-y-1 rounded-2xl bg-muted/40 px-4 py-3 text-sm">
               {periods.map((p) => (
                 <li key={p.seq} className="flex justify-between gap-4">
-                  <span className="text-muted-foreground">{p.chargeOn <= todayIn(timeZone) ? "Now" : `Taken ${dayWords(p.chargeOn)}`}</span>
+                  <span className="text-muted-foreground">{p.chargeOn <= todayIn(timeZone) ? "Now" : `${plan?.pay_way === "person" ? "Due" : "Taken"} ${dayWords(p.chargeOn)}`}</span>
                   <span className="tabular-nums">{usd(p.totalCents)}{p.taxCents > 0 ? <span className="text-muted-foreground"> incl. {usd(p.taxCents)} tax</span> : null}</span>
                 </li>
               ))}

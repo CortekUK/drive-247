@@ -18,7 +18,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui-v2/button";
 import { vehicleSeoDefaults } from "@/lib/seo-text";
-import { Field, Section, inputCls } from "./kit";
+import { Field, GrowingTextarea, Section, inputCls } from "./kit";
 
 function symbolFor(code: string): string {
   try {
@@ -99,22 +99,21 @@ export function VehicleSeoSection({ vehicleId, make, model, year, daily, canEdit
 
   return (
     <Section
-      title="Search (Google)"
-      hint="What Google shows for this car's page. Leave a field empty to use the automatic text, built from the car's details."
+      hint="What Google shows for this car's page. Leave a box empty and we write it for you."
       action={canEdit ? (
         <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => { setTitle(auto.title); setDescription(auto.description); setKeywords(auto.keywords); }}>
           <Sparkles className="size-3.5" /> Fill in automatically
         </Button>
       ) : undefined}
     >
-      <div className="grid gap-4">
-        <Field label="Meta title" hint={`${title.length || auto.title.length} characters · about 60 show on Google`}>
+      <div className="grid grid-cols-1 gap-4">
+        <Field label="Title" hint={`${title.length || auto.title.length} characters · about 60 show on Google`}>
           <input className={inputCls} disabled={!canEdit} value={title} placeholder={auto.title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
         </Field>
-        <Field label="Meta description" hint={`${description.length || auto.description.length} characters · about 155 show on Google`}>
-          <textarea className={`${inputCls} h-20 py-2`} disabled={!canEdit} value={description} placeholder={auto.description} onChange={(e) => setDescription(e.target.value)} maxLength={300} />
+        <Field label="Description" hint={`${description.length || auto.description.length} characters · about 155 show on Google`}>
+          <GrowingTextarea disabled={!canEdit} value={description} placeholder={auto.description} onChange={setDescription} maxLength={300} />
         </Field>
-        <Field label="Meta keywords" hint="Comma separated.">
+        <Field label="Keywords" hint="Put a comma between them.">
           <input className={inputCls} disabled={!canEdit} value={keywords} placeholder={auto.keywords} onChange={(e) => setKeywords(e.target.value)} maxLength={300} />
         </Field>
         <div className="rounded-2xl bg-muted/40 p-4 text-sm">

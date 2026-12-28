@@ -63,6 +63,7 @@ import {
 import { Button } from '@nw/components/ui/button';
 import { Checkbox } from '@nw/components/ui/checkbox';
 import { CHECKBOX_CLASS } from '@nw/components/booking/field-primitives';
+import { LogoLoader } from '@nw/components/logo-loader';
 import { StatusChip } from '@nw/portal-v2/status-chip';
 import {
   CARD,
@@ -140,7 +141,7 @@ export function InviteRegistration({
         <div ref={cardRef} id="register" className={cn(CARD, 'min-w-0 scroll-mt-24 overflow-hidden')}>
           {phase === 'loading' ? (
             <CardState>
-              <Loader2 aria-hidden className="size-6 animate-spin text-pv-primary" />
+              <LogoLoader />
               <p className="mt-3 text-sm text-pv-muted-fg">Opening your invite…</p>
             </CardState>
           ) : invalid ? (
@@ -160,11 +161,11 @@ export function InviteRegistration({
               <div className="px-5 pb-6 pt-6 sm:px-8 sm:pb-8 sm:pt-7">
                 {phase === 'done' ? (
                   <div className="flex min-h-[400px] items-center justify-center">
-                    <Done company={company} verified={verified} />
+                    <Done company={company} verified={verified} emailedTo={invite.emailedTo} />
                   </div>
                 ) : phase === 'submitting' ? (
                   <div className="flex min-h-[400px] flex-col items-center justify-center text-center" aria-live="polite">
-                    <Loader2 aria-hidden className="size-7 animate-spin text-pv-primary" />
+                    <LogoLoader />
                     <p className="mt-4 text-[15px] font-semibold text-pv-fg">Setting up your account…</p>
                     <p className="mt-1 text-sm text-pv-muted-fg">This only takes a moment.</p>
                   </div>
@@ -742,13 +743,20 @@ function VerifyStep({
 
 /* ── done ───────────────────────────────────────────────────────────────── */
 
-function Done({ company, verified }: { company: string; verified: InviteVerdict }) {
+function Done({ company, verified, emailedTo }: { company: string; verified: InviteVerdict; emailedTo: string | null }) {
   return (
     <div className="pv2-enter m-auto flex max-w-sm flex-col items-center text-center">
       <ToneTile icon={CircleCheck} tone="success" size="lg" />
       <h2 className="mt-5 text-[22px] font-bold tracking-[-0.025em] text-pv-fg">You're registered</h2>
       <p className="mt-2 text-sm leading-relaxed text-pv-muted-fg">
-        {company} has your details. They'll be in touch about your rental — and next time you book, you're already set up.
+        {emailedTo ? (
+          <>
+            We've emailed your sign-in details to <span className="font-medium text-pv-fg">{emailedTo}</span>. Use them to open your{' '}
+            {company} account.
+          </>
+        ) : (
+          <>{company} has your details. They'll be in touch about your rental.</>
+        )}
       </p>
       {verified && verified !== 'RED' ? (
         <StatusChip tone="success" className="mt-4">
@@ -756,9 +764,15 @@ function Done({ company, verified }: { company: string; verified: InviteVerdict 
           ID {verified === 'GREEN' ? 'verified' : 'sent for review'}
         </StatusChip>
       ) : null}
-      <Button asChild variant="brand-outline" className="mt-7 h-11 px-5">
-        <a href="/">Visit {company}</a>
-      </Button>
+      {emailedTo ? (
+        <Button asChild variant="brand" className="mt-7 h-11 px-5">
+          <a href="/login">Sign in</a>
+        </Button>
+      ) : (
+        <Button asChild variant="brand-outline" className="mt-7 h-11 px-5">
+          <a href="/">Visit {company}</a>
+        </Button>
+      )}
     </div>
   );
 }

@@ -223,6 +223,8 @@ export type Charge = {
   remainingOnRow: number;
   /** False when no payment can ever settle it. See `UNSETTLEABLE`. */
   settleable: boolean;
+  /** `ledger_entries.extension_id`: a refund of an extension's charge has to name it. */
+  extensionId?: string | null;
 };
 
 /** Which charges this money was applied to — `payment_applications`. */
@@ -352,7 +354,7 @@ export type Ledger = {
    * per-payment refund figures come from `payments.refund_amount` instead.
    * These are kept so the two sources can be compared rather than trusted.
    */
-  untiedRefunds: { id: string; category: string; amountCents: number; at: string; note: string | null }[];
+  untiedRefunds: { id: string; category: string; amountCents: number; at: string; note: string | null; extensionId?: string | null }[];
 };
 
 export const EMPTY_DEPOSIT: Deposit = {
@@ -727,6 +729,7 @@ export function buildLedger(input: LedgerInput): Ledger {
         dueDate: (r.due_date ?? null) as string | null,
         remainingOnRow: cents(r.remaining_amount),
         settleable: isSettleable(category),
+        extensionId: r.extension_id ? String(r.extension_id) : null,
       };
     })
     // Oldest first, then by the allocator's own category order — so the list
@@ -831,6 +834,7 @@ export function buildLedger(input: LedgerInput): Ledger {
       amountCents: Math.abs(cents(r.amount)),
       at: String(r.entry_date ?? r.created_at ?? ""),
       note: (r.reference ?? null) as string | null,
+      extensionId: r.extension_id ? String(r.extension_id) : null,
     }));
 
   return { segments, charges, payments, deposit, untiedRefunds };

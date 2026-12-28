@@ -130,28 +130,13 @@ Deno.test("01.4 both 'still to do' flags are set on the account, server-side", a
   eq(meta.d247_signup.planId, "growth", "plan");
 });
 
-Deno.test("01.5 the code is emailed when the account is made, and it is the stored one", async () => {
+Deno.test("01.5 no code is made or emailed at signup: the portal's window asks for it", async () => {
   const before = emails.length;
   await begin({ email: "new4@example.com" });
-  eq(emails.length, before + 1, "one email");
-  const mail = emails.at(-1)!;
-  eq(mail.to, "new4@example.com", "to the new address");
-  const code = mail.subject.match(/\d{6}/)?.[0];
-  if (!code) throw new Error(`no code in the subject: ${mail.subject}`);
-  const otp = byEmail("new4@example.com")!.app_metadata.d247_signup.otp;
-  eq(otp.hash, await hashCode(code), "the stored code matches the emailed one");
-  eq(otp.attempts, 0, "no tries used");
-});
-
-Deno.test("01.5 if the email can't be sent, the signup still goes on (they can ask again in the portal)", async () => {
-  resendDown = true;
-  try {
-    const r = await begin({ email: "new5@example.com" });
-    eq([r.status, r.json.threeStep], [200, true], "signup continues");
-    eq(byEmail("new5@example.com")!.app_metadata.d247_signup_email_pending, true, "email still to confirm");
-  } finally {
-    resendDown = false;
-  }
+  eq(emails.length, before, "emails sent");
+  const meta = byEmail("new4@example.com")!.app_metadata;
+  eq(meta.d247_signup.otp, undefined, "no stored code");
+  eq(meta.d247_signup_email_pending, true, "email still to confirm");
 });
 
 Deno.test("01.10 an email that already has an account is refused, and no second account is made", async () => {
@@ -179,4 +164,30 @@ Deno.test("edge: a broken address or a weak password is refused before anything 
   eq((await begin({ email: "not-an-email" })).status >= 400, true, "bad email refused");
   eq((await begin({ email: "weak@example.com", password: "short" })).status >= 400, true, "weak password refused");
   eq(byEmail("weak@example.com"), undefined, "no account for the weak password");
+});
+
+Deno.test("01.10 step 1's question: a free email is free, and nothing is created or emailed", async () => {
+  const mails = emails.length;
+  const r = await begin({ checkOnly: true, email: "free@example.com", fullName: undefined, password: undefined, planId: undefined, formStartedAt: undefined });
+  eq([r.status, r.json.success, r.json.available], [200, true, true], "free");
+  eq(byEmail("free@example.com"), undefined, "no account made");
+  eq(emails.length, mails, "no email sent");
+  eq((rows.signup_attempts ?? []).at(-1)?.scope, "check", "counted apart from real signups");
+});
+
+Deno.test("01.10 step 1's question: an email with an account, or with staff, is refused", async () => {
+  await begin({ email: "asked@example.com" });
+  const mails = emails.length;
+  const own = await begin({ checkOnly: true, email: "Asked@Example.com" });
+  eq([own.status, own.json.code], [409, "EMAIL_IN_SIGNUP"], "an account");
+  (rows.app_users ??= []).push({ id: "a2", email: "staff2@example.com", auth_user_id: null });
+  const staff = await begin({ checkOnly: true, email: "staff2@example.com" });
+  eq([staff.status, staff.json.code], [409, "EMAIL_EXISTS_SIGN_IN"], "staff");
+  eq(emails.length, mails, "no email sent");
+});
+
+Deno.test("01.10 a real signup still needs its plan, name and password", async () => {
+  const r = await begin({ email: "noplan@example.com", password: "" });
+  eq(r.status, 400, "refused");
+  eq(byEmail("noplan@example.com"), undefined, "no account made");
 });

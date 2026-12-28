@@ -147,8 +147,9 @@ export async function sendPrepaidCardEmail(e: PrepaidCardEmail): Promise<boolean
       preheader: words.paragraphs[0].slice(0, 120),
       eyebrow: words.eyebrow,
       title: escapeHtml(words.subject),
-      intro: [...words.paragraphs.map(escapeHtml), "The Drive247 team"],
+      intro: words.paragraphs.map(escapeHtml),
       cta: { label: "Change card", href: link },
+      outro: ["The Drive247 team"],
     });
     const text = [...words.paragraphs, "", `Change card: ${link}`, "", "The Drive247 team"].join("\n");
     const result: any = await sendResendEmail({

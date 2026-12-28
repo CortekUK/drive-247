@@ -21,7 +21,7 @@
  * ────────────────────────────────────────────────────────────────────────── */
 
 import { useEffect, useMemo } from "react";
-import { owedCents, toCents } from "@/lib/customer-rules";
+import { owedCents, moneyArrived, toCents } from "@/lib/customer-rules";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
@@ -203,9 +203,6 @@ function useGlobalBlocks(identityValues: string[]) {
 }
 
 /** The account ledger — what was charged, what arrived, what is left. */
-/** Payment statuses where no money has arrived yet. */
-const NOT_RECEIVED = new Set(["pending", "failed", "cancelled", "canceled", "released"]);
-
 function useLedger(id: string) {
   const { tenant } = useTenant();
   return useQuery({
@@ -685,7 +682,7 @@ export function useCustomerRecord(id: string) {
       rentals,
       ledger,
       paymentCents: (((paymentsQ.data as any[]) || [])
-        .filter((p: any) => !NOT_RECEIVED.has(String(p.status || "").toLowerCase()) && p.capture_status !== "requires_capture")
+        .filter((p: any) => moneyArrived(p.status, p.capture_status))
         .map((p: any) => Math.abs(toCents(p.amount)))),
       links,
       fines,

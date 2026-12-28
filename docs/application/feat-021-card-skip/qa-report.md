@@ -1,10 +1,10 @@
 # QA report · feat-021 · "Skip for now" on the card step
 
-**Checked by:** Haris (run by Claude in a real browser on ray1, 3 Dec 2026; screenshots on the Desktop, folder "feat-021 QA proof") · **Status:** 8 of 12 checked · **Evals:** 46/46 proved (`evals/RESULTS.md`)
+**Checked by:** Haris (run by Claude in a real browser on ray1, 3 Dec 2026; screenshots on the Desktop, folder "feat-021 QA proof") · **Status:** 10 of 18 checked · **Evals:** 46/46 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | https://ray1.drive-247.com (staging database, Stripe test mode) | 8 of 10 |
+| 1. Full check | https://ray1.drive-247.com (staging database, Stripe test mode) | 10 of 16 |
 | 2. Staging look | https://staging.drive-247.com | 0 of 1 |
 | 3. Production check | https://drive-247.com, switch still OFF | 0 of 1 |
 
@@ -87,6 +87,62 @@ Super admin switch: **Settings → Signup → Card step → "Let new signups Ski
 - **Do:** Super admin → Retention → Signups. Find `+cs2` before its card and `+cs6`; press "No card, trial ends in the next 3 days". Then in Stripe test, cancel the subscriptions of `+cs1` to `+cs6`.
 - **You should see:** "No card" and "[n] days left in the trial", "Skipped the card, portal live", and "Left at the card page" for someone who left without pressing Skip.
 - [x] Checked (cancelling not done yet) · 3 Dec: "Skipped the card, portal live", "No card", "14 days left in the trial", "Left at the card page"; the 3-day filter showed the one account due (trial end moved for the test, then put back). (45–46) Test subscriptions `+qa21off`, `+qa21skip`, `+qa21pub`, `+qa21mail`, `+qa21last`, `+qa21left`, `+qa21off2` still to cancel.
+
+### 13. The "Add a card" window's new look (Ghulam's video, 22 Dec 2026)
+
+- **Where:** a portal on `ray2` whose trial has no card
+- **Why by hand:** spec 03, a screen
+- **Do:** Press **Add card** on the banner. Look on a computer.
+- **You should see:** A wide window: the Drive247 logo and "Add a card" on a soft purple panel, the card form beside it. Nothing is cut off; on a short screen it scrolls.
+- **How to be sure:** The words, the logo and the card fields can all be read without zooming.
+- [x] Checked · Hamza · 22 Dec 2026 · on https://after-main-two.portal.ray2.drive-247.com
+- **They said:** "Yes, looks right"
+
+### 14. After adding a card, only one message (split from item 13, 22 Dec 2026)
+
+- **Where:** a portal on `ray2` whose trial has no card
+- **Why by hand:** spec 03.9, a screen
+- **Do:** Press **Add card** on the banner and add the test card.
+- **You should see:** "Card added. You're all set." No other window opens.
+- **How to be sure:** The banner now says when the card will be charged, and the trial end date is the same as before.
+- [x] Checked · Hamza · 22 Dec 2026 · on https://after-main-two.portal.ray2.drive-247.com
+- **They said:** "Only "Card added""
+
+### 15. The "Add a card" window on a phone (split from item 13, 22 Dec 2026)
+
+- **Where:** a portal on `ray2` whose trial has no card, on a real phone
+- **Why by hand:** spec 03, a screen
+- **Do:** Press **Add card** on the banner, then **Pay with card**.
+- **You should see:** The soft purple panel with the logo on top and the card form under it. Nothing is cut off, and the window scrolls if it is taller than the screen.
+- **How to be sure:** Tap a card field: with the keyboard open you can still reach the **Add card** button.
+- [ ] Checked
+
+### 16. "Add a card" starts with a choice, on a computer (Ghulam's video, 24 Dec 2026)
+
+- **Where:** a portal on `ray2` whose trial has no card, in Chrome
+- **Why by hand:** spec 03.13, a screen; the wallet buttons are Stripe's
+- **Do:** Press **Add card** on the banner. Press **Pay with card**, then **Other ways to pay**.
+- **You should see:** "Choose how to pay", with Google Pay, Apple Pay and **Pay with card** under each other. **Pay with card** opens the card fields alone, and **Other ways to pay** brings the three buttons back.
+- **How to be sure:** The date in "No charge until" is the day the trial ends.
+- [ ] Checked
+
+### 17. The choice on an iPhone, and Apple Pay
+
+- **Where:** the same, in Safari on a real iPhone
+- **Why by hand:** spec 03.13, a real device
+- **Do:** Press **Add card**, then the Apple Pay button.
+- **You should see:** Apple's own sheet opens. If it shows a price, it is in dollars, not AED. Close it: the three buttons are still there.
+- **How to be sure:** Finish it with a card in Apple Wallet: "Card added. You're all set." Test mode charges nothing.
+- [ ] Checked
+
+### 18. The choice on an Android phone, and Google Pay
+
+- **Where:** the same, in Chrome on a real Android phone
+- **Why by hand:** spec 03.14, a real device
+- **Do:** Press **Add card**, then the Google Pay button.
+- **You should see:** Google Pay and **Pay with card** only, no Apple Pay. Google's own sheet opens.
+- **How to be sure:** Finish it: "Card added. You're all set." Test mode charges nothing.
+- [ ] Checked
 
 ## Part 2 · Staging look
 

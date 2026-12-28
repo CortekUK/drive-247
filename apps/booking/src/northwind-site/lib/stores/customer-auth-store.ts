@@ -1,6 +1,6 @@
 "use client";
 
-import { isEmailBlocked, linkCustomerAccount } from "../../../lib/booking-server";
+import { confirmEmailChecked, isEmailBlocked, linkCustomerAccount } from "../../../lib/booking-server";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import type { Session, User } from "@supabase/supabase-js";
 import { create } from "zustand";
@@ -224,6 +224,8 @@ export interface TenantIdentity {
   name: string;
   /** For the auth emails' redirect, which must sit on <slug>.drive-247.com. */
   slug?: string | null;
+  /** Who a customer writes to. Shown to somebody the company has blocked. */
+  contactEmail?: string | null;
 }
 
 const NO_TENANT_MESSAGE =
@@ -327,15 +329,22 @@ const BLOCKED_MESSAGE =
  * Is this person blocked here? Returns the customer-facing reason, or null. The company and
  * platform blocklists are read by the booking site's server (feat-024 privacy).
  */
+/** What somebody blocked by this company is told. They were emailed the same when it happened. */
+function restrictedMessage(tenant: TenantIdentity | null): string {
+  const company = tenant?.name ?? "This company";
+  return `${company} has restricted your account. We've emailed you about this. If you have a question, please contact ${tenant?.contactEmail ?? "them"}.`;
+}
+
 async function findBlockReason(
   email: string,
   profile: CustomerProfile,
+  tenant: TenantIdentity | null,
 ): Promise<string | null> {
   if (profile.is_blocked) {
     // Never the staff's own note: `blocked_reason` is written for the team
     // ("suspected fraud", "QA C12.9 test block") and the sign-in page showed
     // it word for word, without even saying the account was blocked (C12.9).
-    return BLOCKED_MESSAGE;
+    return restrictedMessage(tenant);
   }
 
   return (await isEmailBlocked(email)) ? BLOCKED_MESSAGE : null;
@@ -378,6 +387,8 @@ interface CustomerAuthState {
   session: Session | null;
   membership: CustomerMembership | null;
   tenant: TenantIdentity | null;
+  /** Set when somebody signed in is signed out because the company blocked them. The sign-in page shows it. */
+  blockedNotice: string | null;
 
   /** The Supabase session question has been answered (either way). */
   sessionResolved: boolean;
@@ -494,6 +505,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
     if (membership?.customer.is_blocked) {
       await supabase.auth.signOut();
       await clearBookingDraft();
+      set({ blockedNotice: restrictedMessage(tenant) });
       if (token !== membershipToken) return;
       set({ ...SIGNED_OUT, membershipResolved: true });
       return;
@@ -517,6 +529,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
   return {
     ...SIGNED_OUT,
     tenant: null,
+    blockedNotice: null,
     sessionResolved: false,
     tenantResolved: false,
     membershipResolved: false,
@@ -616,6 +629,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
       const { tenant } = get();
       if (!tenant) return fail("no-tenant", NO_TENANT_MESSAGE);
 
+      set({ blockedNotice: null });
       const address = email.trim().toLowerCase();
 
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -662,9 +676,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
         );
       }
 
-      const blockReason = await findBlockReason(address,
-        membership.customer,
-      );
+      const blockReason = await findBlockReason(address, membership.customer, tenant);
 
       if (blockReason) {
         // Global scope: a blocked customer should lose every session they hold.
@@ -824,7 +836,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
       };
 
       // Before the join, so nobody ends up with an account they cannot sign in to.
-      const { error: passwordError } = await supabase.auth.updateUser({ password });
+      const { error: passwordError } = await supabase.auth.updateUser({ password, data: { temporary_password: false } });
       if (passwordError && passwordError.code !== "same_password") {
         console.error("[customer-auth] sign-up password not set", passwordError.message);
         return leave(
@@ -843,7 +855,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
         );
       }
 
-      const blockReason = await findBlockReason(email.trim().toLowerCase(), membership.customer);
+      const blockReason = await findBlockReason(email.trim().toLowerCase(), membership.customer, tenant);
       if (blockReason) {
         await clearBookingDraft();
         return leave(fail("account-blocked", blockReason));
@@ -929,7 +941,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
         return fail("unexpected", UNEXPECTED_MESSAGE);
       }
 
-      const blockReason = await findBlockReason((user.email ?? "").toLowerCase(), membership.customer);
+      const blockReason = await findBlockReason((user.email ?? "").toLowerCase(), membership.customer, tenant);
       if (blockReason) {
         await supabase.auth.signOut();
         await clearBookingDraft();
@@ -999,7 +1011,7 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
       const address = email.trim().toLowerCase();
 
       // Checking the code signs the customer in for the recovery session.
-      const { error: codeError } = await supabase.auth.verifyOtp({
+      const { data: recovery, error: codeError } = await supabase.auth.verifyOtp({
         type: "recovery",
         email: address,
         token: code.trim(),
@@ -1011,7 +1023,14 @@ export const useCustomerAuthStore = create<CustomerAuthState>()((set, get) => {
         );
       }
 
-      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+        data: { temporary_password: false },
+      });
+      // The code came from their inbox, so the portal need not ask for another one.
+      if (!updateError && recovery.session && recovery.user?.app_metadata?.email_check === true) {
+        await confirmEmailChecked(recovery.session.access_token);
+      }
 
       // Either way the recovery session ends here: the customer signs in with
       // the new password, which runs this site's membership and block checks

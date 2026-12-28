@@ -20,7 +20,8 @@ describe("02 a skip builds the portal with no card", () => {
   it("02.1 #5 a saved card wins: the gate only asks about a skip when the card is missing", () => {
     expect(PROVISION).toMatch(/if \(!isSecured\(subscription\) && \(body\.skipCard === true \|\| meta\.cardSkipped === true\)\)/);
     expect(PROVISION).toMatch(/if \(!isSecured\(subscription\) && !cardSkipped\) \{/);
-    expect(PROVISION).toContain('switchOn: await readCardSkipSwitch(supabase)');
+    // No payment page since 20 Dec 2026 (Neema): every signup may start with no card.
+    expect(PROVISION).toContain('switchOn: true');
   });
 
   it("02.2 the same trial subscription: nothing about the trial is changed by a skip", () => {

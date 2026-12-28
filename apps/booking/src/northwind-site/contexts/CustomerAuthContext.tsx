@@ -99,6 +99,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   // "not registered with …" copy, so it must never render as "null".
   const tenantName = tenant?.company_name ?? tenant?.app_name ?? "this site";
   const tenantSlug = tenant?.slug ?? null;
+  const contactEmail = tenant?.contact_email ?? null;
 
   useEffect(() => {
     // Wait for a real answer. Calling `setTenant(null)` while the tenant query
@@ -106,8 +107,8 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     // would settle a signed-in customer as having no account.
     if (tenantLoading) return;
 
-    setTenant(tenantId === null ? null : { id: tenantId, name: tenantName, slug: tenantSlug });
-  }, [tenantLoading, tenantId, tenantName, tenantSlug, setTenant]);
+    setTenant(tenantId === null ? null : { id: tenantId, name: tenantName, slug: tenantSlug, contactEmail });
+  }, [tenantLoading, tenantId, tenantName, tenantSlug, contactEmail, setTenant]);
 
   useEffect(() => {
     // Idempotent: the store returns early once it has a listener, so React 18+

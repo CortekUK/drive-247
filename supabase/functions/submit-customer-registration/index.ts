@@ -1,4 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { requestOrigin } from "../_shared/booking-site-origin.ts";
+import { giveCustomerAccount } from "../_shared/customer-login.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -15,47 +17,6 @@ function jsonResponse(data: unknown, status = 200) {
 
 function errorResponse(message: string, status = 400) {
   return jsonResponse({ error: message }, status);
-}
-
-/**
- * A login for the new customer, linked to them in this company. An address that
- * already has a login (they rent from another company too) keeps it and only
- * gains the link. Never throws: the registration stands either way.
- */
-// deno-lint-ignore no-explicit-any
-async function linkLogin(supabase: any, customerId: string, tenantId: string, email: string, name: string | undefined) {
-  try {
-    let authUserId: string | null = null;
-    const { data: created, error: createError } = await supabase.auth.admin.createUser({
-      email,
-      email_confirm: true,
-      user_metadata: { name: name?.trim() || email.split('@')[0], type: 'customer', tenant_id: tenantId },
-    });
-    if (created?.user) {
-      authUserId = created.user.id;
-    } else if (createError && /already|exist/i.test(createError.message)) {
-      // Find the existing login by its address.
-      for (let page = 1; page <= 20 && !authUserId; page++) {
-        const { data: list } = await supabase.auth.admin.listUsers({ page, perPage: 1000 });
-        const users = list?.users ?? [];
-        authUserId = users.find((u: { email?: string }) => (u.email ?? '').toLowerCase() === email)?.id ?? null;
-        if (users.length < 1000) break;
-      }
-    } else if (createError) {
-      console.error('[submit-customer-registration] login not created:', createError.message);
-      return;
-    }
-    if (!authUserId) return;
-    const { data: linked } = await supabase
-      .from('customer_users').select('id').eq('auth_user_id', authUserId).eq('tenant_id', tenantId).maybeSingle();
-    if (linked) return;
-    const { error: linkError } = await supabase
-      .from('customer_users')
-      .insert({ auth_user_id: authUserId, customer_id: customerId, tenant_id: tenantId, email_verified: true, email_verified_at: new Date().toISOString() });
-    if (linkError) console.error('[submit-customer-registration] login not linked:', linkError.message);
-  } catch (error) {
-    console.error('[submit-customer-registration] login step failed:', error);
-  }
 }
 
 interface RegistrationData {
@@ -195,13 +156,6 @@ Deno.serve(async (req) => {
       .update({ customer_id: newCustomer.id })
       .eq('id', invite.id);
 
-    // Give them a login, the same way a paid booking does, so they can sign in
-    // to the booking site with an emailed code and see their rentals and
-    // messages. Before this the customer existed but could never sign in
-    // (QA 16 Dec, B3/M3). A login failure does not undo the registration:
-    // the customer is made, and staff can resend an invite.
-    await linkLogin(supabase, newCustomer.id, tenantId, email.trim().toLowerCase(), name);
-
     // Link identity verification to new customer if verificationSessionId provided
     if (verificationSessionId) {
       const { error: linkError } = await supabase
@@ -322,9 +276,24 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Their login, with a temporary password by email (feat-024 spec 08). Last, so
+    // somebody blocked above never gets one. A failure does not undo the
+    // registration: staff can press "Send sign-in details" on their page.
+    let signInEmailed = false;
+    try {
+      const account = await giveCustomerAccount(supabase, {
+        customerId: newCustomer.id, tenantId, source: 'invite', origin: requestOrigin(req),
+      });
+      signInEmailed = account.sent;
+      if (!account.sent) console.error('[submit-customer-registration] sign-in details not sent:', account.reason);
+    } catch (error) {
+      console.error('[submit-customer-registration] login step failed:', error);
+    }
+
     return jsonResponse({
       ok: true,
       customerId: newCustomer.id,
+      signInEmailed,
     });
   } catch (error) {
     console.error('Function error:', error);

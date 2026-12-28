@@ -47,7 +47,7 @@ None. The dialog writes through the Supabase client as today.
   ("Their licence"); `checkBlocked()` and its field errors go; the follow-up screen
   (lines 590 to 647) and the mount of `verify-id-screen-v2.tsx` (lines 580 to 589) go. Email and phone
   move onto the first screen if they fit the 3 by 4 grid; otherwise they stay on screen 2.
-- **Portal, the customer's page, Identity section** (`customers-v2/customer-detail/`): the date of
+- **Portal, the customer's page, Details tab** (`customers-v2/customer-detail/`): the date of
   birth and licence fields become editable for `canEdit('customers')`, with a "Typed, not verified" or
   "Verified" mark beside them.
 

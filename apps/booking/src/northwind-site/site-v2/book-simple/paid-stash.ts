@@ -55,19 +55,26 @@ export function writeBooking(kind: keyof typeof KEYS, value: PaidBooking | null)
 }
 
 /** The unpaid booking this tab made: it holds the car for this customer, not against them. */
-export function readDraft(): { rentalId: string; vehicleId: string } | null {
+interface Draft {
+  rentalId: string;
+  vehicleId: string;
+  /** The connection dropped while paying: the money may have moved, so it is never let go. */
+  unsure?: boolean;
+}
+
+export function readDraft(): Draft | null {
   try {
     const raw = window.sessionStorage.getItem(DRAFT_KEY);
-    const parsed = raw ? (JSON.parse(raw) as { rentalId?: unknown; vehicleId?: unknown }) : null;
+    const parsed = raw ? (JSON.parse(raw) as { rentalId?: unknown; vehicleId?: unknown; unsure?: unknown }) : null;
     return parsed && typeof parsed.rentalId === "string" && typeof parsed.vehicleId === "string"
-      ? { rentalId: parsed.rentalId, vehicleId: parsed.vehicleId }
+      ? { rentalId: parsed.rentalId, vehicleId: parsed.vehicleId, unsure: parsed.unsure === true }
       : null;
   } catch {
     return null;
   }
 }
 
-export function writeDraft(value: { rentalId: string; vehicleId: string } | null) {
+export function writeDraft(value: Draft | null) {
   try {
     if (value === null) window.sessionStorage.removeItem(DRAFT_KEY);
     else window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(value));

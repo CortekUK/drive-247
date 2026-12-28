@@ -51,14 +51,13 @@ export type FeaturedArtKey =
   | 'turo'
   | 'invite'
   | 'import'
-  | 'blocked'
   | 'availability'
   | 'announcement'
   | 'suggestion'
   | 'autocharge';
 
 /** Handlers the registry knows about. Tabs may supply more for recommendations. */
-export type FeaturedHandlerKey = 'openCalendar' | 'openTrax' | 'openInvite' | 'openImport' | 'openBlocked';
+export type FeaturedHandlerKey = 'openCalendar' | 'openTrax' | 'openInvite' | 'openImport';
 
 export type FeaturedAction =
   | { kind: 'href'; href: string }
@@ -78,7 +77,6 @@ export type FeatureCardId =
   | 'availability'
   | 'invite-customers'
   | 'import-customers'
-  | 'blocked-customers'
   | 'ask-trax'
   | 'auto-charge';
 
@@ -195,8 +193,6 @@ export type DeckCard =
  *   screen is a READ-ONLY preview, so the copy promises seeing, not editing.
  * - invite-customers / import-customers: the Customers header shows Invite and
  *   Import CSV under `canEdit('customers')`.
- * - blocked-customers: the Customers header shows Blocked under
- *   `isLeanTenant && canView('blocked_customers')`.
  * - ask-trax: `TraxProvider` is mounted only under the v2 chrome gate, and the
  *   top bar's own Trax button renders on nothing but its presence.
  *
@@ -206,7 +202,7 @@ export type DeckCard =
  * ~19-character subtitle lines. TITLE_MAX / SUBTITLE_MAX are the brief's type
  * limits, not a fit check: "Invite customers" (16) passed them and still read
  * "Invite custo…" there. So the titles use the Customers header's
- * own words ("Import CSV", the blocked page's "Blocklist"), and the harness
+ * own words ("Import CSV"), and the harness
  * (scratchpad featured-deck/run.mjs, `fit`) renders every registry card at
  * 162px and fails on a truncated title or a clamped subtitle.
  *
@@ -268,20 +264,6 @@ export const FEATURE_CARDS: readonly FeatureCardDef[] = [
     gate: (ctx) => ctx.canEdit('customers'),
   },
   {
-    // Opens the blocked-customers dialog on the Customers page (blocked people
-    // + the blacklist of IDs, each with Unblock) — Ghulam, Oct 2 2026. The
-    // full /blocked-customers page is still there; this is the quick way in.
-    id: 'blocked-customers',
-    tabs: ['customers'],
-    title: 'Blocked customers',
-    subtitle: "Who you won't rent to",
-    art: 'blocked',
-    action: { kind: 'handler', handler: 'openBlocked' },
-    route: '/blocked-customers',
-    priority: 15,
-    gate: (ctx) => ctx.isLean && ctx.canView('blocked_customers'),
-  },
-  {
     // Auto-charge is the Auto-Extend default "Charge the saved card"
     // (`auto_extend_default_charge_mode = 'auto_charge'`), set on Settings →
     // Auto-Extend. That screen is gated on the `settings.rental` grant
@@ -322,7 +304,7 @@ export const FEATURE_CARDS: readonly FeatureCardDef[] = [
 export const HERO_CARD: Readonly<Record<FeaturedTab, FeatureCardId>> = {
   rentals: 'calendar-view',
   vehicles: 'availability',
-  customers: 'blocked-customers',
+  customers: 'invite-customers',
   finances: 'auto-charge',
 };
 

@@ -47,7 +47,9 @@ import {
   signupError,
 } from "../_shared/signup-state.ts";
 import { sendResendEmail } from "../_shared/resend-service.ts";
+import { DEFAULT_SITE_URL, portalUrlForReturn, siteForOrigin } from "../_shared/drive247-sites.ts";
 import { PENDING_EMAIL, PENDING_PASSWORD } from "../_shared/signup-account-rules.ts";
+import { emailLink, renderDrive247Email } from "../_shared/drive247-email.ts";
 
 const LOG = "[signup-password-reset]";
 
@@ -89,6 +91,15 @@ interface ResetMeta {
   attempts?: number;
   /** ISO of the last code issued, for the resend cooldown. */
   lastRequestAt?: string;
+  /** SHA-256 of the one-time proof in the last emailed reset link (Hamza, 22 Dec). */
+  proofHash?: string;
+  /** ISO of when that link was sent; the proof is good for an hour. */
+  proofAt?: string;
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /**
@@ -181,7 +192,7 @@ async function findAuthUser(_admin: any, email: string): Promise<any | null> {
 
 type Eligibility =
   | { kind: "eligible"; user: any }
-  | { kind: "refer_portal"; user: any; portalUrl: string | null; ownSignup: boolean }
+  | { kind: "refer_portal"; user: any; portalUrl: string | null; slug: string | null; ownSignup: boolean }
   /**
    * `reason` never reaches the caller — the HTTP response is identical for all
    * of these. It only decides which email (if any) is dispatched:
@@ -251,66 +262,49 @@ async function classify(admin: any, user: any): Promise<Eligibility> {
       portalUrl = `https://${meta.slug}.portal.drive-247.com/login`;
     }
     // ownSignup: the company this signup created (not staff of someone else's).
-    return { kind: "refer_portal", user, portalUrl, ownSignup: Boolean(meta.tenantId) };
+    return { kind: "refer_portal", user, portalUrl, slug: meta.slug ?? null, ownSignup: Boolean(meta.tenantId) };
   }
 
   return { kind: "eligible", user };
 }
 
 function codeEmailHtml(code: string): string {
-  return `
-<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;color:#0f172a">
-  <h1 style="font-size:20px;font-weight:600;margin:0 0 8px">Reset your Drive247 password</h1>
-  <p style="font-size:14px;line-height:1.6;color:#475569;margin:0 0 24px">
-    Enter this code in the signup window to choose a new password. It expires in 15 minutes.
-  </p>
-  <div style="font-size:32px;font-weight:700;letter-spacing:8px;text-align:center;padding:20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;color:#4f46e5">
-    ${code}
-  </div>
-  <p style="font-size:13px;line-height:1.6;color:#64748b;margin:24px 0 0">
-    If you didn't ask for this, you can ignore this email — your password will not change.
-    Never share this code with anyone, including someone claiming to be from Drive247.
-  </p>
-</div>`;
+  return renderDrive247Email({
+    preheader: `Your Drive247 password reset code is ${code}. It expires in 15 minutes.`,
+    title: "Reset your Drive247 password",
+    intro: ["Enter this code in the signup window to choose a new password:"],
+    code,
+    outro: ["This code expires in 15 minutes."],
+    note: "If you didn't ask for this, you can ignore this email: your password will not change. Never share this code with anyone, including someone claiming to be from Drive247.",
+  });
 }
 
-/** A finished signup's way back in: one button, signed in, on the dashboard. */
+/**
+ * A finished signup's password reset (Hamza, 22 Dec): one button that opens the
+ * portal's "Set a new password" page, signed in by the link; after saving they
+ * land on their dashboard. Replaces the 7 Dec "Open my dashboard" button, which
+ * signed them in but left them with no password.
+ */
 function dashboardEmailHtml(signInLink: string): string {
-  return `
-<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;color:#0f172a">
-  <h1 style="font-size:20px;font-weight:600;margin:0 0 8px">Welcome back</h1>
-  <p style="font-size:14px;line-height:1.6;color:#475569">
-    Your Drive247 account is already set up. Press the button to open your dashboard.
-    It signs you in, so you don't need a password.
-  </p>
-  <p style="margin:20px 0">
-    <a href="${signInLink}" style="display:inline-block;padding:12px 22px;background:#4f46e5;color:#ffffff;font-weight:600;font-size:15px;text-decoration:none;border-radius:10px">Open my dashboard</a>
-  </p>
-  <p style="font-size:13px;line-height:1.6;color:#64748b">
-    The button works once and stops working within an hour. If this wasn't you,
-    ignore this email: nothing has changed.
-  </p>
-</div>`;
+  return renderDrive247Email({
+    preheader: "Choose a new password for your Drive247 account.",
+    title: "Reset your password",
+    intro: ["Press the button to choose a new password for your Drive247 account. Once it is saved, your dashboard opens."],
+    cta: { label: "Reset my password", href: signInLink },
+    note: "The button works once and stops working within an hour. If this wasn't you, ignore this email: nothing has changed.",
+  });
 }
 
 function referEmailHtml(portalUrl: string | null): string {
-  const target = portalUrl
-    ? `<p style="font-size:14px;line-height:1.6;color:#475569">Sign in to your portal here: <a href="${portalUrl}" style="color:#4f46e5">${portalUrl}</a></p>`
-    : "";
-  return `
-<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;color:#0f172a">
-  <h1 style="font-size:20px;font-weight:600;margin:0 0 8px">About your Drive247 account</h1>
-  <p style="font-size:14px;line-height:1.6;color:#475569">
-    Someone asked to reset a password for this address from drive-247.com. This
-    account already has a Drive247 portal, so its password is managed there rather
-    than from the signup window.
-  </p>
-  ${target}
-  <p style="font-size:13px;line-height:1.6;color:#64748b;margin-top:24px">
-    If this wasn't you, no action is needed — nothing has changed. If you cannot get
-    into your account, reply to this email and we'll help.
-  </p>
-</div>`;
+  return renderDrive247Email({
+    preheader: "Your password is managed in your Drive247 portal.",
+    title: "About your Drive247 account",
+    intro: [
+      "Someone asked to reset a password for this address from drive-247.com. This account already has a Drive247 portal, so its password is managed there rather than from the signup window.",
+      ...(portalUrl ? [`Sign in to your portal here: ${emailLink(portalUrl, portalUrl.replace(/^https?:\/\//, ""))}`] : []),
+    ],
+    note: "If this wasn't you, no action is needed: nothing has changed. If you cannot get into your account, reply to this email and we'll help.",
+  });
 }
 
 /**
@@ -485,7 +479,7 @@ Deno.serve(async (req) => {
             lastRequestAt: new Date().toISOString(),
           });
 
-          dispatchEmail(email, "Your Drive247 password reset code", codeEmailHtml(code));
+          dispatchEmail(email, `${code} is your Drive247 password reset code`, codeEmailHtml(code));
         }
       } else if (verdict.kind === "refer_portal") {
         // Cooldown-gated exactly like the eligible branch. Without it this arm
@@ -504,24 +498,50 @@ Deno.serve(async (req) => {
           // own company's owner gets a one-time sign-in button (to this inbox
           // only, like any emailed sign-in link) instead of a plain address.
           let signInLink: string | null = null;
-          if (verdict.ownSignup && verdict.portalUrl) {
+          // The portal of the site this request came from (ray2, staging, live),
+          // not the address saved at signup: all the test sites share one
+          // database, and an address the sign-in service will not redirect to
+          // sends the button to the bare staging site, where it does nothing.
+          const portalNow = verdict.slug
+            ? portalUrlForReturn(req.headers.get("origin"), verdict.slug, verdict.portalUrl, (s) => `https://${s}.portal.drive-247.com`)
+            : verdict.portalUrl;
+          if (verdict.ownSignup && portalNow) {
             try {
-              const base = verdict.portalUrl.replace(/\/login\/?$/, "").replace(/\/+$/, "");
+              // Ghulam, 22 Dec: the new password is chosen on the site the
+              // request came from (ray2, staging, drive-247.com), then that
+              // page signs them in to their portal. The link carries only the
+              // token's hash; the page spends it when they press Save, so a
+              // mail scanner opening the link cannot use it up.
+              const site = siteForOrigin(req.headers.get("origin"))?.siteUrl ?? DEFAULT_SITE_URL;
               const { data: link, error: linkErr } = await admin.auth.admin.generateLink({
-                type: "magiclink",
+                type: "recovery",
                 email,
-                options: { redirectTo: `${base}/login` },
               });
               if (linkErr) throw linkErr;
-              signInLink = (link as any)?.properties?.action_link ?? null;
+              const hash = (link as any)?.properties?.hashed_token as string | undefined;
+              // A one-time proof that the person opened this email. Saving the
+              // new password with it also confirms the email, so the portal
+              // stops asking for its code (Hamza, 22 Dec). Only its hash is kept.
+              const proof = crypto.randomUUID();
+              if (hash) {
+                await writeResetMeta(admin, verdict.user, {
+                  ...prior,
+                  lastRequestAt: new Date().toISOString(),
+                  proofHash: await sha256Hex(proof),
+                  proofAt: new Date().toISOString(),
+                });
+              }
+              signInLink = hash
+                ? `${site.replace(/\/+$/, "")}/reset-password#token_hash=${encodeURIComponent(hash)}&type=recovery&proof=${proof}`
+                : null;
             } catch (e) {
-              console.warn(`${LOG} dashboard sign-in link failed (plain portal link instead):`, e);
+              console.warn(`${LOG} reset link failed (plain portal link instead):`, e);
             }
           }
           if (signInLink) {
-            dispatchEmail(email, "Open your Drive247 dashboard", dashboardEmailHtml(signInLink));
+            dispatchEmail(email, "Reset your Drive247 password", dashboardEmailHtml(signInLink));
           } else {
-            dispatchEmail(email, "About your Drive247 account", referEmailHtml(verdict.portalUrl));
+            dispatchEmail(email, "About your Drive247 account", referEmailHtml(portalNow));
           }
         }
       } else if (user && verdict.reason === "ineligible") {
@@ -591,12 +611,14 @@ Deno.serve(async (req) => {
   // endpoint that is anon-callable must not be a softer door into the same
   // account than the one that created it — otherwise the reset becomes a
   // password-policy downgrade you can drive from curl.
-  // 8 since 2026-11-25, the same rule as the signup form.
-  if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+  // The portal's rule since 22 Dec 2026 (Hamza): 12+ characters with an
+  // uppercase letter, a lowercase letter and a number, as its Forgot password
+  // and Change password ask. (8 with a letter and a number from 2026-11-25.)
+  if (newPassword.length < 12 || !/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/\d/.test(newPassword)) {
     return done(
       signupError(
         "RESET_PASSWORD_WEAK",
-        "Use at least 8 characters, including a letter and a number.",
+        "Use at least 12 characters, with an uppercase letter, a lowercase letter and a number.",
         400,
       ),
     );

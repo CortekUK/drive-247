@@ -49,6 +49,16 @@ import { usePortalOnV2 } from "@/lib/v2-context";
 const ACK_PREFIX = "d247.subActivated.";
 const RECENT_DAYS = 7;
 
+/** Record the confirmation as seen, so it never opens for this subscription. */
+export function markSubscriptionGreeted(subId: string | null | undefined) {
+  if (!subId) return;
+  try {
+    window.localStorage.setItem(`${ACK_PREFIX}${subId}`, new Date().toISOString());
+  } catch {
+    /* storage unavailable: the dialog simply shows */
+  }
+}
+
 export function SubscriptionActivatedDialog() {
   const { subscription, isSubscribed, isResolved } = useTenantSubscription();
   const [open, setOpen] = useState(false);
@@ -66,11 +76,7 @@ export function SubscriptionActivatedDialog() {
     if (subscription?.status === "trialing" && !subscription?.card_last4) return;
     if (wizardPending) return;
     if (wizardTakesOver) {
-      try {
-        window.localStorage.setItem(`${ACK_PREFIX}${subId}`, new Date().toISOString());
-      } catch {
-        /* storage unavailable: nothing to record, and nothing is shown */
-      }
+      markSubscriptionGreeted(subId);
       return;
     }
 
@@ -95,11 +101,7 @@ export function SubscriptionActivatedDialog() {
   }, [isResolved, isSubscribed, subId, subscription?.current_period_start, subscription?.created_at, subscription?.status, subscription?.card_last4, wizardPending, wizardTakesOver]);
 
   const acknowledge = () => {
-    try {
-      if (subId) window.localStorage.setItem(`${ACK_PREFIX}${subId}`, new Date().toISOString());
-    } catch {
-      /* storage unavailable — the dialog simply shows again next time */
-    }
+    markSubscriptionGreeted(subId);
     setOpen(false);
   };
 

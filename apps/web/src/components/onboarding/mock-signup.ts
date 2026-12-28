@@ -483,6 +483,13 @@ export async function mockFunction(name: string, body: unknown): Promise<unknown
   switch (name) {
     case "signup-begin": {
       await beat();
+      // Step 1's "is this email free?": nothing is created.
+      if (b.checkOnly) {
+        if (scenario === "email-exists") {
+          throw new MockFunctionError("EMAIL_EXISTS_SIGN_IN", "An account already exists.", { field: "email" });
+        }
+        return { success: true, available: true };
+      }
       if (scenario === "begin-network" && spendOnce(scenario)) {
         throw new MockFunctionError("NETWORK", "Could not reach the server.");
       }

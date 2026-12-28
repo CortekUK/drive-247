@@ -45,6 +45,7 @@ import {
   X,
 } from 'lucide-react-nw';
 
+import { LogoLoaderScreen } from '@nw/components/logo-loader';
 import { PortalBoot } from '@nw/components/portal/portal-boot';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@nw/components/ui/dialog';
 import { MOTION_ANCHORED, MOTION_TOOLTIP } from '@nw/components/ui/motion';
@@ -70,6 +71,8 @@ import { CustomerTraxProvider } from './trax/trax-context';
 import { CustomerTraxPanel } from './trax/trax-panel';
 import { PayProvider } from './pay/pay-provider';
 import { resetDismissedAlerts } from './alert-bar';
+import { EmailCheckDialog } from './email-check';
+import { PasswordBanner } from './password-banner';
 import {
   PORTAL_V2_BASE,
   PORTAL_V2_EXTRA_PAGES,
@@ -101,8 +104,8 @@ export function PortalV2Gate({ fontClass, children }: { fontClass: string; child
     router.replace(`/login?next=${encodeURIComponent(target)}`);
   }, [allowed, authLoading, pathname, router]);
 
-  if (authLoading) return <PortalBoot />;
-  if (!allowed) return <PortalBoot label="Taking you to sign in…" />;
+  if (authLoading) return <LogoLoaderScreen fontClass={fontClass} />;
+  if (!allowed) return <LogoLoaderScreen fontClass={fontClass} label="Taking you to sign in…" />;
   if (!tenantLoading && !tenant) {
     return <PortalBoot label="We could not identify this site. Please reload, or contact support if it continues." />;
   }
@@ -362,6 +365,7 @@ function PortalV2Shell({ fontClass, children }: { fontClass: string; children: R
                     home indicator so the last row clears it. Content sits 16px
                     from the screen edge on a phone, the operator's gutter. */}
                 <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-6 pb-10 pt-2 outline-none max-md:px-4 max-md:pb-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] md:pl-4">
+                  <PasswordBanner />
                   {/* Keyed on the path so every screen arrives with the Trax lift. */}
                   <div key={pathname} className="pv2-enter mx-auto w-full max-w-[1200px]">
                     {children}
@@ -401,6 +405,7 @@ function PortalV2Shell({ fontClass, children }: { fontClass: string; children: R
           <NotificationsSheet open={notificationsOpen} onOpenChange={setNotificationsOpen} />
           <MessagesSheet open={messagesOpen} onOpenChange={setMessagesOpen} unread={counts.messages} />
           <CustomerTraxPanel />
+          <EmailCheckDialog />
         </div>
       </PayProvider>
       </CustomerTraxProvider>

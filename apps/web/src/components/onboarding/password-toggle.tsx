@@ -49,7 +49,7 @@ export function PasswordToggle({
       onClick={onToggle}
       aria-pressed={shown}
       aria-label={shown ? `Hide ${fieldLabel}` : `Show ${fieldLabel}`}
-      className="absolute top-1/2 right-0 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+      className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:bg-transparent hover:text-foreground"
     >
       {/* The icon says what IS (Ghulam, 2026-11-23): an open eye while the
           password can be read, a crossed-out one while it is hidden. The

@@ -20,7 +20,7 @@ serve(async (req) => {
   }
 
   try {
-    const { bookingId, rentalId, customerEmail, customerName, customerId, totalAmount, tenantSlug, tenantId: bodyTenantId, bonzahPolicyId, successUrl, cancelUrl, targetCategories, extensionId, source, placeDepositHoldAfter, holdAsCredit } = await req.json()
+    const { bookingId, rentalId, customerEmail, customerName, customerId, totalAmount, tenantSlug, tenantId: bodyTenantId, bonzahPolicyId, successUrl, cancelUrl, targetCategories, extensionId, source, placeDepositHoldAfter, holdAsCredit, keepRentalOnExpiry } = await req.json()
 
     // Get tenant slug from header or body
     const slug = tenantSlug || req.headers.get('x-tenant-slug')
@@ -414,7 +414,10 @@ serve(async (req) => {
           submit: { message: withKlarna ? `${depositNoticeText} If you pay with Klarna, you add a card for it afterwards.` : depositNoticeText! },
         },
       } : {}),
-      client_reference_id: referenceId,
+      // The webhook cancels a still-Pending rental when a session carrying this id expires. A link
+      // staff send for money on a rental that is already booked must not do that: the webhook
+      // still matches the payment by metadata.rental_id.
+      ...(keepRentalOnExpiry === true && rentalId ? {} : { client_reference_id: referenceId }),
       success_url: successUrl || (rentalId
         ? `${origin}/booking-success?session_id={CHECKOUT_SESSION_ID}&rental_id=${rentalId}`
         : `${origin}/booking-success?session_id={CHECKOUT_SESSION_ID}`),

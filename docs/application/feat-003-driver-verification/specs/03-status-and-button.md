@@ -13,8 +13,8 @@ premium checks. The dialog itself is spec 04.
 - **03.1** A customer's status is the status of their latest session (`customers.verification_session_id`). A customer with no session is `not_verified`.
 - **03.2** A session whose `expires_at` has passed while it is `link_sent` or `in_progress` shows as `expired`, even before the sweep (spec 05) writes it. The screen works it out from the clock.
 - **03.3** The words shown are exactly: Not verified, Link sent, In progress, Verified, Needs a look, Failed, Expired.
-- **03.4** The customers list row shows the status word, and a **Verify** button when the status is Not verified, Failed, Expired or Needs a look.
-- **03.5** The row shows a **Remind** button when the status is Link sent or In progress.
+- **03.4** The customers list row shows the status word alone, in colour: Verified green, Link sent and In progress amber, Not verified and Failed red. Changed 24 Dec 2026 (Ghulam): there is no Verify button beside it. When the status is Not verified, Failed, Expired or Needs a look, the word is the button and opens the Verify window; staff who cannot edit customers see plain text. The customer's page and the rental screens keep the button.
+- **03.5** The same holds on the row when the status is Link sent or In progress: the word opens the window, where the reminder is sent.
 - **03.6** A Verified customer with a `verification_warning` shows a red warning mark on the row, with the warning as its label.
 - **03.7** The customer's page, Verification section, shows the same status, the same buttons, the last session's result lines and its moments.
 - **03.8** Every place that reads `customers.identity_verification_status` keeps working, because the module keeps writing it: not_verified, expired → `unverified`; link_sent, in_progress, needs_review → `pending`; verified → `verified`; failed → `rejected`. A customer marked `manually_verified` by staff keeps that value until a new session finishes.

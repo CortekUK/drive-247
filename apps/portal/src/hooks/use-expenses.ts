@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuthStore } from "@/stores/auth-store";
+import { expenseDay } from "@/lib/expense-utils";
 
 export type ExpenseType = "all" | "business" | "vehicle";
 
@@ -105,7 +106,7 @@ export function useExpenses(type: ExpenseType = "all") {
           vehicle_id: input.vehicle_id || null,
           expense_at: input.expense_at,
           // Keep expense_date (date part) in sync so the P&L trigger keeps working.
-          expense_date: input.expense_at.slice(0, 10),
+          expense_date: expenseDay(input.expense_at),
           category: input.category,
           amount: input.amount,
           receipt_url: input.receipt_url || null,
@@ -131,7 +132,7 @@ export function useExpenses(type: ExpenseType = "all") {
         .update({
           vehicle_id: input.vehicle_id || null,
           expense_at: input.expense_at,
-          expense_date: input.expense_at.slice(0, 10),
+          expense_date: expenseDay(input.expense_at),
           category: input.category,
           amount: input.amount,
           receipt_url: input.receipt_url ?? null,

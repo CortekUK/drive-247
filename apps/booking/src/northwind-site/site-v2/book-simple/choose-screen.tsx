@@ -308,7 +308,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
         </p>
       ) : null}
 
-      <div className="sticky bottom-0 z-20 -mx-5 flex flex-col gap-3 border-t border-pv-fg/[0.08] bg-pv-bg/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 backdrop-blur-md sm:-mx-8 sm:px-8 lg:mx-0 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:bg-pv-bg/20 lg:px-0 lg:pb-3 lg:pt-3 lg:backdrop-blur-2xl">
+      <div className="sticky bottom-0 z-20 -mx-5 flex flex-col gap-3 border-t border-pv-fg/[0.08] bg-pv-bg/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 backdrop-blur-md sm:-mx-8 sm:px-8 lg:mx-0 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-0 lg:pb-3 lg:pt-3">
         <p aria-live="polite" className={cn("text-pretty text-[14px] leading-snug text-pv-muted-fg lg:max-w-[42rem]", notFree && "text-pv-danger")}>
           {overview}
         </p>

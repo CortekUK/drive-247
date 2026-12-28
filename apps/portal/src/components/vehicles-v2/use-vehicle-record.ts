@@ -34,6 +34,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useToast } from "@/hooks/use-toast";
 import { looksLikeImage } from "./kit";
+import { canRemovePhoto, cleanForSave, LAST_PHOTO_TEXT, REMINDER_OF, vehicleFieldError } from "./vehicle-rules";
 
 /** How long to wait after the last keystroke before writing. */
 const WRITE_DEBOUNCE_MS = 700;
@@ -156,48 +157,6 @@ const FIELD_LABELS: Record<string, string> = {
   vin: "the VIN", description: "the description", fuel_type: "the fuel", category: "the class",
 };
 const labelFor = (k: string) => FIELD_LABELS[k] ?? k.replace(/_/g, " ");
-
-/**
- * The car's own rules, the same ones the Add Vehicle form applies
- * (client-schemas/vehicles/add-vehicle-dialog.ts). A value that breaks one stays
- * on screen with this message and is not written.
- */
-export function vehicleFieldError(field: string, value: unknown): string | null {
-  const text = typeof value === "string" ? value.trim() : value;
-  switch (field) {
-    case "make":
-      return text ? null : "Make is required, so this wasn't saved.";
-    case "model":
-      return text ? null : "Model is required, so this wasn't saved.";
-    case "reg":
-      return text ? null : "A plate is required, so this wasn't saved.";
-    case "year": {
-      const max = new Date().getFullYear() + 1;
-      const y = Number(value);
-      return value != null && Number.isInteger(y) && y >= 1900 && y <= max
-        ? null
-        : `Year must be between 1900 and ${max}, so this wasn't saved.`;
-    }
-    case "vin":
-      // Blank is fine (it can wait); otherwise a modern VIN is 17 letters and digits, never I, O or Q.
-      return !text || /^[A-HJ-NPR-Z0-9]{17}$/i.test(String(text))
-        ? null
-        : "A VIN is 17 letters and digits (no I, O or Q), so this wasn't saved.";
-    case "colour":
-      return text ? null : "Color is required, so this wasn't saved.";
-    default:
-      return null;
-  }
-}
-
-/** What is written for a field: plates in capitals, and no stray spaces on names. */
-export function cleanForSave(field: string, value: unknown): unknown {
-  if (typeof value !== "string") return value;
-  if (field === "reg") return value.trim().toUpperCase();
-  if (field === "make" || field === "model" || field === "colour" || field === "garaging_state") return value.trim();
-  if (field === "vin") return value.trim().toUpperCase() || null;
-  return value;
-}
 
 /* ══════════════════════════════════════════════════════════════════════════
  * The record
@@ -326,6 +285,22 @@ export function useVehicleRecord(id: string) {
       old ? ({ ...old, ...fields } as VehicleRecord) : old,
     );
     setLastSavedAt(new Date());
+    // A renewed inspection or registration ends the reminders about the old date.
+    for (const [field, code] of Object.entries(REMINDER_OF)) {
+      if (!(field in fields)) continue;
+      let old = supabase
+        .from("reminders")
+        .update({ status: "done" } as never)
+        .eq("tenant_id", tenant.id)
+        .eq("object_type", "Vehicle")
+        .eq("object_id", id)
+        .like("rule_code", `${code}%`)
+        .in("status", ["pending", "snoozed", "sent"]);
+      if (fields[field]) old = old.neq("due_on", String(fields[field]).slice(0, 10));
+      await old;
+      queryClient.invalidateQueries({ queryKey: ["reminders"] });
+      queryClient.invalidateQueries({ queryKey: ["reminder-stats"] });
+    }
     // The vehicles LIST and anything else keyed on this car reads the same row.
     // The list page itself is keyed ["vehicles-list", tenantId], which the
     // ["vehicles"] prefix does not reach.
@@ -549,9 +524,22 @@ export function useVehiclePhotos(vehicleId: string) {
   });
 
   const remove = useMutation({
+    // One at a time, and counted from what is saved: two quick presses on a car
+    // with two photos would otherwise remove both.
+    scope: { id: `vehicle-photo-remove-${vehicleId}` },
     mutationFn: async (photoId: string) => {
       if (!tenant?.id) throw new Error("No tenant");
-      const doomed = photos.find((p) => p.id === photoId);
+      const { data, error: readErr } = await supabase
+        .from("vehicle_photos")
+        .select("id, photo_url, display_order")
+        .eq("vehicle_id", vehicleId)
+        .eq("tenant_id", tenant.id)
+        .order("display_order", { ascending: true });
+      if (readErr) throw readErr;
+      const saved = (data as VehiclePhoto[]) ?? [];
+      const doomed = saved.find((p) => p.id === photoId);
+      if (!doomed) return; // Already gone.
+      if (!canRemovePhoto(saved.length)) throw new Error(LAST_PHOTO_TEXT);
       const { error } = await supabase
         .from("vehicle_photos")
         .delete()
@@ -562,11 +550,11 @@ export function useVehiclePhotos(vehicleId: string) {
       // Row first, file second. A failed storage delete leaves a stray object;
       // a failed row delete after a successful file delete leaves a gallery
       // entry pointing at a 404, which is the worse of the two.
-      if (doomed?.photo_url) {
+      if (doomed.photo_url) {
         const objectName = doomed.photo_url.split("/").pop();
         if (objectName) await supabase.storage.from("vehicle-photos").remove([objectName]);
       }
-      await persistOrder(photos.filter((p) => p.id !== photoId));
+      await persistOrder(saved.filter((p) => p.id !== photoId));
     },
     onSuccess: refresh,
     onError: (e: Error) =>

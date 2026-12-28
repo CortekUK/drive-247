@@ -29,19 +29,27 @@ export type IdentityDecision =
   | { ok: true; removeIdentityIds: string[]; body: Record<string, unknown> }
   | { ok: false; removeIdentityIds: string[]; status: number; code: IdentityErrorCode; error: string };
 
-export const MESSAGES: Record<IdentityErrorCode, string> = {
-  GOOGLE_EMAIL_MISMATCH: "This Google account uses a different email from your Drive247 account.",
+export const MESSAGES: Record<Exclude<IdentityErrorCode, "GOOGLE_EMAIL_MISMATCH">, string> = {
   IDENTITY_IN_USE: "This Google account is already connected to another Drive247 account.",
   NO_PASSWORD: "Set a password first.",
   NOT_LINKED: "Google is not connected to this account.",
   BAD_ACTION: "Unknown action.",
 };
 
+/**
+ * 07.4: which email was picked and which one to pick (Ghulam, 22 Dec: "a
+ * different email" did not say what to do). Both are the signed-in person's own.
+ */
+export const mismatchMessage = (chosen: string | null, accountEmail: string) =>
+  chosen?.trim()
+    ? `You chose ${chosen.trim()}. Please choose ${accountEmail} instead, the email you use here.`
+    : `Please choose ${accountEmail}, the email you use here.`;
+
 /** Emails compare lowercase and trimmed (07.3). */
 export const sameEmail = (a: string | null | undefined, b: string | null | undefined) =>
   !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
-const refuse = (status: number, code: IdentityErrorCode, removeIdentityIds: string[] = []): IdentityDecision => ({
+const refuse = (status: number, code: keyof typeof MESSAGES, removeIdentityIds: string[] = []): IdentityDecision => ({
   ok: false,
   status,
   code,
@@ -65,8 +73,16 @@ export function decide(action: string, s: IdentityState): IdentityDecision {
       if (s.googleEmailOwnedByOther) return refuse(409, "IDENTITY_IN_USE");
       // 07.4, on the server: a Google account with another email is removed
       // at once, so it never signs anyone in to this account.
-      const wrong = s.googles.filter((g) => !sameEmail(g.email, s.accountEmail)).map((g) => g.id);
-      if (wrong.length) return refuse(409, "GOOGLE_EMAIL_MISMATCH", wrong);
+      const wrong = s.googles.filter((g) => !sameEmail(g.email, s.accountEmail));
+      if (wrong.length) {
+        return {
+          ok: false,
+          status: 409,
+          code: "GOOGLE_EMAIL_MISMATCH",
+          error: mismatchMessage(wrong[wrong.length - 1].email, s.accountEmail),
+          removeIdentityIds: wrong.map((g) => g.id),
+        };
+      }
       return { ok: true, removeIdentityIds: [], body: { google: linked ? (s.googles[0].email ?? "") : null } };
     }
 

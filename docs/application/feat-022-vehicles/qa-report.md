@@ -1,10 +1,11 @@
 # QA report · feat-022 · Vehicles
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 12 of 14 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`)
+**Checked by:** Hamza (Claude helped test) · **Status:** 12 of 26 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`), plus spec 06 in Vitest
 
 | Part | Where | Checked |
 |---|---|---|
 | 1. Full check | https://hamza-qa-three-cars.portal.ray2.drive-247.com and https://hamza-qa-three-cars.ray2.drive-247.com | 12 of 12 |
+| 1b. The simpler car page (27 Dec, spec 06) | https://northwind.portal.ray2.drive-247.com/vehicles | 0 of 12 |
 | 2. Staging look | the staging portal, after the merge | 0 of 1 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -164,6 +165,106 @@ Claude already ran each of these on ray2 on 7–8 Dec (notes in `before-after-7-
 - **You should see:** nothing cut off, all buttons reachable.
 - [x] Checked · Hamza · 10 Dec 2026 · on a real phone, ray2 sites
 - **They said:** "the app is working on phone as well"
+
+## Part 1b · The simpler car page and list (27 Dec 2026)
+
+On northwind's portal on ray2, with the staging login. Use the Nissan Versa NWD-5190.
+
+### 15. The list
+
+- **Why by hand:** spec 06, a screen
+- **Do:** Open Vehicles on a computer, then on a phone.
+- **You should see:** Each car has its photo, its name with the plate and color under it, a price per day and a status.
+- **How to be sure:** On the phone the status is on screen without scrolling sideways.
+- [ ] Checked
+
+### 16. The page
+
+- **Why by hand:** spec 06, a screen
+- **Do:** Press a car, then press Details, Bookings and Money.
+- **You should see:** The normal menu stays on the left. The name, plate, status and ⋯ stay at the top on all three tabs.
+- **How to be sure:** Refresh on Money: it opens on Money again.
+- [ ] Checked
+
+### 17. Edit a price and cancel
+
+- **Why by hand:** spec 06, a screen
+- **Do:** Press Edit beside Price, change the day price, press Cancel. Do it again and press Save, then put it back.
+- **You should see:** Cancel changes nothing. Save shows the new price on the card.
+- **How to be sure:** Open the car on the booking site after Save: the same price.
+- [ ] Checked
+
+### 18. A wrong value
+
+- **Why by hand:** spec 06, a screen
+- **Do:** Press Edit beside The car, type "abc" as the VIN, press Save.
+- **You should see:** The window stays open and says what a VIN is.
+- **How to be sure:** Cancel, then refresh: the old VIN is still there.
+- [ ] Checked
+
+### 19. Block dates
+
+- **Why by hand:** spec 06, a screen
+- **Do:** On Bookings press Block dates, choose two days next month, write a reason, press Block. Then press Unblock.
+- **You should see:** The days show under Blocked dates with your reason, and go when you unblock.
+- **How to be sure:** While blocked, try to book those days on the booking site: refused.
+- [ ] Checked
+
+### 20. Pause and resume
+
+- **Why by hand:** spec 06, a screen
+- **Do:** Press Pause, write a reason, press Pause. Press the status. Then press Resume.
+- **You should see:** A yellow line and the status say Paused, and the status window says why. After Resume both are gone.
+- **How to be sure:** The car leaves the booking site while paused and comes back after.
+- [ ] Checked
+
+### 21. The folded parts
+
+- **Why by hand:** spec 06, a screen
+- **Do:** On Details open "Extras, weekend and holiday prices", "Service, papers and keys" and "Google text".
+- **You should see:** Everything the old sections had is inside. Log a service opens its own window.
+- **How to be sure:** Add a file, download it, remove it: it asks before removing.
+- [ ] Checked
+
+### 22. Retire
+
+- **Why by hand:** spec 06, a screen
+- **Do:** On a test car only: ⋯, Retire, fill it in, press Retire. Then Undo on Money.
+- **You should see:** The status says Retired and the car leaves the website. Undo puts it back.
+- **How to be sure:** On a car with bookings Retire is refused and says why.
+- [ ] Checked
+
+### 23. The last photo
+
+- **Why by hand:** spec 06.17, a screen
+- **Do:** Open a car with one photo. Then add a second photo and remove one of the two.
+- **You should see:** With one photo there is no ✕, and a line says to add a new photo first. With two, both have a ✕. After removing one, the ✕ is gone again.
+- **How to be sure:** Reload the page: one photo is still there, and it is the cover.
+- [ ] Checked
+
+### 24. Date boxes and the Google description on a phone
+
+- **Why by hand:** spec 06.18 and 06.19, a screen
+- **Do:** On a phone, open a car → Details → Extras, weekend and holiday prices → Individual days. Then open Google text and type a long description.
+- **You should see:** The empty date box says "Select date"; after picking one it shows the date. Nothing in Google text runs past the right edge of the screen. The Description box gets taller as you type, with no scrolling inside it, and shorter when you delete.
+- **How to be sure:** Every word you typed can be read without scrolling inside the box.
+- [ ] Checked
+
+### 25. Add a car with a plate you already have
+
+- **Why by hand:** spec 06.20 and 06.21, a screen
+- **Do:** 1. Vehicles → Add Vehicle, fill in the first step and press Next. 2. Type the plate of a car you already have and press Next. 3. Change it to a new plate and finish with one photo.
+- **You should see:** At step 2, "You already have a car with plate …" under the box, and the form stays there. With the new plate it goes on. After saving, the car's photo shows in the list and in the calendar.
+- **How to be sure:** Open Rentals → the timeline: the new car has its photo beside its name.
+- [ ] Checked
+
+### 26. An expense with a wrong file and a wrong amount
+
+- **Why by hand:** spec 06.24 and 06.25, a screen
+- **Do:** Open a car → Money → add an expense. Type 10.999, pick a Word file as the receipt, press save. Then type 25.50, pick a photo, choose today at 8 PM and save.
+- **You should see:** First: "Use at most 2 decimal places" under the amount, and "A receipt has to be a JPG, PNG, WebP or PDF." Then it saves, and the list shows today's date and $25.50.
+- **How to be sure:** The car's cost at the top of Money went up by exactly $25.50.
+- [ ] Checked
 
 ## Part 2 · Staging look
 

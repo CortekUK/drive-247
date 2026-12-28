@@ -458,7 +458,9 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
     [current?.id, drift]
   );
   const { acknowledged, acknowledge } = useDriftAcknowledgement("agreement", fingerprint);
-  const showBanner = drift.length > 0 && !acknowledged;
+  /* A cancelled rental needs no newer agreement: nothing to warn about, nothing to send. */
+  const over = /^(cancelled|rejected)$/i.test(String(rental.status ?? ""));
+  const showBanner = drift.length > 0 && !acknowledged && !over;
 
   /**
    * The rental row was written after the document went out.
@@ -728,6 +730,8 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
           disabledReason={
             sending
               ? "Sending…"
+              : over
+                ? "This rental is cancelled, so it needs no agreement."
               : canSend
                 ? null
                 : "BoldSign needs a name and an email address to address the document to. Add them on the customer's profile."

@@ -17,14 +17,14 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Download, ExternalLink, Loader2, PenLine, RefreshCw, RotateCw } from "lucide-react";
+import { AlertTriangle, Ban, Download, ExternalLink, Loader2, PenLine, ShieldCheck, RefreshCw, RotateCw } from "lucide-react";
 import { Button } from "../timeline/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../tabs";
 import { cn } from "../cn";
 import { V2_LIST_TONES } from "../list-styles";
 import { AgreementActivity, type FetchAgreementHistory } from "./activity";
-import { saveAgreementPdf, type AgreementDocument } from "./document";
+import { pdfBlobUrl, saveAgreementPdf, type AgreementDocument } from "./document";
 import {
   AGREEMENT_LINK_LABEL,
   AGREEMENT_STATUS_LABEL,
@@ -72,9 +72,13 @@ export interface AgreementViewDialogProps {
   party?: AgreementParty;
   /** Draws an agreement that only exists as the html that was sent (individual rows). */
   renderHtml?: (html: string) => ReactNode;
+  /** Given only to the operator: the signing record (who signed, when, from where) of a signed row, as a base64 PDF. */
+  fetchSigningRecord?: (row: AgreementListRow) => Promise<string>;
   downloading?: boolean;
   /** Given only when this viewer may resend this row. */
   onResend?: (row: AgreementListRow) => void;
+  /** Given only when this viewer may void this row (the operator). Offered while it waits for a signature. */
+  onVoid?: (row: AgreementListRow) => void;
   /**
    * Given only to the recipient (the customer portal): resolves a one-time
    * signing link for a waiting agreement. Test sheet A9.3: a customer opening
@@ -91,8 +95,10 @@ export function AgreementViewDialog({
   fetchHistory,
   party,
   renderHtml,
+  fetchSigningRecord,
   downloading = false,
   onResend,
+  onVoid,
   onSign,
 }: AgreementViewDialogProps) {
   const [signing, setSigning] = useState(false);
@@ -149,6 +155,8 @@ export function AgreementViewDialog({
   const pdfUrl = pdfDoc?.url ?? null;
   const reference = row ? agreementReference(row) : null;
   const canResendRow = !!row && !!onResend && row.status !== "signed" && !!row.customerEmail && !!row.customerName;
+  const canVoidRow = !!row && !!onVoid && row.status === "pending" && !!row.documentId;
+  const hasRecord = !!row && !!fetchSigningRecord && row.status === "signed" && !!row.documentId;
   const canSignRow = !!row && !!onSign && row.status === "pending";
   const sign = async () => {
     if (!row || !onSign || signing) return;
@@ -177,6 +185,22 @@ export function AgreementViewDialog({
       setSaveError(e instanceof Error && e.message ? e.message : "The PDF could not be downloaded.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const [savingRecord, setSavingRecord] = useState(false);
+  const downloadRecord = async () => {
+    if (!row || !fetchSigningRecord) return;
+    setSavingRecord(true);
+    setSaveError(null);
+    try {
+      const url = pdfBlobUrl(await fetchSigningRecord(row));
+      await saveAgreementPdf(url, true, { ...row, title: "Signing record" });
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (e) {
+      setSaveError(e instanceof Error && e.message ? e.message : "The signing record could not be downloaded.");
+    } finally {
+      setSavingRecord(false);
     }
   };
 
@@ -313,7 +337,7 @@ export function AgreementViewDialog({
                 className={cn(
                   "flex shrink-0 flex-col gap-2 border-t border-v2-border px-5 py-4",
                   // On a phone the corner icons carry Download and New tab; keep the foot only for what is left.
-                  !canResendRow && !canSignRow && !saveError && !(state.status === "ready" && state.doc.kind === "html") && "max-md:hidden",
+                  !canResendRow && !canVoidRow && !hasRecord && !canSignRow && !saveError && !(state.status === "ready" && state.doc.kind === "html") && "max-md:hidden",
                 )}
               >
                 {canSignRow && (
@@ -350,6 +374,18 @@ export function AgreementViewDialog({
                     </Button>
                   )}
                 </div>
+                {hasRecord && (
+                  <Button variant="outline" size="default" onClick={() => void downloadRecord()} disabled={savingRecord} title="Who signed, when and from where" className="w-full">
+                    {savingRecord ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
+                    Signing record
+                  </Button>
+                )}
+                {canVoidRow && (
+                  <Button variant="outline" size="default" onClick={() => onVoid!(row)} className="w-full text-v2-destructive hover:text-v2-destructive">
+                    <Ban />
+                    Void agreement
+                  </Button>
+                )}
                 {state.status === "ready" && state.doc.kind === "html" && (
                   <p className="text-xs text-v2-muted-fg">No PDF was produced: it never reached the signing service.</p>
                 )}

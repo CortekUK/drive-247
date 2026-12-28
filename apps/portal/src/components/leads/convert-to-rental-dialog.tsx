@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import { supabase } from "@/integrations/supabase/client";
+import { useCustomerLogin } from "@/hooks/use-customer-login";
 import type { LeadRow } from "@/hooks/use-leads";
 import { throwEdgeError } from "@/lib/edge-error";
 
@@ -34,6 +35,7 @@ export function ConvertToRentalDialog({ open, onOpenChange, lead }: Props) {
   // before typing a real number.
   const [monthlyAmount, setMonthlyAmount] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
+  const { giveLoginQuietly } = useCustomerLogin();
 
   const handleSubmit = async () => {
     const amount = Number(monthlyAmount);
@@ -64,6 +66,7 @@ export function ConvertToRentalDialog({ open, onOpenChange, lead }: Props) {
         toast.error("Conversion incomplete — no rental was created. Check logs.");
         return;
       }
+      if (data.customerId) giveLoginQuietly(data.customerId);
       if (data.status === "already_converted") {
         toast.success("Already converted — opening existing rental.");
       } else {

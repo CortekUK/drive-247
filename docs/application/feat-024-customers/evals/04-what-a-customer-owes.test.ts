@@ -1,7 +1,7 @@
 // feat-024 · spec 04 · What a customer owes and has received, in cents.
 // Every row of the spec's Worked examples table, worked by hand there.
 import { describe, expect, it } from "vitest";
-import { owedCents, receivedCents, toCents } from "../../../../supabase/functions/_shared/customer-money-rules";
+import { moneyArrived, owedCents, receivedCents, toCents } from "../../../../supabase/functions/_shared/customer-money-rules";
 
 describe("04 what a customer owes", () => {
   // [row, charges remaining (cents), payments (cents), refunds (cents), owed, received]
@@ -43,5 +43,20 @@ describe("04 what a customer owes", () => {
     // Refunds are not an input to owedCents at all: owed comes from charges only.
     expect(owedCents([5085])).toBe(5085);
     expect(owedCents.length).toBe(1);
+  });
+
+  it.each([
+    ["Applied", "captured", true], ["Applied", null, true], ["Partial", "captured", true], ["Credit", "captured", true],
+    ["Refunded", "captured", true], // arrived, then given back: the refund row takes it off
+    ["Reversed", "expired", false], ["Reversed", "cancelled", false], ["Reversed", null, false],
+    ["Pending", "requires_capture", false], ["Pending", "expired", false], ["Applied", "requires_capture", false], ["Failed", null, false],
+  ])("04.11 #%# %s, capture %s: arrived %s", (status, capture, expected) => {
+    expect(moneyArrived(status, capture)).toBe(expected);
+  });
+
+  it("04.11 #9 a hold that ran out is not money received", () => {
+    const rows = [["Applied", "captured", 153.8], ["Reversed", "expired", 153.8]] as const;
+    expect(receivedCents(rows.filter(([s, c]) => moneyArrived(s, c)).map(([, , a]) => toCents(a)))).toBe(15380);
+    expect(owedCents([30860])).toBe(30860);
   });
 });

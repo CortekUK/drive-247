@@ -129,6 +129,8 @@ export function useInviteRegistration({
   const [isGig, setIsGigRaw] = useState(false);
   const [gigFiles, setGigFiles] = useState<File[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /** Where their sign-in details went, once registered. Null when the email did not go out. */
+  const [emailedTo, setEmailedTo] = useState<string | null>(null);
 
   // Verification (identical mechanics to the original page).
   const [session, setSession] = useState<InviteVerificationSession | null>(null);
@@ -277,6 +279,7 @@ export function useInviteRegistration({
         },
       });
       if (error || !data?.ok) throw new Error(data?.error || (await serverMessage(error)) || "Registration failed. Please try again.");
+      setEmailedTo(data.signInEmailed === true ? values.email.trim().toLowerCase() : null);
       setPhase("done");
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "Registration failed. Please try again.");
@@ -316,6 +319,7 @@ export function useInviteRegistration({
     gigFiles,
     setGigFiles,
     submitError,
+    emailedTo,
     session,
     creating,
     remaining,

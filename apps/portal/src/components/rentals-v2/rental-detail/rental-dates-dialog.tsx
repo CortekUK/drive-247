@@ -365,13 +365,13 @@ function Key({ className, label }: { className: string; label: string }) {
   );
 }
 
-/** "yyyy-MM-ddTHH:mm" right now on the tenant's own clock (the admin may be elsewhere). */
-export function tenantClock(timezone: string | undefined): string {
+/** "yyyy-MM-ddTHH:mm" right now (or `at`) on the tenant's own clock (the admin may be elsewhere). */
+export function tenantClock(timezone: string | undefined, at: Date = new Date()): string {
   const pattern = "yyyy-MM-dd'T'HH:mm";
   try {
-    return formatInTimeZone(new Date(), timezone || "UTC", pattern);
+    return formatInTimeZone(at, timezone || "UTC", pattern);
   } catch {
-    return format(new Date(), pattern);
+    return format(at, pattern);
   }
 }
 

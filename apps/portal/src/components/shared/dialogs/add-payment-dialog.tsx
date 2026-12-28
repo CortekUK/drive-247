@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { formatInTimeZone, toZonedTime } from "date-fns-tz";
+import { format } from "date-fns";
+import { todayAt } from "@/lib/payment-day";
 import { CalendarIcon, DollarSign, Loader2, Banknote, CreditCard, Building2, Smartphone, FileText, MoreHorizontal, ExternalLink, Mail, ChevronDown, Info, ShieldAlert, AlertTriangle } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -285,7 +286,7 @@ export const AddPaymentDialog = ({
       customer_id: customer_id || "",
       vehicle_id: vehicle_id || "",
       amount: undefined,
-      payment_date: toZonedTime(new Date(), 'America/New_York'),
+      payment_date: todayAt(tenant?.timezone),
       method: "",
       notes: "",
     },
@@ -325,7 +326,7 @@ export const AddPaymentDialog = ({
         customer_id: "",
         vehicle_id: "",
         amount: undefined,
-        payment_date: toZonedTime(new Date(), 'America/New_York'),
+        payment_date: todayAt(tenant?.timezone),
         method: "",
         notes: "",
       });
@@ -607,6 +608,78 @@ export const AddPaymentDialog = ({
   // checkbox checked. Everything downstream keys off this, not the raw prop.
   const shouldConfirmMode = depositHoldApplicable && depositHoldEnabled;
 
+  const closeLinks = (ids: string[], reason: string) =>
+    Promise.all(ids.map(async (paymentId) => {
+      const { data, error } = await supabase.functions.invoke('void-payment-link', { body: { paymentId, reason } });
+      if (error || data?.success === false) console.warn('Payment link not closed, the hourly job will once nothing is owed:', paymentId, error ?? data?.error);
+    }));
+
+  /**
+   * A new link replaces the older ones for the same money, so the customer cannot pay twice.
+   * Links for different money (rent and a fine) both stay, as long as together they ask for no
+   * more than the rental owes. Never fails the sending. Returns whether any was closed.
+   */
+  const closeReplacedLinks = async (sentRentalId: string, newSessionId?: string): Promise<boolean> => {
+    if (!newSessionId) return false;
+    try {
+      const [plan, charges, links] = await Promise.all([
+        (supabase as any).from('rental_payment_plans').select('rental_id').eq('rental_id', sentRentalId).maybeSingle(),
+        supabase.from('ledger_entries').select('remaining_amount').eq('rental_id', sentRentalId).eq('type', 'Charge'),
+        supabase.from('payments').select('id, amount, target_categories, stripe_checkout_session_id').eq('rental_id', sentRentalId)
+          .eq('status', 'Pending').eq('booking_source', 'admin').not('stripe_checkout_session_id', 'is', null)
+          .order('created_at', { ascending: false }),
+      ]);
+      const failed = plan.error || charges.error || links.error;
+      if (failed) throw failed;
+      const open = (links.data ?? []) as { id: string; amount: number; target_categories: string[] | null; stripe_checkout_session_id: string }[];
+      const sent = open.find((l) => l.stripe_checkout_session_id === newSessionId);
+      if (!plan.data || !sent) return false;
+      const cents = (n: unknown) => Math.round(Number(n ?? 0) * 100);
+      const owed = (charges.data ?? []).reduce((sum, c) => sum + cents(c.remaining_amount), 0);
+      const sentFor = sent.target_categories ?? [];
+      let asked = cents(sent.amount);
+      const replaced: string[] = [];
+      for (const older of open) {
+        if (older.id === sent.id) continue;
+        const olderFor = older.target_categories ?? [];
+        const sameMoney = !sentFor.length || !olderFor.length || olderFor.some((c) => sentFor.includes(c));
+        if (sameMoney && asked + cents(older.amount) > owed) replaced.push(older.id);
+        else asked += cents(older.amount);
+      }
+      if (!replaced.length) return false;
+      await closeLinks(replaced, 'A newer link was sent');
+      return true;
+    } catch (cause) {
+      console.warn('Older links not checked:', cause);
+      return false;
+    }
+  };
+
+  /**
+   * The money came in by hand: once the rental owes nothing, a payment link emailed before is
+   * closed now, so the customer cannot pay the same money again. Same rule as the hourly
+   * split-payments job, which still closes any link this misses. Never fails the recording.
+   */
+  const closeUnpaidLinksIfSettled = async (paidRentalId: string): Promise<boolean> => {
+    try {
+      const [plan, charges, links] = await Promise.all([
+        (supabase as any).from('rental_payment_plans').select('rental_id').eq('rental_id', paidRentalId).maybeSingle(),
+        supabase.from('ledger_entries').select('remaining_amount').eq('rental_id', paidRentalId).eq('type', 'Charge'),
+        supabase.from('payments').select('id').eq('rental_id', paidRentalId).eq('status', 'Pending')
+          .eq('booking_source', 'admin').not('stripe_checkout_session_id', 'is', null),
+      ]);
+      const failed = plan.error || charges.error || links.error;
+      if (failed) throw failed;
+      const owedCents = (charges.data ?? []).reduce((sum, c) => sum + Math.round(Number(c.remaining_amount ?? 0) * 100), 0);
+      if (!plan.data || owedCents > 0 || !links.data?.length) return false;
+      await closeLinks(links.data.map((link) => link.id), 'The money was paid another way');
+      return true;
+    } catch (cause) {
+      console.warn('Unpaid links not checked, the hourly job will:', cause);
+      return false;
+    }
+  };
+
   // Manual payment submit
   const onSubmit = async (data: PaymentFormData) => {
     // Gate: if the operator hasn't yet seen the "Record Payment doesn't auto-hold"
@@ -710,7 +783,7 @@ export const AddPaymentDialog = ({
           vehicle_id: finalVehicleId,
           rental_id: rentalId,
           amount: data.amount,
-          payment_date: formatInTimeZone(data.payment_date, 'America/New_York', 'yyyy-MM-dd'),
+          payment_date: format(data.payment_date, 'yyyy-MM-dd'),
           method: data.method,
           payment_type: 'Payment',
           status: 'Completed',
@@ -771,6 +844,8 @@ export const AddPaymentDialog = ({
       if (onPaymentSuccess) onPaymentSuccess('recorded');
       form.reset();
       onOpenChange(false);
+      // Behind the closed window: Stripe can take several seconds, and staff need not wait for it.
+      void closeUnpaidLinksIfSettled(rentalId).then((closed) => (closed ? invalidateAllPaymentQueries(finalCustomerId) : undefined));
     } catch (error) {
       console.error("Error adding payment:", error);
       toast({ title: "Error", description: (error as any).message || "Failed to add payment.", variant: "destructive" });
@@ -829,6 +904,8 @@ export const AddPaymentDialog = ({
           successUrl: rentalId ? `${portalOrigin}/rentals/${rentalId}?payment=success` : portalOrigin,
           cancelUrl: rentalId ? `${portalOrigin}/rentals/${rentalId}?payment=cancelled` : portalOrigin,
           source: 'portal',
+          // The rental is already booked: this link running out, or being closed, must not cancel it.
+          keepRentalOnExpiry: true,
           ...(targetCategories && targetCategories.length > 0 ? { targetCategories } : {}),
           ...(extensionId ? { extensionId } : {}),
           // First-rental flow: after the rental payment captures, the webhook
@@ -899,6 +976,7 @@ export const AddPaymentDialog = ({
       // flip any local "paid" state here.
       if (onPaymentSuccess) onPaymentSuccess('pending');
       onOpenChange(false);
+      if (rentalId) void closeReplacedLinks(rentalId, data.sessionId).then((closed) => (closed ? invalidateAllPaymentQueries(finalCustomerId) : undefined));
     } catch (error: any) {
       console.error("Error creating Stripe checkout:", error);
       // The blank tab was opened before we knew this would succeed. Leaving it
@@ -1150,6 +1228,8 @@ export const AddPaymentDialog = ({
           successUrl: `${bookingOrigin}/booking-success?type=invoice&status=paid&session_id={CHECKOUT_SESSION_ID}`,
           cancelUrl: `${bookingOrigin}/portal/payments`,
           source: 'portal',
+          // The rental is already booked: this link running out, or being closed, must not cancel it.
+          keepRentalOnExpiry: true,
           ...(targetCategories && targetCategories.length > 0 ? { targetCategories } : {}),
           ...(extensionId ? { extensionId } : {}),
           // First-rental flow: after the rental payment captures, the webhook
@@ -1226,6 +1306,7 @@ export const AddPaymentDialog = ({
       // customer clicks the link and completes checkout.
       if (onPaymentSuccess) onPaymentSuccess('pending');
       onOpenChange(false);
+      void closeReplacedLinks(rentalId, checkoutData.sessionId).then((closed) => (closed ? invalidateAllPaymentQueries(finalCustomerId) : undefined));
     } catch (error: any) {
       console.error("Error sending payment email:", error);
       toast({ title: "Error", description: error.message || "Failed to send payment email.", variant: "destructive" });
@@ -1447,12 +1528,12 @@ export const AddPaymentDialog = ({
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button variant="outline" className={cn("w-full pl-3 text-left font-normal h-9", !field.value && "text-muted-foreground")}>
-                              {field.value ? formatInTimeZone(field.value, 'America/New_York', "MM/dd/yyyy") : <span>Pick date</span>}
+                              {field.value ? format(field.value, "MM/dd/yyyy") : <span>Pick date</span>}
                               <CalendarIcon className="ml-auto h-3.5 w-3.5 opacity-50" />
                             </Button>
                           </FormControl>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0 z-[60]" align="start">
+                        <PopoverContent className="w-auto p-0 z-[200]" align="start">
                           <Calendar
                             mode="single" selected={field.value}
                             onSelect={(date) => { if (date) { field.onChange(new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0)); } }}

@@ -120,7 +120,7 @@ export function InviteLinkDialogV2({ open, onOpenChange }: { open: boolean; onOp
                 onClick={copy}
                 aria-label={copied ? "Link copied" : "Copy link"}
                 title={copied ? "Copied" : "Copy link"}
-                className="absolute right-1.5 top-1/2 size-8 -translate-y-1/2 rounded-lg"
+                className="absolute inset-y-0 right-1.5 my-auto size-8 rounded-lg"
               >
                 {copied ? <Check className="size-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="size-4" />}
               </Button>

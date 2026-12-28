@@ -51,6 +51,19 @@ export async function isEmailBlocked(email: string): Promise<boolean> {
   }
 }
 
+/**
+ * Tell the server this session proved the email (a code from the inbox, Google or Apple), so the
+ * customer portal stops asking for a code. False when it proves nothing: a password alone.
+ */
+export async function confirmEmailChecked(accessToken: string): Promise<boolean> {
+  try {
+    return (await post("account", { action: "email-checked" }, accessToken)).checked === true;
+  } catch (e) {
+    console.error("Could not confirm the email check:", e);
+    return false;
+  }
+}
+
 /** Connect the signed-in person to their customer record here. False when there is none. */
 export async function linkCustomerAccount(accessToken: string, create = false): Promise<boolean> {
   try {

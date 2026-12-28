@@ -1,0 +1,133 @@
+# QA report · feat-044 · Simpler rentals
+
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 18 checked
+
+Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
+
+## Part 1 · Full check
+
+### 1. Late cars
+
+- **Why by hand:** PRD story 1, spec 01.1.
+- **Do:** Rentals → press Late.
+- **You should see:** Only cars that are not back, each with "N days late" in red. R-NW17 is one of them. None says "Completed".
+- [ ] Checked
+
+### 2. The status buttons
+
+- **Why by hand:** PRD story 2, spec 01.5, 01.6.
+- **Do:** Press each button above the list. Then search for a customer.
+- **You should see:** The list shows only that status, and "All N rentals shown" under it matches the button's number. The numbers change with the search.
+- [ ] Checked
+
+### 3. What is owed (money, by hand)
+
+- **Why by hand:** money math, spec 01.7.
+- **Do:** Read Owed for R-NW17, R-NW25 and R-NW22. Open each and read Payments: add up what is left on each charge.
+- **You should see:** $124.30, Paid and $50.85, the same as your own sum.
+- [ ] Checked
+
+### 4. The list on a phone
+
+- **Why by hand:** spec 01.10.
+- **Do:** Open Rentals on your phone.
+- **You should see:** A shorter graph, the buttons slide sideways, and late or owing rentals say so under their number.
+- [ ] Checked
+
+### 5. The left list
+
+- **Why by hand:** PRD story 4, spec 02.1 to 02.4.
+- **Do:** Open R-NW17 on a computer.
+- **You should see:** "27 days late" (or more) under the number, "$124.30 owed" beside Payments and "Not back yet" beside Handover. No questions.
+- [ ] Checked
+
+### 6. The bar at the top
+
+- **Why by hand:** PRD story 5, spec 02.5 to 02.7.
+- **Do:** Go through all eight parts of R-NW17. Press "Take a payment", then "Go to Handover" (it says "Mark as returned" on a rental whose pickup was recorded). Do not confirm anything there.
+- **You should see:** The bar on every part. The first button opens the payment window, the second opens Handover. Close the window without paying.
+- [ ] Checked
+
+### 7. No bar when nothing is wrong
+
+- **Why by hand:** spec 02.5.
+- **Do:** Open R-NW26, which is out and not due back.
+- **You should see:** No late words. No bar if it owes nothing.
+- [ ] Checked
+
+### 8. A rental on a phone
+
+- **Why by hand:** PRD story 6, spec 02.8.
+- **Do:** Open R-NW17 on your phone.
+- **You should see:** The number and the customer at the top, and "N days late" once, in the bar under them.
+- [ ] Checked
+
+### 9. A manager without Payments
+
+- **Why by hand:** spec 01.8, 02.9.
+- **Do:** Sign in as a manager without Payments, open Rentals and then R-NW17.
+- **You should see:** No Total, no Owed, no amount in the bar.
+- [ ] Checked
+
+### 10. New Rental's bottom bar
+
+- **Why by hand:** PRD story 7, spec 02.10.
+- **Do:** New Rental on a computer. Pick dates and scroll so a car's photo is behind the bar.
+- **You should see:** The words at the bottom are easy to read.
+- [ ] Checked
+
+### 11. Refund a payment
+
+- **Why by hand:** PRD story 8, spec 03.2, 03.3.
+- **Do:** Use a rental of your own test customer. Payments → open its payment → Refund. Pick Everything, write a reason, press the button.
+- **You should see:** Each charge listed with its amount, and together the whole payment. Afterwards the payment says refunded in full.
+- [ ] Checked
+
+### 12. Refund one charge, with a calculator
+
+- **Why by hand:** money math, spec 03 rows 2 and 3.
+- **Do:** On another test rental refund half of Everything (Partial, 50%). Work out half of each charge yourself.
+- **You should see:** Your number, the window's and the payment's "refunded" agree to the cent.
+- [ ] Checked
+
+### 13. Cancel a rental paid in cash
+
+- **Why by hand:** PRD story 9, spec 03.5, 03.6.
+- **Do:** Cancel a test rental paid "in person" with Full Refund.
+- **You should see:** The window says the refund is recorded and you give the money back yourself, and so does the message after.
+- [ ] Checked
+
+### 14. A mileage that is too low
+
+- **Why by hand:** PRD story 10, spec 03.9.
+- **Do:** Handover → type 1 as the pickup mileage → press Confirm collection.
+- **You should see:** "Check the mileage first". The confirmation does not open.
+- [ ] Checked
+
+### 15. A payment's date
+
+- **Why by hand:** spec 03.7.
+- **Do:** Take a payment → look at Date, then press it.
+- **You should see:** Today's date, and a calendar in front of the window that you can use.
+- [ ] Checked
+
+### 16. The customer's rental, in plain words
+
+- **Why by hand:** spec 04.1, 04.3, 04.5, 04.6.
+- **Do:** Sign in at https://northwind.ray2.drive-247.com/portal/rentals as Sara Test. Open R-89dcb2, then R-53f872.
+- **You should see:** R-89dcb2: "Extra mileage · 26 km over" $9.10, "Fine" $10.00, "Gas", and "$5.00 was refunded to you" under the payment bar. R-53f872: "Paid so far", because $294.07 is still to come.
+- [ ] Checked
+
+### 17. The payment plan on a phone
+
+- **Why by hand:** spec 04.7, 04.8, a layout.
+- **Do:** On your phone, open Rentals, then R-53f872, and scroll to Payment plan.
+- **You should see:** In the list, "Nissan Versa" on one line. In the plan, "Payment 1" with its days under it, the amount and "Paid" beside it.
+- [ ] Checked
+
+### 18. The staff cancel window
+
+- **Why by hand:** spec 04.9.
+- **Do:** Portal → open a Pending test rental that was fully refunded → Cancel rental. Close it without cancelling.
+- **You should see:** "Everything paid on this rental has already been refunded", and "The customer sees this" under the reason.
+- [ ] Checked

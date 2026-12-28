@@ -180,7 +180,7 @@ export function AgreementsListTableV2({
           title: (row) => (row.title ? `${row.customerName} · ${row.title}` : row.customerName),
         }}
         onOpen={onView}
-        phoneCards
+        phoneScroll
         rowProps={(row) => ({
           "data-tour": "agreement-row",
           "data-agreement-kind": row.kind,

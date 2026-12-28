@@ -3,7 +3,7 @@
 // window. A person from the 3-step signup chooses their first password here,
 // after proving their email.
 //
-//   { password }   8+ characters, a letter and a number (signup-begin's rule)
+//   { password }   12+ characters, an uppercase letter, a lowercase letter and a number
 //
 // Works on the caller's own account only (from their token). Once a password
 // is chosen, changing it is the profile panel's job (a code first), not this.

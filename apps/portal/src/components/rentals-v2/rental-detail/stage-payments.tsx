@@ -55,7 +55,9 @@
  */
 
 import { shortDay as shortDayOf } from "@/lib/short-day";
+import { refundableParts } from "@/lib/refund-parts";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Ban, ChevronRight, CornerDownRight, CreditCard, ExternalLink, Loader2, Lock, Plus, ReceiptText, ShieldAlert, Trash2, Undo2 } from "lucide-react";
 import { CancelRentalDialog } from "@/components/shared/dialogs/cancel-rental-dialog";
 import { format, formatDistanceToNow } from "date-fns";
@@ -74,7 +76,7 @@ import { AccountingSyncMarks, SyncMark } from "@/components/finances-v2/accounti
 import { ReceiptView } from "@/components/finances-v2/receipt-view";
 import { paymentLabel, receiptNumber, refundOf, type FinancePayment } from "@/components/finances-v2/finance-data";
 import { SHOW_MULTI_PERIOD } from "./multi-period";
-import type { StageProps } from "./stages";
+import { stageHref, type StageProps } from "./stages";
 import { EmptyHint, Panel, StageAction, Surface, cardCls, fmtDateTime, insetCls } from "./_kit";
 import {
   counts,
@@ -92,6 +94,7 @@ import {
   type Payment,
 } from "./payments-model";
 import { PaymentActions, type ActionRequest } from "./payments-actions";
+import { useQueryClient } from "@tanstack/react-query";
 import { SplitPlan } from "./split-plan";
 
 /* Stable identities, so the ledger is not rebuilt on every render. */
@@ -106,6 +109,7 @@ const when = (iso: string | null | undefined) => (iso ? fmtDateTime(parseAt(Stri
 
 export function StagePayments({ detail, refetch }: StageProps) {
   const rentalId = detail.rental.id;
+  const queryClient = useQueryClient();
   const [cancelOpen, setCancelOpen] = useState(false);
 
   /* Reused v1 reads. The links query is only asked for the STATE it resolves —
@@ -154,6 +158,13 @@ export function StagePayments({ detail, refetch }: StageProps) {
   const onChanged = () => {
     void refetchLedger();
     refetch();
+    // The payment plan and the booking card beside this page read their own rows.
+    void queryClient.invalidateQueries({ queryKey: ["split-plan", rentalId] });
+    void queryClient.invalidateQueries({ queryKey: ["rail-booking-total-v2", rentalId] });
+    // Finances own figures: left stale, the page said "Finances counts $0.00 owed" right after late days were added.
+    void queryClient.invalidateQueries({ queryKey: ["rental-totals"] });
+    void queryClient.invalidateQueries({ queryKey: ["rental-charges"] });
+    void queryClient.invalidateQueries({ queryKey: ["rental-payments"] });
   };
 
   /* A link is out with the customer: they pay on Stripe's page, and the money arrives
@@ -171,6 +182,15 @@ export function StagePayments({ detail, refetch }: StageProps) {
     return () => { window.clearInterval(timer); window.removeEventListener("focus", look); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkWaiting]);
+
+  // "Take a payment" in the bar above: open the window once the bill is read, and
+  // take the word out of the address so a reload does not open it again.
+  const wantsTake = useSearchParams().get("take") === "1";
+  useEffect(() => {
+    if (!wantsTake || !ledger) return;
+    if (mayEdit && totals(ledger).outstanding > 0) setRequest({ kind: "take" });
+    window.history.replaceState(null, "", stageHref(rentalId, "payments"));
+  }, [wantsTake, ledger, mayEdit, rentalId]);
 
   if (isLoading || !ledger) {
     return (
@@ -272,6 +292,19 @@ export function StagePayments({ detail, refetch }: StageProps) {
     // Only money that arrived: a link still waiting, or closed, refunds nothing.
     .filter((p) => (p.status === "paid" || p.status === "partly_refunded") && p.amountCents - p.refundedCents > 0)
     .sort((a, b) => (a.at < b.at ? 1 : -1))[0];
+  /* Recorded by hand: no card to send money to, so cancelling records the refund. */
+  const newestByHand = newestPaid?.proof.source === "manual";
+  const newestParts = newestPaid
+    ? refundableParts(newestPaid, ledger.payments, ledger.charges, ledger.untiedRefunds, deposit.refunded)
+    : [];
+  const newestLeftCents = !newestPaid
+    ? 0
+    : newestByHand
+      ? newestParts.reduce((sum, p) => sum + p.cents, 0)
+      : newestPaid.amountCents - newestPaid.refundedCents;
+  const otherPaidCents = ledger.payments
+    .filter((p) => p.id !== newestPaid?.id && (p.status === "paid" || p.status === "partly_refunded"))
+    .reduce((sum, p) => sum + Math.max(0, p.amountCents - p.refundedCents), 0);
 
   return (
     <AccountingSyncMarks paymentIds={syncPaymentIds}>
@@ -366,7 +399,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
                     </Button>
                   </>
                 )}
-                {deposit.status === "not_held" && deposit.charged === 0 && (
+                {!closed && !/^(closed|completed)$/.test(statusLc) && deposit.status === "not_held" && deposit.charged === 0 && (
                   <Button size="xs" variant="outline" onClick={() => setRequest({ kind: "deposit-take" })}>
                     Take one
                   </Button>
@@ -644,12 +677,11 @@ export function StagePayments({ detail, refetch }: StageProps) {
           vehicle: { make: detail.vehicle?.make ?? undefined, model: detail.vehicle?.model ?? undefined },
           monthly_amount: Number(detail.rental.monthly_amount) || 0,
         }}
-        nothingPaid={!newestPaid}
-        payment={
-          newestPaid
-            ? { id: newestPaid.id, amount: Math.round(newestPaid.amountCents - newestPaid.refundedCents) / 100 }
-            : undefined
-        }
+        nothingPaid={newestLeftCents === 0}
+        alreadyRefunded={ledger.payments.some((p) => p.refundedCents > 0)}
+        payment={newestPaid ? { id: newestPaid.id, amount: newestLeftCents / 100 } : undefined}
+        recordParts={newestByHand ? newestParts : undefined}
+        otherPaid={otherPaidCents / 100}
       />
       </div>
     </Panel>
@@ -859,7 +891,7 @@ function SummaryCard({
       }}
       className={cn(
         cardCls,
-        "group flex min-h-0 cursor-pointer flex-col p-5 text-left outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+        "group flex min-h-48 cursor-pointer flex-col p-5 pb-2 text-left max-lg:pb-5 outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
         className
       )}
     >
@@ -871,7 +903,10 @@ function SummaryCard({
           className="size-4 shrink-0 text-muted-foreground transition-colors duration-200 ease-out group-hover:text-foreground motion-reduce:transition-none"
         />
       </div>
-      <div className="mt-2 min-h-0 flex-1 overflow-hidden">{children}</div>
+      {/* More rows than fit: they scroll, and fade at the edge instead of being sliced. */}
+      <div className="mt-2 min-h-0 flex-1 overflow-y-auto pb-5 pr-1 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.25rem),transparent)] [scrollbar-width:thin] max-lg:overflow-visible max-lg:pb-0 max-lg:[mask-image:none]">
+        {children}
+      </div>
     </div>
   );
 }
@@ -1006,7 +1041,7 @@ function ChargesTree({
                   variant="ghost"
                   aria-label="Remove this charge"
                   title="Remove this charge (added by mistake, nothing paid)"
-                  className="rounded-full text-destructive opacity-0 transition-opacity duration-200 ease-out group-hover/charge:opacity-100 focus-visible:opacity-100 motion-reduce:transition-none"
+                  className="rounded-full text-destructive opacity-0 transition-opacity duration-200 ease-out group-hover/charge:opacity-100 focus-visible:opacity-100 motion-reduce:transition-none max-lg:opacity-100"
                   onClick={(e) => (e.stopPropagation(), onRemove(c))}
                 >
                   <Trash2 />
@@ -1084,9 +1119,13 @@ function PaymentsList({
   onReceipt?: (paymentId: string) => void;
   onRefund?: (paymentId: string) => void;
 }) {
+  // On the card, a link still waiting to be paid reads first: it is the one to act on.
+  const rows = detailed
+    ? ledger.payments
+    : [...ledger.payments].sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending"));
   return (
     <ul className={cn(detailed && "divide-y divide-foreground/5")}>
-      {ledger.payments.map((p) => {
+      {rows.map((p) => {
         const fp = asFinancePayment(p);
         const refund = refundOf(fp);
         const went = p.allocations

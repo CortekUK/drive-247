@@ -12,6 +12,7 @@
 import Link from "next/link";
 import { EyeOff } from "lucide-react";
 import { fmtDate } from "@/components/rentals-v2/rental-detail/_kit";
+import { vehicleHref } from "./vehicle-view";
 
 type Dated = {
   id: string;
@@ -51,7 +52,7 @@ export function HiddenFromWebsite({ cars, today }: { cars: Dated[]; today: strin
         <ul className="mt-1 space-y-0.5 text-muted-foreground">
           {hidden.slice(0, SHOWN).map(({ car, why }) => (
             <li key={car.id}>
-              <Link href={`/vehicles/${car.id}?section=upkeep`} className="font-medium text-foreground underline-offset-2 hover:underline">
+              <Link href={vehicleHref(car.id, "details", "service")} className="font-medium text-foreground underline-offset-2 hover:underline">
                 {[car.make, car.model].filter(Boolean).join(" ") || car.reg}
               </Link>
               {car.reg ? ` (${car.reg})` : ""}: {why}

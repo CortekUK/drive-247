@@ -24,6 +24,7 @@ import {
   KeyRound,
 } from "lucide-react";
 import { SteeringWheel } from "@/components/ui/steering-wheel";
+import type { RentalAnswers } from "./use-rental-answers";
 import type { RentalDetailV2 } from "./use-rental-detail-v2";
 
 export type StageId =
@@ -86,6 +87,10 @@ export const STAGES: readonly Stage[] = [
   { id: "handover", label: "Handover", icon: KeyRound, prompt: "Where is the car?" },
 ] as const;
 
+/** The stages this person may open: no Payments for a manager without it. */
+export const stagesFor = (canSeePayments: boolean): readonly Stage[] =>
+  canSeePayments ? STAGES : STAGES.filter((s) => s.id !== "payments");
+
 /** The stage a rental opens on when the URL says nothing. */
 export const DEFAULT_STAGE: StageId = "customer";
 
@@ -113,6 +118,11 @@ export function readStage(param: string | null | undefined): StageId {
  */
 export function stageHref(rentalId: string, stage: StageId): string {
   return `/rentals/${rentalId}?stage=${stage}`;
+}
+
+/** Payments with the "Take a payment" window already open. */
+export function takePaymentHref(rentalId: string): string {
+  return `${stageHref(rentalId, "payments")}&take=1`;
 }
 
 /**
@@ -206,6 +216,51 @@ export function stageValues(detail: RentalDetailV2 | null | undefined): Record<S
           ? "In person"
           : null,
   };
+}
+
+/** One stage's line in the rail: an answer, or grey words when there is nothing yet. */
+export type StageLine = { value: string | null; prompt: string; note: NoteLine[] | null; alert: boolean };
+
+/**
+ * Every stage's line, answered (feat-044 spec 02). Extras, Agreement, Payments
+ * and Handover used to ask a question back ("What's owed?"), which told staff
+ * nothing. Now they say what is so; while the answer is still being read the
+ * line is blank, never a guess. A draft keeps the questions: nothing is decided.
+ */
+export function stageLines(
+  detail: RentalDetailV2 | null | undefined,
+  answers: RentalAnswers | null,
+  extras: { value: string | null; note: string | null; loaded: boolean },
+): Record<StageId, StageLine> {
+  const values = stageValues(detail);
+  const notes = stageNotes(detail);
+  const draft = !detail || detail.status.value === "draft";
+  const lines = {} as Record<StageId, StageLine>;
+  for (const s of STAGES) lines[s.id] = { value: values[s.id], prompt: s.prompt, note: notes[s.id] ?? null, alert: false };
+
+  lines.extras.value = extras.value;
+  lines.extras.note = extras.note ? [{ text: extras.note }] : null;
+  if (draft) return lines;
+
+  lines.extras.prompt = extras.loaded ? "None" : "";
+  lines.agreement.prompt = "Not sent";
+  lines.insurance.prompt = "Not added";
+  const money = answers?.money;
+  lines.payments = {
+    ...lines.payments,
+    value: money && money.state !== "none" ? money.text : null,
+    prompt: money ? money.text : "",
+    alert: money?.state === "owed",
+  };
+  const car = answers?.handover;
+  lines.handover = {
+    value: car?.done ? car.text : null,
+    prompt: car?.text ?? "",
+    // How the keys reach the customer still matters until they have the car.
+    note: car && !car.done && values.handover ? [{ text: values.handover }] : null,
+    alert: car?.alert ?? false,
+  };
+  return lines;
 }
 
 /** One line of a rail note — optionally led by a tiny tag ("P", "R"). */

@@ -79,7 +79,9 @@ async function findOrCreateCustomer(db: Db, tenantId: string, b: Body) {
 
   let customerId: string;
   if (existing) {
-    const update: Record<string, unknown> = { name, phone, status: "Active" };
+    const update: Record<string, unknown> = { name, status: "Active" };
+    // The phone is optional on the booking form: left blank, the saved number stays.
+    if (phone) update.phone = phone;
     if (existing.tenant_id === null) update.tenant_id = tenantId;
     if (dob && !existing.date_of_birth) update.date_of_birth = dob;
     // Never clear a consent given before.

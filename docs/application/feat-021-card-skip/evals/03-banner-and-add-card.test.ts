@@ -1,6 +1,6 @@
 // feat-021 · spec 03 · The banner and "Add card" in the portal.
 import { describe, expect, it } from "vitest";
-import { addCardWords, cardSourceFromQuery, needsCard, noCardBanner } from "../../../../apps/portal/src/lib/card-skip";
+import { addCardWords, cardOnFilePhoneLine, cardSourceFromQuery, choosePayWords, hasWallet, needsCard, noCardBanner, noCardPhoneLine } from "../../../../apps/portal/src/lib/card-skip";
 import { src } from "./_src";
 
 const END = Date.parse("2026-12-17T12:00:00Z");
@@ -15,9 +15,9 @@ const trial = (card: string | null, end = END) => ({ status: "trialing", card_la
 
 describe("03 the banner and Add card", () => {
   it.each([
-    [1, "2026-12-03T12:00:00Z", "Your free trial ends on 17 December (14 days left). Add a card to keep your account and booking site.", false],
-    [2, "2026-12-14T12:01:00Z", "Your account closes on 17 December (3 days left). Add a card to keep your account and booking site.", true],
-    [3, "2026-12-16T13:00:00Z", "Your account closes on 17 December (1 day left). Add a card to keep your account and booking site.", true],
+    [1, "2026-12-03T12:00:00Z", "Your free trial ends on December 17 (14 days left). Add a card to keep your account and booking site.", false],
+    [2, "2026-12-14T12:01:00Z", "Your account closes on December 17 (3 days left). Add a card to keep your account and booking site.", true],
+    [3, "2026-12-16T13:00:00Z", "Your account closes on December 17 (1 day left). Add a card to keep your account and booking site.", true],
   ])("03.1 #%i now %s: %s", (_n, now, text, amber) => {
     const nowMs = Date.parse(now as string);
     expect(needsCard(trial(null), nowMs)).toBe(true);
@@ -40,12 +40,41 @@ describe("03 the banner and Add card", () => {
 
   it("03.2 amber in the last 3 days; the charge countdown stands down while it shows", () => {
     expect(BANNER).toContain('severity: closing ? "warning" : "info"');
-    expect(BANNERS).toContain("...(noCard.length ? [] : trial)");
+    // v1: the banner row. v2: the strip at the top of the page. One of the two, never both.
+    expect(BANNERS).toContain("const trialNotice = onV2 ? [] : noCard.length ? noCard : trial;");
+    expect(src("apps/portal/src/components/banners/trial-top-strip.tsx")).toContain("const banners = noCard.length ? noCard : trial;");
+  });
+
+  it.each([
+    [1, "2026-12-03T12:00:00Z", 20, "Trial ends Dec 17 · 20% off saved"],
+    [2, "2026-12-14T12:01:00Z", 20, "Account closes Dec 17 · 20% off saved"],
+    [3, "2026-12-03T12:00:00Z", null, "Trial ends Dec 17"],
+  ])("03.10 #%i on a phone, now %s with %s off: %s", (_n, now, off, line) => {
+    expect(noCardPhoneLine(END, Date.parse(now), off, TZ)).toBe(line);
+  });
+
+  it("03.10 the strip carries the phone line", () => {
+    expect(BANNER).toContain("phoneLine: noCardPhoneLine(end, now, offer?.percent)");
+  });
+
+  it.each([
+    [1, 14, "$103.20", false, "Trial ends Jan 5, then $103.20"],
+    [2, 0, "$103.20", false, "Trial ends today, then $103.20"],
+    [3, 14, null, false, "Trial ends Jan 5"],
+    [4, 14, "$103.20", true, "Cancelled · access ends Jan 5"],
+  ])("03.11 #%i with a card, %i days left, %s, cancelled %s: %s", (_n, daysLeft, price, cancelling, line) => {
+    expect(cardOnFilePhoneLine({ endsOn: "Jan 5", daysLeft, price, cancelling })).toBe(line);
+  });
+
+  it("03.11 the countdown carries the phone line", () => {
+    const countdown = src("apps/portal/src/components/banners/sources/trial-countdown-banner.tsx");
+    expect(countdown).toContain("phoneLine: cardOnFilePhoneLine({ endsOn, daysLeft: left, price, cancelling })");
   });
 
   it("03.3 the same form as the signup: Payment Element with card, Apple Pay, Google Pay", () => {
     expect(HOST).toContain("<PaymentElement");
-    expect(HOST).toMatch(/applePay: "auto", googlePay: "auto"/);
+    // The card screen is the card fields alone; the wallets are on the first screen (03.13).
+    expect(HOST).toMatch(/applePay: "never", googlePay: "never"/);
     expect(LAYOUT).toContain("<AddCardHost />");
     expect(FN).toContain("let clientSecret = setupClientSecretOf(sub);");
     expect(FN).toContain("paymentMethodDomains.create({ domain_name: host })");
@@ -64,6 +93,29 @@ describe("03 the banner and Add card", () => {
     expect(finish).not.toMatch(/coupon|discounts|promotion_code/);
   });
 
+  it("03.13 the first screen: Google Pay, Apple Pay or a card, with its own heading", () => {
+    expect(HOST).toContain('useState<"choose" | "card">("choose")');
+    expect(HOST).toMatch(/googlePay: "always" as const, applePay: "always" as const/);
+    expect(HOST).toContain('"Pay with card"');
+    // Dollars on the wallet's sheet, not the Stripe account's own currency.
+    expect(HOST).toMatch(/mode: "setup",\s+currency: "usd"/);
+    expect(choosePayWords("banner", END, TZ)).toEqual({
+      title: "Choose how to pay",
+      line: "Save a way to pay to keep your account and booking site. No charge until December 17.",
+    });
+    expect(choosePayWords("publish", END, TZ).line).toBe("Save a way to pay and your booking site goes live. No charge until December 17.");
+    expect(choosePayWords("banner", null).line).toContain("No charge until your trial ends.");
+  });
+
+  it("03.14 a device with no wallet gets the card fields at once", () => {
+    expect(hasWallet({ applePay: false, googlePay: true })).toBe(true);
+    expect(hasWallet({ applePay: true })).toBe(true);
+    expect(hasWallet({ applePay: false, googlePay: false })).toBe(false);
+    expect(hasWallet(undefined)).toBe(false);
+    expect(HOST).toContain("else onNoWallet();");
+    expect(HOST).toContain("onLoadError={onNoWallet}");
+  });
+
   it("03.6 a declined card or failed 3-D Secure: Stripe's message on the form, nothing cancelled", () => {
     expect(HOST).toContain('setError(confirmError.message ?? "That card didn\'t go through. Try another card.")');
     expect(HOST).not.toMatch(/subscriptions\.cancel|action: "cancel"/);
@@ -80,6 +132,6 @@ describe("03 the banner and Add card", () => {
     expect(HOST).toContain('params.delete("addCard");');
     expect(cardSourceFromQuery("email_day7")).toBe("email_day7");
     expect(cardSourceFromQuery("evil")).toBe("banner");
-    expect(addCardWords("publish", END, TZ)).toEqual({ title: "Add a card to go live", line: "No charge until 17 December." });
+    expect(addCardWords("publish", END, TZ)).toEqual({ title: "Add a card to go live", line: "No charge until December 17." });
   });
 });

@@ -40,6 +40,11 @@ feature's folder.
 | 032 | Notifications and emails QA | Being built | Staff, renters and our team are told once, in the right place, when something happens on a rental; a QA pass and its fixes. |
 | 033 | Split payments, one kind of rental, and v2 links | Being built | On v2 a rental always has an end date and a long one can be paid in parts; every company still on v1 also gets a v2 address of its own. |
 | 034 | Final invoice | Being built | When a trip is over, staff see a correct final invoice and send it to the customer in one email with the company's own wording. |
+| 042 | Tables on a phone | Being built | On a phone, a table stays a table and swipes sideways. |
+| 043 | Date boxes on a phone | Being built | On a phone, an empty date box says "Select date" and shows a calendar. |
+| 044 | Simpler rentals | Being built | The Rentals list shows which cars are late and what is owed, and each rental says what it needs at the top. |
+
+
 
 ## feat-001 · Account creation and the account
 
@@ -47,7 +52,7 @@ feature's folder.
 
 ### In one line
 
-A new rental operator signs up for Drive247 in three short steps on their phone, lands in their own portal straight away, and then confirms their email and picks a password from inside the portal.
+A new rental operator signs up for Drive247 in three short steps on their phone, lands in their own portal straight away, and confirms their email and picks a password when they add their first vehicle or customer.
 
 ### Why we have it
 
@@ -74,12 +79,12 @@ The same work also makes sure everything a person does with their account afterw
 
 **Confirming the email and choosing a password in the portal**
 
-7. **The new operator arrives in their portal for the first time.** The quick tour shows first. Straight after it, one window asks them to enter the 6-digit code we emailed them, then choose a password. When they finish, they can sign in from any device.
+7. **The new operator adds their first vehicle or customer.** Nothing about codes or passwords is asked when they arrive: they see the quick tour and can look around. When they press the last button on their first vehicle or customer, one window opens: "Verify and secure your account". We email them a 6-digit code at that moment. They enter it, choose a password in the same window, and their vehicle or customer is saved. After that they can sign in from any device.
 8. **They type the wrong code.** They are told it is wrong and how many tries are left. After 5 wrong tries the code stops working and they ask for a new one.
 9. **The code has expired or never arrived.** They tap "Send a new code". The new code replaces the old one.
 10. **They typed their email wrong at signup.** The code went nowhere. In the same window they tap "Wrong email?", correct the address, and a new code goes to the right one. The account now uses the corrected email.
-11. **They try to close the window without finishing.** The email code can't be skipped: until they enter it, the window has no "Not now" and no close button (Haris, 2 December 2026). Once the email is proved they can put off choosing a password and use the portal; every time they come back, a reminder asks them to finish. Three days after signing up, the portal asks for the password before letting them do anything else.
-12. **They closed the browser before choosing a password.** They come back on another day, or on another device, and have no password. On the sign-in page they tap "Email me a sign-in code", enter the code from their email, and are in. The window from story 7 then asks them to choose a password.
+11. **They close the window without finishing.** Nothing is saved, and what they typed is still in the form. Pressing the button again brings the window back. Three days after signing up, if they still have not done it, the window opens by itself and the portal waits until it is done.
+12. **They closed the browser before choosing a password.** They come back on another day, or on another device, and have no password. On the sign-in page they tap "Email me a sign-in code", enter the code from their email, and are in. They choose a password in the window from story 7.
 
 **Their profile**
 
@@ -94,7 +99,7 @@ The same work also makes sure everything a person does with their account afterw
 18. **An operator who signed up with Google adds a password.** From their profile they set a password. From then on they can sign in either with Google or with their email and password.
 19. **An operator who signed up with Google stops using Google.** From their profile they tap "Disconnect Google". This only works once they have a password; until then they are told to set one first.
 20. **An operator who signed up with their email adds Google.** From their profile they tap "Connect Google" and pick a Google account with the same email. From then on they can sign in either way.
-21. **They pick a Google account with a different email.** It is refused: "This Google account uses a different email from your Drive247 account." Nothing is connected. This keeps two people from ending up in the same account.
+21. **They pick a Google account with a different email.** It is refused, and the message names both emails: the one they chose and the one to choose instead. Nothing is connected. This keeps two people from ending up in the same account.
 22. **They try to remove their only way of signing in.** It is refused with a message saying they need another way in first.
 23. **An operator with Google connected changes their email.** Google is disconnected, because it no longer matches, and they are told so. They sign in with the new email and their password, and can connect a Google account with the new email if they want.
 
@@ -105,9 +110,9 @@ The same work also makes sure everything a person does with their account afterw
 ### The rules
 
 - Signup has three steps: about you, business, card. The about you, business and card screens look the same as before.
-- A password has at least 8 characters, with at least one letter and one number.
+- A password has at least 12 characters, with an uppercase letter, a lowercase letter and a number.
 - An email code has 6 digits, lasts 30 minutes, and allows 5 tries. A new one can be sent; it replaces the old one.
-- Confirming the email and choosing a password are required for everyone who signs up with an email. The reminder shows on every visit. Three days after signup, the portal is blocked until it is done.
+- Confirming the email and choosing a password are required for everyone who signs up with an email. It is asked for when they save their first vehicle or customer. Three days after signup, the portal is blocked until it is done.
 - Someone who signed up with Google never needs a code or a password, unless they choose to add one.
 - An account always keeps at least one way to sign in.
 - A Google account can only be connected if its email is the same as the account's email.
@@ -399,7 +404,7 @@ A new company that talks to a person in its first days gets set up faster and is
 **The company's side**
 
 1. **A new company owner sees the offer.** At the bottom of the portal's sidebar is a small card with Bryan's photo: "Free onboarding call, with Bryan, 30 minutes". It is shown in the company's first 30 days or while it is on a free trial. A team member who is not an owner never sees it.
-2. **The owner opens the calendar.** From the card, from the quick tour's "Book onboarding call" button, or from a link in one of our emails. They see a month with the free days marked. Every time is shown in their own time, with the name of the zone written beside it, for example "7:00 PM, Karachi time".
+2. **The owner opens the calendar.** From the card, from the last stop of the quick tour (booking there is optional), or from a link in one of our emails. They see a month with the free days marked. Every time is shown in their own time, with the name of the zone written beside it, for example "7:00 PM, Karachi time".
 3. **The owner is travelling.** They tap "change" beside the time zone and pick another one. Every time on the page changes to match.
 4. **The owner picks a time.** They choose a day, then a time, then fill in their name, email, phone and a note for Bryan. They press Book.
 5. **The call is booked.** They see the time in their zone, the link to join the call, and "Add to calendar", which works for Google, Apple and Outlook calendars on an iPhone, an Android phone and a laptop. If Bryan has not set a call link yet, the screen says the link will follow by email.
@@ -1068,9 +1073,9 @@ Many people make an account and stop at the card page. Letting them in first let
 1. **The card page.** The main button still says "Start my free trial" with the card form. Under it, a smaller link: "Skip for now, I'll add it later". Above the form: "No charge today. Your trial is free until [trial end date]." The New Year price shows exactly as now. Apple Pay and Google Pay show where the device supports them.
 2. **They press Skip.** Their portal is built, they are signed in and land on the portal home with the welcome state. The leave popup is not shown to someone who pressed Skip.
 3. **A banner on every portal page** while there is no card: "Your free trial ends on [date] ([n] days left). Add a card to keep your account and booking site." with an "Add card" button. It can't be dismissed. In the last 3 days it turns amber and says "Your account closes on [date]".
-4. **Add card** opens the same card form as the signup (with Apple Pay and Google Pay). The card becomes the default for their Drive247 subscription. The trial end date stays the same; the trial never restarts.
+4. **Add card** first asks how they want to pay: Google Pay, Apple Pay or a card. Only what their device can use is shown. A wallet opens its own sheet; a card opens the card form. The card becomes the default for their Drive247 subscription. The trial end date stays the same; the trial never restarts.
 5. **Their discount.** If they signed up while NEWYEAR20 was running, they get NEWYEAR20 when they add the card, even after 31 December. If they already have BF30, they keep BF30. Never both.
-6. **Publishing needs a card.** They can set up everything (cars, Stripe connection, branding) and preview their booking site, but publishing it to take real bookings needs a card. On "Publish" they see the card form: "Add a card to go live. No charge until [date]." After the card is added, publishing goes ahead in the same click.
+6. **Publishing needs a card.** They can set up everything (cars, Stripe connection, branding) and preview their booking site, but publishing it to take real bookings needs a card. On "Publish" they see the same choice: "Save a way to pay and your booking site goes live. No charge until [date]." After the card is added, publishing goes ahead in the same click.
 7. **Four emails** while there is still no card, each with one button "Add card" that signs them in to the portal with the card form open. Day 1 "Welcome to Drive247: 3 things to set up first", day 7 "You're halfway through your free trial", day 12 "Your free trial ends in 2 days", day 13 "Your Drive247 account closes tomorrow". They stop the moment a card is added. When NEWYEAR20 or BF30 applies, each email says so.
 8. **The trial ends with no card.** The account closes, exactly as today.
 
@@ -1115,19 +1120,21 @@ Ghulam set vehicles as the next task on 5 December 2026. Every booking, price, i
 ### What happens
 1. **A company adds its first car.** Staff open Vehicles, see "Your fleet lives here" and press add. A short step-by-step form asks for make, model, year and colour; plate, VIN and fuel; how the car was got (bought or financed) and what it cost; the day, week and month rates and the amount held on the card at booking; miles included and the extra-mile rate; then booking-site, upkeep, paperwork and key details; and at least one photo. They press Add vehicle and see "Toyota Corolla added. QA-VEH-1205 is ready to rent". The car's cost is recorded against it straight away, so the portal can show whether it has earned that back.
 2. **The car appears on the booking site.** Within moments a renter opening the company's Fleet and Pricing page sees "Toyota Corolla · 2022 · White · $65 a day · Petrol · Unlimited miles · Choose this car", with its photo. Only cars that are listed, not paused, not retired and have a daily rate are shown.
-3. **Staff change a price.** On the car's page, under Rates and mileage, they change the daily rate from $60 to $65. It saves as they type, and the booking site shows $65 on the next visit.
+3. **Staff change a price.** On the car's page they press Edit beside Price, change the day price from $60 to $65 and press Save. Until they save, nothing changes. The booking site shows $65 on the next visit.
 4. **Staff set special prices.** On the same car they add weekend or holiday prices, a price for single dates on a calendar, extras such as child seats, and an unlimited-miles upgrade. The booking site and the price a renter pays follow these.
 5. **A renter books the car.** The renter picks dates and books. Two bookings for the same car at the same time are refused. The car is marked as on rent from the moment the booking is made, even when the trip starts weeks later, and the portal shows it as "Reserved" until the trip starts.
 6. **The car comes back.** When staff take the keys back, the car is marked available again, the return mileage is recorded and any miles over the allowance are charged. If the car belongs to an owner, the owner's share is worked out.
-7. **Staff pause a car.** On the older car page, staff pause a car (for example while it is repaired). It disappears from the booking site until they resume it. The newer car page shows that a car is paused but has no pause button.
-8. **Staff retire a car they sold.** On the car's page, under Money, staff press "Retire this vehicle", enter the sale date, the price and the buyer, and press Retire. The car leaves the booking site at once ("Showing 0 vehicles") and is marked Retired. Undo puts it back as it was.
+7. **Staff pause a car.** On the car's page, under Bookings, staff press Pause and say why (for example while it is repaired). It disappears from the booking site until they press Resume. Beside it, Block dates stops bookings on chosen days only.
+8. **Staff retire a car they sold.** On the car's page, in the menu at the top, staff press Retire, enter the sale date, the price and the buyer, and press Retire. The car leaves the booking site at once and is marked Retired. Undo, under Money, puts it back as it was.
 9. **Staff delete a car.** On the older car page, staff can delete a car that is not on an active rental. Its photos are removed too. The newer car page has no delete.
 10. **A company with a paused subscription tries to add a car.** The car is refused while the account is paused.
 11. **Two companies own a car with the same plate.** The second company is refused: "duplicate plate". (See the rules: this is not meant to happen.)
+12. **Staff look a car up.** In the list each car shows its photo, name and plate, price per day and status. They press one. At the top is its name and one status; if something is wrong, such as an expired registration, a coloured line says so with a button to put it right. Under it are three tabs: Details (what it is and costs), Bookings (who has it and when) and Money (what it earned and cost).
 
 ### The rules
 What is true today:
 - A car needs make, model, year, colour, plate, fuel, how it was got and its cost, the three rates, and at least one photo (newer form).
+- A car always keeps at least one photo. To replace the last one, staff add the new photo first, then remove the old one.
 - The plate must be unique, today across all companies on Drive247.
 - Fuel is petrol, diesel, hybrid or electric. A car's class is economy, sedan, SUV, luxury, van or electric.
 - A car is shown to renters only when it is listed, not paused, not retired, and has a daily rate.
@@ -1146,7 +1153,7 @@ Not yet true, found on 5 December 2026, to be decided with Ghulam:
 ### What it does not do
 - It does not check a VIN against any register.
 - It does not stop a company going over its plan's car limit.
-- It does not let staff pause or delete a car from the newer car page.
+- It does not let staff delete a car from the newer car page. They retire it instead.
 - It does not send the renter or the company an email when a car is added, changed or retired.
 
 ### How we know it is working
@@ -1223,13 +1230,13 @@ Every booking, payment and agreement hangs off a customer. On 10 December 2026 t
 - **Our team**, who need every company's renters kept apart and private.
 
 ### What happens
-1. **Staff add a renter.** An admin opens Customers, presses Add, and types a name, email and phone. A blank name, a name of only spaces, a bad email, an email already used, or a phone too short to be real is refused with a plain message. The renter appears in the list.
+1. **Staff add a renter.** An admin opens Customers, presses Add, and goes through four short steps: name, email and phone, status, and who to call in an emergency with an address. A name and email are needed. The renter is emailed that the company added them, with a temporary password and a Sign in button. A blank name, a name of only spaces, a bad email, an email already used, or a phone too short to be real is refused with a plain message. The renter appears in the list.
 2. **Staff look a renter up.** They search by name, part of an email or part of a phone, filter by status, and export the list. A name that looks like a spreadsheet formula is made harmless in the export.
-3. **Staff edit a renter.** They change details on the renter's page. What they type is saved as they typed it, however fast. A birth date in the future, or before 1900, is refused. A licence number that belongs to another renter is refused.
+3. **Staff edit a renter.** On the renter's page they press Edit beside the contact details or the licence, change them in a small window and press Save. If something is not right the window stays open and says why. A birth date in the future, or before 1900, is refused. A licence number that belongs to another renter is refused.
 4. **Staff file a document.** They add a licence, insurance or other document and pick its type. Every type in the list saves. A file that is not really the type it claims (a program renamed to .pdf) is refused.
 5. **Staff check a renter's identity.** They press Verify and send the renter a link. The dialog says the link was sent. The link opens the company's own site, on whichever site it was made (live, staging or a test site).
-6. **Staff invite a renter to register.** They make an invite link. Like the Verify link, it opens the site it was made on.
-7. **Staff turn a renter down or block them.** Rejected needs a reason. Block adds the renter's licence or ID to the blocklist and says what was added.
+6. **Staff invite a renter to register.** They make an invite link. Like the Verify link, it opens the site it was made on. The renter fills in their details and is emailed a temporary password and a Sign in button. The first time they sign in, a window over their dashboard asks for a code from their email. They can ask for a new code, but they can't close the window, and it comes back every time until they do.
+7. **Staff turn a renter down or block them.** Rejected needs a reason. Block is a button at the end of the renter's row in the list. It asks for a reason, adds the renter's licence and ID to the blocked IDs, and says what was added. The renter is emailed that the company restricted their account and who to write to. The reason is never in it.
 8. **Staff see a renter's money.** The amount owed is the same on every screen and in the export, and it matches the unpaid charges. A refund is called a refund.
 9. **Staff try to delete a renter who has rentals.** It is refused, on the screen and underneath, so their rentals and payments can never be lost this way.
 10. **A viewer looks.** A viewer, or a manager with view-only access, sees everything and can change nothing, on the screen or by any other way in.
@@ -1239,13 +1246,27 @@ Every booking, payment and agreement hangs off a customer. On 10 December 2026 t
 14. **A renter sees their rentals and pays.** They see each rental, what is owed and what is paid. "Paid" is only shown when a payment exists. They pay a balance by card and it is recorded once.
 15. **A renter signs their agreement.** Staff send it; the renter signs from the email (or from their account). Both the company's portal and the renter's account then show it as Signed, and the signed copy opens for the renter.
 16. **A stranger tries to look in.** Someone who is not logged in, or a renter of a different company, cannot see a renter's details, rentals, payments, ID check or agreement.
+17. **Staff look at who is blocked.** A blocked renter leaves the list. Two buttons above the list say All and Blocked, with how many are blocked. Staff press Blocked: the list shows only blocked renters, with the reason under each name, and the button on the row says Unblock. There is no separate page for this.
+18. **Staff block a number.** From the Blocked list they open Blocked IDs, the licences and IDs the company refuses even under a new name. They can add a number for someone who was never a customer, or remove one.
+19. **A renter still has the temporary password.** Every page of their account has one line at the top: "You can update your password from here". It opens a window to change it, right where they are, and goes away once they have.
+20. **A blocked renter tries to sign in.** The sign-in page says the company restricted their account, that they were emailed, and who to write to. Once unblocked they sign in as before.
+21. **A renter books on the website without an account.** After paying they type a code from their email, and that is their account. A line in it offers to set a password.
+22. **Staff send sign-in details again.** On the renter's page they press Send sign-in details. This is also how someone added before this change, or by an import, gets their login. None of them is emailed by itself.
+23. **Staff bring a list from another system.** They press Import CSV and choose a file. Its columns can have any names, and there can be fewer or more of them than ours. The columns we recognise are filled in; for the rest, staff pick which of their columns it is, or leave it. Columns we have no place for are listed as not imported. Then they see who is ready, who cannot be imported and why, and nothing is saved until they press Import. A file from Turo has one line for each trip, so a guest with several trips is added once.
+24. **Staff open one renter's page.** At the top is the renter's name, whether their ID is checked, and a menu for the things done to them: send sign-in details, see what happened, change status, block, delete. Under it are three tabs. Details is who they are, Rentals is what they booked, Money is what they owe and paid. A coloured line shows only when something is wrong: blocked, rejected, licence run out, money owed.
 
 ### The rules
 - A renter belongs to one company. Nobody outside that company's staff, and the renter themself, can read their details, rentals, payments, ID checks or agreements.
 - A customer with any rental cannot be deleted.
 - Only head admins, admins, ops and managers with edit access can change a customer. Viewers cannot, by any route.
 - A name must contain letters. A phone must have at least 7 digits. A birth date must be between 1900 and today.
-- A Rejected status always carries a reason.
+- A Rejected status always carries a reason. So does a block made from the list.
+- Only staff of the renter's own company, with edit access, can block or unblock them.
+- Only a name is needed to import a customer. A detail that is not in the file stays empty, and one line that cannot be read never stops the others.
+- Every new renter has a login. There is no Guest any more.
+- A renter who already signs in with that email, here or at another company, keeps their own password. The email says so.
+- An email typed by staff counts as checked. One typed by the renter is checked with a code.
+- The temporary password is only in the email. Staff never see it.
 - One booking is charged once. A second hold on the same booking is released, never captured.
 - The amount a renter owes is one number, worked out in one place, and every screen uses it.
 - Codes by email (reset, password change, email change) last as long as the page says they do.
@@ -1713,3 +1734,103 @@ RevTek Rentals asked for it. The invoice made when a car is booked covers only t
 ### How we know it is working
 - The company's history shows "Final Invoice Sent" with the total and the balance.
 - `npm run eval -- feat-034` proves the sums and the sending.
+
+## feat-042 · Tables on a phone
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-042-phone-tables`
+
+### In one line
+On a phone, every table in the operator's portal looks like the table on a computer and swipes sideways.
+
+### Why we have it
+Rows used to turn into tall cards on a phone. Ghulam found them hard to read and compare (24 Dec 2026).
+
+### Who it is for
+Anyone running a rental company from a phone.
+
+### What happens
+1. An operator opens Rentals on a phone. They see the table with its headings and first columns, and swipe left for the rest.
+2. They scroll down. The page moves, and more rows arrive as they reach the end.
+3. They open Settings or Insights. The tables there behave the same way.
+
+### The rules
+- A table never turns into cards on a phone.
+- Only the table swipes sideways, never the whole page.
+- Every column a computer shows is there on a phone.
+
+### What it does not do
+It does not change tables on a computer, or the customer's own portal.
+
+### How we know it is working
+Open any list on a phone and swipe it.
+
+## feat-043 · Date boxes on a phone
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-043-date-boxes-on-a-phone`
+
+### In one line
+On a phone, an empty date box says "Select date" instead of looking blank.
+
+### Why we have it
+An iPhone shows an empty date box as a blank box, so people could not tell what it was for (Hamza, 28 Dec 2026).
+
+### Who it is for
+Anyone running a rental company from a phone, and renters filling in a form on the booking site.
+
+### What happens
+1. An operator opens a form with a date in it. The empty box says "Select date" and has a calendar on the right.
+2. They tap it, pick a day, and the box shows that day.
+3. They clear it, and the words come back.
+
+### The rules
+- Every date box in the portal and on the booking site says the same words.
+- A date somebody has already filled in is shown as before.
+
+### What it does not do
+It does not change computers, which already show mm/dd/yyyy. It does not cover our own super admin site.
+
+### How we know it is working
+Open any form with a date on a phone.
+
+## feat-044 · Simpler rentals
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-044-simpler-rentals`
+
+### In one line
+Staff see at once which cars are late, what is owed, and what to do next.
+
+### Why we have it
+A car that had not come back was called "Completed", so nobody looking at the list knew it was missing. What a customer owed was only visible after opening the rental (Hamza, 28 Dec 2026).
+
+### Who it is for
+Anyone who runs rentals in the portal.
+
+### What happens
+1. An operator opens Rentals. A car that is not back says "27 days late" in red. It is only called Completed when someone has marked it as returned.
+2. They press Late above the list and see only those cars. The other buttons do the same for Active, Upcoming, Pending, Completed and Cancelled, and each says how many there are.
+3. They read down the Owed column: "$124.30" in red, or "Paid".
+4. They open a rental. The list on the left says where each part stands: "$124.30 owed", "Not back yet", "Not sent".
+5. If something needs doing, a bar at the top of every part says so, with a button to take a payment or mark the car as returned. When nothing is wrong there is no bar.
+6. On a phone, the rental's number, the customer and the status are at the top.
+7. They start a new rental on a computer, and the words in the bottom bar can be read over a car's photo.
+8. They refund a payment. They pick everything, or one charge of it such as the service fee, and the customer gets one message for the whole amount.
+9. They cancel a rental that was paid in cash. The refund is written down and staff are told to give the money back themselves. When the customer made more than one payment, the window says the older ones are not refunded.
+10. They type a mileage lower than the car's own. The car cannot go out until it is corrected.
+
+### The rules
+- A car is late one hour after its return time, on the company's own clock. The bill counts late days the same way.
+- A rental that renews by itself is never late.
+- The refundable deposit is not part of what is owed.
+- Nothing is owed on a cancelled rental.
+- A refund is never more than was paid for that charge. A part refund of a whole payment is spread over its charges in the proportion they were paid.
+- A car stays Rented while any customer still has it, whatever happens to other bookings of it.
+- A payment's date is today on the company's own clock.
+- A manager without Payments sees no amounts.
+
+### What it does not do
+It does not charge for late days or close a rental by itself. It does not change what the renter sees.
+
+### How we know it is working
+Press Late on the Rentals list and compare it with the cars that are really missing.
+
+

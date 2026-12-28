@@ -1086,20 +1086,6 @@ export async function liveSubscriptionOf(supabase: any, tenantId: string): Promi
   return { ...data, stripe_account: data.stripe_account === "uae" ? "uae" : "uk" };
 }
 
-// ─────────────────────────────────────────────────────────────── email ──
-
-/** Drive247's own plain email frame for platform-to-operator messages. */
-export function platformEmailShell(inner: string): string {
-  return `<!doctype html><html><body style="margin:0;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#334155">
-<div style="max-width:560px;margin:0 auto;padding:32px 16px">
-<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:28px">
-<p style="font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6366f1;margin:0 0 18px">Drive247</p>
-${inner}
-</div>
-<p style="font-size:12px;color:#94a3b8;text-align:center;margin:16px 0 0">Sent by Drive247 about your referral programme.</p>
-</div></body></html>`;
-}
-
 /**
  * Look at one live subscription we have not seen: did it redeem one of our codes?
  * Records the redemption (and the referral it carries), and marks the subscription

@@ -1,0 +1,3 @@
+-- Undoes 20261228130000_vehicle_events_company.sql. The companies already filled in stay: they are right.
+DROP TRIGGER IF EXISTS vehicle_events_set_company ON public.vehicle_events;
+DROP FUNCTION IF EXISTS public.vehicle_events_set_company();

@@ -30,13 +30,14 @@ Deno.test("check_google: a different email is removed at once (07.4)", () => {
   const d = decide("check_google", { ...base, googles: [g("bob@gmail.com", "x")] });
   assertEquals(d.ok, false);
   assertEquals(!d.ok && d.code, "GOOGLE_EMAIL_MISMATCH");
-  assertEquals(!d.ok && d.error, "This Google account uses a different email from your Drive247 account.");
+  assertEquals(!d.ok && d.error, "You chose bob@gmail.com. Please choose Ann@Shop.com instead, the email you use here.");
   assertEquals(d.removeIdentityIds, ["x"]);
 });
 
 Deno.test("check_google: a Google identity with no email counts as different (07.4)", () => {
   const d = decide("check_google", { ...base, googles: [g(null, "n")] });
   assertEquals(!d.ok && d.code, "GOOGLE_EMAIL_MISMATCH");
+  assertEquals(!d.ok && d.error, "Please choose Ann@Shop.com, the email you use here.");
   assertEquals(d.removeIdentityIds, ["n"]);
 });
 

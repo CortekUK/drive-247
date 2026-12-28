@@ -19,6 +19,7 @@ import {
   type SignupPlan,
   type SignupPlanId,
 } from "@/lib/plans";
+import { warmPortal } from "@/lib/portal-warm";
 import { captureSignup, captureStepCompleted, captureStepViewed, identifyAccount } from "@/lib/analytics";
 import {
   adoptLeadToken,
@@ -161,6 +162,15 @@ import {
 
 /** How often the boot screen asks GoTrue what the server has actually finished. */
 const POLL_INTERVAL_MS = 1500;
+/** How long a finished build waits for this tab's own answer before the poller goes in. */
+const READY_GRACE_MS = 2_000;
+/** The trial is being set up and nothing went wrong: the loading screen has the window. */
+export function isStartingTrial(state: { step: string; error: unknown }): boolean {
+  return state.step === "payment" && !state.error && !isMockSignup();
+}
+
+/** Long enough for the build request to leave the browser before the screen changes. */
+const REQUEST_HEAD_START_MS = 80;
 
 /**
  * No new milestone for this long, with the provision still unsettled, means
@@ -538,6 +548,37 @@ function sanitiseMilestones(raw: unknown): ProvisionMilestone[] {
   return PROVISION_MILESTONES.filter((m) => seen.has(m));
 }
 
+/**
+ * The signup is over and this tab is leaving for the portal: coming back to
+ * this site must show the page, not reopen the signup (Hamza, 22 Dec).
+ */
+export function forgetOpenSignup(): void {
+  try {
+    window.sessionStorage.removeItem(OPEN_PLAN_KEY);
+    window.sessionStorage.removeItem(PLAN_PICKED_KEY);
+  } catch {
+    /* storage blocked: nothing was remembered */
+  }
+}
+
+/**
+ * A finished signup signed in on this site: a fresh one-time sign-in
+ * to its portal, made now (each new one cancels the last), else the portal's
+ * own sign-in with the email filled in (Hamza, 22 Dec).
+ */
+async function openPortalSignedIn(portalUrl: string, email: string): Promise<void> {
+  let signIn: string | null = null;
+  try {
+    const res = await signupResume({ portalSignIn: true });
+    const fresh = res.signup?.result?.portalSignInUrl;
+    if (fresh && /^https:\/\//.test(fresh)) signIn = fresh;
+  } catch (e) {
+    console.warn("[onboarding] could not make a portal sign-in link", e);
+  }
+  forgetOpenSignup();
+  window.location.assign(signIn ?? `${portalUrl}/login?email=${encodeURIComponent(email)}`);
+}
+
 function stripTrailingSlash(url: string): string {
   return url.endsWith("/") ? url.slice(0, -1) : url;
 }
@@ -674,6 +715,7 @@ function buildProvisionRequest(v: TenantFormValues): ProvisionRequest {
     ...(v.brandColor ? { brandColor: v.brandColor } : {}),
     ...(v.siteTheme ? { siteTheme: v.siteTheme } : {}),
     tracking: readMetaSignals(),
+    ...(v.ownerName ? { fullName: v.ownerName } : {}),
     // feat-021: "Skip for now". The server honours it only while the switch is on.
     ...(isCardSkipRequested() ? { skipCard: true } : {}),
   };
@@ -884,6 +926,8 @@ export function OnboardingProvider({
   }
   const [hasResumableSignup, setHasResumableSignup] = useState(false);
   const [resolving, setResolving] = useState(false);
+  // A finished signup that signed in: the portal is opening (see hydrateFromResume).
+  const [openingPortal, setOpeningPortal] = useState(false);
   const [planSwitchBlocked, setPlanSwitchBlocked] = useState<SignupPlanId | null>(null);
   const [accountMode, setAccountMode] = useState<AccountStepMode>("create");
   const [verifySentAt, setVerifySentAt] = useState<number | null>(null);
@@ -961,14 +1005,6 @@ export function OnboardingProvider({
   /** The business values typed before the code; saved once a session exists. */
   const pendingTenantRef = useRef<TenantFormValues | null>(null);
   const resumeHintRef = useRef<ClientSignupMeta | null>(null);
-  /**
-   * Neema, 7 Dec: someone who signs in to a signup that is already finished
-   * goes straight to their portal's dashboard, not the success screen. Set by
-   * the sign-ins (password, "Welcome back" code, Google), read once by the
-   * resume's "done" branch.
-   */
-  const openPortalOnDoneRef = useRef(false);
-
   /** Where the flow carries on once "How did you hear about us?" is answered. */
   const afterAttributionRef = useRef<(() => void | Promise<void>) | null>(null);
   /**
@@ -1061,6 +1097,10 @@ export function OnboardingProvider({
     [stopPoller],
   );
 
+  // True while this tab's own provision request is unanswered.
+  const provisionRequestRef = useRef(false);
+  const readySeenAtRef = useRef<number | null>(null);
+
   const pollOnce = useCallback(async () => {
     // Never stack reads: on a slow connection a 1.5 s interval would otherwise
     // queue requests faster than they resolve.
@@ -1087,7 +1127,11 @@ export function OnboardingProvider({
         // run that is going fine. Failures come from the fetch, or the watchdog.
         if (meta.status === "provisioned") {
           const result = resultFromMeta(meta);
-          if (result) {
+          // Our own request is about to answer with the same thing, plus what the
+          // ads need to count this trial: give it a moment before going in.
+          const waited = readySeenAtRef.current === null ? 0 : Date.now() - readySeenAtRef.current;
+          readySeenAtRef.current ??= Date.now();
+          if (result && (!provisionRequestRef.current || waited > READY_GRACE_MS)) {
             settleSuccess(result);
             return;
           }
@@ -1390,9 +1434,10 @@ export function OnboardingProvider({
    * retry button can be pressed as often as the user likes.
    */
   const runProvision = useCallback(
-    async (body: ProvisionRequest | null) => {
+    async (body: ProvisionRequest | null, sent?: ReturnType<typeof signupProvision>) => {
       provisionSettledRef.current = false;
       watchdogFiredAtRef.current = null;
+      readySeenAtRef.current = null;
       // A watch-only run is joining a provision already in progress, so the
       // milestones we already know about stay on screen; a real (re)submit
       // restarts the list from the top, which is what edge case 17 describes.
@@ -1407,8 +1452,9 @@ export function OnboardingProvider({
 
       if (!body) return;
 
+      provisionRequestRef.current = true;
       try {
-        const res = await signupProvision(body);
+        const res = await (sent ?? signupProvision(body));
         if (isCardFunding(res.cardFunding)) {
           dispatch({ type: "payment", patch: { cardFunding: res.cardFunding } });
         }
@@ -1424,6 +1470,8 @@ export function OnboardingProvider({
         });
       } catch (e) {
         handleProvisionFailure(toOnboardingError(e));
+      } finally {
+        provisionRequestRef.current = false;
       }
     },
     [handleProvisionFailure, settleSuccess, startPoller],
@@ -1464,8 +1512,16 @@ export function OnboardingProvider({
     }
 
     if (!inState) dispatch({ type: "business", patch: draftToBusiness(values) });
+    // Asked for BEFORE the screen changes: hiding the landing page behind the
+    // build screen can hold the browser for a second, and the build would only
+    // start after it.
+    const body = buildProvisionRequest(values);
+    if (!isMockSignup()) void warmPortal(body.slug);
+    const sent = signupProvision(body);
+    sent.catch(() => undefined); // read, and handled, by runProvision
+    await new Promise((r) => window.setTimeout(r, REQUEST_HEAD_START_MS));
     dispatch({ type: "resumeTo", step: "provisioning" });
-    await runProvision(buildProvisionRequest(values));
+    await runProvision(body, sent);
   }, [runProvision]);
 
   /**
@@ -1568,21 +1624,17 @@ export function OnboardingProvider({
           void runProvision(null);
           break;
         case "done": {
+          const portalUrl = dto.result?.portalUrl ? stripTrailingSlash(dto.result.portalUrl) : null;
+          if (portalUrl && /^https:\/\//.test(portalUrl)) {
+            // Hamza, 22 Dec: straight to the portal, with "Checking your setup"
+            // kept on screen (no build screen in between), and a one-time
+            // sign-in made at this moment, so no other resume can cancel it.
+            setOpeningPortal(true);
+            void openPortalSignedIn(portalUrl, dto.email ?? "");
+            break;
+          }
           dispatch({ type: "resumeTo", step: "done" });
           dispatch({ type: "provisioning", patch: { phase: "succeeded" } });
-          const openPortal = openPortalOnDoneRef.current;
-          openPortalOnDoneRef.current = false;
-          const portalUrl = dto.result?.portalUrl ? stripTrailingSlash(dto.result.portalUrl) : null;
-          if (openPortal && portalUrl && /^https:\/\//.test(portalUrl)) {
-            // A fresh one-time sign-in from signup-resume, else the portal's
-            // own sign-in with the email filled in.
-            const signIn = dto.result?.portalSignInUrl;
-            window.location.assign(
-              signIn && /^https:\/\//.test(signIn)
-                ? signIn
-                : `${portalUrl}/login?email=${encodeURIComponent(dto.email ?? "")}`,
-            );
-          }
           break;
         }
         case "account":
@@ -1638,20 +1690,8 @@ export function OnboardingProvider({
         // that closed the question screen and came back, or a signup from before
         // the phone became required (2026-11-24). Ask once, then carry on. "How
         // did you hear about us?" stays optional and never stops anyone here.
-        if (
-          signup.resumeStep === "payment" &&
-          !signup.paid &&
-          !attributionAnsweredRef.current &&
-          !hasCompleteAttribution(freshMeta ?? (await fetchSignupMeta()))
-        ) {
-          dispatch({ type: "setAccount", account: { fullName: signup.fullName, email: signup.email } });
-          dispatch({ type: "signInPrompt", prompt: null });
-          afterAttributionRef.current = () =>
-            hydrateFromResume(signup, stateRef.current.planId ?? requestedPlanId, { passwordFirst });
-          setAccountMode("attribution");
-          dispatch({ type: "resumeTo", step: "account" });
-          return;
-        }
+        // (No longer asked: "How did you hear about us?" and the phone are not
+        // part of signup any more, Neema, 20 Dec, item 2.)
 
         hydrateFromResume(signup, requestedPlanId, { passwordFirst });
       } catch (e) {
@@ -1737,9 +1777,17 @@ export function OnboardingProvider({
 
       const current = stateRef.current;
 
-      // Finished earlier in this page session: straight back to the success panel.
+      // Already finished: their portal, signed in. The saved result carries no
+      // sign-in link, so without a fresh one they met the portal's own sign-in
+      // page, asking for a password a new owner never set (Hamza, 22 Dec).
       if (current.result) {
         dispatch({ type: "setPlan", planId: current.planId ?? planId });
+        if (current.step !== "done" && /^https:\/\//.test(current.result.portalUrl)) {
+          setOpeningPortal(true);
+          dispatch({ type: "resumeTo", step: "account" });
+          void openPortalSignedIn(current.result.portalUrl, current.account?.email ?? "");
+          return;
+        }
         dispatch({ type: "goto", step: "done" });
         return;
       }
@@ -1973,7 +2021,6 @@ export function OnboardingProvider({
           // Asking for a business name here threw the answer away (found on
           // ray2, 28 Nov), as one account has one business.
           if (meta?.status === "provisioned" && meta.tenantId) {
-            openPortalOnDoneRef.current = true;
             await resolveResume(stateRef.current.planId ?? pending.planId);
             return;
           }
@@ -1993,13 +2040,7 @@ export function OnboardingProvider({
         // The phone number is required (2026-11-24) and Google skips the form
         // that asks for it. One typed before pressing the button was saved
         // above; without one, the short question screen comes first.
-        if (!hasCompleteAttribution(meta)) {
-          afterAttributionRef.current = carryOn;
-          setAccountMode("attribution");
-          dispatch({ type: "resumeTo", step: "account" });
-          return;
-        }
-
+        // Google signups are no longer asked for a phone or where they heard of us.
         await carryOn();
       } catch (e) {
         const error = toOnboardingError(e);
@@ -2498,6 +2539,7 @@ export function OnboardingProvider({
       // rate limit) does not also throw away the business name and address the
       // operator just typed — the step re-renders from this.
       dispatch({ type: "business", patch: draftToBusiness(tenant) });
+      if (!isMockSignup()) void warmPortal(tenant.slug);
       // The lead moves to "business" (lib/signup-lead.ts), with the city they gave.
       if (!isMockSignup()) void saveLead("business", { cityState: cityState || undefined, planId });
       /*
@@ -2600,10 +2642,10 @@ export function OnboardingProvider({
         // Persist the tenant details NOW, in the one window where a session
         // exists and nothing has been charged yet. `signup-begin` does not take
         // them and no other endpoint stores them before `signup-provision`, so
-        // between here and the end of the card form they live only in these two
-        // stores. Awaited rather than fired and forgotten: the `user_metadata`
-        // copy is what survives a device switch, and this is the last moment we
-        // are certain to be able to write it.
+        // until then they live only in these two stores. Awaited rather than
+        // fired and forgotten: the `user_metadata` copy is what survives a
+        // device switch. The trial is asked for meanwhile, not after it.
+        if (begun?.threeStep && !values.password) prefetchIntent(planId);
         await saveTenantDraft(tenant);
 
         // From here there is something to come back to, in this page session or
@@ -2698,13 +2740,10 @@ export function OnboardingProvider({
             // nothing about this account.
           }
 
-          // Not an unverified signup — swap the form for the sign-in panel,
-          // which carries its own copy.
-          dispatch({
-            type: "signInPrompt",
-            prompt: { email, reason: error.code },
-          });
-          dispatch({ type: "error", error: null });
+          // Step 1 asks this first, so it is rare here (that check could not be
+          // made, or the account appeared since). Back to step 1 with the reason
+          // under the email, never a silent jump to Sign in (Hamza, 22 Dec).
+          dispatch({ type: "error", error });
         } else {
           dispatch({ type: "error", error });
         }
@@ -2713,7 +2752,7 @@ export function OnboardingProvider({
         if (!handedOff) dispatch({ type: "busy", busy: false });
       }
     },
-    [plans, rememberCodeSent, startPaymentInternal],
+    [plans, prefetchIntent, rememberCodeSent, startPaymentInternal],
   );
 
   /**
@@ -3098,8 +3137,6 @@ export function OnboardingProvider({
         // We now hold a session; the server decides where they belong.
         resumeHintRef.current = await fetchSignupMeta();
         rememberSignupEmail(values.email);
-        // A finished signup opens its dashboard (Neema, 7 Dec).
-        openPortalOnDoneRef.current = true;
         dispatch({ type: "signInPrompt", prompt: null });
         const planId = s.planId;
         if (!planId) {
@@ -3150,8 +3187,8 @@ export function OnboardingProvider({
    * where they left off rather than a generic "account exists" message.
    */
   const signInInstead = useCallback((email: string) => {
+    // An empty email is fine: the sign-in screen asks for it.
     const normalised = email.trim().toLowerCase();
-    if (!normalised) return;
     dispatch({ type: "error", error: null });
     dispatch({
       type: "signInPrompt",
@@ -3459,6 +3496,16 @@ export function OnboardingProvider({
     }
   }, [continueToProvisioning]);
 
+  // No payment page at signup (Neema, 20 Dec, item 6): as soon as the trial is
+  // set up, go straight on to building the workspace with no card.
+  const autoSkippedRef = useRef(false);
+  useEffect(() => {
+    if (state.step !== "payment" || isMockSignup()) return;
+    if (!state.payment.clientSecret || state.payment.paid || autoSkippedRef.current) return;
+    autoSkippedRef.current = true;
+    void skipCard();
+  }, [state.step, state.payment.clientSecret, state.payment.paid, skipCard]);
+
   const updateBusiness = useCallback((patch: Partial<BusinessDraft>) => {
     dispatch({ type: "business", patch });
   }, []);
@@ -3680,7 +3727,7 @@ export function OnboardingProvider({
 
   const shellValue = useMemo<OnboardingShellValue>(
     () => ({
-      resolving,
+      resolving: resolving || openingPortal,
       planSwitchBlocked,
       plans,
       accountMode,
@@ -3703,6 +3750,7 @@ export function OnboardingProvider({
     }),
     [
       resolving,
+      openingPortal,
       planSwitchBlocked,
       plans,
       accountMode,
@@ -3725,7 +3773,10 @@ export function OnboardingProvider({
     ],
   );
 
-  const overlayMounted = state.step === "provisioning" || state.step === "done";
+  // One screen from "Starting your free trial…" to the portal (Hamza, 24 Dec):
+  // two of them, one after the other, looked like the page loading again.
+  const overlayMounted =
+    state.step === "provisioning" || state.step === "done" || (isOpen && !resolving && !openingPortal && isStartingTrial(state));
 
   return (
     <OnboardingContext.Provider value={value}>

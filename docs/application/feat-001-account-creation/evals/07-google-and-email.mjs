@@ -18,8 +18,11 @@ const check = (body, token) => fn("account-identity-check", body, { as: token })
 statement("07.4", "A Google account with a different email is refused and left unlinked", async () => {
   const u = await makeUser({ tag: "gdiff", password: "Gdiff12345x" });
   const s = await passwordSignIn(u.email, "Gdiff12345x");
-  await addGoogle(u.id, testEmail("someoneelse"));
-  equal((await check({ action: "check_google" }, s.token)).data?.code, "GOOGLE_EMAIL_MISMATCH", "code");
+  const other = testEmail("someoneelse");
+  await addGoogle(u.id, other);
+  const { data } = await check({ action: "check_google" }, s.token);
+  equal(data?.code, "GOOGLE_EMAIL_MISMATCH", "code");
+  ok(data.error.includes(other) && data.error.includes(u.email), "the message does not name both emails");
   equal(await googleCount(u.id), 0, "Google identities left");
 });
 

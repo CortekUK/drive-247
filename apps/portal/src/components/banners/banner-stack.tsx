@@ -638,7 +638,42 @@ const BannerRow = forwardRef<HTMLButtonElement, BannerRowProps>(
         data-severity={banner.severity}
         data-banner-id={banner.id}
       >
-        <div className="flex flex-col gap-2 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:gap-3">
+        {banner.phoneLine && (
+          // iPhone Safari paints its status bar in this strip's colour, so the words
+          // looked low (Ghulam, 23 Dec). There, and only there, they sit higher.
+          <div
+            className={cn(
+              "flex h-9 items-center text-[13px] supports-[-webkit-touch-callout:none]:h-7 supports-[-webkit-touch-callout:none]:pb-2.5 sm:hidden",
+              banner.dismissal ? "pl-3 pr-1" : "px-3",
+            )}
+          >
+            {/* As wide as the cross, so the words stay centred; gives way first on a small phone. */}
+            {banner.dismissal && <span aria-hidden className="w-9 shrink-[999]" />}
+            <div className="flex min-w-0 flex-auto items-center justify-center gap-1.5">
+              <span className={cn("min-w-0 truncate", tone.title)}>{banner.phoneLine}</span>
+              {banner.action && (
+                <>
+                  <span aria-hidden className={cn("shrink-0", tone.body)}>·</span>
+                  <ActionButton
+                    action={banner.phoneActionLabel ? { ...banner.action, label: banner.phoneActionLabel } : banner.action}
+                    tone={tone}
+                    skin={skin}
+                    link
+                  />
+                </>
+              )}
+            </div>
+            {banner.dismissal && (
+              <DismissButton banner={banner} tone={tone} skin={skin} onDismiss={onDismiss} oneLine />
+            )}
+          </div>
+        )}
+        <div
+          className={cn(
+            "flex flex-col gap-2 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:gap-3",
+            banner.phoneLine && "max-sm:hidden",
+          )}
+        >
           <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
             <Icon
               className={cn("mt-0.5 h-4 w-4 shrink-0 sm:mt-0", tone.icon)}
@@ -691,10 +726,12 @@ interface DismissButtonProps {
   tone: Tone;
   skin: ControlSkin;
   onDismiss: () => void;
+  /** In a phone's one-line notice: as tall as the line, no more. */
+  oneLine?: boolean;
 }
 
 const DismissButton = forwardRef<HTMLButtonElement, DismissButtonProps>(
-  ({ banner, tone, skin, onDismiss }, ref) => {
+  ({ banner, tone, skin, onDismiss, oneLine }, ref) => {
     /**
      * Never a bare "Dismiss": with three stacked banners a screen reader would
      * read three identical buttons and the user could not tell which one they
@@ -719,6 +756,7 @@ const DismissButton = forwardRef<HTMLButtonElement, DismissButtonProps>(
           // pointer is precise.
           `inline-flex h-11 shrink-0 items-center justify-center gap-1.5 ${skin.radius} sm:h-8`,
           hasVisibleLabel ? "w-11 sm:w-auto sm:px-2" : "w-11 sm:w-8",
+          oneLine && "h-9 w-9",
           "text-xs font-medium",
           tone.icon,
           skin.ghostHover,
@@ -746,17 +784,26 @@ function ActionButton({
   tone,
   skin,
   ghost,
+  link,
 }: {
   action: BannerAction;
   tone: Tone;
   skin: ControlSkin;
   ghost?: boolean;
+  /** A small text link inside a phone's one-line notice (`phoneLine`). */
+  link?: boolean;
 }): ReactNode {
-  const classes = cn(
-    `inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap ${skin.radius} px-3 text-xs font-medium sm:h-8`,
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current focus-visible:ring-offset-1",
-    ghost ? cn("bg-transparent", skin.ghostHover, tone.body) : tone.btn,
-  );
+  const classes = link
+    ? cn(
+        "inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap font-semibold underline underline-offset-2",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current",
+        tone.icon,
+      )
+    : cn(
+        `inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap ${skin.radius} px-3 text-xs font-medium sm:h-8`,
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current focus-visible:ring-offset-1",
+        ghost ? cn("bg-transparent", skin.ghostHover, tone.body) : tone.btn,
+      );
 
   if (action.href) {
     // Some fixes genuinely live outside the portal — a chargeback can only be

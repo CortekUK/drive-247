@@ -15,7 +15,7 @@ The checks on a customer's name, phone, birth date, status and documents, wherev
 - **02.7** Every document type the Add document list offers saves: Driver's License, Insurance Certificate, Social Security, Address Proof, ID Card/Passport, Other.
 - **02.8** A document whose content is not the type its name claims (a Windows program named .pdf, a PDF named .jpg) is refused, both in the portal's Documents and in the renter's gig driver proof.
 - **02.9** Customer photos and documents are not readable by a public link; they are served through signed links that expire.
-- **02.10** Typing quickly into a field on the customer page keeps every character: the value saved is the value typed.
+- **02.10** Typing quickly into a field on the customer page keeps every character: the value saved is the value typed. (Since spec 10 it is typed in a window and saved with Save.)
 - **02.11** At renter sign-up, a name containing a digit is refused.
 - **02.12** The renter's password rule is the same at sign-up, reset and change: at least 12 characters with an upper-case letter and a number.
 - **02.13** Blocking a customer says which numbers were added to the blocklist, or that there were none to add.
@@ -34,7 +34,7 @@ Migration `supabase/migrations/20261211100100_customer_checks.sql`:
 - `sniffFileType` reads the first bytes: `%PDF` → pdf, `FF D8 FF` → jpg, `89 50 4E 47` → png, `MZ` → exe.
 
 ## Screens
-- Portal `customers-v2` Add form, Identity, Account and Documents sections, Import CSV.
+- Portal `customers-v2` Add form, the customer page's Edit windows, Change status and Files (spec 10), Import CSV.
 - Booking sign-up, `portal-v2/settings` Account, gig driver page.
 
 ## Money and safety

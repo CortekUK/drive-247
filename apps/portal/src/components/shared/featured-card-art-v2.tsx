@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { ArrowRight, Ban, CalendarDays, CarFront, Check, CreditCard, FileSpreadsheet, Link2, Sparkles, User } from "lucide-react";
+import { ArrowRight, CalendarDays, CarFront, Check, CreditCard, FileSpreadsheet, Link2, Sparkles, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { FeaturedArtKey } from "@/lib/featured-cards";
 
@@ -254,35 +254,6 @@ function ImportArt({ still }: ArtProps) {
   );
 }
 
-/** A short customer list with one name being struck off it. */
-function BlockedArt({ still }: ArtProps) {
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-2">
-        <span className="size-3 shrink-0 rounded-full bg-primary/25" />
-        <span className="h-1.5 flex-[3] rounded-full bg-primary/20" />
-        <span className="h-1.5 flex-1 rounded-full bg-primary/10" />
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="size-3 shrink-0 rounded-full bg-primary/40" />
-        <span className="relative flex h-3.5 flex-[4] items-center">
-          <span className="h-1.5 w-full rounded-full bg-primary/15" />
-          <span
-            className="absolute inset-x-0 top-1/2 h-0.5 origin-left -translate-y-1/2 rounded-full bg-primary/70"
-            style={loop(still, GROW)}
-          />
-        </span>
-        <Ban className="size-3.5 shrink-0 text-primary" style={loop(still, FLOAT, 0.45)} />
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="size-3 shrink-0 rounded-full bg-primary/25" />
-        <span className="h-1.5 flex-[2] rounded-full bg-primary/20" />
-        <span className="h-1.5 flex-[2] rounded-full bg-primary/10" />
-      </div>
-    </div>
-  );
-}
-
 /** Two weeks of a month, Monday first: the dates struck through are blocked. */
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"] as const;
 const BLOCKED_CELLS: ReadonlySet<number> = new Set([4, 11, 12]);
@@ -436,7 +407,6 @@ const ARTS: Record<FeaturedArtKey, (props: ArtProps) => JSX.Element> = {
   turo: TuroArt,
   invite: InviteArt,
   import: ImportArt,
-  blocked: BlockedArt,
   availability: AvailabilityArt,
   announcement: AnnouncementArt,
   suggestion: SuggestionArt,

@@ -118,8 +118,7 @@ export function useCustomerDraft(id: string) {
 
     /*
      * Rules first (QA sheet C3). A field that breaks one is kept off the write
-     * and the operator is told why; the rest of the edit still saves. It stays
-     * on screen so it can be corrected, and a refresh shows what is stored.
+     * and the operator is told why; the rest of the edit still saves.
      */
     const row = queryClient.getQueryData<Record<string, unknown>>(rowKey) ?? null;
     const problems: Problem[] = patchProblems(patch as Record<string, any>, row as Record<string, any>);
@@ -154,7 +153,17 @@ export function useCustomerDraft(id: string) {
     }
 
     if (problems.length) {
-      for (const p of problems) for (const f of p.fields) delete (patch as Record<string, unknown>)[f];
+      const refused: CustomerPatch = {};
+      for (const p of problems) {
+        for (const f of p.fields as EditableColumn[]) {
+          refused[f] = asTyped[f];
+          delete patch[f];
+        }
+      }
+      // The page shows plain text, not the box it was typed in, so a refused
+      // value goes back to what is stored instead of looking saved.
+      settle(refused);
+      queryClient.invalidateQueries({ queryKey: rowKey });
       toast({ title: "Not saved", description: problems.map((p) => p.message).join(" "), variant: "destructive" });
       if (Object.keys(patch).length === 0) {
         settle(asTyped);

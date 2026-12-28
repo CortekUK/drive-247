@@ -20,6 +20,7 @@ import { formatCurrency, getCurrencySymbol } from "@/lib/format-utils";
 import { useAuditLogOnOpen } from "@/hooks/use-audit-log-on-open";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { splitRefund, type RefundPart } from "@/lib/refund-parts";
 
 interface CancelRentalDialogProps {
   open: boolean;
@@ -38,6 +39,12 @@ interface CancelRentalDialogProps {
   };
   /** True when the rental has no money in at all: there is then nothing to refund. */
   nothingPaid?: boolean;
+  /** True when money came in and all of it has already gone back. */
+  alreadyRefunded?: boolean;
+  /** Set when the payment was recorded by hand: its refund is recorded, never sent. */
+  recordParts?: RefundPart[];
+  /** Money from the rental's other payments. Cancelling never refunds these. */
+  otherPaid?: number;
 }
 
 export function CancelRentalDialog({
@@ -46,6 +53,9 @@ export function CancelRentalDialog({
   rental,
   payment,
   nothingPaid = false,
+  alreadyRefunded = false,
+  recordParts,
+  otherPaid = 0,
 }: CancelRentalDialogProps) {
   const { user } = useAuth();
   const { tenant } = useTenant();
@@ -111,6 +121,12 @@ export function CancelRentalDialog({
       reason: reason.trim(),
       cancelledBy: user?.id || "unknown",
       tenantId: tenant?.id,
+      recordParts:
+        recordParts && refundType !== "none"
+          ? refundType === "full"
+            ? recordParts
+            : splitRefund(recordParts, Math.round(parseFloat(refundAmount) * 100))
+          : undefined,
     };
 
     await cancelRental.mutateAsync(params);
@@ -144,7 +160,11 @@ export function CancelRentalDialog({
             <Label>Refund Option</Label>
             {nothingPaid ? (
               <div className="rounded-lg border bg-muted/40 p-3">
-                <p className="text-sm text-muted-foreground">Nothing has been paid on this rental, so there is nothing to refund.</p>
+                <p className="text-sm text-muted-foreground">
+                  {alreadyRefunded
+                    ? "Everything paid on this rental has already been refunded, so there is nothing left to refund."
+                    : "Nothing has been paid on this rental, so there is nothing to refund."}
+                </p>
               </div>
             ) : isPreAuth ? (
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
@@ -165,7 +185,9 @@ export function CancelRentalDialog({
                   <Label htmlFor="full" className="cursor-pointer flex-1">
                     <div className="font-medium">Full Refund</div>
                     <div className="text-sm text-muted-foreground">
-                      Refund {formatCurrency(maxRefundAmount, currencyCode)} to customer
+                      {recordParts
+                        ? `Record ${formatCurrency(maxRefundAmount, currencyCode)} as refunded. You give the money back yourself.`
+                        : `Refund ${formatCurrency(maxRefundAmount, currencyCode)} to customer`}
                     </div>
                   </Label>
                 </div>
@@ -188,6 +210,11 @@ export function CancelRentalDialog({
                   </Label>
                 </div>
               </RadioGroup>
+            )}
+            {otherPaid > 0 && (
+              <p className="text-sm text-muted-foreground">
+                This is the newest payment only. {formatCurrency(otherPaid, currencyCode)} from other payments stays with you. Refund it on Payments if it should go back.
+              </p>
             )}
           </div>
 
@@ -225,11 +252,7 @@ export function CancelRentalDialog({
               placeholder="Please provide a reason for this cancellation..."
               rows={3}
             />
-            {!reason.trim() && (
-              <p className="text-sm text-muted-foreground">
-                A reason is required for cancellation
-              </p>
-            )}
+            <p className="text-sm text-muted-foreground">Required. The customer sees this.</p>
           </div>
 
           {/* Insurance Info */}
@@ -258,11 +281,11 @@ export function CancelRentalDialog({
             <p className="text-sm text-yellow-800">
               <strong>Note:</strong> This action will:
               <ul className="list-disc list-inside mt-1 space-y-1">
-                <li>Cancel the rental and mark the vehicle as available</li>
+                <li>Cancel the rental and free the car for these dates</li>
                 {isPreAuth ? (
                   <li>Release the payment hold on the customer's card</li>
                 ) : refundType !== "none" ? (
-                  <li>Process a {refundType} refund via Stripe</li>
+                  <li>{recordParts ? `Record a ${refundType} refund (no money is sent)` : `Send a ${refundType} refund to the customer's card`}</li>
                 ) : (
                   <li>Not issue any refund</li>
                 )}

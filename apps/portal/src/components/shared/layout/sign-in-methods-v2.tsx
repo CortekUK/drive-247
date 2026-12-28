@@ -1,16 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Key, Loader2, Mail } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { GoogleMark } from "@/components/ui/google-mark";
+import { Badge } from "@/components/ui-v2/badge";
 import { Button } from "@/components/ui-v2/button";
-import { Label } from "@/components/ui-v2/label";
 import { toast } from "@/hooks/use-toast";
 import { callAccountFn, type AccountAnswer } from "@/lib/account-functions";
 
 /**
- * feat-001 spec 07 · "Sign-in methods" in the profile.
+ * feat-001 spec 07 · the "Sign-in" tab of the profile: email, password and
+ * Google, one line each (Ghulam, 23 Dec 2026). Apple gets its line here once
+ * Apple sign-in works.
  *
  * Shows how this account signs in (07.1) and connects / disconnects Google.
  * Every rule is enforced by `account-identity-check` on the server; this only
@@ -27,6 +30,9 @@ export const isInAppBrowser = () =>
 /** Marker on the way back from Google, so the return can be told apart. */
 const RETURN_FLAG = "google_link";
 
+/** The refusal names two emails: longer on screen than the usual 5 seconds. */
+const REFUSED_MS = 10_000;
+
 export type SignInMethods = { password: boolean; google: string | null };
 
 export function useSignInMethods(enabled: boolean) {
@@ -39,7 +45,7 @@ export function useSignInMethods(enabled: boolean) {
     // server before anything is shown.
     const checked = await callAccountFn("account-identity-check", { action: "check_google" });
     if (checked.code === "GOOGLE_EMAIL_MISMATCH") {
-      toast({ title: "Google not connected", description: checked.error, variant: "destructive" });
+      toast({ title: "Google not connected", description: checked.error, variant: "destructive", duration: REFUSED_MS });
     }
     const r = await callAccountFn("account-identity-check", { action: "status" });
     if (!r.ok) {
@@ -58,12 +64,51 @@ export function useSignInMethods(enabled: boolean) {
   return { methods, failed, refresh };
 }
 
+/** One way to sign in: its mark, its name, how it stands, and one button. */
+function MethodRow({
+  icon,
+  title,
+  status,
+  children,
+}: {
+  icon: ReactNode;
+  title: ReactNode;
+  status: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-[4.25rem] items-center gap-3 p-3">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/[0.06] text-primary dark:bg-primary/20 dark:text-[hsl(var(--v2-link,var(--primary)))]">
+        {icon}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-2 text-sm font-medium">{title}</p>
+        {/* A long address goes onto a second line, never cut short. */}
+        <p className="text-[12px] text-muted-foreground [overflow-wrap:anywhere]">{status}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+const ROW_BUTTON =
+  "shrink-0 border-primary/20 bg-primary/[0.06] text-primary hover:border-primary/30 hover:bg-primary/[0.12] hover:text-primary dark:bg-primary/10 dark:text-[hsl(var(--v2-link,var(--primary)))] dark:hover:bg-primary/20 max-sm:min-h-11 max-sm:px-4";
+
 export function SignInMethodsV2({
+  email,
+  emailOnly,
+  passwordRequired,
   methods,
   failed,
+  onChangeEmail,
   onChanged,
   onSetPassword,
 }: {
+  email: string;
+  /** A super admin has only the email here. */
+  emailOnly: boolean;
+  passwordRequired: boolean;
+  onChangeEmail: () => void;
   methods: SignInMethods | null;
   failed: boolean;
   onChanged: () => void;
@@ -116,64 +161,83 @@ export function SignInMethodsV2({
     if (r.code === "NO_PASSWORD") onSetPassword();
   };
 
+  const unknown = failed ? "Couldn't check just now" : "Checking…";
+
   return (
-    <div className="space-y-2" data-testid="sign-in-methods">
-      <Label>Sign-in methods</Label>
-      {failed ? (
-        <p className="text-[12px] text-muted-foreground">We couldn&apos;t load your sign-in methods just now.</p>
-      ) : !methods ? (
-        <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading…
-        </div>
-      ) : (
-        <div className="divide-y divide-border rounded-xl border border-border">
-          <div className="flex items-center justify-between gap-3 p-3">
-            <div className="min-w-0">
-              <p className="text-sm font-medium">Email and password</p>
-              <p className="text-[12px] text-muted-foreground">
-                {methods.password ? "Set" : "No password yet"}
-              </p>
-            </div>
-            {!methods.password && (
-              <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={onSetPassword}>
-                Set a password
-              </Button>
-            )}
-          </div>
-          <div className="flex items-center justify-between gap-3 p-3">
-            <div className="min-w-0">
-              <p className="text-sm font-medium">Google</p>
-              <p className="truncate text-[12px] text-muted-foreground">
-                {methods.google !== null ? `Connected (${methods.google || "Google account"})` : "Not connected"}
-              </p>
-            </div>
-            {inApp ? (
-              <p className="max-w-[45%] text-right text-[11px] text-muted-foreground">
-                Open this page in your browser to change Google.
-              </p>
+    <div className="divide-y divide-border rounded-xl border border-border" data-testid="sign-in-methods">
+      <MethodRow icon={<Mail className="size-[18px]" aria-hidden />} title="Email" status={email}>
+        <Button variant="outline" size="sm" className={ROW_BUTTON} aria-label="Change email" onClick={onChangeEmail}>
+          Change
+        </Button>
+      </MethodRow>
+
+      {!emailOnly && (
+        <MethodRow
+          icon={<Key className="size-[18px]" aria-hidden />}
+          title={
+            <>
+              Password
+              {passwordRequired && (
+                <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
+                  Required
+                </Badge>
+              )}
+            </>
+          }
+          status={!methods ? unknown : methods.password ? "Set" : "No password yet"}
+        >
+          <Button
+            variant="outline"
+            size="sm"
+            className={ROW_BUTTON}
+            aria-label={methods?.password === false ? "Set a password" : "Change password"}
+            onClick={onSetPassword}
+          >
+            {methods?.password === false ? "Set" : "Change"}
+          </Button>
+        </MethodRow>
+      )}
+
+      {!emailOnly && (
+        <MethodRow
+          icon={<GoogleMark className="size-[18px]" />}
+          title="Google"
+          status={
+            !methods ? (
+              unknown
+            ) : inApp ? (
+              "Open this page in your browser to change Google."
             ) : methods.google !== null ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="max-sm:min-h-11"
-                onClick={disconnect}
-                disabled={busy !== null}
-              >
-                {busy === "disconnect" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Disconnect"}
-              </Button>
+              `Connected (${methods.google || "Google account"})`
             ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                className="max-sm:min-h-11"
-                onClick={connect}
-                disabled={busy !== null}
-              >
-                {busy === "connect" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Connect Google"}
-              </Button>
-            )}
-          </div>
-        </div>
+              "Not connected"
+            )
+          }
+        >
+          {!methods || inApp ? null : methods.google !== null ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0 max-sm:min-h-11 max-sm:px-4"
+              aria-label="Disconnect Google"
+              onClick={disconnect}
+              disabled={busy !== null}
+            >
+              {busy === "disconnect" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Disconnect"}
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              className={ROW_BUTTON}
+              aria-label="Connect Google"
+              onClick={connect}
+              disabled={busy !== null}
+            >
+              {busy === "connect" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Connect"}
+            </Button>
+          )}
+        </MethodRow>
       )}
     </div>
   );
@@ -208,7 +272,7 @@ export function GoogleLinkReturn() {
       if (!wrong) return;
       const r = await callAccountFn("account-identity-check", { action: "check_google" });
       if (r.code === "GOOGLE_EMAIL_MISMATCH") {
-        toast({ title: "Google disconnected", description: r.error, variant: "destructive" });
+        toast({ title: "Google disconnected", description: r.error, variant: "destructive", duration: REFUSED_MS });
       }
     })();
   }, []);
@@ -241,7 +305,7 @@ export function GoogleLinkReturn() {
       if (r.ok && r.google !== null && r.google !== undefined) {
         toast({ title: "Google connected", description: "You can now sign in with Google as well." });
       } else if (!r.ok) {
-        toast({ title: "Google not connected", description: r.error || "Please try again.", variant: "destructive" });
+        toast({ title: "Google not connected", description: r.error || "Please try again.", variant: "destructive", duration: REFUSED_MS });
       }
     })();
   }, []);

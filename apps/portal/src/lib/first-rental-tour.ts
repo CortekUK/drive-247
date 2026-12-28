@@ -319,7 +319,7 @@ export interface TourStep {
   detail?: (ctx: TourBuildContext) => string | null;
   /**
    * A route computed from context, for steps that live inside a specific
-   * record — `/vehicles/<uuid>?section=addons`.
+   * record — `/vehicles/<uuid>?tab=money`.
    *
    * Resolved ONCE, by `buildTour`, and written back over `route`, so every
    * consumer downstream (the hook's navigation, `stepIsOnRoute`, the renderer)
@@ -362,6 +362,8 @@ export interface TourStep {
    * keep `body` as the version a reader of this file sees.
    */
   bodyFor?: (ctx: TourBuildContext) => string;
+  /** The same for the title. */
+  titleFor?: (ctx: TourBuildContext) => string;
   /** Buttons on the card. Each one ends the tour and then does its thing. */
   actionsFor?: (ctx: TourBuildContext) => readonly TourAction[];
   /**
@@ -389,6 +391,34 @@ export interface TourStep {
    * things that live only in the sidebar there. Applied by `buildTour`.
    */
   menuOnMobile?: boolean;
+  /**
+   * The words when the page has nothing to show yet and the card points at its
+   * empty box ("No rentals yet") instead.
+   */
+  whenEmpty?: { title: string; body: string };
+}
+
+/** A page's or section's own heading: where a step goes only when nothing else is there. */
+const isHeadingAnchor = (selector: string) =>
+  /^\[data-tour="(cpanel-[^"]*|vehicle-panel)"\]$| h1$|^main h1$| h2\.font-heading$/.test(selector);
+
+/** The box a customer's section draws when it holds nothing. */
+export const EMPTY_BOX = '[data-tour="customer-empty"]';
+
+/**
+ * The step without its heading fallbacks, so a page that is still loading is
+ * waited for. Its title is drawn first, and settling for it put every card of
+ * a topic on the same heading. A step that is about the heading keeps it.
+ */
+export function withoutHeading(step: TourStep): TourStep {
+  if (step.anchors.length === 0 || isHeadingAnchor(step.anchors[0])) return step;
+  return { ...step, anchors: step.anchors.filter((a) => !isHeadingAnchor(a)) };
+}
+
+/** The step without its empty box too: only the things it is really about. */
+export function ownThings(step: TourStep): TourStep {
+  const own = withoutHeading(step);
+  return { ...own, anchors: own.anchors.filter((a) => !a.endsWith(EMPTY_BOX)) };
 }
 
 /**
@@ -575,19 +605,21 @@ export const FIRST_RENTAL_TOUR: readonly TourStep[] = [
     id: 'onboarding-call',
     label: 'Onboarding call',
     title: 'Book a free onboarding call',
-    body: 'Bryan will set everything up with you on a free 30-minute call. Book it from this card whenever suits you.',
+    titleFor: (ctx) => (ctx.firstSteps?.call === 'booked' ? 'Your onboarding call is booked' : 'Book a free onboarding call'),
+    body: 'Bryan will set everything up with you on a free 30-minute call. Pick a time now, or book it later from this card.',
     bodyFor: (ctx) => {
       const fs = ctx.firstSteps;
       if (fs?.call === 'booked') {
         return fs.callTime
-          ? `Your onboarding call with Bryan is on ${fs.callTime}. This card has the details.`
-          : 'Your onboarding call with Bryan is booked. This card has the details.';
+          ? `Bryan will see you on ${fs.callTime}. This card has the details.`
+          : 'Bryan will email you the call link. This card has the details.';
       }
-      return 'Bryan will set everything up with you on a free 30-minute call. Book it from this card whenever suits you.';
+      return 'Bryan will set everything up with you on a free 30-minute call. Pick a time now, or book it later from this card.';
     },
     anchors: [CALL_CARD],
-    // Pointing at the card, not opening it (Ghulam). No card on offer means
-    // no stop: the step is skipped rather than drawn about nothing.
+    // The calendar opens from here and the tour waits behind it; booking is
+    // optional (Ghulam, 24 Dec 2026). No card on offer means no stop: the step
+    // is skipped rather than drawn about nothing.
     centerIfMissing: false,
     menuOnMobile: true,
   },

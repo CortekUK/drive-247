@@ -68,6 +68,7 @@ import {
 import { SteeringWheel } from "@/components/ui/steering-wheel";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useTenant } from "@/contexts/TenantContext";
 import type { RentalDetailV2 } from "./use-rental-detail-v2";
 import { SHOW_MULTI_PERIOD } from "./multi-period";
@@ -339,7 +340,9 @@ function useRentalActivity(rental: Record<string, any>, tenantId: string | null 
         const failed = ["failed", "cancelled", "canceled"].includes(String(p.status ?? "").toLowerCase());
         /* A card link nobody has paid yet is a request, not money received. */
         const waiting = !p.paid_at && String(p.status ?? "").toLowerCase() === "pending";
-        const refunded = !!p.refund_status && String(p.refund_status).toLowerCase() !== "none";
+        /* A link that was closed before anyone paid it: no money ever came. */
+        const closedUnpaid = !p.paid_at && String(p.status ?? "").toLowerCase() === "reversed";
+        const refunded = !closedUnpaid && !!p.refund_status && String(p.refund_status).toLowerCase() !== "none";
         push({
           id: `p-${p.id}`,
           at: when,
@@ -349,7 +352,9 @@ function useRentalActivity(rental: Record<string, any>, tenantId: string | null 
             ? `Payment refunded${p.method ? ` · ${p.method}` : ""}`
             : failed
               ? `Payment failed${p.method ? ` · ${p.method}` : ""}`
-              : waiting
+              : closedUnpaid
+                ? "Payment link closed · not paid"
+                : waiting
                 ? `Payment requested${p.method ? ` · ${p.method}` : ""} · not paid`
                 : `Payment received${p.method ? ` · ${p.method}` : ""}`,
           amount: money(num(p.amount)),
@@ -418,7 +423,8 @@ function useRentalActivity(rental: Record<string, any>, tenantId: string | null 
         push({
           id: `au-${a.id}`,
           at: a.created_at,
-          kind: "change",
+          // "Payment link sent" and the like are money, so a manager without Payments does not get them.
+          kind: /payment|refund|deposit/i.test(a.action) ? "money" : "change",
           icon: Pencil,
           text: `${humanise(a.action)}${reason ? ` — ${reason}` : ""}`,
           by: a.actor_id ?? null,
@@ -453,15 +459,17 @@ export function RailActivity({ detail }: { detail: RentalDetailV2 }) {
   const { tenant } = useTenant();
   const [filter, setFilter] = useState<Kind | "all">("all");
 
-  const { data: real = [], isLoading } = useRentalActivity(detail.rental, tenant?.id);
+  const { data: rows = [], isLoading } = useRentalActivity(detail.rental, tenant?.id);
+  const { canSeePayments } = useManagerPermissions();
+  const real = useMemo(() => (canSeePayments ? rows : rows.filter((e) => e.kind !== "money").map((e) => ({ ...e, amount: undefined }))), [rows, canSeePayments]);
 
   /* northwind preview — see rail-preview.ts. Real rows always win. */
   const preview = useV2("chrome") && railPreviewEnabled();
   const all = useMemo<Event[]>(() => {
-    if (!preview || isLoading || real.length >= MIN_REAL) return real;
+    if (!preview || !canSeePayments || isLoading || real.length >= MIN_REAL) return real;
     const borrowed = previewActivity(detail).map((p) => ({ ...p, icon: PREVIEW_ICON[p.icon] }));
     return [...real, ...borrowed].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
-  }, [preview, isLoading, real, detail]);
+  }, [preview, canSeePayments, isLoading, real, detail]);
 
   const events = useMemo(
     () => all.filter((e) => filter === "all" || e.kind === filter),
@@ -473,7 +481,7 @@ export function RailActivity({ detail }: { detail: RentalDetailV2 }) {
       {/* A long list is a long way to scroll back to change your mind, so the
           filter is pinned above it rather than riding inside it. */}
       <div className="flex shrink-0 gap-1 pb-1.5">
-        {FILTERS.map((f) => (
+        {FILTERS.filter((f) => canSeePayments || f.id !== "money").map((f) => (
           <button
             key={f.id}
             type="button"
