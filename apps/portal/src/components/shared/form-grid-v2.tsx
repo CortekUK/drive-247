@@ -148,7 +148,11 @@ export function Segmented<T extends string>({
   );
 }
 
-/** The foot: Cancel/Back, where you are, Next/finish. Nothing else. */
+/**
+ * The foot: Cancel/Back, where you are, Next/finish. Nothing else.
+ * On a phone it stacks: the steps, then the main button, then Cancel/Back,
+ * one button to a row (Hamza, 28 Dec 2026).
+ */
 export function StepFooter({
   steps,
   step,
@@ -158,6 +162,11 @@ export function StepFooter({
   finishLabel,
   busyLabel,
   compact,
+  onNext,
+  nextDisabled,
+  nextLabel = "Next",
+  extra,
+  className,
 }: {
   steps: readonly string[];
   step: number;
@@ -168,14 +177,21 @@ export function StepFooter({
   busyLabel: string;
   /** Dots only, no titles — for a narrow dialog with many short screens. */
   compact?: boolean;
+  /** For a dialog that is not a form: what Next/finish does. Without it the button submits. */
+  onNext?: () => void;
+  nextDisabled?: boolean;
+  nextLabel?: string;
+  /** One more button, between the main one and Back (a draft, say). */
+  extra?: React.ReactNode;
+  className?: string;
 }) {
   const last = step === steps.length - 1;
   return (
-    <div className={cn("flex items-center justify-between gap-4 max-sm:shrink-0 max-sm:gap-2 max-sm:px-4", compact ? "px-8 py-4" : "mt-6 border-t px-10 py-5")}>
+    <div className={cn("flex items-center justify-between gap-4 max-sm:shrink-0 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:px-4", compact ? "px-8 py-4" : "mt-6 border-t px-10 py-5", className)}>
       <Button
         type="button"
         variant="outline"
-        className="h-10 rounded-full px-5 max-sm:shrink-0 max-sm:px-4"
+        className="h-10 rounded-full px-5 max-sm:order-4 max-sm:w-full"
         onClick={() => (step === 0 ? onCancel() : onBack())}
         disabled={loading}
       >
@@ -189,7 +205,7 @@ export function StepFooter({
       </Button>
 
       {compact ? (
-        <ol className="flex items-center gap-1.5 max-sm:min-w-0 max-sm:gap-1" aria-label={`Step ${step + 1} of ${steps.length}: ${steps[step]}`}>
+        <ol className="flex items-center gap-1.5 max-sm:order-1 max-sm:justify-center max-sm:pb-1" aria-label={`Step ${step + 1} of ${steps.length}: ${steps[step]}`}>
           {steps.map((title, i) => (
             <li
               key={title}
@@ -202,7 +218,7 @@ export function StepFooter({
           ))}
         </ol>
       ) : (
-      <ol className="flex items-center gap-2" aria-label="Steps">
+      <ol className="flex items-center gap-2 max-sm:order-1 max-sm:justify-center max-sm:pb-1" aria-label="Steps">
         {steps.map((title, i) => (
           <li key={title} className="flex items-center gap-2">
             <span
@@ -224,7 +240,20 @@ export function StepFooter({
       </ol>
       )}
 
-      <Button type="submit" className="h-10 rounded-full px-5 max-sm:shrink-0 max-sm:px-4" variant={last ? "default" : "outline"} disabled={loading}>
+      {extra}
+
+      <Button
+        type={onNext ? "button" : "submit"}
+        onClick={onNext}
+        className={cn(
+          "h-10 rounded-full px-5 max-sm:order-2 max-sm:w-full",
+          // Stacked over Cancel, the way on has to be the one that stands out.
+          !last &&
+            "max-sm:border-transparent max-sm:bg-primary max-sm:text-primary-foreground max-sm:hover:bg-primary/80 max-sm:hover:text-primary-foreground dark:max-sm:bg-primary",
+        )}
+        variant={last ? "default" : "outline"}
+        disabled={loading || nextDisabled}
+      >
         {loading ? (
           <>
             <Loader2 className="size-4 animate-spin" /> {busyLabel}
@@ -235,7 +264,7 @@ export function StepFooter({
           </>
         ) : (
           <>
-            Next <ArrowRight className="size-4" />
+            {nextLabel} <ArrowRight className="size-4" />
           </>
         )}
       </Button>

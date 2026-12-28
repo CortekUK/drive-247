@@ -866,7 +866,7 @@ export function StageAgreement({ detail, onStage, refetch }: StageProps) {
               ? `${detail.customerName ?? "The customer"} has already signed. A new copy goes to ${customer?.email ?? "them"}, and they will need to sign again.`
               : `A new copy goes to ${customer?.email ?? "the customer"}. The copy they have now is cancelled and can no longer be signed.`}
           </p>
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2 max-sm:flex-col-reverse">
             <Button variant="ghost" size="sm" onClick={() => setConfirmResend(false)}>
               Cancel
             </Button>

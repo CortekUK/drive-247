@@ -579,7 +579,7 @@ export const RefundDialog = ({
               </p>
             )}
 
-            <div className="flex justify-end gap-2 pt-2 border-t">
+            <div className="flex justify-end gap-2 pt-2 border-t max-sm:flex-col-reverse max-sm:pt-4">
               <Button type="button" variant="outline" disabled={loading} onClick={() => setOpen(false)}>
                 Cancel
               </Button>

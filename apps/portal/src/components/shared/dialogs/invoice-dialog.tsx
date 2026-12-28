@@ -518,7 +518,7 @@ export const InvoiceDialog = ({
           </div>
 
           {/* Action Buttons */}
-          <div className="flex justify-end gap-2 border-t pt-4">
+          <div className="flex justify-end gap-2 border-t pt-4 max-sm:flex-col-reverse">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Close
             </Button>

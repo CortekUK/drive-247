@@ -566,7 +566,7 @@ export function BuyInsuranceDialog({
                   />
                 )}
 
-                <div className="flex justify-end gap-2 pt-2">
+                <div className="flex justify-end gap-2 pt-2 max-sm:flex-col-reverse">
                   <Button variant="outline" onClick={handleClose}>
                     Cancel
                   </Button>
@@ -706,7 +706,7 @@ export function BuyInsuranceDialog({
                 <p className="mt-1 text-muted-foreground">
                   {duplicateWarning} Issuing another policy will charge your Bonzah balance a second time for the same period.
                 </p>
-                <div className="mt-3 flex justify-end gap-2">
+                <div className="mt-3 flex justify-end gap-2 max-sm:flex-col-reverse">
                   <Button variant="outline" size="sm" onClick={() => setDuplicateWarning(null)} disabled={purchasing}>
                     Don&apos;t issue
                   </Button>
@@ -725,12 +725,12 @@ export function BuyInsuranceDialog({
               </div>
             )}
 
-            <div className="flex justify-between gap-2 pt-2">
+            <div className="flex justify-between gap-2 pt-2 max-sm:flex-col-reverse">
               <Button variant="outline" onClick={() => setStep(1)} disabled={purchasing}>
                 <ArrowLeft className="w-4 h-4 mr-1.5" />
                 Back
               </Button>
-              <div className="flex gap-2">
+              <div className="flex gap-2 max-sm:flex-col-reverse">
                 <Button variant="outline" onClick={handleClose} disabled={purchasing}>
                   Cancel
                 </Button>

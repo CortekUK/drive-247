@@ -58,7 +58,7 @@ import { shortDay as shortDayOf } from "@/lib/short-day";
 import { refundableParts } from "@/lib/refund-parts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Ban, ChevronRight, CornerDownRight, CreditCard, ExternalLink, Loader2, Lock, Plus, ReceiptText, ShieldAlert, Trash2, Undo2 } from "lucide-react";
+import { Ban, ChevronRight, CornerDownRight, CreditCard, ExternalLink, Loader2, Lock, Plus, ReceiptText, ShieldAlert, Trash2, Undo2, X } from "lucide-react";
 import { CancelRentalDialog } from "@/components/shared/dialogs/cancel-rental-dialog";
 import { format, formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -306,6 +306,24 @@ export function StagePayments({ detail, refetch }: StageProps) {
     .filter((p) => p.id !== newestPaid?.id && (p.status === "paid" || p.status === "partly_refunded"))
     .reduce((sum, p) => sum + Math.max(0, p.amountCents - p.refundedCents), 0);
 
+  /** The actions of the two full lists: in the header on a computer, at the bottom on a phone. */
+  const listActions = (charges: boolean) => (
+    <>
+      {charges && mayEdit && (
+        <Button size="sm" variant="outline" onClick={() => (setListOpen(null), setRequest({ kind: "fine" }))}>
+          <Plus />
+          Add a charge
+        </Button>
+      )}
+      {(!charges || mayEdit) && t.outstanding > 0 && (
+        <Button size="sm" onClick={() => (setListOpen(null), setRequest({ kind: "take" }))}>
+          <CreditCard />
+          Take a payment
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <AccountingSyncMarks paymentIds={syncPaymentIds}>
     <Panel
@@ -496,7 +514,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
               against it.
             </DialogDescription>
           </DialogHeader>
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2 max-sm:flex-col-reverse">
             <Button variant="outline" disabled={removingBusy} onClick={() => setRemoving(null)}>
               Keep it
             </Button>
@@ -543,18 +561,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
             sub={`${detail.rentalNumber ?? "This rental"} · ${ledger.charges.length} charge${ledger.charges.length === 1 ? "" : "s"}`}
             onClose={() => setListOpen(null)}
           >
-            {mayEdit && (
-            <Button size="sm" variant="outline" onClick={() => (setListOpen(null), setRequest({ kind: "fine" }))}>
-              <Plus />
-              Add a charge
-            </Button>
-            )}
-            {mayEdit && t.outstanding > 0 && (
-              <Button size="sm" onClick={() => (setListOpen(null), setRequest({ kind: "take" }))}>
-                <CreditCard />
-                Take a payment
-              </Button>
-            )}
+            {listActions(true)}
           </ListHeader>
           <div className="min-h-0 overflow-y-auto px-9 pb-9 no-scrollbar max-sm:flex-1 max-sm:px-4 max-sm:pb-6">
             <Facts
@@ -588,6 +595,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
               onRemove={mayEdit ? (c) => (setListOpen(null), setRemoving(c)) : undefined}
             />
           </div>
+          <ListFoot>{listActions(true)}</ListFoot>
         </DialogContent>
       </Dialog>
 
@@ -599,12 +607,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
             sub={`${detail.rentalNumber ?? "This rental"} · ${ledger.payments.length} payment${ledger.payments.length === 1 ? "" : "s"}`}
             onClose={() => setListOpen(null)}
           >
-            {t.outstanding > 0 && (
-              <Button size="sm" onClick={() => (setListOpen(null), setRequest({ kind: "take" }))}>
-                <CreditCard />
-                Take a payment
-              </Button>
-            )}
+            {listActions(false)}
           </ListHeader>
           <div className="min-h-0 overflow-y-auto px-9 pb-9 no-scrollbar max-sm:flex-1 max-sm:px-4 max-sm:pb-6">
             <Facts
@@ -628,6 +631,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
               />
             </div>
           </div>
+          <ListFoot>{listActions(false)}</ListFoot>
         </DialogContent>
       </Dialog>
 
@@ -913,23 +917,33 @@ function SummaryCard({
 
 /**
  * A full-view dialog's header: title and count, its actions, and Close. No ×.
- * On a phone Close stays beside the title and the actions take their own row:
- * in one row they ran over the title and off the edge (Hamza, 28 Dec 2026).
+ * On a phone it is the title and a ×, as in every other popup; the actions are
+ * at the bottom (ListFoot), one to a row (Hamza, 28 Dec 2026).
  */
 function ListHeader({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children?: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 px-9 pb-5 pt-8 max-sm:flex-wrap max-sm:px-4 max-sm:pt-6">
-      <div className="min-w-0 max-sm:flex-1">
+    <div className="flex items-start justify-between gap-4 px-9 pb-5 pt-8 max-sm:px-4 max-sm:pt-6">
+      <div className="min-w-0">
         <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>
         <DialogDescription className="mt-0.5">{sub}</DialogDescription>
       </div>
-      <div className="flex shrink-0 items-center gap-2 max-sm:contents">
+      <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose} className="shrink-0 bg-secondary sm:hidden">
+        <X />
+      </Button>
+      <div className="flex shrink-0 items-center gap-2 max-sm:hidden">
         <Button variant="ghost" size="sm" onClick={onClose}>
           Close
         </Button>
-        <div className="flex items-center gap-2 empty:hidden max-sm:w-full max-sm:[&>*]:flex-1">{children}</div>
+        {children}
       </div>
     </div>
+  );
+}
+
+/** The same actions on a phone: under the list, one button to a row, the main one first. */
+function ListFoot({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex shrink-0 flex-col-reverse gap-2 px-4 pb-4 pt-3 empty:hidden sm:hidden [&>*]:h-10 [&>*]:w-full">{children}</div>
   );
 }
 

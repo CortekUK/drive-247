@@ -23,11 +23,11 @@
  * rental flow itself.
  */
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addDays, format } from "date-fns";
 import { ChevronDown, Plus, Search, X } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui-v2/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, PHONE_SCREEN_DIALOG } from "@/components/ui-v2/dialog";
 import { Button } from "@/components/ui-v2/button";
 import { Input } from "@/components/ui-v2/input";
 import { Textarea } from "@/components/ui-v2/textarea";
@@ -41,6 +41,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useTenant } from "@/contexts/TenantContext";
 import type { Entity } from "./finance-data";
 import { DateField } from "./date-field";
+import { StepFooter } from "@/components/shared/form-grid-v2";
 import {
   PREVIEW_CUSTOMERS,
   PREVIEW_FINES,
@@ -231,8 +232,15 @@ export function NewInvoiceDialog({
     (screen === 1 && amountValue > 0 && (duePreset !== "date" || !!dueDate)) ||
     (screen === 2 && picked && !!customer && billed.length > 0);
 
+  // A double tap on Preview must not press Issue on the screen that has just appeared.
+  const previewShownAt = useRef(0);
+  const toPreview = () => {
+    previewShownAt.current = Date.now();
+    setScreen(3);
+  };
+
   const finish = (issue: boolean) => {
-    if (!customer || billed.length === 0) return;
+    if (!customer || billed.length === 0 || Date.now() - previewShownAt.current < 600) return;
     createInvoice({
       entity,
       rental: entity === "rental" ? rental ?? undefined : undefined,
@@ -277,17 +285,19 @@ export function NewInvoiceDialog({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent
         showCloseButton={false}
-        className="flex flex-col gap-0 bg-white p-0 sm:max-w-2xl dark:bg-card"
+        className={cn("flex flex-col gap-0 bg-white p-0 sm:max-w-2xl dark:bg-card", PHONE_SCREEN_DIALOG)}
       >
-        {/* Header: title, step, and the buttons — no footer band. */}
-        <div className="flex items-start justify-between gap-4 px-9 pb-5 pt-8">
+        {/* Header: title, step, and the buttons — no footer band. On a phone the
+            step and the buttons are at the bottom instead, like Add customer. */}
+        <div className="flex shrink-0 items-start justify-between gap-4 px-9 pb-5 pt-8 max-sm:px-4 max-sm:pt-6">
           <div className="min-w-0">
             <DialogTitle className="text-lg font-semibold">New invoice</DialogTitle>
             <DialogDescription className="mt-0.5">
-              {screen} of 3 · {STEP_NAMES[screen - 1]}
+              <span className="max-sm:hidden">{screen} of 3 · </span>
+              {STEP_NAMES[screen - 1]}
             </DialogDescription>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 max-sm:hidden">
             <Button variant="ghost" size="sm" onClick={() => (screen === 1 ? close(false) : setScreen((s) => (s - 1) as 1 | 2))}>
               {screen === 1 ? "Cancel" : "Back"}
             </Button>
@@ -297,7 +307,7 @@ export function NewInvoiceDialog({
               </Button>
             )}
             {screen === 2 && (
-              <Button size="sm" onClick={() => setScreen(3)} disabled={!canNext}>
+              <Button size="sm" onClick={toPreview} disabled={!canNext}>
                 Preview
               </Button>
             )}
@@ -314,7 +324,7 @@ export function NewInvoiceDialog({
           </div>
         </div>
 
-        <div className="px-9 pb-9">
+        <div className="px-9 pb-9 max-sm:min-h-0 max-sm:flex-1 max-sm:overflow-y-auto max-sm:px-4 max-sm:pb-4">
           {/* ── 1 · Basics ─────────────────────────────────────────────── */}
           {screen === 1 && (
             <div className="space-y-7">
@@ -681,6 +691,27 @@ export function NewInvoiceDialog({
             </article>
           )}
         </div>
+
+        <StepFooter
+          compact
+          className="sm:hidden"
+          steps={STEP_NAMES}
+          step={screen - 1}
+          onCancel={() => close(false)}
+          onBack={() => setScreen((s) => (s - 1) as 1 | 2)}
+          onNext={screen === 1 ? toDetails : screen === 2 ? toPreview : () => finish(true)}
+          nextDisabled={screen !== 3 && !canNext}
+          nextLabel={screen === 2 ? "Preview" : "Next"}
+          finishLabel="Issue invoice"
+          busyLabel="Issuing…"
+          extra={
+            screen === 3 ? (
+              <Button variant="outline" className="h-10 rounded-full max-sm:order-3 max-sm:w-full" onClick={() => finish(false)}>
+                Save as draft
+              </Button>
+            ) : null
+          }
+        />
       </DialogContent>
     </Dialog>
   );

@@ -799,7 +799,7 @@ export function StageCustomer({ detail, refetch }: StageProps) {
                 Trax ID check
                 <VerificationChips chips={chips} />
               </DialogTitle>
-              <span className="-mt-1 flex items-center gap-1.5">
+              <span className="-mt-1 flex items-center gap-1.5 max-sm:hidden">
                 {traxActions.onRescan && (
                   <Button size="sm" variant="outline" onClick={traxActions.onRescan} disabled={traxActions.rescanning}>
                     <RotateCw className={cn(traxActions.rescanning && "animate-spin motion-reduce:animate-none")} />
@@ -880,6 +880,28 @@ export function StageCustomer({ detail, refetch }: StageProps) {
             ) : (
               <p className="text-xs text-muted-foreground">Nothing was extracted from this document.</p>
             )}
+          </div>
+
+          {/* On a phone the two actions are here, one to a row, with a way out. */}
+          <div className="flex flex-col gap-2 sm:hidden">
+            <Button
+              onClick={() => {
+                setCheckOpen(false);
+                setVerifyOpen(true);
+              }}
+            >
+              <Link2 />
+              New link
+            </Button>
+            {traxActions.onRescan && (
+              <Button variant="outline" onClick={traxActions.onRescan} disabled={traxActions.rescanning}>
+                <RotateCw className={cn(traxActions.rescanning && "animate-spin motion-reduce:animate-none")} />
+                {traxActions.rescanning ? "Scanning…" : "Run again"}
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setCheckOpen(false)}>
+              Close
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

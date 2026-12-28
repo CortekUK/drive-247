@@ -143,7 +143,7 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 
 - **Why by hand:** spec 02.15, a layout.
 - **Do:** On your phone open R-946201 → Payments. Tap the Charges card, then the Payments card. Then on R-53f872 look at Payment plan and tap Keep the car longer. Close each one without saving.
-- **You should see:** "Charges" with Close beside it and "Add a charge" and "Take a payment" side by side under it. "Payment 1" with its days on one line, the amount and "Paid" under it. Every window with a gap on both sides.
+- **You should see:** "Charges" with a × beside it, and at the bottom "Take a payment" with "Add a charge" under it. In Add a charge: two dots, Next and Cancel at the bottom, each button on its own row. "Payment 1" with its days on one line, the amount and "Paid" under it. Every window with a gap on both sides.
 - [ ] Checked
 - [ ] **Failed** · Hamza · 28 Dec 2026, before the fix
 - **They said:** a screenshot of the Charges window on a phone, with Close over the title and "Take a payment" off the edge.

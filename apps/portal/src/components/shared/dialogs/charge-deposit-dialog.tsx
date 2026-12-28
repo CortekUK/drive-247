@@ -288,7 +288,7 @@ export const ChargeDepositDialog = ({
               </AlertDescription>
             </Alert>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end gap-2 pt-2 max-sm:flex-col-reverse">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
                 Cancel
               </Button>
@@ -374,7 +374,7 @@ export const ChargeDepositDialog = ({
                 )}
               />
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-2 max-sm:flex-col-reverse">
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
                   Cancel
                 </Button>
