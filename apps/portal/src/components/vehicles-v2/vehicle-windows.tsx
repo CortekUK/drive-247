@@ -190,7 +190,7 @@ function Activity({ events, loading }: { events: VehicleEvent[]; loading: boolea
             <span className="absolute top-0.5 -left-[34px] flex size-5 items-center justify-center rounded-full bg-popover ring-1 ring-foreground/10">
               <Icon className="size-3 text-muted-foreground" />
             </span>
-            <p className="text-sm font-medium [overflow-wrap:anywhere]">{e.summary}</p>
+            <p className="text-sm font-medium [overflow-wrap:anywhere]">{e.event_type === "service_removed" ? `Removed service: ${e.summary}` : e.summary}</p>
             <p className="mt-0.5 text-xs text-muted-foreground">{fmtDateTime(e.event_date)}</p>
           </li>
         );

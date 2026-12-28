@@ -56,6 +56,31 @@ export function csvEscape(v: unknown): string {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+/** The day an expense was made, where the person is: 8 PM on the 28th is the 28th, whatever day it is in London. */
+export function expenseDay(at: string | null | undefined): string {
+  if (!at) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(at)) return at;
+  const d = new Date(at);
+  if (isNaN(d.getTime())) return "";
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/** Why an amount can't be saved, or null. */
+export function expenseAmountProblem(amount: number): string | null {
+  if (!(amount >= 0.01)) return "Amount must be greater than 0";
+  if (amount >= 10_000_000) return "That is too much for one expense. Check the figure.";
+  return Math.abs(Math.round(amount * 100) - amount * 100) < 1e-6 ? null : "Use at most 2 decimal places";
+}
+
+const RECEIPT_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+
+/** Why a file can't be kept as a receipt, or null. The same types the store takes. */
+export function receiptProblem(file: { type: string; size: number }): string | null {
+  if (!RECEIPT_TYPES.includes(file.type)) return "A receipt has to be a JPG, PNG, WebP or PDF.";
+  return file.size > 10 * 1024 * 1024 ? "File is larger than 10MB." : null;
+}
+
 // ─── Chart data helpers ──────────────────────────────────────────────────────
 
 export interface TimeRow {
@@ -85,13 +110,8 @@ const MONTHS = [
 export function groupSpendByMonth(rows: TimeRow[]): MonthlyPoint[] {
   const byKey = new Map<string, number>();
   for (const r of rows) {
-    const raw = r.expense_at || r.expense_date;
-    if (!raw) continue;
-    const d = new Date(raw);
-    if (isNaN(d.getTime())) continue;
-    const y = d.getUTCFullYear();
-    const m = d.getUTCMonth();
-    const key = `${y}-${String(m + 1).padStart(2, "0")}`;
+    const key = expenseDay(r.expense_at || r.expense_date).slice(0, 7);
+    if (!key) continue;
     byKey.set(key, (byKey.get(key) || 0) + Number(r.amount || 0));
   }
   return [...byKey.entries()]

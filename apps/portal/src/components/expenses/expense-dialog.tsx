@@ -33,6 +33,7 @@ import {
 import { Receipt, Upload, FileText, X, Loader2, Car, Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getCurrencySymbol } from "@/lib/format-utils";
+import { receiptProblem } from "@/lib/expense-utils";
 import { expenseSchema, type ExpenseFormValues } from "@/client-schemas/expenses/expense";
 import { useExpenseCategories } from "@/hooks/use-expense-categories";
 import { DateTimePicker } from "@/components/expenses/datetime-picker";
@@ -49,8 +50,6 @@ interface ExpenseDialogProps {
   /** A new expense starts as a vehicle expense for this car (the car page's Money tab). */
   defaultVehicleId?: string | null;
 }
-
-const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
 
 export function ExpenseDialog({
   open,
@@ -151,8 +150,9 @@ export function ExpenseDialog({
   const pickFile = (file: File | undefined) => {
     setUploadError(null);
     if (!file) return;
-    if (file.size > MAX_RECEIPT_BYTES) {
-      setUploadError("File is larger than 10MB.");
+    const problem = receiptProblem(file);
+    if (problem) {
+      setUploadError(problem);
       return;
     }
     setReceiptFile(file);
@@ -202,7 +202,7 @@ export function ExpenseDialog({
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+          <form noValidate onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
             {/* Type toggle */}
             <FormField
               control={form.control}

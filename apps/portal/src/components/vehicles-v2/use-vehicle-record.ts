@@ -34,7 +34,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useToast } from "@/hooks/use-toast";
 import { looksLikeImage } from "./kit";
-import { canRemovePhoto, cleanForSave, LAST_PHOTO_TEXT, vehicleFieldError } from "./vehicle-rules";
+import { canRemovePhoto, cleanForSave, LAST_PHOTO_TEXT, REMINDER_OF, vehicleFieldError } from "./vehicle-rules";
 
 /** How long to wait after the last keystroke before writing. */
 const WRITE_DEBOUNCE_MS = 700;
@@ -285,6 +285,22 @@ export function useVehicleRecord(id: string) {
       old ? ({ ...old, ...fields } as VehicleRecord) : old,
     );
     setLastSavedAt(new Date());
+    // A renewed inspection or registration ends the reminders about the old date.
+    for (const [field, code] of Object.entries(REMINDER_OF)) {
+      if (!(field in fields)) continue;
+      let old = supabase
+        .from("reminders")
+        .update({ status: "done" } as never)
+        .eq("tenant_id", tenant.id)
+        .eq("object_type", "Vehicle")
+        .eq("object_id", id)
+        .like("rule_code", `${code}%`)
+        .in("status", ["pending", "snoozed", "sent"]);
+      if (fields[field]) old = old.neq("due_on", String(fields[field]).slice(0, 10));
+      await old;
+      queryClient.invalidateQueries({ queryKey: ["reminders"] });
+      queryClient.invalidateQueries({ queryKey: ["reminder-stats"] });
+    }
     // The vehicles LIST and anything else keyed on this car reads the same row.
     // The list page itself is keyed ["vehicles-list", tenantId], which the
     // ["vehicles"] prefix does not reach.

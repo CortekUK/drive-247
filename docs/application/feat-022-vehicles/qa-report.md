@@ -1,11 +1,11 @@
 # QA report · feat-022 · Vehicles
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 12 of 24 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`), plus spec 06 in Vitest
+**Checked by:** Hamza (Claude helped test) · **Status:** 12 of 26 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`), plus spec 06 in Vitest
 
 | Part | Where | Checked |
 |---|---|---|
 | 1. Full check | https://hamza-qa-three-cars.portal.ray2.drive-247.com and https://hamza-qa-three-cars.ray2.drive-247.com | 12 of 12 |
-| 1b. The simpler car page (27 Dec, spec 06) | https://northwind.portal.ray2.drive-247.com/vehicles | 0 of 10 |
+| 1b. The simpler car page (27 Dec, spec 06) | https://northwind.portal.ray2.drive-247.com/vehicles | 0 of 12 |
 | 2. Staging look | the staging portal, after the merge | 0 of 1 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -248,6 +248,22 @@ On northwind's portal on ray2, with the staging login. Use the Nissan Versa NWD-
 - **Do:** On a phone, open a car → Details → Extras, weekend and holiday prices → Individual days. Then open Google text and type a long description.
 - **You should see:** The empty date box says "Choose a day"; after picking one it shows the date. Nothing in Google text runs past the right edge of the screen. The Description box gets taller as you type, with no scrolling inside it, and shorter when you delete.
 - **How to be sure:** Every word you typed can be read without scrolling inside the box.
+- [ ] Checked
+
+### 25. Add a car with a plate you already have
+
+- **Why by hand:** spec 06.20 and 06.21, a screen
+- **Do:** 1. Vehicles → Add Vehicle, fill in the first step and press Next. 2. Type the plate of a car you already have and press Next. 3. Change it to a new plate and finish with one photo.
+- **You should see:** At step 2, "You already have a car with plate …" under the box, and the form stays there. With the new plate it goes on. After saving, the car's photo shows in the list and in the calendar.
+- **How to be sure:** Open Rentals → the timeline: the new car has its photo beside its name.
+- [ ] Checked
+
+### 26. An expense with a wrong file and a wrong amount
+
+- **Why by hand:** spec 06.24 and 06.25, a screen
+- **Do:** Open a car → Money → add an expense. Type 10.999, pick a Word file as the receipt, press save. Then type 25.50, pick a photo, choose today at 8 PM and save.
+- **You should see:** First: "Use at most 2 decimal places" under the amount, and "A receipt has to be a JPG, PNG, WebP or PDF." Then it saves, and the list shows today's date and $25.50.
+- **How to be sure:** The car's cost at the top of Money went up by exactly $25.50.
 - [ ] Checked
 
 ## Part 2 · Staging look
