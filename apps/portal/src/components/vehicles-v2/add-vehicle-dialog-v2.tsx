@@ -80,6 +80,8 @@ import {
 } from "@/components/illustrations-v2/scenes/add-vehicle";
 import { VehiclePhotosPickerV2 } from "@/components/vehicles-v2/vehicle-photos-picker-v2";
 import { looksLikeImage } from "@/components/vehicles-v2/kit";
+import { plateTaken } from "@/components/vehicles-v2/plate-taken";
+import { plateTakenText } from "@/components/vehicles-v2/vehicle-rules";
 import { BonzahDateField } from "@/app/(dashboard)/integrations/_panels/bonzah-date-field";
 import { DevAutofillButton } from "@/components/dev/dev-autofill-button";
 import { randomVehicle, sampleCarPhotos, samplePhoto } from "@/lib/dev-autofill";
@@ -409,6 +411,14 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
   const next = async () => {
     const ok = await form.trigger(STEPS[step].fields);
     if (!ok) return;
+    // Said here, not after the last screen.
+    if (STEPS[step].fields.includes("reg")) {
+      const reg = form.getValues("reg");
+      if (await plateTaken(tenant?.id, reg)) {
+        form.setError("reg", { type: "custom", message: plateTakenText(reg) });
+        return;
+      }
+    }
     // trigger() can't see this rule yet: the rates are still empty on this
     // screen, and zod skips the cross-field checks until they are filled.
     // Same for the hire lengths: refuse leaving this screen with all three off.
@@ -526,6 +536,7 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
 
         // Photos — same bucket, table and naming as v1.
         let uploaded = 0;
+        let cover: string | null = null;
         for (let i = 0; i < photos.length; i++) {
           const file = photos[i].file;
           const path = `${inserted.id}-${Date.now()}-${i}.${file.name.split(".").pop()}`;
@@ -542,7 +553,10 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
             continue;
           }
           uploaded++;
+          cover ??= publicUrl;
         }
+        // The rentals calendar, the car picker and the website's own list read the cover from the car.
+        if (cover) await supabase.from("vehicles").update({ photo_url: cover }).eq("id", inserted.id).eq("tenant_id", tenant!.id);
         if (uploaded < photos.length) {
           toast({
             title: uploaded === 0 ? "Photo upload warning" : "Some photos didn't upload",
@@ -715,6 +729,7 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
           </div>
         ) : (
         <form
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
             if (last) void save();
@@ -893,8 +908,8 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
 
               {step === 7 && (
                 <>
-                  <Cell label="Logbook">
-                    <ToggleTile label="Has a logbook" checked={!!v.has_logbook} onChange={(x) => set("has_logbook", x)} />
+                  <Cell label="Title">
+                    <ToggleTile label="Title on file" checked={!!v.has_logbook} onChange={(x) => set("has_logbook", x)} />
                   </Cell>
                   <Cell label="Service plan">
                     <ToggleTile label="Has a service plan" checked={!!v.has_service_plan} onChange={(x) => set("has_service_plan", x)} />

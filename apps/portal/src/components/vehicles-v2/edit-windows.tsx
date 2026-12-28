@@ -9,7 +9,8 @@
  * the window open with the reason when one is broken.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useTenant } from "@/contexts/TenantContext";
 import type { PickupLocation } from "@/hooks/use-pickup-locations";
 import { CarWindow, WindowForm } from "./car-window";
 import {
@@ -26,9 +27,10 @@ import {
   useFmt,
 } from "./kit";
 import { PickupFields } from "./pickup-fields";
+import { plateTaken } from "./plate-taken";
 import { PriceFields } from "./price-fields";
 import type { VehicleRecord } from "./use-vehicle-record";
-import { changedFields, costProblem, datesProblem, vehicleFieldError } from "./vehicle-rules";
+import { changedFields, costProblem, datesProblem, plateTakenText, vehicleFieldError } from "./vehicle-rules";
 import type { EditKind } from "./vehicle-view";
 import { CATEGORIES, FUEL_TYPES, SPARE_KEY_HOLDERS } from "./words";
 
@@ -105,6 +107,8 @@ function EditForm({
   const [draft, setDraft] = useState<Partial<VehicleRecord>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
+  const { tenant } = useTenant();
+  const checking = useRef(false);
 
   const car: VehicleRecord = { ...start, ...draft };
   const patch: Patch = (fields) => {
@@ -113,7 +117,8 @@ function EditForm({
     setDraft((d) => ({ ...d, ...fields }));
   };
 
-  const submit = () => {
+  const submit = async () => {
+    if (checking.current) return;
     const changed = changedFields(start, draft);
     const broken: Record<string, string> = {};
     for (const [field, value] of Object.entries(changed)) {
@@ -125,13 +130,23 @@ function EditForm({
     setErrors(broken);
     setProblem(why);
     if (why || Object.keys(broken).length) return;
+    // A taken plate is refused with the window still open, so nothing else typed is lost.
+    if (changed.reg) {
+      checking.current = true;
+      const taken = await plateTaken(tenant?.id, changed.reg, start.id);
+      checking.current = false;
+      if (taken) {
+        setErrors({ reg: plateTakenText(changed.reg) });
+        return;
+      }
+    }
     if (Object.keys(changed).length) save(changed);
     onClose();
   };
 
   const fields = { car, patch, errors };
   return (
-    <WindowForm problem={problem} onSave={submit} onCancel={onClose}>
+    <WindowForm problem={problem} onSave={() => void submit()} onCancel={onClose}>
       {kind === "price" && (
         <PriceFields
           vehicle={car}

@@ -113,7 +113,7 @@ export function TabMoney({
               {pl.byCategory.map((c) => (
                 <DataRow
                   key={`${c.side}:${c.category}`}
-                  label={c.category}
+                  label={c.category === "Disposal" ? "Sale" : c.category}
                   right={
                     <span className={cn("text-sm font-medium tabular-nums", c.side === "Revenue" && "text-success")}>
                       {c.side === "Revenue" ? "+" : "−"}

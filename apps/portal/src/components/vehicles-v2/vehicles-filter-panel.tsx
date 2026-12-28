@@ -36,7 +36,7 @@ const STATUS_OPTIONS = [
   { value: "rented", label: "Rented", color: "#2563eb" },
   { value: "paused", label: "Paused", color: "#d97706" },
   { value: "unavailable", label: "Unavailable", color: "#dc2626" },
-  { value: "disposed", label: "Disposed", color: "#64748b" },
+  { value: "disposed", label: "Retired", color: "#64748b" },
 ];
 
 const PERFORMANCE_OPTIONS = [
