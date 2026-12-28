@@ -68,7 +68,7 @@ export function PlacePicker({ places, placeId, onPlace }: {
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-medium">{p.label}</span>
               {p.address && p.address !== p.label ? (
-                <span className="block truncate text-[12.5px] text-pv-muted-fg">{p.address}</span>
+                <span className="block truncate text-[12.5px] text-pv-muted-fg max-sm:whitespace-normal">{p.address}</span>
               ) : null}
               {p.returnTo ? <span className="block truncate text-[12.5px] text-pv-muted-fg">Return it to {p.returnTo}</span> : null}
             </span>

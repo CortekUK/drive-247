@@ -692,8 +692,8 @@ const Op = ({ children }: { children: string }) => (
   </span>
 );
 
-/** "Sep 30". */
-const shortDay = (iso: string) => shortDayOf(new Date(iso));
+/** "Sep 30", kept on one line. */
+const shortDay = (iso: string) => shortDayOf(new Date(iso)).replace(/ /g, "\u00a0");
 
 /**
  * A tree node, its connector drawn by the <li> itself — the Finances invoice

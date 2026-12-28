@@ -664,9 +664,9 @@ export default function BonzahInsuranceSelector({
                       {isBundled ? (
                         <div className="mt-0.5 text-[11px] text-[#CC004A]">Included in the CDW + RCLI bundle</div>
                       ) : (
-                        <div className="flex flex-wrap items-center gap-x-1.5 mt-0.5 text-[11px] text-muted-foreground">
+                        <div className="flex items-center gap-x-1.5 mt-0.5 text-[11px] text-muted-foreground max-sm:flex-col max-sm:items-start">
                           <span>{info.deductibleLabel}</span>
-                          <span>·</span>
+                          <span className="max-sm:hidden">·</span>
                           <span>{info.maxCoverage.startsWith('$') ? `Up to ${info.maxCoverage}` : info.maxCoverage}</span>
                         </div>
                       )}
