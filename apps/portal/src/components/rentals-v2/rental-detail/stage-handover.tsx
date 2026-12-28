@@ -1203,7 +1203,10 @@ function HandoverCard({
   const [odometerProblem, setOdometerProblem] = useState<string | null>(null);
   const [doubt, setDoubt] = useState<number | null>(null);
   const unsaved = odometerProblem !== null || doubt !== null;
-  useEffect(() => onMileageProblem?.(unsaved), [unsaved]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    // Braces on purpose: what an effect returns is run as its clean-up.
+    onMileageProblem?.(unsaved);
+  }, [unsaved]); // eslint-disable-line react-hooks/exhaustive-deps
   const commitOdometer = (sure = false) => {
     setDoubt(null);
     const trimmed = odometer.trim();
