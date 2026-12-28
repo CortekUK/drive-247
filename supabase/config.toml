@@ -657,8 +657,8 @@ verify_jwt = false
 [functions.growth-webhook-google]
 verify_jwt = false
 
-# One-click Google Ads lead puller. pg_cron (every ~5 min) with the service-role
-# bearer or x-cron-key; no user JWT, so the gateway check is off.
+# One-click Google Ads lead puller. pg_cron (every ~5 min) with x-platform-secret
+# (same as the other Growth/leads crons); no user JWT, so the gateway check is off.
 [functions.growth-poll-google]
 verify_jwt = false
 
