@@ -44,6 +44,8 @@ feature's folder.
 | 042 | Tables on a phone | Being built | On a phone, a table stays a table and swipes sideways. |
 | 043 | Date boxes on a phone | Being built | On a phone, an empty date box says "Select date" and shows a calendar. |
 | 044 | Simpler rentals | Being built | The Rentals list shows which cars are late and what is owed, and each rental says what it needs at the top. |
+| 045 | Unpaid bookings let go of the car | Being built | A car is free again 30 minutes after a customer starts paying and never finishes. |
+| 046 | When a step fails | Being built | A failed step from signup to handover is shown, can be tried again, and leaves nothing half done. |
 
 
 
