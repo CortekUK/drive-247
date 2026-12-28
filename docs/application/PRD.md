@@ -46,6 +46,7 @@ feature's folder.
 | 044 | Simpler rentals | Being built | The Rentals list shows which cars are late and what is owed, and each rental says what it needs at the top. |
 | 045 | Unpaid bookings let go of the car | Being built | A car is free again 30 minutes after a customer starts paying and never finishes. |
 | 046 | When a step fails | Being built | A failed step from signup to handover is shown, can be tried again, and leaves nothing half done. |
+| 047 | A faster Portal | Being built | The Portal opens with less waiting, and every screen shows the same as before. |
 
 
 
@@ -1999,3 +2000,33 @@ A check of the whole path, from signup to handover, found five places where a fa
 ### How we know it is working
 - No website booking stays Pending without a bill.
 - The QA report for feat-046 is ticked.
+## feat-047 · A faster Portal
+
+**Status:** Being built · **Built by:** Hamza · **Folder:** `feat-047-faster-portal`
+
+### In one line
+The Portal opens with less waiting, and every screen shows the same as before.
+
+### Why we have it
+A check on 28 Dec counted about 90 requests to open one page, many for the same thing (Hamza).
+
+### Who it is for
+- Staff who use the Portal all day, above all on slow internet or an older computer.
+
+### What happens
+1. **Opening the Dashboard.** Omar opens the Portal. It no longer prepares the old Dashboard behind the new one.
+2. **Searching rentals.** Omar types a name. The list follows at once, without loading.
+3. **Opening a rental.** Only the page he uses is downloaded, not the old one as well.
+4. **Waiting for a payment link.** The Portal watches the link, and shows the payment when it lands.
+
+### The rules
+- Nothing on a screen changes.
+- Companies on the old design keep their pages.
+
+### What it does not do
+- It does not change prices, payments or how anything is saved.
+- It does not speed up the customers' booking site, which was already light.
+
+### How we know it is working
+- The number of requests on each page is lower than on 28 Dec.
+- The QA report for feat-047 is ticked.

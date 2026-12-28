@@ -168,16 +168,17 @@ export function StagePayments({ detail, refetch }: StageProps) {
   };
 
   /* A link is out with the customer: they pay on Stripe's page, and the money arrives
-     by webhook. Look every 5 seconds, and on return to the tab, until it lands. */
+     by webhook. Ask about the link every 5 seconds while the tab is in view, and read the
+     rest once it lands or on return to the tab (feat-047, 01.6). */
   const linkWaiting = (linkRows ?? []).some((l) => l.stripeCheckoutSessionId && l.status === "awaiting");
   const wasWaiting = useRef(false);
   useEffect(() => {
     // The money just landed: read the rental's own totals once more, so both agree.
-    if (wasWaiting.current && !linkWaiting) { refetch(); void refetchTotals(); }
+    if (wasWaiting.current && !linkWaiting) { refetch(); void refetchLedger(); void refetchTotals(); }
     wasWaiting.current = linkWaiting;
     if (!linkWaiting) return;
     const look = () => { void refetchLinks(); void refetchLedger(); refetch(); void refetchTotals(); };
-    const timer = window.setInterval(look, 5000);
+    const timer = window.setInterval(() => { if (!document.hidden) void refetchLinks(); }, 5000);
     window.addEventListener("focus", look);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", look); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

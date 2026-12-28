@@ -1,8 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { supabaseUntyped } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
+import { readCompany } from "@/lib/company-read";
 
 /**
  * The tenant's dark-mode square icon (`tenants.dark_favicon_url`, v2 Branding).
@@ -20,11 +20,7 @@ export function useTenantDarkIcon() {
   const query = useQuery({
     queryKey: tenantDarkIconKey(tenant?.id),
     queryFn: async (): Promise<string | null> => {
-      const { data, error } = await supabaseUntyped
-        .from("tenants")
-        .select("dark_favicon_url")
-        .eq("id", tenant!.id)
-        .single();
+      const { data, error } = await readCompany(tenant!.id, "dark_favicon_url");
       if (error) return null;
       return (data as { dark_favicon_url?: string | null } | null)?.dark_favicon_url ?? null;
     },

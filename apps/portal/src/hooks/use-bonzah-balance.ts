@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
+import { readCompany } from "@/lib/company-read";
 
 interface BonzahBalanceData {
   /** Spendable balance — the broker/agency wallet policies are paid from. */
@@ -31,11 +32,7 @@ export function useBonzahBalance() {
     queryKey: ['tenant-bonzah-status', tenant?.id],
     queryFn: async () => {
       if (!tenant?.id) throw new Error('No tenant context');
-      const { data, error } = await supabase
-        .from('tenants')
-        .select('bonzah_username, integration_bonzah')
-        .eq('id', tenant.id)
-        .single();
+      const { data, error } = await readCompany(tenant.id, 'bonzah_username, integration_bonzah');
       if (error) throw error;
       return data as { bonzah_username: string | null; integration_bonzah: boolean };
     },

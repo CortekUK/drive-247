@@ -25,6 +25,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/contexts/TenantContext';
 import { useSettings } from '@/stores/settings-store';
+import { readCompany } from "@/lib/company-read";
 
 /** Days shown on the fleet strip, today included. */
 export const WEEK_DAYS = 7;
@@ -152,11 +153,7 @@ export function useFleetWeek() {
           .in('status', LIVE)
           .lte('start_date', windowEnd)
           .gte('end_date', addDays(today, -OVERDUE_WINDOW_DAYS)),
-        supabase
-          .from('tenants')
-          .select('require_identity_verification')
-          .eq('id', tenantId)
-          .maybeSingle(),
+        readCompany(tenantId, 'require_identity_verification'),
       ]);
       if (vehiclesRes.error) throw vehiclesRes.error;
       if (rentalsRes.error) throw rentalsRes.error;

@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/stores/auth-store";
 import { useIsLean } from "@/lib/lean-context";
@@ -10,6 +9,7 @@ import { useOnboardingCall, type OnboardingCallState } from "@/hooks/use-onboard
 import { useFakeQuickTourProfile } from "@/lib/fake-quick-tour";
 import { useCallZone } from "@/hooks/use-onboarding-call-calendar";
 import { formatCallShort } from "@/lib/onboarding-call-time";
+import { readCompany } from "@/lib/company-read";
 
 /**
  * A new company's first steps, as ONE answer for every place that talks about
@@ -62,11 +62,7 @@ export function useFirstSteps({ poll = false }: { poll?: boolean } = {}): FirstS
   const stripe = useQuery({
     queryKey: ["first-steps-stripe", tenant?.id],
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from("tenants")
-        .select("stripe_onboarding_complete, stripe_account_status, own_stripe_account_id, own_stripe_test_account_id, payment_provider")
-        .eq("id", tenant!.id)
-        .single();
+      const { data, error } = await readCompany(tenant!.id, "stripe_onboarding_complete, stripe_account_status, own_stripe_account_id, own_stripe_test_account_id, payment_provider");
       if (error) throw error;
       return data as StripeConnectTenant;
     },

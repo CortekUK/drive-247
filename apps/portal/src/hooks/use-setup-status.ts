@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
+import { readCompany } from "@/lib/company-read";
 
 interface SetupItem {
   id: string;
@@ -29,13 +29,7 @@ export function useSetupStatus() {
   const setupQuery = useQuery({
     queryKey: ["tenant-setup-status", tenant?.id],
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from("tenants")
-        .select(
-          "stripe_account_id, stripe_onboarding_complete, stripe_account_status, stripe_mode, payment_model, own_stripe_account_id, own_stripe_test_account_id, bonzah_mode, bonzah_username, integration_bonzah, setup_completed_at"
-        )
-        .eq("id", tenant!.id)
-        .single();
+      const { data, error } = await readCompany(tenant!.id, "stripe_account_id, stripe_onboarding_complete, stripe_account_status, stripe_mode, payment_model, own_stripe_account_id, own_stripe_test_account_id, bonzah_mode, bonzah_username, integration_bonzah, setup_completed_at");
 
       if (error) throw error;
       return data as TenantSetupFields;

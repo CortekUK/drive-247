@@ -13,6 +13,7 @@ import { useInshur } from "@/hooks/use-inshur";
 import { useInshurFleetEligibility } from "@/hooks/use-inshur-eligibility";
 import { useInshurActiveCoverageCount } from "@/hooks/use-inshur-coverage";
 import { format } from "date-fns";
+import { readCompany } from "@/lib/company-read";
 
 export type IntegrationStatus =
   | "live"
@@ -104,13 +105,7 @@ export function usePlatformStatus(): PlatformStatus {
           .from("vehicles")
           .select("id", { count: "exact", head: true })
           .eq("tenant_id", tenant!.id),
-        (supabase as any)
-          .from("tenants")
-          .select(
-            "logo_url, boldsign_mode, boldsign_test_brand_id, boldsign_live_brand_id, integration_twilio_sms, twilio_phone_number, stripe_mode, subscription_stripe_mode, setup_completed_at"
-          )
-          .eq("id", tenant!.id)
-          .single(),
+        readCompany(tenant!.id, "logo_url, boldsign_mode, boldsign_test_brand_id, boldsign_live_brand_id, integration_twilio_sms, twilio_phone_number, stripe_mode, subscription_stripe_mode, setup_completed_at"),
       ]);
 
       return {

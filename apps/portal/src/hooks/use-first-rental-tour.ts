@@ -5,7 +5,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 
 import { useTenant } from '@/contexts/TenantContext';
-import { supabase } from '@/integrations/supabase/client';
 import {
   TOUR_SYNC_READY_EVENT,
   isTourSyncReady,
@@ -70,6 +69,7 @@ import {
   type TabTour,
   type TabTourTopic,
 } from '@/lib/tab-tours';
+import { readCompany } from "@/lib/company-read";
 
 /**
  * The first-rental walkthrough's state machine.
@@ -279,11 +279,7 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
   const createdAtQuery = useQuery({
     queryKey: ['tenant-created-at', tenant?.id],
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from('tenants')
-        .select('created_at')
-        .eq('id', tenant!.id)
-        .maybeSingle();
+      const { data, error } = await readCompany(tenant!.id, 'created_at');
       if (error) throw error;
       return (data?.created_at as string | null) ?? null;
     },
