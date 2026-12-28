@@ -120,6 +120,11 @@ export function stageHref(rentalId: string, stage: StageId): string {
   return `/rentals/${rentalId}?stage=${stage}`;
 }
 
+/** Payments with the "Take a payment" window already open. */
+export function takePaymentHref(rentalId: string): string {
+  return `${stageHref(rentalId, "payments")}&take=1`;
+}
+
 /**
  * What each stage says in the rail, for THIS rental.
  *

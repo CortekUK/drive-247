@@ -56,6 +56,7 @@
 
 import { shortDay as shortDayOf } from "@/lib/short-day";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Ban, ChevronRight, CornerDownRight, CreditCard, ExternalLink, Loader2, Lock, Plus, ReceiptText, ShieldAlert, Trash2, Undo2 } from "lucide-react";
 import { CancelRentalDialog } from "@/components/shared/dialogs/cancel-rental-dialog";
 import { format, formatDistanceToNow } from "date-fns";
@@ -74,7 +75,7 @@ import { AccountingSyncMarks, SyncMark } from "@/components/finances-v2/accounti
 import { ReceiptView } from "@/components/finances-v2/receipt-view";
 import { paymentLabel, receiptNumber, refundOf, type FinancePayment } from "@/components/finances-v2/finance-data";
 import { SHOW_MULTI_PERIOD } from "./multi-period";
-import type { StageProps } from "./stages";
+import { stageHref, type StageProps } from "./stages";
 import { EmptyHint, Panel, StageAction, Surface, cardCls, fmtDateTime, insetCls } from "./_kit";
 import {
   counts,
@@ -180,6 +181,15 @@ export function StagePayments({ detail, refetch }: StageProps) {
     return () => { window.clearInterval(timer); window.removeEventListener("focus", look); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkWaiting]);
+
+  // "Take a payment" in the bar above: open the window once the bill is read, and
+  // take the word out of the address so a reload does not open it again.
+  const wantsTake = useSearchParams().get("take") === "1";
+  useEffect(() => {
+    if (!wantsTake || !ledger) return;
+    if (mayEdit && totals(ledger).outstanding > 0) setRequest({ kind: "take" });
+    window.history.replaceState(null, "", stageHref(rentalId, "payments"));
+  }, [wantsTake, ledger, mayEdit, rentalId]);
 
   if (isLoading || !ledger) {
     return (

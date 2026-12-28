@@ -138,6 +138,7 @@ const SKELETON_RENTALS: EnhancedRental[] = skeletonRows(8, (f) => ({
 }));
 const SKELETON_DATA = {
   allRentals: SKELETON_RENTALS,
+  everyRentals: SKELETON_RENTALS,
   stats: { total: 8, active: 3, closed: 3, pending: 2, avgDuration: 7 },
   totalCount: SKELETON_RENTALS.length,
   statusCounts: {} as Record<string, number>,
@@ -233,8 +234,9 @@ export function RentalsListV2() {
   //
   // While loading, the page renders placeholder rentals through its real
   // overview and table, and <AutoSkeleton> turns that into the skeleton.
-  const { allRentals, stats, totalCount, statusCounts } = isLoading ? SKELETON_DATA : data || {
+  const { allRentals, everyRentals, stats, totalCount, statusCounts } = isLoading ? SKELETON_DATA : data || {
     allRentals: [],
+    everyRentals: [],
     stats: null,
     totalCount: 0,
     statusCounts: {} as Record<string, number>,
@@ -486,29 +488,9 @@ export function RentalsListV2() {
       : !filters.bonzahStatus && rental.bonzah_status === "quoted"
       ? "quoted"
       : null;
-    return {
-      id: rental.id,
-      reference: rental.rental_number,
-      // The FULL name: the first name alone turned every Smith into one row.
-      party: rental.customer.name,
-      // The car, so a row says which one went out without opening it (R1.2).
-      partySub: rental.vehicle
-        ? [[rental.vehicle.make, rental.vehicle.model].filter(Boolean).join(" "), rental.vehicle.reg].filter(Boolean).join(" · ")
-        : null,
-      amount: formatCurrency(Number(rental.billed_total ?? rental.total_amount) || 0, tenant?.currency_code || "USD"),
-      start: rental.start_date,
-      end: rental.end_date,
-      status: rental.computed_status,
-      statusText: rental.days_late ? lateWords(rental.days_late) : null,
-      owed: owedCell(rental),
-      tint:
-        flag === "cancelling"
-          ? "bg-red-500/5 border-l-2 border-l-red-500"
-          : flag === "balance" || flag === "quoted"
-          ? "bg-[#CC004A]/5 dark:bg-[#CC004A]/15 border-l-2 border-l-[#CC004A]"
-          : undefined,
-      note:
-        flag === "cancelling" ? (
+    const owed = owedCell(rental);
+    const flagNote =
+      flag === "cancelling" ? (
           <span className="flex items-center gap-1 text-[11px] font-medium text-red-600 dark:text-red-400">
             <XCircle className="size-3" />
             Cancellation requested
@@ -524,7 +506,39 @@ export function RentalsListV2() {
             <img src="/bonzah-logo-dark.svg" alt="" className="hidden h-3 w-auto dark:block" />
             Insurance quoted
           </span>
-        ) : undefined,
+        ) : null;
+    return {
+      id: rental.id,
+      reference: rental.rental_number,
+      // The FULL name: the first name alone turned every Smith into one row.
+      party: rental.customer.name,
+      // The car, so a row says which one went out without opening it (R1.2).
+      partySub: rental.vehicle
+        ? [[rental.vehicle.make, rental.vehicle.model].filter(Boolean).join(" "), rental.vehicle.reg].filter(Boolean).join(" · ")
+        : null,
+      amount: formatCurrency(Number(rental.billed_total ?? rental.total_amount) || 0, tenant?.currency_code || "USD"),
+      start: rental.start_date,
+      end: rental.end_date,
+      status: rental.computed_status,
+      statusText: rental.days_late ? lateWords(rental.days_late) : null,
+      owed,
+      tint:
+        flag === "cancelling"
+          ? "bg-red-500/5 border-l-2 border-l-red-500"
+          : flag === "balance" || flag === "quoted"
+          ? "bg-[#CC004A]/5 dark:bg-[#CC004A]/15 border-l-2 border-l-[#CC004A]"
+          : undefined,
+      note: (
+        <>
+          {/* On a phone Owed and Status are a swipe away, so what needs
+              somebody is said here, under the number. */}
+          {!!rental.days_late && <span className="text-xs font-medium text-destructive md:hidden">{lateWords(rental.days_late)}</span>}
+          {canSeePayments && owed?.state === "owed" && (
+            <span className="text-xs font-medium tabular-nums text-destructive md:hidden">{owed.text} owed</span>
+          )}
+          {flagNote}
+        </>
+      ),
       // Auto-extend is a fact about how the rental bills, not a state
       // competing with it: a quiet, uncoloured chip.
       meta: [
@@ -637,9 +651,11 @@ export function RentalsListV2() {
           front={
             <RentalsOverview
               stats={stats}
-              rentals={allRentals}
+              // The status buttons pick rows, not the graph: pressing Late sent
+              // it to "$0.00, down 100%" and moved the buttons under the pointer.
+              rentals={everyRentals}
               currencyCode={tenant?.currency_code || "USD"}
-              filtered={countActiveRentalFilters(filters) > 0 || filters.status !== "all" || !!filters.search}
+              filtered={countActiveRentalFilters(filters) > 0 || !!filters.search}
               onOpenCalendar={() => handleViewChange("calendar")}
             />
           }

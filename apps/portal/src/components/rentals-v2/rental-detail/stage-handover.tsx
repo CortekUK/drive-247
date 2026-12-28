@@ -618,7 +618,10 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
     >
       {!wentOut && missing.length > 0 && (
         <div role="status" data-tour="rental-handover-missing" className="rounded-3xl border border-warning/40 bg-warning/10 px-5 py-4 text-sm">
-          <p className="font-medium">The car can&apos;t go out yet</p>
+          <p className="font-medium">
+            {/* Already out, but nobody wrote the pickup down. */}
+            {/^active$/i.test(detail.rental.status ?? "") ? "The pickup was never recorded" : <>The car can&apos;t go out yet</>}
+          </p>
           <ul className="mt-2 space-y-1.5">
             {missing.map((m) => (
               <li key={m.text} className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -642,7 +645,9 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
             ))}
           </ul>
           <p className="mt-2 text-xs text-muted-foreground">
-            Confirm collection opens once the agreement is signed and nothing is owed.
+            {/^active$/i.test(detail.rental.status ?? "")
+              ? "To mark the car as returned, sort this out and confirm the collection first."
+              : "Confirm collection opens once the agreement is signed and nothing is owed."}
           </p>
         </div>
       )}
