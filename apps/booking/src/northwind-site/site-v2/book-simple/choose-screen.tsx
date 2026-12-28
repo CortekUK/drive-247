@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Check, ChevronDown, Search } from "lucide-react-nw";
+import { CalendarDays, CarFront, Check, ChevronDown, Search } from "lucide-react-nw";
 
 import { formatClockLabel } from "@nw/components/booking/time-utils";
 import { EMPTY_FILTERS, filterVehicles } from "@nw/components/fleet/fleet-filters";
@@ -21,7 +21,7 @@ import type { BookingFlow } from "../book/use-booking-flow";
 import { CarDialog } from "./car-dialog";
 import { DeliveryAddress, type DeliverySetup } from "./delivery-address";
 import { BAR_FIELD, PlacePicker, TO_ME } from "./place-picker";
-import { TripPanel } from "./trip-panel";
+import { PhoneHeading, TripPanel } from "./trip-panel";
 
 /** A car on screen: priced for the trip once there are dates, by the day before. */
 export interface CarItem {
@@ -280,7 +280,45 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
           />
         </div>
       ) : null}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2.5 pt-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {/* Staff on a phone: four boxes in view at once, not a row that runs off the side. */}
+      {staff ? (
+        <div className="pb-3.5 pt-1 sm:hidden">
+          <PhoneHeading icon={CarFront} title="Cars" note={loading || failed ? undefined : hasDates ? `${here.length} free` : `${here.length} in all`} />
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex h-12 min-w-0 items-center gap-2 rounded-2xl border border-pv-fg/[0.09] bg-pv-card px-3 focus-within:border-pv-primary">
+              <Search aria-hidden className="size-3.5 shrink-0 text-pv-muted-fg" />
+              <input
+                type="search"
+                value={search}
+                placeholder="Search cars"
+                aria-label="Search cars"
+                onChange={(event) => setSearch(event.target.value)}
+                className="min-w-0 flex-1 bg-transparent text-[16px] text-pv-fg outline-none placeholder:text-pv-muted-fg"
+              />
+            </label>
+            <FilterSelect label="Sort by" value={sort} options={SORTS} onChange={(value) => setSort(value as SortKey)} />
+            {types.length > 1 ? (
+              <FilterSelect
+                label="Type"
+                value={type ?? ""}
+                options={[["", "All types"], ...types.map((value) => [value, value] as const)]}
+                onChange={(value) => setType(value || null)}
+                wide={fuels.length === 0}
+              />
+            ) : null}
+            {types.length + fuels.length > 1 && fuels.length > 0 ? (
+              <FilterSelect
+                label="Fuel"
+                value={fuel ?? ""}
+                options={[["", "All fuels"], ...fuels.map((value) => [value, value] as const)]}
+                onChange={(value) => setFuel(value || null)}
+                wide={types.length < 2}
+              />
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      <div className={cn("flex items-center gap-2 overflow-x-auto pb-2.5 pt-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", staff && "max-sm:hidden")}>
         <label className="flex h-9 w-[10.5rem] shrink-0 items-center gap-2 rounded-full border border-pv-fg/[0.09] bg-pv-card/70 px-3.5 focus-within:border-pv-primary">
           <Search aria-hidden className="size-3.5 shrink-0 text-pv-muted-fg" />
           <input
@@ -355,8 +393,10 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
       ) : null}
 
       <div
+        // Wider than the cars by its own side padding at every size, so its words and
+        // button line up with them and never touch the edge of the bar.
         className={cn(
-          "sticky bottom-0 z-20 -mx-5 flex flex-col gap-3 border-t border-pv-fg/[0.08] bg-pv-bg/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 backdrop-blur-md sm:-mx-8 sm:px-8 lg:mx-0 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-0 lg:pb-3 lg:pt-3",
+          "sticky bottom-0 z-20 -mx-5 flex flex-col gap-3 border-t border-pv-fg/[0.08] bg-pv-bg/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 backdrop-blur-md sm:-mx-8 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:pb-3 lg:pt-3",
           // Edge to edge, and down onto the portal's bottom menu (61px of the 72px the page leaves for it).
           staff && "max-md:-bottom-[11px] max-md:-mx-9 max-md:-mb-[11px] max-md:gap-2.5 max-md:px-9 max-md:pb-3 max-md:pt-3 max-md:sm:-mx-12 max-md:sm:px-12",
           staff && open && panelSeen && "max-lg:static",
@@ -408,6 +448,31 @@ function Strong({ children }: { children: React.ReactNode }) {
 
 function optionsOf(cars: readonly CarItem[], pick: (car: CarItem) => string | null): string[] {
   return [...new Set(cars.map(pick).filter((value): value is string => !!value))].sort((a, b) => a.localeCompare(b));
+}
+
+const SORTS = [["cheap", "Cheapest"], ["dear", "Most expensive"], ["new", "Newest"]] as const satisfies readonly (readonly [SortKey, string])[];
+
+/** One filter as a box that says its name and its answer; a tap opens the phone's own list. */
+function FilterSelect({ label, value, options, onChange, wide = false }: {
+  label: string;
+  value: string;
+  options: readonly (readonly [string, string])[];
+  onChange: (value: string) => void;
+  /** Across both columns, when it would stand alone. */
+  wide?: boolean;
+}) {
+  return (
+    <label className={cn("relative flex h-12 min-w-0 items-center gap-1.5 rounded-2xl border border-pv-fg/[0.09] bg-pv-card px-3 focus-within:border-pv-primary", wide && "col-span-2")}>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[11px] font-medium leading-tight text-pv-muted-fg">{label}</span>
+        <span className="block truncate text-[13px] font-semibold leading-tight text-pv-fg">{options.find(([key]) => key === value)?.[1] ?? options[0][1]}</span>
+      </span>
+      <ChevronDown aria-hidden className="size-3.5 shrink-0 text-pv-muted-fg" />
+      <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} className="absolute inset-0 size-full cursor-pointer text-[16px] opacity-0">
+        {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+      </select>
+    </label>
+  );
 }
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {

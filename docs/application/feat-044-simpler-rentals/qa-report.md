@@ -1,6 +1,6 @@
 # QA report · feat-044 · Simpler rentals
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 29 checked
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 31 checked
 
 Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
 
@@ -218,4 +218,20 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - **Do:** 1. On your phone tap the plus (Rental). 2. Tap Dates and times. 3. Scroll through the calendar and the times. 4. Tap "See … free cars". 5. Pick a car. 6. Tap "Continue to payment" and scroll to the end. Do not pay.
 - **You should see:** the whole calendar and the times with nothing over them; the place and dates scroll away; after the button, the cars; "Continue to payment" at the bottom again. On the payment step, "Back" is fully visible under the small print.
 - **How to be sure:** you can tap a day in the last week of the month without anything in the way.
+- [ ] Checked
+
+### 30. The filters of a new rental on a phone
+
+- **Why by hand:** spec 05.8 and 05.9, a screen
+- **Do:** 1. On your phone tap the plus (Rental), then Dates and times. 2. Scroll down slowly. 3. Under Cars, change Sort by, Type and Fuel.
+- **You should see:** three named parts, Dates, Times and Cars, each clearly on its own; the four boxes under Cars fully in view.
+- **How to be sure:** the list of cars changes with each choice, and "All types" and "All fuels" bring every car back.
+- [ ] Checked
+
+### 31. The payment bar on a computer
+
+- **Why by hand:** spec 05.10, a screen
+- **Do:** 1. On a computer open the booking site, Book a car, and pick dates. 2. Do the same in the portal with New rental.
+- **You should see:** white space on the left of "4 cars are free here…" and on the right of "Continue to payment".
+- **How to be sure:** the words start in line with the first car, and the button ends in line with the last one.
 - [ ] Checked
