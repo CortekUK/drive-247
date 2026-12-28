@@ -416,9 +416,10 @@ export function StageExtras({ detail }: StageProps) {
       <div className="flex h-full min-h-0 flex-col gap-4 max-lg:h-auto">
         {/* ── add-ons ──────────────────────────────────────────────────────── */}
         <Surface className="relative flex min-h-36 flex-1 flex-col p-5">
-          <div data-tour="rental-addons" className="flex items-center gap-2.5">
+          {/* On a phone the title, its note and the total take a row each (Hamza, 28 Dec 2026). */}
+          <div data-tour="rental-addons" className="flex items-center gap-2.5 max-sm:flex-col max-sm:items-start max-sm:gap-1">
             <h3 className="font-heading text-sm font-semibold">Add-ons</h3>
-            <span className="flex-1 text-xs text-muted-foreground">
+            <span className="flex-1 text-xs text-muted-foreground max-sm:flex-none">
               {canEdit ? "From your catalogue, priced as it stands today" : "Priced as they were on the day"}
             </span>
             <span className="text-xs text-muted-foreground">
@@ -534,9 +535,9 @@ export function StageExtras({ detail }: StageProps) {
 
         {/* ── additional drivers ───────────────────────────────────────────── */}
         <Surface className="flex min-h-36 flex-1 flex-col p-5">
-          <div data-tour="rental-drivers" className="flex items-center gap-2.5">
+          <div data-tour="rental-drivers" className="flex items-center gap-2.5 max-sm:flex-col max-sm:items-start max-sm:gap-1">
             <h3 className="font-heading text-sm font-semibold">Additional drivers</h3>
-            <span className="flex-1 text-xs text-muted-foreground">Each needs their own ID check and signature</span>
+            <span className="flex-1 text-xs text-muted-foreground max-sm:flex-none">Each needs their own ID check and signature</span>
             {drivers && drivers.length > 0 && (
               <span className="text-xs text-muted-foreground">
                 {drivers.length} driver{drivers.length === 1 ? "" : "s"}

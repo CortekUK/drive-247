@@ -278,7 +278,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm font-semibold">
               Payment plan
-              <span className="ml-2 font-normal text-muted-foreground">
+              <span className="ml-2 font-normal text-muted-foreground max-sm:ml-0 max-sm:mt-0.5 max-sm:block max-sm:text-xs">
                 {rows.length === 1 ? "for the extra days" : plan?.split_every_days ? `a payment every ${plural(plan.split_every_days, "day")}` : "paid in parts"}
                 {plan?.status === "draft" ? " · starts when the first payment is in" : ""}
               </span>
