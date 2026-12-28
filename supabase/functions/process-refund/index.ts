@@ -20,6 +20,13 @@ interface RefundRequest {
   reason: string;
   processedBy?: string;
   tenantId?: string;
+  /**
+   * A whole payment is refunded one charge at a time (feat-044, spec 03). The
+   * customer should get one message for it, so every part but the last says
+   * false, and the last says the whole amount.
+   */
+  notifyCustomer?: boolean;
+  notifyAmount?: number;
 }
 
 serve(async (req) => {
@@ -43,7 +50,9 @@ serve(async (req) => {
       category,
       reason,
       processedBy,
-      tenantId: requestTenantId
+      tenantId: requestTenantId,
+      notifyCustomer = true,
+      notifyAmount
     }: RefundRequest & { extensionId?: string } = await req.json();
 
     if (!rentalId || !reason || !refundAmount || refundAmount <= 0) {
@@ -425,11 +434,13 @@ serve(async (req) => {
               // silently clamped to $1.00 because $3 refunded from an earlier
               // payment was charged against this payment's $4 contribution.
               //
-              // payments.refund_amount spans categories, so on a mixed payment
-              // this can still under-estimate. That is the safe direction: the
-              // operator can refund again, whereas over-refunding hands back
-              // money that belongs to another category.
-              categoryCap = Math.max(0, appliedToCategory - Number((payment as any).refund_amount || 0));
+              // payments.refund_amount spans categories: after refunding the
+              // rental, the tax on the same payment looked already refunded, and
+              // the next part was sent to Stripe as 0. No more than this
+              // category's own refunds can have come out of its share, so the
+              // smaller of the two is what this payment gave back for it.
+              const refundedHere = Math.min(Number((payment as any).refund_amount || 0), totalAlreadyRefunded);
+              categoryCap = Math.max(0, appliedToCategory - refundedHere);
             }
           }
         }
@@ -662,7 +673,10 @@ serve(async (req) => {
         }
 
         // Allocate the refund amount across payments in most-applied-first order
-        const sorted = Array.from(contributed.entries()).sort((a, b) => b[1] - a[1]);
+        // The payment staff chose comes first: a refund of one payment used to be
+        // marked on whichever payment had put the most into the same charge.
+        const sorted = Array.from(contributed.entries()).sort((a, b) =>
+          Number(b[0] === paymentId) - Number(a[0] === paymentId) || b[1] - a[1]);
         let remainingToAllocate = refundAmount;
         for (const [pid, contribution] of sorted) {
           if (remainingToAllocate <= 0.0001) break;
@@ -885,7 +899,8 @@ serve(async (req) => {
     // Deliberately non-fatal: the money has already moved, so a mail failure
     // must never turn a successful refund into an error the operator retries.
     // -------------------------------------------------------------------
-    if (refundResult && (refundResult as { type?: string }).type !== "error") {
+    if (notifyCustomer && refundResult && (refundResult as { type?: string }).type !== "error") {
+      const whole = Number(notifyAmount) > 0;
       try {
         const totalRefundedForCategory = Number(totalAlreadyRefunded || 0) + Number(movedAmount || 0);
         const remainingHeld = Math.max(0, Number(totalPaid || 0) - totalRefundedForCategory);
@@ -896,14 +911,14 @@ serve(async (req) => {
             customerEmail: customer?.email || "",
             customerPhone: (customer as { phone?: string } | null)?.phone || undefined,
             bookingRef: rental.rental_number || rentalId.slice(0, 8).toUpperCase(),
-            refundAmount: movedAmount,
-            stripeRefundAmount: actualStripeRefunded || movedAmount,
+            refundAmount: whole ? Number(notifyAmount) : movedAmount,
+            stripeRefundAmount: whole ? Number(notifyAmount) : actualStripeRefunded || movedAmount,
             stripeRefundId: stripeRefundId || undefined,
             refundType,
             refundReason: reason,
-            category,
-            totalRefunded: totalRefundedForCategory,
-            remainingHeld,
+            category: whole ? undefined : category,
+            totalRefunded: whole ? undefined : totalRefundedForCategory,
+            remainingHeld: whole ? undefined : remainingHeld,
             rentalId,
             tenantId: rental.tenant_id || undefined,
             operatorBellAlreadyRaised: bellRaisedByTrigger,

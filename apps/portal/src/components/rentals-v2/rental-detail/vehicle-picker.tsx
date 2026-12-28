@@ -143,6 +143,8 @@ export function VehiclePicker({
       {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: ["rental-detail-v2", rentalId] });
+          // The Agreement part reads the swaps to say "no longer matches the rental".
+          void queryClient.invalidateQueries({ queryKey: ["rental-vehicle-swaps-v2", rentalId], refetchType: "all" });
           onDone(true);
         },
       } as any

@@ -1,6 +1,6 @@
 # QA report · feat-044 · Simpler rentals
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 10 checked
+**Checked by:** Hamza (Claude helped test) · **Status:** 0 of 15 checked
 
 Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add late days", "Close finished rentals" or a payment button on these seed rentals.
 
@@ -74,4 +74,39 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 - **Why by hand:** PRD story 7, spec 02.10.
 - **Do:** New Rental on a computer. Pick dates and scroll so a car's photo is behind the bar.
 - **You should see:** The words at the bottom are easy to read.
+- [ ] Checked
+
+### 11. Refund a payment
+
+- **Why by hand:** PRD story 8, spec 03.2, 03.3.
+- **Do:** Use a rental of your own test customer. Payments → open its payment → Refund. Pick Everything, write a reason, press the button.
+- **You should see:** Each charge listed with its amount, and together the whole payment. Afterwards the payment says refunded in full.
+- [ ] Checked
+
+### 12. Refund one charge, with a calculator
+
+- **Why by hand:** money math, spec 03 rows 2 and 3.
+- **Do:** On another test rental refund half of Everything (Partial, 50%). Work out half of each charge yourself.
+- **You should see:** Your number, the window's and the payment's "refunded" agree to the cent.
+- [ ] Checked
+
+### 13. Cancel a rental paid in cash
+
+- **Why by hand:** PRD story 9, spec 03.5, 03.6.
+- **Do:** Cancel a test rental paid "in person" with Full Refund.
+- **You should see:** The window says the refund is recorded and you give the money back yourself, and so does the message after.
+- [ ] Checked
+
+### 14. A mileage that is too low
+
+- **Why by hand:** PRD story 10, spec 03.9.
+- **Do:** Handover → type 1 as the pickup mileage → press Confirm collection.
+- **You should see:** "Check the mileage first". The confirmation does not open.
+- [ ] Checked
+
+### 15. A payment's date
+
+- **Why by hand:** spec 03.7.
+- **Do:** Take a payment → look at Date, then press it.
+- **You should see:** Today's date, and a calendar in front of the window that you can use.
 - [ ] Checked

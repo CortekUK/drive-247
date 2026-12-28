@@ -244,7 +244,18 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
    * already saved for it, so closing does not replace that time with now.
    */
   const [handedWhen, setHandedWhen] = useState("");
+  /* A mileage that was typed but refused: the car must not go out, or come back,
+     as if it had been saved. A ref, because the click lands right after the blur. */
+  const mileageProblem = useRef<Record<HandoverType, boolean>>({ giving: false, receiving: false });
   const openConfirm = (type: HandoverType, savedAt?: string | null) => {
+    if (mileageProblem.current[type]) {
+      toast({
+        title: "Check the mileage first",
+        description: "The odometer reading you typed was not saved. Correct it or clear it, then confirm.",
+        variant: "destructive",
+      });
+      return;
+    }
     setHandedWhen(savedAt ? toLocalInput(new Date(savedAt)) : "");
     setConfirming(type);
   };
@@ -664,6 +675,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
         minMileage={vehicle?.current_mileage ?? null}
         minMileageWhy="the car's recorded mileage"
         onMileage={(m) => updateMileage.mutate({ type: "giving", mileage: m })}
+        onMileageProblem={(bad) => (mileageProblem.current.giving = bad)}
         onNotes={(notes) => updateNotes.mutate({ type: "giving", notes })}
         onUndo={() => unmarkKeyHanded.mutate("giving")}
         uploading={isUploading}
@@ -684,6 +696,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
         minMileageWhy="the reading when it went out"
         doubtful={(reading) => unlikelyMiles(givingHandover?.mileage, reading, rental.start_date, new Date().toISOString())}
         onMileage={(m) => updateMileage.mutate({ type: "receiving", mileage: m })}
+        onMileageProblem={(bad) => (mileageProblem.current.receiving = bad)}
         onNotes={(notes) => updateNotes.mutate({ type: "receiving", notes })}
         onUndo={() => {
           setClosedHere(false);
@@ -1142,6 +1155,7 @@ function HandoverCard({
   onUpload,
   onDelete,
   onMileage,
+  onMileageProblem,
   onNotes,
   onUndo,
   uploading,
@@ -1164,6 +1178,8 @@ function HandoverCard({
   onUpload: (file: File) => void;
   onDelete: (photo: HandoverPhoto) => void;
   onMileage: (mileage: number | null) => void;
+  /** True while a typed reading is refused or questioned, so not saved. */
+  onMileageProblem?: (bad: boolean) => void;
   onNotes: (notes: string) => void;
   onUndo: () => void;
   uploading: boolean;
@@ -1186,11 +1202,18 @@ function HandoverCard({
 
   const [odometerProblem, setOdometerProblem] = useState<string | null>(null);
   const [doubt, setDoubt] = useState<number | null>(null);
+  const unsaved = odometerProblem !== null || doubt !== null;
+  useEffect(() => onMileageProblem?.(unsaved), [unsaved]); // eslint-disable-line react-hooks/exhaustive-deps
   const commitOdometer = (sure = false) => {
     setDoubt(null);
     const trimmed = odometer.trim();
     const next = trimmed === "" ? null : Number(trimmed);
     if (next !== null && !Number.isFinite(next)) return;
+    // Already saved: the car may have moved on since, so today's floor does not apply.
+    if ((handover?.mileage ?? null) === next) {
+      setOdometerProblem(null);
+      return;
+    }
     /* A reading below the floor is refused, not saved (QA R10.4): it would
        understate the miles driven and the excess charge worked out from them. */
     if (next !== null && (next < 0 || (minMileage != null && next < minMileage))) {
@@ -1202,7 +1225,6 @@ function HandoverCard({
       return;
     }
     setOdometerProblem(null);
-    if ((handover?.mileage ?? null) === next) return;
     const miles = next !== null && !sure ? (doubtful?.(next) ?? null) : null;
     if (miles !== null) {
       setDoubt(miles);
@@ -1363,7 +1385,7 @@ function HandoverCard({
                     It is right, save it
                   </button>
                 </div>
-              ) : minMileage != null ? (
+              ) : minMileage != null && !done ? (
                 <p className="mt-1.5 text-xs text-muted-foreground">
                   At least {minMileage.toLocaleString()} ({minMileageWhy}).
                 </p>

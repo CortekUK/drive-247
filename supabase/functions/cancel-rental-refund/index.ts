@@ -457,16 +457,10 @@ serve(async (req) => {
       }
     }
 
-    // Update vehicle status back to Available
-    if (rental.vehicle_id) {
-      await supabase
-        .from("vehicles")
-        .update({
-          status: "Available",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", rental.vehicle_id);
-    }
+    // The car's status is left alone. Only a rental that has not gone out can be
+    // cancelled here, so this rental never held the car, and writing "Available"
+    // offered a car that another customer still had. The trigger
+    // update_vehicle_status_on_rental_change frees cars, and checks for that.
 
     // Release deposit hold if one exists.
     //
@@ -580,7 +574,8 @@ serve(async (req) => {
       if (refundActuallyHappened) {
         try {
           const refundedTotal = refundType === "full"
-            ? Number(payment.amount) || 0
+            // Only what was still left: an earlier part refund is already recorded.
+            ? Math.max(0, (Number(payment.amount) || 0) - (Number(payment.refund_amount) || 0))
             : Number(refundAmount) || 0;
 
           const { data: apps } = await supabase
