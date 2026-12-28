@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { toProviderId } from "@/lib/payment-provider";
+import { readCompany } from "@/lib/company-read";
 
 interface TenantReminderFields {
   logo_url: string | null;
@@ -52,13 +53,7 @@ export function useSetupReminder(): SetupReminderState {
     queryKey: ["setup-reminder", tenant?.id],
     queryFn: async () => {
       const [tenantRes, bonzahRes] = await Promise.all([
-        (supabase as any)
-          .from("tenants")
-          .select(
-            "logo_url, stripe_onboarding_complete, stripe_account_status, own_stripe_account_id, own_stripe_test_account_id, integration_bonzah, bonzah_username, payment_provider"
-          )
-          .eq("id", tenant!.id)
-          .single(),
+        readCompany(tenant!.id, "logo_url, stripe_onboarding_complete, stripe_account_status, own_stripe_account_id, own_stripe_test_account_id, integration_bonzah, bonzah_username, payment_provider"),
         // A rejected application does not count — the tenant still has work to do.
         (supabase as any)
           .from("bonzah_onboarding_submissions")

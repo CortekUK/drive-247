@@ -15,9 +15,9 @@
 import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { openAddCard } from "@/lib/card-skip";
+import { readCompany } from "@/lib/company-read";
 
 export function useBookingSiteHeld(): { held: boolean; loading: boolean } {
   const { tenant } = useTenant();
@@ -26,11 +26,7 @@ export function useBookingSiteHeld(): { held: boolean; loading: boolean } {
     enabled: !!tenant?.id,
     staleTime: 30_000,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("tenants")
-        .select("booking_site_held")
-        .eq("id", tenant!.id)
-        .maybeSingle();
+      const { data, error } = await readCompany(tenant!.id, "booking_site_held");
       if (error) return false;
       return (data as { booking_site_held?: boolean } | null)?.booking_site_held === true;
     },

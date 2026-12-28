@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabaseUntyped } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { SUCCESS_LINGER_MS } from "@/components/migration/constants";
 import { deriveMigrationView, type MigrationBlockerState } from "@/hooks/migration-view";
+import { readCompany } from "@/lib/company-read";
 
 export type { MigrationBlockerState };
 
@@ -53,11 +53,7 @@ export function useMigrationStatus() {
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["migration-blocker", tenantId] as const,
     queryFn: async (): Promise<MigrationStatusRow | null> => {
-      const { data, error } = await supabaseUntyped
-        .from("tenants")
-        .select(MIGRATION_COLUMNS)
-        .eq("id", tenantId!)
-        .single();
+      const { data, error } = await readCompany(tenantId!, MIGRATION_COLUMNS);
       if (error) throw error;
       return (data ?? null) as MigrationStatusRow | null;
     },

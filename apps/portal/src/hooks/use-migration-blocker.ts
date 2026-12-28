@@ -6,6 +6,7 @@ import { supabase, supabaseUntyped } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { toast } from "@/hooks/use-toast";
 import { deriveMigrationView } from "./migration-view";
+import { readCompany } from "@/lib/company-read";
 
 export type MigrationBlockerState = "off" | "soft" | "hard";
 
@@ -58,11 +59,7 @@ export function useMigrationBlocker() {
   } = useQuery({
     queryKey,
     queryFn: async (): Promise<MigrationBlockerRow | null> => {
-      const { data, error } = await supabaseUntyped
-        .from("tenants")
-        .select(MIGRATION_COLUMNS)
-        .eq("id", tenantId!)
-        .single();
+      const { data, error } = await readCompany(tenantId!, MIGRATION_COLUMNS);
       if (error) throw error;
       return (data ?? null) as MigrationBlockerRow | null;
     },

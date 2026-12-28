@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { calculateDuration, getRentalStatus } from "@/lib/rental-utils";
 import { useTenant } from "@/contexts/TenantContext";
+import { matchesRentalSearch } from "@/lib/rental-search";
 import { countStatuses, openRentalStatus, owedCents, rentalDaysLate } from "@/components/rentals-v2/rental-late";
 
 export interface RentalFilters {
@@ -146,13 +147,12 @@ export const useEnhancedRentals = (filters: RentalFilters = {}, { showLate = fal
     cancellationRequested
   } = filters;
 
-  // Create a stable query key by serializing Date objects to strings. Status and
-  // page are not in it: they only pick from the rentals already read (below), so
+  // Create a stable query key by serializing Date objects to strings. Search, status
+  // and page are not in it: they only pick from the rentals already read (below), so
   // changing them is instant and the status counts never blink out.
   const stableQueryKey = [
     "enhanced-rentals",
     tenant?.id,
-    search,
     paymentMode,
     duration,
     durationMin,
@@ -171,7 +171,8 @@ export const useEnhancedRentals = (filters: RentalFilters = {}, { showLate = fal
   ];
 
   const pick = useCallback(
-    (everyStatus: EnhancedRental[]) => {
+    (everyRental: EnhancedRental[]) => {
+      const everyStatus = search ? everyRental.filter((r) => matchesRentalSearch(r, search)) : everyRental;
       // The status filter comes last, so the counts say how many each status
       // button would show ('active' and 'Active' are both used).
       const statusCounts = countStatuses(everyStatus.map((r) => r.computed_status));
@@ -205,7 +206,7 @@ export const useEnhancedRentals = (filters: RentalFilters = {}, { showLate = fal
         totalPages: Math.ceil(enhancedRentals.length / pageSize)
       };
     },
-    [status, page, pageSize],
+    [search, status, page, pageSize],
   );
 
   return useQuery({
@@ -375,15 +376,6 @@ export const useEnhancedRentals = (filters: RentalFilters = {}, { showLate = fal
           // Apply payment mode filter
           if (paymentMode !== "all") {
             if (rental.payment_mode !== paymentMode) return false;
-          }
-
-          // Apply search filter (client-side for related fields)
-          if (search) {
-            const searchLower = search.toLowerCase();
-            const matchesRentalNumber = rental.rental_number?.toLowerCase().includes(searchLower);
-            const matchesCustomer = rental.customer?.name?.toLowerCase().includes(searchLower);
-            const matchesVehicle = rental.vehicle?.reg?.toLowerCase().includes(searchLower);
-            if (!matchesRentalNumber && !matchesCustomer && !matchesVehicle) return false;
           }
 
           // Apply duration filter (custom range takes precedence)

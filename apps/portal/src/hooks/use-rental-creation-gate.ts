@@ -1,7 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useIsLean } from "@/lib/lean-context";
 import { usePortalOnV2 } from "@/lib/v2-context";
@@ -16,6 +15,7 @@ import {
   isRentalCreationBlocked,
   type StripeConnectTenant,
 } from "@/lib/stripe-connect-status";
+import { readCompany } from "@/lib/company-read";
 
 /**
  * Should the New Rental flow be blocked because Stripe Connect is not usable?
@@ -62,13 +62,7 @@ export function useRentalCreationGate() {
   const { data, isLoading } = useQuery({
     queryKey: ["rental-creation-gate", tenant?.id],
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from("tenants")
-        .select(
-          "stripe_onboarding_complete, stripe_account_status, own_stripe_account_id, own_stripe_test_account_id, payment_provider",
-        )
-        .eq("id", tenant!.id)
-        .single();
+      const { data, error } = await readCompany(tenant!.id, "stripe_onboarding_complete, stripe_account_status, own_stripe_account_id, own_stripe_test_account_id, payment_provider");
 
       if (error) throw error;
       return data as StripeConnectTenant;

@@ -78,8 +78,12 @@ const getDateRanges = (): DateRange[] => {
   ];
 };
 
+/** One design only: the old one asks for its own numbers, which v2 threw away (feat-047, 01.1). */
 export default function DashboardPage() {
-  const v2 = useV2('dashboard');
+  return useV2('dashboard') ? <DashboardV2 /> : <LegacyDashboard />;
+}
+
+function LegacyDashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { appUser } = useAuth();
@@ -151,8 +155,6 @@ export default function DashboardPage() {
     if (canView('pl_dashboard')) cards.add('pl_dashboard');
     return cards;
   }, [canView]);
-
-  if (v2) return <DashboardV2 />;
 
   return (
     <div className="container mx-auto py-4 space-y-4 px-3 sm:px-4">

@@ -1,8 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
+import { readCompany } from "@/lib/company-read";
 
 /**
  * Whether this tenant has already accepted the Drive247 platform Terms of
@@ -30,11 +30,7 @@ export function usePlatformTos() {
   const query = useQuery({
     queryKey: ["platform-tos", tenant?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("tenants")
-        .select("platform_tos_accepted_at, platform_tos_version")
-        .eq("id", tenant!.id)
-        .single();
+      const { data, error } = await readCompany(tenant!.id, "platform_tos_accepted_at, platform_tos_version");
 
       if (error) throw error;
       return data;

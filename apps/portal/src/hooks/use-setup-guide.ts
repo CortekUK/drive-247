@@ -5,6 +5,7 @@ import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
 import { useSetupStatus } from "@/hooks/use-setup-status";
 import { useBonzahBalance } from "@/hooks/use-bonzah-balance";
 import type { ExplainerId } from "@/lib/explainers";
+import { readCompany } from "@/lib/company-read";
 
 export interface SetupGuideItem {
   id: string;
@@ -104,13 +105,7 @@ export function useSetupGuide(): SetupGuideState {
         rentalsRes,
         agreementsSentRes,
       ] = await Promise.all([
-        (supabase as any)
-          .from("tenants")
-          .select(
-            "logo_url, company_name, contact_email, contact_phone, phone, address, stripe_mode, security_deposit_enabled, global_deposit_amount, boldsign_test_brand_id, boldsign_live_brand_id, integration_veriff"
-          )
-          .eq("id", tid)
-          .single(),
+        readCompany(tid, "logo_url, company_name, contact_email, contact_phone, phone, address, stripe_mode, security_deposit_enabled, global_deposit_amount, boldsign_test_brand_id, boldsign_live_brand_id, integration_veriff"),
         head("vehicles"),
         // An empty string is not a photo — `is not null` alone would tick this
         // for every vehicle saved through a form that writes "" for untouched
