@@ -18,6 +18,9 @@ The Rentals list in the portal, for companies on the new Rentals: which word a r
 - **01.10** The graph is 72px tall instead of 140px, on the Rentals page only.
 - **01.11** A company that worked in v1 and is only looking at v2 keeps the old words: nobody closed its old rentals.
 - **01.12** The customer's own portal, the older Rentals page and the analytics page are unchanged.
+- **01.13** The status buttons pick rows, not the graph: it follows the search and the other filters only, so its figures and height do not change when a button is pressed.
+- **01.14** Under Late, the car gone longest is first. Every other list stays newest first.
+- **01.15** On a phone, where Owed and Status are a swipe away, a late or owing rental says so under its number: "27 days late", "$124.30 owed". A manager without Payments sees no amount.
 
 ## Worked examples
 Days late. New York is five hours behind UTC in December.
@@ -63,7 +66,7 @@ Nothing here takes or changes money. Owed is hidden from managers without Paymen
 | Statement | Proved by |
 |---|---|
 | 01.1 to 01.5, 01.7, both tables of worked examples | `evals/01-late-owed-and-status.test.ts` (Vitest) |
-| 01.1, 01.5 to 01.12 on screen | QA report items 1 to 4 and 9 (a person has to see it) |
+| 01.1, 01.5 to 01.15 on screen | QA report items 1 to 4 and 9 (a person has to see it) |
 
 ## Not in this spec
-The calendar, which already says "Overdue" for these rentals (feat-024). Sorting late rentals to the top: the list stays newest first.
+The calendar, which already says "Overdue" for these rentals (feat-024). Late rentals are not moved to the top of the full list.

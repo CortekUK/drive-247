@@ -51,7 +51,7 @@ import { deriveRentalDetail, useRentalAgreementLive, useRentalDetailV2, type Ren
 import { AutoSkeleton } from "@/components/skeleton-v2/auto-skeleton";
 import { skeletonFaker } from "@/lib/skeleton-data";
 import { useSkeletonLoading } from "@/hooks/use-skeleton-loading";
-import { STAGES, stagesFor, readStage, stageHref, type StageId, type StageProps } from "./stages";
+import { STAGES, stagesFor, readStage, stageHref, takePaymentHref, type StageId, type StageProps } from "./stages";
 import { StageCustomer } from "./stage-customer";
 import { StageVehicle } from "./stage-vehicle";
 import { StageWhenWhere } from "./stage-when-where";
@@ -204,6 +204,10 @@ export function RentalDetailV2() {
     [id, router]
   );
 
+  const onTakePayment = useCallback(() => {
+    if (id) router.replace(takePaymentHref(id), { scroll: false });
+  }, [id, router]);
+
   const onRefetch = useCallback(() => {
     void refetch();
   }, [refetch]);
@@ -272,7 +276,7 @@ export function RentalDetailV2() {
         )}
         <PhoneHeading detail={detail} answers={answers} />
         {!isLoading && !extension && !periodView && !overview && (
-          <NeedsBar detail={detail} answers={answers} stage={stage} onStage={onStage} readOnly={readOnly} />
+          <NeedsBar detail={detail} answers={answers} stage={stage} onStage={onStage} onTakePayment={onTakePayment} readOnly={readOnly} />
         )}
         {!isLoading && <CancelRequestedBar rental={detail.rental} stage={stage} onStage={onStage} />}
         {/* Only before pickup: the list is empty after it, and its loading

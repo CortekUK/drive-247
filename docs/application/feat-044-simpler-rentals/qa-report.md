@@ -31,7 +31,7 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 
 - **Why by hand:** spec 01.10.
 - **Do:** Open Rentals on your phone.
-- **You should see:** A shorter graph, the buttons slide sideways, and the first rental is nearer the top.
+- **You should see:** A shorter graph, the buttons slide sideways, and late or owing rentals say so under their number.
 - [ ] Checked
 
 ### 5. The left list
@@ -45,7 +45,7 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 
 - **Why by hand:** PRD story 5, spec 02.5 to 02.7.
 - **Do:** Go through all eight parts of R-NW17. Press "Take a payment", then "Go to Handover" (it says "Mark as returned" on a rental whose pickup was recorded). Do not confirm anything there.
-- **You should see:** The bar on every part. The first button opens Payments, the second opens Handover.
+- **You should see:** The bar on every part. The first button opens the payment window, the second opens Handover. Close the window without paying.
 - [ ] Checked
 
 ### 7. No bar when nothing is wrong
@@ -59,7 +59,7 @@ Where: https://northwind.portal.ray2.drive-247.com/rentals. Do not press "Add la
 
 - **Why by hand:** PRD story 6, spec 02.8.
 - **Do:** Open R-NW17 on your phone.
-- **You should see:** The number, the customer and "N days late" at the top.
+- **You should see:** The number and the customer at the top, and "N days late" once, in the bar under them.
 - [ ] Checked
 
 ### 9. A manager without Payments

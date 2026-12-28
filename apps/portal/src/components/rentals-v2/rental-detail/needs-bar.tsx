@@ -31,12 +31,15 @@ export function NeedsBar({
   answers,
   stage,
   onStage,
+  onTakePayment,
   readOnly,
 }: {
   detail: RentalDetailV2;
   answers: RentalAnswers | null;
   stage: StageId;
   onStage: (stage: StageId) => void;
+  /** Opens Payments with the payment window already up, so it is one press. */
+  onTakePayment: () => void;
   readOnly: boolean;
 }) {
   const late = answers?.daysLate ?? 0;
@@ -71,12 +74,17 @@ export function NeedsBar({
       {(take || back) && (
         <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
           {take && (
-            <Button variant={back ? "outline" : "default"} className="h-9 rounded-full px-3.5" onClick={() => onStage("payments")}>
+            <Button variant={back && answers.pickupRecorded ? "outline" : "default"} className="h-9 rounded-full px-3.5" onClick={onTakePayment}>
               Take a payment
             </Button>
           )}
           {back && (
-            <Button className="h-9 rounded-full px-3.5" onClick={() => onStage("handover")}>
+            <Button
+              // With no pickup recorded, Handover waits for the money: payment first.
+              variant={take && !answers.pickupRecorded ? "outline" : "default"}
+              className="h-9 rounded-full px-3.5"
+              onClick={() => onStage("handover")}
+            >
               {/* With no pickup written down, Handover asks for that first, so
                   "Mark as returned" would open a page that cannot do it yet. */}
               {answers.pickupRecorded ? "Mark as returned" : "Go to Handover"}
@@ -88,8 +96,12 @@ export function NeedsBar({
   );
 }
 
-/** Phones have no left list, so the page itself says which rental this is. */
+/**
+ * Phones have no left list, so the page itself says which rental this is. A late
+ * one is left to the bar right under it, which says how late.
+ */
 export function PhoneHeading({ detail, answers }: { detail: RentalDetailV2; answers: RentalAnswers | null }) {
+  const status = answers && answers.daysLate === 0 ? answers.status : null;
   return (
     <div className="mb-3 shrink-0 md:hidden">
       <p className="truncate font-heading text-xl font-extrabold tracking-tight">{detail.rentalNumber ?? "New rental"}</p>
@@ -97,10 +109,10 @@ export function PhoneHeading({ detail, answers }: { detail: RentalDetailV2; answ
         {detail.customerName && (
           <>
             <span className="min-w-0 truncate">{detail.customerName}</span>
-            <span aria-hidden>·</span>
+            {status && <span aria-hidden>·</span>}
           </>
         )}
-        {answers && <span className={cn("shrink-0 font-medium", statusToneClass(answers.status.tone))}>{answers.status.text}</span>}
+        {status && <span className={cn("shrink-0 font-medium", statusToneClass(status.tone))}>{status.text}</span>}
       </p>
     </div>
   );

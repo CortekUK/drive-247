@@ -177,6 +177,8 @@ export const useEnhancedRentals = (filters: RentalFilters = {}, { showLate = fal
       const statusCounts = countStatuses(everyStatus.map((r) => r.computed_status));
       const enhancedRentals =
         status === "all" ? everyStatus : everyStatus.filter((r) => r.computed_status.toLowerCase() === status.toLowerCase());
+      // Late: the car that has been gone longest is the one to call first.
+      if (status.toLowerCase() === "late") enhancedRentals.sort((a, b) => (b.days_late ?? 0) - (a.days_late ?? 0));
 
       // Paginate filtered results
       const startIndex = (page - 1) * pageSize;
@@ -196,6 +198,7 @@ export const useEnhancedRentals = (filters: RentalFilters = {}, { showLate = fal
       return {
         rentals: paginatedRentals,
         allRentals: enhancedRentals,
+        everyRentals: everyStatus,
         stats,
         totalCount: enhancedRentals.length,
         statusCounts,
