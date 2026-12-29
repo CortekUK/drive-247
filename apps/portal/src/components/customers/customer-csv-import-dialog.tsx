@@ -225,7 +225,7 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className={`max-w-2xl max-h-[85vh] overflow-y-auto ${PHONE_FORM_DIALOG}`}>
-        <DialogHeader>
+        <DialogHeader className="text-left">
           <DialogTitle className="flex items-center gap-2">
             <FileSpreadsheet className="h-5 w-5" />
             Import customers from CSV

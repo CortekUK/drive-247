@@ -65,7 +65,7 @@ function StatementContent({
     <div style={containerStyle} className={printable ? "" : "space-y-6"}>
       {/* Company header */}
       <div
-        className={printable ? "" : "border-b pb-6 flex items-start justify-between gap-4"}
+        className={printable ? "" : "border-b pb-6 flex items-start justify-between gap-4 max-sm:flex-col"}
         style={printable ? { borderBottom: "1px solid #d1d5db", paddingBottom: 24, marginBottom: 24, display: "flex", justifyContent: "space-between", alignItems: "flex-start" } : undefined}
       >
         <div>
@@ -80,7 +80,7 @@ function StatementContent({
             </h1>
           )}
         </div>
-        <div className={printable ? "" : "text-right"} style={printable ? { textAlign: "right" } : undefined}>
+        <div className={printable ? "" : "text-right max-sm:text-left"} style={printable ? { textAlign: "right" } : undefined}>
           <div style={{ fontSize: printable ? 18 : undefined, fontWeight: 700, letterSpacing: 0.5 }} className={printable ? "" : "text-lg font-bold tracking-wide"}>
             STATEMENT OF ACCOUNT
           </div>
@@ -113,7 +113,8 @@ function StatementContent({
           return (
             <div
               key={g.rentalId ?? "account"}
-              className={printable ? "" : "border rounded-lg overflow-hidden"}
+              // On a phone: tighter cells so "Outstanding" fits, and a swipe if a big number still does not.
+              className={printable ? "" : "border rounded-lg overflow-x-auto max-sm:[&_table]:!text-xs max-sm:[&_td]:!px-2 max-sm:[&_th]:!px-2"}
               style={printable ? { border: "1px solid #d1d5db", borderRadius: 8, overflow: "hidden", marginBottom: 20, breakInside: "avoid" } : { breakInside: "avoid" }}
             >
               <div style={{ padding: "10px 12px", background: "#f3f4f6", display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
@@ -322,7 +323,7 @@ export function CustomerStatementDialog({ open, onOpenChange, customerId }: Prop
             />
           ) : null}
 
-          <div className="flex justify-end gap-2 border-t pt-4">
+          <div className="flex justify-end gap-2 border-t pt-4 max-sm:flex-col-reverse">
             <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
             <Button onClick={handlePrint} disabled={!hasData}>
               <Download className="h-4 w-4 mr-2" />

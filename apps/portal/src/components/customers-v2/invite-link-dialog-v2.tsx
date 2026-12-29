@@ -128,7 +128,7 @@ export function InviteLinkDialogV2({ open, onOpenChange }: { open: boolean; onOp
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-4 px-8 py-4 max-sm:shrink-0 max-sm:px-4">
+        <div className="flex items-center justify-between gap-4 px-8 py-4 max-sm:shrink-0 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-2 max-sm:px-4">
           {link ? (
             <>
               <Button variant="outline" className="h-10 rounded-full px-5" onClick={make} disabled={loading}>

@@ -1024,13 +1024,18 @@ const CustomersList = () => {
                 opens the customer, and the rest of the old menu (edit, verify,
                 approve, delete) is on the record. Phone and Balance are on the record too, and still
                 in the CSV export. Headings do not sort: newest added first. */}
-            <ListTable rows={customerRows} fillViewport>
+            {/* On a phone the email sits under the name, so the ID check and Block
+                are on the screen without scrolling sideways. */}
+            <ListTable rows={customerRows} fillViewport minWidth="min-w-0 md:min-w-[720px]">
               <ListTableHeader>
-                <ListHead className={canBlock ? "w-[31%]" : "w-[35%]"}>Name</ListHead>
-                <ListHead className={canBlock ? "w-[38%]" : "w-[45%]"}>Email</ListHead>
-                <ListHead className={canBlock ? "w-[18%]" : "w-[20%]"} data-tour="customers-verified-column">Verification</ListHead>
+                <ListHead className={canBlock ? "w-[43%] md:w-[31%]" : "w-[62%] md:w-[35%]"}>Name</ListHead>
+                <ListHead className={`max-md:hidden ${canBlock ? "w-[38%]" : "w-[45%]"}`}>Email</ListHead>
+                <ListHead className={canBlock ? "w-[33%] md:w-[18%]" : "w-[38%] md:w-[20%]"} data-tour="customers-verified-column">
+                  <span className="md:hidden">ID check</span>
+                  <span className="max-md:hidden">Verification</span>
+                </ListHead>
                 {canBlock && (
-                  <ListHead className="w-[13%]">
+                  <ListHead className="w-[24%] md:w-[13%]">
                     <span className="sr-only">Block or unblock</span>
                   </ListHead>
                 )}
@@ -1076,6 +1081,9 @@ const CustomersList = () => {
                             </span>
                           )}
                         </div>
+                        {customer.email && (
+                          <span className="mt-0.5 block truncate text-xs text-muted-foreground md:hidden">{customer.email}</span>
+                        )}
                         {customer.is_blocked && (
                           <p
                             className="mt-0.5 truncate text-xs text-muted-foreground"
@@ -1085,7 +1093,7 @@ const CustomersList = () => {
                           </p>
                         )}
                       </ListCell>
-                      <ListCell>
+                      <ListCell className="max-md:hidden">
                         {customer.email ? (
                           <span className={`block truncate ${LIST_CLASSES.text}`} title={customer.email}>
                             {customer.email}
@@ -1122,11 +1130,11 @@ const CustomersList = () => {
                         )}
                       </ListCell>
                       {canBlock && (
-                        <ListCell className="text-right">
+                        <ListCell className="text-right max-md:pl-0">
                           <ButtonV2
                             size="xs"
                             variant="outline"
-                            className={customer.is_blocked ? undefined : "text-destructive hover:text-destructive"}
+                            className={`max-md:[&_svg]:hidden ${customer.is_blocked ? "" : "text-destructive hover:text-destructive"}`}
                             data-tour="customer-row-block"
                             aria-label={`${customer.is_blocked ? "Unblock" : "Block"} ${customer.name}`}
                             onClick={(e) => {

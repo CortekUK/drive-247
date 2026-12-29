@@ -62,7 +62,6 @@ import {
   addDaysIso,
   isIsoDate,
   resolveBrowserTimezone,
-  todayIso,
 } from "./time-utils";
 import { useStaffBooking } from "./staff-booking";
 import { firstLegalPickup, firstLegalReturnDay, firstLegalReturnSlot, pickupFloor } from "./trip-window";
@@ -481,10 +480,7 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
     });
   }, [bookedDates.clashFor, quoteStart, quoteEnd, form.pickupTime, form.dropoffTime]);
 
-  const minPickupIso = useMemo(
-    () => addDaysIso(todayIso(), Math.max(0, Math.ceil(rules.leadTimeHours / 24))),
-    [rules.leadTimeHours],
-  );
+  const minPickupIso = useMemo(() => pickupFloor(rules), [rules]);
 
   const isPickupDateDisabled = useCallback(
     (date: Date) => {

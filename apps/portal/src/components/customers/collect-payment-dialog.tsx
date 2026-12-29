@@ -277,7 +277,7 @@ export const CollectPaymentDialog = ({ open, onOpenChange, customerId }: Collect
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!busy) onOpenChange(v); }}>
       <DialogContent className={`sm:max-w-[440px] ${PHONE_FORM_DIALOG}`}>
-        <DialogHeader>
+        <DialogHeader className="text-left">
           <DialogTitle className="flex items-center gap-2">
             <Banknote className="h-5 w-5 text-primary" />
             Collect Payment
@@ -338,7 +338,7 @@ export const CollectPaymentDialog = ({ open, onOpenChange, customerId }: Collect
           <Button className="w-full h-11" onClick={handleRecord} disabled={!validAmount || busy}>
             {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Recording...</> : <><DollarSign className="h-4 w-4 mr-2" /> Record manually</>}
           </Button>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             <Button variant="outline" className="h-10 gap-2" onClick={handleStripe} disabled={!validAmount || busy}>
               {stripeLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
               <span className="text-sm">{pay.chargeLabel}</span>
@@ -348,7 +348,7 @@ export const CollectPaymentDialog = ({ open, onOpenChange, customerId }: Collect
               <span className="text-sm">Email link</span>
             </Button>
           </div>
-          <button type="button" className="w-full text-center text-xs text-muted-foreground hover:text-foreground py-1" onClick={() => onOpenChange(false)} disabled={busy}>
+          <button type="button" className="w-full text-center text-xs text-muted-foreground hover:text-foreground py-1 max-sm:h-10 max-sm:text-sm" onClick={() => onOpenChange(false)} disabled={busy}>
             Cancel
           </button>
         </div>

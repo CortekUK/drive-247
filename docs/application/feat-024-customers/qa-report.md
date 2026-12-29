@@ -1,13 +1,13 @@
 # QA report · feat-024 · Customers
 
-**Checked by:** Hamza · **Status:** 5 of 66 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
+**Checked by:** Hamza · **Status:** 5 of 67 ticked · **Evals:** 28/35 on staging, 11 Dec 2026 (see below)
 
 Every item below was run between 7 and 12 Dec 2026, by Hamza with Claude driving the browser.
 "Seen" says what happened. **A box is ticked only when Hamza confirms it in his own words.**
 
 | Part | Where | Ticked |
 |---|---|---|
-| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 5 of 64 |
+| 1. Full check | ray2 (`northwind.portal.ray2.drive-247.com`, `northwind.ray2.drive-247.com`) and, after the migrations, staging | 5 of 65 |
 | 2. Staging look | `northwind.portal.staging.drive-247.com`, `northwind.staging.drive-247.com` | 0 of 2 |
 | 3. Production check | northwind, live | not started (after the relay) |
 
@@ -389,6 +389,12 @@ On ray2: `northwind.portal.ray2.drive-247.com/customers` and `northwind.ray2.dri
 - **You should see:** "Record a new traffic fine or penalty" on the left under the title. Three steps: Who and what, Amount and dates, Notes and files. Next says what is missing and does not move on. Back keeps what was typed. The two buttons are in separate rows with a space between them.
 - [x] Checked · Hamza · 28 Dec 2026 · on https://northwind.portal.ray2.drive-247.com/customers
 - **They said:** "Looks right"
+
+### D12. Customers on a phone
+- **Why by hand:** spec 10.18 to 10.20, screens
+- **Do:** on your phone open Customers, then Sara Test, then the Rentals tab, then the Money tab. On Money press Statement, close it, then press Collect a payment and press Cancel.
+- **You should see:** no table has to be swiped sideways: the ID check, the status and the amounts are on the screen. On the Statement the Outstanding amounts can be read. The buttons are one per row.
+- [ ] Checked
 
 ## Part 2 · Staging look
 
