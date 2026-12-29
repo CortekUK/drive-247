@@ -193,7 +193,7 @@ function AimDialog({
         <div className="space-y-5">
           <Field
             label="Apply to"
-            hint="The provider applies money by category, in the order shown. A payment that falls short lands on the categories nearest the top."
+            hint="Money is applied by category, in the order shown. A payment that falls short lands on the categories nearest the top."
           >
             <ul className="divide-y divide-foreground/5 overflow-hidden rounded-3xl bg-muted/40">
               {targets.map((t) => {
@@ -275,7 +275,7 @@ function AimDialog({
               ? "Tick at least one category and enter an amount."
               : `Will open the payment window for ${usd(cents)} against ${list(
                   categories
-                )}. Nothing is charged until you finish there.`}
+                )}. Nothing is taken until you finish there.`}
           </p>
         </div>
       )}
