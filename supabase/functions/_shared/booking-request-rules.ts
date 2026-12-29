@@ -68,6 +68,12 @@ export function requestState(r: RequestFacts): RequestState | null {
   return r.answerBy || r.repriced ? "waiting" : "unsent";
 }
 
+/**
+ * A payment row in one of these is money the company holds. Then the request cannot be taken
+ * back, declined or run out: the rental is cancelled instead, which says what happens to the money.
+ */
+export const MONEY_TAKEN = ["Applied", "Partial", "Completed", "Credit"];
+
 /** An email nobody proves holds the car no longer than an unpaid card form does. */
 export const UNSENT_MINUTES = 30;
 

@@ -15,7 +15,7 @@
 // A rental that is not theirs is "not found", never "not allowed".
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
-import { requestState, type RequestState } from '../_shared/booking-request-rules.ts';
+import { MONEY_TAKEN, requestState, type RequestState } from '../_shared/booking-request-rules.ts';
 import { linkHoldEndsMs, zonedMs } from '../_shared/split-payments-rules.ts';
 import {
   emailCustomer, esc, history, loadRentalCtx, owedCents, prettyDay, prettyTime, tellCompany, type RentalCtx, type Row,
@@ -51,6 +51,13 @@ async function stateOf(sb: Sb, rentalId: string): Promise<RequestState | null> {
     payWay: data.pay_way, madeByStaff: data.created_by !== null, answerBy: data.hold_expires_at, repriced: data.status === 'void',
     status: rental.status, approvalStatus: rental.approval_status, paymentStatus: rental.payment_status,
   });
+}
+
+/** Has the company already taken some of the money? A part payment leaves the rental "pending". */
+async function moneyTaken(sb: Sb, rentalId: string): Promise<boolean> {
+  const { data, error } = await sb.from('payments').select('id').eq('rental_id', rentalId).in('status', MONEY_TAKEN).limit(1);
+  if (error) throw error;
+  return !!data?.length;
 }
 
 /** Change the rental only while it still waits for an answer. False: somebody else was first. */
@@ -99,6 +106,7 @@ Deno.serve(async (req) => {
       if (action === 'withdraw') {
         if (state === 'accepted') return refuse(409, 'answered', 'The company has already accepted this. Ask them to cancel it.');
         if (state === 'over') return OVER();
+        if (await moneyTaken(sb, rentalId)) return refuse(409, 'paid', 'The company has already taken a payment for this. Ask them to cancel it.');
         // The rental says "cancelled" in the customer's own list, with these words.
         if (!(await settle(sb, rentalId, { status: 'Cancelled', cancellation_reason: 'You took this request back' }))) return ANSWERED();
         if (state === 'waiting') {
@@ -173,6 +181,7 @@ Deno.serve(async (req) => {
       return jsonResponse({ ok: true, state: 'accepted' });
     }
 
+    if (await moneyTaken(sb, rentalId)) return refuse(409, 'paid', 'You have already taken a payment for this booking. Use Cancel rental in Payments instead.');
     const note = text(body.note).slice(0, 300);
     if (!(await settle(sb, rentalId, { status: 'Cancelled', approval_status: 'rejected', cancellation_reason: note || 'rejected_by_admin' }))) return ANSWERED();
     await emailCustomer(sb, ctx, {
