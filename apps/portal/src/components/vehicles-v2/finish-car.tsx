@@ -68,7 +68,7 @@ export function FinishCar({
               <p className="text-xs text-muted-foreground">{i.why}</p>
             </div>
             {i.key === "miles" && (
-              <Button variant="ghost" size="sm" className="shrink-0 max-sm:order-last" onClick={() => keep(KEYS.unlimited, setUnlimited)}>
+              <Button variant="ghost" size="sm" className="shrink-0 max-sm:order-last max-sm:-ml-3" onClick={() => keep(KEYS.unlimited, setUnlimited)}>
                 Keep unlimited
               </Button>
             )}

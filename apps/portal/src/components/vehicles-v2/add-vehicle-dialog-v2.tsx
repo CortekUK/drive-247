@@ -79,7 +79,7 @@ const STEPS: Step[] = [
     name: "Rates",
     art: AddVehicleRatesArt,
     title: "What do you charge?",
-    line: "I suggest a price under each. Don't rent by the week or month? Switch that off later, on the car's page.",
+    line: "I suggest a price for each. You can switch off weeks or months later.",
     fields: ["daily_rent", "weekly_rent", "monthly_rent", "security_deposit"],
   },
   {
@@ -292,7 +292,15 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
 
   const next = async () => {
     const ok = await form.trigger(STEPS[step].fields);
-    if (!ok) return;
+    if (!ok) {
+      // On a phone the box that stopped it can be out of sight.
+      requestAnimationFrame(() =>
+        document
+          .querySelector('[data-tour="add-vehicle-fields"] [aria-invalid="true"]')
+          ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+      );
+      return;
+    }
     // Said here, not after the last screen.
     if (STEPS[step].fields.includes("reg")) {
       const reg = form.getValues("reg");
@@ -549,7 +557,7 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
             key={step}
             className="flex h-[min(500px,calc(100dvh-7rem))] flex-col items-center overflow-y-auto px-10 pt-8 max-sm:h-auto max-sm:min-h-0 max-sm:flex-1 max-sm:overflow-y-auto max-sm:px-4 max-sm:pt-6 duration-200 ease-out animate-in fade-in-0 slide-in-from-bottom-3 motion-reduce:animate-none"
           >
-            <screen.art className="max-w-[230px]" />
+            <screen.art className="max-w-[230px] max-sm:max-w-[120px]" />
             <h3 className="mt-4 text-center text-xl font-medium leading-snug text-foreground [text-wrap:balance]">{screen.title}</h3>
             <p className="mx-auto mt-1.5 min-h-[2lh] max-w-[24rem] text-center text-sm leading-relaxed text-muted-foreground [text-wrap:balance]">
               {screen.line}
