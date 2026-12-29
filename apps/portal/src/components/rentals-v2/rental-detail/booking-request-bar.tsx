@@ -14,7 +14,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import { CalendarClock, Loader2 } from "lucide-react";
-import { requestState } from "@nw/lib/booking/request-rules";
+import { MONEY_TAKEN, requestState } from "@nw/lib/booking/request-rules";
 import { Button } from "@/components/ui-v2/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui-v2/dialog";
 import { Label } from "@/components/ui-v2/label";
@@ -50,7 +50,8 @@ export function BookingRequestBar({ rental, readOnly, onChanged }: { rental: Ren
   const queryClient = useQueryClient();
   const open = lower(rental.status) === "pending" && lower(rental.approval_status) === "pending" && lower(rental.payment_status) === "pending";
   const plan = useQuery({
-    queryKey: ["booking-request", rental.id],
+    // The price is in the key: when staff change it, the answer time goes too.
+    queryKey: ["booking-request", rental.id, rental.monthly_amount],
     queryFn: async () => {
       const { data, error } = await supabaseUntyped
         .from("rental_payment_plans")
@@ -59,6 +60,17 @@ export function BookingRequestBar({ rental, readOnly, onChanged }: { rental: Ren
         .maybeSingle();
       if (error) throw error;
       return data as { status: string; pay_way: string | null; created_by: string | null; hold_expires_at: string | null } | null;
+    },
+    enabled: open,
+    refetchOnWindowFocus: true,
+  });
+  // Some of the money is already here: it cannot be declined any more, only accepted or cancelled.
+  const money = useQuery({
+    queryKey: ["rental-payments", "request-money", rental.id],
+    queryFn: async () => {
+      const { data, error } = await supabaseUntyped.from("payments").select("id").eq("rental_id", rental.id).in("status", MONEY_TAKEN).limit(1);
+      if (error) throw error;
+      return !!data?.length;
     },
     enabled: open,
     refetchOnWindowFocus: true,
@@ -104,15 +116,17 @@ export function BookingRequestBar({ rental, readOnly, onChanged }: { rental: Ren
         <p className="mt-1 text-[12px] text-muted-foreground">
           {!sent
             ? "The customer has not confirmed their email. If they don't, the car is let go by itself."
-            : plan.data.hold_expires_at
-              ? `Answer by ${answerByText(plan.data.hold_expires_at, tenant?.timezone)}, or it is declined by itself.`
-              : "Accept or decline it. They pay you at pickup."}
+            : money.data
+              ? "You have taken a payment. Accept it so the customer knows it is confirmed."
+              : plan.data.hold_expires_at
+                ? `Answer by ${answerByText(plan.data.hold_expires_at, tenant?.timezone)}, or it is declined by itself.`
+                : "Accept or decline it. They pay you at pickup."}
         </p>
       </div>
       {sent && !readOnly ? (
         <div className="flex gap-2 max-sm:w-full max-sm:flex-col">
           <Button className="h-9 rounded-full px-5" onClick={() => setAsking("accept")}>Accept</Button>
-          <Button variant="outline" className="h-9 rounded-full px-5" onClick={() => setAsking("decline")}>Decline</Button>
+          {money.data ? null : <Button variant="outline" className="h-9 rounded-full px-5" onClick={() => setAsking("decline")}>Decline</Button>}
         </div>
       ) : null}
 

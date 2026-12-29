@@ -89,7 +89,7 @@ describe("06 booking requests", () => {
   it("06.7 accepting approves and records no payment", () => {
     const accept = between(FN, "if (action === 'accept')", "const note =");
     expect(accept).toContain("{ approval_status: 'approved' }");
-    expect(FN).not.toMatch(/payment_status: |from\('payments'\)/);
+    expect(FN).not.toMatch(/payment_status: |from\('payments'\)\s*\.(insert|update|upsert|delete)/);
   });
   it("06.8 and 06.9 declining and taking back cancel the rental, which frees the car", () => {
     expect(FN).toContain("{ status: 'Cancelled', approval_status: 'rejected', cancellation_reason: note || 'rejected_by_admin' }");
@@ -128,6 +128,17 @@ describe("06 booking requests", () => {
   it("06.13 a new price does not turn a sent request into an unsent one", () => {
     expect(requestState(request({ answerBy: null, repriced: true }))).toBe("waiting");
     expect(RUN).toContain("const sent = plan.hold_expires_at !== null || repriced;");
+  });
+  it("06.17 money taken ends taking back, declining and running out, but not accepting", () => {
+    const back = between(FN, "if (action === 'withdraw')", "if (state !== 'unsent')");
+    expect(back.indexOf("if (await moneyTaken(sb, rentalId)) return refuse(")).toBeGreaterThan(-1);
+    expect(back.indexOf("moneyTaken(")).toBeLessThan(back.indexOf("await settle("));
+    const staff = FN.slice(FN.indexOf("staff only ─"));
+    const accept = between(staff, "if (action === 'accept')", "state: 'accepted'");
+    expect(accept).not.toContain("moneyTaken(");
+    expect(staff.indexOf("moneyTaken(")).toBeGreaterThan(staff.indexOf("state: 'accepted'"));
+    expect(staff.indexOf("moneyTaken(")).toBeLessThan(staff.indexOf("approval_status: 'rejected'"));
+    expect(between(RUN, "async function requests", "4: keep it, or return it")).toContain(".in('status', MONEY_TAKEN).limit(1)");
   });
   it("06.14 the website leaves real bookings alone", () => {
     const facts = (r: RequestFacts) => siteMayTouch(r);

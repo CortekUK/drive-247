@@ -29,7 +29,7 @@
 // `now` is a test clock and `refuse_cards` answers every card as refused; both
 // are read on staging only, so the evals can walk a failed payment end to end.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
-import { unsentHasRunOut } from '../_shared/booking-request-rules.ts';
+import { MONEY_TAKEN, unsentHasRunOut } from '../_shared/booking-request-rules.ts';
 import { companyOnCash } from '../_shared/booking-request-server.ts';
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
 import {
@@ -416,7 +416,7 @@ async function requests(run: Run): Promise<void> {
       if (plan.hold_expires_at && run.nowMs < Date.parse(plan.hold_expires_at)) continue;
       // Staff have already taken some of the money: that is an answer.
       const { data: paid, error: paidError } = await sb.from('payments').select('id').eq('rental_id', plan.rental_id)
-        .in('status', ['Applied', 'Partial', 'Completed', 'Credit']).limit(1);
+        .in('status', MONEY_TAKEN).limit(1);
       if (paidError) throw paidError;
       if (paid?.length) continue;
       const ctx = await loadRentalCtx(sb, plan.rental_id);

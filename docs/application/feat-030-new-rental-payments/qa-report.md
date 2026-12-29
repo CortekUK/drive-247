@@ -1,10 +1,10 @@
 # QA report · feat-030 · New Rental takes payment three ways, with extras
 
-**Checked by:** Hamza · **Status:** 0 of 33 checked · **Evals:** 22/22 proved (`evals/RESULTS.md`)
+**Checked by:** Hamza · **Status:** 0 of 34 checked · **Evals:** 22/22 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | https://northwind.portal.ray1.drive-247.com | 0 of 31 |
+| 1. Full check | https://northwind.portal.ray1.drive-247.com | 0 of 32 |
 | 2. Staging look | https://northwind.portal.staging.drive-247.com | 0 of 1 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -181,6 +181,12 @@ Most of part 1 was walked on ray1 on 16 Dec 2026. The rental numbers from that w
 - **Why by hand:** spec 06.2.
 - **Do:** open northwind's website and go to payment.
 - **You should see:** "Your details and payment", the card form and "Pay $X", as before.
+- [ ] Checked
+
+### 34. Some of the money is already taken
+- **Why by hand:** spec 06.17.
+- **Do:** on a request that is waiting, take $40 of the $100 in cash, without accepting it.
+- **You should see:** the bar says "You have taken a payment. Accept it so the customer knows it is confirmed.", with Accept only. The customer pressing "Take back my request" is told to ask the company. After Accept, the email asks for the $60 that is left.
 - [ ] Checked
 
 ## Part 2 · Staging look
