@@ -501,7 +501,7 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
           /* Done: the car is in. A moment of it, then where to next. */
           <div className="flex flex-col max-sm:min-h-0 max-sm:flex-1">
             <style>{TWINKLE_CSS}</style>
-            <div className="flex h-[min(540px,calc(100dvh-7rem))] flex-col items-center justify-center px-10 text-center max-sm:h-auto max-sm:min-h-0 max-sm:flex-1 max-sm:overflow-y-auto max-sm:px-5">
+            <div className="flex h-[min(500px,calc(100dvh-7rem))] flex-col items-center justify-center px-10 text-center max-sm:h-auto max-sm:min-h-0 max-sm:flex-1 max-sm:overflow-y-auto max-sm:px-5">
               <div className="w-full max-w-[320px] duration-200 ease-out animate-in fade-in-0 slide-in-from-bottom-3 motion-reduce:animate-none">
                 <AddVehicleAddedArt />
               </div>
@@ -547,7 +547,7 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
               on every step, so nothing jumps; it scrolls only on a short screen. */}
           <div
             key={step}
-            className="flex h-[min(540px,calc(100dvh-7rem))] flex-col items-center overflow-y-auto px-10 pt-8 max-sm:h-auto max-sm:min-h-0 max-sm:flex-1 max-sm:overflow-y-auto max-sm:px-4 max-sm:pt-6 duration-200 ease-out animate-in fade-in-0 slide-in-from-bottom-3 motion-reduce:animate-none"
+            className="flex h-[min(500px,calc(100dvh-7rem))] flex-col items-center overflow-y-auto px-10 pt-8 max-sm:h-auto max-sm:min-h-0 max-sm:flex-1 max-sm:overflow-y-auto max-sm:px-4 max-sm:pt-6 duration-200 ease-out animate-in fade-in-0 slide-in-from-bottom-3 motion-reduce:animate-none"
           >
             <screen.art className="max-w-[230px]" />
             <h3 className="mt-4 text-center text-xl font-medium leading-snug text-foreground [text-wrap:balance]">{screen.title}</h3>
@@ -555,7 +555,7 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
               {screen.line}
             </p>
 
-            <div data-tour="add-vehicle-fields" className="mt-5 grid w-full grid-cols-2 gap-x-5 gap-y-1">
+            <div data-tour="add-vehicle-fields" className={cn("mt-5 grid w-full grid-cols-2 gap-x-5 gap-y-1", step === 0 && "sm:grid-cols-3")}>
               {step === 0 && (
                 <>
                   <Cell label="Make" required error={err("make")}>{text("make", "e.g. Toyota")}</Cell>
