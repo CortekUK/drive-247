@@ -45,6 +45,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui-v2/button";
 import { deriveRentalDetail, useRentalAgreementLive, useRentalDetailV2, type RentalRow } from "./use-rental-detail-v2";
@@ -210,9 +211,13 @@ export function RentalDetailV2() {
     if (id) router.replace(takePaymentHref(id), { scroll: false });
   }, [id, router]);
 
+  const queryClient = useQueryClient();
   const onRefetch = useCallback(() => {
     void refetch();
-  }, [refetch]);
+    // A change of dates, extras or car can change the price: read the money again too.
+    void queryClient.invalidateQueries({ queryKey: ["rental-payments-ledger-v2", id] });
+    void queryClient.invalidateQueries({ queryKey: ["rail-booking-total-v2", id] });
+  }, [refetch, queryClient, id]);
 
   /* Which columns fit. The stage rail is the app sidebar, a closed sheet below
      `md`; the context column needs 1280. Whatever does not fit becomes a button

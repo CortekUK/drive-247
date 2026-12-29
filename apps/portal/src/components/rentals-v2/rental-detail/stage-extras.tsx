@@ -258,7 +258,7 @@ function useExtrasEditable(rentalId: string) {
   });
 }
 
-export function StageExtras({ detail }: StageProps) {
+export function StageExtras({ detail, refetch }: StageProps) {
   const { tenant } = useTenant();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -315,6 +315,7 @@ export function StageExtras({ detail }: StageProps) {
     onSuccess: (data) => {
       toast({ title: `Extras saved — ${formatCurrency(Number(data.extras_total) || 0, currency)} across the hire.` });
       void queryClient.invalidateQueries({ queryKey: ["rental-extra-selections-v2", rental.id] });
+      refetch();
     },
     onError: (e: Error) => toast({ title: "Nothing was saved", description: e.message, variant: "destructive" }),
   });
