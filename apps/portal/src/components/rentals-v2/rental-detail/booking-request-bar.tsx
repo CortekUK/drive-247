@@ -12,17 +12,29 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 import { CalendarClock, Loader2 } from "lucide-react";
 import { requestState } from "@nw/lib/booking/request-rules";
 import { Button } from "@/components/ui-v2/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui-v2/dialog";
 import { Label } from "@/components/ui-v2/label";
 import { Textarea } from "@/components/ui-v2/textarea";
+import { useTenant } from "@/contexts/TenantContext";
 import { useToast } from "@/hooks/use-toast";
 import { supabase, supabaseUntyped } from "@/integrations/supabase/client";
 import type { RentalRow } from "./use-rental-detail-v2";
 
 const lower = (value: unknown) => String(value ?? "").toLowerCase();
+
+/** The company's own time, like the pickup beside it: staff may be somewhere else. */
+function answerByText(at: string, timezone: string | null | undefined): string {
+  const pattern = "EEE, MMM d, h:mm a";
+  try {
+    return formatInTimeZone(new Date(at), timezone || "UTC", pattern);
+  } catch {
+    return format(new Date(at), pattern);
+  }
+}
 
 async function answerRequest(body: Record<string, unknown>): Promise<string | null> {
   const { data, error } = await supabase.functions.invoke("booking-requests", { body });
@@ -34,6 +46,7 @@ async function answerRequest(body: Record<string, unknown>): Promise<string | nu
 
 export function BookingRequestBar({ rental, readOnly, onChanged }: { rental: RentalRow; readOnly: boolean; onChanged: () => void }) {
   const { toast } = useToast();
+  const { tenant } = useTenant();
   const queryClient = useQueryClient();
   const open = lower(rental.status) === "pending" && lower(rental.approval_status) === "pending" && lower(rental.payment_status) === "pending";
   const plan = useQuery({
@@ -92,7 +105,7 @@ export function BookingRequestBar({ rental, readOnly, onChanged }: { rental: Ren
           {!sent
             ? "The customer has not confirmed their email. If they don't, the car is let go by itself."
             : plan.data.hold_expires_at
-              ? `Answer by ${format(new Date(plan.data.hold_expires_at), "EEE, MMM d, h:mm a")}, or it is declined by itself.`
+              ? `Answer by ${answerByText(plan.data.hold_expires_at, tenant?.timezone)}, or it is declined by itself.`
               : "Accept or decline it. They pay you at pickup."}
         </p>
       </div>
