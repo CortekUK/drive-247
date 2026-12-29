@@ -23,6 +23,9 @@ The page of one customer in the portal. Asked for by Ghulam on 24 Dec 2026 ("it 
 - **10.15** Someone with rentals cannot be deleted. The window says so and offers Set to Inactive.
 - **10.16** Timezone, WhatsApp permission and "Other ID" are no longer on the page. What was saved stays saved.
 - **10.17** Add New Fine is three steps: who and what, amount and dates, notes and files. Next checks its own step and says what is missing. The fine is saved only by Create Fine on the last step.
+- **10.18** On a phone the customers list, and the Rentals, Money and Fines tables on a customer's page, fit the screen without scrolling sideways: the email, the dates, or the car sit under the first column, and the ID check, status, amount and balance stay in view.
+- **10.19** On a phone every amount on the Statement can be read, Outstanding included.
+- **10.20** On a phone the buttons of Collect Payment, Invite link and Statement are one per row.
 
 ## Worked examples
 None. The sums are spec 04's.
@@ -44,7 +47,7 @@ Collect a payment and Statement are the same windows as before. Add a fine saves
 |---|---|
 | 10.2 (the addresses), 10.13 (a window over its tab), 10.14 | `evals/10-simpler-customer-page.test.ts` (Vitest) |
 | 10.8 (the rules themselves) | `evals/02-customer-details.test.ts` |
-| 10.1 to 10.13, 10.15 to 10.17 | QA report D1 to D8, D11 (a person has to see it) |
+| 10.1 to 10.13, 10.15 to 10.20 | QA report D1 to D8, D11, D12 (a person has to see it) |
 
 ## Not in this spec
 The renter's own account on the booking site. The list (spec 07). Whether real companies use timezone, WhatsApp or "Other ID": on staging none of 340 customers has one; Ghulam to say.

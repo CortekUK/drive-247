@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui-v2/button";
 import { useTenant } from "@/contexts/TenantContext";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { Fold } from "./customer-parts";
 import type { TabProps } from "./customer-view";
@@ -31,6 +32,14 @@ const TONE: Record<Rental["status"], "success" | "warning" | "danger" | "muted">
   Pending: "warning",
   Upcoming: "warning",
 };
+
+/** "Jan 21 – Jan 22, 2027": the year once when both days share it. */
+function shortDates(start: string | null | undefined, end: string | null | undefined) {
+  const from = fmtDate(start);
+  if (!end) return from;
+  const to = fmtDate(end);
+  return `${from.slice(-6) === to.slice(-6) ? from.slice(0, -6) : from} – ${to}`;
+}
 
 export function TabRentals({
   c,
@@ -49,12 +58,12 @@ export function TabRentals({
         <EmptyHint>No rentals yet.</EmptyHint>
       ) : (
         <div data-tour="customer-rentals">
-        <ListTable rows={rows} minWidth="min-w-[620px]">
+        <ListTable rows={rows} minWidth="min-w-0 md:min-w-[620px]">
           <ListTableHeader>
-            <ListHead className={showAmounts ? "w-[36%]" : "w-[42%]"}>Car</ListHead>
-            <ListHead className={showAmounts ? "w-[32%]" : "w-[36%]"}>Dates</ListHead>
-            <ListHead className={showAmounts ? "w-[16%]" : "w-[22%]"}>Status</ListHead>
-            {showAmounts && <ListHead className="w-[16%] text-right">Total</ListHead>}
+            <ListHead className={showAmounts ? "w-[46%] md:w-[36%]" : "w-[66%] md:w-[42%]"}>Car</ListHead>
+            <ListHead className={cn("max-md:hidden", showAmounts ? "w-[32%]" : "w-[36%]")}>Dates</ListHead>
+            <ListHead className={showAmounts ? "w-[26%] md:w-[16%]" : "w-[34%] md:w-[22%]"}>Status</ListHead>
+            {showAmounts && <ListHead className="w-[28%] text-right md:w-[16%]">Total</ListHead>}
           </ListTableHeader>
           <ListBody>
             {rows.visible.map((r) => (
@@ -62,8 +71,10 @@ export function TabRentals({
                 <ListCell>
                   <span className="block truncate font-medium text-foreground">{r.vehicle}</span>
                   <span className="block truncate text-xs text-muted-foreground">{r.reg}</span>
+                  {/* On a phone the dates sit here, so the status and the total are on the screen. */}
+                  <span className="mt-0.5 block whitespace-normal text-xs text-muted-foreground md:hidden">{shortDates(r.start, r.end)}</span>
                 </ListCell>
-                <ListCell>
+                <ListCell className="max-md:hidden">
                   {fmtDate(r.start)}
                   {r.end && ` – ${fmtDate(r.end)}`}
                 </ListCell>
@@ -71,7 +82,7 @@ export function TabRentals({
                   <ListStatusText tone={TONE[r.status]}>{r.status}</ListStatusText>
                 </ListCell>
                 {showAmounts && (
-                  <ListCell className="text-right tabular-nums">
+                  <ListCell className="text-right tabular-nums max-md:pl-0">
                     {money(r.total)}
                     {r.outstanding > 0 && <span className="block text-xs text-warning">{money(r.outstanding)} owed</span>}
                   </ListCell>

@@ -111,29 +111,34 @@ function Payments({ c, canEdit, currency }: Pick<TabProps, "c" | "canEdit" | "cu
         {ledger.length === 0 ? (
           <EmptyHint>No charges or payments yet.</EmptyHint>
         ) : (
-          <ListTable rows={rows} minWidth="min-w-[620px]">
+          <ListTable rows={rows} minWidth="min-w-0 md:min-w-[620px]">
             <ListTableHeader>
-              <ListHead className="w-[40%]">Charge or payment</ListHead>
-              <ListHead className="w-[22%]">Date</ListHead>
-              <ListHead className="w-[19%] text-right">Amount</ListHead>
-              <ListHead className="w-[19%] text-right">Balance</ListHead>
+              <ListHead className="w-[44%] md:w-[40%]">
+                  <span className="md:hidden">Charge</span>
+                  <span className="max-md:hidden">Charge or payment</span>
+                </ListHead>
+              <ListHead className="w-[22%] max-md:hidden">Date</ListHead>
+              <ListHead className="w-[28%] text-right md:w-[19%]">Amount</ListHead>
+              <ListHead className="w-[28%] text-right md:w-[19%]">Balance</ListHead>
             </ListTableHeader>
             <ListBody>
               {rows.visible.map((row) => (
                 <ListRow key={row.id}>
                   <ListCell>
-                    <span className="block truncate font-medium text-foreground">{row.label}</span>
+                    <span className="block truncate font-medium text-foreground max-md:whitespace-normal">{row.label}</span>
+                    {/* On a phone the date sits here, so the amounts are on the screen. */}
+                    <span className="mt-0.5 block text-xs text-muted-foreground md:hidden">{fmtDate(row.date)}</span>
                     {(row.ref || !!row.unallocated) && (
                       <span className="block truncate text-xs text-muted-foreground">
                         {[row.ref, row.unallocated ? "not used yet" : null].filter(Boolean).join(" · ")}
                       </span>
                     )}
                   </ListCell>
-                  <ListCell>{fmtDate(row.date)}</ListCell>
-                  <ListCell className={cn("text-right tabular-nums", row.amount < 0 && "text-success")}>
+                  <ListCell className="max-md:hidden">{fmtDate(row.date)}</ListCell>
+                  <ListCell className={cn("text-right tabular-nums max-md:pl-0", row.amount < 0 && "text-success")}>
                     {signedMoney(row.amount, money)}
                   </ListCell>
-                  <ListCell className="text-right tabular-nums text-muted-foreground">{signedMoney(row.balance, money)}</ListCell>
+                  <ListCell className="text-right tabular-nums text-muted-foreground max-md:pl-0">{signedMoney(row.balance, money)}</ListCell>
                 </ListRow>
               ))}
             </ListBody>
@@ -201,31 +206,35 @@ function Fines({
       {c.fines.length === 0 ? (
         <p className="text-sm text-muted-foreground">No fines.</p>
       ) : (
-        <ListTable rows={rows} minWidth="min-w-[620px]">
+        <ListTable rows={rows} minWidth="min-w-0 md:min-w-[620px]">
           <ListTableHeader>
-            <ListHead className="w-[30%]">Fine</ListHead>
-            <ListHead className="w-[30%]">Car</ListHead>
-            <ListHead className={showAmounts ? "w-[20%]" : "w-[25%]"}>Due</ListHead>
-            <ListHead className={showAmounts ? "w-[10%]" : "w-[15%]"}>Status</ListHead>
-            {showAmounts && <ListHead className="w-[10%] text-right">Amount</ListHead>}
+            <ListHead className={showAmounts ? "w-[46%] md:w-[30%]" : "w-[66%] md:w-[30%]"}>Fine</ListHead>
+            <ListHead className="w-[30%] max-md:hidden">Car</ListHead>
+            <ListHead className={cn("max-md:hidden", showAmounts ? "w-[20%]" : "w-[25%]")}>Due</ListHead>
+            <ListHead className={showAmounts ? "w-[26%] md:w-[10%]" : "w-[34%] md:w-[15%]"}>Status</ListHead>
+            {showAmounts && <ListHead className="w-[28%] text-right md:w-[10%]">Amount</ListHead>}
           </ListTableHeader>
           <ListBody>
             {rows.visible.map((f) => (
               <ListRow key={f.id} onOpen={() => router.push(`/fines/${f.id}`)}>
                 <ListCell>
-                  <span className="block truncate font-medium text-foreground">{f.type}</span>
+                  <span className="block truncate font-medium text-foreground max-md:whitespace-normal">{f.type}</span>
                   <span className="block truncate text-xs text-muted-foreground">{f.reference}</span>
+                  {/* On a phone the car and the due date sit here, so the status and the amount are on the screen. */}
+                  <span className="mt-0.5 block whitespace-normal text-xs text-muted-foreground md:hidden">
+                    {[f.vehicle, f.dueOn && `due ${fmtDate(f.dueOn)}`].filter(Boolean).join(" · ")}
+                  </span>
                 </ListCell>
-                <ListCell>
+                <ListCell className="max-md:hidden">
                   <span className="block truncate">{f.vehicle}</span>
                 </ListCell>
-                <ListCell>{fmtDate(f.dueOn)}</ListCell>
+                <ListCell className="max-md:hidden">{fmtDate(f.dueOn)}</ListCell>
                 <ListCell>
                   <ListStatusText tone={f.status === "Open" ? "warning" : f.status === "Paid" ? "success" : "muted"}>
                     {f.status}
                   </ListStatusText>
                 </ListCell>
-                {showAmounts && <ListCell className="text-right tabular-nums">{money(f.amount)}</ListCell>}
+                {showAmounts && <ListCell className="text-right tabular-nums max-md:pl-0">{money(f.amount)}</ListCell>}
               </ListRow>
             ))}
           </ListBody>
