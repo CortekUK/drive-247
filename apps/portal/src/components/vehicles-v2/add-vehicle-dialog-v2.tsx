@@ -293,11 +293,13 @@ export function AddVehicleDialogV2({ open, onOpenChange }: { open?: boolean; onO
   const next = async () => {
     const ok = await form.trigger(STEPS[step].fields);
     if (!ok) {
-      // On a phone the box that stopped it can be out of sight.
-      requestAnimationFrame(() =>
-        document
-          .querySelector('[data-tour="add-vehicle-fields"] [aria-invalid="true"]')
-          ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+      // On a short screen the box that stopped it can be out of sight. The wait lets its error be drawn first.
+      window.setTimeout(
+        () =>
+          document
+            .querySelector('[data-tour="add-vehicle-fields"] [aria-invalid="true"]')
+            ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+        100,
       );
       return;
     }
