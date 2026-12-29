@@ -69,6 +69,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useRentalPaymentLinks } from "@/hooks/use-payment-links";
+import { useRentalCreationGate } from "@/hooks/use-rental-creation-gate";
 import { useRentalExtensionTotals } from "@/hooks/use-rental-extension-totals";
 import { useRentalTotals } from "@/hooks/use-rental-ledger-data";
 import { PaymentSourceIcon } from "@/components/finances-v2/payment-source-icon";
@@ -121,6 +122,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
      ladder is `SHOW_MULTI_PERIOD` plus the `SegmentMoney` import. */
   const { data: extensionRows } = useRentalExtensionTotals(SHOW_MULTI_PERIOD ? rentalId : undefined);
   const { data: linkRows, refetch: refetchLinks } = useRentalPaymentLinks(rentalId);
+  const { cashOnly } = useRentalCreationGate();
   const { data: v1Totals, refetch: refetchTotals } = useRentalTotals(rentalId);
 
   const linkStateById = useMemo(() => {
@@ -423,7 +425,7 @@ export function StagePayments({ detail, refetch }: StageProps) {
                     Take one
                   </Button>
                 )}
-                {(deposit.status === "expired" || deposit.status === "failed") && (
+                {!cashOnly && (deposit.status === "expired" || deposit.status === "failed") && (
                   <Button size="xs" variant="outline" onClick={() => setRequest({ kind: "deposit-hold" })}>
                     Hold again
                   </Button>

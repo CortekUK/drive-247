@@ -25,6 +25,14 @@ export function paymentChoices(
 }
 
 /**
+ * "I'll take cash for now" (Ghulam, 29 Dec 2026): the owner chose it, and the company still
+ * cannot take a card. Connecting Stripe or Square ends it by itself: nothing to switch off.
+ */
+export function takingCash(chosenAt: string | null | undefined, cannotTakeCards: boolean): boolean {
+  return cannotTakeCards && !!chosenAt;
+}
+
+/**
  * Choosing Square is not the same as connecting it. Connected: a Square account that
  * has not been disconnected, with a place that takes cards (`location_id` stays empty
  * when Square could not be switched on). A sign-in that has run out still counts: its

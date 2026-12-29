@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuditLog } from "@/hooks/use-audit-log";
 import { useTenant } from "@/contexts/TenantContext";
+import { useRentalCreationGate } from "@/hooks/use-rental-creation-gate";
 import { bookingOriginFor } from "@/lib/booking-origin";
 import { ProviderMark, providerPresentation } from "@/lib/payment-provider";
 import { formatCurrency, getCurrencySymbol } from "@/lib/format-utils";
@@ -44,6 +45,7 @@ export const CollectPaymentDialog = ({ open, onOpenChange, customerId }: Collect
   // Everything the operator reads about the processor comes from here, so a
   // Square tenant is never offered a Stripe button it cannot use.
   const pay = providerPresentation(tenant?.payment_provider);
+  const { cashOnly } = useRentalCreationGate();
   const { logAction } = useAuditLog();
   const queryClient = useQueryClient();
 
@@ -338,7 +340,7 @@ export const CollectPaymentDialog = ({ open, onOpenChange, customerId }: Collect
           <Button className="w-full h-11" onClick={handleRecord} disabled={!validAmount || busy}>
             {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Recording...</> : <><DollarSign className="h-4 w-4 mr-2" /> Record manually</>}
           </Button>
-          <div className="grid gap-2 sm:grid-cols-2">
+          {!cashOnly && <div className="grid gap-2 sm:grid-cols-2">
             <Button variant="outline" className="h-10 gap-2" onClick={handleStripe} disabled={!validAmount || busy}>
               {stripeLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
               <span className="text-sm">{pay.chargeLabel}</span>
@@ -347,7 +349,7 @@ export const CollectPaymentDialog = ({ open, onOpenChange, customerId }: Collect
               {emailLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
               <span className="text-sm">Email link</span>
             </Button>
-          </div>
+          </div>}
           <button type="button" className="w-full text-center text-xs text-muted-foreground hover:text-foreground py-1 max-sm:h-10 max-sm:text-sm" onClick={() => onOpenChange(false)} disabled={busy}>
             Cancel
           </button>

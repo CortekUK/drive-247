@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTenant } from "@/contexts/TenantContext";
 import { useSquareLinked } from "@/hooks/use-square-linked";
 import { useIsLean } from "@/lib/lean-context";
+import { takingCash } from "@/lib/payment-setup";
 import { usePortalOnV2 } from "@/lib/v2-context";
 import {
   dismissRentalGate,
@@ -64,10 +65,10 @@ export function useRentalCreationGate() {
   const { data, isLoading } = useQuery({
     queryKey: ["rental-creation-gate", tenant?.id],
     queryFn: async () => {
-      const { data, error } = await readCompany(tenant!.id, "stripe_onboarding_complete, stripe_account_status, own_stripe_account_id, own_stripe_test_account_id, payment_provider");
+      const { data, error } = await readCompany(tenant!.id, "stripe_onboarding_complete, stripe_account_status, own_stripe_account_id, own_stripe_test_account_id, payment_provider, cash_payments_since");
 
       if (error) throw error;
-      return data as StripeConnectTenant;
+      return data as StripeConnectTenant & { cash_payments_since?: string | null };
     },
     // Only lean tenants can be blocked, so only they need the lookup.
     enabled: !!tenant?.id && lean,
@@ -89,12 +90,20 @@ export function useRentalCreationGate() {
     dismissRentalGate(tenantSlug);
   }, [canDismiss, tenantSlug]);
 
+  const cannotTakeCards = isRentalCreationBlocked(data && { ...data, square_connected: squareConnected }, tenantSlug, onV2);
+  const cashOnly = takingCash(data?.cash_payments_since, cannotTakeCards);
+
   return {
+    /**
+     * The company chose "I'll take cash for now" and has nothing connected (feat-030, spec 05):
+     * rentals may be added, and every card or payment link button is left out. Always false in v1.
+     */
+    cashOnly,
     /**
      * True only for a lean tenant that has no way to take money yet and
      * who has not waved the gate away during this visit.
      */
-    blocked: isRentalCreationBlocked(data && { ...data, square_connected: squareConnected }, tenantSlug, onV2) && !dismissed,
+    blocked: cannotTakeCards && !cashOnly && !dismissed,
     /** True while the lookup is in flight; callers must not block on unknown. */
     isLoading: lean && isLoading,
     /** True only for the canary: drives whether a close control may exist. */

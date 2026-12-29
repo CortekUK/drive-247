@@ -21,6 +21,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { useRentalCreationGate } from "@/hooks/use-rental-creation-gate";
 import { supabase } from "@/integrations/supabase/client";
 import { bookingOriginFor } from "@/lib/booking-origin";
+import { useAuth } from "@/stores/auth-store";
 
 import { CustomerChoice } from "./customer-choice";
 
@@ -29,13 +30,15 @@ import { CustomerChoice } from "./customer-choice";
  * so payments are asked for here and not only by the buttons (Hamza, 29 Dec 2026).
  */
 export default function StaffNewRental() {
-  const { blocked, dismiss } = useRentalCreationGate();
+  const { blocked, cashOnly, dismiss } = useRentalCreationGate();
   if (blocked) return <ConnectStripeRequiredDialog open onDismiss={dismiss} />;
-  return <NewRentalFlow />;
+  return <NewRentalFlow cashOnly={cashOnly} />;
 }
 
-function NewRentalFlow() {
+function NewRentalFlow({ cashOnly }: { cashOnly: boolean }) {
   const { tenant } = useTenant();
+  const { appUser } = useAuth();
+  const mayConnect = !!appUser?.is_super_admin || appUser?.role === "head_admin" || appUser?.role === "admin";
   const router = useRouter();
   const portalQueries = useQueryClient();
   // Its own cache: the booking site's keys ("tenant", "vehicles") hold other shapes.
@@ -76,8 +79,10 @@ function NewRentalFlow() {
         // Back must not land on a finished booking.
         router.replace(`/rentals/${rentalId}`);
       },
+      cashOnly,
+      onSetUpPayments: mayConnect ? () => router.push("/integrations") : undefined,
     }),
-    [customer, slug, router, portalQueries],
+    [customer, slug, router, portalQueries, cashOnly, mayConnect],
   );
 
   if (!slug) return null;

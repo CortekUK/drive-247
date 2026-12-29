@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react-nw";
 
 import { KLARNA_NOT_PAID, clearReturnStash, readPaymentReturn } from "@nw/components/booking/payment-panel-logic";
+import { useStaffBooking } from "@nw/components/booking/staff-booking";
 import { useVehicleBooking } from "@nw/components/booking/use-vehicle-booking";
 import { settleBookingPayment } from "@nw/hooks/use-payment-intent";
 import { useSplitSettings } from "@nw/hooks/use-split-settings";
@@ -15,11 +16,23 @@ import { getStripeForAccount } from "@nw/lib/stripe/load-stripe";
 import { StepNotice } from "../book/steps/step-shell";
 import { fetchCardSetup, type CardSetup } from "./api";
 import { CardFormFailed } from "./pay-failed";
-import { PaySkeleton } from "./pay-form";
+import { PayForm, PaySkeleton, type PayMethod } from "./pay-form";
 import type { PayPlan } from "./pay-plan";
 import { SquarePay } from "./pay-square";
 import { DECLINED, StripePay } from "./pay-stripe";
 import { readBooking, readDraft, type PaidBooking } from "./paid-stash";
+
+/** A company that takes cash for now (staff only): there is no card form to draw or wait for. */
+const NO_CARD: PayMethod = {
+  ready: true,
+  fields: null,
+  partner: null,
+  keepsCard: false,
+  terms: "",
+  loadError: null,
+  check: async () => null,
+  take: async () => ({ message: "Cards are not set up yet." }),
+};
 
 /**
  * Screen 2: who they are and the card, on one screen.
@@ -39,6 +52,7 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
   const [draft] = useState(readDraft);
   const booking = useVehicleBooking(vehicleId, { simple: true, hasOwnDraft: draft?.vehicleId === vehicleId });
   const { tenant, vehicle, quote } = booking;
+  const cashOnly = useStaffBooking()?.cashOnly === true;
   // Priced once: a promo code or an extra reloads the price, and the card form
   // must stay on screen meanwhile (taking it away crashed Stripe, QA 16 Dec).
   // Pay itself waits for the new price.
@@ -54,7 +68,8 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
   const companyEvery = settings.data?.enabled ? settings.data.everyDays : null;
   // undefined: nobody has chosen yet, so the company's setting stands.
   const [chosen, setChosen] = useState<number | null | undefined>(undefined);
-  const everyDays = chosen === undefined ? companyEvery : chosen;
+  // Later parts are asked for by card or link, so a company on cash takes it all at once.
+  const everyDays = cashOnly ? null : chosen === undefined ? companyEvery : chosen;
   const { pickupDate, dropoffDate } = booking.form;
   const lastSchedule = useRef<PayPlan["schedule"] | null>(null);
   const schedule = useMemo(() => {
@@ -76,7 +91,7 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
       if (result.code === "not_set_up") return { provider: null, reason: result.message };
       throw new Error(result.message);
     },
-    enabled: !!tenant?.slug,
+    enabled: !!tenant?.slug && !cashOnly,
     staleTime: Infinity,
     retry: 1,
   });
@@ -130,9 +145,9 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
   if (booking.notFound || vehicle?.isPaused) {
     return <StepNotice title="That car isn't available any more" body="Choose another one for your dates." action={{ label: "Choose another car", onClick: onBack }} />;
   }
-  if (setup.isError) return <CardFormFailed />;
-  if (setup.data?.provider === null) return <StepNotice title="Online booking isn't open yet" body={setup.data.reason} action={{ label: "Back", onClick: onBack }} />;
-  if (!booking.hydrated || !vehicle || !setup.data || !priced.current || !schedule || settings.isPending) return <PaySkeleton />;
+  if (!cashOnly && setup.isError) return <CardFormFailed />;
+  if (!cashOnly && setup.data?.provider === null) return <StepNotice title="Online booking isn't open yet" body={setup.data.reason} action={{ label: "Back", onClick: onBack }} />;
+  if (!booking.hydrated || !vehicle || (!cashOnly && !setup.data) || !priced.current || !schedule || settings.isPending) return <PaySkeleton />;
 
   const plan: PayPlan = {
     schedule,
@@ -142,5 +157,7 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
     setEveryDays: setChosen,
   };
   const form = { booking, plan, placeLabel, startError: returnError, onBack, onPaid, onBusyChange };
+  if (cashOnly) return <PayForm card={NO_CARD} {...form} />;
+  if (!setup.data?.provider) return <PaySkeleton />;
   return setup.data.provider === "square" ? <SquarePay setup={setup.data} {...form} /> : <StripePay setup={setup.data} {...form} />;
 }

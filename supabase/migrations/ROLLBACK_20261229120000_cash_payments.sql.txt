@@ -1,0 +1,3 @@
+drop trigger if exists trg_guard_cash_payments_choice on public.tenants;
+drop function if exists public.guard_cash_payments_choice();
+alter table public.tenants drop column if exists cash_payments_since;

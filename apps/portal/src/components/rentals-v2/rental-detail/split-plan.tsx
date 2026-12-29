@@ -31,6 +31,7 @@ import {
 import { Button } from "@/components/ui-v2/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui-v2/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useRentalCreationGate } from "@/hooks/use-rental-creation-gate";
 import { usePortalExperience } from "@/lib/v2-context";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -133,6 +134,7 @@ const STATE_WORDS: Record<SplitState, { word: string; tone: string }> = {
 export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; mayEdit: boolean; onChanged: () => void }) {
   const { toast } = useToast();
   const { v2Link } = usePortalExperience();
+  const { cashOnly } = useRentalCreationGate();
   const query = useSplitPlan(rental);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<null | { title: string; body: string; yes: string; run: () => Promise<void> }>(null);
@@ -207,7 +209,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
   // The daily job emails a link only when it finds no card to charge. Paying by that link saves one.
   const noCard = rows.some((r) => r.link_sent_at && r.state === "due");
   // Paid in person: there may be no card, so never promise one will be charged.
-  const cardUnsure = noCard || plan?.pay_way === "person";
+  const cardUnsure = cashOnly || noCard || plan?.pay_way === "person";
   const holding = plan?.status === "draft" && plan.pay_way === "link" && plan.hold_expires_at ? new Date(plan.hold_expires_at) : null;
   const canExtend = open && mayEdit && !!rental.end_date && plan?.status !== "draft";
 
@@ -227,7 +229,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
             disabled={busy !== null}
             onClick={() => setConfirm({
                 title: `Add ${plural(late.toAdd, "late day")} to the bill?`,
-                body: `${usd(late.total)} at the rental's daily price of ${usd(late.rate)}, tax included. We try the card on file. If it can't be charged, it stays on the bill for you to take another way.`,
+                body: `${usd(late.total)} at the rental's daily price of ${usd(late.rate)}, tax included. ${cashOnly ? "It stays on the bill for you to collect." : "We try the card on file. If it can't be charged, it stays on the bill for you to take another way."}`,
                 yes: `Add ${usd(late.total)}`,
                 run: () => act("late", { action: "late", rental_id: rental.id, days: late.days }, "Late days added"),
             })}
@@ -296,7 +298,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
               const words = STATE_WORDS[state];
               const owed = amountToCents(row.remaining_amount);
               const key = `take:${row.id}`;
-              const takeable = mayEdit && open && (row.id === nextId || (((row.state === "due" && !row.link_sent_at) || row.state === "failed") && (row.seq > 1 || row.kind === "extension")));
+              const takeable = !cashOnly && mayEdit && open && (row.id === nextId || (((row.state === "due" && !row.link_sent_at) || row.state === "failed") && (row.seq > 1 || row.kind === "extension")));
               return (
                 <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
                   <span className={cn("min-w-0 flex-1", state === "cancelled" && "text-muted-foreground line-through")}>
@@ -424,7 +426,9 @@ function ExtendDialog({ rental, endDate, plan, invoice, lastSeq, timeZone, reque
   const taxTotal = amountToCents(plan?.tax_total ?? invoice?.tax_amount ?? 0);
   const span = rental.start_date ? Math.max(daysBetween(rental.start_date, endDate), 1) : 1;
   const rate = plan ? amountToCents(plan.daily_rate) : Math.round(rentalTotal / span);
-  const every = plan?.status === "void" ? null : plan?.split_every_days ?? null;
+  // A company on cash cannot be paid by card or link later, so the new days go on the bill now, as one payment.
+  const { cashOnly } = useRentalCreationGate();
+  const every = cashOnly || plan?.status === "void" ? null : plan?.split_every_days ?? null;
 
   const [newEnd, setNewEnd] = useState(request?.requested_end_date ?? addDays(endDate, every ?? 7));
   const days = Math.max(daysBetween(endDate, newEnd), 0);
@@ -435,8 +439,13 @@ function ExtendDialog({ rental, endDate, plan, invoice, lastSeq, timeZone, reque
   const valid = days > 0 && /^\d+(\.\d{1,2})?$/.test(priceText.trim());
   const taxCents = taxAtRentalRate(rentalCents, rentalTotal, taxTotal);
   const periods = useMemo(
-    () => (valid ? extensionPeriods({ fromDate: endDate, toDate: newEnd, everyDays: every, rentalCents, taxCents, lastSeq, today: todayIn(timeZone) }) : []),
-    [valid, endDate, newEnd, every, rentalCents, taxCents, lastSeq, timeZone],
+    () => {
+      if (!valid) return [];
+      const today = todayIn(timeZone);
+      const all = extensionPeriods({ fromDate: endDate, toDate: newEnd, everyDays: every, rentalCents, taxCents, lastSeq, today });
+      return cashOnly ? all.map((p) => ({ ...p, chargeOn: today })) : all;
+    },
+    [cashOnly, valid, endDate, newEnd, every, rentalCents, taxCents, lastSeq, timeZone],
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -1815,6 +1815,7 @@ const CustomerDetail = () => {
       <ConnectStripeRequiredDialog
         open={showConnectStripeDialog}
         onOpenChange={setShowConnectStripeDialog}
+        newRentalHref={`/rentals/new?customer=${id}`}
       />
 
       {/* Start CMD (Modives) Verification Dialog */}
