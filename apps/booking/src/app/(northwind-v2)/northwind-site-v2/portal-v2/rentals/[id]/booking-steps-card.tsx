@@ -20,6 +20,7 @@ import { Loader2, MessageCircle } from 'lucide-react-nw';
 import type { InsuranceUploadHandle } from '@nw/components/booking/use-insurance-upload';
 import { Skeleton } from '@nw/components/ui/skeleton';
 import { useTenant } from '@nw/contexts/TenantContext';
+import { useCashCompany } from '@nw/hooks/use-cash-company';
 import { useCustomer } from '@nw/hooks/use-customer';
 import { fetchRentalSignLink } from '@nw/hooks/use-customer-agreements-list';
 import type { CustomerRentalDetail } from '@nw/hooks/use-customer-rental';
@@ -49,6 +50,7 @@ const OUTLINE = cn(V2_BUTTON_OUTLINE, 'h-10 w-full cursor-pointer px-5 sm:w-auto
 export function BookingStepsCard({ rental }: { rental: CustomerRentalDetail }) {
   const { tenant } = useTenant();
   const queryClient = useQueryClient();
+  const cash = useCashCompany() === true;
   const key = ['booking-steps', rental.id];
   const query = useQuery({
     queryKey: key,
@@ -87,7 +89,8 @@ export function BookingStepsCard({ rental }: { rental: CustomerRentalDetail }) {
     );
   }
   const status = query.data?.ok ? query.data : null;
-  if (!status || status.cancelled || !status.paid) return null;
+  // A company that takes cash for now is paid at pickup: once it has accepted, the steps are due (feat-030 spec 06).
+  if (!status || status.cancelled || !(status.paid || (cash && status.approved))) return null;
 
   const next = nextStep(status.steps);
   const allDone = status.steps.every((step) => step.state === 'done');
@@ -144,7 +147,8 @@ export function BookingStepsCard({ rental }: { rental: CustomerRentalDetail }) {
         {status.canCancel && !status.cancelRequested ? <CancelRequest tenantId={tenant!.id} rentalId={rental.id} onSent={refresh} /> : null}
       </div>
     </Card>
-    {status.hasExtras || status.extras.owed > 0 ? (
+    {/* Extras are paid by card on the spot, so only on a booking paid that way. */}
+    {!cash && (status.hasExtras || status.extras.owed > 0) ? (
       <ExtrasCard tenantId={tenant!.id} rental={rental} owing={status.extras} canAdd={status.canCancel} onChanged={refresh} />
     ) : null}
     </>
@@ -197,6 +201,8 @@ function IdStep({ tenantId, rentalId, failed, onStarted }: { tenantId: string; r
 
 function ProtectionStep({ status, rental, failed, onSent }: { status: BookingSteps; rental: CustomerRentalDetail; failed: boolean; onSent: () => void }) {
   const { tenant } = useTenant();
+  // Cover is bought by card here, and a company on cash has no card page.
+  const cash = useCashCompany() === true;
   const [own, setOwn] = useState<boolean | null>(failed ? true : null);
   return (
     <>
@@ -216,7 +222,7 @@ function ProtectionStep({ status, rental, failed, onSent }: { status: BookingSte
         ) : (
           <Problem>We could not open the upload here. Please message the company.</Problem>
         )
-      ) : own === false && status.sellsCover ? (
+      ) : own === false && status.sellsCover && !cash ? (
         <CoverForm tenantId={tenant!.id} rental={rental} />
       ) : own === false ? (
         <p className="mt-3 text-[14px] leading-relaxed text-pv-muted-fg">

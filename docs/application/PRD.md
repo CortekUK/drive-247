@@ -1488,7 +1488,7 @@ Haris's guide "How rentals are made" (December 2026) asked for it. Before, staff
 4. **Staff email a payment link.** Staff choose "Email a payment link". The customer gets an email with a secure Stripe link for what is owed. The rental is made and shows as unpaid. When the customer pays, the rental turns paid by itself, usually within a minute.
 5. **The customer has no email address.** Staff see "This customer has no email address. Add one, or choose another way to pay." and nothing is made.
 6. **The card on the link is declined.** Stripe tells the customer. The rental stays unpaid, and the link still works.
-7. **The link is not paid.** The rental's payments page shows "Unpaid · payment link sent X ago" with two buttons: **Send a new link** and **Cancel rental**. Sending a new link closes the old one. A link that expires never cancels the rental.
+7. **The link is not paid.** The rental's payments page shows "Unpaid · payment link sent X ago" with two buttons: **Send a new link** and **Cancel rental**. Sending a new link closes the old one. If nobody pays within 24 hours, or by pickup if that is sooner, the rental is cancelled and the car is free again.
 8. **Staff cancel the unpaid rental.** The rental is cancelled and its payment link is closed, so the customer can no longer pay for it.
 9. **Staff add extras.** Under Extras, staff press + or − on each extra, such as a child seat or GPS. An extra cannot go above the number that is free. The extras are on the price, the total and the bill.
 10. **Staff who may only look try to take a payment.** They are refused with "View-only staff cannot take payments." and nothing is recorded.
@@ -1496,6 +1496,11 @@ Haris's guide "How rentals are made" (December 2026) asked for it. Before, staff
 12. **The owner does not want to connect a payment company yet.** Pressing New Rental, they choose "I'll take cash for now". One short window says what works and what does not. They press "Continue with cash" and make the rental. It is not asked again.
 13. **A company on cash makes a rental that is not paid yet.** Staff choose "Not paid yet". The rental is saved with what it owes and the car is booked. When the customer pays, staff record the money on the rental, then hand over the car.
 14. **The company is ready for cards.** The dashboard says "You're taking cash for now. Want to take cards too?" with "Set up payments". Once Stripe or Square is connected, the line goes and the card choices are back.
+15. **A customer asks for a car on the website of a company on cash.** They pick a car and dates and fill in their details. There is no card form. They press "Send request" and type the code from their email. The car is held, the company is told, and the customer gets an email that says nothing was charged.
+16. **Staff accept the request.** The customer gets an email that the booking is confirmed and what to pay at pickup. They can then finish their ID, insurance and agreement in their account.
+17. **Staff decline the request.** They may write a note. The customer gets an email and the car is free again.
+18. **Nobody answers the request.** After 24 hours, or at pickup if that is sooner, it is declined by itself. The customer and the company are both told.
+19. **The customer changes their mind.** Until it is answered, they can take the request back in their account.
 
 ### The rules
 - The amount recorded or put on the link is what the rental owes, worked out again on our side, not the number sent from the screen.
@@ -1508,6 +1513,8 @@ Haris's guide "How rentals are made" (December 2026) asked for it. Before, staff
 - A payment link goes to the email saved on the chosen customer. Someone who is not a customer yet is sent a sign-up link first, which is a different link.
 - A company sets up payments before its first rental. New Rental offers Stripe (recommended) or Square, whichever way it is opened. Choosing Square is not enough: the Square account must be connected. Or the owner or an admin chooses "I'll take cash for now".
 - A company on cash has no card form, payment link, payments in parts, renewals or deposit holds. Extra days go on the bill straight away for staff to collect.
+- The website of a company on cash takes requests, not payments. The customer's account and emails say to pay the company directly.
+- A request is sent only once the customer has typed the code from their email. If they never do, the car is let go within about 90 minutes.
 - Staff only work on rentals of their own company, and never on a rental that is cancelled, rejected or closed.
 
 ### What it does not do

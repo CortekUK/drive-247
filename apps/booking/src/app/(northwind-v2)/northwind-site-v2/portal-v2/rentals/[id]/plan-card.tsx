@@ -119,11 +119,11 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
   const query = useRentalPlan(rental.id);
   const { refetch: refetchMoney } = useCustomerPayments();
   const queryClient = useQueryClient();
-  const { payableFor, pay } = usePay();
+  const { payableFor, pay, payDirect } = usePay();
   const params = useSearchParams();
   const fromEmail = params?.get('end');
   // Paid in person, or emailed a link because no card was found: never promise a card will be charged.
-  const cardUnsure = query.data?.plan?.pay_way === 'person' || (query.data?.rows ?? []).some((r) => r.link_sent_at && r.state === 'due');
+  const cardUnsure = payDirect !== null || query.data?.plan?.pay_way === 'person' || (query.data?.rows ?? []).some((r) => r.link_sent_at && r.state === 'due');
   const [busy, setBusy] = useState<string | null>(null);
   const [picking, setPicking] = useState(fromEmail === 'keep');
   const [day, setDay] = useState('');
@@ -281,7 +281,7 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
                   <span className={cn('text-right text-[13px] sm:w-36', words.tone)}>
                     {row.state === 'scheduled' ? `${cardUnsure ? 'Due' : 'Taken'} ${formatDate(row.charge_on)}` : words.word}
                   </span>
-                  {live && next?.id === row.id ? (
+                  {live && next?.id === row.id && payDirect === null ? (
                     <button type="button" disabled={busy !== null} className={V2_BUTTON_OUTLINE_SM}
                       onClick={() => void run(`early:${row.id}`, { action: 'pay-early', split_id: row.id }, 'Ready to pay', () => { void refetchMoney().then(() => setPayNext(row.id)); })}>
                       {busy === `early:${row.id}` ? 'One moment…' : 'Pay now'}
@@ -293,7 +293,9 @@ export function RentalPlanCard({ rental }: { rental: CustomerRentalDetail }) {
           </ol>
           {rows.some((r) => r.state === 'scheduled') ? (
             <p className="border-t border-pv-border px-6 py-3 text-[13px] text-pv-muted-fg">
-              Each payment is taken from your card the day before the days it covers. No card on file? We email you a link to pay.
+              {payDirect === null
+                ? 'Each payment is taken from your card the day before the days it covers. No card on file? We email you a link to pay.'
+                : `Pay ${payDirect} directly, the day before the days each payment covers.`}
             </p>
           ) : null}
         </Card>

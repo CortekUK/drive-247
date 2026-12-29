@@ -175,7 +175,7 @@ function readPaidHandoff(vehicleId: string): PaidBookingHandoff | null {
 }
 
 export type PrepareCheckoutResult =
-  | { ok: true; request: BookingPaymentRequest; rentalNumber: string | null; /** What is taken now: the whole total, or the first part of a split. */ firstTotalCents: number }
+  | { ok: true; request: BookingPaymentRequest; rentalNumber: string | null; /** What is taken now: the whole total, or the first part of a split. */ firstTotalCents: number; /** A booking request only: opens it for the email code. */ requestToken: string | null }
   | { ok: false; kind: "incomplete" | "busy" | "vehicle-taken" | "failed"; message: string | null };
 
 /** How this booking is paid (feat-033): in parts every `everyDays`, or all at once; and how staff take the first part. */
@@ -1228,6 +1228,7 @@ export function useVehicleBooking(vehicleId: string, options: { simple?: boolean
           request: { ...request, expectedAmount: schedule.firstTotalCents / 100, quotedDueNowCents: schedule.firstTotalCents },
           rentalNumber: result.booking.rentalNumber,
           firstTotalCents: schedule.firstTotalCents,
+          requestToken: result.booking.requestToken ?? null,
         };
   }, [validation.isComplete, hardBlockReason, tenant, vehicle, quote, createBooking, form, mode, billableExtras, bookingLegs, appliedPromo, requestFor, isStaff, picked]);
 

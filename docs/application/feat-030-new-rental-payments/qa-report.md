@@ -1,10 +1,10 @@
 # QA report · feat-030 · New Rental takes payment three ways, with extras
 
-**Checked by:** Hamza · **Status:** 0 of 26 checked · **Evals:** 22/22 proved (`evals/RESULTS.md`)
+**Checked by:** Hamza · **Status:** 0 of 33 checked · **Evals:** 22/22 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | https://northwind.portal.ray1.drive-247.com | 0 of 24 |
+| 1. Full check | https://northwind.portal.ray1.drive-247.com | 0 of 31 |
 | 2. Staging look | https://northwind.portal.staging.drive-247.com | 0 of 1 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -138,6 +138,49 @@ Most of part 1 was walked on ray1 on 16 Dec 2026. The rental numbers from that w
 - **Why by hand:** PRD story 14, spec 05.4.
 - **Do:** connect a test Stripe account in that company, then open New Rental.
 - **You should see:** the dashboard line is gone, and Card on this screen and Email a payment link are offered.
+- [ ] Checked
+
+### 27. Sending a request
+- **Why by hand:** PRD story 15, spec 06.2 to 06.4, screens.
+- **Do:** on the website of a company on cash, pick a car and dates, press Continue, fill in your details, press Send request, type the code from the email. Do it once on a phone and once on a computer.
+- **You should see:** no card form anywhere. "Your car is held for now", then "Request sent" with Pay $X at pickup as the last line. The customer gets "We got your request", and the company "Booking request to answer".
+- **How to be sure:** reload the last page: no second email comes.
+- [ ] Checked
+
+### 28. Accepting it
+- **Why by hand:** PRD story 16, spec 06.7, a screen and an email.
+- **Do:** open that rental in the portal, press Accept, then Accept request.
+- **You should see:** the bar goes away. The customer gets "Your booking is confirmed" with the amount to pay at pickup. The rental still shows it as owed.
+- [ ] Checked
+
+### 29. Declining it
+- **Why by hand:** PRD story 17, spec 06.8.
+- **Do:** send another request, press Decline and write a note.
+- **You should see:** the rental is Cancelled, the customer gets the note by email, and the car can be booked for those days again.
+- [ ] Checked
+
+### 30. Nobody answers
+- **Why by hand:** PRD story 18, spec 06.11, a timer.
+- **Do:** send a request and leave it for 24 hours.
+- **You should see:** it is declined by itself within an hour after that. The company and the customer both get an email.
+- [ ] Checked
+
+### 31. The customer takes it back
+- **Why by hand:** PRD story 19, spec 06.9.
+- **Do:** sign in as the customer, open the rental, press Take back my request.
+- **You should see:** the rental is cancelled and the company is told. Accept in the portal then says it has already been answered.
+- [ ] Checked
+
+### 32. Paying in the customer's account
+- **Why by hand:** spec 06.15, screens on a phone and a computer.
+- **Do:** after an accept, open the rental, Payments and Home as the customer.
+- **You should see:** "Pay <company> directly" and no Pay button. "Finish your booking" shows ID, protection and agreement.
+- [ ] Checked
+
+### 33. A card company is unchanged
+- **Why by hand:** spec 06.2.
+- **Do:** open northwind's website and go to payment.
+- **You should see:** "Your details and payment", the card form and "Pay $X", as before.
 - [ ] Checked
 
 ## Part 2 · Staging look

@@ -70,6 +70,7 @@ type LooseRpc = {
 import { VEHICLE_BOOKABLE_COLUMNS, isVehicleBookable } from "@/lib/vehicle-bookable";
 import { todayDateString } from "@nw/lib/domain";
 import type { PricingTier } from "@nw/lib/domain";
+import { siteMayTouch } from "@nw/lib/booking/request-rules";
 import { cleanEveryDays, planForBilling, scheduleFromQuote } from "@nw/lib/split/split-rules";
 
 import type {
@@ -760,6 +761,27 @@ async function findReusableDraft(db: Db, args: {
   }
   const draft: DraftRow | null = found.data;
   if (draft === null) return { ok: true, draft: null, identical: false };
+
+  // feat-030, spec 06: a rental paid in person is a real booking once the customer has sent the
+  // request, the company has accepted it, or staff made it. A visitor who types that customer's
+  // email must not cancel it. Not found, then: the dates decide whether the car is still free.
+  if (!onlyDraft) {
+    const person = await (db as unknown as LooseRpc)
+      .from("rental_payment_plans")
+      .select("status, pay_way, created_by, hold_expires_at, rentals!inner(approval_status)")
+      .eq("rental_id", draft.id)
+      .maybeSingle();
+    if (person.error) {
+      return { ok: false, failure: writeFailed("draft request lookup", describe(person.error)) };
+    }
+    if (person.data && !siteMayTouch({
+      payWay: person.data.pay_way,
+      madeByStaff: person.data.created_by !== null,
+      answerBy: person.data.hold_expires_at,
+      repriced: person.data.status === "void",
+      approvalStatus: person.data.rentals.approval_status,
+    })) return { ok: true, draft: null, identical: false };
+  }
 
   const sameShape =
     // Only staff can have moved their own booking to another customer or car.

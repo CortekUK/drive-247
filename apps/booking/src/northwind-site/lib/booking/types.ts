@@ -83,6 +83,8 @@ export interface CreatedBooking {
   customerId: string;
   /** True when an existing unpaid draft was reused rather than a new row written. */
   reused: boolean;
+  /** A booking request only (feat-030, spec 06): what the email code is asked for with. */
+  requestToken?: string | null;
 }
 
 export type CreateBookingFailureKind =

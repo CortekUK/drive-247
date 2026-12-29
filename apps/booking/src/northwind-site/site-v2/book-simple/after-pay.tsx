@@ -10,12 +10,13 @@ import { cn } from "@nw/lib/utils";
 
 import { TextField } from "../book/steps/flow-fields";
 import { FLOW_COLUMN, PRIMARY_BUTTON, QUIET_LINK } from "../book/steps/step-shell";
-import { changeBookingEmail, fetchBookingSteps, nextStep, sendBookingCode } from "./api";
+import { changeBookingEmail, fetchBookingSteps, nextStep, sendBookingCode, sendBookingRequest, type BookingRequestState } from "./api";
 import { CodeEntry } from "./code-entry";
 import type { PaidBooking } from "./paid-stash";
 import { STEP_NAMES } from "./step-marks";
 
-/** Screen 2 after the money moved: the payment line stays, the email code comes next. */
+/** Screen 2 after the money moved: the payment line stays, the email code comes next. A request
+ *  (feat-030, spec 06) comes here too: nothing was paid, and the code is what sends it. */
 export function CodeScreen({ paid, onEmail, onSignedIn }: {
   paid: PaidBooking;
   onEmail: (email: string) => void;
@@ -31,7 +32,7 @@ export function CodeScreen({ paid, onEmail, onSignedIn }: {
   const [error, setError] = useState<string | null>(null);
 
   const send = async (): Promise<string | null> => {
-    if (!paid.token) return "We could not send the code. Use the link in your booking email.";
+    if (!paid.token) return paid.request ? "We could not send the code. Please go back and try again." : "We could not send the code. Use the link in your booking email.";
     const result = await sendBookingCode(paid.token);
     return result.ok ? null : result.message;
   };
@@ -72,9 +73,9 @@ export function CodeScreen({ paid, onEmail, onSignedIn }: {
       <div role="status" className="flex items-center gap-3 rounded-2xl bg-pv-success-light px-4 py-3.5 text-pv-success">
         <CheckCircle2 aria-hidden className="size-5 shrink-0" />
         <p className="text-[14.5px] leading-snug">
-          <b className="font-semibold">{paid.settling ? "Payment is being confirmed by your bank" : "Payment successful"}</b>
+          <b className="font-semibold">{paid.request ? "Your car is held for now" : paid.settling ? "Payment is being confirmed by your bank" : "Payment successful"}</b>
           <span className="block text-[13px]">
-            {paid.amountLabel} for {paid.vehicleName}
+            {paid.request ? `${paid.vehicleName}, ${paid.amountLabel} to pay at pickup` : `${paid.amountLabel} for ${paid.vehicleName}`}
             {paid.rentalNumber ? ` · ${paid.rentalNumber}` : ""}
           </span>
         </p>
@@ -82,7 +83,7 @@ export function CodeScreen({ paid, onEmail, onSignedIn }: {
       <h1 className="mt-8 text-center text-[26px] font-medium leading-tight tracking-[-0.03em] text-pv-fg sm:text-[32px]">Confirm your email</h1>
       <p className="mt-3 text-pretty text-center text-[15px] leading-relaxed text-pv-muted-fg">
         {sending === "sent" ? "We sent a 6-digit code to" : sending === "sending" ? "Sending a 6-digit code to" : "Your code goes to"}{" "}
-        <b className="break-all font-semibold text-pv-fg">{paid.email}</b>. Enter it to move on. Your booking isn&apos;t complete yet.
+        <b className="break-all font-semibold text-pv-fg">{paid.email}</b>. {paid.request ? "Enter it to send your request." : "Enter it to move on. Your booking isn't complete yet."}
       </p>
       {notice ? <p role="alert" className="mt-3 text-center text-[13.5px] text-pv-danger">{notice}</p> : null}
       {changing ? (
@@ -132,6 +133,71 @@ export function CodeScreen({ paid, onEmail, onSignedIn }: {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Screen 3 of a request: the email is proved, so it goes to the company now (feat-030, spec 06). */
+export function RequestScreen({ paid, onGo, onAgain, opening }: { paid: PaidBooking; onGo: () => void; /** Back to choosing a car. */ onAgain: () => void; opening: boolean }) {
+  const { tenant } = useTenant();
+  const company = tenant?.company_name ?? "The company";
+  const [problem, setProblem] = useState<{ message: string; over: boolean } | null>(null);
+  const [state, setState] = useState<BookingRequestState | null>(null);
+  const send = async () => {
+    setProblem(null);
+    const result = await sendBookingRequest(paid.rentalId);
+    if (result.ok) setState(result.state);
+    else setProblem({ message: result.message, over: result.code === "over" });
+  };
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void send();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (problem) {
+    return (
+      <div className={FLOW_COLUMN}>
+        <h1 className="text-center text-[28px] font-medium leading-tight tracking-[-0.03em] text-pv-fg sm:text-[36px]">
+          {problem.over ? "That car was let go" : "Your request was not sent"}
+        </h1>
+        <p role="alert" className="mt-3 text-pretty text-center text-[15px] text-pv-muted-fg">{problem.message}</p>
+        <button type="button" onClick={problem.over ? onAgain : () => void send()} className={cn(PRIMARY_BUTTON, "mt-7")}>
+          {problem.over ? "Choose a car again" : "Try again"}
+        </button>
+      </div>
+    );
+  }
+  if (state === null) {
+    return (
+      <div className="flex flex-col items-center gap-4 text-center" role="status">
+        <Loader2 aria-hidden className="size-6 animate-spin text-pv-primary motion-reduce:animate-none" />
+        <p className="text-[16px] font-medium text-pv-fg">Sending your request…</p>
+      </div>
+    );
+  }
+  const accepted = state === "accepted";
+  return (
+    <div className={FLOW_COLUMN}>
+      <h1 className="text-center text-[28px] font-medium leading-tight tracking-[-0.03em] text-pv-fg sm:text-[36px]">{accepted ? "You're booked" : "Request sent"}</h1>
+      <p className="mt-3 text-pretty text-center text-[15px] text-pv-muted-fg">
+        {accepted
+          ? `${company} accepted your booking of the ${paid.vehicleName}.`
+          : `${company} will accept or decline it, within 24 hours at most. We will email you at ${paid.email}.`}
+      </p>
+      <ol className="mt-8 divide-y divide-pv-fg/[0.07] rounded-3xl border border-pv-fg/[0.08] bg-pv-card px-5">
+        <StepRow label="Trip details" state="done" />
+        <StepRow label="Email verification" state="done" />
+        <StepRow label={accepted ? "Accepted by the company" : "The company answers"} state={accepted ? "done" : "next"} number={3} />
+        <StepRow label={`Pay ${paid.amountLabel} at pickup`} state={accepted ? "next" : "later"} number={4} />
+      </ol>
+      <button type="button" onClick={onGo} disabled={opening} className={cn(PRIMARY_BUTTON, "mt-7")}>
+        {opening ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}
+        {accepted ? "See my booking" : "See my request"}
+        {opening ? null : <ArrowRight aria-hidden className="size-4" />}
+      </button>
     </div>
   );
 }

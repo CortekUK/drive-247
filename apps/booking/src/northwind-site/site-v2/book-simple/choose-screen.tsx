@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Check, ChevronDown, Search } from "lucide-react-nw";
 
+import { useStaffBooking } from "@nw/components/booking/staff-booking";
 import { formatClockLabel } from "@nw/components/booking/time-utils";
 import { EMPTY_FILTERS, filterVehicles } from "@nw/components/fleet/fleet-filters";
 import { openingRate, RATE_PERIOD_EACH, toFleetVehicle, type FleetVehicle } from "@nw/components/fleet/fleet-vehicle";
 import { Skeleton } from "@nw/components/ui/skeleton";
+import { useCashCompany } from "@nw/hooks/use-cash-company";
 import { useTenantBranding } from "@nw/hooks/use-tenant-branding";
 import { useVehicles } from "@nw/hooks/use-vehicles";
 import { cn } from "@nw/lib/utils";
@@ -68,6 +70,8 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
   onContinue: () => void;
 }) {
   const { formatCurrency } = useTenantBranding();
+  // A company that takes cash for now has no payment step on its website (feat-030, spec 06).
+  const cashSite = useCashCompany(useStaffBooking() === null) === true;
   const hasDates = flow.tripTouched && flow.tripValid;
 
   // The dates open above the cars, and the cars follow every change at once:
@@ -318,7 +322,7 @@ export function ChooseScreen({ flow, places, placeId, onPlace, delivery, vehicle
           onClick={hasDates ? onContinue : openDates}
           className={cn(PRIMARY_BUTTON, "shrink-0 lg:w-auto lg:px-9")}
         >
-          {hasDates ? "Continue to payment" : "Pick your dates"}
+          {hasDates ? (cashSite ? "Continue" : "Continue to payment") : "Pick your dates"}
         </button>
       </div>
 

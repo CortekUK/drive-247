@@ -1,3 +1,4 @@
+import { siteMayLetGo } from "@/lib/server/booking-requests";
 import { json, serverDb, tenantFromRequest } from "@/lib/server/public-booking";
 import { vehiclePublicColumns } from "@/lib/vehicle-identity";
 
@@ -138,7 +139,7 @@ export async function POST(req: Request) {
       .eq("rental_id", rentalId)
       .in("status", ["Applied", "Partial", "Completed", "Credit"])
       .limit(1);
-    if (paid && paid.length > 0) return json({ deleted: false });
+    if ((paid && paid.length > 0) || !(await siteMayLetGo(db, rentalId))) return json({ deleted: false });
     const { data } = await db
       .from("rentals")
       .delete()
@@ -160,7 +161,7 @@ export async function POST(req: Request) {
       .eq("rental_id", rentalId)
       .in("status", ["Applied", "Partial", "Completed", "Credit"])
       .limit(1);
-    if (paid && paid.length > 0) return json({ released: false });
+    if ((paid && paid.length > 0) || !(await siteMayLetGo(db, rentalId))) return json({ released: false });
     const { data } = await db
       .from("rentals")
       .update({ status: "Cancelled", cancellation_reason: "customer_requested" })
