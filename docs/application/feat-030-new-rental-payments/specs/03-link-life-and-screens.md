@@ -18,6 +18,8 @@ What happens to a payment link after it is sent (paid, declined, expired, cancel
 - 03.10 The rental's payments section shows "Unpaid · payment link sent X ago" with Send a new link and Cancel rental while a link is open and money is owed.
 - 03.11 Extras show + and −; + stops at each extra's maximum; the extras are added to the price, the total and the rental's charges.
 - 03.12 The button is disabled while a payment is being saved.
+- 03.13 With "Email a payment link" chosen and no customer picked yet, a grey line says "Select a customer first. We'll email the link to their saved address." The red "no email address" line shows only for a picked customer who has none (29 Dec 2026).
+- 03.14 The button for someone new reads "Invite a new customer", "They sign up with a link, then you pick them here". It is a sign-up link, not a payment link (29 Dec 2026).
 
 ## Worked examples
 None.
@@ -38,7 +40,7 @@ Closing old links on resend and on cancel means the same money cannot be paid tw
 ## Proof
 | Statement | Proved by |
 |---|---|
-| 03.1 to 03.12 | QA report (each needs Stripe's own page, a real email, the scheduled job or a screen) |
+| 03.1 to 03.14 | QA report (each needs Stripe's own page, a real email, the scheduled job or a screen) |
 
 ## Not in this spec
 Refunds after a paid rental is cancelled (existing cancel dialog).

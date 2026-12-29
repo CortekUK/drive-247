@@ -1,10 +1,10 @@
 # QA report · feat-030 · New Rental takes payment three ways, with extras
 
-**Checked by:** Hamza · **Status:** 0 of 17 checked · **Evals:** 22/22 proved (`evals/RESULTS.md`)
+**Checked by:** Hamza · **Status:** 0 of 18 checked · **Evals:** 22/22 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | https://northwind.portal.ray1.drive-247.com | 0 of 15 |
+| 1. Full check | https://northwind.portal.ray1.drive-247.com | 0 of 16 |
 | 2. Staging look | https://northwind.portal.staging.drive-247.com | 0 of 1 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -83,6 +83,13 @@ Most of part 1 was walked on ray1 on 16 Dec 2026. The rental numbers from that w
 ### 15. Money math by calculator
 - **Why by hand:** money math, spec 01.
 - **Do:** redo rows 1, 2 and 5 of the first table and rows 4 and 5 of the second; compare with a rental's bill on screen.
+- [ ] Checked
+
+### 18. The words on New Rental's payment step
+- **Why by hand:** spec 03.13 and 03.14, a screen.
+- **Do:** open New Rental, pick a car and dates, go to payment. Before picking a customer, press Email a payment link.
+- **You should see:** "Invite a new customer" with "They sign up with a link, then you pick them here", and a grey "Select a customer first. We'll email the link to their saved address."
+- **How to be sure:** pick a customer: the line now names the amount and their email.
 - [ ] Checked
 
 ## Part 2 · Staging look

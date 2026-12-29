@@ -15,6 +15,7 @@ What the public sees on a skipper's booking site, how the owner previews it, and
 - **04.7** A card added any other way lifts the hold too: Stripe's own billing page or a new subscription (`subscription-webhook`, when Stripe reports a live subscription with a card, or a new default card on its customer, which is all it reports for a card added under Wallet), and opening the card form when a card is already on file (`platform-card` `start`).
 - **04.5** A company with no hold publishes exactly as before.
 - **04.6** A booking site running before the database change keeps working (the middleware reads without the column if it is missing).
+- **04.8** The first tour's booking site step says "Your booking site is ready to set up" and that visitors see "Opening soon" until a card is added, while the site is on hold. With no hold it says "Your booking site is already live", as before (29 Dec 2026).
 
 ## Worked examples
 
@@ -46,6 +47,7 @@ No money. Nobody can book on a held site except through the owner's preview.
 
 | Statement | Proved by |
 |---|---|
+| 04.8 | `evals/04-site-on-hold-and-publish.test.ts` (source); QA report item 19 |
 | 04.1–04.7 | `evals/04-site-on-hold-and-publish.test.ts` (source); `evals/staging.mjs` (`booking_preview_ok` on staging); QA report (ray1 booking site, Publish) |
 
 ## Not in this spec

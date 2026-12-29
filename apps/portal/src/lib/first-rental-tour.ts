@@ -227,6 +227,8 @@ export interface TourBuildContext {
   rentalCreationBlocked: boolean;
   /** The tenant's public booking site, for the step that names it. */
   bookingUrl?: string | null;
+  /** The booking site is on hold (no card yet), so visitors see "Opening soon". */
+  bookingSiteHeld?: boolean;
   /**
    * One real record id per tab, for the tab tours that walk INTO a detail page.
    *
@@ -477,6 +479,12 @@ const TRAX_PANEL = 'aside[data-slot="trax-panel"][data-state="open"]';
  * row is hidden, and clicking the row (which navigates away) pauses the tour
  * cleanly instead of advancing it onto a page that is leaving.
  */
+/** The booking site stop: a company with no card yet is not told its site is live. */
+const SITE_LIVE_BODY =
+  'This is the Website side. Customers book and pay on your site, and here you change its pages, words, photos and colours yourself. Next brings you back.';
+const SITE_HELD_BODY =
+  'This is the Website side. Here you change its pages, words, photos and colours yourself. Visitors see "Opening soon" until you add a card. Next brings you back.';
+
 const STOP = {
   route: '/',
   side: 'right' as TourSide,
@@ -584,7 +592,9 @@ export const FIRST_RENTAL_TOUR: readonly TourStep[] = [
     id: 'booking-site',
     label: 'Booking site',
     title: 'Your booking site is already live',
-    body: 'This is the Website side. Customers book and pay on your site, and here you change its pages, words, photos and colours yourself. Next brings you back.',
+    titleFor: (ctx) => (ctx.bookingSiteHeld ? 'Your booking site is ready to set up' : 'Your booking site is already live'),
+    body: SITE_LIVE_BODY,
+    bodyFor: (ctx) => (ctx.bookingSiteHeld ? SITE_HELD_BODY : SITE_LIVE_BODY),
     // The one stop off the dashboard: the Website side, opened.
     route: '/cms',
     // The Website button of the Portal / Website switch, so they see there is

@@ -132,9 +132,9 @@ export function CustomerChoice({ customer, onPick, error }: {
       >
         <span className="flex items-center gap-2 text-[15px] font-semibold text-pv-fg">
           <Link2 aria-hidden className="size-4 text-pv-primary" />
-          Send a link
+          Invite a new customer
         </span>
-        <span className="mt-0.5 block text-[13.5px] text-pv-muted-fg">For someone who isn&apos;t a customer yet</span>
+        <span className="mt-0.5 block text-[13.5px] text-pv-muted-fg">They sign up with a link, then you pick them here</span>
       </button>
       <InviteLinkDialogV2 open={inviting} onOpenChange={setInviting} />
     </div>

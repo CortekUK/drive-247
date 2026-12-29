@@ -17,6 +17,7 @@ skip.
 - **01.5** Apple Pay and Google Pay are in the card form (Payment Element wallets `auto`, shown only where the device supports them). Inside the Facebook / Instagram app they can't show; the "email me a link to finish in Safari" panel stays above the form.
 - **01.6** Pressing Skip: the leave popup never shows to that person (marked seen, and the step's "covered" state); the build screen opens and its first line says "Starting your free trial · No card needed today." Since 24 Dec 2026 there are no step lines: the loading screen says "Starting your free trial…", then feat-001 spec 02.14.
 - **01.7** The website reads the switch at most once a minute and treats any failure as off.
+- **01.8** The line under the home page's "Start your free trial" button follows the same switch as the prices. On: "N days free · No credit card required". Off: "N days free · Cancel anytime". So the top of the page never says "no card" while the prices say "card required" (29 Dec 2026).
 
 ## Worked examples
 
@@ -42,6 +43,7 @@ Nothing is charged. Off is the default and is what any failure reads as.
 
 | Statement | Proved by |
 |---|---|
+| 01.8 | `evals/01-switch-and-card-page.test.ts` |
 | 01.1, 01.2, 01.7 | `evals/01-switch-and-card-page.test.ts` (source) and `evals/staging.mjs` (the RPC on staging) |
 | 01.3–01.6 | `evals/01-switch-and-card-page.test.ts` (source); QA report (screens, iPhone, Facebook app) |
 

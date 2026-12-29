@@ -298,6 +298,7 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
               onNote={setNote}
               total={total}
               email={staff.customer?.email ?? null}
+              picked={!!staff.customer}
               linkAllowed={linkAllowed}
               disabled={busy}
             />

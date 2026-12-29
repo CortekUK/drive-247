@@ -107,7 +107,7 @@ export default async function Home({
     fetchTestimonials(),
     fetchEnterpriseCard(),
     fetchOperatorMap(),
-    // Go-live checks item 3: the pricing's trial line follows the "Skip for now" switch.
+    // Go-live checks item 3: the hero's line and the pricing's trial line follow the "Skip for now" switch.
     fetchCardSkipEnabled(),
   ]);
   // `null` = every plan is switched off, so no pricing section at all.
@@ -152,7 +152,7 @@ export default async function Home({
       <main id="main" className="min-h-[calc(100vh-4rem)]">
         {offer && !blackFriday && <ReferralBanner offer={offer} />}
         {/* Ghulam's order (2026-11-07). Keep it exactly as listed; change only on his word. */}
-        <Hero trialDays={trialDays} />
+        <Hero trialDays={trialDays} cardSkip={cardSkip} />
         {/* Your own: portal, booking site, domain, renter portal */}
         <OperationsDashboard />
         {/* ID verification, insurance, agreements, payments */}

@@ -1,6 +1,7 @@
 // feat-021 · spec 01 · The switch and the card page (shipped source).
 import { describe, expect, it } from "vitest";
 import { src } from "./_src";
+import { heroCardLine, trialLine } from "../../../../apps/web/src/lib/card-skip";
 
 const MIGRATION = src("supabase/migrations/20261203120000_card_skip.sql");
 const STEP = src("apps/web/src/components/onboarding/steps/payment-step.tsx");
@@ -54,5 +55,25 @@ describe("01 the switch and the card page", () => {
     expect(SWITCH_WEB).toContain("const MAX_AGE_MS = 60_000;");
     expect(SWITCH_WEB).toMatch(/if \(!res\.ok\) return false;/);
     expect(SWITCH_WEB).toMatch(/catch \{\s*return false;/);
+  });
+});
+
+describe("01.8 the home page's top line", () => {
+  it("01.8 on: no card required, the same as the prices", () => {
+    expect(heroCardLine(14, true)).toBe("14 days free · No credit card required");
+    expect(trialLine(14, true, "breakdown")).toContain("No card needed");
+  });
+  it("01.8 off: never says no card while the prices say a card is required", () => {
+    expect(heroCardLine(14, false)).toBe("14 days free · Cancel anytime");
+    expect(trialLine(14, false, "breakdown")).toContain("card required");
+  });
+  it("01.8 with no trial on offer, no days are promised", () => {
+    expect(heroCardLine(0, true)).toBe("No credit card required");
+    expect(heroCardLine(0, false)).toBe("Cancel anytime");
+  });
+  it("01.8 the page hands the switch to the top as well as the prices", () => {
+    const page = src("apps/web/src/app/(marketing)/page.tsx");
+    expect(page).toContain("<Hero trialDays={trialDays} cardSkip={cardSkip} />");
+    expect(src("apps/web/src/components/sections/hero.tsx")).not.toContain("No credit card required");
   });
 });

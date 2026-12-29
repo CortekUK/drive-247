@@ -1091,6 +1091,7 @@ Many people make an account and stop at the card page. Letting them in first let
 - A card that is declined or fails 3-D Secure shows the error on the card form and leaves them on their no-card trial. Nothing is cancelled.
 - A card added on the last day works, as long as it is before the trial end time.
 - Several accounts from one person: today's behaviour, and the reminder emails go once per email address.
+- What we say follows what is true: the home page only says "No credit card required" while the switch is on, and the first tour only says the booking site is live once a card has been added.
 - Inside the Facebook app Apple Pay can't show; the "email me a link to finish in Safari" option stays next to the card form.
 
 ### What it does not do
@@ -1504,6 +1505,7 @@ Haris's guide "How rentals are made" (December 2026) asked for it. Before, staff
 - Only one payment link is open for a rental at a time.
 - Head admins, admins, ops and managers with edit access to Rentals may take payments. Viewers, and managers without edit access, may not.
 - Payment links are only for companies that take payments through Stripe.
+- A payment link goes to the email saved on the chosen customer. Someone who is not a customer yet is sent a sign-up link first, which is a different link.
 - Staff only work on rentals of their own company, and never on a rental that is cancelled, rejected or closed.
 
 ### What it does not do
