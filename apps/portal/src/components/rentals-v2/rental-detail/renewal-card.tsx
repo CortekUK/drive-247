@@ -38,6 +38,7 @@ import {
   DialogTitle,
   PHONE_FORM_DIALOG,
 } from "@/components/ui-v2/dialog";
+import { useRentalCreationGate } from "@/hooks/use-rental-creation-gate";
 import { useRentalSettings } from "@/hooks/use-rental-settings";
 import {
   AlertDialog,
@@ -81,6 +82,8 @@ export function RenewalCard({ detail, canWrite }: { detail: RentalDetailV2; canW
   const [asking, setAsking] = useState<"charge" | "remind" | null>(null);
   const [busy, setBusy] = useState(false);
   const [setup, setSetup] = useState(false);
+  // Renewals are paid by card or an emailed link, so a company on cash is not offered them.
+  const { cashOnly } = useRentalCreationGate();
   const live = ["Active", "Pending"].includes(rental.status);
   const on = !!rental.auto_extend_enabled && rental.auto_extend_status !== "ended" && live;
   // A renewal bills `monthly_amount` for one period of the rental's own type, so
@@ -96,7 +99,7 @@ export function RenewalCard({ detail, canWrite }: { detail: RentalDetailV2; canW
     enabled: on && !!tenant?.id,
   });
   if (!on) {
-    if (!live || !canRenew || !canWrite) return null;
+    if (!live || !canRenew || !canWrite || cashOnly) return null;
     return (
       <div className="mb-3 w-full rounded-2xl border bg-card px-4 py-3" data-renewal-card>
         <div className="flex items-start gap-2.5">

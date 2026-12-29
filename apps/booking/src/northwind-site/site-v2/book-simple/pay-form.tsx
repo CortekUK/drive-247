@@ -21,7 +21,7 @@ import { emailProved } from "./email-proof";
 import { suggestEmail } from "./email-typo";
 import { readDraft, writeDraft, type PaidBooking } from "./paid-stash";
 import { PayAllLink, PlanLines, StaffSplitControl, type PayPlan } from "./pay-plan";
-import { StaffExtras, StaffPayChoice, takeStaffPayment, type PaidWith, type PayWay } from "./staff-pay-choice";
+import { StaffCashChoice, StaffExtras, StaffPayChoice, takeStaffPayment, type PaidWith, type PayWay } from "./staff-pay-choice";
 
 /** The booking is paid, or these are the words that say why not. */
 export type PayOutcome = { paid: PaidBooking } | { message: string; carGone?: boolean };
@@ -93,8 +93,11 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
   const typo = signedIn || staff ? null : suggestEmail(form.customerEmail);
   const agreed = form.agreeTerms && form.agreeCharges;
   // Staff only (feat-030): the customer may pay on this screen, in person, or by an emailed link.
-  const [way, setWay] = useState<PayWay>("card");
+  // A company that takes cash for now has no card or link: always in person, or not paid yet.
+  const cashOnly = staff?.cashOnly === true;
+  const [way, setWay] = useState<PayWay>(cashOnly ? "person" : "card");
   const [paidWith, setPaidWith] = useState<PaidWith>("Cash");
+  const [notPaidYet, setNotPaidYet] = useState(false);
   const [note, setNote] = useState("");
   const byCard = !staff || way === "card";
   // Links are Stripe pages: not offered to a company on Square.
@@ -134,13 +137,18 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
         : { message: prepared.message ?? "We could not save the rental. Nothing has been recorded. Please try again." };
     }
     const { request } = prepared;
-    writeDraft({ rentalId: request.rentalId, vehicleId: vehicle.id });
-    const done = await takeStaffPayment(other, {
-      rentalId: request.rentalId,
-      expectedCents: prepared.firstTotalCents,
-      paidWith,
-      note,
-    });
+    // Not paid yet: the rental is saved with what it owes, and that is all. It is never a draft,
+    // because leaving this screen lets a draft's car go.
+    const saveOnly = cashOnly && notPaidYet;
+    if (!saveOnly) writeDraft({ rentalId: request.rentalId, vehicleId: vehicle.id });
+    const done = saveOnly
+      ? { ok: true as const, notice: `Rental saved. ${total} is still owed.` }
+      : await takeStaffPayment(other, {
+          rentalId: request.rentalId,
+          expectedCents: prepared.firstTotalCents,
+          paidWith,
+          note,
+        });
     if (!done.ok) return { message: done.message };
     return {
       paid: {
@@ -211,7 +219,9 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
       console.error("[simple-booking] payment", cause instanceof Error ? cause.message : "failed");
       const draft = readDraft();
       if (draft) writeDraft({ ...draft, unsure: true });
-      setError("We lost the connection while paying. Check your email for a receipt before you try again.");
+      setError(cashOnly
+        ? "We lost the connection. Check the Rentals list before you try again."
+        : "We lost the connection while paying. Check your email for a receipt before you try again.");
     } finally {
       setRunning(false);
     }
@@ -285,9 +295,19 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
             />
           ) : null}
 
-          {staff ? <StaffSplitControl plan={plan} days={quote.rentalDays} disabled={busy} /> : null}
+          {staff && !cashOnly ? <StaffSplitControl plan={plan} days={quote.rentalDays} disabled={busy} /> : null}
 
-          {staff ? (
+          {cashOnly ? (
+            <StaffCashChoice
+              paidWith={notPaidYet ? null : paidWith}
+              onPaidWith={(value) => { setNotPaidYet(value === null); if (value) setPaidWith(value); setError(null); }}
+              note={note}
+              onNote={setNote}
+              total={total}
+              onSetUpPayments={staff?.onSetUpPayments}
+              disabled={busy}
+            />
+          ) : staff ? (
             <StaffPayChoice
               inParts={inParts}
               way={way}
@@ -348,8 +368,8 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
               {busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : <Lock aria-hidden className="size-4" />}
               {!byCard
                 ? busy
-                  ? way === "person" ? "Recording…" : "Sending…"
-                  : way === "person" ? `Record ${total} paid` : `Email payment link for ${total}`
+                  ? notPaidYet ? "Saving…" : way === "person" ? "Recording…" : "Sending…"
+                  : notPaidYet ? "Save rental, not paid yet" : way === "person" ? `Record ${total} paid` : `Email payment link for ${total}`
                 : busy ? (card.partner ? `Opening ${card.partner}…` : "Paying…") : card.partner ? `Continue to ${card.partner}` : inParts ? `Pay ${total} today` : `Pay ${total}`}
             </button>
             {byCard ? (

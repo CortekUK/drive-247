@@ -18,19 +18,26 @@
  * On a phone the link sits under the sentence, on a purple tint, the way
  * Stripe's own notices do (Ghulam, 23 Dec 2026: one thin line was too small to
  * notice), and close under the top bar. It still has no cross.
+ *
+ * A company that chose "I'll take cash for now" sees its own line instead: it names no payment
+ * company and opens Integrations (Ghulam, 29 Dec 2026). It goes when one is connected.
  */
 import { useRouter } from "next/navigation";
+import { Banknote } from "lucide-react";
 import { useAuth } from "@/stores/auth-store";
 import { CONNECT_STRIPE_HREF, useFirstSteps } from "@/hooks/use-first-steps";
+import { useRentalCreationGate } from "@/hooks/use-rental-creation-gate";
 
 export function StripeConnectBanner() {
   const router = useRouter();
   const { appUser } = useAuth();
   const first = useFirstSteps();
+  const { cashOnly } = useRentalCreationGate();
 
   // The owner's decision, not every staff login's.
   const isOwner = appUser?.role === "head_admin" || appUser?.role === "admin";
-  if (!first.ready || first.stripeConnected || (!isOwner && !first.fake)) return null;
+  const cash = cashOnly && !first.fake;
+  if (!first.ready || (first.stripeConnected && !cash) || (!isOwner && !first.fake)) return null;
 
   return (
     <div
@@ -43,19 +50,27 @@ export function StripeConnectBanner() {
       // a 24px gap, since the first band pulls itself up 15px too.
       className="mb-6 flex shrink-0 items-center gap-3 rounded-xl md:mb-[39px] md:mt-3.5 bg-foreground/[0.04] px-5 py-3.5 text-[14px] text-[var(--pv-ink-2)] dark:bg-foreground/[0.07] max-sm:-mt-3 max-sm:mb-4 max-sm:items-start max-sm:bg-primary/10 max-sm:px-4 max-sm:pb-1.5 dark:max-sm:bg-primary/20"
     >
-      <StripeMark />
+      {cash ? (
+        <span aria-hidden="true" className="flex size-[22px] shrink-0 items-center justify-center rounded-[6px] bg-success/15 text-success">
+          <Banknote className="size-3.5" />
+        </span>
+      ) : (
+        <StripeMark />
+      )}
       {/* One column on a phone; from sm up the wrapper is not there and the
           sentence and the link are in the row. */}
       <div className="min-w-0 flex-1 sm:contents">
         <p className="min-w-0 flex-1 leading-snug">
-          Connect your Stripe account to receive payments from your customers directly. Setup takes about 30 seconds.
+          {cash
+            ? "You're taking cash for now. Want to take cards too?"
+            : "Connect your Stripe account to receive payments from your customers directly. Setup takes about 30 seconds."}
         </p>
         <button
           type="button"
-          onClick={() => router.push(CONNECT_STRIPE_HREF)}
+          onClick={() => router.push(cash ? "/integrations" : CONNECT_STRIPE_HREF)}
           className="shrink-0 font-medium text-[var(--pv-accent-ink)] underline-offset-4 hover:underline max-sm:min-h-10 max-sm:pr-4 max-sm:text-left"
         >
-          Connect Stripe
+          {cash ? "Set up payments" : "Connect Stripe"}
         </button>
       </div>
     </div>

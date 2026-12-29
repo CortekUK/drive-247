@@ -1493,6 +1493,9 @@ Haris's guide "How rentals are made" (December 2026) asked for it. Before, staff
 9. **Staff add extras.** Under Extras, staff press + or − on each extra, such as a child seat or GPS. An extra cannot go above the number that is free. The extras are on the price, the total and the bill.
 10. **Staff who may only look try to take a payment.** They are refused with "View-only staff cannot take payments." and nothing is recorded.
 11. **The bill changed before the payment was recorded.** Nothing is recorded, and staff see "The price has changed. Nothing was recorded."
+12. **The owner does not want to connect a payment company yet.** Pressing New Rental, they choose "I'll take cash for now". One short window says what works and what does not. They press "Continue with cash" and make the rental. It is not asked again.
+13. **A company on cash makes a rental that is not paid yet.** Staff choose "Not paid yet". The rental is saved with what it owes and the car is booked. When the customer pays, staff record the money on the rental, then hand over the car.
+14. **The company is ready for cards.** The dashboard says "You're taking cash for now. Want to take cards too?" with "Set up payments". Once Stripe or Square is connected, the line goes and the card choices are back.
 
 ### The rules
 - The amount recorded or put on the link is what the rental owes, worked out again on our side, not the number sent from the screen.
@@ -1503,7 +1506,8 @@ Haris's guide "How rentals are made" (December 2026) asked for it. Before, staff
 - Head admins, admins, ops and managers with edit access to Rentals may take payments. Viewers, and managers without edit access, may not.
 - Payment links are only for companies that take payments through Stripe.
 - A payment link goes to the email saved on the chosen customer. Someone who is not a customer yet is sent a sign-up link first, which is a different link.
-- A company sets up payments before its first rental. New Rental offers Stripe (recommended) or Square, whichever way it is opened. Choosing Square is not enough: the Square account must be connected.
+- A company sets up payments before its first rental. New Rental offers Stripe (recommended) or Square, whichever way it is opened. Choosing Square is not enough: the Square account must be connected. Or the owner or an admin chooses "I'll take cash for now".
+- A company on cash has no card form, payment link, payments in parts, renewals or deposit holds. Extra days go on the bill straight away for staff to collect.
 - Staff only work on rentals of their own company, and never on a rental that is cancelled, rejected or closed.
 
 ### What it does not do

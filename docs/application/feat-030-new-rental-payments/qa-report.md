@@ -1,10 +1,10 @@
 # QA report · feat-030 · New Rental takes payment three ways, with extras
 
-**Checked by:** Hamza · **Status:** 0 of 21 checked · **Evals:** 22/22 proved (`evals/RESULTS.md`)
+**Checked by:** Hamza · **Status:** 0 of 26 checked · **Evals:** 22/22 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | https://northwind.portal.ray1.drive-247.com | 0 of 19 |
+| 1. Full check | https://northwind.portal.ray1.drive-247.com | 0 of 24 |
 | 2. Staging look | https://northwind.portal.staging.drive-247.com | 0 of 1 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -109,6 +109,35 @@ Most of part 1 was walked on ray1 on 16 Dec 2026. The rental numbers from that w
 - **Do:** in the same company, try the + button at the bottom on a phone, and search for "New rental".
 - **You should see:** the same window both times, never the form.
 - **How to be sure:** on northwind, which has a test Stripe, New Rental opens as before.
+- [ ] Checked
+
+### 22. Choosing cash
+- **Why by hand:** PRD story 12, spec 05.1 and 05.2, a screen.
+- **Do:** in a test company with nothing connected, press New Rental → I'll take cash for now → read the window → Continue with cash.
+- **You should see:** New Rental opens. Press New Rental again: no window.
+- [ ] Checked
+
+### 23. A rental paid in cash
+- **Why by hand:** spec 05.5.
+- **Do:** make a rental and choose Cash.
+- **You should see:** Cash, Card machine, Bank transfer and Not paid yet; no card form, link or payment in parts. "Record $X paid" makes a rental that owes nothing.
+- [ ] Checked
+
+### 24. A rental that is not paid yet
+- **Why by hand:** PRD story 13, spec 05.6 and 05.7.
+- **Do:** make a rental, choose Not paid yet, press "Save rental, not paid yet". Then open Payments, press Take a payment and record the cash.
+- **You should see:** first "$X owed" and the car booked; the payment window has only Record Payment; after it, Settled, and Keep the car longer opens.
+- [ ] Checked
+
+### 25. The line on the dashboard
+- **Why by hand:** spec 05.11, a screen, also on a phone.
+- **You should see:** "You're taking cash for now. Want to take cards too?" and Set up payments, which opens Integrations.
+- [ ] Checked
+
+### 26. Back to cards
+- **Why by hand:** PRD story 14, spec 05.4.
+- **Do:** connect a test Stripe account in that company, then open New Rental.
+- **You should see:** the dashboard line is gone, and Card on this screen and Email a payment link are offered.
 - [ ] Checked
 
 ## Part 2 · Staging look

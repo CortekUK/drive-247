@@ -79,6 +79,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui-v2/alert-dialog";
+import { useRentalCreationGate } from "@/hooks/use-rental-creation-gate";
 import { useRentalSettings } from "@/hooks/use-rental-settings";
 import {
   useKeyHandover,
@@ -194,6 +195,7 @@ const toCents = (n: number) =>
 export function StageHandover({ detail, onStage, refetch }: StageProps) {
   const { tenant } = useTenant();
   const { settings } = useRentalSettings();
+  const { cashOnly } = useRentalCreationGate();
 
   const rental = detail.rental;
   const vehicle = detail.vehicle;
@@ -561,7 +563,7 @@ export function StageHandover({ detail, onStage, refetch }: StageProps) {
   const idVerified = ["verified", "manually_verified"].includes(String(detail.customer?.identity_verification_status ?? ""));
 
   /* Only promise a hold that will really be tried (feat-034). */
-  const holdCents = expectedHoldCents(settings, rental as any);
+  const holdCents = cashOnly ? 0 : expectedHoldCents(settings, rental as any);
 
   const confirmCopy =
     confirming === "giving"

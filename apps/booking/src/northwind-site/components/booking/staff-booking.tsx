@@ -29,6 +29,10 @@ export interface StaffBooking {
   onClose: () => void;
   /** `notice`: a line to show on the rental page, for a payment that was not a card. */
   onPaid: (rentalId: string, notice?: string) => void;
+  /** The company takes cash for now: no card form and no payment link. */
+  cashOnly?: boolean;
+  /** Opens payment setup. Left out for staff who cannot connect payments. */
+  onSetUpPayments?: () => void;
 }
 
 const StaffBookingContext = createContext<StaffBooking | null>(null);

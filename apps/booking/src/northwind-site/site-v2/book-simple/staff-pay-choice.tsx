@@ -119,6 +119,65 @@ export function StaffPayChoice({
   );
 }
 
+/**
+ * The same question for a company that takes cash for now (feat-030, spec 05): no card form and
+ * no link, so only how the money came, or that it has not come yet. `null` is "Not paid yet".
+ */
+export function StaffCashChoice({ paidWith, onPaidWith, note, onNote, total, onSetUpPayments, disabled }: {
+  paidWith: PaidWith | null; onPaidWith: (value: PaidWith | null) => void;
+  note: string; onNote: (value: string) => void;
+  total: string; onSetUpPayments?: () => void; disabled: boolean;
+}) {
+  const options: Array<{ value: PaidWith | null; label: string }> = [...PAID_WITH, { value: null, label: "Not paid yet" }];
+  return (
+    <fieldset className="space-y-4" disabled={disabled}>
+      <legend className="mb-2 text-[15px] font-semibold text-pv-fg">How did the customer pay?</legend>
+      <div role="radiogroup" aria-label="How did the customer pay?" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {options.map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            role="radio"
+            aria-checked={paidWith === o.value}
+            onClick={() => onPaidWith(o.value)}
+            className={cn(
+              "min-h-12 cursor-pointer rounded-2xl px-3 py-3 text-center text-[14px] font-medium text-pv-fg ring-1 transition-colors",
+              paidWith === o.value ? "bg-pv-primary/[0.06] ring-2 ring-pv-primary" : "ring-pv-fg/[0.12] hover:ring-pv-fg/25",
+            )}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {paidWith ? (
+        <label className="block">
+          <span className="mb-1.5 block text-[13px] font-medium text-pv-fg">Note (optional)</span>
+          <input
+            value={note}
+            maxLength={200}
+            onChange={(e) => onNote(e.target.value)}
+            placeholder="For example a receipt number"
+            className={cn(FLOW_INPUT, "w-full")}
+          />
+        </label>
+      ) : null}
+      <p className="text-[13px] leading-relaxed text-pv-muted-fg">
+        {paidWith
+          ? `${total} is recorded as paid today.`
+          : `The car is booked and ${total} stays owed. Record the money on the rental before you hand over the car.`}
+      </p>
+      {onSetUpPayments ? (
+        <p className="text-[13px] text-pv-muted-fg">
+          Want to take cards too?{" "}
+          <button type="button" onClick={onSetUpPayments} className="cursor-pointer font-medium text-pv-primary underline underline-offset-2">
+            Set up payments
+          </button>
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
 /** Records the payment or emails the link for a rental that now exists. Answers the words to show staff. */
 export async function takeStaffPayment(
   way: Exclude<PayWay, "card">,

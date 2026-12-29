@@ -23,6 +23,7 @@ import { useAuditLogOnOpen } from "@/hooks/use-audit-log-on-open";
 import { useAuth } from "@/stores/auth-store";
 import { useManagerPermissions } from "@/hooks/use-manager-permissions";
 import { useTenant } from "@/contexts/TenantContext";
+import { useRentalCreationGate } from "@/hooks/use-rental-creation-gate";
 import { ProviderMark, providerPresentation } from "@/lib/payment-provider";
 import { bookingOriginFor } from "@/lib/booking-origin";
 import { useCustomerVehicleRental } from "@/hooks/use-customer-vehicle-rental";
@@ -267,6 +268,8 @@ export const AddPaymentDialog = ({
   // Square tenant is never offered a Stripe button it cannot use.
   const pay = providerPresentation(tenant?.payment_provider);
   const isSquare = tenant?.payment_provider === "square";
+  // A company that takes cash for now has no card and no link: recording is all there is.
+  const { cashOnly } = useRentalCreationGate();
   const { logAction } = useAuditLog();
   const { appUser, hasRole } = useAuth();
   const { canEdit } = useManagerPermissions();
@@ -597,6 +600,7 @@ export const AddPaymentDialog = ({
   // True when a deposit hold COULD apply in this context (new-rental flow with a
   // configured deposit) — gates whether we render the operator opt-out checkbox.
   const depositHoldApplicable = !!placeDepositHoldAfter
+    && !cashOnly
     && !!tenant?.security_deposit_enabled
     // Charged-deposit tenants never place a hold — the deposit is collected as a
     // real payment. Gated here as well as at the caller so no parent can opt a
@@ -676,6 +680,31 @@ export const AddPaymentDialog = ({
       return true;
     } catch (cause) {
       console.warn('Unpaid links not checked, the hourly job will:', cause);
+      return false;
+    }
+  };
+
+  /**
+   * A rental saved "Not paid yet" (feat-030, spec 05) is paid once it owes nothing. Its plan wakes
+   * on this, and until it does the rental cannot be made longer. Only for rentals staff made to be
+   * paid in person: the others are marked by the payment itself. Never fails the recording.
+   */
+  const markPaidIfSettled = async (paidRentalId: string): Promise<boolean> => {
+    try {
+      const [plan, charges] = await Promise.all([
+        (supabase as any).from('rental_payment_plans').select('rental_id').eq('rental_id', paidRentalId)
+          .eq('status', 'draft').eq('pay_way', 'person').maybeSingle(),
+        supabase.from('ledger_entries').select('remaining_amount').eq('rental_id', paidRentalId).eq('type', 'Charge'),
+      ]);
+      if (plan.error || charges.error) throw plan.error || charges.error;
+      const owedCents = (charges.data ?? []).reduce((sum, c) => sum + Math.round(Number(c.remaining_amount ?? 0) * 100), 0);
+      if (!plan.data || !charges.data?.length || owedCents > 0) return false;
+      const { data, error } = await supabase.from('rentals').update({ payment_status: 'fulfilled' })
+        .eq('id', paidRentalId).eq('payment_status', 'pending').select('id');
+      if (error) throw error;
+      return !!data?.length;
+    } catch (cause) {
+      console.warn('Rental not marked paid, the handover will:', cause);
       return false;
     }
   };
@@ -840,6 +869,7 @@ export const AddPaymentDialog = ({
 
       toast({ title: "Payment Recorded", description: `Payment of ${formatCurrency(data.amount, tenant?.currency_code || 'USD')} has been recorded and applied.` });
       logAction({ action: "payment_created", entityType: "payment", entityId: payment.id, details: { amount: data.amount, method: data.method || "manual", customer_id: finalCustomerId } });
+      await markPaidIfSettled(rentalId);
       await invalidateAllPaymentQueries(finalCustomerId);
       if (onPaymentSuccess) onPaymentSuccess('recorded');
       form.reset();
@@ -1641,7 +1671,7 @@ export const AddPaymentDialog = ({
               )}
 
               {/* Stripe options row */}
-              {selectedCustomerId && (
+              {selectedCustomerId && !cashOnly && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <Button
                     type="button"

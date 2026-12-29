@@ -40,4 +40,4 @@ Nothing is charged here. It is a window, not a lock: the server refuses card pay
 | 04.8 | QA report |
 
 ## Not in this spec
-Whether a company that only takes cash may add rentals with nothing connected: Ghulam to decide.
+A company that takes cash and connects nothing: spec 05.
