@@ -85,6 +85,9 @@ const dayWords = (iso: string) => format(new Date(`${iso.slice(0, 10)}T00:00:00`
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** What the server answered, in words. A refusal arrives as an error with the answer inside. */
+/** A company on cash has no card to speak of (feat-030). */
+const CASH_NOTE = "It is on the bill. Record the money from Take a payment when you have it.";
+
 async function callSplit(body: Record<string, unknown>): Promise<{ ok: boolean; note?: string; paid?: boolean; error?: string }> {
   const { data, error } = await supabase.functions.invoke("split-payments", { body });
   let answer = data as { ok?: boolean; error?: string; note?: string; paid?: boolean } | null;
@@ -172,7 +175,7 @@ export function SplitPlan({ rental, mayEdit, onChanged }: { rental: RentalBits; 
         toast({ title: "Not done", description: answer.error, variant: "destructive" });
         return;
       }
-      toast({ title: done, description: answer.note });
+      toast({ title: done, description: cashOnly && answer.paid === false ? CASH_NOTE : answer.note });
       await query.refetch();
       onChanged();
     } finally {
@@ -462,7 +465,7 @@ function ExtendDialog({ rental, endDate, plan, invoice, lastSeq, timeZone, reque
     });
     setSaving(false);
     if (!answer.ok) return setError(answer.error);
-    await onDone(answer.note);
+    await onDone(cashOnly && answer.paid === false ? CASH_NOTE : answer.note);
   };
 
   return (
