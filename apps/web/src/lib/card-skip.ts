@@ -70,3 +70,8 @@ export function trialLine(days: number, cardSkip: boolean, spot: TrialLineSpot):
   if (spot === "breakdown") return `${days}-day free trial, card required`;
   return `${days}-day free trial on every plan. Card required, cancel anytime.`;
 }
+
+/** The line under the hero's button. It follows the same switch, so the top of the page never promises what the prices take back. */
+export function heroCardLine(days: number, cardSkip: boolean): string {
+  return [days > 0 ? `${days} days free` : "", cardSkip ? "No credit card required" : "Cancel anytime"].filter(Boolean).join(" · ");
+}

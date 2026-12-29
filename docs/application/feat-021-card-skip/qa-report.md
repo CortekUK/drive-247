@@ -1,10 +1,10 @@
 # QA report · feat-021 · "Skip for now" on the card step
 
-**Checked by:** Haris (run by Claude in a real browser on ray1, 3 Dec 2026; screenshots on the Desktop, folder "feat-021 QA proof") · **Status:** 10 of 18 checked · **Evals:** 46/46 proved (`evals/RESULTS.md`)
+**Checked by:** Haris (run by Claude in a real browser on ray1, 3 Dec 2026; screenshots on the Desktop, folder "feat-021 QA proof") · **Status:** 10 of 20 checked · **Evals:** 46/46 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | https://ray1.drive-247.com (staging database, Stripe test mode) | 10 of 16 |
+| 1. Full check | https://ray1.drive-247.com (staging database, Stripe test mode) | 10 of 18 |
 | 2. Staging look | https://staging.drive-247.com | 0 of 1 |
 | 3. Production check | https://drive-247.com, switch still OFF | 0 of 1 |
 
@@ -142,6 +142,24 @@ Super admin switch: **Settings → Signup → Card step → "Let new signups Ski
 - **Do:** Press **Add card**, then the Google Pay button.
 - **You should see:** Google Pay and **Pay with card** only, no Apple Pay. Google's own sheet opens.
 - **How to be sure:** Finish it: "Card added. You're all set." Test mode charges nothing.
+- [ ] Checked
+
+### 19. The tour's booking site step, with no card
+
+- **Where:** the portal of a test company with no card yet
+- **Why by hand:** spec 04.8, a screen
+- **Do:** Start the tour again from Help and press **Next** until "Booking site".
+- **You should see:** "Your booking site is ready to set up", and that visitors see "Opening soon" until you add a card.
+- **How to be sure:** On northwind, which is live, the same step still says "Your booking site is already live".
+- [ ] Checked
+
+### 20. The home page says one thing about the card
+
+- **Where:** the landing page
+- **Why by hand:** spec 01.8, a screen
+- **Do:** Read the small line under **Start your free trial**, then the line at the prices.
+- **You should see:** switch on: "No credit card required" and "No card needed to start". Switch off: "Cancel anytime" and "card required".
+- **How to be sure:** The two lines never disagree.
 - [ ] Checked
 
 ## Part 2 · Staging look

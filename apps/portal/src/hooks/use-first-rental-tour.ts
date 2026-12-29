@@ -15,6 +15,7 @@ import { useAuth } from '@/stores/auth-store';
 import { usePortalExperience, useV2 } from '@/lib/v2-context';
 import { useIsLean } from '@/lib/lean-context';
 import { getBookingBaseUrl } from '@/lib/booking-url';
+import { useBookingSiteHeld } from '@/hooks/use-card-for-publish';
 import { useFirstRunWizard } from '@/hooks/use-first-run-wizard';
 import { useManagerPermissions } from '@/hooks/use-manager-permissions';
 import { useRentalCreationGate } from '@/hooks/use-rental-creation-gate';
@@ -332,6 +333,7 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
   const promptYieldedRef = useRef(false);
 
   const isCanary = useIsLean();
+  const { held: bookingSiteHeld } = useBookingSiteHeld();
   const { v2Link } = usePortalExperience();
   const appUserId = appUser?.id ?? null;
   const authReady = !authLoading && !!appUser?.is_active;
@@ -371,6 +373,7 @@ export function useFirstRentalTour(suppressed: boolean): FirstRentalTourState {
     isMobile: typeof window !== 'undefined' && window.innerWidth < 768,
     rentalCreationBlocked,
     bookingUrl: getBookingBaseUrl(tenant?.slug),
+    bookingSiteHeld,
     firstSteps: firstSteps.ready
       ? {
           stripeConnected: firstSteps.stripeConnected,

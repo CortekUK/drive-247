@@ -60,3 +60,15 @@ describe("04 the site on hold, and Publish", () => {
     expect(MW).toMatch(/if \(error && \/booking_site_held\/\.test\(error\.message \?\? ''\)\) \(\{ data, error \} = await read\(base\)\);/);
   });
 });
+
+describe("04.8 the first tour's booking site step", () => {
+  const TOUR = src("apps/portal/src/lib/first-rental-tour.ts");
+  it("04.8 on hold: ready to set up, and says Opening soon", () => {
+    expect(TOUR).toContain("ctx.bookingSiteHeld ? 'Your booking site is ready to set up' : 'Your booking site is already live'");
+    expect(TOUR).toContain('Visitors see "Opening soon" until you add a card.');
+    expect(TOUR).toContain("ctx.bookingSiteHeld ? SITE_HELD_BODY : SITE_LIVE_BODY");
+  });
+  it("04.8 the tour is told by the same read that Publish uses", () => {
+    expect(src("apps/portal/src/hooks/use-first-rental-tour.ts")).toContain("const { held: bookingSiteHeld } = useBookingSiteHeld();");
+  });
+});

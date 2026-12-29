@@ -31,13 +31,15 @@ const PAID_WITH: Array<{ value: PaidWith; label: string }> = [
 ];
 
 export function StaffPayChoice({
-  way, onWay, paidWith, onPaidWith, note, onNote, total, email, linkAllowed, disabled, inParts = false,
+  way, onWay, paidWith, onPaidWith, note, onNote, total, email, picked, linkAllowed, disabled, inParts = false,
 }: {
   /** The rental is paid in parts (feat-033): `total` is the first part only. */
   inParts?: boolean;
   way: PayWay; onWay: (way: PayWay) => void;
   paidWith: PaidWith; onPaidWith: (value: PaidWith) => void;
   note: string; onNote: (value: string) => void;
+  /** A customer has been chosen; `email` is theirs. */
+  picked: boolean;
   total: string; email: string | null; linkAllowed: boolean; disabled: boolean;
 }) {
   const ways = linkAllowed ? WAYS : WAYS.filter((w) => w.value !== "link");
@@ -103,11 +105,13 @@ export function StaffPayChoice({
       ) : null}
 
       {way === "link" ? (
-        <p className={cn("rounded-2xl p-4 text-[13px] leading-relaxed", email ? "bg-pv-fg/[0.03] text-pv-muted-fg" : "bg-pv-danger-light text-pv-danger")}>
+        <p className={cn("rounded-2xl p-4 text-[13px] leading-relaxed", email || !picked ? "bg-pv-fg/[0.03] text-pv-muted-fg" : "bg-pv-danger-light text-pv-danger")}>
           {email ? (
             <>We&apos;ll email a secure Stripe payment link for <strong className="text-pv-fg">{total}</strong>{inParts ? " (the first part)" : ""} to <strong className="text-pv-fg">{email}</strong>. The rental is saved now and shows as unpaid until they pay; then it updates by itself. The link holds the car for 24 hours: if it is not paid by then, the rental is cancelled and the car is free again.</>
-          ) : (
+          ) : picked ? (
             "This customer has no email address. Add one, or choose another way to pay."
+          ) : (
+            "Select a customer first. We'll email the link to their saved address."
           )}
         </p>
       ) : null}
