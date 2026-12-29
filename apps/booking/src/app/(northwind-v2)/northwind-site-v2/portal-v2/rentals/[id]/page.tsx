@@ -57,6 +57,7 @@ import { BookingStepsCard } from './booking-steps-card';
 import { RentalPlanCard, useExtraDays, useUpcomingPayments } from './plan-card';
 import { daysBetween } from '@nw/lib/split/split-rules';
 import { RequestCard, useBookingRequest } from './request-card';
+import { useShownLifecycle } from '@nw/hooks/use-cash-company';
 import { SecondaryDriverCard } from './secondary-driver-card';
 import { receivedCents, toCents } from '@/lib/customer-rules';
 import { useQuery } from '@tanstack/react-query';
@@ -211,6 +212,7 @@ function RentalHeader({ rental }: { rental: CustomerRentalDetail }) {
   const money = useRentalMoney(rental);
   // Paid in parts, with parts still to come: "Paid" would read as all of it.
   const toCome = useUpcomingPayments(rental.id);
+  const shownLifecycle = useShownLifecycle();
   return (
     <div className="flex flex-col gap-0.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -220,7 +222,7 @@ function RentalHeader({ rental }: { rental: CustomerRentalDetail }) {
         </h1>
         <span className="text-[15px] tabular-nums text-pv-muted-fg">{rental.reference}</span>
         <span className="flex flex-wrap items-center gap-1.5">
-          <RentalStatusChip lifecycle={rental.lifecycle} />
+          <RentalStatusChip lifecycle={shownLifecycle(rental)} />
           {/* An "unpaid" chip only ever came from `rentals.payment_status`,
               which goes stale; what is owed is the line below, from the ledger. */}
           {/* Not on a cancelled rental: "Paid" there read as money kept (QA R12.8);

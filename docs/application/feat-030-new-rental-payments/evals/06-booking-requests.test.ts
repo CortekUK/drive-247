@@ -144,6 +144,7 @@ describe("06 booking requests", () => {
     expect(site("portal-v2/pay/pay-provider.tsx")).toContain("Pay {payDirect} directly");
     expect(site("portal-v2/alert-bar.tsx")).toContain("('payRentalId' in action && payDirect !== null)) return null;");
     expect(account("rentals/[id]/booking-steps-card.tsx")).toContain("!(status.paid || (cash && status.approved))) return null;");
+    for (const p of ["rentals/[id]/page.tsx", "messages/message-composer.tsx"]) expect(account(p)).toContain("lifecycle={shownLifecycle(rental)}");
   });
   it("06.16 the hourly job tries no card and sends no payment page for a company on cash", () => {
     const collect = between(RUN, "async function collect(", "chargeCardOnFile(");

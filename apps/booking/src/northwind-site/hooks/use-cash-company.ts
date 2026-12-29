@@ -20,3 +20,13 @@ export function useCashCompany(enabled = true): boolean | undefined {
   });
   return data ?? (isError ? false : undefined);
 }
+
+/**
+ * The badge a customer sees. A request the company accepted stays Pending until pickup, and
+ * "Awaiting confirmation" would contradict the email that confirmed it. Only the words change.
+ */
+export function useShownLifecycle() {
+  const cash = useCashCompany() === true;
+  return <L extends string>(rental: { lifecycle: L; approvalStatus: string | null }): L | "upcoming" =>
+    cash && rental.lifecycle === "pending" && (rental.approvalStatus ?? "").trim().toLowerCase() === "approved" ? "upcoming" : rental.lifecycle;
+}

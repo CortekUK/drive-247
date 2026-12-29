@@ -20,7 +20,7 @@ A company that takes cash for now (spec 05) has no card step on its booking webs
 - 06.12 A request whose email code is never typed is let go by the hourly job once it is 30 minutes old, so within about 90 minutes. Nobody is told.
 - 06.13 If staff change the price of a waiting request, it stays waiting. Its 24 hours are then counted from when it was booked.
 - 06.14 A request that was sent, accepted or made by staff is never cancelled or reused by the website, even when somebody types the same email.
-- 06.15 In the customer's account every Pay button of such a company is replaced by "Pay <company> directly". After the company accepts, the ID, protection and agreement steps show as they do for a paid booking.
+- 06.15 In the customer's account every Pay button of such a company is replaced by "Pay <company> directly". After the company accepts, the ID, protection and agreement steps show as they do for a paid booking, and the rental's badge says "Upcoming".
 - 06.16 When extra days fall due in a company on cash, no card is tried and no payment page is sent. The customer is asked once to pay the company directly, and the company is told once.
 
 ## Worked examples
