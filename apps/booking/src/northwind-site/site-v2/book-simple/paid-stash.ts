@@ -20,6 +20,8 @@ export interface PaidBooking {
   settling: boolean;
   /** The code was right: only the list is left to show. */
   confirmed: boolean;
+  /** Nothing was paid: a request the company still has to accept (feat-030, spec 06). */
+  request?: boolean;
   /** Staff only: what to tell them on the rental page (paid in person, link emailed). */
   notice?: string;
 }

@@ -17,7 +17,7 @@ import { cn } from "@nw/lib/utils";
 
 import { deliveryLegsFor, useWhereSetup } from "../book/steps/where-step";
 import { useBookingFlow, type DeliveryLegs } from "../book/use-booking-flow";
-import { CodeScreen, StepsScreen } from "./after-pay";
+import { CodeScreen, RequestScreen, StepsScreen } from "./after-pay";
 import { ChooseScreen, type PlaceOption } from "./choose-screen";
 import { emailProved } from "./email-proof";
 import { readBooking, readDraft, writeBooking, writeDraft, type PaidBooking } from "./paid-stash";
@@ -398,6 +398,13 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
     router.push(`/portal/rentals/${paid.rentalId}`);
   };
 
+  /** A request whose car was let go before it was sent: back to the cars. */
+  const chooseAgain = () => {
+    writeBooking("paid", null);
+    setPaid(null);
+    go("choose");
+  };
+
   const ready = hydrated && loaded && restored && placesReady;
   // In the portal on a phone the page already has its 16px sides (feat-044, 02.27).
   const side = staff && "max-md:px-0 max-md:sm:px-0";
@@ -422,7 +429,9 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
       ) : paid ? (
         <main className={cn("flex flex-1 flex-col px-5 pb-10 pt-16 sm:px-8 sm:pt-20", side)}>
           <div className="my-auto w-full">
-            {paid.confirmed ? (
+            {paid.confirmed && paid.request ? (
+              <RequestScreen paid={paid} onGo={openRental} onAgain={chooseAgain} opening={opening} />
+            ) : paid.confirmed ? (
               <StepsScreen paid={paid} onGo={openRental} opening={opening} />
             ) : (
               <CodeScreen

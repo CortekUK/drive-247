@@ -48,7 +48,7 @@ import { cn } from '@nw/lib/utils';
 import { V2_BUTTON_OUTLINE } from '@portal-v2-shared/button-styles';
 import { Card, CardAction, CardHeader, CardTitle } from '@portal-v2-shared/card';
 import { AlertStripe } from '@nw/portal-v2/alert-bar';
-import { PayButton } from '@nw/portal-v2/pay/pay-provider';
+import { PayButton, usePay } from '@nw/portal-v2/pay/pay-provider';
 import { RecordDock, useBelow } from '@nw/portal-v2/record-dock';
 import { PaidBar } from '@nw/portal-v2/paid-bar';
 
@@ -56,6 +56,7 @@ import { PaidBar } from '@nw/portal-v2/paid-bar';
 import { BookingStepsCard } from './booking-steps-card';
 import { RentalPlanCard, useExtraDays, useUpcomingPayments } from './plan-card';
 import { daysBetween } from '@nw/lib/split/split-rules';
+import { RequestCard, useBookingRequest } from './request-card';
 import { SecondaryDriverCard } from './secondary-driver-card';
 import { receivedCents, toCents } from '@/lib/customer-rules';
 import { useQuery } from '@tanstack/react-query';
@@ -268,6 +269,7 @@ function useRentalMoney(rental: CustomerRentalDetail): {
 function MoneyLine({ rental }: { rental: CustomerRentalDetail }) {
   const { formatCurrency } = useTenantBranding();
   const money = useRentalMoney(rental);
+  const { payDirect } = usePay();
   if (money === null) return null;
 
   const title = money.overdue
@@ -279,8 +281,8 @@ function MoneyLine({ rental }: { rental: CustomerRentalDetail }) {
       item={{
         key: 'money',
         variant: money.overdue ? 'red' : 'yellow',
-        title,
-        description: 'Pay it by card now',
+        title: payDirect === null ? title : `${title}. Pay ${payDirect} directly`,
+        description: payDirect === null ? 'Pay it by card now' : undefined,
         action: { label: 'Pay now', payRentalId: rental.id },
       }}
     />
@@ -330,6 +332,7 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
   const { formatCurrency, distanceLabel } = useTenantBranding();
   const belowLg = useBelow(1024);
   const { tenant } = useTenant();
+  const request = useBookingRequest(rental);
 
   const vehicleName = rental.vehicle?.displayName ?? 'Vehicle';
 
@@ -381,7 +384,9 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
             title:
               refundedHere > 0
                 ? `This rental was cancelled · ${formatCurrency(refundedHere)} refunded${refundedToCard ? ' to your card' : ''}`
-                : 'This rental was cancelled',
+                : rental.approvalStatus === 'rejected' && rental.paymentState === 'unpaid'
+                  ? 'This request was declined'
+                  : 'This rental was cancelled',
             description:
               cancelWords(rental.cancellationReason) ??
               (refundedToCard
@@ -398,6 +403,8 @@ function BookingDetail({ rental }: { rental: CustomerRentalDetail }) {
             description: 'We have your request. The rental stays active until we confirm it',
           }}
         />
+      ) : request === 'unsent' || request === 'waiting' ? (
+        <RequestCard rental={rental} state={request} />
       ) : (
         <MoneyLine rental={rental} />
       )}

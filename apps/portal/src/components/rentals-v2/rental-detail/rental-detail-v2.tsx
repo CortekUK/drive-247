@@ -71,6 +71,7 @@ import { RightRail, rentalRailTabs } from "./right-rail";
 import { ContextColumn, DOCK_CLEARANCE, RecordDock, RecordDockNav, contextTabPanels, useWiderThan } from "@/components/ui-v2/record-dock";
 import { scrollPortOf } from "@/lib/scrollport";
 import { EmptyHint, Panel } from "./_kit";
+import { BookingRequestBar } from "./booking-request-bar";
 import { CancelRequestedBar } from "./cancel-requested-bar";
 import { NeedsBar, PhoneHeading } from "./needs-bar";
 import { useRentalAnswers } from "./use-rental-answers";
@@ -298,6 +299,7 @@ export function RentalDetailV2() {
         {!isLoading && !extension && !periodView && !overview && (
           <NeedsBar detail={detail} answers={answers} stage={stage} onStage={onStage} onTakePayment={onTakePayment} readOnly={readOnly} />
         )}
+        {!isLoading && <BookingRequestBar rental={detail.rental} readOnly={readOnly} onChanged={onRefetch} />}
         {!isLoading && <CancelRequestedBar rental={detail.rental} stage={stage} onStage={onStage} />}
         {/* Only before pickup: the list is empty after it, and its loading
             placeholder drew a blank box on every rental that was out or over. */}

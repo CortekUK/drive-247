@@ -37,6 +37,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { PaymentPanel, type PaymentPanelCopy } from '@nw/components/booking/payment-panel';
 import { useTenant } from '@nw/contexts/TenantContext';
+import { useCashCompany } from '@nw/hooks/use-cash-company';
 import { useCustomer } from '@nw/hooks/use-customer';
 import { useCustomerPayments, type PayableBalance } from '@nw/hooks/use-customer-payments';
 import type { BookingPaymentIntentResponse } from '@nw/hooks/use-payment-intent';
@@ -70,6 +71,8 @@ interface PayContextValue {
   pay: (rentalId: string, onAbandoned?: () => void) => void;
   /** The rental whose intent is being minted. */
   minting: string | null;
+  /** The company takes cash for now (feat-030): its name, to be paid directly. There is no card page to open. */
+  payDirect: string | null;
   /** The rental whose settlement is being watched, and how far along. */
   watching: { rentalId: string; phase: SettlementPhase } | null;
 }
@@ -87,6 +90,8 @@ export function PayProvider({ children }: { children: React.ReactNode }) {
   const { tenant } = useTenant();
   const { customerId, email, displayName } = useCustomer();
   const { payableBalances, refetch } = useCustomerPayments();
+
+  const payDirect = useCashCompany() === true ? (tenant?.company_name ?? 'the company') : null;
 
   const [minting, setMinting] = useState<string | null>(null);
   const [active, setActive] = useState<{ target: PayableBalance; intent: BookingPaymentIntentResponse; onAbandoned?: () => void } | null>(null);
@@ -130,7 +135,7 @@ export function PayProvider({ children }: { children: React.ReactNode }) {
   const pay = useCallback(
     (rentalId: string, onAbandoned?: () => void) => {
       const target = payableBalances.find((row) => row.rentalId === rentalId);
-      if (!target || tenant === null || customerId === null || minting !== null) return;
+      if (!target || tenant === null || customerId === null || minting !== null || payDirect !== null) return;
       setMinting(rentalId);
       void createBalancePaymentIntent({
         rentalId,
@@ -157,7 +162,7 @@ export function PayProvider({ children }: { children: React.ReactNode }) {
         setDialogOpen(true);
       });
     },
-    [customerId, displayName, email, minting, payableBalances, refetch, tenant],
+    [customerId, displayName, email, minting, payDirect, payableBalances, refetch, tenant],
   );
 
   const value = useMemo<PayContextValue>(
@@ -165,9 +170,10 @@ export function PayProvider({ children }: { children: React.ReactNode }) {
       payableFor,
       pay,
       minting,
+      payDirect,
       watching: watched && !dialogOpen ? { rentalId: watched.rentalId, phase } : null,
     }),
-    [dialogOpen, minting, pay, payableFor, phase, watched],
+    [dialogOpen, minting, pay, payDirect, payableFor, phase, watched],
   );
 
   return (
@@ -221,13 +227,17 @@ export function PayButton({
   className?: string;
 }) {
   const { formatCurrency } = useTenantBranding();
-  const { payableFor, pay, minting, watching } = usePay();
+  const { payableFor, pay, minting, payDirect, watching } = usePay();
   const target = payableFor(rentalId);
   if (!rentalId) return null;
   if (watching?.rentalId === rentalId && watching.phase === 'watching') {
     return <span className="whitespace-nowrap text-[13px] font-medium text-pv-muted-fg">Confirming…</span>;
   }
   if (!target) return null;
+  // In a row the amount is beside it already, and the stripe above says who to pay.
+  if (payDirect !== null) {
+    return compact ? null : <span className={cn('inline-flex items-center justify-center text-[13px] font-medium text-pv-muted-fg', className)}>Pay {payDirect} directly</span>;
+  }
   const busy = minting === rentalId;
   return (
     <button

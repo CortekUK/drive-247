@@ -12,6 +12,8 @@
 //   3. Links      A new rental waiting on a payment link holds its car for 24
 //                 hours (or until pickup, if that is sooner). Then the link is
 //                 closed, the rental cancelled and the company told.
+//                 A booking REQUEST (a company on cash, feat-030) that is not
+//                 answered in that time is declined the same way.
 //   4. The end    A week before the return day the customer is asked "keep it
 //                 longer, or return it?". No answer: asked again the day
 //                 before, and the company is told. A rental of a week or less
@@ -27,6 +29,8 @@
 // `now` is a test clock and `refuse_cards` answers every card as refused; both
 // are read on staging only, so the evals can walk a failed payment end to end.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
+import { unsentHasRunOut } from '../_shared/booking-request-rules.ts';
+import { companyOnCash } from '../_shared/booking-request-server.ts';
 import { handleCors, jsonResponse } from '../_shared/cors.ts';
 import {
   LATE_GRACE_MS, MAX_CARD_ATTEMPTS, amountToCents, hourIn, lateDays, linkHoldEndsMs, todayIn, zonedMs, addDays,
@@ -101,6 +105,32 @@ async function collect(run: Run, ctx: RentalCtx, rows: Row[]): Promise<void> {
   const days = `${prettyDay(lead.period_start)} to ${prettyDay(due[due.length - 1].period_end)}`;
   const ids = due.map((r) => r.id);
   const stamp = () => new Date().toISOString();
+
+  // A company that takes cash for now has no card to try and no page to pay on (feat-030):
+  // say once, to both sides, that it is due. They settle it between them.
+  if (await companyOnCash(sb, ctx.tenant as Row & { id: string })) {
+    const fresh = due.filter((r) => !r.link_sent_at).map((r) => r.id);
+    if (fresh.length === 0) return;
+    const { data: mine } = await sb.from('rental_split_payments').update({ link_sent_at: new Date(run.nowMs).toISOString() })
+      .in('id', fresh).is('link_sent_at', null).select('id');
+    if (!mine?.length) return;
+    count(run, 'cash_due');
+    const company = ctx.tenant.company_name ?? 'the company';
+    await emailCustomer(sb, ctx, {
+      key: `due:${fresh[0]}`,
+      subject: `Your payment of ${amount} is due`,
+      title: 'Your next payment is due',
+      paragraphs: [`<strong>${esc(amount)}</strong> is due for your ${esc(ctx.carName)}, ${esc(days)}. Pay ${esc(company)} directly.`],
+      buttons: [{ label: 'See your rental', href: ctx.rentalUrl }],
+    });
+    await tellCompany(sb, ctx, {
+      key: `due:${fresh[0]}`, type: 'split_payment_due',
+      title: `Payment due: ${amount}`,
+      message: `${ctx.customer?.name ?? 'The customer'} owes ${amount} (${what}). We asked them to pay you directly. Record it on the rental when you have it.`,
+    });
+    await history(sb, ctx, 'split_payment_due_cash', { payments: due.map((r) => r.seq), amount: owed / 100 });
+    return;
+  }
 
   // Claim this try on the first of them. Another run that got here first wins, and this one stops.
   const tryNumber = Number(lead.attempts) + 1;
@@ -364,6 +394,70 @@ async function linkHolds(run: Run): Promise<void> {
   }
 }
 
+/* ─────────────── a booking request nobody answered (feat-030) ─────────────── */
+
+/** Requests from the website of a company on cash. Not answered in time: declined, and both sides
+ *  told. Never sent, because the email code was not typed: the car is let go and nobody is told. */
+async function requests(run: Run): Promise<void> {
+  const { sb } = run;
+  let q = sb.from('rental_payment_plans').select('rental_id, status, hold_expires_at, created_at, rentals!inner(status)')
+    .in('status', ['draft', 'void']).eq('pay_way', 'person').is('created_by', null)
+    .eq('rentals.status', 'Pending').eq('rentals.approval_status', 'pending').eq('rentals.payment_status', 'pending').limit(300);
+  if (run.onlyTenant) q = q.eq('tenant_id', run.onlyTenant);
+  if (run.onlyRental) q = q.eq('rental_id', run.onlyRental);
+  const { data: open, error } = await q;
+  if (error) throw error;
+  for (const plan of open ?? []) {
+    try {
+      // Re-priced by staff: its answer time was blanked, so it is counted again from the booking.
+      const repriced = plan.status === 'void';
+      const sent = plan.hold_expires_at !== null || repriced;
+      if (!sent && !unsentHasRunOut(Date.parse(plan.created_at), run.nowMs)) continue;
+      if (plan.hold_expires_at && run.nowMs < Date.parse(plan.hold_expires_at)) continue;
+      // Staff have already taken some of the money: that is an answer.
+      const { data: paid, error: paidError } = await sb.from('payments').select('id').eq('rental_id', plan.rental_id)
+        .in('status', ['Applied', 'Partial', 'Completed', 'Credit']).limit(1);
+      if (paidError) throw paidError;
+      if (paid?.length) continue;
+      const ctx = await loadRentalCtx(sb, plan.rental_id);
+      if (!ctx) continue;
+      if (repriced && !plan.hold_expires_at &&
+        run.nowMs < linkHoldEndsMs(Date.parse(plan.created_at), zonedMs(ctx.rental.start_date, ctx.rental.pickup_time, ctx.timeZone))) continue;
+      if (run.dryRun) { run.notes.push(`would let go of request ${ctx.rental.rental_number}`); continue; }
+      // One update that only works while it still waits: an answer given this second wins.
+      const { data: gone, error: goneError } = await sb.from('rentals')
+        .update(sent
+          ? { status: 'Cancelled', approval_status: 'rejected', cancellation_reason: 'The company did not answer in time', updated_at: new Date().toISOString() }
+          : { status: 'Cancelled', cancellation_reason: 'customer_requested', updated_at: new Date().toISOString() })
+        .eq('id', ctx.rental.id).eq('status', 'Pending').eq('approval_status', 'pending').eq('payment_status', 'pending').select('id');
+      if (goneError) throw goneError;
+      if (!gone?.length) continue;
+      count(run, sent ? 'request_expired' : 'request_unsent');
+      if (!sent) continue;
+      const company = ctx.tenant.company_name ?? 'The company';
+      const dates = `${prettyDay(ctx.rental.start_date)} to ${prettyDay(ctx.rental.end_date)}`;
+      await tellCompany(sb, ctx, {
+        key: `req-late:${ctx.rental.id}`, type: 'booking_request_expired',
+        title: `Request not answered in time: rental ${ctx.rental.rental_number ?? ''}`.trim(),
+        message: `${ctx.customer?.name ?? 'The customer'} asked for the ${ctx.carName}, ${dates}, and nobody answered. The request is declined and the car is free again.`,
+      });
+      await emailCustomer(sb, ctx, {
+        key: `req-late:${ctx.rental.id}`,
+        subject: `About your request for the ${ctx.carName}`,
+        title: 'Your request was not answered in time',
+        paragraphs: [
+          `${esc(company)} did not answer your request for the ${esc(ctx.carName)}, ${esc(dates)}, so it has been released. Nothing was charged.`,
+          `Still want the car? Contact ${esc(company)}, or book again.`,
+        ],
+      });
+      await history(sb, ctx, 'booking_request_expired', { answer_by: plan.hold_expires_at });
+    } catch (cause) {
+      console.error(LOG, 'request', plan.rental_id, cause instanceof Error ? cause.message : cause);
+      count(run, 'errors');
+    }
+  }
+}
+
 /* ───────────────────────── 4: keep it, or return it ─────────────────────── */
 
 async function endQuestions(run: Run): Promise<void> {
@@ -533,7 +627,7 @@ Deno.serve(async (req) => {
       notes: [],
     };
     // Each step by itself: one that fails never stops the others.
-    for (const [name, step] of [['wake', wakePlans], ['payments', payments], ['links', linkHolds], ['stale links', staleLinks], ['end', endQuestions], ['late', lateReturns]] as const) {
+    for (const [name, step] of [['wake', wakePlans], ['payments', payments], ['links', linkHolds], ['requests', requests], ['stale links', staleLinks], ['end', endQuestions], ['late', lateReturns]] as const) {
       try {
         await step(run);
       } catch (cause) {

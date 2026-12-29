@@ -27,6 +27,7 @@ import { useCustomerCards, type CardSetup, type CustomerCard } from '@nw/hooks/u
 import { getStripeForAccount } from '@nw/lib/stripe/load-stripe';
 import { cn } from '@nw/lib/utils';
 import { PvDialogContent, PvDialogHeader, PvStatus } from '@nw/portal-v2/dialog';
+import { usePay } from '@nw/portal-v2/pay/pay-provider';
 import { resolvePvColours, V2_ELEMENTS_FONTS } from '@nw/site-v2/booking/payment-panel';
 import { FEATURED_SHELL_CLASS } from '@portal-v2-shared/featured-card';
 import { cardBrandLabel } from '@portal-v2-shared/payment-card/card-brand-icon';
@@ -60,6 +61,8 @@ export function CardsFeatured() {
   const { cards, isLoading, isError, error } = useCustomerCards();
   const [open, setOpen] = useState(false);
   const primary = cards.find((card) => card.isDefault) ?? cards[0] ?? null;
+  // A company that takes cash for now has nowhere to keep a card (feat-030 spec 06).
+  const { payDirect } = usePay();
 
   return (
     <div className={cn(FEATURED_SHELL_CLASS, 'items-center justify-center p-4 lg:min-h-0')}>
@@ -85,6 +88,8 @@ export function CardsFeatured() {
             actionLabel={cards.length > 1 ? `Manage ${cards.length} cards` : 'Manage card'}
           />
         </button>
+      ) : payDirect !== null ? (
+        <p className="text-center text-sm text-pv-muted-fg">Pay {payDirect} directly. No card is needed.</p>
       ) : (
         <button
           type="button"

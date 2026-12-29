@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react-nw";
 import { KLARNA_NOT_PAID, clearReturnStash, readPaymentReturn } from "@nw/components/booking/payment-panel-logic";
 import { useStaffBooking } from "@nw/components/booking/staff-booking";
 import { useVehicleBooking } from "@nw/components/booking/use-vehicle-booking";
+import { useCashCompany } from "@nw/hooks/use-cash-company";
 import { settleBookingPayment } from "@nw/hooks/use-payment-intent";
 import { useSplitSettings } from "@nw/hooks/use-split-settings";
 import { todayDateString } from "@nw/lib/domain";
@@ -34,6 +35,14 @@ const NO_CARD: PayMethod = {
   take: async () => ({ message: "Cards are not set up yet." }),
 };
 
+/** The same company on its own website: the customer sends a request and pays at pickup (spec 06). */
+const REQUEST: PayMethod = {
+  ...NO_CARD,
+  request: true,
+  terms: "You pay nothing now. The company accepts or declines your request, and you pay them directly at pickup.",
+  take: async (_request, paid) => ({ paid }),
+};
+
 /**
  * Screen 2: who they are and the card, on one screen.
  *
@@ -52,7 +61,10 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
   const [draft] = useState(readDraft);
   const booking = useVehicleBooking(vehicleId, { simple: true, hasOwnDraft: draft?.vehicleId === vehicleId });
   const { tenant, vehicle, quote } = booking;
-  const cashOnly = useStaffBooking()?.cashOnly === true;
+  const staff = useStaffBooking();
+  // On the company's website the site's server says it; in New Rental the portal does.
+  const cashSite = useCashCompany(staff === null);
+  const noCard = staff ? staff.cashOnly === true : cashSite === true;
   // Priced once: a promo code or an extra reloads the price, and the card form
   // must stay on screen meanwhile (taking it away crashed Stripe, QA 16 Dec).
   // Pay itself waits for the new price.
@@ -69,7 +81,7 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
   // undefined: nobody has chosen yet, so the company's setting stands.
   const [chosen, setChosen] = useState<number | null | undefined>(undefined);
   // Later parts are asked for by card or link, so a company on cash takes it all at once.
-  const everyDays = cashOnly ? null : chosen === undefined ? companyEvery : chosen;
+  const everyDays = noCard ? null : chosen === undefined ? companyEvery : chosen;
   const { pickupDate, dropoffDate } = booking.form;
   const lastSchedule = useRef<PayPlan["schedule"] | null>(null);
   const schedule = useMemo(() => {
@@ -91,7 +103,7 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
       if (result.code === "not_set_up") return { provider: null, reason: result.message };
       throw new Error(result.message);
     },
-    enabled: !!tenant?.slug && !cashOnly,
+    enabled: !!tenant?.slug && !noCard && (staff !== null || cashSite === false),
     staleTime: Infinity,
     retry: 1,
   });
@@ -145,19 +157,19 @@ export function PayScreen({ vehicleId, placeLabel, onBack, onPaid, onBusyChange 
   if (booking.notFound || vehicle?.isPaused) {
     return <StepNotice title="That car isn't available any more" body="Choose another one for your dates." action={{ label: "Choose another car", onClick: onBack }} />;
   }
-  if (!cashOnly && setup.isError) return <CardFormFailed />;
-  if (!cashOnly && setup.data?.provider === null) return <StepNotice title="Online booking isn't open yet" body={setup.data.reason} action={{ label: "Back", onClick: onBack }} />;
-  if (!booking.hydrated || !vehicle || (!cashOnly && !setup.data) || !priced.current || !schedule || settings.isPending) return <PaySkeleton />;
+  if (!noCard && setup.isError) return <CardFormFailed />;
+  if (!noCard && setup.data?.provider === null) return <StepNotice title="Online booking isn't open yet" body={setup.data.reason} action={{ label: "Back", onClick: onBack }} />;
+  if (!booking.hydrated || !vehicle || (!noCard && !setup.data) || !priced.current || !schedule || settings.isPending) return <PaySkeleton />;
 
   const plan: PayPlan = {
     schedule,
     everyDays: schedule.split ? schedule.everyDays : everyDays,
     // A customer is only offered the split when the company has it on.
-    companyEvery,
+    companyEvery: noCard ? null : companyEvery,
     setEveryDays: setChosen,
   };
   const form = { booking, plan, placeLabel, startError: returnError, onBack, onPaid, onBusyChange };
-  if (cashOnly) return <PayForm card={NO_CARD} {...form} />;
+  if (noCard) return <PayForm card={staff ? NO_CARD : REQUEST} {...form} />;
   if (!setup.data?.provider) return <PaySkeleton />;
   return setup.data.provider === "square" ? <SquarePay setup={setup.data} {...form} /> : <StripePay setup={setup.data} {...form} />;
 }

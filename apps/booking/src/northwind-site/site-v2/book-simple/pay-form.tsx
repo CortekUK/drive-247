@@ -43,6 +43,8 @@ export interface PayMethod {
   keepsCard: boolean;
   /** Staff may email a payment page instead (Stripe only). */
   linkable?: boolean;
+  /** Nothing is taken: the booking is sent to the company as a request (feat-030, spec 06). */
+  request?: boolean;
   /** The small print under the button. */
   terms: string;
   loadError: string | null;
@@ -100,6 +102,7 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
   const [notPaidYet, setNotPaidYet] = useState(false);
   const [note, setNote] = useState("");
   const byCard = !staff || way === "card";
+  const request = card.request === true;
   // Links are Stripe pages: not offered to a company on Square.
   const linkAllowed = card.linkable === true;
 
@@ -180,24 +183,25 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
     }
     const wrong = await checking;
     if (wrong !== null) return { message: wrong };
-    const prepared = await booking.prepareCheckout({ everyDays: plan.everyDays, payWay: "card" });
+    const prepared = await booking.prepareCheckout({ everyDays: plan.everyDays, payWay: request ? "person" : "card" });
     if (!prepared.ok) {
       return prepared.kind === "vehicle-taken"
         ? { message: "That car was just booked. Nothing has been charged.", carGone: true }
-        : { message: prepared.message ?? "We could not start the payment. Nothing has been charged. Please try again." };
+        : { message: prepared.message ?? (request ? "We could not save your booking. Please try again." : "We could not start the payment. Nothing has been charged. Please try again.") };
     }
-    const { request } = prepared;
-    writeDraft({ rentalId: request.rentalId, vehicleId: vehicle.id });
+    const payment = prepared.request;
+    writeDraft({ rentalId: payment.rentalId, vehicleId: vehicle.id });
 
-    return card.take(request, {
-      rentalId: request.rentalId,
+    return card.take(payment, {
+      rentalId: payment.rentalId,
       rentalNumber: prepared.rentalNumber,
-      token: null,
-      email: request.customerEmail.trim().toLowerCase(),
+      token: request ? prepared.requestToken : null,
+      email: payment.customerEmail.trim().toLowerCase(),
       vehicleName: vehicle.displayName,
       amountLabel: total,
       settling: false,
       confirmed: false,
+      ...(request ? { request: true } : {}),
     });
   };
 
@@ -218,8 +222,11 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
     } catch (cause) {
       console.error("[simple-booking] payment", cause instanceof Error ? cause.message : "failed");
       const draft = readDraft();
-      if (draft) writeDraft({ ...draft, unsure: true });
-      setError(cashOnly
+      // No money can have moved on a request, so its car may still be let go.
+      if (draft && !request) writeDraft({ ...draft, unsure: true });
+      setError(request
+        ? "We lost the connection. Please try again."
+        : cashOnly
         ? "We lost the connection. Check the Rentals list before you try again."
         : "We lost the connection while paying. Check your email for a receipt before you try again.");
     } finally {
@@ -230,7 +237,7 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
   return (
     <div className="mx-auto w-full max-w-[54rem]">
       <h1 className="pr-12 text-[24px] font-medium tracking-[-0.03em] text-pv-fg sm:text-[28px]">
-        {staff ? "Customer and payment" : "Your details and payment"}
+        {staff ? "Customer and payment" : request ? "Your details" : "Your details and payment"}
       </h1>
       <div className="mt-5 grid gap-7 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-10">
         <div className="lg:order-2">
@@ -252,7 +259,7 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
             onChange={(value) => form.set("customerEmail", value)}
             required
             readOnly={signedIn !== null}
-            hint={signedIn && emailProved(signedIn) ? undefined : "We'll send a code here after you pay."}
+            hint={signedIn && emailProved(signedIn) ? undefined : request ? "We'll send a code here, to check it's yours." : "We'll send a code here after you pay."}
             error={formProps.errorFor("customerEmail")}
           />
           {typo ? (
@@ -325,7 +332,7 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
           ) : null}
 
           {/* Hidden, not removed, for the other two ways: the card form keeps what was typed. */}
-          <div className={cn("relative min-h-[150px]", !byCard && "hidden")}>
+          <div className={cn("relative min-h-[150px]", (!byCard || request) && "hidden")}>
             {card.fields}
             {!card.ready ? <Skeleton className="absolute inset-0 rounded-2xl bg-pv-fg/[0.06]" /> : null}
           </div>
@@ -365,8 +372,8 @@ export function PayForm({ booking, plan, card, placeLabel, startError, onBack, o
 
           <div>
             <button type="button" onClick={() => void pay()} disabled={busy || (byCard && !card.ready)} className={PRIMARY_BUTTON}>
-              {busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : <Lock aria-hidden className="size-4" />}
-              {!byCard
+              {busy ? <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : request ? null : <Lock aria-hidden className="size-4" />}
+              {request ? (busy ? "Sending…" : "Send request") : !byCard
                 ? busy
                   ? notPaidYet ? "Saving…" : way === "person" ? "Recording…" : "Sending…"
                   : notPaidYet ? "Save rental, not paid yet" : way === "person" ? `Record ${total} paid` : `Email payment link for ${total}`

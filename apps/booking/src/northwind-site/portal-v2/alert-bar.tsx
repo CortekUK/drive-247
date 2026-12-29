@@ -18,6 +18,8 @@ import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
 
 import { formatDate } from '@nw/components/portal/format';
+import { useTenant } from '@nw/contexts/TenantContext';
+import { useCashCompany } from '@nw/hooks/use-cash-company';
 import { useCustomer } from '@nw/hooks/use-customer';
 import { useCustomerPayments } from '@nw/hooks/use-customer-payments';
 import { useTenantBranding } from '@nw/hooks/use-tenant-branding';
@@ -145,9 +147,10 @@ export function AlertStripe({
 }
 
 function StripeAction({ item }: { item: AlertBarItem }) {
-  const { pay, minting } = usePay();
+  const { pay, minting, payDirect } = usePay();
   const action = item.action;
-  if (!action) return null;
+  // A company that takes cash for now has nothing to open: the words say who to pay.
+  if (!action || ('payRentalId' in action && payDirect !== null)) return null;
   const className = cn(
     'inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md px-3 text-[13px] font-semibold outline-none transition-colors duration-200',
     'focus-visible:ring-2 focus-visible:ring-current/40 disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none',
@@ -184,6 +187,8 @@ export function useActionItems(): { items: AlertBarItem[]; isLoading: boolean } 
   const { formatCurrency } = useTenantBranding();
   const { isIdentityVerified, isLoading: customerLoading } = useCustomer();
   const { payableBalances, isLoading } = useCustomerPayments();
+  const { tenant } = useTenant();
+  const direct = useCashCompany() === true;
 
   const items: AlertBarItem[] = [];
 
@@ -192,7 +197,7 @@ export function useActionItems(): { items: AlertBarItem[]; isLoading: boolean } 
     items.push({
       key: `pay-${row.rentalId}`,
       variant: row.isOverdue ? 'red' : 'yellow',
-      title: `${formatCurrency(row.amount)} ${row.isOverdue ? 'overdue' : 'due'} on the ${car}`,
+      title: `${formatCurrency(row.amount)} ${row.isOverdue ? 'overdue' : 'due'} on the ${car}${direct ? `. Pay ${tenant?.company_name ?? 'the company'} directly` : ''}`,
       description: row.nextDueDate ? `${row.isOverdue ? 'Was due' : 'Due'} ${formatDate(row.nextDueDate)}` : undefined,
       action: { label: 'Pay now', payRentalId: row.rentalId },
     });

@@ -1,5 +1,6 @@
 import { createBooking } from "@nw/lib/booking/create-booking";
 import type { CreateBookingParams } from "@nw/lib/booking/types";
+import { companyOnCash, requestToken } from "@/lib/server/booking-requests";
 import { json, serverDb, tenantFromRequest } from "@/lib/server/public-booking";
 
 export const dynamic = "force-dynamic";
@@ -52,9 +53,26 @@ export async function POST(req: Request) {
     .maybeSingle();
   const companyEvery: number | null = setting?.split_payments_enabled ? Number(setting.split_every_days) : null;
   params.split = params.split?.everyDays != null && companyEvery ? { everyDays: companyEvery } : null;
+  const asked = params.payWay;
   delete (params as { payWay?: unknown }).payWay;
+
+  // feat-030, spec 06: at a company that takes cash for now a visitor sends a request, which is
+  // a rental paid in person. The server decides that. A page that thinks otherwise was open
+  // while the company connected its payments, or stopped: it is told to load again.
+  const cash = params.simple === true && (await companyOnCash(db, tenant.id));
+  if (params.simple === true && cash !== (asked === "person")) {
+    return json({
+      ok: false,
+      failure: { kind: "write-failed", message: "How this company takes payment has just changed. Refresh the page and try again. Nothing has been charged.", retryable: false, detail: null },
+    });
+  }
+  if (cash) {
+    params.payWay = "person";
+    params.split = null;
+  }
 
   // The two generated type files differ slightly; the client is the same.
   const result = await createBooking(db as never, params);
+  if (cash && result.ok) result.booking.requestToken = await requestToken(db, tenant.id, result.booking.rentalId);
   return json(result);
 }

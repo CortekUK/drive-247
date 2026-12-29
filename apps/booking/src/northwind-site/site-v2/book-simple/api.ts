@@ -139,6 +139,16 @@ export const requestCancellation = (tenantId: string, rentalId: string, refund: 
     reason,
   });
 
+/**
+ * Booking requests at a company that takes cash for now (feat-030, spec 06). `send` is safe to
+ * repeat: the company is told once. `over` means the car was let go.
+ */
+export type BookingRequestState = "unsent" | "waiting" | "accepted" | "over";
+export const sendBookingRequest = (rentalId: string) =>
+  invoke<{ state: BookingRequestState }>("booking-requests", { action: "send", rental_id: rentalId });
+export const withdrawBookingRequest = (rentalId: string) =>
+  invoke<{ state: BookingRequestState }>("booking-requests", { action: "withdraw", rental_id: rentalId });
+
 /** The existing payment function: it works the amount out itself from the booking's charges. */
 export const createPayment = (request: BookingPaymentRequest) =>
   invoke<BookingPaymentIntentResponse>("create-booking-payment-intent", request as unknown as Record<string, unknown>);

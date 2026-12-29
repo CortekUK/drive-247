@@ -45,8 +45,9 @@ describe("05 cash for now", () => {
     expect(GATE).toContain("enabled: !!tenant?.id && lean,");
   });
   it("05.5 no card form, link or parts in New Rental", () => {
-    expect(SCREEN).toContain("enabled: !!tenant?.slug && !cashOnly,");
-    expect(SCREEN).toContain("const everyDays = cashOnly ? null :");
+    expect(SCREEN).toContain("const noCard = staff ? staff.cashOnly === true : cashSite === true;");
+    expect(SCREEN).toContain("enabled: !!tenant?.slug && !noCard &&");
+    expect(SCREEN).toContain("const everyDays = noCard ? null :");
     expect(FORM).toContain('useState<PayWay>(cashOnly ? "person" : "card")');
     expect(FORM).toContain("{staff && !cashOnly ? <StaffSplitControl");
     expect(pay("staff-pay-choice.tsx")).toContain('[...PAID_WITH, { value: null, label: "Not paid yet" }]');
