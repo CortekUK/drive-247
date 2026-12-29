@@ -1,6 +1,5 @@
 import { Button } from "@/components/ui/button";
 import { StartTrialLink } from "@/components/shared/start-trial-link";
-import { heroCardLine } from "@/lib/card-skip";
 import Image from "next/image";
 import { Check } from "lucide-react";
 import type { CSSProperties } from "react";
@@ -47,7 +46,7 @@ function proofPoints(trialDays: number): string[] {
   ];
 }
 
-export function Hero({ trialDays = 0, cardSkip = false }: { trialDays?: number; cardSkip?: boolean }) {
+export function Hero({ trialDays = 0 }: { trialDays?: number }) {
   const proof = proofPoints(trialDays);
 
   return (
@@ -87,7 +86,9 @@ export function Hero({ trialDays = 0, cardSkip = false }: { trialDays?: number; 
           <Button asChild size="lg" className="hg-primary hg-cta-btn">
             <StartTrialLink>Start your free trial</StartTrialLink>
           </Button>
-          <p className="hg-cta-note">{heroCardLine(trialDays, cardSkip)}</p>
+          <p className="hg-cta-note">
+            {trialDays > 0 ? `${trialDays} days free · ` : ""}No credit card required
+          </p>
         </div>
 
         <ul className="hg-proof" aria-label="What you get">

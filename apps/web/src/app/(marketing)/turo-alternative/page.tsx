@@ -14,7 +14,7 @@ import { Ta5Pricing } from "@/components/turo-alternative/ta5-pricing";
 import "@/components/turo-alternative/turo-alternative-v5.css";
 import { campaignCardSmallPrint, isProductionHost, parseOfferNow } from "@/lib/campaign";
 import { fetchCampaignOffer } from "@/lib/campaign-offer-server";
-import { fetchCardSkipEnabled } from "@/lib/card-skip";
+import { TRIAL_NEEDS_NO_CARD } from "@/lib/card-skip";
 import { fetchEnterpriseCard } from "@/lib/enterprise-card-server";
 import { fetchSignupPlans } from "@/lib/plans-server";
 import { SIGNUP_PLANS } from "@/lib/plans";
@@ -43,7 +43,7 @@ import { SIGNUP_PLANS } from "@/lib/plans";
  * 12. Share image: public/og/turo-alternative.png (1200x630, Neema's image, 11 Dec 2026).
  *
  * Prices, plan names and the offer are the live ones (the same the landing page shows), never
- * typed here. "No card needed" shows only while card skip is on (lib/card-skip.ts).
+ * typed here. "No card needed" is true for everyone since signup lost its card page (lib/card-skip.ts).
  */
 
 const TITLE = "Turo Alternative for Hosts: Your Own Booking Site, 0% Commission | Drive247";
@@ -168,14 +168,13 @@ export default async function TuroAlternativePage({
   const host = (await headers()).get("host");
   const testNow = isProductionHost(host) ? null : parseOfferNow(params.offer_now ?? params.bf_now);
 
-  const [{ campaign, offer }, live, enterprise, cardSkip] = await Promise.all([
+  const [{ campaign, offer }, live, enterprise] = await Promise.all([
     fetchCampaignOffer(testNow),
     fetchSignupPlans(),
     fetchEnterpriseCard(),
-    fetchCardSkipEnabled(),
   ]);
   const plans = live.length > 0 ? live : SIGNUP_PLANS;
-  const noCard = cardSkip ? " No card needed." : "";
+  const noCard = TRIAL_NEEDS_NO_CARD ? " No card needed." : "";
   // "New Year offer: 20% off your first 3 months." + "Ends 31 Dec": the last sentence stays on one
   // line with the arrow, so a phone never leaves "Dec →" alone (as the landing page's bar does).
   const bannerWords = campaign?.bannerText.trim().replace(/[.\s]+$/, "") ?? "";
@@ -571,7 +570,7 @@ export default async function TuroAlternativePage({
         <div className="mbar" id="mbar">
           <p>
             <b>14-day free trial</b>
-            {cardSkip ? "No card needed. 0% commission." : "0% commission."}
+            {TRIAL_NEEDS_NO_CARD ? "No card needed. 0% commission." : "0% commission."}
           </p>
           <a className="btn" data-cta="sticky" href={turoAltHref("sticky")}>
             Start free trial

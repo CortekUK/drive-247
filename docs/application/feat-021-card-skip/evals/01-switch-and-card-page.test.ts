@@ -1,7 +1,7 @@
 // feat-021 · spec 01 · The switch and the card page (shipped source).
 import { describe, expect, it } from "vitest";
 import { src } from "./_src";
-import { heroCardLine, trialLine } from "../../../../apps/web/src/lib/card-skip";
+import { TRIAL_NEEDS_NO_CARD, trialLine } from "../../../../apps/web/src/lib/card-skip";
 
 const MIGRATION = src("supabase/migrations/20261203120000_card_skip.sql");
 const STEP = src("apps/web/src/components/onboarding/steps/payment-step.tsx");
@@ -58,22 +58,21 @@ describe("01 the switch and the card page", () => {
   });
 });
 
-describe("01.8 the home page's top line", () => {
-  it("01.8 on: no card required, the same as the prices", () => {
-    expect(heroCardLine(14, true)).toBe("14 days free · No credit card required");
-    expect(trialLine(14, true, "breakdown")).toContain("No card needed");
+describe("01.8 the landing pages say no card, top and prices", () => {
+  const HOME = src("apps/web/src/app/(marketing)/page.tsx");
+  const TURO = src("apps/web/src/app/(marketing)/turo-alternative/page.tsx");
+  it("01.8 the price line never says a card is required", () => {
+    for (const spot of ["card", "breakdown", "shared"] as const) {
+      expect(trialLine(14, TRIAL_NEEDS_NO_CARD, spot)).toBe("14-day free trial. No card needed to start.");
+    }
+    expect(HOME).toContain("cardSkip={TRIAL_NEEDS_NO_CARD}");
+    expect(src("apps/web/src/components/sections/hero.tsx")).toContain("No credit card required");
   });
-  it("01.8 off: never says no card while the prices say a card is required", () => {
-    expect(heroCardLine(14, false)).toBe("14 days free · Cancel anytime");
-    expect(trialLine(14, false, "breakdown")).toContain("card required");
+  it("01.8 neither page asks the switch", () => {
+    expect(HOME + TURO).not.toContain("fetchCardSkipEnabled");
   });
-  it("01.8 with no trial on offer, no days are promised", () => {
-    expect(heroCardLine(0, true)).toBe("No credit card required");
-    expect(heroCardLine(0, false)).toBe("Cancel anytime");
-  });
-  it("01.8 the page hands the switch to the top as well as the prices", () => {
-    const page = src("apps/web/src/app/(marketing)/page.tsx");
-    expect(page).toContain("<Hero trialDays={trialDays} cardSkip={cardSkip} />");
-    expect(src("apps/web/src/components/sections/hero.tsx")).not.toContain("No credit card required");
+  it("01.8 it is true: signup goes on with no card by itself, and the server always allows it", () => {
+    expect(src("apps/web/src/components/onboarding/onboarding-provider.tsx")).toContain("autoSkippedRef.current = true;\n    void skipCard();");
+    expect(src("supabase/functions/signup-provision/index.ts")).toContain("switchOn: true,");
   });
 });
