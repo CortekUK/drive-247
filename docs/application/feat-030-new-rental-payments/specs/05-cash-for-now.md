@@ -45,3 +45,4 @@ Nothing is charged. A payment recorded by hand goes through `staff-rental-paymen
 - Booking requests on the company's website (the customer picks a car, staff accept or decline).
 - What the customer reads in their account and emails. Until that is built, their Pay button does not work for such a company.
 - A cash deposit.
+- The hourly payment job (`split-payments-run`). Extra days that are still unpaid when they start are still emailed to the customer to pay online, also in a company on cash. To change with part 2: skip a company on cash.
