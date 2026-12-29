@@ -1,10 +1,10 @@
 # QA report · feat-030 · New Rental takes payment three ways, with extras
 
-**Checked by:** Hamza · **Status:** 0 of 18 checked · **Evals:** 22/22 proved (`evals/RESULTS.md`)
+**Checked by:** Hamza · **Status:** 0 of 21 checked · **Evals:** 22/22 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | https://northwind.portal.ray1.drive-247.com | 0 of 16 |
+| 1. Full check | https://northwind.portal.ray1.drive-247.com | 0 of 19 |
 | 2. Staging look | https://northwind.portal.staging.drive-247.com | 0 of 1 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -90,6 +90,25 @@ Most of part 1 was walked on ray1 on 16 Dec 2026. The rental numbers from that w
 - **Do:** open New Rental, pick a car and dates, go to payment. Before picking a customer, press Email a payment link.
 - **You should see:** "Invite a new customer" with "They sign up with a link, then you pick them here", and a grey "Select a customer first. We'll email the link to their saved address."
 - **How to be sure:** pick a customer: the line now names the amount and their email.
+- [ ] Checked
+
+### 19. New Rental asks for payments first
+- **Why by hand:** spec 04.1 and 04.8, a screen.
+- **Do:** in a test company with nothing connected, press New Rental on the Rentals page.
+- **You should see:** "Set up payments to add a rental", with Connect Stripe (Recommended) and Connect Square. No "Skip for now (testing)". "Not now" closes it.
+- [ ] Checked
+
+### 20. Each choice opens its own setup
+- **Why by hand:** spec 04.2, two screens.
+- **Do:** press Connect Stripe. Go back and press Connect Square. Do not finish either.
+- **You should see:** Integrations opens with that one's setup on top.
+- [ ] Checked
+
+### 21. Every way in asks
+- **Why by hand:** spec 04.7.
+- **Do:** in the same company, try the + button at the bottom on a phone, and search for "New rental".
+- **You should see:** the same window both times, never the form.
+- **How to be sure:** on northwind, which has a test Stripe, New Rental opens as before.
 - [ ] Checked
 
 ## Part 2 · Staging look

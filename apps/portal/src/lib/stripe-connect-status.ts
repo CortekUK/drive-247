@@ -39,6 +39,17 @@ export interface StripeConnectTenant {
   own_stripe_test_account_id?: string | null;
   /** 'square' companies take every payment through Square and never connect Stripe. */
   payment_provider?: string | null;
+  /** Square companies only: is a Square account connected? `undefined` = not known. */
+  square_connected?: boolean;
+}
+
+/**
+ * Our own test company may carry on to New Rental without payments, once per visit.
+ * This was meant for it alone, but it followed "lean", which is now every company on
+ * the new portal (29 Dec 2026).
+ */
+export function mayWaveRentalGate(tenantSlug: string | null | undefined): boolean {
+  return tenantSlug === 'northwind';
 }
 
 export function isStripeConnectUsable(
@@ -52,9 +63,6 @@ export function isStripeConnectUsable(
     (!!tenant.stripe_onboarding_complete && tenant.stripe_account_status === 'active')
   );
 }
-
-/** Where the operator goes to finish Connect. Matches use-setup-status's settingsPath. */
-export const STRIPE_CONNECT_SETTINGS_PATH = '/settings?tab=payments';
 
 /**
  * May this tenant open the New Rental form?
@@ -99,6 +107,8 @@ export function isRentalCreationBlocked(
   // at their defaults for good. Blocking it on Stripe stopped Rentalkingdom (v2,
   // Square connected and taking payments) from creating any rental
   // (2026-11-26). Same rule as the connect-Stripe banner.
-  if (tenant.payment_provider === "square") return false;
+  // Choosing Square is not enough: the account must be connected (29 Dec 2026).
+  // Not known counts as connected, so a failed read never stops a company.
+  if (tenant.payment_provider === "square") return tenant.square_connected === false;
   return !isStripeConnectUsable(tenant);
 }
