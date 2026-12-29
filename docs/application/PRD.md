@@ -1503,6 +1503,7 @@ Haris's guide "How rentals are made" (December 2026) asked for it. Before, staff
 - Head admins, admins, ops and managers with edit access to Rentals may take payments. Viewers, and managers without edit access, may not.
 - Payment links are only for companies that take payments through Stripe.
 - A payment link goes to the email saved on the chosen customer. Someone who is not a customer yet is sent a sign-up link first, which is a different link.
+- A company sets up payments before its first rental. New Rental offers Stripe (recommended) or Square, whichever way it is opened. Choosing Square is not enough: the Square account must be connected.
 - Staff only work on rentals of their own company, and never on a rental that is cancelled, rejected or closed.
 
 ### What it does not do

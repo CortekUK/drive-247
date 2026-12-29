@@ -1,177 +1,134 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { CreditCard } from "lucide-react";
+/**
+ * "Set up payments to add a rental" (Hamza, 29 Dec 2026).
+ *
+ * Shown to a company on the new portal that presses New Rental before it can take
+ * money. It used to say "Connect Stripe to create rentals", but a company may use
+ * Square instead, so both are offered here and each opens its own setup on the
+ * Integrations page. Stripe is the recommended one: Square is a one-time choice and
+ * cannot hold a deposit or charge a saved card.
+ *
+ * Raised from the New Rental buttons and by New Rental itself, so every way in meets
+ * it: the phone's + button, search, Finances, a typed address.
+ *
+ * This is presentation only, not an authorisation control: the server refuses to
+ * take a payment without a connected account.
+ */
 
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronRight } from "lucide-react";
+
+import { isSquareCountrySupported } from "@/app/(dashboard)/integrations/_panels/square-data";
+import { PaymentSourceIcon } from "@/components/finances-v2/payment-source-icon";
+import { Button } from "@/components/ui-v2/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui-v2/dialog";
 import { useTenant } from "@/contexts/TenantContext";
-import { useIsLean } from "@/lib/lean-context";
-import { STRIPE_CONNECT_SETTINGS_PATH } from "@/lib/stripe-connect-status";
+import { supabaseUntyped } from "@/integrations/supabase/client";
+import { paymentChoices, type PaymentCompany, type PaymentSetupFacts } from "@/lib/payment-setup";
+import { mayWaveRentalGate } from "@/lib/stripe-connect-status";
+import { useAuth } from "@/stores/auth-store";
 
 interface ConnectStripeRequiredDialogProps {
   open: boolean;
-  /**
-   * Omit on the /rentals/new route itself, where the dialog IS the page and
-   * there is nothing behind it to dismiss back to. Provide it when the dialog
-   * is raised from a button, so the operator can return to what they were on.
-   */
+  /** Leave out on New Rental itself, where there is no page behind the window: closing it goes to Rentals. */
   onOpenChange?: (open: boolean) => void;
-  /**
-   * Route-level escape hatch for the canary tenant. Called when a tenant that
-   * MAY dismiss closes the dialog; the route uses it to record the dismissal so
-   * the form renders behind it. Without this, closing on the route would leave
-   * a blank screen, because the route returns this dialog INSTEAD of the form.
-   */
+  /** New Rental itself, our own test company only: carry on to the form without payments. */
   onDismiss?: () => void;
 }
 
-/**
- * Shown to a lean tenant who clicked New Rental without a usable Stripe Connect
- * account. For every tenant but the canary it is a dead end by design — the
- * rental form cannot produce anything chargeable without Connect — so the only
- * forward action is to go and set it up.
- *
- * Raised from every rental-creation entry point AND from the /rentals/new route
- * itself, so typing the URL cannot bypass it.
- *
- * WHO GETS A CLOSE CONTROL
- * ------------------------
- * Only the canary (`northwind`), which will never have a real Connect account
- * because it exists to exercise the flow in Stripe TEST mode. For everybody
- * else there is NO "×" in the DOM at all, NO "Skip for now" button, and Escape
- * and click-outside are both suppressed — the block is total.
- *
- * The canary gets a LABELLED skip as well as the "×". They do the same thing,
- * and the duplication is the point: the "×" is a dismiss affordance, not an
- * invitation, so an operator testing the flow reads the dialog as a dead end
- * and turns back. A button that says what it does is the discoverable half.
- *
- * Closability is derived HERE, from the tenant, rather than taken as a prop.
- * Three call sites raise this dialog; a prop would let any one of them forget
- * to pass it and quietly hand a paying tenant a way out. Deriving it once means
- * the component cannot be mis-called. `isLeanTenant` fails closed on a null or
- * not-yet-resolved slug, so an unknown tenant gets the hard block — the safe
- * default.
- *
- * This is presentation only. It is NOT an authorisation control: the server
- * still refuses to take payments without a connected account, so dismissing
- * this reaches a form, never a payment.
- */
-export function ConnectStripeRequiredDialog({
-  open,
-  onOpenChange,
-  onDismiss,
-}: ConnectStripeRequiredDialogProps) {
-  const router = useRouter();
-  const { tenantSlug } = useTenant();
-  const closable = useIsLean();
+const COMPANY: Record<PaymentCompany, { name: string; text: string; href: string }> = {
+  stripe: {
+    name: "Stripe",
+    text: "Cards, deposit holds and saved cards.",
+    href: "/integrations?open=Stripe%20Connect",
+  },
+  square: {
+    name: "Square",
+    text: "If you already use Square. No deposit holds or saved cards.",
+    href: "/integrations?open=Square",
+  },
+};
 
-  /**
-   * One funnel for all three dismissal gestures — the "×", Escape and
-   * click-outside all reach the Root's onOpenChange. Ignoring the request when
-   * `!closable` means the hard block holds even if a close control somehow
-   * rendered.
-   */
-  const handleOpenChange = (next: boolean) => {
-    if (next) return;
-    if (!closable) return;
-    onDismiss?.();
-    onOpenChange?.(false);
-  };
+export function ConnectStripeRequiredDialog({ open, onOpenChange, onDismiss }: ConnectStripeRequiredDialogProps) {
+  const router = useRouter();
+  const { tenant, tenantSlug } = useTenant();
+  const { appUser } = useAuth();
+  // Only these may connect a payment company (the Stripe and Square windows refuse the rest).
+  const mayConnect = !!appUser?.is_super_admin || appUser?.role === "head_admin" || appUser?.role === "admin";
+
+  const { data: facts } = useQuery({
+    queryKey: ["payment-setup-facts", tenant?.id],
+    queryFn: async () => {
+      const { data, error } = await supabaseUntyped
+        .from("tenants")
+        .select("payment_provider, payment_provider_locked_at, country")
+        .eq("id", tenant!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data as PaymentSetupFacts | null;
+    },
+    enabled: open && !!tenant?.id,
+    staleTime: 15_000,
+  });
+  const choices = paymentChoices(facts, isSquareCountrySupported);
+  const squareChosen = facts?.payment_provider === "square";
+
+  const close = () => (onOpenChange ? onOpenChange(false) : router.push("/rentals"));
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent
-        // Wider than the `max-w-md` default (28rem). At that width the title
-        // wrapped to two lines, the description to three, and the three footer
-        // buttons had no room between them — the whole thing read as cramped.
-        className="p-7 sm:max-w-[34rem] sm:p-8"
-        // Not rendered at all for a non-canary tenant, rather than hidden with
-        // a utility class: the control must not exist, not merely be invisible.
-        showCloseButton={closable}
-        // For everyone but the canary there is no page behind the dialog to go
-        // back to, so suppress the escape hatches entirely.
-        onEscapeKeyDown={(e) => {
-          if (!closable) e.preventDefault();
-        }}
-        onPointerDownOutside={(e) => {
-          if (!closable) e.preventDefault();
-        }}
-        onInteractOutside={(e) => {
-          if (!closable) e.preventDefault();
-        }}
-      >
-        {/* The icon sits on its own tile above the title rather than inline
-            beside it. Inline, it competed with the first word for the start of
-            the reading line and pushed the title into an early wrap in a narrow
-            dialog; stacked, the title gets the full width and the eye lands on
-            the sentence rather than on a glyph. */}
-        <DialogHeader className="space-y-0">
-          <div className="mb-5 flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <CreditCard className="size-5" />
+    <Dialog open={open} onOpenChange={(next) => !next && close()}>
+      <DialogContent className="gap-0 sm:max-w-[30rem] sm:p-8" data-testid="payments-required">
+        <DialogTitle className="pr-10 text-xl font-medium leading-snug text-foreground">
+          Set up payments to add a rental
+        </DialogTitle>
+        <DialogDescription className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          {!mayConnect
+            ? "Payments are not set up yet. Ask the account owner or an admin to do it, then you can add rentals."
+            : squareChosen
+              ? "You chose Square, but your Square account is not connected yet. Connect it and you can add rentals."
+              : "Choose how your customers will pay you. The money goes straight to your own account."}
+        </DialogDescription>
+
+        {mayConnect ? (
+          <div className="mt-6 grid gap-3">
+            {choices.map((id) => {
+              const company = COMPANY[id];
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => router.push(company.href)}
+                  className="group flex w-full items-center gap-4 rounded-2xl bg-card px-4 py-4 text-left ring-1 ring-foreground/10 transition-shadow hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                >
+                  <PaymentSourceIcon provider={id} className="size-10 rounded-xl text-base" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="text-[15px] font-medium text-foreground">Connect {company.name}</span>
+                      {id === "stripe" ? (
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Recommended</span>
+                      ) : null}
+                    </span>
+                    <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{company.text}</span>
+                  </span>
+                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                </button>
+              );
+            })}
           </div>
-          <DialogTitle className="text-[22px] font-semibold leading-[1.25] tracking-[-0.01em]">
-            Connect Stripe to create rentals
-          </DialogTitle>
-          {/* `pr-8` keeps the second line clear of the close "×", which is
-              absolutely positioned in the top-right corner of the content. */}
-          <DialogDescription className="pr-8 pt-2.5 text-[14px] leading-relaxed">
-            You need a connected Stripe account before you can take payments.
-            Once Stripe is connected, you can create rentals as normal.
-          </DialogDescription>
-        </DialogHeader>
-        {/* Three actions of near-equal weight in one narrow row is what made
-            this read as cluttered: the eye had to compare "Skip for now
-            (testing)", "Back to rentals" and "Set up Stripe Connect" before it
-            could find the one that matters.
+        ) : null}
 
-            `sm:items-center` + a real gap replaces the primitive's `space-x-2`,
-            and the skip stays pushed to the far left via its own `sm:mr-auto`
-            — so the two decisions ("go set it up" / "go back") sit together on
-            the right and the testing-only escape hatch is visibly apart from
-            them rather than lined up as a third peer. */}
-        <DialogFooter className="mt-8 gap-2.5 sm:items-center sm:gap-3 sm:space-x-0">
-          {/*
-            Canary-only, and rendered conditionally rather than disabled: for a
-            paying tenant the button must not EXIST, so there is nothing to
-            re-enable from devtools and nothing to mis-read as an option.
-
-            It routes through `handleOpenChange` rather than calling `onDismiss`
-            directly, so it inherits the `!closable` refusal there too. That is
-            belt and braces — if this conditional were ever loosened by mistake,
-            the handler still declines and the block holds.
-
-            Same funnel as the "×", so on /rentals/new it records the dismissal
-            that flips `blocked` false and lets the form render behind. Skipping
-            reaches a FORM, never a payment: the server still refuses to charge
-            without a connected account.
-          */}
-          {closable && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground hover:text-foreground sm:mr-auto"
-              onClick={() => handleOpenChange(false)}
-            >
-              Skip for now (testing)
+        <div className="mt-6 flex items-center justify-end gap-3 max-sm:flex-col-reverse max-sm:items-stretch">
+          {onDismiss && mayWaveRentalGate(tenantSlug) ? (
+            <Button variant="ghost" className="h-10 rounded-full px-5 sm:mr-auto" onClick={onDismiss}>
+              Skip (testing)
             </Button>
-          )}
-          <Button variant="outline" onClick={() => router.push("/rentals")}>
-            Back to rentals
+          ) : null}
+          <Button variant="outline" className="h-10 rounded-full px-5" onClick={close}>
+            {mayConnect ? "Not now" : "Got it"}
           </Button>
-          <Button onClick={() => router.push(STRIPE_CONNECT_SETTINGS_PATH)}>
-            Set up Stripe Connect
-          </Button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );

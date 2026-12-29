@@ -207,7 +207,7 @@ const start: TabTourTopic = {
       requires: { tab: 'rentals', edit: true, record: 'rentalId' },
       // Clicking it is the operator doing the thing. Stand aside.
       pauseOnAnchorClick: true,
-      detail: (ctx) => (ctx.rentalCreationBlocked ? 'Connect payments first' : null),
+      detail: (ctx) => (ctx.rentalCreationBlocked ? 'Set up payments first' : null),
       notes: [
         { text: 'A rental you started but have not finished waits under Drafts, above the list.', anchors: ['[data-tour="rental-drafts"]'] },
         { text: 'If you leave a new rental without picking anything, I throw it away.' },

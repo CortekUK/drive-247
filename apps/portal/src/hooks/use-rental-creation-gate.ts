@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
+import { useSquareLinked } from "@/hooks/use-square-linked";
 import { useIsLean } from "@/lib/lean-context";
 import { usePortalOnV2 } from "@/lib/v2-context";
 import {
@@ -14,11 +15,12 @@ import {
 } from "@/lib/rental-gate-dismissal";
 import {
   isRentalCreationBlocked,
+  mayWaveRentalGate,
   type StripeConnectTenant,
 } from "@/lib/stripe-connect-status";
 
 /**
- * Should the New Rental flow be blocked because Stripe Connect is not usable?
+ * Should the New Rental flow be blocked because the company cannot take money yet (Stripe or Square)?
  *
  * Lean tenants only — see isRentalCreationBlocked for why this must not go
  * global. The query is skipped entirely for non-lean tenants, so the other ~35
@@ -78,30 +80,27 @@ export function useRentalCreationGate() {
     staleTime: 15_000,
   });
 
-  /**
-   * May this tenant dismiss the gate at all?
-   *
-   * Lean tenants only, and `isLeanTenant` already fails closed on a null or
-   * not-yet-resolved slug — so an unknown tenant gets no close control and the
-   * hard block stands. The safe default is the blocking one.
-   */
-  const canDismiss = lean;
+  // Read only for a company that chose Square.
+  const squareConnected = useSquareLinked(tenant?.id, lean && data?.payment_provider === "square");
+
+  /** May this company carry on without payments? Our own test company only. */
+  const canDismiss = lean && mayWaveRentalGate(tenantSlug);
 
   // Guarded by `canDismiss` so a stray call from a non-lean surface cannot
   // record a dismissal that would later be honoured if the tenant list changed.
   const dismissed = canDismiss && isRentalGateDismissed(tenantSlug);
 
   const dismiss = useCallback(() => {
-    if (!lean) return;
+    if (!canDismiss) return;
     dismissRentalGate(tenantSlug);
-  }, [lean, tenantSlug]);
+  }, [canDismiss, tenantSlug]);
 
   return {
     /**
-     * True only for a lean tenant whose Connect account cannot take money and
+     * True only for a lean tenant that has no way to take money yet and
      * who has not waved the gate away during this visit.
      */
-    blocked: isRentalCreationBlocked(data, tenantSlug, onV2) && !dismissed,
+    blocked: isRentalCreationBlocked(data && { ...data, square_connected: squareConnected }, tenantSlug, onV2) && !dismissed,
     /** True while the lookup is in flight; callers must not block on unknown. */
     isLoading: lean && isLoading,
     /** True only for the canary: drives whether a close control may exist. */

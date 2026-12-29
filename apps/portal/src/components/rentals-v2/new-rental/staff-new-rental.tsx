@@ -16,13 +16,25 @@ import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/reac
 import { StaffBookingProvider, type PickedCustomer, type StaffBooking } from "@nw/components/booking/staff-booking";
 import { TenantProvider as BookingTenantProvider } from "@nw/contexts/TenantContext";
 import { SimpleBookingPage } from "@nw/site-v2/book-simple/simple-booking-page";
+import { ConnectStripeRequiredDialog } from "@/components/rentals/connect-stripe-required-dialog";
 import { useTenant } from "@/contexts/TenantContext";
+import { useRentalCreationGate } from "@/hooks/use-rental-creation-gate";
 import { supabase } from "@/integrations/supabase/client";
 import { bookingOriginFor } from "@/lib/booking-origin";
 
 import { CustomerChoice } from "./customer-choice";
 
+/**
+ * Every way in ends up here (the phone's + button, search, Finances, a typed address),
+ * so payments are asked for here and not only by the buttons (Hamza, 29 Dec 2026).
+ */
 export default function StaffNewRental() {
+  const { blocked, dismiss } = useRentalCreationGate();
+  if (blocked) return <ConnectStripeRequiredDialog open onDismiss={dismiss} />;
+  return <NewRentalFlow />;
+}
+
+function NewRentalFlow() {
   const { tenant } = useTenant();
   const router = useRouter();
   const portalQueries = useQueryClient();
