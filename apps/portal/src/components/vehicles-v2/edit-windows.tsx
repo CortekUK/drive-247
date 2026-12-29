@@ -10,8 +10,10 @@
  */
 
 import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTenant } from "@/contexts/TenantContext";
 import type { PickupLocation } from "@/hooks/use-pickup-locations";
+import { supabase } from "@/integrations/supabase/client";
 import { CarWindow, WindowForm } from "./car-window";
 import {
   AffixInput,
@@ -28,9 +30,9 @@ import {
 } from "./kit";
 import { PickupFields } from "./pickup-fields";
 import { plateTaken } from "./plate-taken";
-import { PriceFields } from "./price-fields";
+import { MileageFields, PriceFields } from "./price-fields";
 import type { VehicleRecord } from "./use-vehicle-record";
-import { changedFields, costProblem, datesProblem, plateTakenText, vehicleFieldError } from "./vehicle-rules";
+import { changedFields, costProblem, datesProblem, dueReminder, plateTakenText, vehicleFieldError } from "./vehicle-rules";
 import type { EditKind } from "./vehicle-view";
 import { CATEGORIES, FUEL_TYPES, SPARE_KEY_HOLDERS } from "./words";
 
@@ -49,6 +51,7 @@ export type EditSettings = {
 
 const TITLES: Record<EditKind, string> = {
   price: "Edit price",
+  miles: "Mileage included",
   car: "Edit the car",
   pickup: "Edit pickup",
   dates: "Edit dates",
@@ -78,7 +81,7 @@ export function EditWindows({
       open={kind !== null}
       onClose={onClose}
       title={kind ? TITLES[kind] : ""}
-      wide={kind === "price" || kind === "pickup"}
+      wide={kind === "price" || kind === "miles" || kind === "pickup"}
       tour="vehicle-edit-window"
     >
       {kind === "log" && <LogServiceForm onLog={onLogService} onClose={onClose} />}
@@ -108,6 +111,7 @@ function EditForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const { tenant } = useTenant();
+  const queryClient = useQueryClient();
   const checking = useRef(false);
 
   const car: VehicleRecord = { ...start, ...draft };
@@ -141,6 +145,20 @@ function EditForm({
       }
     }
     if (Object.keys(changed).length) save(changed);
+    // A date that was empty until now starts its reminder; the Add form no longer asks for it.
+    if (kind === "dates") {
+      const due = (["mot_due_date", "tax_due_date"] as const).filter((f) => !start[f] && changed[f]);
+      if (due.length && tenant?.id) {
+        const rows = due.map((f) => ({ ...dueReminder(start, f, changed[f]!, todayISO()), tenant_id: tenant.id }));
+        // A missing reminder never blocks the dates.
+        void supabase
+          .from("reminders")
+          .insert(rows as never)
+          .then(() => {
+            for (const key of ["reminders", "reminder-stats"]) void queryClient.invalidateQueries({ queryKey: [key] });
+          });
+      }
+    }
     onClose();
   };
 
@@ -157,6 +175,7 @@ function EditForm({
           monthlyTierDays={settings.monthlyTierDays}
         />
       )}
+      {kind === "miles" && <MileageFields vehicle={car} patch={patch} />}
       {kind === "pickup" && (
         <PickupFields
           vehicle={car}

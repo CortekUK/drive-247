@@ -74,4 +74,4 @@ export function vehicleHref(id: string, tab: VehicleTab, open?: VehicleWindow | 
 }
 
 /** What an Edit window holds. These open from a button on the page, not from the address. */
-export type EditKind = "price" | "car" | "pickup" | "dates" | "service" | "log" | "keys" | "cost";
+export type EditKind = "price" | "miles" | "car" | "pickup" | "dates" | "service" | "log" | "keys" | "cost";

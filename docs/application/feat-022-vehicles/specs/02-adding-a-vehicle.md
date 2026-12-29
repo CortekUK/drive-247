@@ -10,7 +10,7 @@ What happens when staff add a car: what is saved, what the database does on its 
 - **02.2** Adding a car with a purchase price records that price as an Acquisition cost in the car's profit and loss.
 - **02.3** A second car with a plate already in use is refused as a duplicate (today this applies across all companies).
 - **02.4** The newer form needs at least one photo before Add vehicle saves.
-- **02.5** The newer form asks, in order: the car; plate, VIN and fuel; how it was got; rates and card hold; miles; booking site; upkeep; paperwork; keys; photos.
+- ~~**02.5** The newer form asks, in order: the car; plate, VIN and fuel; how it was got; rates and card hold; miles; booking site; upkeep; paperwork; keys; photos.~~ Three steps since 29 December 2026: spec 07.
 - **02.6** A car cannot be added while the company's subscription is paused.
 
 ## Worked examples

@@ -286,3 +286,73 @@ export function carCost(car: Bought, today: string) {
   const paid = start && start > today ? 0 : n(car.initial_payment) + elapsed * n(car.monthly_payment);
   return { kind: "contract" as const, total, paid, months, missing: total <= 0 };
 }
+
+/* ── finish this car ───────────────────────────────────────────────────── */
+
+/**
+ * Cars added before the three-step form were asked for all of this then, so the
+ * box is only for cars added from this moment on.
+ */
+const FINISH_CAR_SINCE = "2026-12-29T00:00:00Z";
+
+type NewCar = SiteCar &
+  Bought & {
+    created_at?: string | null;
+    vin?: string | null;
+    acquisition_date?: string | null;
+    daily_mileage?: number | null;
+    weekly_mileage?: number | null;
+    monthly_mileage?: number | null;
+  };
+
+export type FinishItem = { key: "miles" | "dates" | "cost" | "vin"; text: string; why: string; fix: EditKind };
+
+/** What the three-step form left for later and nobody has added yet. `unlimited`: staff said no mile limit is right. */
+export function finishItems(car: NewCar, today: string, unlimited: boolean): FinishItem[] {
+  if (isRetired(car) || !car.created_at || Date.parse(car.created_at) < Date.parse(FINISH_CAR_SINCE)) return [];
+  const out: FinishItem[] = [];
+  if (!unlimited && !car.daily_mileage && !car.weekly_mileage && !car.monthly_mileage) {
+    out.push({ key: "miles", text: "Mileage included", why: "Unlimited until you set it, so nothing extra is charged", fix: "miles" });
+  }
+  // Every car is registered; not every state inspects.
+  if (!car.tax_due_date) {
+    out.push({
+      key: "dates",
+      text: car.mot_due_date ? "Registration date" : "Inspection and registration dates",
+      why: "So you are reminded before they are due",
+      fix: "dates",
+    });
+  }
+  const cost = carCost(car, today);
+  if (cost.total <= 0 || (cost.kind === "price" && !car.acquisition_date)) {
+    out.push({ key: "cost", text: "What you paid", why: "So this car's profit is right", fix: "cost" });
+  }
+  if (!car.vin?.trim()) out.push({ key: "vin", text: "VIN", why: "Only your staff see it", fix: "car" });
+  return out;
+}
+
+/** The reminder for a car's inspection or registration date: the words and stages the older Add form uses. */
+export function dueReminder(
+  car: { id: string; reg: string; make: string | null; model: string | null },
+  field: "mot_due_date" | "tax_due_date",
+  due: string,
+  today: string,
+) {
+  const inspection = field === "mot_due_date";
+  const days = Math.round((Date.parse(due) - Date.parse(today)) / 86_400_000);
+  const stage = days <= 0 ? "0D" : days <= 7 ? "7D" : days <= 14 ? "14D" : "30D";
+  const name = [car.make, car.model].filter(Boolean).join(" ");
+  const what = inspection ? "Inspection" : "Registration";
+  return {
+    rule_code: `${inspection ? "MOT" : "TAX"}_${stage}`,
+    object_type: "Vehicle",
+    object_id: car.id,
+    title: `${what} due soon — ${car.reg} (${days > 0 ? `${days} days` : "overdue"})`,
+    message: `${what} for ${car.reg} (${name}) due on ${due}. Please ${inspection ? "schedule inspection" : "renew"}.`,
+    due_on: due,
+    remind_on: today,
+    severity: days <= 0 ? "critical" : days <= 7 ? "warning" : "info",
+    context: { vehicle_id: car.id, reg: car.reg, make: car.make, model: car.model, due_date: due, days_until: Math.max(0, days) },
+    status: "pending",
+  };
+}

@@ -1,11 +1,11 @@
 # QA report · feat-022 · Vehicles
 
-**Checked by:** Hamza (Claude helped test) · **Status:** 12 of 27 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`), plus spec 06 in Vitest
+**Checked by:** Hamza (Claude helped test) · **Status:** 12 of 28 checked by a person · **Evals:** 23/23 proved (`evals/RESULTS.md`), plus spec 06 in Vitest
 
 | Part | Where | Checked |
 |---|---|---|
 | 1. Full check | https://hamza-qa-three-cars.portal.ray2.drive-247.com and https://hamza-qa-three-cars.ray2.drive-247.com | 12 of 12 |
-| 1b. The simpler car page (27 Dec, spec 06) | https://northwind.portal.ray2.drive-247.com/vehicles | 0 of 13 |
+| 1b. The simpler car page (specs 06 and 07) | https://northwind.portal.ray2.drive-247.com/vehicles | 0 of 14 |
 | 2. Staging look | the staging portal, after the merge | 0 of 1 |
 | 3. Production check | northwind, live | 0 of 1 |
 
@@ -253,8 +253,8 @@ On northwind's portal on ray2, with the staging login. Use the Nissan Versa NWD-
 ### 25. Add a car with a plate you already have
 
 - **Why by hand:** spec 06.20 and 06.21, a screen
-- **Do:** 1. Vehicles → Add Vehicle, fill in the first step and press Next. 2. Type the plate of a car you already have and press Next. 3. Change it to a new plate and finish with one photo.
-- **You should see:** At step 2, "You already have a car with plate …" under the box, and the form stays there. With the new plate it goes on. After saving, the car's photo shows in the list and in the calendar.
+- **Do:** 1. Vehicles → Add Vehicle, fill in the first step with the plate of a car you already have. 2. Press Next. 3. Change it to a new plate and finish with one photo.
+- **You should see:** On the first step, "You already have a car with plate …" under the box, and the form stays there. With the new plate it goes on. After saving, the car's photo shows in the list and in the calendar.
 - **How to be sure:** Open Rentals → the timeline: the new car has its photo beside its name.
 - [ ] Checked
 
@@ -270,6 +270,14 @@ On northwind's portal on ray2, with the staging login. Use the Nissan Versa NWD-
 - **Why by hand:** spec 06.29, a screen
 - **Do:** on your phone open Vehicles, then Customers, then Rentals.
 - **You should see:** the purple button beside the small round ones is only as wide as its words on all three.
+- [ ] Checked
+
+### 28. Add a car in three steps, then finish it
+
+- **Why by hand:** spec 07, screens
+- **Do:** 1. Vehicles → Add Vehicle. Fill in the car, your prices and one photo, and press Add vehicle. 2. Press Open it. 3. In "Finish this car" press Add beside each line, fill it in and press Save. Do it on a computer and on a phone.
+- **You should see:** Three dots at the bottom of the form, not eleven. On the car's page, "Finish this car: 4 things left", going down by one after each Save. After the last one the box is gone.
+- **How to be sure:** Reload the page: what you added is still there under Details and Money, and the box has not come back.
 - [ ] Checked
 
 ## Part 2 · Staging look
