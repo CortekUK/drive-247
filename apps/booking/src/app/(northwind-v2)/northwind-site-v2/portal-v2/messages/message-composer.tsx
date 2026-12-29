@@ -23,6 +23,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@nw/components/ui/popov
 import { Textarea } from '@nw/components/ui/textarea';
 import { formatBookingDates } from '@nw/portal-v2/rentals/format';
 import { RentalStatusChip } from '@nw/portal-v2/status-chip';
+import { useShownLifecycle } from '@nw/hooks/use-cash-company';
 import { useCustomerRentals, type CustomerRental } from '@nw/hooks/use-customer-rentals';
 import type { MessageBookingReference } from '@nw/hooks/use-customer-messages';
 import { cn } from '@nw/lib/utils';
@@ -82,6 +83,7 @@ function BookingPicker({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const { rentals, isLoading } = useCustomerRentals('all');
+  const shownLifecycle = useShownLifecycle();
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -165,7 +167,7 @@ function BookingPicker({
                   <span className="truncate text-[14px] font-medium text-pv-fg">
                     {rental.vehicle?.displayName ?? 'Vehicle'}
                   </span>
-                  <RentalStatusChip lifecycle={rental.lifecycle} />
+                  <RentalStatusChip lifecycle={shownLifecycle(rental)} />
                 </span>
                 <span className="truncate text-xs text-pv-muted-fg">
                   {formatBookingDates(rental.startDate, rental.endDate)} · {rental.reference}
