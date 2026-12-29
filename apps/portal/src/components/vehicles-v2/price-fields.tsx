@@ -149,85 +149,99 @@ export function PriceFields({
         </div>
       </Section>
 
-      <Section title="Mileage" hint="What is included, and what each extra one costs.">
-        <div className="grid grid-cols-2 gap-5">
-          <Field label="Daily">
-            <NumberInput
-              value={vehicle.daily_mileage}
-              integer
-              onChange={(n) => patch({ daily_mileage: n || null })}
-              suffix={fmt.distUnit}
-              placeholder="Unlimited"
-            />
-          </Field>
-          <Field label="Weekly">
-            <NumberInput
-              value={vehicle.weekly_mileage}
-              integer
-              onChange={(n) => patch({ weekly_mileage: n || null })}
-              suffix={fmt.distUnit}
-              placeholder="Unlimited"
-            />
-          </Field>
-          <Field label="Monthly">
-            <NumberInput
-              value={vehicle.monthly_mileage}
-              integer
-              onChange={(n) => patch({ monthly_mileage: n || null })}
-              suffix={fmt.distUnit}
-              placeholder="Unlimited"
-            />
-          </Field>
-          <Field label="Over the limit">
-            <NumberInput
-              value={vehicle.excess_mileage_rate}
-              onChange={(n) => patch({ excess_mileage_rate: n || null })}
-              prefix={fmt.currencySymbol}
-              suffix={`/${fmt.distUnit}`}
-              placeholder="0.00"
-            />
-          </Field>
-        </div>
-
-        <div className="mt-5">
-          <List>
-            <SwitchRow
-              checked={vehicle.unlimited_mileage_available}
-              onChange={(v) => patchNow({ unlimited_mileage_available: v })}
-              label="Offer unlimited mileage"
-              hint="A paid upgrade the customer picks at checkout"
-            />
-          </List>
-          {vehicle.unlimited_mileage_available && (
-            <div className="mt-3 grid grid-cols-1 gap-5 rounded-3xl bg-primary-light/50 p-5 ring-1 ring-primary/20 sm:grid-cols-3">
-              <Field label="Per daily hire">
-                <NumberInput
-                  value={vehicle.unlimited_mileage_price_daily}
-                  onChange={(n) => patch({ unlimited_mileage_price_daily: n || null })}
-                  prefix={fmt.currencySymbol}
-                  placeholder="0"
-                />
-              </Field>
-              <Field label="Per weekly hire">
-                <NumberInput
-                  value={vehicle.unlimited_mileage_price_weekly}
-                  onChange={(n) => patch({ unlimited_mileage_price_weekly: n || null })}
-                  prefix={fmt.currencySymbol}
-                  placeholder="0"
-                />
-              </Field>
-              <Field label="Per monthly hire">
-                <NumberInput
-                  value={vehicle.unlimited_mileage_price_monthly}
-                  onChange={(n) => patch({ unlimited_mileage_price_monthly: n || null })}
-                  prefix={fmt.currencySymbol}
-                  placeholder="0"
-                />
-              </Field>
-            </div>
-          )}
-        </div>
-      </Section>
+      <MileageFields vehicle={vehicle} patch={patch} />
     </>
+  );
+}
+
+/** What is included and what each extra one costs. Also a window of its own, from "Finish this car". */
+export function MileageFields({
+  vehicle,
+  patch,
+}: {
+  vehicle: VehicleRecord;
+  patch: (fields: Partial<VehicleRecord>) => void;
+}) {
+  const fmt = useFmt();
+  return (
+    <Section title="Mileage" hint="What is included, and what each extra one costs.">
+      <div className="grid grid-cols-2 gap-5">
+        <Field label="Daily">
+          <NumberInput
+            value={vehicle.daily_mileage}
+            integer
+            onChange={(n) => patch({ daily_mileage: n || null })}
+            suffix={fmt.distUnit}
+            placeholder="Unlimited"
+          />
+        </Field>
+        <Field label="Weekly">
+          <NumberInput
+            value={vehicle.weekly_mileage}
+            integer
+            onChange={(n) => patch({ weekly_mileage: n || null })}
+            suffix={fmt.distUnit}
+            placeholder="Unlimited"
+          />
+        </Field>
+        <Field label="Monthly">
+          <NumberInput
+            value={vehicle.monthly_mileage}
+            integer
+            onChange={(n) => patch({ monthly_mileage: n || null })}
+            suffix={fmt.distUnit}
+            placeholder="Unlimited"
+          />
+        </Field>
+        <Field label="Over the limit">
+          <NumberInput
+            value={vehicle.excess_mileage_rate}
+            onChange={(n) => patch({ excess_mileage_rate: n || null })}
+            prefix={fmt.currencySymbol}
+            suffix={`/${fmt.distUnit}`}
+            placeholder="0.00"
+          />
+        </Field>
+      </div>
+
+      <div className="mt-5">
+        <List>
+          <SwitchRow
+            checked={vehicle.unlimited_mileage_available}
+            onChange={(v) => patch({ unlimited_mileage_available: v })}
+            label="Offer unlimited mileage"
+            hint="A paid upgrade the customer picks at checkout"
+          />
+        </List>
+        {vehicle.unlimited_mileage_available && (
+          <div className="mt-3 grid grid-cols-1 gap-5 rounded-3xl bg-primary-light/50 p-5 ring-1 ring-primary/20 sm:grid-cols-3">
+            <Field label="Per daily hire">
+              <NumberInput
+                value={vehicle.unlimited_mileage_price_daily}
+                onChange={(n) => patch({ unlimited_mileage_price_daily: n || null })}
+                prefix={fmt.currencySymbol}
+                placeholder="0"
+              />
+            </Field>
+            <Field label="Per weekly hire">
+              <NumberInput
+                value={vehicle.unlimited_mileage_price_weekly}
+                onChange={(n) => patch({ unlimited_mileage_price_weekly: n || null })}
+                prefix={fmt.currencySymbol}
+                placeholder="0"
+              />
+            </Field>
+            <Field label="Per monthly hire">
+              <NumberInput
+                value={vehicle.unlimited_mileage_price_monthly}
+                onChange={(n) => patch({ unlimited_mileage_price_monthly: n || null })}
+                prefix={fmt.currencySymbol}
+                placeholder="0"
+              />
+            </Field>
+          </div>
+        )}
+      </div>
+    </Section>
   );
 }

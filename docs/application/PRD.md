@@ -1119,7 +1119,7 @@ Ghulam set vehicles as the next task on 5 December 2026. Every booking, price, i
 - **Our team:** sees fleet sizes across companies in the super admin.
 
 ### What happens
-1. **A company adds its first car.** Staff open Vehicles, see "Your fleet lives here" and press add. A short step-by-step form asks for make, model, year and colour; plate, VIN and fuel; how the car was got (bought or financed) and what it cost; the day, week and month rates and the amount held on the card at booking; miles included and the extra-mile rate; then booking-site, upkeep, paperwork and key details; and at least one photo. They press Add vehicle and see "Toyota Corolla added. QA-VEH-1205 is ready to rent". The car's cost is recorded against it straight away, so the portal can show whether it has earned that back.
+1. **A company adds its first car.** Staff open Vehicles, see "Your fleet lives here" and press add. A form of three short steps asks which car it is (make, model, year, color, plate, fuel), what it costs per day, week and month, and for at least one photo. The car is ready to rent.
 2. **The car appears on the booking site.** Within moments a renter opening the company's Fleet and Pricing page sees "Toyota Corolla · 2022 · White · $65 a day · Petrol · Unlimited miles · Choose this car", with its photo. Only cars that are listed, not paused, not retired and have a daily rate are shown.
 3. **Staff change a price.** On the car's page they press Edit beside Price, change the day price from $60 to $65 and press Save. Until they save, nothing changes. The booking site shows $65 on the next visit.
 4. **Staff set special prices.** On the same car they add weekend or holiday prices, a price for single dates on a calendar, extras such as child seats, and an unlimited-miles upgrade. The booking site and the price a renter pays follow these.
@@ -1131,10 +1131,11 @@ Ghulam set vehicles as the next task on 5 December 2026. Every booking, price, i
 10. **A company with a paused subscription tries to add a car.** The car is refused while the account is paused.
 11. **Two companies own a car with the same plate.** The second company is refused: "duplicate plate". (See the rules: this is not meant to happen.)
 12. **Staff look a car up.** In the list each car shows its photo, name and plate, price per day and status. They press one. At the top is its name and one status; if something is wrong, such as an expired registration, a coloured line says so with a button to put it right. Under it are three tabs: Details (what it is and costs), Bookings (who has it and when) and Money (what it earned and cost).
+13. **Staff finish the car later.** The page of a newly added car says "Finish this car: 4 things left": mileage included, inspection and registration dates, what they paid, and the VIN. Each line has an Add button. A line goes once it is filled in, and "Not now" hides the box.
 
 ### The rules
 What is true today:
-- A car needs make, model, year, colour, plate, fuel, how it was got and its cost, the three rates, and at least one photo (newer form).
+- A car needs make, model, year, colour, plate, fuel, the three rates, and at least one photo (newer form). Until mileage is set, it is unlimited. Until the price paid is added, the car's profit leaves it out.
 - A car always keeps at least one photo. To replace the last one, staff add the new photo first, then remove the old one.
 - The plate must be unique, today across all companies on Drive247.
 - Fuel is petrol, diesel, hybrid or electric. A car's class is economy, sedan, SUV, luxury, van or electric.

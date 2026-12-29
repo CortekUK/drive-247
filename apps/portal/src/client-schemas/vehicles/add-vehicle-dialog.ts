@@ -7,12 +7,10 @@ const getToday = () => startOfDay(new Date());
 /**
  * A bought car needs its price, a financed one its contract total.
  *
- * Exported because the schema alone cannot enforce this on a stepped form: zod
- * skips `superRefine` while any required field is missing, and the rates are
- * required but sit on a LATER screen than this. So the v2 dialog asks this
- * directly when leaving the "How did you get it?" screen.
+ * Only the older one-page form asks for these. The three-step form leaves them
+ * to the car's own page.
  */
-export function acquisitionCostIssue(data: {
+function acquisitionCostIssue(data: {
   acquisition_type?: "Purchase" | "Finance";
   purchase_price?: number | null;
   contract_total?: number | null;
@@ -30,7 +28,7 @@ export function acquisitionCostIssue(data: {
 const cents = (v: number) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6;
 const CENTS_MSG = "Use at most 2 decimal places";
 
-export const addVehicleDialogSchema = z.object({
+const addVehicleFields = z.object({
   // Trimmed first: a plate or name of only spaces is empty, not filled in.
   reg: z.string().trim().min(1, "License plate is required"),
   // A modern VIN is exactly 17 letters and digits, never I, O or Q. Blank is allowed.
@@ -82,7 +80,19 @@ export const addVehicleDialogSchema = z.object({
   pickup_location_id: z.string().optional(),
   description: z.string().optional(),
   photo_file: z.instanceof(File).optional(),
-}).superRefine((data, ctx) => {
+});
+
+type Rates = {
+  available_daily?: boolean;
+  available_weekly?: boolean;
+  available_monthly?: boolean;
+  daily_rent: number;
+  weekly_rent: number;
+  monthly_rent: number;
+};
+
+/** What a car's hire lengths and prices must obey, whichever form they came from. */
+function checkRates(data: Rates, ctx: z.RefinementCtx) {
   // A car with no hire length switched on can never be booked.
   if (!data.available_daily && !data.available_weekly && !data.available_monthly) {
     ctx.addIssue({
@@ -113,6 +123,34 @@ export const addVehicleDialogSchema = z.object({
   if (weekOn && monthOn && data.weekly_rent > 0 && data.monthly_rent > 0 && data.monthly_rent < data.weekly_rent) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: "A month can't cost less than one week", path: ["monthly_rent"] });
   }
+}
+
+/**
+ * The three-step form (feat-022 spec 07): only what a car needs to be rented.
+ * Everything else is added on the car's own page.
+ */
+export const addVehicleShortSchema = addVehicleFields
+  .pick({
+    reg: true,
+    make: true,
+    model: true,
+    year: true,
+    colour: true,
+    fuel_type: true,
+    daily_rent: true,
+    weekly_rent: true,
+    monthly_rent: true,
+    security_deposit: true,
+    available_daily: true,
+    available_weekly: true,
+    available_monthly: true,
+  })
+  .superRefine(checkRates);
+
+export type AddVehicleShortValues = z.infer<typeof addVehicleShortSchema>;
+
+export const addVehicleDialogSchema = addVehicleFields.superRefine((data, ctx) => {
+  checkRates(data, ctx);
   const costIssue = acquisitionCostIssue(data);
   if (costIssue) {
     ctx.addIssue({

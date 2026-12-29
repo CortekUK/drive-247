@@ -37,6 +37,7 @@ import { getSiteV2BaseUrl } from "@/lib/site-v2-url";
 import { skeletonFaker } from "@/lib/skeleton-data";
 import { EditWindows } from "./edit-windows";
 import { ExtrasPrices } from "./extras-prices";
+import { FinishCar } from "./finish-car";
 import { FormatProvider, daysBetween, daysUntil, fmtDate, todayISO } from "./kit";
 import { ServicePapers } from "./service-papers";
 import { TabBookings } from "./tab-bookings";
@@ -281,7 +282,7 @@ export function VehicleDetailV2({ vehicleId }: { vehicleId: string }) {
     if (!photosLoading && photos.length === 0) problems.push({ key: "photos", tone: "yellow", text: "No photos yet" });
   }
 
-  const canFix = (fix: Fix) => fix.startsWith("/") || (fix === "price" || fix === "cost" ? canEditPrices : canEdit);
+  const canFix = (fix: Fix) => fix.startsWith("/") || (["price", "miles", "cost"].includes(fix) ? canEditPrices : canEdit);
   const onFix = (fix: Fix) => {
     if (fix.startsWith("/")) return;
     if (fix === "resume") {
@@ -315,6 +316,8 @@ export function VehicleDetailV2({ vehicleId }: { vehicleId: string }) {
           />
 
           <VehicleProblems problems={problems} canFix={canFix} onFix={onFix} />
+
+          {!isLoading && <FinishCar vehicle={vehicle} canFix={canFix} onEdit={setEditing} />}
 
           <Tabs value={view.tab} onValueChange={(t) => go(t as VehicleTab)} className="min-w-0 gap-5">
             <TabsList data-tour="vehicle-tabs" className="w-full group-data-[orientation=horizontal]/tabs:h-11 sm:max-w-md">
