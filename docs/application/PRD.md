@@ -1088,7 +1088,7 @@ Many people make an account and stop at the card page. Letting them in first let
 - A card that is declined or fails 3-D Secure shows the error on the card form and leaves them on their no-card trial. Nothing is cancelled.
 - A card added on the last day works, as long as it is before the trial end time.
 - Several accounts from one person: today's behaviour, and the reminder emails go once per email address.
-- What we say follows what is true: the home page only says "No credit card required" while the switch is on, and the first tour only says the booking site is live once a card has been added.
+- What we say follows what is true: the home page says no card is needed, at the top and at the prices, because signup never asks for one; and the first tour only says the booking site is live once a card has been added.
 - Inside the Facebook app Apple Pay can't show; the "email me a link to finish in Safari" option stays next to the card form.
 
 ### What it does not do

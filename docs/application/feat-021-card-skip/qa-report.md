@@ -158,8 +158,8 @@ Super admin switch: **Settings → Signup → Card step → "Let new signups Ski
 - **Where:** the landing page
 - **Why by hand:** spec 01.8, a screen
 - **Do:** Read the small line under **Start your free trial**, then the line at the prices.
-- **You should see:** switch on: "No credit card required" and "No card needed to start". Switch off: "Cancel anytime" and "card required".
-- **How to be sure:** The two lines never disagree.
+- **You should see:** "No credit card required" at the top and "No card needed to start" at the prices.
+- **How to be sure:** "Card required" is nowhere on the page, and a new signup is never asked for a card.
 - [ ] Checked
 
 ## Part 2 · Staging look

@@ -10,6 +10,13 @@
  * (signup-provision), so this only decides whether the link is shown.
  */
 
+/**
+ * Signup has no card page any more (Neema, 20 Dec, item 6): everyone starts the
+ * trial with no card, whatever the switch says, and the server allows it. So the
+ * landing pages always say so, at the top and at the prices.
+ */
+export const TRIAL_NEEDS_NO_CARD = true;
+
 let cached: { at: number; on: boolean } | null = null;
 let inflight: Promise<boolean> | null = null;
 const MAX_AGE_MS = 60_000;
@@ -69,9 +76,4 @@ export function trialLine(days: number, cardSkip: boolean, spot: TrialLineSpot):
   if (spot === "card") return `${days}-day free trial · card required, cancel anytime`;
   if (spot === "breakdown") return `${days}-day free trial, card required`;
   return `${days}-day free trial on every plan. Card required, cancel anytime.`;
-}
-
-/** The line under the hero's button. It follows the same switch, so the top of the page never promises what the prices take back. */
-export function heroCardLine(days: number, cardSkip: boolean): string {
-  return [days > 0 ? `${days} days free` : "", cardSkip ? "No credit card required" : "Cancel anytime"].filter(Boolean).join(" · ");
 }
