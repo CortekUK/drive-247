@@ -432,6 +432,7 @@ export function SimpleBookingPage({ presetVehicleId }: { presetVehicleId?: strin
             ) : (
               <CodeScreen
                 paid={paid}
+                onAgain={chooseAgain}
                 onEmail={(email) => {
                   useBookingStore.getState().set("customerEmail", email);
                   keepPaid({ ...paid, email });

@@ -17,9 +17,11 @@ import { STEP_NAMES } from "./step-marks";
 
 /** Screen 2 after the money moved: the payment line stays, the email code comes next. A request
  *  (feat-030, spec 06) comes here too: nothing was paid, and the code is what sends it. */
-export function CodeScreen({ paid, onEmail, onSignedIn }: {
+export function CodeScreen({ paid, onEmail, onAgain, onSignedIn }: {
   paid: PaidBooking;
   onEmail: (email: string) => void;
+  /** Back to choosing a car, when a request was let go. */
+  onAgain: () => void;
   onSignedIn: () => void;
 }) {
   const [sending, setSending] = useState<"sending" | "sent" | "failed">("sending");
@@ -30,11 +32,15 @@ export function CodeScreen({ paid, onEmail, onSignedIn }: {
   const [next, setNext] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A request whose code was not typed in 30 minutes is gone, and another code would not bring it back.
+  const [gone, setGone] = useState(false);
 
   const send = async (): Promise<string | null> => {
     if (!paid.token) return paid.request ? "We could not send the code. Please go back and try again." : "We could not send the code. Use the link in your booking email.";
     const result = await sendBookingCode(paid.token);
-    return result.ok ? null : result.message;
+    if (result.ok) return null;
+    if (paid.request && result.code === "not_found") setGone(true);
+    return result.message;
   };
   /** The page only says a code was sent once the server says so. */
   const sendFirst = async () => {
@@ -59,6 +65,7 @@ export function CodeScreen({ paid, onEmail, onSignedIn }: {
     const result = await changeBookingEmail(paid.token, next.trim());
     setBusy(false);
     if (!result.ok) {
+      if (paid.request && result.code === "not_found") setGone(true);
       setError(result.message);
       return;
     }
@@ -68,6 +75,16 @@ export function CodeScreen({ paid, onEmail, onSignedIn }: {
     onEmail(result.email);
   };
 
+  if (gone) {
+    return (
+      <NotSent
+        title={LET_GO}
+        message="Your email was not confirmed in time, so your request was not sent. Nothing was charged. Please book again."
+        button="Choose a car again"
+        onPress={onAgain}
+      />
+    );
+  }
   return (
     <div className={FLOW_COLUMN}>
       <div role="status" className="flex items-center gap-3 rounded-2xl bg-pv-success-light px-4 py-3.5 text-pv-success">
@@ -137,6 +154,18 @@ export function CodeScreen({ paid, onEmail, onSignedIn }: {
   );
 }
 
+const LET_GO = "That car was let go";
+
+function NotSent({ title, message, button, onPress }: { title: string; message: string; button: string; onPress: () => void }) {
+  return (
+    <div className={FLOW_COLUMN}>
+      <h1 className="text-center text-[28px] font-medium leading-tight tracking-[-0.03em] text-pv-fg sm:text-[36px]">{title}</h1>
+      <p role="alert" className="mt-3 text-pretty text-center text-[15px] text-pv-muted-fg">{message}</p>
+      <button type="button" onClick={onPress} className={cn(PRIMARY_BUTTON, "mt-7")}>{button}</button>
+    </div>
+  );
+}
+
 /** Screen 3 of a request: the email is proved, so it goes to the company now (feat-030, spec 06). */
 export function RequestScreen({ paid, onGo, onAgain, opening }: { paid: PaidBooking; onGo: () => void; /** Back to choosing a car. */ onAgain: () => void; opening: boolean }) {
   const { tenant } = useTenant();
@@ -159,15 +188,12 @@ export function RequestScreen({ paid, onGo, onAgain, opening }: { paid: PaidBook
 
   if (problem) {
     return (
-      <div className={FLOW_COLUMN}>
-        <h1 className="text-center text-[28px] font-medium leading-tight tracking-[-0.03em] text-pv-fg sm:text-[36px]">
-          {problem.over ? "That car was let go" : "Your request was not sent"}
-        </h1>
-        <p role="alert" className="mt-3 text-pretty text-center text-[15px] text-pv-muted-fg">{problem.message}</p>
-        <button type="button" onClick={problem.over ? onAgain : () => void send()} className={cn(PRIMARY_BUTTON, "mt-7")}>
-          {problem.over ? "Choose a car again" : "Try again"}
-        </button>
-      </div>
+      <NotSent
+        title={problem.over ? LET_GO : "Your request was not sent"}
+        message={problem.message}
+        button={problem.over ? "Choose a car again" : "Try again"}
+        onPress={problem.over ? onAgain : () => void send()}
+      />
     );
   }
   if (state === null) {

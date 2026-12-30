@@ -140,6 +140,13 @@ describe("06 booking requests", () => {
     expect(staff.indexOf("moneyTaken(")).toBeLessThan(staff.indexOf("approval_status: 'rejected'"));
     expect(between(RUN, "async function requests", "4: keep it, or return it")).toContain(".in('status', MONEY_TAKEN).limit(1)");
   });
+  it("06.18 coming back after the car was let go offers a new start, not a held car", () => {
+    const code = between(site("site-v2/book-simple/after-pay.tsx"), "export function CodeScreen(", "export function RequestScreen(");
+    expect(code.match(/if \(paid\.request && result\.code === "not_found"\) setGone\(true\);/g)).toHaveLength(2);
+    expect(code.indexOf("if (gone)")).toBeGreaterThan(-1);
+    expect(code.indexOf("if (gone)")).toBeLessThan(code.indexOf("Your car is held for now"));
+    expect(site("site-v2/book-simple/simple-booking-page.tsx").match(/onAgain=\{chooseAgain\}/g)).toHaveLength(2);
+  });
   it("06.14 the website leaves real bookings alone", () => {
     const facts = (r: RequestFacts) => siteMayTouch(r);
     expect(facts(request({ answerBy: null }))).toBe(true);
