@@ -75,6 +75,16 @@ describe("05 cash for now", () => {
   it("05.10 no hold is promised", () => {
     expect(portal("components/rentals-v2/rental-detail/stage-handover.tsx")).toContain("cashOnly ? 0 : expectedHoldCents(");
   });
+  it("05.13 a deposit is not offered, because none can be recorded in cash", () => {
+    const stage = portal("components/rentals-v2/rental-detail/stage-payments.tsx");
+    const before = stage.slice(0, stage.indexOf('setRequest({ kind: "deposit-take" })'));
+    expect(before.slice(before.lastIndexOf("{!"))).toContain("{!cashOnly && !closed");
+  });
+  it("05.14 the choice says the website sends requests", () => {
+    const window = portal("components/rentals/connect-stripe-required-dialog.tsx");
+    expect(window).toContain("Get booking requests from your website, and accept or decline each one");
+    expect(window).not.toContain("Get paid bookings from your website");
+  });
   it("05.11 the dashboard line names no payment company", () => {
     const strip = portal("components/dashboard-v2/stripe-connect-banner.tsx");
     expect(strip).toContain("You're taking cash for now. Want to take cards too?");

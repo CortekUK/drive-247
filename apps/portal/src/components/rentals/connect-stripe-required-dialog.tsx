@@ -61,11 +61,12 @@ const COMPANY: Record<PaymentCompany, { name: string; text: string; href: string
 const CASH_CAN = [
   "Add rentals and save them, paid or not paid yet",
   "Record cash, bank transfers and your own card machine",
+  "Get booking requests from your website, and accept or decline each one",
 ];
 const CASH_CANNOT = [
   "Take cards online or email a payment link",
-  "Hold a deposit on a card, or charge a saved card",
-  "Get paid bookings from your website",
+  "Take a deposit, or charge a saved card",
+  "Be paid online when someone books on your website",
 ];
 
 const ROW =
