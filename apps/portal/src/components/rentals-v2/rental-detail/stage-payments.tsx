@@ -401,7 +401,8 @@ export function StagePayments({ detail, refetch }: StageProps) {
                     </Button>
                   </>
                 )}
-                {!closed && !/^(closed|completed)$/.test(statusLc) && deposit.status === "not_held" && deposit.charged === 0 && (
+                {/* A deposit raised here is paid by card. Nothing records one taken in cash yet. */}
+                {!cashOnly && !closed && !/^(closed|completed)$/.test(statusLc) && deposit.status === "not_held" && deposit.charged === 0 && (
                   <Button size="xs" variant="outline" onClick={() => setRequest({ kind: "deposit-take" })}>
                     Take one
                   </Button>

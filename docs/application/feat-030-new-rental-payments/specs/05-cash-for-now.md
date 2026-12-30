@@ -18,6 +18,8 @@ A company on the new portal that does not want to connect Stripe or Square yet c
 - 05.10 At handover no deposit hold is promised.
 - 05.11 The dashboard says "You're taking cash for now. Want to take cards too?" to the owner and admins, with "Set up payments", which opens Integrations. It names no payment company, cannot be closed, and goes away once one is connected.
 - 05.12 A company in v1 is never affected.
+- 05.13 A rental's Payments part does not offer "Take one" for a deposit: a deposit taken in cash cannot be recorded yet.
+- 05.14 The window in 05.2 says that the company's website sends booking requests to accept or decline.
 
 ## Worked examples
 None. The amounts are the rental's own; nothing new is calculated.
@@ -39,7 +41,7 @@ Nothing is charged. A payment recorded by hand goes through `staff-rental-paymen
 | Statement | Proved by |
 |---|---|
 | 05.4 | `evals/05-cash-for-now.test.ts` |
-| 05.1, 05.2, 05.3, 05.5 to 05.12 | `evals/05-cash-for-now.test.ts` (source) and the QA report |
+| 05.1, 05.2, 05.3, 05.5 to 05.14 | `evals/05-cash-for-now.test.ts` (source) and the QA report |
 
 ## Not in this spec
 - Booking requests on the company's website, what the customer reads in their account and emails, and the hourly payment job: spec 06.
