@@ -101,6 +101,7 @@ export function BookingRequestBar({ rental, readOnly, onChanged }: { rental: Ren
     else toast({ title: asking === "accept" ? "Request accepted" : "Request declined", description: "We emailed the customer." });
     // Read again either way: "already answered" means this page is behind.
     void queryClient.invalidateQueries({ queryKey: ["booking-request", rental.id] });
+    void queryClient.invalidateQueries({ queryKey: ["customer-requests"] });
     onChanged();
   };
 

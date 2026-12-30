@@ -24,6 +24,7 @@ A company that takes cash for now (spec 05) has no card step on its booking webs
 - 06.16 When extra days fall due in a company on cash, no card is tried and no payment page is sent. The customer is asked once to pay the company directly, and the company is told once.
 - 06.17 Once the company has taken any of the money, the request can no longer be taken back, declined or run out. Staff can accept it, or cancel the rental.
 - 06.18 A customer who comes back to the code page after the car was let go sees "That car was let go" and a button to choose a car again, not a car that is held.
+- 06.19 A request waiting for an answer is in the dashboard's Requests box, and opens its rental. It leaves the box once it is answered. One whose email is not confirmed is not there.
 
 ## Worked examples
 None. The price is the booking's own; nothing new is calculated. The times (24 hours, pickup, 30 minutes) are run in the eval.
@@ -47,7 +48,7 @@ Nothing is charged. Which payment accounts a company has is never sent to a visi
 | Statement | Proved by |
 |---|---|
 | 06.1, 06.5, 06.12, 06.13, 06.14 | `evals/06-booking-requests.test.ts` |
-| 06.2 to 06.4, 06.6 to 06.11, 06.15 to 06.18 | `evals/06-booking-requests.test.ts` (source) and the QA report |
+| 06.2 to 06.4, 06.6 to 06.11, 06.15 to 06.19 | `evals/06-booking-requests.test.ts` (source) and the QA report |
 
 ## Not in this spec
 - The alert "New Booking Pending", which the database already sends when any website booking is saved. It arrives before the email is proved.

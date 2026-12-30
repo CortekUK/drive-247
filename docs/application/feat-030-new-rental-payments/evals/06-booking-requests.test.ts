@@ -147,6 +147,11 @@ describe("06 booking requests", () => {
     expect(code.indexOf("if (gone)")).toBeLessThan(code.indexOf("Your car is held for now"));
     expect(site("site-v2/book-simple/simple-booking-page.tsx").match(/onAgain=\{chooseAgain\}/g)).toHaveLength(2);
   });
+  it("06.19 a waiting request is in the dashboard's Requests box", () => {
+    const box = between(read("apps/portal/src/hooks/use-customer-requests.ts"), "const cashRequests = useQuery(", "const bookingRequests");
+    for (const rule of [".eq('tenant_id', tenant!.id)", ".eq('pay_way', 'person')", ".is('created_by', null)", ".or('hold_expires_at.not.is.null,status.eq.void')", ".eq('rentals.approval_status', 'pending')", "href: `/rentals/"]) expect(box).toContain(rule);
+    expect(read("apps/portal/src/hooks/use-customer-requests.ts")).toContain("...(cashRequests.data ?? [])");
+  });
   it("06.14 the website leaves real bookings alone", () => {
     const facts = (r: RequestFacts) => siteMayTouch(r);
     expect(facts(request({ answerBy: null }))).toBe(true);
