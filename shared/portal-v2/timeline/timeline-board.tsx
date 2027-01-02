@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { addMonths, format, getDaysInMonth, startOfMonth } from "date-fns";
-import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, CircleSlash, Filter, ListFilter, Maximize2, Plus, RotateCcw, Search, User, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, CircleSlash, Filter, ListFilter, Maximize2, Plus, RotateCcw, Search, User, X } from "lucide-react";
 import { SteeringWheel } from "../steering-wheel";
 import { Button } from "./button";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
@@ -23,6 +23,9 @@ export type TimelineBoardProps = {
   fill?: boolean;
   /** Extra controls at the end of the heading row (the full-screen calendar's way back). */
   actions?: ReactNode;
+  /** When set, a Back arrow sits before the title — the full-screen calendar's
+   *  quick way to the main page. The customer portal leaves it unset. */
+  onBack?: () => void;
   data: TimelineData; range: TimelineRange; onRange: (r: TimelineRange) => void; today: string;
   currency: string; timezone?: string | null; compact?: boolean; perspective?: Perspective;
   fixedPerspective?: boolean; loading?: boolean; error?: string | null; onRetry?: () => void;
@@ -88,7 +91,7 @@ function BlockLine({ block, data, start, days, top }: { block: TimelineBlock; da
   </button></PopoverTrigger><PopoverContent className="tl-info-popover"><strong className="text-sm">{label} · Blocked dates</strong><p className="mt-2 text-xs">{prettyDay(block.start)} — {prettyDay(block.end)}</p><p className="mt-2 text-xs text-v2-muted-fg">{block.reason || "No reason recorded"}</p>{block.preview && <p className="tl-info-note">Unsaved preview. Fleet availability has not changed.</p>}</PopoverContent></Popover>;
 }
 
-export function TimelineBoard({ data, range, onRange, today, currency, timezone, compact = false, perspective: initialPerspective = "rental", fixedPerspective, loading, error, onRetry, onExpand, onBlock, onOpenRental, extensionEnd, onExtend, heading, viewState, itemLabel = "booking", fill = false, actions }: TimelineBoardProps) {
+export function TimelineBoard({ data, range, onRange, today, currency, timezone, compact = false, perspective: initialPerspective = "rental", fixedPerspective, loading, error, onRetry, onExpand, onBlock, onOpenRental, extensionEnd, onExtend, heading, viewState, itemLabel = "booking", fill = false, actions, onBack }: TimelineBoardProps) {
   const localView = useState(() => initialTimelineView(initialPerspective));
   const [{ perspective, search, records, statuses, selectedDate, selectedBooking }, setView] = viewState ?? localView;
   const setPerspective = (value: Perspective) => setView(v => ({ ...v, perspective: value }));
@@ -140,7 +143,7 @@ export function TimelineBoard({ data, range, onRange, today, currency, timezone,
   const Noun = noun[0].toUpperCase() + noun.slice(1);
   return <section className={cn("rental-timeline", compact && "tl-compact", fill && "tl-fill")} aria-label={heading || "Rental timeline"} data-testid="timeline">
     <div className="tl-toolbar">
-      <div className="tl-toolbar-heading"><h3>{heading || "Booking calendar"}</h3>{actions && <div className="tl-actions ml-auto flex items-center gap-2">{actions}</div>}{onExpand && <Button size="icon-sm" variant="ghost" onClick={onExpand} aria-label="Expand timeline" className="ml-auto"><Maximize2 size={16} /></Button>}</div>
+      <div className="tl-toolbar-heading">{onBack && <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label="Back to the main page" title="Back to the main page" className="-ml-1 mr-1 shrink-0"><ArrowLeft size={18} /></Button>}<h3>{heading || "Booking calendar"}</h3>{actions && <div className="tl-actions ml-auto flex items-center gap-2">{actions}</div>}{onExpand && <Button size="icon-sm" variant="ghost" onClick={onExpand} aria-label="Expand timeline" className="ml-auto"><Maximize2 size={16} /></Button>}</div>
       <div className="tl-controls">
         {!fixedPerspective && <div className="tl-perspectives" role="group" aria-label="Timeline perspective">{(["rental", "vehicle", "customer"] as Perspective[]).map(p => <button type="button" key={p} aria-pressed={perspective === p} onClick={() => { setPerspective(p); setRecords([]); setRecordSearch(""); }}>{p === "rental" ? <ListFilter size={14} /> : p === "vehicle" ? <SteeringWheel size={14} /> : <User size={14} />}{p[0].toUpperCase() + p.slice(1)}</button>)}</div>}
         {!compact && <label className="tl-search"><Search size={15} /><input aria-label="Search timeline" value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${perspective}s…`} />{search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search"><X size={14} /></button>}</label>}

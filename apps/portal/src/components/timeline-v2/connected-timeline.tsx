@@ -68,7 +68,7 @@ export function ConnectedTimeline({ scope, compact = false, heading, initialFilt
     {paymentMode !== "all" && <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">Payment mode: {paymentMode}<Button size="sm" variant="ghost" onClick={() => setPaymentMode("all")}>Clear payment filter</Button></div>}
     {legacyTools && allowed ? <CalendarView filters={{}} /> : fill
       ? <div ref={fillRef} className={fillHeight !== undefined ? "-mx-10 -mb-10 -mt-16" : undefined} style={fillHeight !== undefined ? { height: fillHeight + 40 } : undefined}>
-          <TimelineBoard {...boardProps} fill={fillHeight !== undefined} compact={compact} actions={fillHeight !== undefined ? <>
+          <TimelineBoard {...boardProps} fill={fillHeight !== undefined} compact={compact} onBack={fillHeight !== undefined && scope.kind === "all" ? () => router.push("/") : undefined} actions={fillHeight !== undefined ? <>
             {/* Full screen has no sidebar and no top bar, so the board carries
                 the navigation itself: a Menu to the rest of the portal (the
                 only in-app way off the calendar on the installed desktop app,
