@@ -1,6 +1,6 @@
 # Spec 01 · The January offer: JAN20
 
-**Feature:** feat-048 · January offer: JAN20 · **PRD stories:** 1, 3, 5, 6, 7, 8, 10, 11, 12, 13 · **Status:** Built
+**Feature:** feat-048 · January offer: JAN20 · **PRD stories:** 1, 3, 5, 6, 8, 10, 11, 12, 13 · **Status:** Built
 
 ## What this covers
 
@@ -17,13 +17,14 @@ skip; this feature adds the data. No function changes for this spec.
 - **01.3** The first 3 monthly payments are Starter $103.20, Growth $183.20, Scale $279.20 (was $129, $229, $349). Money is whole cents; the discount is rounded to the cent once, on the bill (`afterDiscountsCents`, the one money module).
 - **01.4** The Stripe coupon covers exactly the first 3 paid bills after the 14-day trial, for a signup on any day of the offer (`couponMonthsForPaidBills`, feat-002 02.6).
 - **01.5** `current_offer` returns the campaign with code `JAN20`, its words and offer (20, repeating, 3), and `leaveOfferCode = JAN20`.
-- **01.6** A new signup that reaches the card step while the offer runs gets JAN20 without typing it: a 14-day trial card step whose code is `JAN20`, whose bill is the discounted price, and which carries the campaign's headline and fine print.
-- **01.7** The card step shows the code it is given: the plan line "~~$229~~ $183.20/mo", "for 3 months", "JAN20 APPLIED", and at the bottom "JAN20: " followed by the campaign's fine print. The banner reads the campaign's `bannerText`. The leave popup says "Your January price is saved until Sun, Jan 31" and "20% off your first 3 months, plus 14 days free" (`campaignPopupWords`).
+- **01.6** A new signup whose subscription is made while the offer runs (`signup-payment-intent-v2`, called for every signup whether or not a card step is shown) gets JAN20 without typing it: a 14-day trial, code `JAN20`, the discounted bill, and the campaign's headline and fine print with it.
+- **01.7** The signup's own card step (shown only when "Skip for now" is off, 01.13) shows the code it is given: the plan line "~~$229~~ $183.20/mo", "for 3 months", "JAN20 APPLIED", and at the bottom "JAN20: " followed by the campaign's fine print. The banner reads the campaign's `bannerText`. The leave popup says "Your January price is saved until Sun, Jan 31" and "20% off your first 3 months, plus 14 days free" (`campaignPopupWords`).
 - **01.8** The discount counts only once a card is added in the trial. The code is saved on the subscription when the card step opens; "Skip for now" keeps it there; adding a card later (`platform-card finish`) sets the card and leaves the discount and the trial end as they are (feat-021 03.4, 03.5). A subscription with no card is never billed: at the trial's end the account closes (feat-021), so no discounted bill exists without a card.
 - **01.9** At 2027-02-01 05:00 UTC (midnight Eastern) there is no campaign: the banner goes, prices go back to normal, and the code is expired, so an old tab can't get it late. One minute earlier it is still on.
 - **01.10** The migration can run twice; it adds one code and one campaign.
 - **01.11** While the campaign runs, each plan card's offer line ends with the small print "New accounts only. Ends Jan 31, 11:59pm ET." (`campaignCardSmallPrint`, from the campaign's end in Eastern time).
 - **01.12** Someone whose unfinished signup already holds NEWYEAR20 keeps it: the two are worth the same, and a tie keeps what they have (feat-019 02.3). Never both.
+- **01.13** With "Skip for now" on (production since 20 Dec 2026) the signup has two screens, "You" and "Your business", and no card step: as soon as the trial subscription is made the portal is built with no card (`skipCard`), with the code saved on the subscription. The card is added in the portal (spec 03).
 
 ## Worked examples
 
@@ -63,11 +64,12 @@ The server alone decides the code (feat-002 spec 05). The code and the campaign 
 | Statement | Proved by |
 |---|---|
 | 01.1, 01.2, 01.5, 01.9, 01.10 | `evals/01-the-offer.mjs` (staging) |
-| 01.6 | `evals/01-the-offer.mjs` (a real signup's card step on staging, Stripe test mode) |
+| 01.6 | `evals/01-the-offer.mjs` (a real signup's subscription on staging, Stripe test mode) |
 | 01.3, 01.4, 01.12 and worked examples 1 to 6, 8 to 10 | `evals/01-the-offer.test.ts` (Vitest) |
 | 01.7, 01.11 | `evals/01-the-offer.test.ts` (popup words, card small print), `evals/01-the-offer.mjs` (source), QA report (screens) |
+| 01.13 | `evals/01-the-offer.mjs` (source), QA report (a real signup) |
 | 01.8 and worked examples 6, 7 | `evals/01-the-offer.mjs` (source: the card is added without touching the discount or the trial end), feat-021's evals, QA report (Stripe dashboard) |
 
 ## Not in this spec
 
-The "no card needed" sentence on the site and the reminder emails' offer line (02).
+The "no card needed" sentence on the site and the reminder emails' offer line (02). The portal's Add card window (03).

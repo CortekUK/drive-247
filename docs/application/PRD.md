@@ -1987,13 +1987,13 @@ Neema's January Meta ads are ready and waiting on it (her message of 2 January).
 2. **They read under the main button.** It says "14 days free. No card needed to start. Add one during your trial to get 20% off." Before January it said "14 days free · No credit card required".
 3. **They look at the prices.** Each plan shows its price for the first 3 months: Starter $103.20 (was $129), Growth $183.20 (was $229), Scale $279.20 (was $349). Under each price: "20% off for your first 3 months. New accounts only. Ends Jan 31, 11:59pm ET." and "14-day free trial. No card needed to start. Add one during your trial to get 20% off."
 4. **A Turo host opens the Turo alternative page.** The same bar is at the top. Under the main buttons, in the first step, at the bottom of the page and in the bar that follows a phone's screen, "No card needed" now reads "No card needed to start. Add one during your trial to get 20% off."
-5. **They sign up.** They don't type a code: JAN20 is saved on every new signup by itself.
-6. **They reach the card step.** Their plan shows the January price, for example "~~$229~~ $183.20/mo for 3 months", with "JAN20 APPLIED", and "No charge today. First payment on [the day their trial ends]: $183.20." At the bottom: "JAN20: 20% off your first 3 monthly payments when you add a card during your 14-day free trial. New accounts only. Sign up by Jan 31, 2027, 11:59pm ET."
-7. **They add their card at the card step.** The 14-day trial starts. Their first 3 payments are 20% off; the 4th is the full price.
-8. **They press "Skip for now, add a card later" instead.** They go straight into their portal on the 14-day trial. The strip at the top of every page says when the trial ends and "Your 20% off for your first 3 months is saved.", with an "Add card" button. They add a card on any day of the trial, and their first 3 payments are 20% off.
+5. **They sign up.** Two short screens: their name and email, then their business name and city. No card is asked for at signup (since 20 December). They don't type a code: JAN20 is saved on their new account by itself.
+6. **They land in their portal.** The strip at the top of every page says when the trial ends and "Your 20% off for your first 3 months is saved.", with an "Add card" button. On a phone it is one line: "Trial ends Jan 16 · 20% off saved", then "Add card".
+7. **They press "Add card".** This window is the card step. It says "Choose how to pay", "Save a way to pay to keep your account and booking site. No charge until [the day their trial ends]." and, under it, "Add a card during your trial to get 20% off your first 3 months." The same line stays on the next screen, where the card's details are typed.
+8. **They add a card on any day of the trial.** Nothing is charged that day. Their first payment is on the day the trial ends, and their first 3 payments are 20% off; the 4th is the full price.
 9. **They get the reminder emails.** The four emails that ask for the card (1, 7, 12 and 13 days in) each end with "Add a card during your trial to get our January offer: 20% off your first 3 months."
 10. **They never add a card.** The trial ends, the account closes as it does today, and nothing is ever charged. The saved 20% ends with the account.
-11. **They close the signup at the card step.** A popup says "Your January price is saved until Sun, Jan 31" and "20% off your first 3 months, plus 14 days free", and offers to email a link to finish later.
+11. **They close the signup before finishing.** A popup says "Your January price is saved until Sun, Jan 31" and "20% off your first 3 months, plus 14 days free", and offers to email a link to finish later.
 12. **Someone who signed up in December comes back.** They already hold the New Year 20%, which is worth the same, so they keep it. Never both.
 13. **The offer ends.** At midnight Eastern on Monday 1 February the bar disappears, the prices go back to normal, and the site says "No card needed to start." with no second sentence. Nobody has to switch it off. Someone who signed up by then still has the 20% saved until their own trial ends (14 February at the latest).
 
@@ -2002,6 +2002,7 @@ Neema's January Meta ads are ready and waiting on it (her message of 2 January).
 - 20% off the first 3 monthly payments, on every plan. New accounts only.
 - For sign-ups from go-live (2 January 2027) until Sunday 31 January 2027, 11:59pm Eastern (Monday 1 February, 4:59am UK). It switches off by itself.
 - The discount counts once a card is on the account, and the card must be added before the 14-day trial ends. With no card by then the account closes and there is no discount.
+- The 20% is held on the account from the moment of signup, and it can only ever take money off a bill. A bill only exists once a card is on the account, so an account with no card never gets the discount.
 - The 3 discounted payments are the first 3 real payments, counted from the day the trial ends.
 - JAN20 is applied by our server to every new signup while the offer runs. Another code typed during the offer is refused. A referral link still credits the referrer.
 - The sentence "Add one during your trial to get 20% off." shows only while an offer is running and while new signups can skip the card. The 20 is the running offer's own number.

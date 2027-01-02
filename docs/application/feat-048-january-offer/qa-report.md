@@ -1,10 +1,10 @@
 # QA report · feat-048 · January offer: JAN20
 
-**Checked by:** nobody yet · **Status:** 0 of 15 checked · **Evals:** 21/21 proved (`evals/RESULTS.md`)
+**Checked by:** nobody yet · **Status:** 0 of 16 checked · **Evals:** 28/28 proved (`evals/RESULTS.md`)
 
 | Part | Where | Checked |
 |---|---|---|
-| 1. Full check | https://staging.drive-247.com (staging database, Stripe test mode) | 0 of 12 |
+| 1. Full check | https://staging.drive-247.com (staging database, Stripe test mode) | 0 of 13 |
 | 2. Staging look | https://staging.drive-247.com | 0 of 1 |
 | 3. Production check | https://www.drive-247.com, live | 0 of 2 |
 
@@ -12,7 +12,7 @@ Ghulam said "relay to production" with the request on 2 Jan 2027 (Neema's Januar
 
 Every signup on the test site is in Stripe test mode: pay with `4242 4242 4242 4242`, any future date, any 3-digit code. Use a new email for each signup (`you+jan1@…`, `+jan2`, …).
 
-**Before part 1:** the sentence shows only while new signups can skip the card. Staging has that switch off. In staging's super admin (https://admin.staging.drive-247.com) go to Settings → Signup → "Card step" and turn it on. Item 11 turns it off again.
+**Before part 1:** production has "Skip for now" switched on, so a signup there has no card step: the card is added in the portal's Add card window. Staging has the switch off. In staging's super admin (https://admin.staging.drive-247.com) go to Settings → Signup → "Card step" and turn it on, so staging behaves like production. Item 11 turns it off again.
 
 ## Part 1 · Full check
 
@@ -45,24 +45,23 @@ Every signup on the test site is in Stripe test mode: pay with `4242 4242 4242 4
 - **You should see:** A white bar at the top: "14-day free trial" in bold, under it "No card needed to start. Add one during your trial to get 20% off." on two lines, and the "Start free trial" button beside it, not squeezed.
 - [ ] Checked
 
-### 5. The card step
+### 5. Signing up: two screens, no card
 
-- **Why by hand:** PRD stories 5, 6; spec 01.7, a screen.
-- **Do:** On `https://staging.drive-247.com` press "Start free trial" on Growth, make an account (`+jan1`), and stop at the card step. Open "See payment schedule".
-- **You should see:** "14 days free. $0 today." The button "Skip for now, add a card later". The plan line: Growth, $229 crossed out, $183.20/mo, "for 3 months", "JAN20 APPLIED". Under the main button: "No charge today. First payment on [today + 14 days]: $183.20." At the bottom: "JAN20: 20% off your first 3 monthly payments when you add a card during your 14-day free trial. New accounts only. Sign up by Jan 31, 2027, 11:59pm ET." The schedule: three payments of $183.20 a month apart, then $229.
-- **How to be sure:** You typed no code anywhere.
+- **Why by hand:** PRD story 5; spec 01.13, a flow through several screens.
+- **Do:** On `https://staging.drive-247.com` press "Start free trial", type a name and a new email (`+jan1`), press "Sign up", then type a business name and a city, tick the terms and press "Create my workspace".
+- **You should see:** No card is asked for. After the build screen you are in the new portal. The strip at the top: "Your free trial ends on [date] (14 days left). Add a card to keep your account and booking site. Your 20% off for your first 3 months is saved." with "Add card".
+- **How to be sure:** You typed no code anywhere, and no card.
 - [ ] Checked
 
-### 6. Skip, then add the card in the portal: the 20% is still there
+### 6. The card step: the Add card window says the offer, and the 20% is there after the card
 
-- **Why by hand:** PRD story 8; spec 01.8. The evals prove this from the code, not with a real card.
+- **Why by hand:** PRD stories 7, 8; spec 03.3, 03.6, 01.8. The evals prove this from the code, not with a real card.
 - **Do:**
-  1. On item 5's card step press "Skip for now, add a card later". Wait for the portal.
-  2. Read the strip at the top of the portal.
-  3. Press "Add card", pick "Pay with card", use the test card.
-  4. In Stripe's **test** dashboard (UAE account) open the new customer's subscription.
-- **You should see:** The strip: "Your free trial ends on [date] (14 days left). Add a card to keep your account and booking site. Your 20% off for your first 3 months is saved." After the card: "Card added. You're all set." In Stripe: status Trialing, the trial end unchanged (signup day + 14), one 20% coupon, metadata `promo: JAN20` and `d247_promo_code: JAN20`.
-- **How to be sure:** The trial end in Stripe is the same date the strip showed before the card was added.
+  1. In item 5's portal press "Add card". Read the window. Press "Pay with card" and read it again.
+  2. Use the test card and save it.
+  3. In Stripe's **test** dashboard (UAE account) open the new customer's subscription.
+- **You should see:** "Choose how to pay", "Save a way to pay to keep your account and booking site. No charge until [date]." and under it "Add a card during your trial to get 20% off your first 3 months." The same line under "Add a card" on the card screen. After the card: "Card added. You're all set." In Stripe: status Trialing, the trial end unchanged (signup day + 14), one 20% coupon, metadata `promo: JAN20` and `d247_promo_code: JAN20`.
+- **How to be sure:** The trial end in Stripe is the same date the strip showed before the card was added. On a phone the line is not cut off and the window still scrolls.
 - [ ] Checked
 
 ### 7. The money, by hand
@@ -86,7 +85,7 @@ Every signup on the test site is in Stripe test mode: pay with `4242 4242 4242 4
 ### 9. The leave popup
 
 - **Why by hand:** PRD story 11; spec 01.7, a screen.
-- **Do:** Start a third signup (`+jan3`), reach the card step, and press the close cross at the top (on a phone, press Back).
+- **Do:** Start a third signup (`+jan3`), type the name and email, and press the close cross at the top before finishing (on a phone, press Back).
 - **You should see:** "Your January price is saved until Sun, Jan 31", "20% off your first 3 months, plus 14 days free", and "Email me a link to finish later".
 - [ ] Checked
 
@@ -104,15 +103,22 @@ Every signup on the test site is in Stripe test mode: pay with `4242 4242 4242 4
 - **You should see:** The bar and the January prices still there. Homepage plan cards: "14-day free trial, card required". Turo page: no "No card needed" at all. Leave the switch off (as staging was).
 - [ ] Checked
 
-### 12. Cancel every test subscription made here
+### 12. With the switch off, the signup's own card step shows the January price
+
+- **Why by hand:** Spec 01.7: the signup's card step comes back whenever the switch is off.
+- **Do:** With the switch still off from item 11, start a signup on Growth (`+jan4`) and go on to the card step. Open "See payment schedule".
+- **You should see:** The plan line: Growth, $229 crossed out, $183.20/mo, "for 3 months", "JAN20 APPLIED". At the bottom: "JAN20: 20% off your first 3 monthly payments when you add a card during your 14-day free trial. New accounts only. Sign up by Jan 31, 2027, 11:59pm ET." The schedule: three payments of $183.20 a month apart, then $229.
+- [ ] Checked
+
+### 13. Cancel every test subscription made here
 
 - **Why by hand:** Test accounts must not be left running.
-- **Do:** In Stripe's test dashboard cancel the subscriptions of `+jan1` to `+jan3`.
+- **Do:** In Stripe's test dashboard cancel the subscriptions of `+jan1` to `+jan4`.
 - [ ] Checked
 
 ## Part 2 · Staging look
 
-### 13. The bar and the January prices on staging
+### 14. The bar and the January prices on staging
 
 - **Do:** During the relay, open `https://staging.drive-247.com`.
 - **You should see:** The January bar and $183.20 for Growth.
@@ -120,16 +126,16 @@ Every signup on the test site is in Stripe test mode: pay with `4242 4242 4242 4
 
 ## Part 3 · Production check
 
-### 14. The two live pages
+### 15. The two live pages
 
 - **Why by hand:** Production is the only place the live switch and the live campaign meet.
 - **Do:** Open `https://www.drive-247.com` and `https://www.drive-247.com/turo-alternative` on a laptop and on an iPhone.
 - **You should see:** Items 1 to 4, word for word.
 - [ ] Checked
 
-### 15. One real signup to the card step, with a team address
+### 16. One real signup with a team address, to the Add card window
 
-- **Why by hand:** The live card step with the live code.
-- **Do:** On an iPhone open `https://www.drive-247.com/?signup=start`, sign up with a team address (`@cortek.uk`, so it runs in team test mode) and stop at the card step. Take a screenshot. Do not add a card. Remove the test company the same day.
-- **You should see:** "JAN20 APPLIED", "~~$229~~ $183.20/mo for 3 months" on Growth, and the fine print ending "Sign up by Jan 31, 2027, 11:59pm ET." Send Neema "JAN20 live", the time, and the screenshot.
+- **Why by hand:** The live signup, the live code and the live card step.
+- **Do:** On an iPhone open `https://www.drive-247.com/?signup=start`, sign up with a team address (`@cortek.uk`, so it runs in team test mode), and in the new portal press "Add card". Take a screenshot of the window. Remove the test company when Neema has seen it.
+- **You should see:** The strip "Trial ends [date] · 20% off saved" and, in the window, "Add a card during your trial to get 20% off your first 3 months." Send Neema "JAN20 live", the time, and the screenshot.
 - [ ] Checked

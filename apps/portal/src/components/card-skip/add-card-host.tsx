@@ -39,12 +39,15 @@ import { markSubscriptionGreeted } from "@/components/subscription/subscription-
 import { supabase } from "@/integrations/supabase/client";
 import { setAddCardOpen } from "@/lib/add-card-open";
 import { useTenant } from "@/contexts/TenantContext";
+import { useSignupDiscount } from "@/hooks/use-signup-discount";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
 import {
+  addCardOfferLine,
   addCardWords,
   cardSourceFromQuery,
   choosePayWords,
   hasWallet,
+  needsCard,
   OPEN_ADD_CARD_EVENT,
   type CardSource,
   type OpenAddCardDetail,
@@ -163,6 +166,10 @@ export function AddCardHost() {
   const trialEndMs = start?.trialEnd ? Date.parse(start.trialEnd) : null;
   const endsMs = Number.isFinite(trialEndMs as number) ? (trialEndMs as number) : null;
   const words = view === "choose" && !start?.hasCard ? choosePayWords(source, endsMs) : addCardWords(source, endsMs);
+  // feat-048: this window is the card step, and the offer saved at signup is
+  // earned by adding the card in the trial, so both screens say so.
+  const savedDiscount = useSignupDiscount();
+  const offerLine = !start?.hasCard && needsCard(subscription, Date.now()) ? addCardOfferLine(savedDiscount) : null;
 
   const stripePromise = useMemo(
     () => (start?.publishableKey ? stripeFor(start.publishableKey) : null),
@@ -201,6 +208,11 @@ export function AddCardHost() {
             <div className="space-y-2">
               <DialogTitle className="text-[22px] font-semibold leading-tight tracking-tight md:text-[26px]">{words.title}</DialogTitle>
               <DialogDescription className="text-[14px] leading-relaxed text-[#1e1b4b]/70 dark:text-white/70">{words.line}</DialogDescription>
+              {offerLine && (
+                <p className="text-[14px] font-semibold leading-relaxed text-[#4338ca] dark:text-indigo-300" data-testid="add-card-offer">
+                  {offerLine}
+                </p>
+              )}
             </div>
           </Drive247Panel>
 
