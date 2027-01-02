@@ -16,6 +16,7 @@ import { EMPTY_TIMELINE, shiftDay, tenantToday, type TimelineScope } from "./mod
 import { TimelineBoard, initialTimelineView, type TimelineRange } from "./timeline-board";
 import { BlockDatesDialog, PHONE_TIMELINE_DIALOG } from "./timeline-dialogs";
 import { useTimelineData } from "./use-timeline-data";
+import { CalendarNavMenu } from "./calendar-nav-menu";
 import { useViewportFillCap } from "@/components/shared/list-table-v2";
 
 /** The live adapter. The board itself never imports Supabase or manufactures records. */
@@ -68,8 +69,12 @@ export function ConnectedTimeline({ scope, compact = false, heading, initialFilt
     {legacyTools && allowed ? <CalendarView filters={{}} /> : fill
       ? <div ref={fillRef} className={fillHeight !== undefined ? "-mx-10 -mb-10 -mt-16" : undefined} style={fillHeight !== undefined ? { height: fillHeight + 40 } : undefined}>
           <TimelineBoard {...boardProps} fill={fillHeight !== undefined} compact={compact} actions={fillHeight !== undefined ? <>
-            {/* Full screen has no page header, so the board carries the two
-                things that lived there: the tools toggle and the way back. */}
+            {/* Full screen has no sidebar and no top bar, so the board carries
+                the navigation itself: a Menu to the rest of the portal (the
+                only in-app way off the calendar on the installed desktop app,
+                where there is no browser Back), the tools toggle, and the way
+                back to the list. */}
+            {scope.kind === "all" && <CalendarNavMenu />}
             <Button variant="ghost" size="sm" onClick={() => setLegacyTools(true)}>Pricing & tools</Button>
             {onExit && <Button variant="outline" size="sm" onClick={onExit}><List size={14} />List view</Button>}
           </> : undefined} />
