@@ -21,7 +21,7 @@ import { CreditCard } from "lucide-react";
 
 import { useSignupDiscount } from "@/hooks/use-signup-discount";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
-import { needsCard, noCardBanner, noCardPhoneLine, openAddCard, savedDiscountText } from "@/lib/card-skip";
+import { needsCard, noCardBanner, noCardPhoneLine, openAddCard } from "@/lib/card-skip";
 import type { AppBanner } from "../banner-types";
 
 export function useNoCardTrialBanner(): AppBanner[] {
@@ -31,14 +31,18 @@ export function useNoCardTrialBanner(): AppBanner[] {
   // so they know it is waiting (Neema, 20 Dec, item 6). The "Add card" window
   // reads the same one (hooks/use-signup-discount).
   const saved = useSignupDiscount();
-  const offer = useMemo(() => (saved ? { percent: saved.percent, text: savedDiscountText(saved) } : null), [saved]);
+  const offer = useMemo(() => (saved ? { percent: saved.percent, months: saved.months } : null), [saved]);
 
   return useMemo(() => {
     const now = Date.now();
     if (!needsCard(subscription, now)) return [];
     const end = Date.parse(subscription!.trial_end!);
     const { text: base, closing } = noCardBanner(end, now);
-    const text = offer ? `${base} ${offer.text}` : base;
+    // feat-048 (option B): fold the offer into the card ask, not "your 20% is
+    // saved" — "… booking site and get 20% off your first 3 months."
+    const text = offer
+      ? `${base.replace(/\.$/, "")} and get ${offer.percent}% off${offer.months ? ` your first ${offer.months} months` : ""}.`
+      : base;
     return [
       {
         id: "no-card-trial",
@@ -47,7 +51,7 @@ export function useNoCardTrialBanner(): AppBanner[] {
         icon: CreditCard,
         title: <span className="font-medium">{text}</span>,
         plainTitle: text,
-        phoneLine: noCardPhoneLine(end, now, offer?.percent),
+        phoneLine: offer ? `${noCardPhoneLine(end, now)} · ${offer.percent}% off with a card` : noCardPhoneLine(end, now),
         action: { label: "Add card", onClick: () => void openAddCard("banner") },
         // No `dismissal`: it cannot be dismissed (Neema's spec).
       },

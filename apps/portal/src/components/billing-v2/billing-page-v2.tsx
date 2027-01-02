@@ -60,6 +60,8 @@ import { NextInvoiceCard } from "@/components/integration-billing/next-invoice-c
 import { TabTourButton } from "@/components/onboarding/tab-tour-button";
 import { VerificationUsageCard } from "@/components/verification-v2/verification-usage-card";
 import { useV2 } from "@/lib/v2-context";
+import { needsCard, addCardOfferLine } from "@/lib/card-skip";
+import { useSignupDiscount } from "@/hooks/use-signup-discount";
 
 /**
  * Billing, v2 (v2-chrome tenants only — the route picks this or the untouched
@@ -204,6 +206,14 @@ export function BillingPageV2() {
   const verificationV2 = useV2("verification");
   const lineByLine = useIntegrationBilling() && !previewActive;
   const viewingLines = useInvoiceLines(lineByLine ? viewingInvoice?.stripe_invoice_id : null);
+
+  // feat-048 · January offer, option B (Neema, 2 Jan): while there is no card on
+  // a live trial, show the full price with an invitation to add a card for the
+  // discount, not the already-discounted price. The discount stays saved on the
+  // Stripe subscription, so it still applies the moment a card is added.
+  const signupDiscount = useSignupDiscount();
+  const noCardTrial = needsCard(shownSubscription, Date.now()) && !!signupDiscount;
+  const addCardOfferText = noCardTrial ? addCardOfferLine(signupDiscount) : null;
 
   /* The receipt viewer, on its own: the subscribed page has no invoices table
      now, but Payment history's "View" opens it. */
@@ -536,6 +546,8 @@ export function BillingPageV2() {
             {/* What they pay: the big number, and base − discounts beside it. */}
             <SubscriptionSummaryV2
               baseCents={shownSubscription?.amount ?? null}
+              suppressSignupDiscount={noCardTrial}
+              addCardOfferText={addCardOfferText}
               currency={shownSubscription?.currency || "usd"}
               interval={shownSubscription?.interval || "month"}
               nextBillAt={shownSubscription?.current_period_end ?? null}

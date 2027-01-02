@@ -127,6 +127,8 @@ function rowsFromInvoice(inv: UpcomingInvoice): Row[] {
 
 export function SubscriptionSummaryV2({
   baseCents,
+  suppressSignupDiscount = false,
+  addCardOfferText = null,
   currency,
   interval,
   nextBillAt,
@@ -144,6 +146,11 @@ export function SubscriptionSummaryV2({
 }: {
   /** The base subscription, per interval, in minor units. Null for custom pricing. */
   baseCents: number | null;
+  /** feat-048 (option B): no card on the trial → show the full price, not the
+   *  already-discounted one, and invite a card for the discount. */
+  suppressSignupDiscount?: boolean;
+  /** The "Add a card … to get X% off" line, shown under the full price. */
+  addCardOfferText?: string | null;
   currency: string;
   interval: string;
   nextBillAt: string | null;
@@ -178,8 +185,15 @@ export function SubscriptionSummaryV2({
   const pause = pauseState?.pause ?? null;
   const canPause = !!pauseState?.eligible || !!pause;
   const referrals = useReferrals();
+  // feat-048 (option B): while there is no card on the trial, do not take the
+  // signup discount off the shown price — the price reads full and a line invites
+  // the card. The discount is still on the Stripe subscription, so it applies the
+  // moment a card is added.
+  const effectiveReferrals = suppressSignupDiscount && referrals.data
+    ? { ...referrals.data, joinedWith: null }
+    : referrals.data;
   const upcoming = useUpcomingInvoice({ enabled: useStripeInvoice });
-  const invoice = useStripeInvoice ? upcoming.data ?? null : null;
+  const invoice = useStripeInvoice && !suppressSignupDiscount ? upcoming.data ?? null : null;
 
   // Everything that shapes the price: premium integrations added, the stay
   // offer from the cancel flow, and (via referrals) codes and rewards.
@@ -194,7 +208,7 @@ export function SubscriptionSummaryV2({
   // only where it has none of its own, and never on a real account.
   const sampleTrail = payDisabled;
   const trailReferrals =
-    sampleTrail && referrals.data?.enabled ? { ...referrals.data, joinedWith: referrals.data.joinedWith ?? SAMPLE_JOINED } : referrals.data;
+    sampleTrail && referrals.data?.enabled ? { ...referrals.data, joinedWith: referrals.data.joinedWith ?? SAMPLE_JOINED } : effectiveReferrals;
   const trailIntegrations = sampleTrail && premium.length === 0 ? SAMPLE_INTEGRATIONS : premium;
   const retention = realRetention ?? (sampleTrail ? SAMPLE_RETENTION : null);
   const trail = baseCents != null ? buildPriceTrail(baseCents, trailReferrals, trailIntegrations, retention) : null;
@@ -210,7 +224,7 @@ export function SubscriptionSummaryV2({
     rows = rowsFromInvoice(invoice);
     total = invoice.total;
   } else if (baseCents != null) {
-    const discounts = rowsFromReferrals(baseCents, referrals.data);
+    const discounts = rowsFromReferrals(baseCents, effectiveReferrals);
     rows = [{ key: "base", label: "Base subscription", amount: baseCents }, ...discounts];
     beforeDiscounts = discounts.some((d) => d.amount === null);
     // The same calculation as the Price breakdown, so the two always agree.
@@ -318,6 +332,13 @@ export function SubscriptionSummaryV2({
               </button>
             </span>
           </div>
+          {/* feat-048 (option B): no card on the trial — the full price shows
+              above, and this invites the card that earns the discount. */}
+          {addCardOfferText && (
+            <p className="mt-2 text-sm font-medium text-primary dark:text-[hsl(var(--v2-link,var(--primary)))]">
+              {addCardOfferText}
+            </p>
+          )}
           {/* feat-005: a booked downgrade or an approved cancellation, said where the price is. */}
           {(endsAt || scheduledPlan) && billLine && (
             <p data-tour="billing-scheduled" className={`mt-2 text-sm font-medium ${endsAt ? "text-red-600 dark:text-red-300" : "text-primary"}`}>
