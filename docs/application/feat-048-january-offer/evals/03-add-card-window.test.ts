@@ -1,5 +1,5 @@
 /**
- * feat-048 · spec 03 · The portal's Add card window (the card step) says the
+ * feat-048 · spec 03 · The portal's Add card window says the
  * offer. Runs the shipped words.
  */
 import { describe, expect, it } from "vitest";

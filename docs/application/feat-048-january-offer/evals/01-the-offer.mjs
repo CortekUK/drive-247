@@ -105,12 +105,7 @@ statement("01.8", "The code is saved at the card step and kept by a skip; adding
   ok(/args\.skipRequested && args\.switchOn && args\.subscriptionStatus === "trialing"/.test(skip), "a skip needs the switch and a live trial, and changes nothing on the subscription's code");
 });
 
-statement("01.13", "With Skip for now on, the signup has two screens and no card step: the portal is built with no card as soon as the trial is set up", async () => {
-  ok(/const PROGRESS_LABELS = \["You", "Your business"\] as const;/.test(source("apps/web/src/components/onboarding/onboarding-screen.tsx")), "two screens: You, Your business");
-  const provider = source("apps/web/src/components/onboarding/onboarding-provider.tsx");
-  const auto = provider.slice(provider.indexOf("const autoSkippedRef = useRef(false);"));
-  ok(auto.length > 200 && /if \(state\.step !== "payment" \|\| isMockSignup\(\)\) return;\s+if \(!state\.payment\.clientSecret \|\| state\.payment\.paid \|\| autoSkippedRef\.current\) return;\s+autoSkippedRef\.current = true;\s+void skipCard\(\);/.test(auto), "once the trial subscription is made, the signup skips the card by itself");
-});
+// 01.13 (two screens, no card step) was removed on 2 Jan 2027: the card step is back. See spec 04 and 04-signup-card-step.mjs.
 
 statement("01.9", "At midnight Eastern on 1 Feb it switches off by itself: no campaign, and the code is refused", async () => {
   const last = await fn("promo-code-lookup", { action: "current_offer", now: "2027-02-01T04:59:00Z" });

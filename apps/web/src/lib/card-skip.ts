@@ -10,6 +10,17 @@
  * (signup-provision), so this only decides whether the link is shown.
  */
 
+/**
+ * The card step is the last step of the signup (Neema, 2 Jan 2027), with "Skip
+ * for now" on it while the switch above is on.
+ *
+ * From 21 Dec 2026 to 2 Jan 2027 it was off: the trial started with no card
+ * page at all, straight from the business page to the build screen (Neema,
+ * 20 Dec, item 6). Both ways are still here, so it is one word to change:
+ * `false` brings back "Starting your free trial…" with no card page.
+ */
+export const CARD_STEP_AT_SIGNUP: boolean = true;
+
 let cached: { at: number; on: boolean } | null = null;
 let inflight: Promise<boolean> | null = null;
 const MAX_AGE_MS = 60_000;
@@ -79,6 +90,33 @@ export function campaignPercentOff(
 export function noCardOfferLine(cardSkip: boolean, percentOff: number | null | undefined): string | null {
   if (!cardSkip || !percentOff) return null;
   return `No card needed to start. Add one during your trial to get ${percentOff}% off.`;
+}
+
+/**
+ * The card step's own line while a percent-off campaign runs (Neema, 2 Jan 2027):
+ * "Add your card to get 20% off your first 3 months."
+ *
+ * No "now" in it: the discount is also there for someone who skips and adds a
+ * card later in the trial, which is what the site and the portal say. The
+ * percent and the months are the running campaign's own. Null for a referral
+ * link's offer, a fixed amount, or no offer: the price line says those already.
+ */
+export function cardStepOfferLine(
+  offer:
+    | { discountType: string; discountValue: number; duration?: string; durationMonths?: number | null; campaign?: unknown }
+    | null
+    | undefined,
+): string | null {
+  const percent = campaignPercentOff(offer);
+  if (!offer || !percent) return null;
+  const months = Number(offer.durationMonths);
+  const length =
+    offer.duration === "once"
+      ? " your first month"
+      : offer.duration === "repeating" && Number.isInteger(months) && months > 0
+        ? ` your first ${months === 1 ? "month" : `${months} months`}`
+        : "";
+  return `Add your card to get ${percent}% off${length}.`;
 }
 
 /**

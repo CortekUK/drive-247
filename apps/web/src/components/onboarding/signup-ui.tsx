@@ -38,9 +38,10 @@ export const SIGNUP_TITLE = cn(
   // A short window (a laptop with its browser bars) gets a smaller heading,
   // so the screen fits without scrolling.
   "sm:[@media(max-height:760px)]:text-[clamp(1.75rem,4vw,2.75rem)]",
-  // Phones: small enough that "Let's get you on the road" is one line that
-  // clears the close button, down to a 320px-wide screen (Ghulam,
-  // 2026-11-23: every screen must fit a phone without scrolling).
+  // Phones: small enough that a short heading ("Last step, Jordan") is one
+  // line that clears the close button, down to a 320px-wide screen (Ghulam,
+  // 2026-11-23: every screen must fit a phone without scrolling). The first
+  // screen's longer heading takes two lines (see `titleClassName` there).
   "max-sm:text-[clamp(22px,7vw,28px)]",
 );
 
@@ -272,12 +273,15 @@ export function ScreenHead({
   lead,
   titleId,
   leadClassName,
+  titleClassName,
   audience = true,
 }: {
   art?: ReactNode;
   title: ReactNode;
   lead?: ReactNode;
   titleId?: string;
+  /** For example, a smaller size on the narrowest phones so a long heading stays on two lines. */
+  titleClassName?: string;
   /** For example, hiding the line in a very short window so the screen fits. */
   leadClassName?: string;
   /** The "for car rental businesses" label (Neema, 6 Dec). Off only for screens after signup. */
@@ -287,7 +291,7 @@ export function ScreenHead({
     <div className="flex flex-col items-center gap-4 text-center">
       {audience ? <AudienceLabel className={cn(SIGNUP_RISE, "-mb-1")} /> : null}
       <PhoneHeadingRow>
-        <h2 id={titleId} className={cn(SIGNUP_TITLE, SIGNUP_RISE, "mx-auto max-w-[22ch] max-sm:text-[23px] max-sm:leading-tight")}>
+        <h2 id={titleId} className={cn(SIGNUP_TITLE, SIGNUP_RISE, "mx-auto max-w-[22ch] max-sm:text-[23px] max-sm:leading-tight", titleClassName)}>
           {title}
         </h2>
       </PhoneHeadingRow>

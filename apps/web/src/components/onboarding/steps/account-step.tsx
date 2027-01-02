@@ -50,6 +50,7 @@ import {
 } from "@/components/onboarding/password-toggle";
 import { HeardAboutFields } from "@/components/onboarding/heard-about-fields";
 import {
+  captureSignup,
   captureStepCompleted,
   captureStepViewed,
   captureValidationErrors,
@@ -180,6 +181,13 @@ export interface AccountStepShellProps extends AccountStepProps {
   page?: number;
   onPageChange?(page: number): void;
   /**
+   * The first screen's "Find one here" link was pressed: someone looking to
+   * rent a car is leaving for the Find a rental car page. The shell closes the
+   * signup, which also forgets that it was open, so it does not open again by
+   * itself when that person next sees the home page.
+   */
+  onRenterLeave?(): void;
+  /**
    * Whether the card has run. `tenant` mode is also reached BEFORE paying (the
    * Google return, a reload on the code screen), and must not say the plan is
    * active then.
@@ -255,6 +263,7 @@ export function AccountStep({
   onClearError,
   page: pageProp,
   onPageChange,
+  onRenterLeave,
   paid = true,
   onSubmitPassword,
 }: AccountStepShellProps) {
@@ -1482,7 +1491,36 @@ export function AccountStep({
     <form id="signup-account-form" onSubmit={handleCreateAccount} noValidate>
       {page === 0 && (
         <div key="page-0">
-          <ScreenHead title="Let's get you on the road" />
+          {/*
+            Neema, 2 Jan 2027: the heading says what this is (it was "Let's get
+            you on the road", which a person looking to rent a car read as meant
+            for them), and the line under it sends that person to the page that
+            is for them. A plain link, so the whole page loads and the signup is
+            not left open over it; the signup is closed on the way out, so it
+            does not reopen by itself when they come back to the home page.
+          */}
+          <ScreenHead
+            title="Software to run your car rental business"
+            // Two lines, never three, on the narrowest phones (320px), so the
+            // whole screen still fits without scrolling.
+            titleClassName="max-[359px]:text-[20px]!"
+            lead={
+              <>
+                Looking to rent a car?{" "}
+                <a
+                  href="/find-a-car"
+                  className="font-medium text-indigo-600 underline underline-offset-4 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
+                  data-testid="signup-renter-link"
+                  onClick={() => {
+                    if (!isMockSignup()) captureSignup("signup_renter_link_clicked", undefined, { transport: "sendBeacon" });
+                    onRenterLeave?.();
+                  }}
+                >
+                  Find one here
+                </a>
+              </>
+            }
+          />
           {/*
             Neema, 7 Dec: the way back in sits at the top, where a returning
             operator on a phone sees it before scrolling (it was under Sign up).

@@ -1,12 +1,13 @@
-# Spec 03 · The card step: the portal's Add card window says the offer
+# Spec 03 · The portal's Add card window says the offer
 
 **Feature:** feat-048 · January offer: JAN20 · **PRD stories:** 6, 7, 8 · **Status:** Built
 
 ## What this covers
 
-Since 20 Dec 2026 the card is not asked for at signup (spec 01.13): it is added in the portal's
-"Add card" window (feat-021 spec 03), which is therefore the card step. This spec adds the
-discount wording to that window. How the card is saved and what it does to the subscription are
+Someone who presses "Skip for now" on the signup's card step (spec 04) adds the card later in the
+portal's "Add card" window (feat-021 spec 03). From 21 Dec 2026 to 2 Jan 2027 the signup had no
+card step, so this window was the only place a card was asked for. This spec adds the discount
+wording to that window. How the card is saved and what it does to the subscription are
 feat-021's and unchanged.
 
 ## Behaviour
