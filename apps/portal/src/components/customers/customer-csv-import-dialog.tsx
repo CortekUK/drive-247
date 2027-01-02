@@ -14,7 +14,7 @@ import {
 import { PHONE_FORM_DIALOG } from "@/components/ui-v2/dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { useCustomerImport, type ImportFailure } from "@/hooks/use-customer-import";
+import { useCustomerImport, useCustomerFillExisting, type ImportFailure } from "@/hooks/use-customer-import";
 import { supabase } from "@/integrations/supabase/client";
 import { confirmAccountFirst } from "@/lib/verify-account-gate";
 import { useAuthStore } from "@/stores/auth-store";
@@ -43,6 +43,7 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
   const { tenant } = useTenant();
   const { toast } = useToast();
   const importer = useCustomerImport();
+  const filler = useCustomerFillExisting();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [stage, setStage] = useState<Stage>("choose");
@@ -50,12 +51,20 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
   const [parsing, setParsing] = useState(false);
   const [result, setResult] = useState<CustomerCsvResult | null>(null);
   const [warnings, setWarnings] = useState<ImportWarning[]>([]);
-  const [outcome, setOutcome] = useState<{ inserted: number; failed: ImportFailure[] } | null>(null);
+  const [outcome, setOutcome] = useState<{
+    inserted: number;
+    updated: number;
+    unchanged: number;
+    failed: ImportFailure[];
+  } | null>(null);
   const [precheckFailed, setPrecheckFailed] = useState(false);
   const [text, setText] = useState("");
   const [columns, setColumns] = useState<FileColumns | null>(null);
   const [columnMap, setColumnMap] = useState<ColumnMap>({});
   const [nameMissing, setNameMissing] = useState(false);
+  // When on, a row whose email the tenant already has fills in that person's
+  // blank fields instead of being skipped as a duplicate. Off = add-only.
+  const [updateExisting, setUpdateExisting] = useState(false);
 
   const reset = () => {
     setStage("choose");
@@ -68,12 +77,13 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
     setColumns(null);
     setColumnMap({});
     setNameMissing(false);
+    setUpdateExisting(false);
     if (fileRef.current) fileRef.current.value = "";
   };
 
   const close = (next: boolean) => {
-    // Closing mid-insert would orphan the run with no feedback.
-    if (!next && importer.isPending) return;
+    // Closing mid-run would orphan the insert/fill with no feedback.
+    if (!next && (importer.isPending || filler.isPending)) return;
     if (!next) reset();
     onOpenChange(next);
   };
@@ -170,7 +180,7 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
     }
 
     setPrecheckFailed(!precheckOk);
-    const parsed = parseCustomersCsv(content, { existingEmails, existingLicenses, columnMap: map });
+    const parsed = parseCustomersCsv(content, { existingEmails, existingLicenses, columnMap: map, updateExisting });
 
     setResult(parsed);
     setWarnings(collectWarnings(parsed.rows));
@@ -200,19 +210,40 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
     if (!result) return;
     // A new owner confirms their email and picks a password before the first save.
     if (!(await confirmAccountFirst(useAuthStore.getState().user, "customers"))) return;
+    // New people are inserted; people the tenant already has (flagged `existing`
+    // when the fill toggle is on) have only their blank fields filled in.
+    const inserts = result.rows.filter((r) => !r.existing);
+    const updates = result.rows.filter((r) => r.existing);
     try {
-      const res = await importer.mutateAsync(result.rows);
+      const ins = inserts.length
+        ? await importer.mutateAsync(inserts)
+        : { inserted: 0, failed: [] as ImportFailure[] };
+      const fill = updates.length
+        ? await filler.mutateAsync(updates)
+        : { updated: 0, unchanged: 0, failed: [] as ImportFailure[] };
+
+      const res = {
+        inserted: ins.inserted,
+        updated: fill.updated,
+        unchanged: fill.unchanged,
+        failed: [...ins.failed, ...fill.failed],
+      };
       setOutcome(res);
       setStage("done");
+
+      const parts: string[] = [];
+      if (res.inserted > 0) parts.push(`${res.inserted} added`);
+      if (res.updated > 0) parts.push(`${res.updated} updated`);
+      if (res.failed.length > 0) parts.push(`${res.failed.length} could not be saved`);
       toast({
         title: res.failed.length === 0 ? "Customers imported" : "Imported with some failures",
-        description: `${res.inserted} added${res.failed.length ? `, ${res.failed.length} could not be added` : ""}.`,
+        description: `${parts.join(", ") || "Nothing to do"}.`,
         variant: res.failed.length === 0 ? undefined : "destructive",
       });
     } catch (err: any) {
       toast({
         title: "Import failed",
-        description: err?.message ?? "Nothing was imported.",
+        description: err?.message ?? "Nothing was saved.",
         variant: "destructive",
       });
     }
@@ -221,6 +252,9 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
   const rows = result?.rows ?? [];
   const rejected = result?.rejected ?? [];
   const accounted = rows.length + rejected.length + (result?.repeats ?? 0);
+  const toUpdate = rows.filter((r) => r.existing).length;
+  const toAdd = rows.length - toUpdate;
+  const busy = importer.isPending || filler.isPending;
 
   return (
     <Dialog open={open} onOpenChange={close}>
@@ -256,6 +290,23 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
                 {parsing ? "Reading..." : "Choose file"}
               </Button>
             </div>
+
+            <label className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+                checked={updateExisting}
+                onChange={(e) => setUpdateExisting(e.target.checked)}
+              />
+              <span className="text-sm">
+                <span className="font-medium">Also fill in missing details on customers I already have</span>
+                <span className="block text-xs text-muted-foreground">
+                  Matched by email. Only empty fields (phone, address, date of birth) are filled —
+                  nothing already filled is changed, and no customer is notified. Leave this off to
+                  only add new customers.
+                </span>
+              </span>
+            </label>
 
             <div className="text-xs text-muted-foreground space-y-1">
               <p>
@@ -314,6 +365,14 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
                 </div>
               ))}
             </dl>
+
+            {updateExisting && toUpdate > 0 && (
+              <div className="rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground">
+                {toAdd} new customer{toAdd === 1 ? "" : "s"} will be added, and{" "}
+                {toUpdate} already in your list will have only their empty details filled in. Nothing
+                already filled is changed.
+              </div>
+            )}
 
             {precheckFailed && (
               <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/20 p-3 text-xs text-amber-800">
@@ -401,12 +460,19 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-sm font-medium text-primary">
               <CheckCircle2 className="h-5 w-5" />
-              {outcome.inserted} customer{outcome.inserted === 1 ? "" : "s"} imported
+              {outcome.inserted} customer{outcome.inserted === 1 ? "" : "s"} added
+              {outcome.updated > 0 && `, ${outcome.updated} updated`}
             </div>
+            {outcome.updated > 0 && outcome.unchanged > 0 && (
+              <div className="text-xs text-muted-foreground">
+                {outcome.unchanged} already had every detail, so nothing changed for{" "}
+                {outcome.unchanged === 1 ? "that one" : "those"}.
+              </div>
+            )}
             {outcome.failed.length > 0 && (
               <div className="rounded-md border bg-muted/40 p-3">
                 <div className="text-sm font-medium mb-2">
-                  {outcome.failed.length} could not be added
+                  {outcome.failed.length} could not be saved
                 </div>
                 <div className="max-h-40 overflow-y-auto text-xs space-y-1">
                   {outcome.failed.map((f, i) => (
@@ -435,11 +501,11 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
           {stage === "review" && (
             <>
               {columns ? (
-                <Button variant="outline" onClick={() => setStage("match")} disabled={importer.isPending}>
+                <Button variant="outline" onClick={() => setStage("match")} disabled={busy}>
                   Back to columns
                 </Button>
               ) : (
-                <Button variant="outline" onClick={reset} disabled={importer.isPending}>
+                <Button variant="outline" onClick={reset} disabled={busy}>
                   Choose another file
                 </Button>
               )}
@@ -448,11 +514,15 @@ export function CustomerCsvImportDialog({ open, onOpenChange }: Props) {
                   onClick={runImport}
                   disabled={
                     rows.length === 0 ||
-                    importer.isPending ||
+                    busy ||
                     result?.totalDataRows !== accounted
                   }
                 >
-                  {importer.isPending ? "Importing..." : `Import ${rows.length} customer${rows.length === 1 ? "" : "s"}`}
+                  {busy
+                    ? "Saving..."
+                    : toUpdate > 0
+                      ? `Add ${toAdd} · update ${toUpdate}`
+                      : `Import ${rows.length} customer${rows.length === 1 ? "" : "s"}`}
                 </Button>
               )}
             </>

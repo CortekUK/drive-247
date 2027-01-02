@@ -44,6 +44,14 @@ export interface ParsedCustomer {
   /** The original value when we could not recognise it and defaulted to Active. */
   statusCoerced: string | null;
   createdAt: string | null;
+  /**
+   * True when this row's email already belongs to one of the tenant's customers
+   * AND `updateExisting` was on, so the caller fills in only this person's BLANK
+   * fields instead of inserting a second copy. False for everyone new. When
+   * `updateExisting` is off the parser rejects these rows instead, so this is
+   * always false there.
+   */
+  existing: boolean;
 }
 
 export interface RejectedCustomer {
@@ -341,6 +349,14 @@ export interface ParseOptions {
   existingLicenses?: Set<string>;
   /** The operator's own choice of columns. Without it, our best match is used. */
   columnMap?: ColumnMap;
+  /**
+   * When true, a row whose email the tenant already has is KEPT and flagged
+   * `existing: true` (for filling in only its blank fields) instead of being
+   * rejected as a duplicate. Off by default, so the plain add-only import is
+   * unchanged. A licence number on an existing row is not checked for collisions,
+   * because the fill path never writes the licence.
+   */
+  updateExisting?: boolean;
 }
 
 type Records = { cells: string[]; line: number }[];
@@ -509,7 +525,15 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
   // Collision tracking is case-insensitive because the DB index is NOT: two rows
   // differing only in capitalisation would both insert and produce a duplicate
   // person. That is exactly what the Fleet Finesse export contained.
-  const seenEmails = new Set(opts.existingEmails ?? []);
+  //
+  // Two separate sets, where the old code used one: `existingEmailSet` is who the
+  // tenant ALREADY holds (from the DB), and `seenEmailsInFile` is who this file
+  // has already named. A row whose email the tenant holds is a duplicate and is
+  // rejected — UNLESS `updateExisting` is on, when it is kept and flagged
+  // `existing` so the caller fills in only its blank fields. An email repeated
+  // within the file is always a duplicate, in either mode.
+  const existingEmailSet = new Set(opts.existingEmails ?? []);
+  const seenEmailsInFile = new Set<string>();
   const seenLicenses = new Set(opts.existingLicenses ?? []);
   const seenRows = new Set<string>();
   let repeats = 0;
@@ -557,16 +581,28 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
       continue;
     }
 
+    // `existing` means this person is already one of the tenant's customers and,
+    // with updateExisting on, the caller fills in only their blank fields rather
+    // than inserting a second copy.
+    let existing = false;
     if (email !== null) {
       if (!isPlausibleEmail(email)) {
         rejected.push({ line, label, reason: `"${emailRaw}" is not a valid email address` });
         continue;
       }
-      if (seenEmails.has(email)) {
-        rejected.push({ line, label, reason: `Duplicate email — ${email} already exists` });
+      if (seenEmailsInFile.has(email)) {
+        rejected.push({ line, label, reason: `Duplicate email — ${email} appears more than once in this file` });
         continue;
       }
-      seenEmails.add(email);
+      if (existingEmailSet.has(email)) {
+        if (opts.updateExisting) {
+          existing = true;
+        } else {
+          rejected.push({ line, label, reason: `Duplicate email — ${email} already exists` });
+          continue;
+        }
+      }
+      seenEmailsInFile.add(email);
     }
 
     const over = ([
@@ -580,7 +616,10 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
     }
 
     const licenseNumber = at(cells, "licenseNumber");
-    if (licenseNumber) {
+    // An existing customer is updated by filling blanks only, and the fill path
+    // never writes the licence — so skip the global-uniqueness check for them,
+    // or a customer's own licence already on file would falsely reject the row.
+    if (licenseNumber && !existing) {
       // idx_customers_license_number_unique has NO tenant predicate, so a clash
       // with another operator's customer would fail the whole insert.
       if (seenLicenses.has(licenseNumber)) {
@@ -628,6 +667,7 @@ export function parseCustomersCsv(text: string, opts: ParseOptions = {}): Custom
       status,
       statusCoerced,
       createdAt,
+      existing,
     });
   }
 
