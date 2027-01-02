@@ -11,7 +11,7 @@ import {
 import { discountedPrice, type PromoOffer } from "@/lib/promo-offer";
 import { campaignCardSmallPrint } from "@/lib/campaign";
 import { cn } from "@/lib/utils";
-import { trialLine } from "@/lib/card-skip";
+import { campaignPercentOff, trialLine } from "@/lib/card-skip";
 import "./plan-cards.css";
 
 /** "$79", "$79.20". */
@@ -106,7 +106,7 @@ export function PlanCard({ plan, onSelect, offer, tone = "lilac", showTrial = tr
         )}
         {/* Said once above the grid when every plan has the same trial. */}
         {showTrial && trialDays > 0 && (
-          <p className="pc-note" data-testid="plan-trial-note">{trialLine(trialDays, cardSkip, "card")}</p>
+          <p className="pc-note" data-testid="plan-trial-note">{trialLine(trialDays, cardSkip, "card", campaignPercentOff(offer))}</p>
         )}
       </div>
 

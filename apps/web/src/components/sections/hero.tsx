@@ -46,7 +46,17 @@ function proofPoints(trialDays: number): string[] {
   ];
 }
 
-export function Hero({ trialDays = 0 }: { trialDays?: number }) {
+export function Hero({
+  trialDays = 0,
+  percentOff = null,
+}: {
+  trialDays?: number;
+  /**
+   * feat-048: the running campaign's percent, given only while "Skip for now" is on. The note
+   * under the button then says how the discount is earned (lib/card-skip.ts noCardOfferLine).
+   */
+  percentOff?: number | null;
+}) {
   const proof = proofPoints(trialDays);
 
   return (
@@ -86,9 +96,17 @@ export function Hero({ trialDays = 0 }: { trialDays?: number }) {
           <Button asChild size="lg" className="hg-primary hg-cta-btn">
             <StartTrialLink>Start your free trial</StartTrialLink>
           </Button>
-          <p className="hg-cta-note">
-            {trialDays > 0 ? `${trialDays} days free · ` : ""}No credit card required
-          </p>
+          {percentOff ? (
+            // Two sentences, one line each on a phone (hero.css .hg-line), one line on a computer.
+            <p className="hg-cta-note" data-testid="hero-offer-note">
+              <span className="hg-line">{trialDays > 0 ? `${trialDays} days free. ` : ""}No card needed to start.</span>{" "}
+              <span className="hg-line">Add one during your trial to get {percentOff}% off.</span>
+            </p>
+          ) : (
+            <p className="hg-cta-note">
+              {trialDays > 0 ? `${trialDays} days free · ` : ""}No credit card required
+            </p>
+          )}
         </div>
 
         <ul className="hg-proof" aria-label="What you get">

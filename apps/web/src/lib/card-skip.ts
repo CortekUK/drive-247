@@ -59,13 +59,37 @@ export function isCardSkipRequested(): boolean {
 }
 
 /**
+ * feat-048 · January offer (Neema, 2 Jan 2027): while a percent-off campaign runs and "Skip for now"
+ * is on, every "no card needed" line on the site also says how the discount is earned:
+ * "No card needed to start. Add one during your trial to get 20% off."
+ *
+ * The percent is the running campaign's own (super admin, Promo codes → Campaigns), never typed
+ * here, so the second sentence goes by itself when the campaign ends. A referral link's offer is
+ * not a campaign and leaves the line as it was.
+ */
+export function campaignPercentOff(
+  offer: { discountType: string; discountValue: number; campaign?: unknown } | null | undefined,
+): number | null {
+  if (!offer?.campaign || offer.discountType !== "percent") return null;
+  const value = Number(offer.discountValue);
+  return Number.isFinite(value) && value > 0 && value <= 100 ? value : null;
+}
+
+/** The sentence itself, or null when there is no campaign percent to promise. */
+export function noCardOfferLine(cardSkip: boolean, percentOff: number | null | undefined): string | null {
+  if (!cardSkip || !percentOff) return null;
+  return `No card needed to start. Add one during your trial to get ${percentOff}% off.`;
+}
+
+/**
  * Go-live checks, 4 Dec (item 3): the pricing section's trial line follows the
  * switch. On: "14-day free trial. No card needed to start." everywhere. Off:
- * each spot keeps the words it had.
+ * each spot keeps the words it had. feat-048: with a campaign's percent, the
+ * line carries on with "Add one during your trial to get 20% off."
  */
 export type TrialLineSpot = "card" | "breakdown" | "shared";
-export function trialLine(days: number, cardSkip: boolean, spot: TrialLineSpot): string {
-  if (cardSkip) return `${days}-day free trial. No card needed to start.`;
+export function trialLine(days: number, cardSkip: boolean, spot: TrialLineSpot, percentOff: number | null = null): string {
+  if (cardSkip) return `${days}-day free trial. ${noCardOfferLine(true, percentOff) ?? "No card needed to start."}`;
   if (spot === "card") return `${days}-day free trial · card required, cancel anytime`;
   if (spot === "breakdown") return `${days}-day free trial, card required`;
   return `${days}-day free trial on every plan. Card required, cancel anytime.`;

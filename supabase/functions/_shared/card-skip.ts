@@ -6,7 +6,7 @@
  *
  * - When each "Add card" reminder email is due (day 1, 7, 12, 13).
  * - The words of each email (Neema's build spec, 2 Dec 2026).
- * - The offer line: NEWYEAR20 or BF30, never both, nothing otherwise.
+ * - The offer line: JAN20, NEWYEAR20 or BF30, never two, nothing otherwise.
  */
 
 export type ReminderDay = 1 | 7 | 12 | 13;
@@ -68,6 +68,8 @@ export function daysLeft(nowMs: number, trialEndMs: number): number {
  */
 export function offerLine(promoCode: string | null | undefined): string | null {
   const code = (promoCode ?? "").trim().toUpperCase();
+  // feat-048: the January offer is earned by adding a card in the trial, so its line says that.
+  if (code === "JAN20") return "Add a card during your trial to get our January offer: 20% off your first 3 months.";
   if (code === "NEWYEAR20") return "You're on our New Year offer: 20% off your first 3 months.";
   if (code === "BF30") return "You're on our Black Friday offer: 30% off your first 3 months.";
   return null;
