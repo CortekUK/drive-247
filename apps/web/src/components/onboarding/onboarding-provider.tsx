@@ -2540,8 +2540,14 @@ export function OnboardingProvider({
       // operator just typed — the step re-renders from this.
       dispatch({ type: "business", patch: draftToBusiness(tenant) });
       if (!isMockSignup()) void warmPortal(tenant.slug);
-      // The lead moves to "business" (lib/signup-lead.ts), with the city they gave.
-      if (!isMockSignup()) void saveLead("business", { cityState: cityState || undefined, planId });
+      // The lead moves to "business" (lib/signup-lead.ts), with the city and the
+      // phone they gave (the phone is asked on this screen now — Haris, 2 Jan 2027),
+      // so the admin Leads tab shows a number for everyone who finishes signing up.
+      if (!isMockSignup()) void saveLead("business", {
+        cityState: cityState || undefined,
+        phone: values.attribution.phone?.trim() || undefined,
+        planId,
+      });
       /*
        * THE PASSWORD COMES AFTER THE CODE (Ghulam, 2026-11-23).
        *

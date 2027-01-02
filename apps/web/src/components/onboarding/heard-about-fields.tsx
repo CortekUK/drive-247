@@ -25,6 +25,13 @@ interface HeardAboutFieldsProps {
   errors: Partial<Record<AttributionField, string>>;
   busy: boolean;
   autoFocus?: boolean;
+  /**
+   * Render the phone number only, without "How did you hear about us?". The
+   * signup's first page asks for the phone (required) but not where they heard
+   * of us (Neema took that off, 20 Dec); the Google question screen still asks
+   * both, so the dropdown stays part of this component.
+   */
+  phoneOnly?: boolean;
   onChange(patch: Partial<AttributionDraft>): void;
   onClearError(field: AttributionField): void;
   heardAboutRef?: React.Ref<HTMLSelectElement | HTMLButtonElement>;
@@ -55,6 +62,7 @@ export function HeardAboutFields({
   errors,
   busy,
   autoFocus,
+  phoneOnly = false,
   onChange,
   onClearError,
   heardAboutRef,
@@ -72,6 +80,8 @@ export function HeardAboutFields({
   };
   return (
     <>
+      {!phoneOnly && (
+      <>
       <div>
         <Label htmlFor="signup-heard-about" className={SIGNUP_LABEL}>
           How did you hear about us?
@@ -149,6 +159,8 @@ export function HeardAboutFields({
             <FieldError id="signup-heard-about-other-error">{errors.heardAboutOther}</FieldError>
           )}
         </div>
+      )}
+      </>
       )}
 
       <div>
