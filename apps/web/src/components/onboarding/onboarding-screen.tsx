@@ -8,6 +8,7 @@ import { ChevronLeft, Info, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import { phonePlatform } from "@/lib/open-in-browser";
+import { CARD_STEP_AT_SIGNUP } from "@/lib/card-skip";
 
 import { isStartingTrial, useOnboarding, useOnboardingShell } from "./onboarding-provider";
 import { prewarmStripeJs } from "./stripe-prewarm";
@@ -65,9 +66,10 @@ import {
  * Google skips the code and the password.
  */
 // feat-001: three steps. The email code and the password moved into the portal.
-// Two since the card left signup (Neema, 20 Dec, item 6; Hamza, 22 Dec): the
-// trial starts with no card, so a third line was a step nobody ever reaches.
-const PROGRESS_LABELS = ["You", "Your business"] as const;
+// Three again since the card step came back as the last step (Neema, 2 Jan
+// 2027). It was two while the card was out of signup (Neema, 20 Dec, item 6;
+// Hamza, 22 Dec): a third line was then a step nobody ever reached.
+const PROGRESS_LABELS: readonly string[] = CARD_STEP_AT_SIGNUP ? ["You", "Your business", "Card"] : ["You", "Your business"];
 
 type DialogStep = "account" | "payment";
 
@@ -473,8 +475,8 @@ export function OnboardingScreen() {
    * download, so `loadStripe` resolves at once when payment arrives.
    */
   useEffect(() => {
-    // Only the localhost rehearsal still has a card page at signup.
-    if (open && isMockSignup()) prewarmStripeJs();
+    // Only when there is a card page to load it for (lib/card-skip.ts).
+    if (open && (CARD_STEP_AT_SIGNUP || isMockSignup())) prewarmStripeJs();
   }, [open]);
 
   /**
@@ -542,8 +544,11 @@ export function OnboardingScreen() {
     !accountReset.open &&
     step !== "verify" &&
     (accountMode === "create" || accountMode === "tenant");
-  // The last question is answered and the build screen is about to open.
-  const startingTrial = dialogStep === "payment" && !isMockSignup() && !resolving && !exitOffer;
+  // The card step is a real screen (Neema, 2 Jan 2027; the localhost rehearsal
+  // always had it). Without it, this step is only the "Starting your free trial"
+  // loader: the last question is answered and the build screen is about to open.
+  const cardPage = CARD_STEP_AT_SIGNUP || isMockSignup();
+  const startingTrial = dialogStep === "payment" && !cardPage && !resolving && !exitOffer;
   // The logo loaders have no cross: they move on by themselves (Hamza, 22 Dec).
   // If starting the trial fails it comes back, as the only way out.
   const loaderOnly = (startingTrial && !state.error) || (resolving && !exitOffer);
@@ -554,7 +559,7 @@ export function OnboardingScreen() {
   // 3-step change; they sit between the business and the card (index 1).
   const progressIndex =
     dialogStep === "payment"
-      ? 1
+      ? PROGRESS_LABELS.length - 1
       : onPasswordScreen || step === "verify" || accountMode === "tenant"
         ? 1
         : paging
@@ -651,9 +656,9 @@ export function OnboardingScreen() {
               <ChevronLeft className="size-5" aria-hidden />
               Back
             </button>
-          ) : dialogStep === "payment" && !exitOffer && isMockSignup() ? (
-            // Only the localhost rehearsal still has a card page; everywhere else
-            // this step is the "Starting your free trial" loader (Hamza, 22 Dec).
+          ) : dialogStep === "payment" && !exitOffer && cardPage ? (
+            // The card page's step lines. With no card page this step is the
+            // "Starting your free trial" loader, which has none (Hamza, 22 Dec).
             <div className="absolute top-6 left-6 z-10 max-sm:top-[18px] max-sm:left-5 sm:left-10">
               <StepLines
                 total={PROGRESS_LABELS.length}
@@ -732,6 +737,7 @@ export function OnboardingScreen() {
                           onClearError={clearStepError}
                           page={accountPage}
                           onPageChange={setAccountPage}
+                          onRenterLeave={requestClose}
                         />
                       ) : null}
 
@@ -748,7 +754,7 @@ export function OnboardingScreen() {
                         />
                       ) : null}
 
-                      {dialogStep === "payment" && !isMockSignup() ? (
+                      {dialogStep === "payment" && !cardPage ? (
                         <SignupWaitScreen label="Starting your free trial…" />
                       ) : dialogStep === "payment" ? (
                         <PaymentStep

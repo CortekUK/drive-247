@@ -6,7 +6,7 @@ import { PlanCard } from "@/components/pricing/plan-card";
 import { PricingBreakdown } from "@/components/pricing/pricing-breakdown";
 import type { EnterpriseCard as EnterpriseCardData } from "@/lib/enterprise-card-server";
 import { useFadeIn } from "@/hooks/use-fade-in";
-import { trialLine } from "@/lib/card-skip";
+import { campaignPercentOff, trialLine } from "@/lib/card-skip";
 import type { PromoOffer } from "@/lib/promo-offer";
 import { Accent, SectionHeading } from "./section-heading";
 import {
@@ -119,7 +119,7 @@ export function PricingSection({
 
         {sharedTrial && !detailed ? (
           <p className="mt-4 text-center text-sm font-semibold text-indigo-600 dark:text-indigo-400">
-            {trialLine(sharedTrial, cardSkip, "shared")}
+            {trialLine(sharedTrial, cardSkip, "shared", campaignPercentOff(offer))}
           </p>
         ) : null}
 

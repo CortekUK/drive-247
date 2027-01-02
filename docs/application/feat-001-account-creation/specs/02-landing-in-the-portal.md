@@ -53,6 +53,9 @@ password.
   "Starting your free trial…" while the account and the trial are made, "Building your portal…" while the
   company is made, then "Opening your portal…". No steps, no call offer, no cross. It is one screen that stays: only the
   line changes. The portal's own first screen is the same logo with the same last line.
+  Since 2 Jan 2027 (Neema) the card step comes first, straight after "Create my workspace"
+  (feat-048 spec 04). This one screen starts once a card is saved or "Skip for now" is pressed, and
+  its first line is then "Building your portal…".
 - 02.15 The portal opens by itself as soon as it is ready. If the build fails, the screen shows what
   went wrong with "Try again", "Email support" and a cross.
 - 02.16 Before the portal opens, only what it needs is done: the account, the trial, the company, its

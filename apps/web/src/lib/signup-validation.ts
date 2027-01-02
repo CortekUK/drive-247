@@ -644,10 +644,12 @@ export const ACCOUNT_FIELD_ORDER: readonly AccountField[] = [
   "email",
   "heardAbout",
   "heardAboutOther",
-  "phone",
   "password",
   "companyName",
   "cityState",
+  // The phone sits under "City and state" on the business screen (Haris, 2 Jan
+  // 2027), so it is focused in that spot, not up with name and email.
+  "phone",
   "slug",
   "acceptedTerms",
 ];
@@ -656,6 +658,8 @@ export const ACCOUNT_FIELD_ORDER: readonly AccountField[] = [
 export const TENANT_FIELD_ORDER: readonly AccountField[] = [
   "companyName",
   "cityState",
+  // The phone is asked here too on the Google/Apple business screen (Haris, 2 Jan 2027).
+  "phone",
   "slug",
   "acceptedTerms",
 ];

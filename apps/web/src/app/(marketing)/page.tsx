@@ -32,7 +32,7 @@ import { fetchCampaignOffer } from "@/lib/campaign-offer-server";
 import { YourSite } from "@/components/sections/your-site";
 import { DemoIntro } from "@/components/sections/demo-intro";
 import { PricingSection } from "@/components/sections/pricing";
-import { fetchCardSkipEnabled } from "@/lib/card-skip";
+import { campaignPercentOff, fetchCardSkipEnabled } from "@/lib/card-skip";
 import { ReferralBanner } from "@/components/sections/referral-banner";
 import { fetchSignupPlans } from "@/lib/plans-server";
 import { fetchEnterpriseCard } from "@/lib/enterprise-card-server";
@@ -152,7 +152,8 @@ export default async function Home({
       <main id="main" className="min-h-[calc(100vh-4rem)]">
         {offer && !blackFriday && <ReferralBanner offer={offer} />}
         {/* Ghulam's order (2026-11-07). Keep it exactly as listed; change only on his word. */}
-        <Hero trialDays={trialDays} />
+        {/* feat-048: while a campaign runs and "Skip for now" is on, the hero says how its discount is earned. */}
+        <Hero trialDays={trialDays} percentOff={cardSkip ? campaignPercentOff(campaignOffer) : null} />
         {/* Your own: portal, booking site, domain, renter portal */}
         <OperationsDashboard />
         {/* ID verification, insurance, agreements, payments */}

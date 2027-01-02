@@ -120,6 +120,12 @@ export interface TenantIdentityFieldsProps {
    * one is swapped for the first free suggestion (Neema, 20 Dec, item 4).
    */
   hideSlug?: boolean;
+  /**
+   * An extra field rendered just under "City and state", before the web address
+   * and the Terms. The signup's business screen drops the required phone here
+   * (Haris, 2 Jan 2027); other callers leave it out and nothing extra renders.
+   */
+  phoneSlot?: React.ReactNode;
 }
 
 export function TenantIdentityFields({
@@ -138,6 +144,7 @@ export function TenantIdentityFields({
   cityStateRef,
   askLook = false,
   hideSlug = false,
+  phoneSlot,
 }: TenantIdentityFieldsProps) {
   const [slugState, setSlugState] = React.useState<SlugState>({ kind: "idle" });
 
@@ -303,6 +310,8 @@ export function TenantIdentityFields({
           )}
         </div>
       )}
+
+      {phoneSlot}
 
       {/* The full width of the grid: a hostname needs the room. `col-span-full`,
           not `col-span-2`, which forced a second column into the one-column

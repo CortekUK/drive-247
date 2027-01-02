@@ -66,6 +66,42 @@ export function cardOnFilePhoneLine(o: { endsOn: string | null; daysLeft: number
   return `Trial ends ${when}${o.price ? `, then ${o.price}` : ""}`;
 }
 
+/** The newest discount saved on the company at signup, as `promo_code_redemptions` holds it. */
+export interface SavedDiscountRow {
+  discount_snapshot: { discount_type?: string; discount_value?: number; duration_months?: number | null } | null;
+  discount_ends_at: string | null;
+}
+
+/** A saved percent-off discount: 20% for the first 3 months (months null when the code names none). */
+export interface SavedPercentOff {
+  percent: number;
+  months: number | null;
+}
+
+/** The percent-off discount saved at signup (the running campaign's), while it has not run out. */
+export function savedPercentOff(saved: SavedDiscountRow | null | undefined, nowMs: number): SavedPercentOff | null {
+  const d = saved?.discount_snapshot;
+  if (!d || d.discount_type !== "percent" || !d.discount_value) return null;
+  if (saved?.discount_ends_at && Date.parse(saved.discount_ends_at) < nowMs) return null;
+  return { percent: d.discount_value, months: d.duration_months || null };
+}
+
+/** The strip's sentence (Neema, 20 Dec, item 6): "Your 20% off for your first 3 months is saved." */
+export function savedDiscountText(d: SavedPercentOff): string {
+  return `Your ${d.percent}% off${d.months ? ` for your first ${d.months} months` : ""} is saved.`;
+}
+
+/**
+ * feat-048 · January offer: the card is added here, in the portal, so this is
+ * the card step, and it says how the discount is earned (Neema, 2 Jan 2027):
+ * "Add a card during your trial to get 20% off your first 3 months."
+ * Nothing when no percent-off discount is saved on the company.
+ */
+export function addCardOfferLine(d: SavedPercentOff | null | undefined): string | null {
+  if (!d) return null;
+  return `Add a card during your trial to get ${d.percent}% off${d.months ? ` your first ${d.months} months` : ""}.`;
+}
+
 /** Where the card form was opened from (PostHog `card_added_later.source`). */
 export type CardSource = "banner" | "email_day1" | "email_day7" | "email_day12" | "email_day13" | "publish" | "bryan" | "billing";
 

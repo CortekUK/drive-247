@@ -43,6 +43,8 @@ posthog.register({environment:${LIVE_SITE_CHECK}?"live":"test"});`
 /** The signup steps, in the order a visitor meets them. */
 export type SignupEvent =
   | "signup_opened"
+  /** The first screen's "Looking to rent a car? Find one here" (Neema, 2 Jan 2027): a renter left for the Find a rental car page. */
+  | "signup_renter_link_clicked"
   /** The Black Friday bar's "Start free trial" (lib/black-friday.ts). */
   | "bf_banner_clicked"
   | "signup_account_submitted"

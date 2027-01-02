@@ -23,6 +23,7 @@ import {
 import { UsageDashboard } from "@/components/settings/usage-dashboard";
 import { ReceiptDialogV2 } from "@/components/billing-v2/receipt-dialog-v2";
 import type { SavedCard } from "@/components/subscription/payment-methods";
+import { useLiveCardOnFile } from "@/hooks/use-live-card-on-file";
 import { PaymentCard3D } from "@/components/billing-v2/payment-card-3d";
 import { SubscriptionSummaryV2 } from "@/components/billing-v2/subscription-summary-v2";
 import { ReferralTileV2 } from "@/components/billing-v2/referral-tile-v2";
@@ -59,6 +60,8 @@ import { NextInvoiceCard } from "@/components/integration-billing/next-invoice-c
 import { TabTourButton } from "@/components/onboarding/tab-tour-button";
 import { VerificationUsageCard } from "@/components/verification-v2/verification-usage-card";
 import { useV2 } from "@/lib/v2-context";
+import { needsCard, addCardOfferLine } from "@/lib/card-skip";
+import { useSignupDiscount } from "@/hooks/use-signup-discount";
 
 /**
  * Billing, v2 (v2-chrome tenants only — the route picks this or the untouched
@@ -150,6 +153,15 @@ export function BillingPageV2() {
       ? previewSubscription
       : subscription;
 
+  // When our stored row has no card, the card may still be on file at Stripe as
+  // a Link / Apple Pay / Google Pay wallet (added on Stripe's own billing page),
+  // which the webhook never recorded because those expose no plain card number.
+  // Read it live only in that case; a stored card never triggers the extra call.
+  const liveCardQuery = useLiveCardOnFile(
+    !pageLoading && !previewActive && !!subscription && !subscription.card_last4,
+  );
+  const liveCard = !pageLoading && !previewActive ? liveCardQuery.data ?? null : null;
+
   const savedCards: SavedCard[] = shownSubscription?.card_last4
     ? [
         {
@@ -160,7 +172,19 @@ export function BillingPageV2() {
           isPrimary: true,
         },
       ]
-    : [];
+    : liveCard
+      ? [
+          {
+            brand: liveCard.brand,
+            // Link hides its number over the API — show a masked card instead of
+            // "no card on file". Apple/Google Pay still carry a real last4.
+            last4: liveCard.last4 ?? "••••",
+            expMonth: liveCard.exp_month,
+            expYear: liveCard.exp_year,
+            isPrimary: true,
+          },
+        ]
+      : [];
   const shownInvoices = previewActive ? previewInvoices : invoices;
 
   /* The wallet: every card, as the page and the Cards dialog both see it.
@@ -182,6 +206,14 @@ export function BillingPageV2() {
   const verificationV2 = useV2("verification");
   const lineByLine = useIntegrationBilling() && !previewActive;
   const viewingLines = useInvoiceLines(lineByLine ? viewingInvoice?.stripe_invoice_id : null);
+
+  // feat-048 · January offer, option B (Neema, 2 Jan): while there is no card on
+  // a live trial, show the full price with an invitation to add a card for the
+  // discount, not the already-discounted price. The discount stays saved on the
+  // Stripe subscription, so it still applies the moment a card is added.
+  const signupDiscount = useSignupDiscount();
+  const noCardTrial = needsCard(shownSubscription, Date.now()) && !!signupDiscount;
+  const addCardOfferText = noCardTrial ? addCardOfferLine(signupDiscount) : null;
 
   /* The receipt viewer, on its own: the subscribed page has no invoices table
      now, but Payment history's "View" opens it. */
@@ -514,6 +546,8 @@ export function BillingPageV2() {
             {/* What they pay: the big number, and base − discounts beside it. */}
             <SubscriptionSummaryV2
               baseCents={shownSubscription?.amount ?? null}
+              suppressSignupDiscount={noCardTrial}
+              addCardOfferText={addCardOfferText}
               currency={shownSubscription?.currency || "usd"}
               interval={shownSubscription?.interval || "month"}
               nextBillAt={shownSubscription?.current_period_end ?? null}

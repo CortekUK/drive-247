@@ -50,6 +50,7 @@ import {
 } from "@/components/onboarding/password-toggle";
 import { HeardAboutFields } from "@/components/onboarding/heard-about-fields";
 import {
+  captureSignup,
   captureStepCompleted,
   captureStepViewed,
   captureValidationErrors,
@@ -180,6 +181,13 @@ export interface AccountStepShellProps extends AccountStepProps {
   page?: number;
   onPageChange?(page: number): void;
   /**
+   * The first screen's "Find one here" link was pressed: someone looking to
+   * rent a car is leaving for the Find a rental car page. The shell closes the
+   * signup, which also forgets that it was open, so it does not open again by
+   * itself when that person next sees the home page.
+   */
+  onRenterLeave?(): void;
+  /**
    * Whether the card has run. `tenant` mode is also reached BEFORE paying (the
    * Google return, a reload on the code screen), and must not say the plan is
    * active then.
@@ -203,8 +211,9 @@ export const ACCOUNT_PAGE_COUNT = 2;
 export const BUSINESS_PAGE = 1;
 const LAST_ACCOUNT_PAGE = BUSINESS_PAGE;
 const PAGE_FIELDS: readonly (readonly AccountField[])[] = [
-  ["fullName", "email", "heardAbout", "heardAboutOther", "phone"],
-  ["companyName", "cityState", "slug", "acceptedTerms"],
+  ["fullName", "email", "heardAbout", "heardAboutOther"],
+  // The phone sits on the business page (Haris, 2 Jan 2027), so its gate is here.
+  ["companyName", "cityState", "phone", "slug", "acceptedTerms"],
 ];
 /**
  * The funnel step each page reports as (lib/analytics.ts SIGNUP_STEP_NAMES).
@@ -254,6 +263,7 @@ export function AccountStep({
   onClearError,
   page: pageProp,
   onPageChange,
+  onRenterLeave,
   paid = true,
   onSubmitPassword,
 }: AccountStepShellProps) {
@@ -725,6 +735,11 @@ export function AccountStep({
     // rule is left out of the check.
     const all: FieldErrors<AccountField> = {
       ...withoutPassword(validateAccount({ fullName, email, password: "", ...tenantValue })),
+      // The phone is required again (Haris, 2 Jan 2027): a lead with no number
+      // cannot be called or texted. Only `phone` errors come out of this; "How
+      // did you hear about us?" stays optional, and the page gate below only
+      // looks at PAGE_FIELDS[page], so the phone is enforced on page 0 alone.
+      ...validateAttribution(attribution),
       ...(page === BUSINESS_PAGE ? (tenantErrors(repairedSlug) ?? {}) : {}),
     };
     const pageErrors: FieldErrors<AccountField> = {};
@@ -763,7 +778,9 @@ export function AccountStep({
         void saveLead("details", {
           fullName: fullName.trim(),
           email: normalizeEmail(email),
-          phone: attribution.phone.trim(),
+          // Empty here: the phone is asked on the business screen now. The lead
+          // gets it when that page is saved ("business", onboarding-provider).
+          phone: attribution.phone.trim() || undefined,
           heardAbout: attribution.heardAbout || undefined,
           heardAboutOther: attribution.heardAboutOther.trim() || undefined,
           fleetSize: attribution.fleetSize || null,
@@ -780,6 +797,10 @@ export function AccountStep({
     // hold an error the visitor never saw (an answer changed by Back).
     const nextErrors: FieldErrors<AccountField> = {
       ...withoutPassword(validateAccount({ fullName, email, password: "", ...tenantValue })),
+      // The phone is required (see page 0). Re-checked here so an answer changed
+      // by Back, or a page-0 phone that was somehow never filled, cannot slip
+      // through to account creation.
+      ...validateAttribution(attribution),
       ...(tenantErrors(repairedSlug) ?? {}),
     };
     setErrors(nextErrors);
@@ -828,12 +849,20 @@ export function AccountStep({
     event.preventDefault();
     if (busy) return;
     const repairedSlug = repairAddress();
-    const found = tenantErrors(repairedSlug);
-    setErrors(found ?? {});
-    if (found) {
+    // The phone is asked on this screen too (Haris, 2 Jan 2027), so the Google
+    // and Apple paths leave a number just like the email path does. Only `phone`
+    // comes out of validateAttribution here (the heard-about question is off).
+    const found = { ...(tenantErrors(repairedSlug) ?? {}), ...validateAttribution(attribution) };
+    setErrors(found);
+    if (Object.keys(found).length > 0) {
       captureValidationErrors(2, found);
       focusFirst(found, TENANT_FIELD_ORDER);
       return;
+    }
+    // Put the phone on the lead now. The account already exists on these paths,
+    // so link it; signup-lead patches only the phone and touches nothing else.
+    if (!isMockSignup()) {
+      void saveLead("business", { phone: attribution.phone.trim() || undefined }, { linkAccount: true });
     }
     captureStepCompleted(2, { screen: "business_only" });
     onSubmitTenant(tenantValues(repairedSlug));
@@ -879,9 +908,10 @@ export function AccountStep({
     onSubmitAttribution(answered);
   };
 
-  const attributionFields = (autoFocus: boolean) => (
+  const attributionFields = (autoFocus: boolean, phoneOnly = false) => (
     <HeardAboutFields
       value={attribution}
+      phoneOnly={phoneOnly}
       errors={{
         heardAbout: fieldError("heardAbout"),
         heardAboutOther: fieldError("heardAboutOther"),
@@ -1260,6 +1290,7 @@ export function AccountStep({
             askCityState
             cityStateRef={cityStateRef}
             hideSlug
+            phoneSlot={attributionFields(false, true)}
           />
         </div>
 
@@ -1460,7 +1491,36 @@ export function AccountStep({
     <form id="signup-account-form" onSubmit={handleCreateAccount} noValidate>
       {page === 0 && (
         <div key="page-0">
-          <ScreenHead title="Let's get you on the road" />
+          {/*
+            Neema, 2 Jan 2027: the heading says what this is (it was "Let's get
+            you on the road", which a person looking to rent a car read as meant
+            for them), and the line under it sends that person to the page that
+            is for them. A plain link, so the whole page loads and the signup is
+            not left open over it; the signup is closed on the way out, so it
+            does not reopen by itself when they come back to the home page.
+          */}
+          <ScreenHead
+            title="Software to run your car rental business"
+            // Two lines, never three, on the narrowest phones (320px), so the
+            // whole screen still fits without scrolling.
+            titleClassName="max-[359px]:text-[20px]!"
+            lead={
+              <>
+                Looking to rent a car?{" "}
+                <a
+                  href="/find-a-car"
+                  className="font-medium text-indigo-600 underline underline-offset-4 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
+                  data-testid="signup-renter-link"
+                  onClick={() => {
+                    if (!isMockSignup()) captureSignup("signup_renter_link_clicked", undefined, { transport: "sendBeacon" });
+                    onRenterLeave?.();
+                  }}
+                >
+                  Find one here
+                </a>
+              </>
+            }
+          />
           {/*
             Neema, 7 Dec: the way back in sits at the top, where a returning
             operator on a phone sees it before scrolling (it was under Sign up).
@@ -1577,8 +1637,9 @@ export function AccountStep({
               ) : null}
             </div>
 
-            {/* "How did you hear about us?" and the phone are no longer asked here:
-                where someone came from is read from the ad link (Neema, 20 Dec, item 2). */}
+            {/* The phone is asked on the business screen now (Haris, 2 Jan 2027),
+                so everyone who finishes signing up leaves a number. "How did you
+                hear about us?" stays off (read from the ad link, Neema, 20 Dec). */}
           </div>
 
           {/*
@@ -1644,6 +1705,7 @@ export function AccountStep({
               askCityState
               cityStateRef={cityStateRef}
               hideSlug
+              phoneSlot={attributionFields(false, true)}
             />
           </div>
 

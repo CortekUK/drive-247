@@ -10,7 +10,7 @@ import type { EnterpriseCard as EnterpriseCardData } from "@/lib/enterprise-card
 import { discountedPrice, type PromoOffer } from "@/lib/promo-offer";
 import { campaignCardSmallPrint } from "@/lib/campaign";
 import { DepotArt, DrivewayArt, HeadquartersArt, LotArt } from "./plan-art";
-import { trialLine } from "@/lib/card-skip";
+import { campaignPercentOff, trialLine } from "@/lib/card-skip";
 import "./pricing-breakdown.css";
 
 /*
@@ -234,7 +234,7 @@ export function PricingBreakdown({
                   </p>
                 )}
                 {/* Said once above the cards when every plan has the same trial. */}
-                {showTrial && trialDays > 0 && <p className="pb-note" data-testid="plan-trial-note">{trialLine(trialDays, cardSkip, "breakdown")}</p>}
+                {showTrial && trialDays > 0 && <p className="pb-note" data-testid="plan-trial-note">{trialLine(trialDays, cardSkip, "breakdown", campaignPercentOff(offer))}</p>}
                 <Button
                   size="lg"
                   onClick={() => press(p.id)}

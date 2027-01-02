@@ -32,6 +32,7 @@ import { useTheme } from "next-themes";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cardStepOfferLine } from "@/lib/card-skip";
 import { FINISH_PATH } from "@/lib/open-in-browser";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -448,6 +449,9 @@ export function PaymentStep({
   // and sent the campaign's own words with it (super admin → Campaigns).
   const campaign = promo?.campaign ?? null;
   const blackFriday = !!campaign;
+  // feat-048: the running offer in one sentence, "Add your card to get 20% off
+  // your first 3 months." Only on a free trial, where the card is a choice.
+  const offerLine = isTrial ? cardStepOfferLine(promo) : null;
   const { resolvedTheme } = useTheme();
   const [stripeJs, setStripeJs] = React.useState<StripeJsState>("idle");
 
@@ -716,6 +720,13 @@ export function PaymentStep({
         )}
         {!isTrial && mode === "test" && (
           <Badge variant="outline" className="mt-2 text-[10px] tracking-wide">TEST MODE</Badge>
+        )}
+        {/* Neema, 2 Jan 2027: the card step says the offer in words, above "Skip for now", so the
+            choice is made knowing it. The plan line below shows the same thing as a price. */}
+        {offerLine && !(choice && cardOpen) && (
+          <p className="mt-1.5 text-center text-[15px] font-semibold text-balance text-foreground" data-testid="card-step-offer">
+            {offerLine}
+          </p>
         )}
       </div>
 

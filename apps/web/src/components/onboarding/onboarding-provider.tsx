@@ -39,7 +39,7 @@ import { trackGoogleSignupStarted, trackGoogleTrialStarted } from "@/lib/google-
 import { readSignupSource } from "@/lib/signup-source";
 import { rememberSignupEmail } from "@/lib/signup-device";
 import { oauthProvidersInBrowser } from "@/lib/apple-sign-in";
-import { cardSkipEnabledInBrowser, isCardSkipRequested, markCardSkipRequested } from "@/lib/card-skip";
+import { CARD_STEP_AT_SIGNUP, cardSkipEnabledInBrowser, isCardSkipRequested, markCardSkipRequested } from "@/lib/card-skip";
 import { isBookDemoOpen } from "@/lib/book-demo-open";
 import {
   isHeardAbout,
@@ -164,9 +164,14 @@ import {
 const POLL_INTERVAL_MS = 1500;
 /** How long a finished build waits for this tab's own answer before the poller goes in. */
 const READY_GRACE_MS = 2_000;
-/** The trial is being set up and nothing went wrong: the loading screen has the window. */
+/**
+ * The trial is being set up and nothing went wrong: the loading screen has the
+ * window. Only while the signup has no card page (CARD_STEP_AT_SIGNUP in
+ * lib/card-skip.ts). With the card step on, that step is the screen, and the
+ * loading screen comes after it, once a card is saved or "Skip for now" is pressed.
+ */
 export function isStartingTrial(state: { step: string; error: unknown }): boolean {
-  return state.step === "payment" && !state.error && !isMockSignup();
+  return !CARD_STEP_AT_SIGNUP && state.step === "payment" && !state.error && !isMockSignup();
 }
 
 /** Long enough for the build request to leave the browser before the screen changes. */
@@ -2540,8 +2545,14 @@ export function OnboardingProvider({
       // operator just typed — the step re-renders from this.
       dispatch({ type: "business", patch: draftToBusiness(tenant) });
       if (!isMockSignup()) void warmPortal(tenant.slug);
-      // The lead moves to "business" (lib/signup-lead.ts), with the city they gave.
-      if (!isMockSignup()) void saveLead("business", { cityState: cityState || undefined, planId });
+      // The lead moves to "business" (lib/signup-lead.ts), with the city and the
+      // phone they gave (the phone is asked on this screen now — Haris, 2 Jan 2027),
+      // so the admin Leads tab shows a number for everyone who finishes signing up.
+      if (!isMockSignup()) void saveLead("business", {
+        cityState: cityState || undefined,
+        phone: values.attribution.phone?.trim() || undefined,
+        planId,
+      });
       /*
        * THE PASSWORD COMES AFTER THE CODE (Ghulam, 2026-11-23).
        *
@@ -3496,11 +3507,13 @@ export function OnboardingProvider({
     }
   }, [continueToProvisioning]);
 
-  // No payment page at signup (Neema, 20 Dec, item 6): as soon as the trial is
-  // set up, go straight on to building the workspace with no card.
+  // With no payment page at signup (Neema, 20 Dec, item 6): as soon as the trial
+  // is set up, go straight on to building the workspace with no card. Not while
+  // the card step is on (Neema, 2 Jan 2027): there the person chooses, a card
+  // or "Skip for now".
   const autoSkippedRef = useRef(false);
   useEffect(() => {
-    if (state.step !== "payment" || isMockSignup()) return;
+    if (CARD_STEP_AT_SIGNUP || state.step !== "payment" || isMockSignup()) return;
     if (!state.payment.clientSecret || state.payment.paid || autoSkippedRef.current) return;
     autoSkippedRef.current = true;
     void skipCard();

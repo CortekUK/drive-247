@@ -17,50 +17,32 @@
  */
 
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { supabaseUntyped } from "@/integrations/supabase/client";
-import { useTenant } from "@/contexts/TenantContext";
 import { CreditCard } from "lucide-react";
 
+import { useSignupDiscount } from "@/hooks/use-signup-discount";
 import { useTenantSubscription } from "@/hooks/use-tenant-subscription";
 import { needsCard, noCardBanner, noCardPhoneLine, openAddCard } from "@/lib/card-skip";
 import type { AppBanner } from "../banner-types";
 
 export function useNoCardTrialBanner(): AppBanner[] {
   const { subscription } = useTenantSubscription();
-  const { tenant } = useTenant();
 
-  // The discount saved at signup (the New Year offer while it runs), shown with
-  // the card ask so they know it is waiting (Neema, 20 Dec, item 6).
-  const { data: saved } = useQuery({
-    queryKey: ["signup-discount", tenant?.id],
-    enabled: !!tenant?.id,
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data } = await supabaseUntyped
-        .from("promo_code_redemptions")
-        .select("discount_snapshot, discount_ends_at")
-        .eq("tenant_id", tenant!.id)
-        .order("redeemed_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      return data as { discount_snapshot: { discount_type?: string; discount_value?: number; duration_months?: number } | null; discount_ends_at: string | null } | null;
-    },
-  });
-  const offer = useMemo(() => {
-    const d = saved?.discount_snapshot;
-    if (!d || d.discount_type !== "percent" || !d.discount_value) return null;
-    if (saved?.discount_ends_at && Date.parse(saved.discount_ends_at) < Date.now()) return null;
-    const months = d.duration_months ? ` for your first ${d.duration_months} months` : "";
-    return { percent: d.discount_value, text: `Your ${d.discount_value}% off${months} is saved.` };
-  }, [saved]);
+  // The discount saved at signup (the running offer's), shown with the card ask
+  // so they know it is waiting (Neema, 20 Dec, item 6). The "Add card" window
+  // reads the same one (hooks/use-signup-discount).
+  const saved = useSignupDiscount();
+  const offer = useMemo(() => (saved ? { percent: saved.percent, months: saved.months } : null), [saved]);
 
   return useMemo(() => {
     const now = Date.now();
     if (!needsCard(subscription, now)) return [];
     const end = Date.parse(subscription!.trial_end!);
     const { text: base, closing } = noCardBanner(end, now);
-    const text = offer ? `${base} ${offer.text}` : base;
+    // feat-048 (option B): fold the offer into the card ask, not "your 20% is
+    // saved" — "… booking site and get 20% off your first 3 months."
+    const text = offer
+      ? `${base.replace(/\.$/, "")} and get ${offer.percent}% off${offer.months ? ` your first ${offer.months} months` : ""}.`
+      : base;
     return [
       {
         id: "no-card-trial",
@@ -69,7 +51,7 @@ export function useNoCardTrialBanner(): AppBanner[] {
         icon: CreditCard,
         title: <span className="font-medium">{text}</span>,
         plainTitle: text,
-        phoneLine: noCardPhoneLine(end, now, offer?.percent),
+        phoneLine: offer ? `${noCardPhoneLine(end, now)} · ${offer.percent}% off with a card` : noCardPhoneLine(end, now),
         action: { label: "Add card", onClick: () => void openAddCard("banner") },
         // No `dismissal`: it cannot be dismissed (Neema's spec).
       },

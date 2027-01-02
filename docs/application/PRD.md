@@ -44,6 +44,7 @@ feature's folder.
 | 042 | Tables on a phone | Being built | On a phone, a table stays a table and swipes sideways. |
 | 043 | Date boxes on a phone | Being built | On a phone, an empty date box says "Select date" and shows a calendar. |
 | 044 | Simpler rentals | Being built | The Rentals list shows which cars are late and what is owed, and each rental says what it needs at the top. |
+| 048 | January offer: JAN20 | Live | 20% off the first 3 monthly payments for anyone who signs up by 31 Jan and adds a card during their 14-day trial, with the same words on the ad, the banner, the prices and the card step. |
 
 
 
@@ -1960,3 +1961,69 @@ A car is held as soon as a customer presses Pay. If their phone died on the bank
 ### How we know it is working
 - A car with an unfinished booking can be chosen again after 30 minutes.
 - The QA report for feat-045 is ticked.
+
+## feat-048 · January offer: JAN20
+
+**Status:** Live since 2 January 2027 · **Built by:** Ghulam · **Folder:** `feat-048-january-offer`
+
+### In one line
+
+The New Year offer ended on 31 December, and the January offer follows it: 20% off the first 3 monthly payments for anyone who signs up by Sunday 31 January, 11:59pm Eastern, and adds a card during their 14-day trial.
+
+### Why we have it
+
+Neema's January Meta ads are ready and waiting on it (her message of 2 January). Since December a new company can start its trial with no card, so the site said "No card needed". In January the ads promise 20% off, and that discount is earned by adding a card in the trial. Someone who taps the ad must read the same promise on the banner, the prices and the card step, and must not think the 20% comes with no card at all.
+
+### Who it is for
+
+- **A new company owner** who taps the January ad or visits drive-247.com in January.
+- **A Turo host** who lands on the Turo alternative page.
+- **Someone who started a trial with no card**, who is asked for the card by the portal and by email.
+- **Someone looking to rent a car**, who taps the ad by mistake and needs sending to the right page.
+- **Neema**, who runs the ads and needs the numbers.
+
+### What happens
+
+1. **A visitor opens drive-247.com.** A bar at the top says "January offer: 20% off your first 3 months. Ends Jan 31." Pressing it opens the signup.
+2. **They read under the main button.** It says "14 days free. No card needed to start. Add one during your trial to get 20% off." Before January it said "14 days free · No credit card required".
+3. **They look at the prices.** Each plan shows its price for the first 3 months: Starter $103.20 (was $129), Growth $183.20 (was $229), Scale $279.20 (was $349). Under each price: "20% off for your first 3 months. New accounts only. Ends Jan 31, 11:59pm ET." and "14-day free trial. No card needed to start. Add one during your trial to get 20% off."
+4. **A Turo host opens the Turo alternative page.** The same bar is at the top. Under the main buttons, in the first step, at the bottom of the page and in the bar that follows a phone's screen, "No card needed" now reads "No card needed to start. Add one during your trial to get 20% off."
+5. **They sign up.** Three short screens. The first asks their name and email, under the heading "Software to run your car rental business". The second asks their business name, city and phone number. The third is the card step (stories 15 and 16). They don't type a code: JAN20 is saved on their new account by itself. From 21 December to 2 January the signup had no card step at all; Neema asked for it back on 2 January.
+6. **Someone who skipped the card lands in their portal.** The strip at the top of every page says when the trial ends and "Your 20% off for your first 3 months is saved.", with an "Add card" button. On a phone it is one line: "Trial ends Jan 16 · 20% off saved", then "Add card".
+7. **They press "Add card".** This window asks for the card again, inside the portal. It says "Choose how to pay", "Save a way to pay to keep your account and booking site. No charge until [the day their trial ends]." and, under it, "Add a card during your trial to get 20% off your first 3 months." The same line stays on the next screen, where the card's details are typed.
+8. **They add a card on any day of the trial.** Nothing is charged that day. Their first payment is on the day the trial ends, and their first 3 payments are 20% off; the 4th is the full price.
+9. **They get the reminder emails.** The four emails that ask for the card (1, 7, 12 and 13 days in) each end with "Add a card during your trial to get our January offer: 20% off your first 3 months."
+10. **They never add a card.** The trial ends, the account closes as it does today, and nothing is ever charged. The saved 20% ends with the account.
+11. **They close the signup before finishing.** A popup says "Your January price is saved until Sun, Jan 31" and "20% off your first 3 months, plus 14 days free", and offers to email a link to finish later.
+12. **Someone who signed up in December comes back.** They already hold the New Year 20%, which is worth the same, so they keep it. Never both.
+13. **The offer ends.** At midnight Eastern on Monday 1 February the bar disappears, the prices go back to normal, and the site says "No card needed to start." with no second sentence. The card step stays, without its 20% line. Nobody has to switch it off. Someone who signed up by then still has the 20% saved until their own trial ends (14 February at the latest).
+14. **Someone looking to rent a car opens the signup.** Under the heading a line says "Looking to rent a car? Find one here". Pressing it closes the signup and opens the Find a rental car page. The signup does not open again by itself when they go back to the home page.
+15. **On the card step, they add a card.** The step says "Last step", "14 days free. $0 today." and "Add your card to get 20% off your first 3 months." The plan line shows the January price: Starter $103.20 a month for 3 months, was $129, "JAN20 APPLIED". They type their card and press "Start my 14-day free trial". Nothing is charged. Under the button: "No charge today. First payment on Jan 16: $103.20." Their portal opens with the card already saved, and story 8 applies from there.
+16. **On the card step, they press "Skip for now, add a card later".** The button sits right under the 20% line and above the card fields, so it is seen without scrolling. Their portal opens with no card, and stories 6 to 10 follow.
+
+### The rules
+
+- 20% off the first 3 monthly payments, on every plan. New accounts only.
+- For sign-ups from go-live (2 January 2027) until Sunday 31 January 2027, 11:59pm Eastern (Monday 1 February, 4:59am UK). It switches off by itself.
+- The discount counts once a card is on the account, and the card must be added before the 14-day trial ends. With no card by then the account closes and there is no discount.
+- The 20% is held on the account from the moment of signup, and it can only ever take money off a bill. A bill only exists once a card is on the account, so an account with no card never gets the discount.
+- The 3 discounted payments are the first 3 real payments, counted from the day the trial ends.
+- JAN20 is applied by our server to every new signup while the offer runs. Another code typed during the offer is refused. A referral link still credits the referrer.
+- The sentence "Add one during your trial to get 20% off." shows only while an offer is running and while new signups can skip the card. The 20 is the running offer's own number.
+- The card step is the last step of signup, and it can be skipped. Its 20% line shows only while an offer is running, with that offer's own percent and months. It never says "now": someone who skips and adds a card later in the trial gets the same 20%.
+- Someone still at the card step keeps the better of a discount they were given earlier and the January one. Never both.
+
+### What it does not do
+
+- It does not change anyone who is already paying, or anyone whose trial started in December.
+- It does not give the 20% to someone whose trial ended with no card and who comes back later.
+- It does not add a timer or a countdown to the site.
+- It does not change the words shown when no offer is running.
+
+### How we know it is working
+
+- Super admin → Promo codes → Campaigns shows "January 2027" as Running and how many companies redeemed JAN20.
+- Stripe: new subscriptions carry `promo: JAN20`, and a subscription with a card has 3 discounted invoices ahead of it.
+- PostHog: `signup_trial_started` and `card_added_later` with `promo_code = JAN20`. On the card step: `card_step_viewed`, then one of `card_step_card_added`, `card_step_skipped` or `card_step_left`. From 21 December to 2 January every signup was counted as a skip, because there was no card step; from 2 January a skip is someone who pressed the button.
+- PostHog: `signup_renter_link_clicked` counts the people who left the signup for the Find a rental car page.
+- drive-247.com and drive-247.com/turo-alternative show the bar and the new sentence.
